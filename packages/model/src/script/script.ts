@@ -10,10 +10,13 @@ import type { Expression } from '@molstar/struct-query-language/language/express
 import {
   type StructureElement,
   QueryContext,
+  StructureQuery,
   StructureSelection,
   type Structure,
   type QueryFn,
   type QueryContextOptions,
+  queryWorkOf,
+  type QueryTurns,
 } from '@molstar/model/model/structure';
 import { compile } from './runtime/query/compiler.js';
 import { MolScriptBuilder } from '@molstar/struct-query-language/language/builder';
@@ -58,10 +61,31 @@ namespace ScriptImpl {
     return compile<StructureSelection>(expression);
   }
 
+  /** What reading and running it takes is part of the change being made to the scene of `structure`. */
   export function toLoci(script: Script, structure: Structure): StructureElement.Loci {
-    const query = toQuery(script);
-    const result = query(new QueryContext(structure));
+    const work = queryWorkOf(structure);
+    work?.spendText(script.expression.length, structure.elementCount);
+    const query = compile<StructureSelection>(toExpression(script), work);
+    const result = query(new QueryContext(structure, { work }));
     return StructureSelection.toLociWithSourceUnits(result);
+  }
+
+  /** `toLoci` of each script, in parts (`StructureQuery.ofParts`): gives what then says them. */
+  export function* lociInParts(
+    layers: readonly { readonly script: Script }[],
+    structure: Structure,
+    turns: QueryTurns | undefined,
+  ): Generator<void, (script: Script) => StructureElement.Loci, void> {
+    const work = queryWorkOf(structure);
+    const loci = new Map<Script, StructureElement.Loci>();
+    for (const { script } of layers) {
+      if (turns?.isDue) yield;
+      work?.spendText(script.expression.length, structure.elementCount);
+      const query = compile<StructureSelection>(toExpression(script), work) as StructureQuery;
+      const found = yield* StructureQuery.parts(query, new QueryContext(structure, { work, turns }));
+      loci.set(script, StructureSelection.toLociWithSourceUnits(found));
+    }
+    return (script) => loci.get(script) ?? toLoci(script, structure);
   }
 
   export function getStructureSelection(
@@ -70,7 +94,7 @@ namespace ScriptImpl {
     options?: QueryContextOptions,
   ) {
     const e = typeof expr === 'function' ? expr(MolScriptBuilder) : expr;
-    const query = compile<StructureSelection>(e);
+    const query = compile<StructureSelection>(e, options?.work);
     return query(new QueryContext(structure, options));
   }
 }

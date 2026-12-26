@@ -38,6 +38,7 @@ const ModelUnitcell3D = PluginStateTransform.BuiltIn({
         () => UnitcellParams,
       );
       await repr.createOrUpdate(params, data).runInContext(ctx);
+      repr.setState({ addition: true });
       return new SO.Shape.Representation3D(
         { repr, sourceData: data },
         { label: `Unit Cell`, description: symmetry.spacegroup.name },

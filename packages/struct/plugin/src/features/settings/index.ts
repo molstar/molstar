@@ -100,14 +100,14 @@ export function storesOf(config: StructPluginConfig): StructStores | undefined {
 
 /**
  * The settings feature: the stores over `ctx.storage` and `ctx.persistKey`, the settings model over the composed
- * features' `settings` params (keys and layout always), the `settings.*` and `storage.*` commands; what is kept is read
+ * parts' `settings` params (keys and layout always), the `settings.*` and `storage.*` commands; what is kept is read
  * in `init`, before creation resolves.
  */
 export const Settings: StructFeature = {
   id: 'settings',
   title: 'Settings',
   models(ctx) {
-    const areas = ctx.composed.flatMap((f) =>
+    const areas = ctx.parts.flatMap((f) =>
       f.settings ? [{ id: f.settingsArea ?? f.id, title: f.title, params: f.settings }] : [],
     );
     // two features naming one area would merge their settings unseen

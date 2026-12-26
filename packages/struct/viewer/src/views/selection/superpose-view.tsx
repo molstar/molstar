@@ -16,8 +16,9 @@ import { Button } from '@molstar/ui/components/button/button';
 import { Expandable } from '@molstar/ui/components/expandable/expandable';
 import { FormGroup } from '@molstar/ui/components/field/row';
 import { Select } from '@molstar/ui/components/select/select';
+import { rmsdWords } from '@molstar/struct-plugin/extension';
 import { For, onCleanup, Show } from '@molstar/ui/dom';
-import { ViewHeading } from '@molstar/ui/components/view/blocks';
+import { ViewEmpty, ViewHeading } from '@molstar/ui/components/view/blocks';
 import { ViewRow } from '@molstar/ui/components/view/row';
 import { ChoiceRow } from '@molstar/ui/components/field/choice-row';
 import { Row } from '@molstar/ui/components/field/row';
@@ -132,7 +133,11 @@ export function SuperposeBody(props: { model: SuperposeSectionModel }) {
                 <ViewRow
                   icon="superpose"
                   label={model.label(s.structure)}
-                  description={`RMSD ${s.rmsd.toFixed(2)} Å`}
+                  description={
+                    s.fits
+                      ? rmsdWords(s)
+                      : `Moved since: no longer on ${s.reference ? model.label(s.reference) : 'its reference'}`
+                  }
                   trailing={
                     <Button variant="ghost" size="xs" onClick={() => void model.unsuperpose(s.structure)}>
                       Put back
@@ -141,6 +146,15 @@ export function SuperposeBody(props: { model: SuperposeSectionModel }) {
                 />
               )}
             </For>
+          </div>
+        )}
+      </Show>
+      <Show when={derive(model.warnings, (w) => (w.length ? w : undefined))}>
+        {(warnings) => (
+          <div data-superpose-warnings="" role="status">
+            {warnings.map((w) => (
+              <ViewEmpty>{w}</ViewEmpty>
+            ))}
           </div>
         )}
       </Show>

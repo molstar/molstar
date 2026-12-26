@@ -1,0 +1,201 @@
+<!DOCTYPE html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>Struct*: a density and one slider</title>
+    <link rel="stylesheet" href="./molstar.css" />
+    <style>
+      .page {
+        --desk: #eef1f1;
+        --paper: #ffffff;
+        --ink: #1d2a2c;
+        --quiet: #5d6d70;
+        --line: #d8dfe0;
+        --accent: #0b7285;
+        --font: 'Avenir Next', 'Segoe UI', system-ui, sans-serif;
+        box-sizing: border-box;
+        min-height: 100vh;
+        container-type: inline-size;
+        background: var(--desk);
+        color: var(--ink);
+        font: 15px / 1.5 var(--font);
+      }
+      .page[data-page='dark'] {
+        --desk: #0f1516;
+        --paper: #172022;
+        --ink: #e2eaeb;
+        --quiet: #93a4a7;
+        --line: #2b383b;
+        --accent: #4fc3d9;
+      }
+      .page > header {
+        display: flex;
+        align-items: center;
+        gap: 12px;
+        padding: 12px 20px;
+        border-bottom: 1px solid var(--line);
+        background: var(--paper);
+      }
+      .page > header b {
+        flex: 1;
+        font-weight: 600;
+      }
+      .page > header span,
+      .page p {
+        color: var(--quiet);
+        font-weight: 400;
+      }
+      .page p {
+        margin: 0;
+        font-size: 14px;
+      }
+      .page button:is(#theme, .verdicts button) {
+        padding: 5px 12px;
+        border: 1px solid var(--line);
+        border-radius: 8px;
+        background: none;
+        color: inherit;
+        font: inherit;
+        font-size: 14px;
+        cursor: pointer;
+      }
+      .page button:is(#theme, .verdicts button):hover:enabled {
+        border-color: var(--accent);
+      }
+      .page button:disabled {
+        opacity: 0.5;
+        cursor: default;
+      }
+      .page .desk {
+        display: grid;
+        grid-template-columns: minmax(0, 1fr) 320px;
+        align-items: stretch;
+        gap: 20px;
+        max-width: 1180px;
+        margin: 0 auto;
+        padding: 20px;
+      }
+      .page :is(.picture, .side) {
+        overflow: hidden;
+        border: 1px solid var(--line);
+        border-radius: 14px;
+        background: var(--paper);
+      }
+      .page #picture {
+        height: 560px;
+      }
+      .page section {
+        padding: 16px 20px 18px;
+      }
+      .page section + section {
+        border-top: 1px solid var(--line);
+      }
+      .page h2 {
+        margin: 0 0 8px;
+        font-size: 16px;
+        font-weight: 600;
+      }
+      .page #meaning {
+        min-height: 1.5em;
+        margin-top: 6px;
+      }
+      .page .colors label {
+        display: flex;
+        align-items: center;
+        justify-content: space-between;
+        min-height: 34px;
+      }
+      .page #ligand-color {
+        width: 34px;
+        height: 24px;
+        padding: 0;
+        border: 0;
+        border-radius: 6px;
+        background: none;
+        cursor: pointer;
+      }
+      .page .verdicts {
+        display: grid;
+        grid-template-columns: repeat(3, 1fr);
+        gap: 8px;
+      }
+      .page ul {
+        margin: 12px 0 0;
+        padding: 0;
+        list-style: none;
+      }
+      .page li button {
+        display: flex;
+        justify-content: space-between;
+        width: 100%;
+        padding: 8px 0;
+        border: 0;
+        border-top: 1px solid var(--line);
+        background: none;
+        color: inherit;
+        font: inherit;
+        font-size: 14px;
+        cursor: pointer;
+      }
+      .page li button:hover {
+        color: var(--accent);
+      }
+      .page li b {
+        font-weight: 600;
+      }
+      .page li span {
+        color: var(--quiet);
+        font-variant-numeric: tabular-nums;
+      }
+      .page #none {
+        margin-top: 12px;
+      }
+      @container (max-width: 760px) {
+        .page .desk {
+          grid-template-columns: minmax(0, 1fr);
+          gap: 12px;
+          padding: 12px;
+        }
+        .page #picture {
+          height: 340px;
+        }
+      }
+    </style>
+  </head>
+  <body style="margin: 0">
+    <main class="page">
+      <header>
+        <b>Ligand fit <span>· retinoic acid in CRABP-II (PDB 1CBS)</span></b>
+        <button type="button" id="theme">Dark</button>
+      </header>
+      <div class="desk">
+        <div class="picture"><div id="picture"></div></div>
+        <aside class="side">
+          <section>
+            <h2>Electron density, 2Fo−Fc</h2>
+            <div id="level"></div>
+            <p id="meaning"></p>
+            <p id="failed" role="alert"></p>
+          </section>
+          <section class="colors">
+            <h2>Colors</h2>
+            <label>Map <span id="map-color"></span></label>
+            <label>Ligand <input type="color" id="ligand-color" value="#ffa500" /></label>
+          </section>
+          <section>
+            <h2>Is it covered?</h2>
+            <div class="verdicts">
+              <button type="button" disabled>Yes</button>
+              <button type="button" disabled>In part</button>
+              <button type="button" disabled>No</button>
+            </div>
+            <ul id="log"></ul>
+            <p id="none">Set the contour, then judge: each verdict keeps its level.</p>
+          </section>
+        </aside>
+      </div>
+    </main>
+    <script type="module" src="./index.js"></script>
+  </body>
+</html>

@@ -9,7 +9,7 @@
 // or hides all of them in one group. The items are made by the tree's flatten, from what it already watches.
 
 import { type ReadonlyState, State } from '@molstar/core/reactive';
-import { type CascadePress, type CascadeShown, cascadeShown } from '@molstar/ui/components/tree/tree';
+import { type CascadeShown, cascadeShown } from '@molstar/ui/components/tree/tree';
 import type { Ref, SceneNode, StructResult } from '@molstar/struct-plugin';
 
 /** A row of the cascade: a scene node, or a structure's Components group (`node` unset). */
@@ -78,41 +78,42 @@ export class SceneCascade {
     this.#shown.set(shown);
   }
 
-  /** What a press on the row's eye asks: the nodes to show or hide (never the group's own key), or none. */
-  press(key: string): (CascadePress & { readonly nodes: readonly string[] }) | undefined {
+  /** The nodes a press on the row's eye shows or hides: its own and those under it, in tree order (never a group's key). */
+  nodes(key: string): readonly Ref[] {
+    const out: Ref[] = [];
+    const visit = (i: CascadeItem) => {
+      if (i.node) out.push(i.key);
+      i.kids.forEach(visit);
+    };
     const item = this.#byKey.get(key);
-    if (!item) return undefined;
-    const p = this.#cascade.press(item);
-    return { ...p, nodes: p.keys.filter((k) => this.#byKey.get(k)?.node) };
+    if (item) visit(item);
+    return out;
   }
 
   /**
-   * A press on the row's eye: show every node under it when one is hidden, else hide them all, as one gesture of the
-   * app's own `run` (one undo step while the command is a commit, none when it is view state: as a leaf's); only the
-   * nodes that differ run. All are asked at once, in tree order, so no other run is queued between them (it would end
-   * the gesture and make a second step); the gesture ends when they have run.
+   * The row's eye at `show`: every node under it shown, or all hidden, as one gesture of the app's own `run` (one undo
+   * step while the command is a commit, none when it is view state: as a leaf's; the caller's to end); only the nodes
+   * that differ run. All are asked at once, in tree order, so no other run is queued between them (it would end the
+   * gesture and make a second step). The first refusal is the press's.
    */
   async run(
     run: (id: string, args: object, options: { gesture: string }) => Promise<StructResult>,
-    end: (gesture: string) => void,
     scene: { get(id: Ref): SceneNode | undefined },
     key: string,
-    say?: (gesture: string, show: boolean) => (() => void) | undefined,
-  ): Promise<unknown> {
-    const press = this.press(key);
-    if (!press) return;
-    const todo = press.nodes.filter((id) => scene.get(id)?.visible !== press.show);
-    const gesture = `scene.cascade:${key}:${++this.#serial}`;
+    show: boolean,
+    gesture: string,
+    say?: () => (() => void) | undefined,
+  ): Promise<{ readonly ok: boolean; readonly message?: string }> {
+    const todo = this.nodes(key).filter((id) => scene.get(id)?.visible !== show);
     // the status line says the row pressed, once: `say` registers the gesture's words for its runs
-    const done = say?.(gesture, press.show);
+    const done = say?.();
     try {
-      return await Promise.all(
-        todo.map((node) => run('scene.set-visibility', { node, visible: press.show }, { gesture })),
+      const ran = await Promise.all(
+        todo.map((node) => run('scene.set-visibility', { node, visible: show }, { gesture })),
       );
+      return ran.find((r) => !r.ok) ?? { ok: true };
     } finally {
       done?.();
-      end(gesture);
     }
   }
-  #serial = 0;
 }

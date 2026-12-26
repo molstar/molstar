@@ -14,8 +14,10 @@ imports the library.
 
 - **ESM only.** The packages are ES modules; there is no CommonJS build and no `require` export condition.
 - **Node 22.13** or later.
-- **`molstar` is the browser distribution only.** Library, server and CLI code installs the `@molstar/*` packages that
-  own what it uses ([the packages](/docs/v6/start/installation/#the-packages)). `molstar/lib/...` paths are gone.
+- **`molstar` is for a page**: `mount` and what it takes, and the browser builds at 5.x's paths. Library, server and CLI
+  code installs the `@molstar/*` packages that own what it uses
+  ([the packages](/docs/v6/start/installation/#the-packages)). `molstar/lib/...` paths are gone: importing one throws
+  where it went.
 
 ## Imports
 
@@ -108,12 +110,14 @@ throws.
 
 PyMOL, VMD and Jmol are no longer enabled by default in a custom spec. Import
 `@molstar/struct-query-language/transpilers/pymol`, `.../vmd`, `.../jmol` or `.../all` to enable them; the default specs
-and the Viewer import `all`. MolScript is always there. See [the query language](/docs/v6/library/query-language/).
+and the Viewer import `all`. MolScript is always there. See [the query language](/docs/v6/selections/query-language/).
 
 ## Other moves
 
 - **Video export**: the MP4 extension is `@molstar/video-export-extension`, and its names use `Video` for `Mp4`
-  (`VideoExport`, `VideoHeadlessPluginContext`). See [Video export](/docs/v6/graphics/video-export/).
-- **Graphics backend**: the Viewer's `preferWebgl1` option is replaced by `graphicsBackend` (`'auto'`, `'webgpu'`,
-  `'webgl'`, `'webgl2'` or `'webgl1'`). `'auto'`, the default, picks WebGPU where the device supports what WebGL2 does.
+  (`VideoExport`, `VideoHeadlessPluginContext`). See [Video export](/docs/v6/library/video-export/).
+- **Graphics backend**: the Viewer's `preferWebgl1` option still works, and is now `graphicsBackend` (`'auto'`,
+  `'webgpu'`, `'webgl'`, `'webgl2'` or `'webgl1'`). `'auto'`, the default, picks WebGPU where the device supports what
+  WebGL2 does. `plugin.canvas3d.webgl` is gone with every backend: `plugin.canvas3d.graphics` is the context, whichever
+  it is (`isWebGLContext` of `@molstar/graphics/gl/contexts/webgl` tells a WebGL one).
 - **Headless**: `HeadlessPluginContext` renders images only; animation is in the video export extension.

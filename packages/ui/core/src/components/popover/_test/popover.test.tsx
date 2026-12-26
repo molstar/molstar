@@ -57,6 +57,24 @@ function mount() {
 }
 
 describe('Popover', () => {
+  it('takes the focus itself while nothing in it can (what it shows is still loading), so Tab goes on into it', async () => {
+    const anchor = document.body.appendChild(document.createElement('button'));
+    const container = document.body.appendChild(document.createElement('div'));
+    anchor.focus();
+    const dispose = render(
+      () => (
+        <Popover anchor={anchor} onClose={() => {}} title="View">
+          <p>Loading</p>
+        </Popover>
+      ),
+      container,
+    );
+    const dialog = document.querySelector<HTMLElement>('[role=dialog]')!;
+    await until(() => expect(document.activeElement).toBe(dialog));
+    expect(dialog.tabIndex).toBe(-1);
+    dispose();
+  });
+
   it('is a dialog named by its title; a press inside it, on its button or in another layer keeps it', async () => {
     const { onClose, anchor, option } = mount();
     await flush();

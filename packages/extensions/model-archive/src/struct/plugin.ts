@@ -10,6 +10,7 @@
 // the run's asset manager: the read policy judges it, EC-344), open the pane on it and switch its strips. The
 // confidence track's layer is here too (plugin › Sequence › Tracks). Imported only by the stub's `load`.
 
+import { locationName } from '@molstar/core/util/location-name';
 import { derive, type ReadonlyState, State } from '@molstar/core/reactive';
 import { StateTransform } from '@molstar/core/state';
 import { Task } from '@molstar/core/task';
@@ -31,7 +32,7 @@ import {
   type StructRunOptions,
   type TargetInput,
 } from '@molstar/struct-plugin';
-import type { StructEngineContext } from '@molstar/struct-plugin/extensions/types';
+import type { StructEngineContext } from '@molstar/struct-plugin/extension';
 import type { PaeMatrix } from '../pae/data.js';
 import { type AssociatedPae, associatedPaeOf } from '../pae/associated.js';
 import { QualityAutoPreset } from '../quality-assessment/auto-preset.js';
@@ -42,9 +43,8 @@ import { AfdbError, type AfdbEntry, afdbApiUrl, afdbEntryOf, readAfdbPae } from 
 import { carriesPae, cifMatrix, jsonMatrix, ownMatrix, paeMetrics } from './matrix.js';
 import { QualityLabel, QualityQuerySymbols } from './quality.js';
 import { PaeListing } from './listing.js';
-import { confidenceLayer } from './track.js';
+import { ConfidenceTrack } from './track.js';
 import {
-  ConfidenceTrackId,
   type FetchArgs,
   ModelArchiveId,
   PaeCommandIds as Ids,
@@ -309,7 +309,7 @@ class Pae implements PaeModel {
 
 /** Reads a URL through the run's assets (judged by its scope): JSON, or bytes. */
 async function readUrl<T extends 'json' | 'binary'>(assets: AssetManager, url: string, type: T, signal: AbortSignal) {
-  const task = assets.resolve(Asset.getUrlAsset(assets, url), type);
+  const task = assets.resolve(Asset.getUrlAsset(assets, url), type, { signal });
   const wrapper = await task.run();
   if (signal.aborted) {
     wrapper.dispose();
@@ -403,7 +403,8 @@ function commands(ctx: StructExtensionContext): StructCommand[] {
         if (source.service === 'AlphaFold DB') {
           const got = await readAfdbPae(source.entry, json, read.signal);
           const mx = jsonMatrix(model, got.json);
-          if (typeof mx === 'string') throw new Error(`the PAE from ${got.url} does not fit "${name}": ${mx}`);
+          if (typeof mx === 'string')
+            throw new Error(`the PAE from ${locationName(got.url)} does not fit "${name}": ${mx}`);
           return { model, matrix: mx, ...(got.note ? { note: got.note } : {}) };
         }
         return { model, ...(await readAssociated(assets, source.file, model, read.signal)) };
@@ -587,11 +588,5 @@ export const ModelArchiveLoaded: StructExtension = {
   },
   commands: (ctx) => commands(ctx as StructExtensionContext),
   labels: [QualityLabel],
-  sequenceTracks: [
-    {
-      id: ConfidenceTrackId,
-      label: 'Confidence',
-      layer: ({ data }) => confidenceLayer(data),
-    },
-  ],
+  sequenceTracks: [ConfidenceTrack],
 };

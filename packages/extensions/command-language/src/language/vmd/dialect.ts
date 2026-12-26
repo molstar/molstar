@@ -4,10 +4,12 @@
  * @author David Sehnal <david.sehnal@gmail.com>
  */
 
+import { vmdColor } from '../colors.js';
 import { fail, nearest, type Span } from '../diagnostics.js';
 import type { DialectImpl, Unit } from '../dialect.js';
 import type { Compiled, Compiler } from '../table.js';
-import { vmdSelection } from '../selection.js';
+import { asSelection, vmdSelection } from '../selection.js';
+import { helpAdded, helpWord, unknownCommandHint } from '../words.js';
 import { moleculeOf, VmdCommands, VmdCommandsByName, VmdGroups, VmdWords } from './commands.js';
 import { literal, splitTcl, type TclCommand, type TclWord } from './tcl.js';
 import { VmdUnsupportedByName } from './unsupported.js';
@@ -86,7 +88,7 @@ function atomselect(args: readonly string[], ats: readonly Span[], c: Compiler, 
     }
     text = args.slice(1).join(' ');
   }
-  const sel = vmdSelection(text, object.name, ats[1] ?? at);
+  const sel = vmdSelection(text, object.name, ats[1] ?? at, c.state);
   const name = `atomselect${c.state.session.nextHandle++}`;
   c.state.session.handles.set(name, { object: object.name, text, sel });
   return name;
@@ -126,9 +128,18 @@ function handleMethod(handleName: string, w: VmdWords, c: Compiler): Compiled {
   }
 }
 
+/** Tcl's and VMD's words that are commands and in no table. */
+const VmdBuiltIn = new Set(['set', 'unset', 'help', 'source', 'play', 'atomselect']);
+
 export const VmdDialect: DialectImpl = {
   id: 'vmd',
   commands: VmdCommands,
+  selection(text, state, at) {
+    const sel = vmdSelection(text, '', at, state);
+    // its text names no molecule: it is for every one here
+    return { ...sel, parts: [{ scope: 'others', molql: sel.parts[0].molql }] };
+  },
+  color: vmdColor,
   split(text) {
     const { commands, diagnostics } = splitTcl(text);
     const units: VmdUnit[] = commands.map((command) => ({
@@ -148,6 +159,23 @@ export const VmdDialect: DialectImpl = {
     if ((head === 'source' || head === 'play') && file && command.words.length === 2)
       return { name: file, at: command.at };
     return undefined;
+  },
+  has: (name) =>
+    VmdBuiltIn.has(name.toLowerCase()) ||
+    VmdGroups.has(name.toLowerCase()) ||
+    VmdCommandsByName.has(name.toLowerCase()),
+  args(unit, params, c) {
+    const { command, text } = unit as VmdUnit;
+    const given = command.words.slice(1);
+    if (given.length > params.length) {
+      fail(
+        'argument',
+        `${unit.name} takes at most ${params.length} argument(s).`,
+        given[params.length].at,
+        'A selection of several words goes in braces: {chain A and resid 45}.',
+      );
+    }
+    return new Map(given.map((w, i) => [params[i].name, { text: wordValue(w, text, c), at: w.at }]));
   },
   compile(unit, c) {
     const { command, text: full } = unit as VmdUnit;
@@ -182,7 +210,7 @@ export const VmdDialect: DialectImpl = {
         .join(' ')
         .trim()
         .toLowerCase();
-      return [{ kind: 'print', text: helpText(topic, command.at) }];
+      return [{ kind: 'print', text: helpText(topic, command.at, c) }];
     }
     if (head === 'source' || head === 'play') {
       // Not an include (`includeOf`): the file's name is not written out, or there is more.
@@ -243,25 +271,27 @@ export const VmdDialect: DialectImpl = {
           .join(', ')}.`,
       );
     }
-    const near = nearest(name0, [...new Set(VmdCommands.map((x) => x.name.split(' ')[0]))]);
-    return fail(
-      'unknown-command',
-      `VMD has no command '${values[0]}'.`,
-      ats[0],
-      near ? `Did you mean ${near}?` : '`help` lists the commands.',
-    );
+    const selection = asSelection(values[0], 'vmd', c.state, ats[0]);
+    if (selection) fail('unknown-command', `VMD has no command '${values[0]}'.`, ats[0], selection);
+    const near = nearest(name0, [
+      ...(c.state.words?.commands('vmd') ?? []).map((w) => w.name),
+      ...new Set(VmdCommands.map((x) => x.name.split(' ')[0])),
+    ]);
+    return fail('unknown-command', `VMD has no command '${values[0]}'.`, ats[0], unknownCommandHint(values[0], near));
   },
 };
 
-function helpText(topic: string, at: Span): string {
+function helpText(topic: string, at: Span, { state }: Compiler): string {
   if (!topic) {
     const groups = [...new Set(VmdCommands.map((x) => x.name.split(' ')[0]))];
-    return `VMD commands: ${groups.join(', ')}, set, atomselect. \`help mol\` lists mol’s; \`help mol addrep\` says more.`;
+    return `VMD commands: ${groups.join(', ')}, set, atomselect. \`help mol\` lists mol’s; \`help mol addrep\` says more.${helpAdded(state.words, 'vmd')}`;
   }
   const exact = VmdCommandsByName.get(topic);
   if (exact) return `${exact.usage}: ${exact.summary}${exact.examples.length ? ` Example: ${exact.examples[0]}` : ''}`;
   const subs = VmdCommands.filter((x) => x.name.startsWith(`${topic} `));
   if (subs.length) return `${topic}: ${subs.map((x) => x.name.split(' ')[1]).join(', ')}.`;
+  const added = helpWord(state.words, 'vmd', topic);
+  if (added) return added;
   const u = VmdUnsupportedByName.get(topic);
   if (u) return `${topic}: ${u.why}${u.hint ? ` ${u.hint}` : ''}`;
   return fail('unknown-command', `VMD has no command '${topic}'.`, at, '`help` lists the commands.');

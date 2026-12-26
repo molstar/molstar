@@ -52,6 +52,7 @@ export function isParticlesNodeCell(cell: StateObjectCell): boolean {
 export const EngineObjectTypes = {
   structure: 'Structure',
   structureRepresentation: 'Structure 3D',
+  trajectory: 'Trajectory',
   volume: 'Volume',
   volumeRepresentation: 'Volume 3D',
   shapeRepresentation: 'Shape 3D',
@@ -125,6 +126,7 @@ export const UnitCellKind: SceneKind = {
   label: (c) => c.objectLabel,
   model: true,
   owned: true,
+  update: 'structure.update-unit-cell',
 };
 
 /** A shape, a root (measurements, matched first, are shapes too). */

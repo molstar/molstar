@@ -6,31 +6,25 @@
  * @author David Sehnal <david.sehnal@gmail.com>
  */
 
-// What Scene's tree rows and its inspector's header share: a live icon and a parent's "some hidden" line.
+// What Scene's tree rows and its inspector's header share: a parent's "some hidden" line.
 
 import { derive, type ReadonlyState } from '@molstar/core/reactive';
-import { Icon, type IconName } from '@molstar/ui/components/icon/icon';
-import { For } from '@molstar/ui/dom';
 import { inCascade } from './scene-cascade.js';
+import { isEntitiesRow } from './scene-labels.js';
 import type { SceneRow, SceneTreeModel } from './scene-tree.js';
 
-/** An icon that follows its name (a representation's after a type change). */
-export function LiveIcon(props: { name: ReadonlyState<string> }) {
-  return (
-    <For each={derive(props.name, (n) => [n])} by={(n) => n}>
-      {(n) => <Icon name={n as IconName} />}
-    </For>
-  );
-}
-
-/** Whether a parent's row draws while something under it is hidden; none outside the cascade (nothing under it). */
+/**
+ * Whether a parent's row draws while something under it is hidden, an Entities row's while some of its atoms are; none for
+ * the rest (nothing under them).
+ */
 export function someHidden(
   model: SceneTreeModel,
   row: SceneRow,
   visible: ReadonlyState<boolean> | undefined,
 ): ReadonlyState<boolean> | undefined {
   const cascaded = inCascade(row.type === 'node' ? row.kind : undefined, row.type === 'group' ? row.group : undefined);
-  const own = visible && cascaded ? model.own(row) : undefined;
+  const part = cascaded || (row.type === 'node' && isEntitiesRow(row.kind!));
+  const own = visible && part ? model.own(row) : undefined;
   return visible && own ? derive([own, visible], (o, v) => o && !v) : undefined;
 }
 

@@ -4,15 +4,17 @@
  * @author David Sehnal <david.sehnal@gmail.com>
  */
 
+import type { ScriptWords } from '../language/words.js';
 import { type ReadonlyState, State } from '@molstar/core/reactive';
 import { type Structure, Unit } from '@molstar/model/model/structure';
+import type { Expression } from '@molstar/struct-query-language/language/expression';
 import type { CheckpointLevel, Ref } from '@molstar/struct-plugin';
-import type { StructSceneModel } from '@molstar/struct-plugin/models/scene';
+import type { StructSceneModel } from '@molstar/struct-plugin/extension';
 import { DefaultVmdRep, type ObjectInfo, type ScriptEnv } from '../language/env.js';
-import type { RepType, Sel, VmdRep } from '../language/ir.js';
+import type { RepType, VmdRep } from '../language/ir.js';
 
 // What the commands' names mean on Struct* (_spec §11.1): object names and VMD molecule ids by structure ref,
-// the named selections, VMD's top molecule and rep defaults, and the components the console made for PyMOL's types.
+// VMD's top molecule and rep defaults, and the components the console made for PyMOL's types.
 // The extension's model (`plugin.models.ext['command-language'].names`), kept for the plugin's life: an extension has
 // no checkpoint level (plugin › Extensions), so Undo leaves it; a ref Undo took away is passed over, and comes back
 // with its cell.
@@ -23,18 +25,30 @@ export interface ScriptNames {
   readonly nextMolecule: number;
   /** VMD's top molecule, by structure ref. */
   readonly top?: Ref;
-  readonly names: Readonly<Record<string, Sel>>;
   readonly repDefaults: VmdRep;
   /** The components the console made for PyMOL's representations: component ref to its type. */
   readonly display: Readonly<Record<Ref, RepType>>;
+  /** What a structure's atoms are drawn as when `show atoms` draws them (ChimeraX's `style`), where not sticks. */
+  readonly styles: Readonly<Record<Ref, readonly AtomStyle[]>>;
+  /** The name whose atoms are selected, PyMOL's enabled one, and what was selected then: another by now is a person's. */
+  readonly enabled?: { readonly name: string; readonly atoms: SelectedAtoms };
+}
+
+/** What is selected, by structure: each the same object until it changes. */
+export type SelectedAtoms = ReadonlyMap<Ref, unknown>;
+
+/** Atoms and their style; a later one wins. */
+export interface AtomStyle {
+  readonly style: RepType;
+  readonly atoms: Expression;
 }
 
 export const EmptyNames: ScriptNames = {
   objects: {},
   nextMolecule: 0,
-  names: {},
   repDefaults: DefaultVmdRep,
   display: {},
+  styles: {},
 };
 
 /**
@@ -106,18 +120,24 @@ export function objectsOf(scene: StructSceneModel, names: ScriptNames): StructOb
   }
   for (const s of list) {
     const known = names.objects[s.ref];
+    const number = scene.numberOf(s.ref);
+    const more = { ...(number === undefined ? {} : { number }), ...contentsOf(s.data) };
     if (known) {
-      out.push({ ref: s.ref, name: known.name, molecule: known.molecule, ...contentsOf(s.data) });
+      out.push({ ref: s.ref, name: known.name, molecule: known.molecule, ...more });
       continue;
     }
     const base = sanitize(s.label.toLowerCase());
     let name = base;
     for (let i = 2; taken.has(name.toLowerCase()); i++) name = `${base}_${i}`;
     taken.add(name.toLowerCase());
-    out.push({ ref: s.ref, name, molecule: next++, ...contentsOf(s.data) });
+    out.push({ ref: s.ref, name, molecule: next++, ...more });
   }
   return out;
 }
+
+/** An object's structure. */
+export const refOf = (scene: StructSceneModel, names: ScriptNames, object: string): Ref | undefined =>
+  objectsOf(scene, names).find((o) => o.name.toLowerCase() === object.toLowerCase())?.ref;
 
 /** For completion: the structure's author chains and its ligands' residue names (a bounded walk). */
 function contentsOf(data: Structure): { chains: string[]; ligands: string[] } {
@@ -142,16 +162,19 @@ export function envOf(
   scene: StructSceneModel,
   names: ScriptNames,
   files: readonly string[] = [],
+  words?: ScriptWords,
 ): ScriptEnv & { readonly objects: readonly StructObject[] } {
   const objects = objectsOf(scene, names);
   const top = names.top ? objects.find((o) => o.ref === names.top)?.name : undefined;
   return {
     objects,
-    names: new Map(Object.entries(names.names)),
+    // the viewer's saved names (plugin › Selection › Named), whoever saved them
+    names: words?.names(objects) ?? new Map(),
     ...(top ? { top } : {}),
     repDefaults: names.repDefaults,
     nextMolecule: Math.max(names.nextMolecule, ...objects.map((o) => o.molecule + 1)),
     files,
+    ...(words ? { words } : {}),
   };
 }
 

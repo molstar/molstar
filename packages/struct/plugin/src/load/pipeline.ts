@@ -10,11 +10,13 @@
 // format another command opens (a session, MolViewSpec) goes to that command. Loaded at the first load: a plugin that
 // never loads carries none of it.
 
-import type { StateObjectSelector } from '@molstar/core/state';
-import { Asset } from '@molstar/core/util/assets';
+import { type StateBuilder, type StateObject, StateObjectSelector, type StateTransformer } from '@molstar/core/state';
+import { Task } from '@molstar/core/task';
+import { Asset, type AssetManager } from '@molstar/core/util/assets';
 import { Sniffable } from '@molstar/core/util/sniffable';
 import type { PluginContext } from '@molstar/engine/context';
 import { PluginStateObject as SO } from '@molstar/engine/state/objects';
+import { Download, DownloadBlob } from '@molstar/engine/state/transforms/data/fetch';
 import type { DataFormatProvider } from '@molstar/engine/state/formats/provider';
 import {
   CustomModelProperties,
@@ -28,16 +30,17 @@ import type { Model } from '@molstar/model/model/structure';
 import type { StructCommandManager, StructGroupScope } from '../commands/table.js';
 import type { StructRunOptions } from '../commands/types.js';
 import type { StructPluginConfig } from '../config.js';
+import { engineMessage, withoutClass } from '../engine/errors.js';
 import type { StructSceneModel } from '../models/scene.js';
 import type { Ref } from '../models/scene-types.js';
 import { codeMessage } from '../reporting/codes.js';
 import { codedError, isCodedError } from '../reporting/errors.js';
 import { checkBound } from '../security/bounds.js';
 import type { StructIssue } from '../reporting/log.js';
-import { securityPartOf } from '../features/security/index.js';
-import { redactLocation, redactText } from '../security/text.js';
-import { cellRefs, madeSince } from './made.js';
-import type { FormatRegistry } from './registry.js';
+import { addressName, securityPartOf } from '../features/security/index.js';
+import { plainText, redactLocation, redactText } from '../security/text.js';
+import { cellRefs, kindOf, madeSince } from './made.js';
+import { categoryProblem, type FormatRegistry } from './registry.js';
 import type { ExtensionsPort } from '../extensions/types.js';
 import type { StructPreset } from '../features/look/presets.js';
 import { HierarchyPresets } from './types.js';
@@ -65,6 +68,13 @@ export interface LoadContext {
    * `loaded`, so the load's leaves them out of its own.
    */
   readonly announced: Set<Ref>;
+  /**
+   * Whether a command the load composed changed the document: the load is a step then, whatever it made (a session's
+   * cells may come back under the refs of the scene it replaced, plugin › Loading).
+   */
+  changed?: boolean;
+  /** What a read before the lane reads through: the run's own. In the lane, the engine's (the lane run's scope). */
+  readonly assets?: AssetManager;
   /** The extension host: a file of a lazy owner's format loads that owner first (EC-54). */
   readonly extensions?: Pick<ExtensionsPort, 'load'>;
   /** The preset catalog (the look's): an extension's hierarchy preset a load names (plugin › Loading › Hierarchy). */
@@ -121,19 +131,74 @@ export function fromBase64(text: string, maxBytes: number): Uint8Array {
   return out;
 }
 
+/** What a URL's file is in the scene (`ofUrl`). */
+export interface UrlInScene {
+  /** The nodes there to be seen that were made of it (EC-50): it is loaded. */
+  readonly seen: readonly Ref[];
+  /** With none: what a structure is built on again, its trajectory or a model something else (a unit cell) hangs on. */
+  readonly kept?: { readonly trajectory: Ref; readonly model?: Ref };
+}
+
 /**
- * A URL a `download` cell reads already and something was made of (EC-50): its ref, else none. A bare data node
- * (`data.download`'s, nothing read from it) is not a load of it.
+ * A URL's file as `download` cells hold it, when something was made of it (a bare data node, `data.download`'s, is not
+ * a load of it). A file outlives its structure when anything else was made of it or depends on it: that is no reason to
+ * say it is loaded. None: to be read.
  */
-export function loadedUrl(engine: PluginContext, url: string): Ref | undefined {
-  const { tree } = engine.state.data;
-  for (const [ref, cell] of engine.state.data.cells) {
+export function ofUrl(engine: PluginContext, url: string): UrlInScene | undefined {
+  const { tree, cells } = engine.state.data;
+  let found: UrlInScene | undefined;
+  for (const [ref, cell] of cells) {
     if (cell.transform.transformer.id !== DownloadId || !tree.children.get(ref)?.size) continue;
     const p = (cell.transform.params as { url?: string | Asset.Url }).url;
-    if ((typeof p === 'string' ? p : p?.url) === url) return ref;
+    if ((typeof p === 'string' ? p : p?.url) !== url) continue;
+    const of = madeOf(engine, ref);
+    // a copy's download is another cell of the same file
+    found = found ? { ...found, seen: [...found.seen, ...of.seen] } : of;
   }
-  return undefined;
+  return found;
 }
+
+const isMain = (kind: string | undefined) => kind === 'structure' || kind === 'volume' || kind === 'particles';
+
+/** What hangs on a file, and on what depends on it (a trajectory of a model and coordinates). */
+function madeOf(engine: PluginContext, file: Ref): UrlInScene {
+  const { tree, cells } = engine.state.data;
+  const seen: Ref[] = [];
+  let trajectory: Ref | undefined;
+  let model: Ref | undefined;
+  const refs = new Set<Ref>([file]);
+  // of the file alone, not of what was made with it
+  const own = new Set<Ref>([file]);
+  for (const ref of refs) {
+    const cell = cells.get(ref);
+    if (!cell) continue;
+    const kind = kindOf(cell);
+    if (SO.Molecule.Trajectory.is(cell.obj)) {
+      if (own.has(ref)) trajectory ??= ref;
+    }
+    // (the properties node over a model has the model too: the last one is what a structure is made on)
+    else if (SO.Molecule.Model.is(cell.obj)) {
+      if (own.has(ref)) model = ref;
+    }
+    // a shape of a model (its unit cell) is not what the file is loaded for
+    else if (kind === 'shape' ? !SO.Molecule.Model.is(cells.get(cell.transform.parent)?.obj) : isMain(kind))
+      seen.push(ref);
+    for (const child of tree.children.get(ref)?.values() ?? []) {
+      refs.add(child);
+      if (own.has(ref)) own.add(child);
+    }
+    for (const dependent of tree.dependencies.get(ref)?.values() ?? []) refs.add(dependent);
+  }
+  // no structure's file, and nothing a scene shows (parsed alone, an extension's): there as it was asked for
+  if (!seen.length && !trajectory) seen.push(file);
+  return { seen, ...(trajectory ? { kept: { trajectory, ...(model ? { model } : {}) } } : {}) };
+}
+
+/** Whether a URL is loaded already: something made of it is there to be seen (EC-50). */
+export const isLoaded = (engine: PluginContext, url: string) => !!ofUrl(engine, url)?.seen.length;
+
+/** Whether loading a URL reads nothing: it is loaded, or its structure's file is still there. */
+export const isAtHand = (engine: PluginContext, url: string) => !!ofUrl(engine, url);
 
 /** The read policy's answer for a URL by the run's origin, before reading (plugin › Security › Policy). */
 function refusalOf(ctx: LoadContext, url: string) {
@@ -153,19 +218,66 @@ export function readRefusal(config: StructPluginConfig, options: StructRunOption
   return codedError(j.code, `${redactLocation(url)}: ${j.reason}`, undefined, undefined, { reason: j.reason });
 }
 
-/**
- * A cell the engine could not make (a read that failed): the load fails with what the engine said; a read stopped at the
- * policy's bound (its reverted node says nothing) with the bound's reason, as the policy worded it.
- */
-function checked<S extends StateObjectSelector>(ctx: LoadContext, s: S | undefined, url?: string): S {
-  const cell = s?.cell;
-  if (s && cell && cell.status !== 'error' && cell.obj) return s;
-  const stopped =
-    url !== undefined && !cell?.errorText ? securityPartOf(ctx.config)?.assets?.refusalOf(url) : undefined;
-  if (stopped) throw codedError(stopped.code, redactText(stopped.message));
+/** `struct.data.load-failed` with what was read and why it failed (addresses redacted). */
+function loadFailed(what: string | undefined, why: string) {
   const code = 'struct.data.load-failed';
-  throw codedError(code, codeMessage(code, { message: redactText(cell?.errorText ?? 'nothing was read') }));
+  const message = codeMessage(code, { message: redactText(what ? `${what}: ${why}` : why) });
+  // the status a server answered (`HttpStatusError`'s message: a failed cell keeps the words alone)
+  const status = /status code (\d{3})$/.exec(why)?.[1];
+  return codedError(code, message, undefined, undefined, status ? { status: +status } : undefined);
 }
+
+/** A read outside a cell that failed, as the load's: a refusal keeps its code, a cancel is no failure. */
+const readFailed = (ctx: LoadContext, what: string) => (e: unknown) => {
+  throw isCodedError(e) || Task.isAbort(e) || ctx.signal.aborted ? e : loadFailed(what, engineMessage(e));
+};
+
+/** Why a file was not read, as the load says it: a read stopped by the policy by its reason, any other naming the file. */
+export function unreadUrl(ctx: LoadContext, url: string, what: string | undefined, e: Error) {
+  const stopped = securityPartOf(ctx.config)?.assets?.refusalOf(url);
+  if (stopped) return codedError(stopped.code, redactText(stopped.message));
+  return isCodedError(e) ? e : loadFailed(calledOf(ctx, url, what), engineMessage(e));
+}
+
+/** What a read is called in its failure: its label, else its file's name, never the query. */
+const calledOf = ({ config }: LoadContext, url: string, label?: string) => label || addressName(config, url);
+
+/**
+ * A cell that reads (a download) committed: the engine takes back one that fails, and why with it, so the reason is
+ * heard as the cell fails. A failure is the load's, naming what was read; a read stopped at the policy's bound says the
+ * bound's reason, as the policy worded it.
+ */
+async function read<T extends StateObject>(
+  ctx: LoadContext,
+  cell: StateBuilder.To<T, any>,
+  what: string,
+  url?: string,
+): Promise<StateObjectSelector<T>> {
+  let why: string | undefined;
+  const heard = ctx.engine.state.data.events.cell.stateUpdated.subscribe((e) => {
+    if (e.ref === cell.ref && e.cell.status === 'error') why = e.cell.errorText;
+  });
+  let s: StateObjectSelector<T>;
+  try {
+    s = await cell.commit({ revertOnError: true });
+  } finally {
+    heard.unsubscribe();
+  }
+  if (s?.cell && s.cell.status !== 'error' && s.cell.obj) return s;
+  const stopped = url !== undefined ? securityPartOf(ctx.config)?.assets?.refusalOf(url) : undefined;
+  if (stopped) throw codedError(stopped.code, redactText(stopped.message));
+  // the engine's text of an error carries its class ("HttpStatusError: Download failed …")
+  throw loadFailed(what, (why && withoutClass(why)) || 'nothing was read');
+}
+
+/** The engine's download as the tree's root child (its data builder's), read as above. */
+const download = (ctx: LoadContext, params: StateTransformer.Params<Download>, url: string) =>
+  read<SO.Data.Binary | SO.Data.String | SO.Data.Response>(
+    ctx,
+    ctx.engine.state.data.build().toRoot().apply(Download, params),
+    calledOf(ctx, url, params.label),
+    url,
+  );
 
 const maxBytesOf = (ctx: LoadContext) => ctx.config.security.bounds.dataFileBytes;
 
@@ -200,13 +312,9 @@ export async function dataCell(
     const refused = refusalOf(ctx, source.url);
     if (refused) throw refused;
     const isBinary = source.binary === true || ((source.binary ?? 'auto') === 'auto' && !!format?.binary);
-    return checked(
+    return download(
       ctx,
-      await engine.builders.data.download({
-        url: Asset.Url(source.url),
-        isBinary,
-        ...(label !== undefined ? { label } : {}),
-      }),
+      { url: Asset.Url(source.url), isBinary, ...(label !== undefined ? { label } : {}) },
       source.url,
     );
   }
@@ -232,15 +340,15 @@ export async function downloadCell(
 ): Promise<StateObjectSelector<SO.Data.Binary | SO.Data.String | SO.Data.Response>> {
   const refused = refusalOf(ctx, args.url);
   if (refused) throw refused;
-  return checked(
+  return download(
     ctx,
-    await ctx.engine.builders.data.download({
+    {
       url: Asset.Url(args.url),
       ...(args.label ? { label: args.label } : {}),
       ...(args.isBinary !== undefined ? { isBinary: args.isBinary } : {}),
       ...(args.asResponse !== undefined ? { asResponse: args.asResponse } : {}),
       ...(args.decompress !== undefined ? { decompress: args.decompress } : {}),
-    }),
+    },
     args.url,
   );
 }
@@ -259,17 +367,11 @@ export async function boundedUrlCell(
   const refused = refusalOf(ctx, url);
   if (refused) throw refused;
   const asset = Asset.Url(url);
-  const held = await ctx.engine.runTask(ctx.engine.managers.asset.resolve(asset, 'binary', { maxBytes }));
+  const held = await ctx.engine
+    .runTask(ctx.engine.managers.asset.resolve(asset, 'binary', { maxBytes, signal: ctx.signal }))
+    .catch(readFailed(ctx, calledOf(ctx, url, label)));
   try {
-    return checked(
-      ctx,
-      await ctx.engine.builders.data.download({
-        url: asset,
-        isBinary: true,
-        ...(label !== undefined ? { label } : {}),
-      }),
-      url,
-    );
+    return await download(ctx, { url: asset, isBinary: true, ...(label !== undefined ? { label } : {}) }, url);
   } finally {
     held.dispose();
   }
@@ -346,9 +448,11 @@ export async function openWith(
   const r = await scope.run(commandOf(ctx, format)!, { ...passed, ...copied, ...extra });
   if (!r.ok)
     throw codedError(r.detail?.code ?? 'struct.data.load-failed', r.message, undefined, undefined, r.detail?.data);
+  if (r.result.changed !== false) ctx.changed = true;
   const made = madeSince(ctx.engine, before);
   for (const m of made.made) ctx.announced.add(m.ref);
-  return { ...made, skipped: (r.value as Partial<LoadResult> | undefined)?.skipped ?? [], issues: [] };
+  const { skipped = [], missing } = (r.value ?? {}) as Partial<LoadResult>;
+  return { ...made, skipped, issues: [], ...(missing ? { missing } : {}) };
 }
 
 /**
@@ -376,6 +480,7 @@ async function buildHierarchy(
   trajectory: StateObjectSelector<SO.Molecule.Trajectory> | StateObjectSelector<SO.Molecule.Model>,
   options: StructureLoadOptions,
   isModel = false,
+  model?: Ref,
 ): Promise<Ref[]> {
   const { engine } = ctx;
   const hierarchy =
@@ -407,12 +512,9 @@ async function buildHierarchy(
   // property set is a param update of them, its undo one too, plugin › Loading › Hierarchy)
   const b = engine.build();
   const out: Ref[] = [];
-  const chain = (model: ReturnType<typeof b.to>, collapsed: boolean, type: object) => {
-    const props = model.apply(
-      CustomModelProperties,
-      undefined,
-      collapsed ? { state: { isCollapsed: true } } : undefined,
-    );
+  const chain = (model: ReturnType<typeof b.to>, collapsed: boolean, type: object, hasProps = false) => {
+    const state = collapsed ? { state: { isCollapsed: true } } : undefined;
+    const props = hasProps ? (model as never) : model.apply(CustomModelProperties, undefined, state);
     const s = props.apply(StructureFromModel, { type } as never);
     s.apply(CustomStructureProperties);
     out.push(s.ref);
@@ -425,7 +527,14 @@ async function buildHierarchy(
     const data = traj.cell?.obj?.data;
     const all = hierarchy === 'all-models';
     const count = all ? (data?.frameCount ?? 1) : 1;
+    const there = model === undefined ? undefined : engine.state.data.cells.get(model)?.transform;
     for (let i = 0; i < count; i++) {
+      if (i === 0 && there) {
+        const type = structureParams ?? defaultType(data?.representative);
+        const isProps = there.transformer === CustomModelProperties;
+        chain(b.to(there.ref) as never, all, all && !options.type ? { name: 'model', params: {} } : type, isProps);
+        continue;
+      }
       const model = b.to(traj.ref).apply(ModelFromTrajectory, { modelIndex: i });
       // all-models collapses each model's properties node (v5's)
       const type =
@@ -479,10 +588,12 @@ async function structuresOf(
   scope: StructGroupScope,
   trajectory: StateObjectSelector<SO.Molecule.Trajectory>,
   options: StructureLoadOptions,
+  /** A model of it that is there already (`UrlInScene.kept`): the one a load makes hangs on it. */
+  model?: Ref,
 ): Promise<Ref[]> {
   const own = await extensionHierarchy(ctx, scope, trajectory, options);
   if (own) return own;
-  const structures = await buildHierarchy(ctx, trajectory, options);
+  const structures = await buildHierarchy(ctx, trajectory, options, false, model);
   if (options.visuals !== false) await applyPreset(ctx, scope, structures, options.preset);
   return structures;
 }
@@ -526,6 +637,18 @@ export async function loadSource(
   });
   if (format && commandOf(ctx, format)) return openWith(ctx, scope, format, source, options.copy, extraOf(format));
   const before = cellRefs(ctx.engine);
+  // the structure of a file that stayed without it (its unit cell shown): built again, nothing read
+  const kept = 'url' in source && !options.copy ? ofUrl(ctx.engine, source.url)?.kept : undefined;
+  if (kept) {
+    await structuresOf(
+      ctx,
+      scope,
+      new StateObjectSelector(kept.trajectory, ctx.engine.state.data),
+      options,
+      kept.model,
+    );
+    return { ...madeSince(ctx.engine, before), skipped: [], issues: [] };
+  }
   const data = await dataCell(ctx, source, format, options.label);
   if (!format) format = ctx.formats.detect({ ...(name ? { name } : {}), head: headOf(data) });
   refuseTextForBinary(source, format);
@@ -537,18 +660,25 @@ export async function loadSource(
     return openWith(ctx, scope, format, { data: bytes }, options.copy, extraOf(format));
   }
   const reader = readerOf(ctx, format);
+  const problem = options.visuals !== false && categoryProblem(format, reader);
+  if (problem) throw problem;
   const issues: StructIssue[] = [];
   if (format.category === 'structure') {
-    const parsed = (await parsedBy(ctx, format, reader, data)) as {
+    const failed: ParseFailure = {};
+    const parsed = (await parsedBy(ctx, format, reader, data, undefined, failed)) as {
       trajectory?: StateObjectSelector<SO.Molecule.Trajectory>;
     };
     if (!parsed?.trajectory?.cell?.obj) {
       if (ctx.signal.aborted) throw new Error('aborted');
-      throw unreadable(format, 'nothing was read');
+      throw unreadable(format, data, failed.why);
     }
     await structuresOf(ctx, scope, parsed.trajectory, options);
   } else {
-    const parsed = await parsedBy(ctx, format, reader, data);
+    const failed: ParseFailure = {};
+    const parsed = await parsedBy(ctx, format, reader, data, undefined, failed);
+    // stopped while it was read (or its reader fetched): nothing is drawn of it
+    if (ctx.signal.aborted) throw new Error('aborted');
+    if (failed.why !== undefined && !isAnyRead(parsed)) throw unreadable(format, data, failed.why);
     // a particle list's read params (its source form, plugin › Particles): on the list before anything draws it
     if (options.params && format.category === 'particles') await withSourceParams(ctx, parsed, options.params);
     if (options.visuals !== false) await reader.visuals?.(ctx.engine, parsed);
@@ -556,27 +686,76 @@ export async function loadSource(
   return { ...madeSince(ctx.engine, before), skipped: [], issues };
 }
 
-/** A format's reader run on a data cell: what it throws is the data not being that format (`struct.data.unreadable`). */
+/** Whether a reader that returned made anything: a failed cell has no object, or is gone. */
+function isAnyRead(parsed: unknown): boolean {
+  const cells = [parsed, ...Object.values((parsed as object | undefined) ?? {})].flat();
+  return cells.some((c) => !!(c as StateObjectSelector | undefined)?.cell?.obj);
+}
+
+/** What the reader's first failed cell said: the engine takes the cell back, and why with it. */
+export interface ParseFailure {
+  why?: string;
+}
+
+/**
+ * A format's reader run on a data cell: what it throws is the data not being that format (`struct.data.unreadable`). A
+ * reader whose cell failed returns all the same: `failed` is told why, for the caller that finds nothing read.
+ */
 export async function parsedBy(
   ctx: LoadContext,
   format: RegisteredFormat,
   reader: DataFormatProvider,
   data: Parameters<DataFormatProvider['parse']>[1],
   params?: Parameters<DataFormatProvider['parse']>[2],
+  failed: ParseFailure = {},
 ) {
+  const heard = ctx.engine.state.data.events.cell.stateUpdated.subscribe((e) => {
+    if (e.cell.status === 'error') failed.why ??= e.cell.errorText;
+  });
   try {
     return await reader.parse(ctx.engine, data, params);
   } catch (e) {
     // a cancel (or a coded refusal) is not the data being unreadable
     if (isCodedError(e) || ctx.signal.aborted) throw e;
-    throw unreadable(format, redactText(String((e as Error)?.message ?? e)), e);
+    // (what comes after a failed cell is about the cell, by its id)
+    throw unreadable(format, data, failed.why ?? (e instanceof Error ? String(e) : engineMessage(e)), e);
+  } finally {
+    heard.unsubscribe();
   }
 }
 
-/** `struct.data.unreadable`: the data is not the format (the reader's words, or what it lacked, are the detail). */
-export function unreadable(format: RegisteredFormat, reason: string, cause?: unknown) {
+/** A fault of the reader's code on data it did not expect: words for who maintains it, not for who loads. */
+const CodeFault = /^(?:Error: )*(?:Type|Range|Reference|Syntax)Error: /;
+/** How much of the data a message quotes: enough to see what it is ("<!DOCTYPE html>"), never the file's contents. */
+const QuotedChars = 40;
+
+/**
+ * `struct.data.unreadable`: the data is not the format. The message has the reader's words and how the data begins (a
+ * page saved as a file, an error of the server); a fault of the reader's code is the detail alone.
+ */
+export function unreadable(
+  format: RegisteredFormat,
+  data: Parameters<DataFormatProvider['parse']>[1],
+  why?: string,
+  cause?: unknown,
+) {
   const code = 'struct.data.unreadable';
-  return codedError(code, codeMessage(code, { format: format.label }), reason, cause, { format: format.id, reason });
+  const reason = why ? redactText(withoutClass(why)) : 'nothing was read';
+  const begins = beginningOf(data);
+  const words = [
+    why && !CodeFault.test(why) ? `: ${reason.replace(/\.?$/, '.')}` : '.',
+    begins === '' ? ' It is empty.' : begins ? ` It begins with '${begins}'.` : '',
+  ].join('');
+  const message = `${codeMessage(code, { format: format.label })}${words === '.' ? '' : words}`;
+  return codedError(code, message, reason, cause, { format: format.id, reason });
+}
+
+/** A text's first words on one line, '' for an empty one; none for binary data. */
+function beginningOf(data: Parameters<DataFormatProvider['parse']>[1]): string | undefined {
+  const head = headOf(data as Parameters<typeof headOf>[0]).subarray(0, 512);
+  if (head.some((b) => b < 9 || (b > 13 && b < 32) || b === 127)) return undefined;
+  const text = new TextDecoder().decode(head).replace(/\s+/g, ' ').trim();
+  return plainText(redactText(text), QuotedChars).text;
 }
 
 /** What a routed format's command is told beside its source: the format, so it is not detected again. */
@@ -618,7 +797,9 @@ export { HierarchyPresets };
 export async function indexedUrl(ctx: LoadContext, url: string, field: string, id: string): Promise<string> {
   const refused = refusalOf(ctx, url);
   if (refused) throw refused;
-  const held = await ctx.engine.runTask(ctx.engine.managers.asset.resolve(Asset.Url(url), 'json'));
+  const held = await ctx.engine
+    .runTask((ctx.assets ?? ctx.engine.managers.asset).resolve(Asset.Url(url), 'json', { signal: ctx.signal }))
+    .catch(readFailed(ctx, id));
   try {
     const info = held.data as unknown;
     const found = Array.isArray(info) ? (info[0] as Record<string, unknown> | undefined)?.[field] : undefined;
@@ -626,8 +807,7 @@ export async function indexedUrl(ctx: LoadContext, url: string, field: string, i
   } finally {
     held.dispose();
   }
-  const code = 'struct.data.load-failed';
-  throw codedError(code, codeMessage(code, { message: `no entry '${id}'` }));
+  throw loadFailed(undefined, `no entry '${id}'`);
 }
 
 /**
@@ -644,7 +824,7 @@ export async function archiveFiles(
   const asset = Asset.Url(url);
   const manager = ctx.engine.managers.asset;
   if (kind === 'zip') {
-    const held = await ctx.engine.runTask(manager.resolve(asset, 'zip'));
+    const held = await ctx.engine.runTask(manager.resolve(asset, 'zip', { signal: ctx.signal }));
     try {
       return Object.entries(held.data)
         .filter(([, b]) => b instanceof Uint8Array && b.length > 0)
@@ -653,7 +833,7 @@ export async function archiveFiles(
       held.dispose();
     }
   }
-  const held = await ctx.engine.runTask(manager.resolve(asset, 'binary', { decompress: true }));
+  const held = await ctx.engine.runTask(manager.resolve(asset, 'binary', { decompress: true, signal: ctx.signal }));
   try {
     const name = (url.split(/[?#]/)[0].split('/').pop() || 'file').replace(/\.gz$/i, '');
     return [{ name, bytes: held.data.slice() }];
@@ -669,7 +849,7 @@ export async function archiveFiles(
 export async function loadAsTrajectory(
   ctx: LoadContext,
   scope: StructGroupScope,
-  files: readonly { readonly url: string; readonly binary: boolean }[],
+  files: readonly { readonly url: string; readonly binary: boolean; readonly label?: string }[],
   options: StructureLoadOptions,
 ): Promise<LoadResult> {
   for (const f of files) {
@@ -678,10 +858,17 @@ export async function loadAsTrajectory(
   }
   const { engine } = ctx;
   const before = cellRefs(engine);
-  const blob = await engine.builders.data.downloadBlob({
-    sources: files.map((f, i) => ({ id: `${i}`, url: Asset.Url(f.url), isBinary: f.binary })),
-    maxConcurrency: 6,
-  });
+  const blob = await read(
+    ctx,
+    engine.state.data
+      .build()
+      .toRoot()
+      .apply(DownloadBlob, {
+        sources: files.map((f, i) => ({ id: `${i}`, url: Asset.Url(f.url), isBinary: f.binary })),
+        maxConcurrency: 6,
+      }),
+    files.map((f) => calledOf(ctx, f.url, f.label)).join(', '),
+  );
   const trajectory = await engine.builders.structure.parseTrajectory(blob, {
     formats: files.map((_, i) => ({ id: `${i}`, format: 'cif' as const })),
   });

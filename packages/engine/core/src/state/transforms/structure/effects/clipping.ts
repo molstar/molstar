@@ -6,6 +6,7 @@
  */
 
 import { deepEqual } from '@molstar/core/util';
+import type { PluginContext } from '@molstar/engine/context';
 import { PluginStateTransform, PluginStateObject as SO } from '@molstar/engine/state/objects';
 import { ParamDefinition as PD } from '@molstar/core/util/param-definition';
 import { Script } from '@molstar/model/script/script';
@@ -47,36 +48,42 @@ const ClippingStructureRepresentation3DFromScript = PluginStateTransform.BuiltIn
   canAutoUpdate() {
     return true;
   },
-  apply({ a, params }) {
-    const structure = a.data.sourceData;
-    const clipping = Clipping.ofScript(params.layers, structure);
+  apply({ a, params }, plugin: PluginContext) {
+    return plugin.queryWork.run(function* (turns) {
+      const structure = a.data.sourceData;
+      const lociOf = yield* Script.lociInParts(params.layers, structure, turns);
+      const clipping = Clipping.ofScript(params.layers, structure, lociOf);
 
-    return new SO.Molecule.Structure.Representation3DState(
-      {
-        state: { clipping },
-        initialState: { clipping: Clipping.Empty },
-        info: structure,
-        repr: a.data.repr,
-      },
-      { label: `Clipping (${clipping.layers.length} Layers)` },
-    );
+      return new SO.Molecule.Structure.Representation3DState(
+        {
+          state: { clipping },
+          initialState: { clipping: Clipping.Empty },
+          info: structure,
+          repr: a.data.repr,
+        },
+        { label: `Clipping (${clipping.layers.length} Layers)` },
+      );
+    });
   },
-  update({ a, b, newParams, oldParams }) {
-    // a trajectory frame: the layers again on the new structure, in place
-    const structure = a.data.sourceData;
-    const structureChanged = structure !== b.data.info;
-    if (a.data.repr !== b.data.repr) return StateTransformer.UpdateResult.Recreate;
+  update({ a, b, newParams, oldParams }, plugin: PluginContext) {
+    return plugin.queryWork.run(function* (turns) {
+      // a trajectory frame: the layers again on the new structure, in place
+      const structure = a.data.sourceData;
+      const structureChanged = structure !== b.data.info;
+      if (a.data.repr !== b.data.repr) return StateTransformer.UpdateResult.Recreate;
 
-    const oldClipping = b.data.state.clipping!;
-    const newClipping = Clipping.ofScript(newParams.layers, structure);
-    if (!structureChanged && Clipping.areEqual(oldClipping, newClipping))
-      return StateTransformer.UpdateResult.Unchanged;
+      const oldClipping = b.data.state.clipping!;
+      const lociOf = yield* Script.lociInParts(newParams.layers, structure, turns);
+      const newClipping = Clipping.ofScript(newParams.layers, structure, lociOf);
+      if (!structureChanged && Clipping.areEqual(oldClipping, newClipping))
+        return StateTransformer.UpdateResult.Unchanged;
 
-    b.data.state.clipping = newClipping;
-    b.data.info = structure;
-    b.data.repr = a.data.repr;
-    b.label = `Clipping (${newClipping.layers.length} Layers)`;
-    return StateTransformer.UpdateResult.Updated;
+      b.data.state.clipping = newClipping;
+      b.data.info = structure;
+      b.data.repr = a.data.repr;
+      b.label = `Clipping (${newClipping.layers.length} Layers)`;
+      return StateTransformer.UpdateResult.Updated;
+    });
   },
 });
 

@@ -18,6 +18,9 @@ export function engineMessage(e: unknown): string {
   return String(e);
 }
 
+/** An engine message without the error classes it starts with ("Error: Unexpected token"): a person reads the words. */
+export const withoutClass = (message: string) => message.replace(/^(?:\w*(?:Error|Refusal): )+/, '');
+
 /**
  * Wraps what the engine threw: a coded error with `code`, `message` (the plugin's words) and the engine's message as
  * `detail`, the original as `cause`. A coded error passes through unchanged (wrapped once, at the bridge).

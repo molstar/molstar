@@ -1,6 +1,6 @@
 ---
 title: Colour and light
-description: 'How the canvas keeps light brighter than white, maps it to the screen with tone mapping or shows it on an HDR screen, and can shade in linear light: the settings, what they change and what they cost.'
+description: 'Light brighter than white, tone mapping, HDR screens and linear shading on the canvas: the settings, what they change and what they cost.'
 ---
 
 ## Light modes

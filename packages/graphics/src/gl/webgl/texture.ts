@@ -919,6 +919,7 @@ export function createCubeTexture(
     const level = 0;
     const cubeTarget = getCubeTarget(gl, side as CubeSide);
 
+    // biome-ignore lint/style/noRestrictedGlobals: decodes the faces its caller resolved
     const image = new Image();
     // an object URL made here, revoked once the image is decoded or failed
     let objectUrl: string | undefined;

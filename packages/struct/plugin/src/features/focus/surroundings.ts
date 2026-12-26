@@ -50,7 +50,11 @@ export const FocusSurroundings: StructBehavior<Record<string, unknown>> = {
  * behind the last and counted by settle. Off: nothing drawn, the chunk loaded only once on. Its checkpoint level draws
  * again what a restore took away.
  */
-export function followSurroundings(ctx: StructFeatureContext): () => Promise<void> {
+export function followSurroundings(ctx: StructFeatureContext): {
+  /** The drawing is as the focus says now. */
+  settled(): Promise<void>;
+  dispose(): Promise<void>;
+} {
   const { engine, models } = ctx;
   let drawing: SurroundingsDrawing | undefined;
   let queue: Promise<void> = Promise.resolve();
@@ -93,7 +97,7 @@ export function followSurroundings(ctx: StructFeatureContext): () => Promise<voi
   const offs = [listen(models.behaviors, sync), listen(models.focus.current, sync)];
   sync();
   // awaited by the plugin's disposal before the engine goes: the queue drained, the drawing undone
-  return async () => {
+  const dispose = async () => {
     disposed = true;
     for (const off of offs) off();
     await queue;
@@ -105,4 +109,5 @@ export function followSurroundings(ctx: StructFeatureContext): () => Promise<voi
       // the engine is going with it
     }
   };
+  return { settled: () => queue, dispose };
 }

@@ -2,6 +2,9 @@
 
 Mol* extension for ANVIL membrane orientation, with entries for Struct*
 
+For a molecule in a web page, start with [`molstar`](https://molstar.org/docs/v6/start/in-a-page/); in an app, with
+[`@molstar/struct-viewer`](https://molstar.org/docs/v6/viewers/embedding-struct/).
+
 Computes a structure's membrane orientation locally with the ANVIL algorithm and draws the membrane. It has a Mol*
 plugin behavior and lazy Struct* entries, `@molstar/anvil-extension/struct-plugin` and `/struct-viewer`. Also used by
 `@molstar/membrane-orientation-server`.

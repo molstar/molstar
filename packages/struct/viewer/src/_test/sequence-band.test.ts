@@ -4,12 +4,20 @@
  * @author David Sehnal <david.sehnal@gmail.com>
  */
 
-import { afterAll, afterEach, beforeAll, describe, expect, it } from 'vitest';
+import { afterAll, afterEach, beforeAll, describe, expect, it, vi } from 'vitest';
 import type { StructPlugin } from '@molstar/struct-plugin';
+import { DefaultStructPluginSpec } from '@molstar/struct-plugin/default';
+import { testStructPlugin } from '@molstar/struct-plugin/testing';
 import { SceneTreeModel } from '../views/scene/scene-tree.js';
-import { sequenceBandShown } from '../views/sequence/sequence-band.js';
+import {
+  bandContentHeight,
+  sequenceBandHeight,
+  sequenceBandRoom,
+  sequenceBandShown,
+} from '../views/sequence/sequence-band.js';
 import { SequenceInspectorModel } from '../views/sequence/sequence-inspector-model.js';
-import { crowdedCif, defaultPlugin, ligandsCif, load1cbs } from './fixture.js';
+import { bandShownFor } from '../views/sequence/sequence-menu.js';
+import { crowdedCif, defaultPlugin, ligandsCif, load1cbs, submenu } from './fixture.js';
 
 // The sequence band and the Sequence node, headless (viewer › Sequence): when the band shows (EC-44, EC-124), the
 // Sequence row's facts and menu, the inspector's model over a real plugin (its chains through the search, 1,000 of
@@ -68,6 +76,41 @@ describe('the band shows', () => {
     expect(shown.value).toBe(true);
   });
 
+  it('has its room from the moment a load builds the structure, and keeps it as the band comes', async () => {
+    const room = sequenceBandRoom(plugin);
+    const told: string[] = [];
+    disposers.push(
+      room.listen(() => told.push(`${room.value} ${plugin.models.loads.state.value.at(-1)?.state ?? 'landed'}`)),
+    );
+    await load1cbs(plugin);
+    expect(told).toEqual(['true building']);
+    expect(sequenceBandShown(plugin).value).toBe(true);
+    await run('sequence.set-style', { style: 'none' });
+    expect(room.value).toBe(false);
+    await run('sequence.set-style', { style: 'tracks' });
+  });
+
+  it('has the height of the tracks to come from the moment a load builds the structure, then its content’s', async () => {
+    const more = { id: 'test.more', label: 'More', auto: () => true, layer: () => ({ type: 'ruler' }) };
+    const own = await testStructPlugin({
+      features: [...DefaultStructPluginSpec().features, { id: 'test', title: 'Test', sequenceTracks: [more] }],
+      replace: true,
+    });
+    disposers.push(() => void own.dispose());
+    const height = sequenceBandHeight(own);
+    const told: string[] = [];
+    disposers.push(
+      height.listen(() => told.push(`${height.value} ${own.models.loads.state.value.at(-1)?.state ?? 'landed'}`)),
+    );
+    await load1cbs(own);
+    expect(told).toEqual(['134 building']);
+    bandContentHeight(own).set(120);
+    expect(height.value).toBe(120);
+    bandContentHeight(own).set(undefined);
+    await own.commands.run('sequence.set-chains', { chains: 'all', apart: true });
+    expect(height.value).toBeUndefined();
+  });
+
   it('EC-44: a structure with no polymer has no band and no Sequence node', async () => {
     // a polymer of one residue and ligands: the Sequence node shows; the same file's ligands alone have none
     await loadData(ligandsCif(2));
@@ -88,6 +131,53 @@ describe('the band shows', () => {
 });
 
 describe('the Sequence node', () => {
+  it('its eye while the band’s chunk loads: on, pressed off at once, and the band never appears; on again, once', async () => {
+    // a plugin of its own: the viewer not made yet
+    const own = await defaultPlugin();
+    const seq = own.models.sequence;
+    const model = seq as unknown as { make(): Promise<unknown> };
+    const make = model.make.bind(model);
+    let open!: () => void;
+    let gate = new Promise<void>((r) => (open = r));
+    const spy = vi.spyOn(model, 'make').mockImplementation(() => gate.then(make));
+    const drawn: unknown[] = [];
+    disposers.push(
+      () => open(),
+      () => spy.mockRestore(),
+      () => void own.dispose(),
+      seq.structure.listen((v) => void drawn.push(v)),
+    );
+    const r = await own.api.data.loadData({ data: ligandsCif(2), format: 'mmcif' }, { origin: 'host' });
+    if (!r.ok) throw new Error(r.message);
+    const structure = r.value.structures[0];
+    const m = new SceneTreeModel({
+      plugin: own,
+      run: (id, args = {}) => (own.commands as unknown as { run: typeof run }).run(id, args),
+    });
+    disposers.push(() => m.dispose());
+    await new Promise((f) => setTimeout(f, 0));
+    const row = m.rows.value.find((x) => x.group === 'sequence')!;
+    const eye = m.visible(row)!;
+    // the inspector's reads the same
+    const inspector = bandShownFor(seq, structure);
+    expect([eye.value, inspector.value]).toEqual([true, true]);
+    const off = m.toggleVisible(row);
+    expect(eye.value).toBe(false);
+    await off;
+    expect(inspector.value).toBe(false);
+    open();
+    await own.settle();
+    expect([eye.value, inspector.value, sequenceBandShown(own).value, drawn]).toEqual([false, false, false, []]);
+    // on, off and on again while it is made
+    gate = new Promise<void>((f) => (open = f));
+    const sent = [m.toggleVisible(row), m.toggleVisible(row), m.toggleVisible(row)];
+    expect(eye.value).toBe(true);
+    open();
+    await Promise.all(sent);
+    await own.settle();
+    expect([eye.value, inspector.value, drawn]).toEqual([true, true, [structure]]);
+  });
+
   it('its row: "3 tracks · auto", the eye the band, a pick its inspector; its menu every F-SEQ-3 action', async () => {
     await load1cbs(plugin);
     const m = await tree();
@@ -101,7 +191,7 @@ describe('the Sequence node', () => {
     expect(m.visible(row)!.value).toBe(false);
     m.pick(row);
     expect(m.picked.value).toBe(`${structureOf()}/sequence`);
-    expect(m.familyTarget()).toBe(`@${structureOf()}`);
+    expect(m.familyTarget('styles')).toBe(`@${structureOf()}`);
     expect(m.hasMenu(row)).toBe(true);
     expect(m.menu(row).map((i) => i.label)).toEqual([
       'Add track',
@@ -111,7 +201,33 @@ describe('the Sequence node', () => {
       'Ligands and water',
       'Follow automatically',
       'Legend',
+      'Numbers',
+      'Lens',
     ]);
+    // what the ruler counts by: the file's by default
+    const numbers = () => submenu(m.menu(row).find((x) => x.id === 'core.sequence.numbers'));
+    expect(numbers().map((x) => [x.label, x.on])).toEqual([
+      ['Sequence', true],
+      ['Author', false],
+    ]);
+    numbers()[1].run();
+    await plugin.settle();
+    expect(plugin.models.sequence.numbering.value).toBe('auth');
+    expect(numbers().map((x) => x.on)).toEqual([false, true]);
+    await run('sequence.set-numbering', { numbering: 'label' });
+    // the lens: on by default, at the pointer, its values with it; each its command, live
+    const lens = () => submenu(m.menu(row).find((x) => x.id === 'core.sequence.lens'));
+    expect(
+      lens()
+        .filter((x) => x.on)
+        .map((x) => x.label),
+    ).toEqual(['Show', 'Values', 'Automatic', 'At the pointer']);
+    lens()
+      .find((x) => x.label === '61 residues')!
+      .run();
+    await plugin.settle();
+    expect(plugin.models.sequence.lens.value.positions).toBe(61);
+    await run('sequence.set-lens', { positions: 'auto' });
     await run('sequence.follow', { on: true });
   });
 
@@ -147,6 +263,9 @@ describe('the Sequence node', () => {
     expect(plugin.models.history.steps.value.length).toBe(steps + 2);
     await i.setStyle('tracks');
     await i.setLegend(true);
+    await i.setLens({ values: false });
+    expect(i.lens.value.values).toBe(false);
+    await i.setLens({ values: true });
   });
 
   it('the kinds: the ligands by default; a switch each and the menu’s toggles one step each, undone', async () => {
@@ -165,7 +284,7 @@ describe('the Sequence node', () => {
     // the row's menu: a toggle a kind (menuitemcheckbox), then Everything
     const m = await tree();
     const row = m.rows.value.find((r) => r.group === 'sequence')!;
-    const kinds = () => m.menu(row).find((x) => x.id === 'kinds')!.items!;
+    const kinds = () => submenu(m.menu(row).find((x) => x.id === 'core.sequence.kinds'));
     expect(kinds().map((x) => [x.label, x.choice, x.on])).toEqual([
       ['Ligands', undefined, true],
       ['Ions', undefined, false],

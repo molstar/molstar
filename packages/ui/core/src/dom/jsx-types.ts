@@ -82,6 +82,11 @@ export interface CommonProps<E extends Element> {
   children?: Child;
   /** Receives the element once its props are set. */
   ref?: (el: E) => void;
+  /**
+   * Classes of one's own. On a component's element a rule for one alone (`.mine`) loses to what keeps a page's
+   * `button {}` out (styles §9): give it its place (`.card .mine`), set it inline (`style`), or set a token
+   * (`--msui-…`), which any rule may.
+   */
   class?: MaybeReactive<string | undefined>;
   /** Classes toggled by flags; combined with `class`. */
   classList?: Readonly<Record<string, MaybeReactive<boolean | undefined>>>;

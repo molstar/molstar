@@ -14,11 +14,12 @@ import { render } from '../../dom/index.js';
 import type { ReadonlyState } from '@molstar/core/reactive';
 import { state } from '../../state.js';
 import { adoptStyles } from '../../styles/registry.js';
+import { installTooltips } from '../../components/tooltip/tooltip.js';
 import { StatusPill, TaskPill } from '../status-line.js';
 import type { StatusTask } from '../status-model.js';
 
 const Label = 'Loading the archive of notes';
-const Words = '1.2 of 3.4 MB';
+const Words = 'Downloading 1.2 of 3.4 MB';
 const Widths = [480, 200, 180];
 
 const task = state<StatusTask | undefined>({ id: 'download', label: Label, progress: 0.4, detail: Words, abort() {} });
@@ -73,6 +74,9 @@ function textWidth(el: HTMLElement, text: string): number {
 function measure(w: number): {
   labelWidth: number;
   firstWord: number;
+  labelText: string;
+  labelBottom: number;
+  wordsTop: number;
   wordsWidth: number;
   wordsWhole: number;
   wordsCut: boolean;
@@ -82,12 +86,15 @@ function measure(w: number): {
 } {
   const line = document.getElementById(`w${w}`);
   const words = line?.querySelector<HTMLElement>('[data-task] [role="progressbar"]')?.previousElementSibling;
-  const label = words?.previousElementSibling as HTMLElement | null | undefined;
+  const label = words?.parentElement?.previousElementSibling as HTMLElement | null | undefined;
   if (!line || !(words instanceof HTMLElement) || !label) throw new Error(`no task pill in the line ${w}`);
   const pill = line.querySelector<HTMLElement>('[data-task]')!;
   return {
     labelWidth: label.getBoundingClientRect().width,
     firstWord: textWidth(label, Label.split(' ')[0]),
+    labelText: label.innerText,
+    labelBottom: label.getBoundingClientRect().bottom,
+    wordsTop: words.getBoundingClientRect().top,
     wordsWidth: words.getBoundingClientRect().width,
     wordsWhole: textWidth(words, Words),
     wordsCut: words.scrollWidth - words.clientWidth > 1,
@@ -118,7 +125,7 @@ function measureParts(): { labelWidth: number; labelMin: number; partsWidth: num
   const line = document.getElementById('parts');
   const pill = line?.querySelector<HTMLElement>('[data-task]');
   const parts = pill?.querySelector<HTMLElement>('[role="progressbar"]')?.previousElementSibling;
-  const label = parts?.previousElementSibling?.previousElementSibling;
+  const label = parts?.parentElement?.previousElementSibling;
   if (!(parts instanceof HTMLElement) || !(label instanceof HTMLElement)) throw new Error('no task pill with parts');
   return {
     labelWidth: label.getBoundingClientRect().width,
@@ -140,14 +147,14 @@ messages.style.cssText = 'position: fixed; inset: 0; padding: 8px; background: #
 let drop = () => {};
 
 const taskWords = {
-  /** A message of `text` in a line `width` px wide, which a press opens whole: `lines` at most. */
-  async message(text: string, width: number, lines: number): Promise<void> {
+  /** A message of `text` in a line `width` px wide, which a press opens whole; whether it is cut. */
+  async message(text: string, width: number): Promise<boolean> {
     drop();
     document.body.append(messages);
     const off = render(
       () => (
         <div style={`width: ${width}px;`}>
-          <StatusPill icon={null} text={text} lines={lines} onClick={() => {}} />
+          <StatusPill icon={null} text={text} onClick={() => {}} />
         </div>
       ),
       messages,
@@ -160,6 +167,47 @@ const taskWords = {
       if (!a.timeline || a.timeline === document.timeline) a.finish();
     await frame();
     await frame();
+    const words = messages.querySelector('[data-tip-part]')!;
+    return words.scrollHeight > words.clientHeight + 1;
+  },
+  /** The same with nothing to press: its tips are on; whether the keyboard stops at it. */
+  async plain(text: string, width: number): Promise<boolean> {
+    drop();
+    document.body.append(messages);
+    const off = render(() => {
+      installTooltips(messages);
+      return (
+        <div style={`width: ${width}px;`}>
+          <StatusPill icon={null} text={text} />
+        </div>
+      );
+    }, messages);
+    drop = () => {
+      off();
+      messages.remove();
+    };
+    await frame();
+    await frame();
+    return !!messages.querySelector('[tabindex="0"]');
+  },
+  isAt: (): boolean => messages.contains(document.activeElement),
+  /** The tip shown now. */
+  tip: (): string => messages.querySelector('[role="tooltip"]:not([hidden])')?.textContent ?? '',
+  /** A finger held on the words for as long as shows a cut text. */
+  async holdFinger(): Promise<void> {
+    const at = messages.querySelector('[data-tip-part]')!;
+    const r = at.getBoundingClientRect();
+    const init = {
+      bubbles: true,
+      pointerType: 'touch',
+      pointerId: 7,
+      isPrimary: true,
+      clientX: r.x + 9,
+      clientY: r.y + 5,
+    };
+    at.dispatchEvent(new PointerEvent('pointerdown', { ...init, button: 0, buttons: 1 }));
+    await new Promise((done) => setTimeout(done, 800));
+    at.dispatchEvent(new PointerEvent('pointerup', init));
   },
   async ready(): Promise<boolean> {
     for (let i = 0; i < 100 && !document.querySelector('[data-task]'); i++) await frame();

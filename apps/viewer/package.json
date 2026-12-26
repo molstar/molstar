@@ -3,6 +3,9 @@
   "version": "6.0.0-dev.1",
   "type": "module",
   "description": "The classic Mol* Viewer (the v5 app on v6 packages) and its Viewer API for embedding in web pages",
+  "keywords": [
+    "molstar"
+  ],
   "license": "MIT",
   "repository": {
     "type": "git",

@@ -4,18 +4,18 @@
  * @author David Sehnal <david.sehnal@gmail.com>
  */
 
-import { describe, expect, it, vi } from 'vitest';
+import { describe, expect, it } from 'vitest';
+import { testStructPlugin } from '../../testing.js';
+import { codeMessage } from '../codes.js';
 
-// The catalog's rows load lazily and `createStructPlugin` awaits them (plugin › Codes): from a fresh module registry
-// (the rows not loaded), every message the plugin makes has its text, never the code form. This file resets modules,
-// so it runs isolated.
+// The catalog's rows are in the start (plugin › Codes): every message has its text, with a plugin or none.
 describe('the message texts at creation (plugin › Codes)', () => {
-  it('a creation that fails says its text, a composition issue is listed at once, a refused run says its text', async () => {
-    vi.resetModules();
-    const codes = await import('../codes.js');
-    const { testStructPlugin } = await import('../../testing.js');
-    expect(codes.codeTextsLoaded()).toBe(false);
+  it('a message made with no plugin has its text, a code the catalog lacks is its own', () => {
+    expect(codeMessage('struct.compose.core-missing')).toBe('A spec needs the core feature first');
+    expect(codeMessage('struct.nothing.here', { id: 'a' })).toBe('struct.nothing.here');
+  });
 
+  it('a creation that fails says its text, a composition issue is listed at once, a refused run says its text', async () => {
     const feature = (id: string, depends: string[] = []) => ({ id, title: id, depends });
     await expect(testStructPlugin({ overrides: { core: null } })).rejects.toMatchObject({
       code: 'struct.compose.core-missing',
@@ -23,7 +23,6 @@ describe('the message texts at creation (plugin › Codes)', () => {
     });
 
     const plugin = await testStructPlugin({ features: [feature('b', ['a']), feature('a')] as never });
-    expect(codes.codeTextsLoaded()).toBe(true);
     expect(plugin.issues.value.find((i) => i.code === 'struct.compose.dependency-order')?.message).toBe(
       '"a" was moved before "b", which needs it',
     );
@@ -31,19 +30,5 @@ describe('the message texts at creation (plugin › Codes)', () => {
     expect(out.ok).toBe(false);
     expect(JSON.stringify(out)).not.toMatch(/struct\.[a-z-]+\.[a-z-]+ \{/);
     await plugin.dispose();
-    vi.resetModules();
-  });
-
-  it('a catalog chunk that fails to load fails creation once, naming the chunk, and the failure sticks', async () => {
-    vi.resetModules();
-    vi.doMock('../catalog/index.js', () => {
-      throw new Error('no network');
-    });
-    const codes = await import('../codes.js');
-    const first = codes.loadCodeCatalog();
-    await expect(first).rejects.toThrow(/catalog chunk\) did not load/);
-    expect(codes.loadCodeCatalog()).toBe(first);
-    vi.doUnmock('../catalog/index.js');
-    vi.resetModules();
   });
 });

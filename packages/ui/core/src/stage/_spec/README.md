@@ -61,13 +61,12 @@ spec's sections (`stage §2`). The code is the truth for how.
   side and never wrap nor overlap: what does not fit is cut (`overflow: clip` with a margin for shadows and rings, in
   plain px: Chrome drops one with a `calc()`, its text with an ellipsis, whole on hover: the stage marks an item
   `data-tip-overflow` as the pointer comes to it unless it names itself, `data-tip`, `title`; the tip of an item's own
-  text wraps, never cut by its own line: a cut pill read whole; a status message wraps upwards, status §2), the first
-  item first (the bottom row: the status, then the oldest row slot; the lead's column before the top-right column). The
-  corner, the chip and the hover label never yield; the top-right column never cuts (it scrolls, a `ScrollArea`, in its
-  column, which ends above the bottom row: its height measured once a resize, `--msui-stage-bottom-height`); the band is
-  cut at the content's width. While the line draws anything the chrome under it starts past it
-  (`--msui-stage-toolbar-room`, by `:has`). Why one line each: slots on different lines never compete for one width, and
-  a slot that wrapped ran under the next.
+  text wraps, never cut by its own line: a cut pill read whole), the first item first (the bottom row: the status, then
+  the oldest row slot; the lead's column before the top-right column). The corner, the chip and the hover label never
+  yield; the top-right column never cuts (it scrolls, a `ScrollArea`, in its column, which ends above the bottom row:
+  its height measured once a resize, `--msui-stage-bottom-height`); the band is cut at the content's width. While the
+  line draws anything the chrome under it starts past it (`--msui-stage-toolbar-room`, by `:has`). Why one line each:
+  slots on different lines never compete for one width, and a slot that wrapped ran under the next.
 - **The lead stacks** (`lead`): its items one over another (a playback deck over a frames bar), each one line cut on its
   own to the column (an ellipsis, whole on hover, marked as a line's are), the column yielding to the top-right column
   beside it. Why: an app's lead holds several bars at once, and side by side the first was cut to nothing.
@@ -107,6 +106,9 @@ spec's sections (`stage §2`). The code is the truth for how.
   its words `StageLabels.more(n)` and `fewer`; the app gives `max` 1 while compact.
 - **An element outside the stage** (a band above it, a pane of its own) drives the stage's hover label by `relayHover`
   (`components/hover-label`, hover-label §2).
+- **The bottom line** (`--msui-stage-bottom-line`, a toolbar block's height, 40): the row's slots, the selection's bar
+  (as high as it) and a part in `chips` that is no list of chips are centred on it, level with the toolbar. Why: set on
+  one bottom edge, parts of three heights have three middles.
 - **The bottom row's slots** (`row`, `StageModel.row`, `showInRow(id, shown)`): what the person works on that shares the
   bottom row (a selection bar, a playback chip), one slot each, side by side before the corner's toolbar, in the order
   they came (the newest nearest the toolbar; shown again, last). Why: what comes never moves what is there, and the
@@ -182,19 +184,24 @@ spec's sections (`stage §2`). The code is the truth for how.
   (`raiseDrawn`, pure: the lowest free place), at once and as that changes, measured once a resize, never a frame. The
   app draws it there. The hover label raises nothing. Why the status beside and not under: a message comes and goes, and
   the axes would jump with each; a bar stays while the person works on it.
-- **`reserve`** (px, a value or a state; default 0): the bottom centre's width kept clear (`--msui-stage-reserve`): with
-  it the `chips` column is never narrower (nor than the chips' least), and the status stops at its side of the middle or
-  where the corner and that column leave it no more, the less of the two, so it never runs under what the canvas draws
-  at the middle of its bottom edge (a scale line), and a wide corner never pushes the row past its edge. A corner wider
-  than its side moves the clear width towards the status. Not while the status has a row of its own (compact, a bar in
-  the row, `data-stacked`: one too narrow for a least status beside it): the corner's row is then the chips' up to the
-  corner. Why beside `drawn`: with room, the row leaves the middle alone and nothing moves.
+- **`reserve`** (px, a value or a state; default 0): the bottom centre's width kept (`--msui-stage-reserve`): with it
+  the `chips` column is never narrower (nor than the chips' least), and the status stops at its side of the middle or
+  where the corner and that column leave it no more, the less of the two, so no message moves what is at the middle, and
+  a wide corner never pushes the row past its edge. A corner wider than its side moves the middle towards the status.
+  While the status has a row of its own (compact, a bar in the row, `data-stacked`: one too narrow for a least status
+  beside it) the corner's row is the chips' up to the corner; a part there that is no list of chips (a `ScaleBar`, as
+  wide as `reserve`) stays at the row's middle, or as near it as the corner leaves, past what the canvas draws at the
+  left. Why: a selection's bar comes and goes in the corner, and the scale would jump to the row's start with each.
+- **What is read over the canvas has a surface or a halo**: a message and a task the toolbar's surface, centred on the
+  bottom line (`--msui-status-*`, status §2); a `ScaleBar`, which has no surface of its own, a halo of the canvas's
+  color (`--msui-scale-bar-edge`, scale-bar §2). Why: the picture has any color, the text's own included.
 - **`insets`** (a value or a state, `StageInsets`, px, each 0 when not given): what covers the stage: its four edges
   (`top`, `right`, `bottom`, `left`: docked parts over it, the content's rectangle, shell §2.1) and its bottom edge from
-  each corner (`bottomLeft`, `bottomRight`: a shell's shared chrome over this pane, its port's insets). Every slot keeps
-  clear (`--msui-stage-inset-*`, `--msui-stage-cover-*`): the band and the overlays inside the four, the line and the
-  lead's line an edge in from them, the bottom row past the corners' covers too. The stage does not know what covers it:
-  the app passes the shell's rectangle.
+  each corner (`bottomLeft`, `bottomRight`: a shell's shared chrome over this pane, its port's insets), its top from the
+  right one (`topRight`: the shell's corner; the toolbar line and the lead's line end before it). Every slot keeps clear
+  (`--msui-stage-inset-*`, `--msui-stage-cover-*`): the band and the overlays inside the four, the line and the lead's
+  line an edge in from them, the bottom row past the corners' covers too. The stage does not know what covers it: the
+  app passes the shell's rectangle.
 - **A marks layer** (`marks`, `data-msui-stage-marks`): a slot over the canvas and under every chrome slot (first in the
   ink: the line, the band, the lead, the bottom row and `overlays` paint over it), the content's rectangle wide (the
   insets apply); no `data-stage-chrome` (the docking guides keep clear of chrome, not of marks); it takes no pointer,
@@ -222,10 +229,13 @@ where it is (`hoverPlacement`).
 
 - **Auto** (default, `hoverAt`): the corner on a roomy stage, beside the pointer on a narrow (`compactWidth`) or short
   (`shortHeight`) one: a small pane or a window, where a corner label would cover the middle of the canvas or be
-  squeezed. The corner while the size is unknown (headless). **Corner**: the stage's bottom right, above the corner's
-  toolbar (`--msui-hover-label-*` on the corner), its own width (the cell is as narrow as a folded toolbar); it does not
-  move. **Top right** (`top-right`): the first of the top-right column (§2), below the band (`--msui-stage-top-inset`)
-  and the edge, its own width; it does not move. **Cursor**: beside the pointer (hover-label §1).
+  squeezed. The corner while the size is unknown (headless). **Corner**: the stage's bottom right, above the bottom bar,
+  a message on a row of its own too (`--msui-hover-label-*` on the corner; its offset parent is the bar), so the label
+  never covers the status line's buttons; its own width (the cell is as narrow as a folded toolbar). **Top right**
+  (`top-right`): the first of the top-right column (§2), below the band (`--msui-stage-top-inset`) and the edge, its own
+  width; it does not move. **Cursor**: beside the pointer (hover-label §1).
+- **The app's own** (`hoverLabel`): drawn in the stage's place for it, given the model; at the pointer it stands in the
+  corner (following the pointer is the label's own code). `null`: none.
 
 ### 3.3 The active tool's chip
 
@@ -260,7 +270,8 @@ tool's state is one pattern, so every tool says it the same way.
   element it is placed in (the closest `[data-msui-stage]`, else its parent) is narrower than `StageCompactWidth` (that
   element's width, not its own: its own changes as it folds).
 - **Text and icon are the app's**: `labels` (`StageToolbarLabels`, `DefaultStageToolbarLabels` English; the row's name
-  is `labels.tools`, no `aria-label` beside it), `foldedIcon` (`wrench`).
+  is `labels.tools`, no `aria-label` beside it), `foldedIcon` (`wrench`) and `foldedLabel` (`labels.folded`), each a
+  state: what is on in the toolbar the button holds.
 - On touch a tap opens a button's menu with its own action first (`components/toolbar`'s rule).
 - Its menus are the one menu level (context-menu §1, §2): a folded toolbar's submenu stays while the pointer heads into
   it across the rows between (menu aim), and opens on the side with room.

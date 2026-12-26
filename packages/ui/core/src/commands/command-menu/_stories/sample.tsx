@@ -12,7 +12,7 @@
 import { State } from '@molstar/core/reactive';
 import { ParamDefinition as PD } from '@molstar/core/util/param-definition';
 import { CommandManager } from '../../manager.js';
-import type { CommandDefinition, CommandFormat, CommandMenuPrefix } from '../../types.js';
+import type { CommandDefinition, CommandFormat, CommandMenuItem, CommandMenuPrefix } from '../../types.js';
 import { setAttr, watch } from '../../../dom/index.js';
 import type { CommandFieldView, CommandFormView, CommandMenuAssistant } from '../command-menu.js';
 import { paramField } from '../../../forms/param-fields.js';
@@ -325,6 +325,12 @@ export const prefixes: readonly CommandMenuPrefix[] = [
     items: () => [{ id: 's1', label: 'Overview', detail: 'snapshot 1', icon: 'camera', run: () => {} }],
   },
 ];
+
+/** What a text itself is: a sample's id, "s-103". */
+export const rowsOf = (text: string): readonly CommandMenuItem[] => {
+  const id = /^s-\d+$/i.exec(text.trim())?.[0].toUpperCase();
+  return id ? [{ id, label: `Open ${id} from the samples`, icon: 'box', run: () => {} }] : [];
+};
 
 /** A fake assistant: words naming a color propose Color…; others are "asked". */
 export function fakeAssistant(ready = true): CommandMenuAssistant {

@@ -8,7 +8,6 @@ import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { OrderedSet } from '@molstar/core/data/int';
 import { StateSelection } from '@molstar/core/state';
 import { Task } from '@molstar/core/task';
-import { SingleAsyncQueue } from '@molstar/core/util/single-async-queue';
 import { StructureElement } from '@molstar/model/model/structure';
 import type { Structure } from '@molstar/model/model/structure';
 import {
@@ -125,12 +124,9 @@ describe('settle: a counter per source', () => {
 
   it('volume streaming: its pending reads and updates until the last one queued ran', async () => {
     // the behavior's queue alone: a streaming entry needs a server (never reached in tests)
-    const behavior = Object.assign(Object.create(VolumeStreaming.Behavior.prototype), {
-      plugin: host.engine,
-      updateQueue: new SingleAsyncQueue(),
-      lastJob: 0,
-      streamingDone: undefined,
-    }) as { enqueue(job: () => Promise<void>): void };
+    const behavior = new VolumeStreaming.Behavior(host.engine, { entries: [] } as never) as unknown as {
+      enqueue(job: () => Promise<void>): void;
+    };
     const gates = [gatedTask('a'), gatedTask('b'), gatedTask('c')];
     const ran: string[] = [];
     const job = (i: number) => async () => {

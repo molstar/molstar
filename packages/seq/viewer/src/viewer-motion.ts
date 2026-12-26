@@ -17,7 +17,7 @@ import type {
 } from '@molstar/seq-core/story';
 import { axisTotal, nearestOffsetOf, type SpecModel, type ViewModel } from '@molstar/seq-viewer/models';
 import type { AnimationRequest, SeqAnimation, SeqAnimationParticipant } from '@molstar/seq-viewer/ports';
-import type { SeqStoryPart } from './story.js';
+import type { SeqMotionPart } from './story.js';
 import type { SeqViewer } from './viewer.js';
 import type { FrameClock } from './viewer-clock.js';
 
@@ -49,8 +49,8 @@ export class ViewerMotion {
   constructor(
     private readonly viewer: SeqViewer,
     private readonly clock: FrameClock,
-    /** The stories and transitions the spec lists (`story`): none, every jump a cut and no step entered. */
-    private readonly part: SeqStoryPart | undefined,
+    /** The transitions the spec lists (`story`'s, else `motion`): none, every jump a cut. */
+    private readonly part: SeqMotionPart | undefined,
     animation: (participant: SeqAnimationParticipant) => SeqAnimation,
   ) {
     this.spec = viewer.spec;
@@ -84,12 +84,14 @@ export class ViewerMotion {
   }
 
   /**
-   * Whether a motion, a jump's or a story's, is a cut: `view.motion` (`cut`; `platform`: the platform's reduced motion;
+   * Whether a motion, a jump's or a story's, is a cut: `view.motion` (`cut`; `platform`: the platform's reduced motion or the host's;
    * `animate`: never), one item for both (_spec/commands.md, Configuration).
    */
   private get _cut(): boolean {
     const motion = this.viewer.config.view.motion;
-    return motion === 'cut' || (motion === 'platform' && this.viewer.reducedMotion);
+    return (
+      motion === 'cut' || (motion === 'platform' && (this.viewer.reducedMotion || this.viewer.hostReducedMotion()))
+    );
   }
 
   /** Each leading section's viewport in the model now (what a jump goes to), by address. */
@@ -170,6 +172,12 @@ export class ViewerMotion {
     this._request = { request, plan, ...(jumps !== undefined ? { jumps } : {}) };
   }
 
+  /** Another document: what was drawn was the last one's, so its first view is a cut (the sections' names may be the same). */
+  forget(): void {
+    this.end();
+    this.drawnViews.clear();
+  }
+
   /** Ends a running motion where the model is (no frame left over it). */
   end(): void {
     if (!this._request) return;
@@ -224,7 +232,10 @@ export class ViewerMotion {
     r?.request.cancel();
     this._request = undefined;
     this._clearFrame();
-    for (const [address, v] of drawn) this.view.setViewport(address, v);
+    // no hand's move: a press during a focus's motion keeps the way back (_spec/models.md "ViewModel", Home)
+    this.view.automatic(() => {
+      for (const [address, v] of drawn) this.view.setViewport(address, v);
+    });
     this.viewer.draw();
   }
 

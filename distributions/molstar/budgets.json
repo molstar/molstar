@@ -1,0 +1,12 @@
+{
+  "molstar-view.js": 1800,
+  "molstar-seq.js": 800,
+  "molstar-view.global.js": 3200,
+  "types": {
+    "molstar-view.d.ts": 45,
+    "molstar-mvs.d.ts": 100,
+    "molstar-molql.d.ts": 50,
+    "molstar-seq.d.ts": 5,
+    "molstar-view.md": 70
+  }
+}

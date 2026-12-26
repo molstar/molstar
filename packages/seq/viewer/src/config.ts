@@ -23,12 +23,6 @@ import { DefaultStoryConfig, type StoryConfig } from '@molstar/seq-core/story';
 /** What the models and behaviors read; read-only after composition. */
 export interface ViewerConfig {
   readonly foundations: { readonly preset: 'comfortable' | 'compact' };
-  readonly density: {
-    /** The least pixels a position needs for its letter to be drawn. */
-    readonly letterMinPx: number;
-    /** The least pixels a position needs for a dot. */
-    readonly dotMinPx: number;
-  };
   readonly bindings: { readonly preset: 'default' | 'genome-browser' };
   readonly store: {
     /** The loaded bytes the data store keeps (64 MB). */
@@ -139,6 +133,37 @@ export interface ViewerConfig {
      */
     readonly cyclicArc: 'wrap' | 'hull';
   };
+  /** The lenses made over the viewer (`createLenses`, _spec/models.md "Lenses"): none unless an application makes them. */
+  readonly lens: {
+    /** The follower shows (true once it is made); `Lenses.enabled` from then on. */
+    readonly enabled: boolean;
+    /** The picture: `auto` (the first that answers) or one's name. */
+    readonly picture: string;
+    /** The section's tracks in it: `all`, the `hovered` one, or these (addresses or ids). */
+    readonly tracks: 'all' | 'hovered' | readonly string[];
+    /** The positions its window holds: `auto` (31 at the pointer, what fits in the page), or a number. */
+    readonly positions: number | 'auto';
+    /** The most height at the pointer, px (140: the ruler, the letters, four tracks); more scrolls. */
+    readonly maxHeight: number;
+    /** A position's width, px (12). */
+    readonly cellPx: number;
+    /** The px of the view its window holds the positions of at least, so it moves slowly on a long one (0: letters always). */
+    readonly steadyPx: number;
+    /** At the pointer it shows where a position is narrower than this on the view, px; `auto`: where no letter is drawn. */
+    readonly belowPx: number | 'auto';
+    /** Gone past `belowPx`, it returns this much under it, px (2). */
+    readonly hysteresisPx: number;
+    /** How long a pointer is on a place before it first shows there, ms (150). */
+    readonly showMs: number;
+    /** How long it stays once the pointer is on no place, ms (150): a gap between blocks does not hide it. */
+    readonly graceMs: number;
+    /** How long its window rests before data it does not hold is asked for, ms (80). */
+    readonly settleMs: number;
+    /** What it follows: the `pointer` on the view, or any `hover` of the view (a linked host's too). */
+    readonly follows: 'pointer' | 'hover';
+    /** Marks what each shows on the view: its ends, and a pin's number (true). */
+    readonly mark: boolean;
+  };
   /**
    * Navigators (_spec/commands.md "Configuration", Navigators): the default navigator of every linear section (`rail`, a
    * ruler rail; `none`), what a drag from outside a window does (`sweep` a new window and zoom to it; `pan`: centre
@@ -167,6 +192,13 @@ export interface ViewerConfig {
     readonly squareHint: boolean;
     readonly direction: 'display' | 'genomic';
     readonly zoomStrip: { readonly minPx: number; readonly heightPx: number; readonly overBlocks: ZoomOverBlocks };
+  };
+  readonly focus: {
+    /**
+     * What a host's cleared focus does to the view (`back`): `back` returns it to where it was before the first of the
+     * focuses in a row, `fit` shows the whole, `keep` nothing. A view moved by hand since the focus stays.
+     */
+    readonly cleared: 'back' | 'fit' | 'keep';
   };
   readonly view: {
     /** The steps back the view's history of jumps keeps (50): the oldest goes first. */
@@ -348,7 +380,6 @@ export interface ViewerConfig {
 
 export const DefaultViewerConfig: ViewerConfig = {
   foundations: { preset: 'comfortable' },
-  density: { letterMinPx: 7, dotMinPx: 2 },
   bindings: { preset: 'default' },
   store: { cacheBytes: 64 * 1024 * 1024, inFlight: 6, tileBins: 1024 },
   hover: { projectLinked: true, closeCodons: true, card: true, cardItems: 8, tooltipLines: 3 },
@@ -363,6 +394,22 @@ export const DefaultViewerConfig: ViewerConfig = {
   viewport: { maxPxPerPosition: 32, groupEqualAxes: true, onResize: 'keep-zoom' },
   rows: { zoom: DefaultRowsZoom },
   follow: { followerMoves: 'lead', cyclicArc: 'wrap' },
+  lens: {
+    enabled: true,
+    picture: 'auto',
+    tracks: 'all',
+    positions: 'auto',
+    maxHeight: 140,
+    cellPx: 12,
+    steadyPx: 0,
+    belowPx: 'auto',
+    hysteresisPx: 2,
+    showMs: 150,
+    graceMs: 150,
+    settleMs: 80,
+    follows: 'pointer',
+    mark: true,
+  },
   navigator: {
     form: 'rail',
     rowsRail: 'always',
@@ -376,6 +423,7 @@ export const DefaultViewerConfig: ViewerConfig = {
     direction: 'display',
     zoomStrip: DefaultZoomStrip,
   },
+  focus: { cleared: 'back' },
   view: {
     historyLimit: 50,
     backOnFocused: true,
@@ -417,6 +465,9 @@ export const DefaultViewerConfig: ViewerConfig = {
       'rows.tree': ['Shift+T'],
       // the keys panel: what the view answers to (a printable key: whatever Shift types it)
       'help.keys': ['?'],
+      // the lens at the pointer kept, and the last one kept closed (`createLenses`: no such command without it)
+      'lens.pin': ['p', 'P'],
+      'lens.close': ['Escape'],
       // a track header's menu at the keyboard cursor (the `headers` behavior's; Enter on a header too)
       'headers.menu': ['ContextMenu', 'Shift+F10'],
       // the platforms' find next and previous, in the canvas only (a host's box keeps its own; Mod+f stays the host's)

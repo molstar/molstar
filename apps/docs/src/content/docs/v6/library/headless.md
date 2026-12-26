@@ -73,4 +73,4 @@ await plugin.init();
 ```
 
 Video is not part of this package: `VideoHeadlessPluginContext` in `@molstar/video-export-extension/headless` renders
-animations ([Video export](/docs/v6/graphics/video-export/)).
+animations ([Video export](/docs/v6/library/video-export/)).

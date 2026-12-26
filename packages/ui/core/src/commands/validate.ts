@@ -152,12 +152,13 @@ function isNumberArray(v: unknown): v is ArrayLike<unknown> & { every(f: (x: unk
  */
 export function refusalOf(
   answer: true | string | undefined | CommandRefusal,
-): { message: string; field?: string; detail?: { code: string; data?: unknown } } | undefined {
+): { message: string; hint?: string; field?: string; detail?: { code: string; data?: unknown } } | undefined {
   if (answer === true || !answer) return undefined;
   if (typeof answer === 'string') return { message: answer };
-  const { message, code, data, field } = answer;
+  const { message, code, data, field, hint } = answer;
   return {
     message,
+    ...(hint ? { hint } : {}),
     ...(field !== undefined ? { field } : {}),
     detail: { code, ...(data !== undefined ? { data } : {}) },
   };

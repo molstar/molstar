@@ -10,6 +10,7 @@ import { createRoot, onCleanup } from '@molstar/ui/dom/scope';
 import {
   type CardBox,
   cardHasLink,
+  type HoverCardLens,
   type HoverCardPlace,
   type HoverCardPort,
   type HoverCardShowOptions,
@@ -92,8 +93,10 @@ function common(a: CardBox, b: CardBox): CardBox {
 const covers = (at: { x: number; y: number }, size: { width: number; height: number }, b: CardBox) =>
   at.x < b.x + b.width && b.x < at.x + size.width && at.y < b.y + b.height && b.y < at.y + size.height;
 
-/** @internal `@molstar/ui`'s card, mounted in the canvas's element: one, reused. */
-export function cardDomPort(options: { readonly maxWidth?: number } = {}): (container: HTMLElement) => HoverCardPort {
+/** @internal `@molstar/ui`'s card, mounted in the canvas's element (or in `mount`): one, reused. */
+export function cardDomPort(
+  options: { readonly maxWidth?: number; readonly mount?: HTMLElement } = {},
+): (container: HTMLElement) => HoverCardPort {
   return (container) => {
     const doc = container.ownerDocument;
     const card = doc.createElement('div');
@@ -126,7 +129,9 @@ export function cardDomPort(options: { readonly maxWidth?: number } = {}): (cont
       columnGap: 'var(--msui-space-2)',
       paddingBlockEnd: 'var(--msui-space-1)',
     });
-    card.append(title, rows);
+    const slot = doc.createElement('div');
+    slot.style.cssText = 'display: none; flex: none;';
+    card.append(slot, title, rows);
     const pool: [HTMLElement, HTMLElement][] = [];
     const seat = doc.createElement('div');
     seat.className = 'seq-hover-seat';
@@ -139,12 +144,25 @@ export function cardDomPort(options: { readonly maxWidth?: number } = {}): (cont
       // laid out only while a card is tied to it: at its last place it would lengthen the page of a canvas grown shorter
       display: 'none',
     });
-    container.append(seat, card);
+    container.append(seat);
+    (options.mount ?? container).append(card);
     let place: HoverCardPlace | undefined;
     let side = '';
     let floated: { readonly handle: FloatHandle; end(): void } | undefined;
     /** Where the card is, in the window: `placeCard` in the canvas's px (`scale`: its UI drawn scaled). */
     const settle = (scale: number) => {
+      if (lens) {
+        const at = lens.place({
+          width: card.offsetWidth * scale,
+          height: card.offsetHeight * scale,
+          lens: slot.offsetHeight * scale,
+        });
+        side = at.side;
+        // its picture stays by the data: the rows are on its other side
+        slot.style.order = side === 'above' ? '1' : '';
+        card.style.maxHeight = `${Math.max(at.room, slot.offsetHeight * scale) / scale}px`;
+        return at;
+      }
       const o = container.getBoundingClientRect();
       const win = doc.defaultView!;
       const { anchor, pointer, view } = place!;
@@ -185,6 +203,26 @@ export function cardDomPort(options: { readonly maxWidth?: number } = {}): (cont
         return { handle, end };
       });
     let shown: HoverCardShowOptions | undefined;
+    let lens: HoverCardLens | undefined;
+    /** Shows the surface where its parts have it: the seat the card's anchor, a lens's the whole view. */
+    const put = () => {
+      const { style } = seat;
+      style.display = '';
+      const a = lens ? undefined : place!.anchor;
+      style.transform = a ? `translate(${a.x}px, ${a.y}px)` : '';
+      style.width = a ? `${a.width}px` : '100%';
+      style.height = a ? `${a.height}px` : '100%';
+      if (floated) floated.handle.place();
+      else floated = start();
+    };
+    /** Takes the rows away, and the surface with them unless a lens is in it. */
+    const clear = () => {
+      if (!lens) return hide();
+      shown = undefined;
+      title.style.display = rows.style.display = 'none';
+      card.style.pointerEvents = 'none';
+      floated?.handle.place();
+    };
     const enter = () => shown?.enter?.();
     const leave = () => shown?.leave?.();
     const hide = () => {
@@ -241,19 +279,32 @@ export function cardDomPort(options: { readonly maxWidth?: number } = {}): (cont
         rows.style.display = c.rows.length ? '' : 'none';
         // a card with a link takes the pointer (entered across the gap); one without never steals a hover from the data
         card.style.pointerEvents = cardHasLink(c) ? 'auto' : 'none';
-        card.style.display = '';
-        const { anchor } = at;
-        Object.assign(seat.style, {
-          display: '',
-          transform: `translate(${anchor.x}px, ${anchor.y}px)`,
-          width: `${anchor.width}px`,
-          height: `${anchor.height}px`,
-        });
-        if (floated) floated.handle.place();
-        else floated = start();
+        card.style.display = lens ? 'flex' : '';
+        put();
       },
-      hide,
+      hide: clear,
+      lens(l) {
+        if (l === lens) return void (l && floated?.handle.place());
+        const rowsShown = shown !== undefined;
+        lens = l;
+        slot.replaceChildren(...(l ? [l.element] : []));
+        slot.style.display = l ? '' : 'none';
+        slot.style.order = '';
+        // the lens gives the surface its width: the rows wrap in it
+        card.style.flexDirection = 'column';
+        card.style.maxWidth = l ? 'none' : `${options.maxWidth ?? CardMaxPx}px`;
+        card.style.maxHeight = '';
+        for (const el of [title, rows]) el.style.contain = l ? 'inline-size' : '';
+        // and what they do not fit in is not drawn: the surface never grows over the data
+        rows.style.minHeight = l ? '0' : '';
+        rows.style.overflow = l ? 'hidden' : '';
+        if (!l) return rowsShown ? ((card.style.display = ''), put()) : hide();
+        if (!rowsShown) title.style.display = rows.style.display = 'none';
+        card.style.display = 'flex';
+        put();
+      },
       dispose() {
+        lens = undefined;
         hide();
         card.removeEventListener('pointerenter', enter);
         card.removeEventListener('pointerleave', leave);

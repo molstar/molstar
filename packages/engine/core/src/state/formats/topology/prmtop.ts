@@ -56,6 +56,7 @@ const PrmtopProvider = DataFormatProvider({
   description: 'PRMTOP',
   category: TopologyFormatCategory,
   stringExtensions: ['prmtop', 'parm7'],
+  transformers: [ParsePrmtop, TopologyFromPrmtop],
   parse: async (plugin, data) => {
     const format = plugin.state.data
       .build()

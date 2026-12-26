@@ -9,11 +9,17 @@
 // engine's `TransformShapeProvider` decorator (the structure's conformation transform for a shape). A shape has the
 // provider's geometry params; the unit cell has its own, and no provider, so it cannot be moved.
 
-import { Mat4 } from '@molstar/core/math/linear-algebra';
+import { Mat4, Vec3 } from '@molstar/core/math/linear-algebra';
 import { ParamDefinition as PD } from '@molstar/core/util/param-definition';
 import type { PluginContext } from '@molstar/engine/context';
 import { PluginStateObject as SO } from '@molstar/engine/state/objects';
+import {
+  getTransformFromParams,
+  type TransformParam,
+  transformParamsNeedCentroid,
+} from '@molstar/engine/state/transforms/helpers';
 import { ShapeRepresentation3D } from '@molstar/engine/state/transforms/shape/representation';
+import { BoxShape3D } from '@molstar/engine/state/transforms/shape/box';
 import { TransformShapeProvider } from '@molstar/engine/state/transforms/shape/transform';
 import type { Cmd } from '../../commands/table.js';
 import type { StructCommand } from '../../commands/types.js';
@@ -26,7 +32,6 @@ import {
   setCellVisible,
   Unchanged,
   updateCellParams,
-  updateCellParamsChecked,
 } from '../../models/scene-edit.js';
 import type { Ref } from '../../models/scene-types.js';
 import { codedError } from '../../reporting/errors.js';
@@ -95,8 +100,11 @@ export const shapeProviderOf = (engine: PluginContext, ref: Ref) => providerOf(e
 export function shapeMatrix(engine: PluginContext, ref: Ref): Mat4 {
   const provider = providerOf(engine, ref);
   const decorator = provider && decoratorOf(engine, provider);
-  const t = decorator ? (cellOf(engine, decorator).transform.params as ReturnType<typeof matrixParams>) : undefined;
-  return t?.transform.name === 'matrix' ? Mat4.clone(t.transform.params.data) : Mat4.identity();
+  const t = decorator ? (cellOf(engine, decorator).transform.params as { transform: TransformParam }) : undefined;
+  // (about its centroid: known once it is drawn, and nothing here writes it)
+  return t && !transformParamsNeedCentroid(t.transform)
+    ? getTransformFromParams(t.transform, Vec3.zero())
+    : Mat4.identity();
 }
 
 export function shapeCommands(ctx: StructFeatureContext): StructCommand[] {
@@ -147,7 +155,7 @@ export function shapeCommands(ctx: StructFeatureContext): StructCommand[] {
           { params: Object.keys(now) },
         );
       }
-      if (!(await updateCellParamsChecked(engine, args.ref, { ...now, ...args.params }))) {
+      if (!(await updateCellParams(engine, args.ref, { ...now, ...args.params }))) {
         return Unchanged(`'${node.label}' already has these params`);
       }
       return Changed(`Updated '${node.label}'`);
@@ -224,7 +232,7 @@ export const Shape: StructFeature = {
   // the engine's shape representation, what every shape draws through (a mesh, MolViewSpec's, an extension's: a
   // kinemage's, the tunnels'): a kind of the sessions, its params its shape's, so open (plugin › Session › Data)
   session: {
-    transformers: [ShapeRepresentation3D as never],
+    transformers: [ShapeRepresentation3D as never, TransformShapeProvider as never, BoxShape3D as never],
     kinds: [{ kind: 'shape-representation-3d', open: true }],
   },
 };

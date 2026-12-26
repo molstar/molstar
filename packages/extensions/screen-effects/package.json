@@ -3,6 +3,10 @@
   "version": "6.0.0-dev.1",
   "type": "module",
   "description": "Mol* extension with screen effects for the canvas, written on graphics' effect API",
+  "keywords": [
+    "molstar",
+    "postprocessing"
+  ],
   "license": "MIT",
   "repository": {
     "type": "git",

@@ -41,7 +41,7 @@ async function labelsFor(numbering: 'auth' | 'label', target: string) {
 describe('EC-327: the hover label with differing numbering', () => {
   it('author numbering (the default): the author’s first, the label’s beside it', async () => {
     const lines = await labelsFor('auth', 'A:23');
-    expect(lines[0]).toBe('<b>MET 23</b> <small>label 1</small>');
+    expect(lines[0]).toBe('<b>MET 23</b> <small>author · 1 sequence</small>');
     expect(lines[1]).toMatch(/^Chain <b>A<\/b>/);
   });
 
@@ -50,7 +50,7 @@ describe('EC-327: the hover label with differing numbering', () => {
     const real = vi.spyOn(performance, 'now').mockImplementation(() => (t += 5));
     try {
       const lines = await labelsFor('auth', 'A:23');
-      expect(lines[0]).toBe('<b>MET 23</b> <small>label 1</small>');
+      expect(lines[0]).toBe('<b>MET 23</b> <small>author · 1 sequence</small>');
     } finally {
       real.mockRestore();
     }
@@ -58,15 +58,15 @@ describe('EC-327: the hover label with differing numbering', () => {
 
   it('label numbering: the label’s first, the author’s beside it', async () => {
     const lines = await labelsFor('label', 'label:A:1');
-    expect(lines[0]).toBe('<b>MET 1</b> <small>auth 23</small>');
+    expect(lines[0]).toBe('<b>MET 1</b> <small>sequence · 23 author</small>');
     expect(lines[1]).toMatch(/^Chain <b>A<\/b>/);
   });
 
   it('a chain whose names differ says both', async () => {
     const lines = await labelsFor('auth', 'A:508');
-    expect(lines.find((l) => l.startsWith('Chain'))).toMatch(/^Chain <b>A<\/b> <small>label B<\/small>/);
+    expect(lines.find((l) => l.startsWith('Chain'))).toMatch(/^Chain <b>A<\/b> <small>· B in the file<\/small>/);
     const label = await labelsFor('label', 'label:B');
-    expect(label.find((l) => l.startsWith('Chain'))).toMatch(/^Chain <b>B<\/b> <small>auth A<\/small>/);
+    expect(label.find((l) => l.startsWith('Chain'))).toMatch(/^Chain <b>B<\/b> <small>· A by the author<\/small>/);
   });
 });
 
@@ -133,8 +133,12 @@ describe('label lines over a structure with another numbering (atoms)', () => {
     const structure = await load();
     const loci = atom(structure, 0);
     const ctx = (numbering: 'auth' | 'label') => ({ numbering, surface: 'canvas', loci: () => loci }) as const;
-    expect(ResidueLabel.line(target(1, 1), ctx('auth'))?.text).toBe('<b>ALA 101</b> <small>label 1</small>');
-    expect(ResidueLabel.line(target(1, 1), ctx('label'))?.text).toBe('<b>ALA 1</b> <small>auth 101</small>');
+    expect(ResidueLabel.line(target(1, 1), ctx('auth'))?.text).toBe(
+      '<b>ALA 101</b> <small>author · 1 sequence</small>',
+    );
+    expect(ResidueLabel.line(target(1, 1), ctx('label'))?.text).toBe(
+      '<b>ALA 1</b> <small>sequence · 101 author</small>',
+    );
   });
 
   it('an alternate location is named by the atom’s line (EC-347)', async () => {

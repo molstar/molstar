@@ -29,6 +29,12 @@ describe('readLink over the link table', () => {
       enter: [{ id: 'highlight.set', args: { channel: 'link', target } }],
       leave: [{ id: 'highlight.clear', args: { channel: 'link' } }],
     });
+    // both: a hover lights them, a press goes there
+    expect(c('!highlight-refs=lig,pocket&focus-refs=lig,pocket')).toEqual({
+      enter: [{ id: 'highlight.set', args: { channel: 'link', target } }],
+      leave: [{ id: 'highlight.clear', args: { channel: 'link' } }],
+      click: [{ id: 'focus.set', args: { target } }],
+    });
     const q = { select: { query: 'resn HEM', language: 'pymol' } };
     expect(c('!query=resn%20HEM&lang=pymol&action=highlight,focus')).toEqual({
       enter: [{ id: 'highlight.set', args: { channel: 'link', target: q } }],
@@ -50,9 +56,10 @@ describe('readLink over the link table', () => {
     });
   });
 
-  it('#key, https:, unknown keys and malformed escapes', () => {
+  it('#key, https: and http:, unknown keys and malformed escapes', () => {
     expect(readLink('#site')).toEqual({ kind: 'snapshot', key: 'site' });
     expect(readLink('https://example.org/x')).toEqual({ kind: 'web', url: 'https://example.org/x' });
+    expect(readLink('http://doi.org/10.1/x')).toEqual({ kind: 'web', url: 'http://doi.org/10.1/x' });
     expect(readLink('!teleport=1')).toEqual({ kind: 'unknown', key: 'teleport' });
     expect(readLink('!focus-refs=%E0%A4%A')).toEqual({ kind: 'unknown', key: 'malformed' });
     expect(readLink('javascript:alert(1)')).toEqual({ kind: 'unknown', key: 'javascript' });
@@ -79,7 +86,9 @@ describe('links against a plugin: only safe commands run (EC-284)', () => {
   it('a snapshot’s on-load commands read through the same table, judged the same', () => {
     expect(readOnLoad({ 'apply-snapshot': 'a' }, ctx())).toEqual([{ id: 'snapshot.apply', args: { key: 'a' } }]);
     expect(readOnLoad({ teleport: 1 }, ctx())).toEqual([]);
-    expect(readOnLoad({ 'focus-refs': 'lig' }, ctx())).toEqual([]);
+    expect(readOnLoad({ cmd: 'nobody.has-it' }, ctx())).toEqual([]);
+    // (without the Focus feature a place is the camera's)
+    expect(readOnLoad({ 'focus-refs': 'lig' }, ctx()).map((c) => c.id)).toEqual(['camera.frame']);
   });
 
   it('a safe command is a command; an unsafe or missing one is blocked, naming it', () => {

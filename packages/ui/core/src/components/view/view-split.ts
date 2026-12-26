@@ -29,6 +29,8 @@ export interface ViewSplitProps {
   readonly ratio?: number;
   /** The least either part is (px; 64). */
   readonly min?: number;
+  /** While true the part above has all the room, with no divider: what the part below shows is in another place. */
+  readonly alone?: ReadonlyState<boolean>;
   readonly class?: string;
 }
 
@@ -86,7 +88,8 @@ export function ViewSplit(props: ViewSplitProps): HTMLElement {
   const show = (share: number | undefined) => {
     const at = clamp(share ?? ratio);
     // one ratio of the room (basis zero, the shares their grow factors): what a part shows never moves the divider
-    top.style.flexGrow = String(1 - at);
+    // alone, all of it: a grow factor under 1 leaves the rest empty
+    top.style.flexGrow = props.alone?.value ? '1' : String(1 - at);
     bottom.style.flexGrow = String(at);
     const [lo, hi] = bounds();
     setAttr(divider, 'aria-valuemin', pct(lo));
@@ -103,6 +106,11 @@ export function ViewSplit(props: ViewSplitProps): HTMLElement {
     held = undefined;
     show(size);
   });
+  if (props.alone)
+    effect(props.alone, (is) => {
+      root.toggleAttribute('data-alone', is);
+      show(held ?? props.size.value);
+    });
   // the panel resized: the share clamped again (it comes back as the panel grows)
   observeResize(root, () => show(held ?? props.size.value));
   const current = () => clamp(held ?? props.size.value ?? ratio);

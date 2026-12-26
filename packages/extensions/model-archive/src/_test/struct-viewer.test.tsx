@@ -6,15 +6,13 @@
  * @author David Sehnal <david.sehnal@gmail.com>
  */
 
-import type { StructPlugin } from '@molstar/struct-plugin';
+import type { StructPlugin, AssetManagerProvider } from '@molstar/struct-plugin';
 import { DefaultStructPluginSpec } from '@molstar/struct-plugin/default';
-import type { AssetManagerProvider } from '@molstar/struct-plugin/engine/ports';
+import { loadPaneChrome, loadSceneOther } from '@molstar/struct-viewer/testing';
 import { embeddedSecurityDefaults } from '@molstar/struct-plugin/security/policy';
 import { recordingAssets, testStructPlugin } from '@molstar/struct-plugin/testing';
 import { createStructViewer, DefaultStructViewerSpec, type StructViewer } from '@molstar/struct-viewer';
-import { loadPaneChrome } from '@molstar/struct-viewer/panes';
-import { menuRows } from '@molstar/struct-viewer/places';
-import { loadSceneOther } from '@molstar/struct-viewer/views/scene/scene-other';
+import { menuRows } from '@molstar/struct-viewer/testing';
 import { flush } from '@molstar/ui/dom';
 import { afterEach, beforeAll, describe, expect, it } from 'vitest';
 import { ModelArchive, type PaeModel, paeModelOf } from '../struct-plugin.js';
@@ -167,7 +165,9 @@ describe('the PAE pane', () => {
     fetch!.click();
     await turn();
     flush();
-    expect(pane()!.querySelector('[data-pae-busy]')?.textContent).toContain('Fetching the PAE from AlphaFold DB…');
+    expect(pane()!.querySelector('[data-state="loading"], [aria-busy="true"]')?.textContent).toContain(
+      'Fetching the PAE from AlphaFold DB…',
+    );
     assets.release();
     await settle();
     await settle();
@@ -501,7 +501,7 @@ describe('Scene\'s other row "PAE"', () => {
     await viewer!.run('view.open', { view: 'scene' });
     await settle();
   }
-  /** Picks the row: the stub's pick loads both parts (its first use); the stub stays picked, the loaded row over it. */
+  /** Picks the row and loads both parts: the stub stays picked, the loaded row over it. */
   async function pick() {
     await click(paeRow());
     expect(await plugin!.extensions.load('model-archive')).toEqual({ ok: true });
@@ -511,7 +511,7 @@ describe('Scene\'s other row "PAE"', () => {
   it('the stub row, then "Not loaded · AlphaFold DB", Fetch PAE (AlphaFold DB) fetches and opens; then "Open the PAE plot"', async () => {
     await sceneOf(withoutScore(afdbCif()), recordingAssets(afdbAnswers(residuesOf())));
     expect(paeRow()!.textContent).toContain('PAE');
-    expect(paeRow()!.textContent).toContain('Loads when opened');
+    expect(paeRow()!.textContent).toContain('Predicted aligned error');
     expect(state()).toBe('stub');
     await pick();
     expect(paeRow()!.textContent).toContain('Not loaded · AlphaFold DB');
@@ -563,7 +563,11 @@ describe('Scene\'s other row "PAE"', () => {
     const row = paeRow()!;
     expect(row).toBeTruthy();
     expect(row.textContent).toContain('Not available: This model has no PAE');
-    expect(buttons(row).find((b) => b.getAttribute('aria-label') === 'Open the PAE plot')!.disabled).toBe(true);
+    expect(
+      buttons(row)
+        .find((b) => b.getAttribute('aria-label') === 'Open the PAE plot')!
+        .getAttribute('aria-disabled'),
+    ).toBe('true');
     expect(viewer!.status.log.entries.value.filter((e) => e.text.includes('has no PAE'))).toHaveLength(1);
   });
 
@@ -575,7 +579,7 @@ describe('Scene\'s other row "PAE"', () => {
     });
     await pick();
     const openButton = buttons(paeRow()!).find((b) => b.getAttribute('aria-label') === 'Open the PAE plot')!;
-    expect(openButton.disabled).toBe(true);
+    expect(openButton.getAttribute('aria-disabled')).toBe('true');
     expect(openButton.getAttribute('data-tip')).toContain('alphafold.ebi.ac.uk');
     expect(primary().getAttribute('aria-disabled') === 'true' || primary().disabled).toBe(true);
     expect(inspector().textContent).toContain('alphafold.ebi.ac.uk');

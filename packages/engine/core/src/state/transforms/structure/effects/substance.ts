@@ -6,6 +6,7 @@
  */
 
 import { deepEqual } from '@molstar/core/util';
+import type { PluginContext } from '@molstar/engine/context';
 import { PluginStateTransform, PluginStateObject as SO } from '@molstar/engine/state/objects';
 import { ParamDefinition as PD } from '@molstar/core/util/param-definition';
 import { Script } from '@molstar/model/script/script';
@@ -46,44 +47,50 @@ const SubstanceStructureRepresentation3DFromScript = PluginStateTransform.BuiltI
   canAutoUpdate() {
     return true;
   },
-  apply({ a, params }) {
-    const structure = a.data.sourceData;
-    const geometryVersion = a.data.repr.geometryVersion;
-    const substance = Substance.ofScript(params.layers, structure);
+  apply({ a, params }, plugin: PluginContext) {
+    return plugin.queryWork.run(function* (turns) {
+      const structure = a.data.sourceData;
+      const geometryVersion = a.data.repr.geometryVersion;
+      const lociOf = yield* Script.lociInParts(params.layers, structure, turns);
+      const substance = Substance.ofScript(params.layers, structure, lociOf);
 
-    return new SO.Molecule.Structure.Representation3DState(
-      {
-        state: { substance },
-        initialState: { substance: Substance.Empty },
-        info: { structure, geometryVersion },
-        repr: a.data.repr,
-      },
-      { label: `Substance (${substance.layers.length} Layers)` },
-    );
+      return new SO.Molecule.Structure.Representation3DState(
+        {
+          state: { substance },
+          initialState: { substance: Substance.Empty },
+          info: { structure, geometryVersion },
+          repr: a.data.repr,
+        },
+        { label: `Substance (${substance.layers.length} Layers)` },
+      );
+    });
   },
-  update({ a, b, newParams, oldParams }) {
-    const info = b.data.info as { structure: Structure; geometryVersion: number };
-    const newStructure = a.data.sourceData;
-    // a trajectory frame: the layers again on the new structure, in place
-    const structureChanged = newStructure !== info.structure;
-    if (a.data.repr !== b.data.repr) return StateTransformer.UpdateResult.Recreate;
+  update({ a, b, newParams, oldParams }, plugin: PluginContext) {
+    return plugin.queryWork.run(function* (turns) {
+      const info = b.data.info as { structure: Structure; geometryVersion: number };
+      const newStructure = a.data.sourceData;
+      // a trajectory frame: the layers again on the new structure, in place
+      const structureChanged = newStructure !== info.structure;
+      if (a.data.repr !== b.data.repr) return StateTransformer.UpdateResult.Recreate;
 
-    const newGeometryVersion = a.data.repr.geometryVersion;
-    // smoothing needs to be re-calculated when geometry changes
-    if (newGeometryVersion !== info.geometryVersion && hasColorSmoothingProp(a.data.repr.props))
-      return StateTransformer.UpdateResult.Recreate;
+      const newGeometryVersion = a.data.repr.geometryVersion;
+      // smoothing needs to be re-calculated when geometry changes
+      if (newGeometryVersion !== info.geometryVersion && hasColorSmoothingProp(a.data.repr.props))
+        return StateTransformer.UpdateResult.Recreate;
 
-    const oldSubstance = b.data.state.substance!;
-    const newSubstance = Substance.ofScript(newParams.layers, newStructure);
-    if (!structureChanged && Substance.areEqual(oldSubstance, newSubstance))
-      return StateTransformer.UpdateResult.Unchanged;
+      const oldSubstance = b.data.state.substance!;
+      const lociOf = yield* Script.lociInParts(newParams.layers, newStructure, turns);
+      const newSubstance = Substance.ofScript(newParams.layers, newStructure, lociOf);
+      if (!structureChanged && Substance.areEqual(oldSubstance, newSubstance))
+        return StateTransformer.UpdateResult.Unchanged;
 
-    info.geometryVersion = newGeometryVersion;
-    info.structure = newStructure;
-    b.data.state.substance = newSubstance;
-    b.data.repr = a.data.repr;
-    b.label = `Substance (${newSubstance.layers.length} Layers)`;
-    return StateTransformer.UpdateResult.Updated;
+      info.geometryVersion = newGeometryVersion;
+      info.structure = newStructure;
+      b.data.state.substance = newSubstance;
+      b.data.repr = a.data.repr;
+      b.label = `Substance (${newSubstance.layers.length} Layers)`;
+      return StateTransformer.UpdateResult.Updated;
+    });
   },
 });
 

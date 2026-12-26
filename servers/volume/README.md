@@ -2,6 +2,9 @@
 
 Mol* Volume Server: serves X-ray and EM density data over HTTP, with packing tools
 
+For a molecule in a web page, start with [`molstar`](https://molstar.org/docs/v6/start/in-a-page/); in an app, with
+[`@molstar/struct-viewer`](https://molstar.org/docs/v6/viewers/embedding-struct/).
+
 The Mol* Volume Server, which serves density data (X-ray maps and EM maps) over HTTP. It provides `volume-server`,
 `volume-server-query` (query packed files locally) and `volume-server-pack` (pack density data into the server's
 format). For people running their own density data service.

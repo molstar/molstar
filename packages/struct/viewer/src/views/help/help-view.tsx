@@ -20,7 +20,7 @@ import { TextInput } from '@molstar/ui/components/text-input/text-input';
 import { domView, For, onCleanup, watch } from '@molstar/ui/dom';
 import { PinnedHeader } from '@molstar/ui/components/view/pinned-header';
 import { ViewHeading, ViewToolbar } from '@molstar/ui/components/view/blocks';
-import type { StructViewContext } from '../../spec.js';
+import type { BuiltInViewContext as StructViewContext } from '../../spec.js';
 import { StatusBadge } from '../status-badge.js';
 import { type HelpBasic, HelpModel, type HelpReaders } from './help-model.js';
 
@@ -51,7 +51,7 @@ function Basic(props: { model: HelpModel; basic: HelpBasic }) {
           <span dir="ltr">{keys}</span>)
         </span>
       </div>
-      {b.action ? (
+      {b.action && model.offers(b.action.command, b.action.args) ? (
         <Button size="xs" variant="ghost" onClick={() => void model.run(b.action!.command, b.action!.args ?? {})}>
           {b.action.label}
         </Button>

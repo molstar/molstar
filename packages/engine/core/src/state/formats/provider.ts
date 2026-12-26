@@ -42,6 +42,11 @@ export interface DataFormatProvider<P = any, R = any, V = any, D = any, Id exten
    * whose parser reads the bytes, set it.
    */
   sniffsResponse?: boolean;
+  /**
+   * The transformers `parse` (`parseBlob`, `stream`) makes its cells with: what a file of this format needs to be saved
+   * in a session and opened again. A model's, a structure's and a representation's are every plugin's: left out here.
+   */
+  transformers?: readonly StateTransformer<any, any, any>[];
   parse(
     plugin: PluginContext,
     data: StateObjectRef<
@@ -62,6 +67,41 @@ export interface DataFormatProvider<P = any, R = any, V = any, D = any, Id exten
    */
   stream?(plugin: PluginContext, asset: Asset, options: { readonly visuals: boolean }): Promise<boolean>;
   defaultData?: D;
+}
+
+/** How a format is named and told: a provider without what reads and draws it. */
+export type DataFormatDeclaration<Id extends string = string> = Omit<
+  DataFormatProvider<any, any, any, any, Id>,
+  'transformers' | 'parse' | 'parseRaw' | 'visuals' | 'stream' | 'defaultData'
+>;
+
+/** Identity helper that type checks a declaration and keeps its `name` a literal type. */
+export function DataFormatDeclaration<const Id extends string>(
+  declaration: DataFormatDeclaration<Id>,
+): DataFormatDeclaration<Id> {
+  return declaration;
+}
+
+/**
+ * A format whose reader is loaded at its first use: listed and told by its declaration, each call waits for `load`
+ * (called every time: it keeps what it loaded, and registers with the plugin what the reader needs). It has no
+ * `transformers`: whoever loads the reader knows them then.
+ */
+export function lazyDataFormat(
+  declaration: DataFormatDeclaration,
+  load: (plugin: PluginContext) => Promise<DataFormatProvider>,
+): DataFormatProvider {
+  return {
+    ...declaration,
+    parse: async (plugin, data, params) => (await load(plugin)).parse(plugin, data, params),
+    parseRaw: async (plugin, ctx, data, params) => {
+      const provider = await load(plugin);
+      if (!provider.parseRaw) throw new Error(`${declaration.label} is read only into the state tree`);
+      return provider.parseRaw(plugin, ctx, data, params);
+    },
+    visuals: async (plugin, data) => (await load(plugin)).visuals?.(plugin, data),
+    stream: async (plugin, asset, options) => (await (await load(plugin)).stream?.(plugin, asset, options)) ?? false,
+  };
 }
 
 /** Identity helper that type checks a provider and keeps its `name` a literal type. */

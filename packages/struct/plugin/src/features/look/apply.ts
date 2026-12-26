@@ -27,7 +27,7 @@ import type { Ref } from '../../models/scene-types.js';
 import type { StructStores } from '../../persistence/stores.js';
 import { codedError } from '../../reporting/errors.js';
 import type { StructFeatureContext } from '../../spec.js';
-import { compileTarget, componentParent, componentTarget } from '../component/index.js';
+import { compileTarget, componentParent, componentTarget, drawnTarget, readerCompile } from '../component/index.js';
 import { componentKey, readTarget, type Target, type TargetInput, targetTag } from '../component/target.js';
 import type { LookRegistry } from './lazy.js';
 import type { WrappedPreset } from './wrapped.js';
@@ -97,8 +97,9 @@ export function replaced(
       continue;
     }
     out.representations.push(...reprs.filter((r) => !mine.includes(r)).map((r) => r.id));
-    const target = componentTarget(ctx.engine, c.id);
-    if (target) out.reuse.set(componentKey(compileTarget(ctx.engine, target.select)), c.id);
+    const target = drawnTarget(ctx, c.id);
+    if (target)
+      out.reuse.set(componentKey(compileTarget(ctx.engine, target.select, readerCompile(ctx, structure))), c.id);
   }
   return out;
 }
@@ -146,8 +147,10 @@ async function writeResult(
   for (const node of result.nodes) {
     if (node.kind !== 'component') continue;
     const query = String(node.params?.query ?? '');
-    const target = readTarget(query);
-    const type = compileTarget(engine, target.select);
+    // what it reads attached first (`helix`), as for a component of its own
+    await ctx.targets.prepare(query);
+    const target = readTarget(query, (t) => ctx.targets.readInput(t));
+    const type = compileTarget(engine, target.select, readerCompile(ctx, structure));
     const kept = reuse.get(componentKey(type));
     if (kept) {
       made.push({ ref: kept, node, reused: true });
@@ -155,7 +158,7 @@ async function writeResult(
     }
     const label = String(node.params?.label ?? query);
     const params = { type, nullIfEmpty: true, label: mode === 'add' ? uniqueLabel(label, taken) : label };
-    const tag = targetTag(target);
+    const tag = targetTag(target, type);
     const ref = b.to(parent).apply(StructureComponent, params as never, { tags: [...tags, ...(tag ? [tag] : [])] }).ref;
     made.push({ ref, node, reused: false });
   }
@@ -169,7 +172,9 @@ async function writeResult(
   const out: Ref[] = [];
   let removed = false;
   for (const { ref, node, reused } of made) {
-    const data = state.cells.get(ref)?.obj?.data as Structure | undefined;
+    const own = state.cells.get(ref)?.obj?.data as Structure | undefined;
+    // one kept may be empty for now (what it holds hidden): its representations are made over the structure's atoms
+    const data = reused && !own?.elementCount ? ctx.models.scene.structureData(structure) : own;
     // nothing to show: the component goes, as the engine's presets drop theirs
     if (!data || data.elementCount === 0) {
       if (!reused) {
@@ -250,7 +255,7 @@ async function applyWrapped(
 
 /** The structures a call names: its target's, else the current ones. */
 export function structuresFor(ctx: StructFeatureContext, target: TargetInput | undefined): readonly Ref[] {
-  if (target !== undefined) return structuresOf(ctx.models.scene, targetOf(target));
+  if (target !== undefined) return structuresOf(ctx.models.scene, targetOf(ctx, target));
   const refs = ctx.models.scene.resolveStructures().refs;
   if (refs.length === 0) throw codedError('struct.target.no-structure', 'No structure to apply it to');
   return refs;
@@ -258,7 +263,7 @@ export function structuresFor(ctx: StructFeatureContext, target: TargetInput | u
 
 function checkPreset(deps: ApplyDeps, structures: readonly Ref[], id: string): StructPreset {
   const preset = deps.presets.get(id);
-  if (!preset) throw codedError('struct.preset.unknown', `No preset '${id}'`);
+  if (!preset) throw deps.presets.unknown(id);
   for (const s of structures) {
     const applies = deps.presets.appliesNow(s, id);
     if (applies !== true)
@@ -452,7 +457,11 @@ export function presetCommands(ctx: StructFeatureContext, deps: ApplyDeps): Stru
       const data: SavedPresetData = { id, title, components };
       await stores.writeItem('presets', id, data);
       await loadSaved(deps);
-      return { data: { id }, message: `Saved '${title}'`, changed: true };
+      return {
+        data: { id },
+        message: `Saved '${title}'${stores.keepsStore('presets') ? '' : ' for this visit'}`,
+        changed: true,
+      };
     },
   };
 
@@ -469,7 +478,7 @@ export function presetCommands(ctx: StructFeatureContext, deps: ApplyDeps): Stru
         throw codedError('struct.preset.not-saved', `No saved preset '${args.id}' of yours`);
       }
       const stores = deps.stores()!;
-      await stores.forget('presets', args.id);
+      await stores.removeItem('presets', args.id);
       await loadSaved(deps);
       return { message: `Removed '${saved.title}'`, changed: true };
     },

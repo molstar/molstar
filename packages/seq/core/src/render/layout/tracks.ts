@@ -12,7 +12,7 @@
 import type { Viewport } from '../axis.js';
 import type { RenderConfig } from '../config.js';
 import { Anchor, type PassName, type PassWriter } from '../draw-lists.js';
-import type { Emphasis } from '../layer-type.js';
+import { boxOf, type Emphasis } from '../layer-type.js';
 import type { SeqTokens } from '../tokens.js';
 import type { SectionLayout, TrackLayout } from '../tracks.js';
 import { BlockPlacement, blockChrome, placeBlocks, rowPan, rowZoom } from './blocks.js';
@@ -143,7 +143,7 @@ export const TracksLayout: SectionLayoutType<StripPlacement> = {
     const p = prev && !(prev instanceof BlockPlacement) ? prev : new StripPlacement();
     const strips = p.strips;
     const { config } = ctx;
-    strips.reset(ctx.bands.length);
+    strips.reset(ctx.bands.length, true);
     const top = ctx.box.y;
     const i = strips.add(ctx.axis, 0, 0, 0, ctx.axis.u0);
     let y = top;
@@ -172,7 +172,7 @@ export const TracksLayout: SectionLayoutType<StripPlacement> = {
     strips.top[i] = top;
     strips.height[i] = p.clip ? boxH : content;
     p.contentHeight = content;
-    p.box = { x: config.inset, y: top, width: ctx.width - 2 * config.inset, height: boxH };
+    p.box = boxOf(p.box, config.inset, top, ctx.width - 2 * config.inset, boxH);
     ctx.layStrip(p, i);
     return p;
   },

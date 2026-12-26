@@ -5,172 +5,53 @@
  */
 
 // The command manager (commands §4): what is registered, what matches, what is open, what runs and what came of it,
-// the menu's highlighted row, and the keys. A host's `run` and the lane are §4.6–4.7 (`run-queue.ts`), a group
-// `group.ts`.
+// the menu's highlighted row, and the keys. Its parts: a pick (`picks.ts`), a run from its values to its end
+// (`run-starter.ts`, its values `run-arguments.ts`), the lane (`run-queue.ts`), a group (`group.ts`), who is told
+// (`outcome-reports.ts`).
 
-import { type Observable, type ReadonlyState, ReactiveModel, State, Subject } from '@molstar/core/reactive';
+import { derive, type Observable, type ReadonlyState, ReactiveModel, State } from '@molstar/core/reactive';
+import { nearest } from '@molstar/core/util/nearest';
 import { sameData } from '@molstar/core/util/object';
 import type { ActionNow, ActionSource, CommandAction } from '../components/action/action.js';
-import { actionOf, followAction } from './actions.js';
-import { type CatalogueArgument, type CatalogueEntry, describeFields, isBlank } from './catalogue.js';
-import { type ArgsStart, completeArgs, readFormats, runsAtOnce, startArgs, type StartSource } from './arguments.js';
-import { type CommandBrowse, CommandBrowser } from './browse.js';
-import { KeyContexts } from './contexts.js';
-import { type Fields, fieldsOf, type ParamReader } from './fields.js';
-import { CommandInvocation } from './invocation.js';
-import { errorMessage } from './invocation-model.js';
 import { isMac, isPlainChord, type KeyChord, type KeyEventLike } from '../keys/keys.js';
-import { KeyIndex, Keymap, type KeymapOptions } from './keymap.js';
+import { actionOf, followAction } from './actions.js';
+import { completeArgs, runsAtOnce } from './arguments.js';
+import { type CommandBrowse, CommandBrowser } from './browse.js';
+import { type CatalogueArgument, type CatalogueEntry, describeFields } from './catalogue.js';
+import { KeyContexts } from './contexts.js';
+import { blockedNow, effectOf, refusalNow, saysAll, titleOf } from './definition.js';
+import { type Failure, failure } from './failure.js';
+import { fieldsOf } from './fields.js';
+import { type GroupFrame, type GroupOptions, type GroupScope, openFrame, RunGroups } from './group.js';
+import { errorMessage } from './invocation-model.js';
+import type { CommandInvocation } from './invocation.js';
+import { KeyIndex, Keymap } from './keymap.js';
+import type { CommandManagerOptions, ManagerOptions } from './manager-options.js';
+import { OutcomeReports } from './outcome-reports.js';
+import { endOf, type OpenOptions, type OpenResult, Picks } from './picks.js';
 import { type CommandMatch, type CommandQuery, isListed, queryCommands } from './query.js';
 import { CommandRegistry, type LazyCommands, type LazyRegistration } from './registry.js';
-import { type GroupFrame, type GroupOptions, type GroupScope, openFrame, RunGroups } from './group.js';
-import { type CommandRun, inLane, type RunEntry, RunQueue, waitTurn } from './run-queue.js';
-import { Transactions } from './transactions.js';
-import { refusalOf } from './validate.js';
+import { RunArguments } from './run-arguments.js';
+import { canCancel, type CommandRun, inLane, RunQueue } from './run-queue.js';
+import { RunStarter } from './run-starter.js';
 import { isOn } from './toggle.js';
+import { Transactions } from './transactions.js';
 import type {
   CommandArgs,
-  CommandAssistant,
   CommandDefinition,
-  CommandFormats,
   CommandGroup,
   CommandGroupHooks,
   CommandOutcome,
   CommandPreset,
   CommandRefusal,
-  CommandResult,
-  PreviewSink,
-  RecentsStore,
   CommandRunOptions,
   RunOutcome,
 } from './types.js';
+import { refusalOf } from './validate.js';
 
-export type { CommandRun } from './run-queue.js';
-
-export interface CommandManagerOptions<Ctx> {
-  /** What commands see: the app, the selection, the focused view… */
-  context: ReadonlyState<Ctx>;
-  /** The app's named input types (commands §2.2). None: a field that names one is plain text. */
-  formats?: CommandFormats<Ctx>;
-  /**
-   * Reads what a command's `params` gives that is no field (commands §2.7): `paramField` of `forms/param-fields` for
-   * core's `ParamDefinition`. None: commands say what they take as fields.
-   */
-  readParam?: ParamReader;
-  preview?: PreviewSink;
-  assistant?: CommandAssistant<Ctx>;
-  recents?: RecentsStore;
-  /** How many recent commands are kept (default 5). */
-  maxRecents?: number;
-  /**
-   * What in the context previews read: an open invocation's preview is drawn again when one of them changes
-   * (`Object.is`, item by item). Without it, every change of the context draws it again.
-   */
-  previewDeps?: (ctx: Ctx) => readonly unknown[];
-  /** The app's keys and the store of the person's remaps (commands §6.3). */
-  keymap?: KeymapOptions;
-  /** Ms a highlighted row stays before it is previewed and counted (`browse`, default 80). */
-  browseDelay?: number;
-  /** A group's checkpoint when its call gives none (commands §4.6, `group`): the host's history; read at each call. */
-  groupHooks?: CommandGroupHooks;
-  /**
-   * A gesture's step ends (commands §4.6, `endGesture`): the host's history closes the step its runs with that gesture
-   * joined; `discard`: they were put back (a cancelled drag), no step.
-   */
-  endGesture?(gesture: string, options: { readonly discard: boolean }): void;
-}
-
-/** What a command is opened with (commands §4.4). */
-export interface OpenOptions {
-  /** Words typed after its alias, read into its fields (commands §3.6). */
-  tail?: string;
-  /** One of its ways in, by id: its values, under `values`. */
-  preset?: string;
-  /** Values meant for it (the row it is for): a form starts with those that fit, a run with one that does not fails. */
-  values?: CommandArgs;
-  /** The caller says a refusal itself (a menu's row, a button): `outcomes` tells it with `open` (commands §4.10). */
-  shows?: boolean;
-  /** Values for whichever command takes them (the item the menu was opened for): left out where it does not. */
-  offered?: CommandArgs;
-}
-
-export type OpenResult<Ctx> =
-  | { kind: 'form'; invocation: CommandInvocation<Ctx> }
-  | { kind: 'ran'; result: Promise<CommandResult | undefined> }
-  | { kind: 'blocked'; reason: string }
-  /**
-   * A stub that does not ask, or does not say what it takes: its part loads, then it is opened (commands §4.2.1), as
-   * `result` says.
-   */
-  | { kind: 'loading'; result: Promise<OpenedResult<Ctx>> }
-  /** What loaded was left before it opened (closed, cancelled, something else picked): nothing to say of it. */
-  | { kind: 'dropped' };
-
-/** What came of an open once nothing loads. */
-export type OpenedResult<Ctx> = Exclude<OpenResult<Ctx>, { kind: 'loading' }>;
-
-/** Who a settled run reports to: its command and the registration it ran under. */
-type Reporter<Ctx> = Pick<RunEntry<Ctx>, 'command' | 'owner'>;
-
-const effectOf = <Ctx>(c: CommandDefinition<Ctx>) => c.effect ?? 'commit';
-const titleOf = <Ctx>(c: CommandDefinition<Ctx>) => c.title.replace(/…$/, '');
-type Failure = Extract<RunOutcome, { ok: false }>;
-/** Whether `outcomes` tells of a run: a person's (commands §4.10). */
-const isTold = (o: CommandRunOptions) => o.origin === 'person' && !o.quiet && !o.dryRun;
-/** A person's pick that waits for its part (commands §4.2.1): it ends once, loaded or left. */
-class PendingPick {
-  readonly ended: Promise<'loaded' | 'dropped'>;
-  #end!: (how: 'loaded' | 'dropped') => void;
-  #over = false;
-
-  constructor(
-    readonly command: CommandDefinition<any>,
-    /** A press's that runs at once (commands §7): another press leaves it. */
-    readonly press: boolean,
-    private readonly onEnd: () => void,
-  ) {
-    this.ended = new Promise((resolve) => {
-      this.#end = resolve;
-    });
-  }
-
-  end(how: 'loaded' | 'dropped'): void {
-    if (this.#over) return;
-    this.#over = true;
-    this.onEnd();
-    this.#end(how);
-  }
-}
-
-/** A run asked for: its command, with its arguments. */
-interface Asked<Ctx> {
-  command: CommandDefinition<Ctx>;
-  args: CommandArgs;
-}
-/** The end of the run of a pick that ran, also of one that loaded first; at once when that asks or is refused. */
-const endOf = (r: Extract<OpenResult<any>, { kind: 'ran' | 'loading' }>): Promise<unknown> =>
-  r.kind === 'ran' ? r.result : r.result.then((then) => (then.kind === 'ran' ? then.result : undefined));
-
-/** Whether the definition says what the command takes: not a stub without `params` (commands §4.2.1). */
-const saysAll = (c: CommandDefinition<any>) => !c.load || !!c.params;
-const aborted: Failure = { ok: false, code: 'aborted', message: 'Aborted.' };
-
-/** A run's throw as a failure: its message, its `code` and `data`, and its `hint` and `field` when it carries them. */
-function failure(e: unknown): Failure {
-  const coded = e as { code?: unknown; data?: unknown; hint?: unknown; field?: unknown } | undefined;
-  const detail =
-    typeof coded?.code === 'string'
-      ? { detail: { code: coded.code, ...(coded.data !== undefined ? { data: coded.data } : {}) } }
-      : {};
-  return {
-    ok: false,
-    code: 'failed',
-    message: errorMessage(e),
-    ...detail,
-    ...(typeof coded?.hint === 'string' ? { hint: coded.hint } : {}),
-    ...(typeof coded?.field === 'string' ? { field: coded.field } : {}),
-  };
-}
+export type { AheadOf, CommandManagerOptions, RunAhead } from './manager-options.js';
+export type { OpenedResult, OpenOptions, OpenResult } from './picks.js';
+export type { CommandRun, CommandRunStatus } from './run-queue.js';
 
 /** How a keydown is handled (commands §6.1). */
 export interface HandleKeyOptions {
@@ -183,25 +64,25 @@ export interface HandleKeyOptions {
 const NotTold: HandleKeyOptions = {};
 
 export class CommandManager<Ctx> extends ReactiveModel implements ActionSource {
-  readonly #options: CommandManagerOptions<Ctx> & { readonly formats: CommandFormats<Ctx> };
+  readonly #options: ManagerOptions<Ctx>;
   readonly #registry: CommandRegistry<Ctx>;
   /** Which key runs which command: the commands' own, the app's, the person's (commands §6.3). */
   readonly keymap: Keymap;
   /** The key contexts the app enters and leaves (commands §6.2): a command's `context` works only while it is active. */
   readonly contexts: KeyContexts = new KeyContexts();
   readonly #keys: KeyIndex<Ctx>;
-  readonly #active = new State<CommandInvocation<Ctx> | undefined>(undefined);
+  readonly #args: RunArguments<Ctx>;
   readonly #queue = new RunQueue<Ctx>();
   readonly #groups = new RunGroups<Ctx>({
     queue: this.#queue,
     run: (id, args, options, frame) => this.#run(id, args, options, frame),
-    report: (outcome) => this.#outcomes.next(outcome),
+    report: (outcome) => this.#reports.next(outcome),
     failure,
   });
   readonly #recents: State<readonly string[]>;
-  readonly #outcomes = new Subject<CommandOutcome<Ctx>>();
-  /** The groups' shared values the person picked, by group id. */
-  readonly #shared = new State<Readonly<Record<string, string>>>({});
+  readonly #reports: OutcomeReports<Ctx>;
+  readonly #starter: RunStarter<Ctx>;
+  readonly #picks: Picks<Ctx>;
   readonly #browser: CommandBrowser<Ctx>;
   readonly #blocked = (c: CommandDefinition<Ctx>) => this.blocked(c);
   /** The key runs in flight of commands that `repeats`, by id: what a repeated keydown waits for (commands §6.1). */
@@ -212,7 +93,11 @@ export class CommandManager<Ctx> extends ReactiveModel implements ActionSource {
   #pressedKey: string | undefined;
   #pressedId: string | undefined;
   /** The optimistic transactions (commands §4.8): keyed edits, the latest sent, one step each. */
-  readonly transactions: Transactions = new Transactions({ endGesture: (g, o) => this.endGesture(g, o) });
+  readonly transactions: Transactions = new Transactions({
+    endGesture: (g, o) => this.endGesture(g, o),
+    painted: () => this.#options.painted?.(),
+    runs: this.#queue.runs,
+  });
 
   constructor(options: CommandManagerOptions<Ctx>) {
     super();
@@ -220,13 +105,15 @@ export class CommandManager<Ctx> extends ReactiveModel implements ActionSource {
     this.keymap = new Keymap(options.keymap);
     this.#keys = new KeyIndex(this.keymap);
     this.#registry = new CommandRegistry<Ctx>((gone) => this.#removed(gone));
+    this.#args = new RunArguments<Ctx>(this.#options, this.#registry);
+    this.#reports = new OutcomeReports<Ctx>(this.#registry);
     this.#browser = new CommandBrowser<Ctx>({
       context: options.context,
       preview: options.preview,
       delay: options.browseDelay ?? 80,
       blocked: this.#blocked,
       args: (c, ctx, offered) => {
-        const { takes, values } = this.#startArgs(c, { ctx, offered: this.#offeredTo(c, offered) });
+        const { takes, values } = this.#args.start(c, { ctx, offered: this.#args.offeredTo(c, offered) });
         return completeArgs(takes, values);
       },
     });
@@ -237,6 +124,26 @@ export class CommandManager<Ctx> extends ReactiveModel implements ActionSource {
       saved = [];
     }
     this.#recents = new State<readonly string[]>(saved);
+    const parts = {
+      options: this.#options,
+      registry: this.#registry,
+      args: this.#args,
+      queue: this.#queue,
+      reports: this.#reports,
+      remember: (c: CommandDefinition<Ctx>) => this.#remember(c),
+    };
+    this.#starter = new RunStarter<Ctx>({
+      ...parts,
+      transactions: this.transactions,
+      isRetired: () => this.isRetired,
+      cancel: (id) => void this.cancel(id),
+    });
+    this.#picks = new Picks<Ctx>({
+      ...parts,
+      starter: this.#starter,
+      browser: this.#browser,
+      presets: (c) => this.#presets(c),
+    });
   }
 
   get context(): ReadonlyState<Ctx> {
@@ -250,7 +157,7 @@ export class CommandManager<Ctx> extends ReactiveModel implements ActionSource {
   }
   /** The open invocation, if any. */
   get active(): ReadonlyState<CommandInvocation<Ctx> | undefined> {
-    return this.#active.asReadonly;
+    return this.#picks.active;
   }
   get recents(): ReadonlyState<readonly string[]> {
     return this.#recents.asReadonly;
@@ -268,7 +175,7 @@ export class CommandManager<Ctx> extends ReactiveModel implements ActionSource {
   }
   /** What came of each run, once, as it settles; never replayed to a later subscriber. */
   get outcomes(): Observable<CommandOutcome<Ctx>> {
-    return this.#outcomes.asObservable();
+    return this.#reports.outcomes;
   }
 
   // --- Registration (commands §4.1–4.2) ----------------------------------------------------------------
@@ -346,36 +253,12 @@ export class CommandManager<Ctx> extends ReactiveModel implements ActionSource {
 
   /** Why the command cannot run now (its `when`'s message, or the error it threw), if it cannot; with `given`, if any. */
   blocked(command: CommandDefinition<Ctx>, given?: CommandArgs): string | undefined {
-    // `#refusal`'s message without its object: every keydown on a bound key asks (commands §6.1, allocates nothing)
-    try {
-      const answer = command.when?.(this.#options.context.value, given);
-      return answer === true || !answer ? undefined : typeof answer === 'string' ? answer : answer.message;
-    } catch (e) {
-      return errorMessage(e);
-    }
+    return blockedNow(command, this.#options.context, given);
   }
 
   /** A toggle's state now (commands §2.6); undefined for a command that has none, or whose `on` threw. */
   on(command: CommandDefinition<Ctx>, given?: CommandArgs): boolean | undefined {
     return isOn(command, this.#options.context.value, given);
-  }
-
-  /** What a command starts with (commands §2.5), its params read as the app has them read. */
-  #startArgs(command: CommandDefinition<Ctx>, source: Omit<StartSource<Ctx>, 'read'>): ArgsStart {
-    const read = this.#options.readParam;
-    return startArgs(command, read ? { ...source, read } : source);
-  }
-
-  /** The argument a run with nothing given is refused for (its format, `check`): required then, for certain. */
-  #refusedField(command: CommandDefinition<Ctx>, takes: Fields, values: object, ctx: Ctx): string | undefined {
-    try {
-      const args = completeArgs(takes, values as Record<string, unknown>);
-      return (
-        readFormats(command, this.#options.formats, args, ctx)?.field ?? refusalOf(command.check?.(args, ctx))?.field
-      );
-    } catch {
-      return undefined;
-    }
   }
 
   /**
@@ -391,11 +274,16 @@ export class CommandManager<Ctx> extends ReactiveModel implements ActionSource {
       let reason: string | undefined;
       let given: CommandArgs | undefined;
       try {
-        const { takes, values } = this.#startArgs(command, { ctx, offered: this.#sharedFor(command) });
+        const { takes, values } = this.#args.start(command, { ctx, offered: this.#args.sharedFor(command) });
         given = values;
         if (takes) {
-          const refused = this.#refusedField(command, takes, values, ctx);
-          args = describeFields(takes, values, command.fields, (name) => name === refused);
+          const refused = this.#args.refusedField(command, takes, values, ctx);
+          args = describeFields(
+            takes,
+            values,
+            command.fields,
+            (name) => name === refused || (!!takes[name].required && values[name] === undefined),
+          );
         }
         reason = refusalOf(command.when?.(ctx, values))?.message;
       } catch (e) {
@@ -424,30 +312,23 @@ export class CommandManager<Ctx> extends ReactiveModel implements ActionSource {
    */
   async load(id: string): Promise<{ ok: true } | Failure> {
     const command = this.get(id);
-    if (!command) return { ok: false, code: 'not-found', message: `No command "${id}".` };
-    return (await this.#load(command)) ?? { ok: true };
+    if (!command) return this.#unknown(id);
+    return (await this.#starter.load(command)) ?? { ok: true };
   }
 
-  /** Why a stub's part did not load; none once it is there, the command whole. */
-  async #load(command: CommandDefinition<Ctx>): Promise<Failure | undefined> {
-    if (!command.load) return undefined;
-    try {
-      await command.load();
-    } catch (e) {
-      return failure(e);
-    }
-    // loaded, it says no more that it loads; gone meanwhile (its owner removed), there is nothing to run
-    if (this.get(command.id) === command && !('load' in command && command.load)) return undefined;
-    return { ok: false, code: 'failed', message: `${titleOf(command)} did not load.` };
+  /** An unknown id in words, with the nearest there is (a typo). */
+  #noCommand(id: string): string {
+    const near = nearest(
+      id,
+      this.#registry.commands.value.map((c) => c.id),
+    );
+    return `No command "${id}"${near === undefined ? '.' : `: did you mean "${near}"?`}`;
   }
 
-  /** Its `when`'s refusal with its `detail` (commands §4.6), or the error it threw. */
-  #refusal(command: CommandDefinition<Ctx>, given?: CommandArgs): ReturnType<typeof refusalOf> {
-    try {
-      return refusalOf(command.when?.(this.#options.context.value, given));
-    } catch (e) {
-      return { message: errorMessage(e) };
-    }
+  /** An unknown id's failure: the app's words (`unknown`), else the nearest id. */
+  async #unknown(id: string): Promise<Failure> {
+    const said = await this.#options.unknown?.(id).catch(() => undefined);
+    return { ok: false, code: 'not-found', message: said ?? this.#noCommand(id) };
   }
 
   /** The command's key now, after the app's and the person's keymap (commands §6.3). */
@@ -464,38 +345,17 @@ export class CommandManager<Ctx> extends ReactiveModel implements ActionSource {
 
   /** The groups' shared values the person picked, by group id (the defaults are the groups'). */
   get shared(): ReadonlyState<Readonly<Record<string, string>>> {
-    return this.#shared.asReadonly;
+    return this.#args.shared;
   }
 
   /** A group's shared value now: the person's pick, else its default; none for a group without one. */
   sharedValue(groupId: string): string | undefined {
-    const g = this.#registry.groupsById().get(groupId);
-    if (!g?.shared) return undefined;
-    const v = this.#shared.value[groupId];
-    return v !== undefined && g.shared.options.some(([o]) => o === v) ? v : g.shared.default;
+    return this.#args.sharedValue(groupId);
   }
 
   /** Sets a group's shared value, for every command in it from now on. */
   setShared(groupId: string, value: string): void {
-    if (this.#shared.value[groupId] !== value) this.#shared.set({ ...this.#shared.value, [groupId]: value });
-  }
-
-  /** The shared values a command gets from the groups it is in (the nearest group's wins for a name). */
-  #sharedFor(command: CommandDefinition<Ctx>): Record<string, string> {
-    const out: Record<string, string> = {};
-    for (const g of this.groupPath(command.group)) {
-      const v = g.shared ? this.sharedValue(g.id) : undefined;
-      if (g.shared && v !== undefined) out[g.shared.name] = v;
-    }
-    return out;
-  }
-
-  /**
-   * What a command is offered: its groups' shared values, and what the caller offers over them; not to one that takes no
-   * `params` (commands §2.5): nothing says that it knows them.
-   */
-  #offeredTo(command: CommandDefinition<Ctx>, offered: CommandArgs | undefined): CommandArgs {
-    return { ...this.#sharedFor(command), ...(command.params ? offered : undefined) };
+    this.#args.setShared(groupId, value);
   }
 
   // --- Finding (commands §4.3) ----------------------------------------------------------------------
@@ -601,182 +461,26 @@ export class CommandManager<Ctx> extends ReactiveModel implements ActionSource {
    */
   open(id: string, how: OpenOptions = {}): OpenResult<Ctx> {
     const command = this.get(id);
-    if (!command) return { kind: 'blocked', reason: `No command "${id}".` };
-    const r = this.#open(command, how);
-    if (r.kind === 'blocked') this.#refused(command, { code: 'blocked', message: r.reason }, how.shows);
+    if (!command) return { kind: 'blocked', reason: this.#noCommand(id) };
+    const r = this.#picks.open(command, how);
+    if (r.kind === 'blocked') this.#reports.refused(command, { code: 'blocked', message: r.reason }, how.shows);
     return r;
-  }
-
-  /** `press`: a part's (§7), asking in a form only where a needed value is left; else it waits its turn, as a `run`. */
-  #open(command: CommandDefinition<Ctx>, how: OpenOptions & { readonly press?: boolean }): OpenResult<Ctx> {
-    const runs = !!how.press && (runsAtOnce(command) || !this.#lacks(command, how.values ?? {}));
-    const { tail, preset } = how;
-    const way = preset === undefined ? undefined : this.#presets(command).find((p) => p.id === preset);
-    if (preset !== undefined && !way) return { kind: 'blocked', reason: `${command.title} has no "${preset}".` };
-    const given = { ...way?.values, ...how.values };
-    const atOnce = runs || runsAtOnce(command);
-    // the lane is asked of a whole command: a stub loads beside it
-    const loads = !!command.load && atOnce;
-    const lane = !loads && inLane(effectOf(command));
-    const busy = runs ? undefined : (this.#inFlight() ?? (lane ? this.#queue.laneHead : undefined));
-    if (busy) return { kind: 'blocked', reason: `${titleOf(busy.command)} is still running.` };
-    const refused = loads ? undefined : this.#laneRefusal(command, undefined);
-    if (refused) return { kind: 'blocked', reason: refused };
-    const ctx = this.#options.context.value;
-    const blocked = this.blocked(command, { ...how.offered, ...given });
-    if (blocked) return { kind: 'blocked', reason: blocked };
-    // refused for its values, it loads, closes and drops nothing, and its run says why (asked only where that matters)
-    const changes = loads || this.#pending.size > 0 || !!this.#active.value || !!this.#browser.browsing.value;
-    if (atOnce && changes && saysAll(command) && !('args' in this.#prepare(command, given, how.offered, ctx)))
-      return { kind: 'ran', result: this.#runNow(command, given, how.offered) };
-    if (!atOnce) {
-      try {
-        this.#startArgs(command, { ctx, offered: this.#offeredTo(command, how.offered), given });
-      } catch (e) {
-        return { kind: 'blocked', reason: errorMessage(e) };
-      }
-    }
-    // one pick at a time: what still loads gives way to it; only presses that run wait beside each other
-    this.#dropPending((p) => !(runs && p.press));
-    if (loads) return { kind: 'loading', result: this.#openLoaded(command, how) };
-    this.#browser.end();
-    this.#closeActive();
-    if (atOnce) return { kind: 'ran', result: this.#runNow(command, given, how.offered) };
-    const options = this.#options;
-    let invocation: CommandInvocation<Ctx>;
-    try {
-      invocation = new CommandInvocation<Ctx>({
-        command,
-        context: options.context,
-        formats: options.formats,
-        ...(options.preview ? { preview: options.preview } : {}),
-        ...(options.assistant ? { assistant: options.assistant } : {}),
-        ...(options.previewDeps ? { previewDeps: options.previewDeps } : {}),
-        ...(tail ? { tail } : {}),
-        offered: this.#offeredTo(command, how.offered),
-        given,
-        ...(options.readParam ? { readParam: options.readParam } : {}),
-        onRun: (signal) => {
-          const stub = command.load !== undefined;
-          const first = stub ? this.#loaded(command) : this.#beforeRun(command);
-          if (!first) return enter(signal);
-          return first.then(() => {
-            if (signal.aborted) throw new Error('Aborted.');
-            const args = invocation.args();
-            const blocked = this.blocked(command, args);
-            if (blocked) throw new Error(blocked);
-            // the loaded command's own check: the stub may have had none
-            const problem = stub ? refusalOf(command.check?.(args, options.context.value)) : undefined;
-            if (problem) throw new Error(problem.message);
-            return enter(signal);
-          });
-        },
-        runOptions: { origin: 'person', onProgress: (p) => this.#progress(this.#entryOf(invocation), p) },
-        onSettled: (outcome) => this.#settled(invocation, outcome),
-      });
-    } catch (e) {
-      return { kind: 'blocked', reason: errorMessage(e) };
-    }
-    const enter = (signal: AbortSignal): void | Promise<void> => {
-      // The menu's path follows the lane's rules too (§4.7): history refused while the lane is busy; a queued
-      // run asks `when` again at its turn. A refusal fails the run and the form shows why.
-      const refused = this.#laneRefusal(command, undefined);
-      if (refused) return Promise.reject(new Error(refused));
-      const entry = this.#queue.add({
-        command,
-        effect: effectOf(command),
-        owner: this.#registry.ownerOf(command),
-        invocation,
-        signal,
-        cancel: () => invocation.cancel(),
-      });
-      if (entry.status === 'running') return undefined;
-      return waitTurn(entry.turn, signal).then((ok) => {
-        if (!ok) throw new Error('Aborted.');
-        const blocked = this.blocked(command, invocation.args());
-        if (blocked) throw new Error(blocked);
-      });
-    };
-    this.#active.set(invocation);
-    return { kind: 'form', invocation };
-  }
-
-  /** The picks that still load (§4.2.1), the last one last: every way out goes through its `end`. */
-  readonly #pending = new Set<PendingPick>();
-
-  #dropPending(which: (p: PendingPick) => boolean = () => true): void {
-    for (const p of [...this.#pending]) if (which(p)) p.end('dropped');
-  }
-
-  /** Loads the part, then opens the command, whole now, as any (§4.2.1): it asks, fills in and checks as it will next. */
-  async #openLoaded(
-    command: CommandDefinition<Ctx>,
-    how: OpenOptions & { readonly press?: boolean },
-  ): Promise<OpenedResult<Ctx>> {
-    const pending = new PendingPick(command, !!how.press, () => {
-      this.#pending.delete(pending);
-    });
-    this.#pending.add(pending);
-    const load = this.#load(command).then((failed) => {
-      pending.end('loaded');
-      return failed;
-    });
-    // left while it loads: said at once, not when the part lands (which nobody waits for any more)
-    if ((await pending.ended) === 'dropped') {
-      this.#refused(command, aborted, how.shows);
-      return { kind: 'dropped' };
-    }
-    const failed = await load;
-    if (failed) {
-      this.#refused(command, failed, how.shows);
-      return { kind: 'blocked', reason: failed.message };
-    }
-    const r = this.#open(command, how) as OpenedResult<Ctx>;
-    if (r.kind === 'blocked') this.#refused(command, { code: 'blocked', message: r.reason }, how.shows);
-    return r;
-  }
-
-  /** Loads the part for a form's run, then waits for what waits before the whole command; rejects saying why not. */
-  async #loaded(command: CommandDefinition<Ctx>): Promise<void> {
-    const failed = await this.#load(command);
-    if (failed) throw new Error(failed.message);
-    await this.#beforeRun(command);
   }
 
   /** Closes the open invocation, and drops what still loads to open. False while it runs: cancel it instead. */
   close(): boolean {
-    this.#dropPending();
-    return this.#closeActive();
-  }
-
-  #closeActive(): boolean {
-    const active = this.#active.value;
-    if (!active) return true;
-    if (this.#inFlight()) return false;
-    active.close();
-    this.#active.set(undefined);
-    return true;
+    return this.#picks.close();
   }
 
   /**
    * Cancels a run (an explicit act): the one with `id` (from `runs`), else the open invocation's, else the pick that
-   * still loads, else the one holding the lane. Its outcome follows when it settles.
+   * still loads, else the one holding the lane. Its outcome follows when it settles. False: there is none, or it runs and
+   * cannot stop (`cancellable`).
    */
   cancel(id?: number): boolean {
-    const entries = this.#queue.entries;
-    if (id === undefined && !this.#entryOf(this.#active.value)) {
-      // a form's run that still waits for the edits before it (commands §4.8), or a pick for its part (§4.2.1), is not
-      // in the queue yet; it is what the person did last
-      if (this.#inFlight()?.cancel()) return true;
-      const last = [...this.#pending].at(-1);
-      if (last) {
-        last.end('dropped');
-        return true;
-      }
-    }
     const entry =
-      id !== undefined ? entries.find((e) => e.id === id) : (this.#entryOf(this.#active.value) ?? this.#queue.laneHead);
-    if (!entry) return false;
+      id !== undefined ? this.#queue.entries.find((e) => e.id === id) : (this.#picks.entry ?? this.#queue.laneHead);
+    if (!entry || !canCancel(entry)) return false;
     this.#queue.cancelling(entry);
     entry.cancel();
     return true;
@@ -787,7 +491,21 @@ export class CommandManager<Ctx> extends ReactiveModel implements ActionSource {
   /** What an action that names a command is now (`ActionSource`); it may make lazy commands: for an event. */
   resolve(action: CommandAction): ActionNow | undefined {
     const command = this.get(action.command);
-    return command && actionOf(this, command, action);
+    if (!command || !this.#offered(command, action.values)) return undefined;
+    return actionOf(this, command, action, this.activity(action).value);
+  }
+
+  /**
+   * Whether the command is registered and has what the values name (commands §7): what a control of the app's own asks
+   * before it is drawn, when its press leads to a command that may lead nowhere here.
+   */
+  offers(id: string, values: CommandArgs = {}): boolean {
+    const command = this.get(id);
+    return !!command && this.#offered(command, values);
+  }
+
+  #offered(command: CommandDefinition<Ctx>, values: CommandArgs = {}): boolean {
+    return command.offers?.(values, this.#options.context.value) ?? true;
   }
 
   /** The same, followed (`ActionSource`): it makes none, and wants them while it is followed. */
@@ -803,65 +521,54 @@ export class CommandManager<Ctx> extends ReactiveModel implements ActionSource {
   press(id: string, values?: CommandArgs): void {
     const command = this.get(id);
     if (!command) return;
-    const asked = { command, args: this.#argsNow(command, values ?? {}) };
-    if (this.#goesOn(asked)) {
-      this.#refused(command, { code: 'blocked', message: `${titleOf(command)} is still running.` });
+    if (this.stillRunning(id, values)) {
+      this.#reports.refused(command, { code: 'blocked', message: `${titleOf(command)} is still running.` });
       return;
     }
-    const r = this.#open(command, { press: true, ...(values ? { values } : {}) });
-    if (r.kind === 'blocked') this.#refused(command, { code: 'blocked', message: r.reason });
-    if (r.kind !== 'ran' && r.kind !== 'loading') return;
-    this.#pressed.add(asked);
-    void endOf(r).finally(() => this.#pressed.delete(asked));
-  }
-
-  /** The presses that run or wait, also those not in the queue yet (their part loads, the edits before them end). */
-  readonly #pressed = new Set<Asked<Ctx>>();
-
-  /** The arguments a run would get now (commands §2.5); those given where it does not say what it takes, or throws. */
-  #argsNow(command: CommandDefinition<Ctx>, given: CommandArgs): CommandArgs {
-    if (!saysAll(command)) return given;
-    try {
-      const offered = this.#offeredTo(command, undefined);
-      const { takes, values } = this.#startArgs(command, { ctx: this.#options.context.value, offered, given });
-      return completeArgs(takes, values);
-    } catch {
-      return given;
-    }
+    const r = this.#picks.open(command, { press: true, ...(values ? { values } : {}) });
+    if (r.kind === 'blocked') this.#reports.refused(command, { code: 'blocked', message: r.reason });
   }
 
   /**
-   * Whether a command waits for its part, or a lane command runs or waits, with the same values already, whoever asked
-   * (commands §7). Not a `history` one: the lane refuses it while anything runs (§4.7).
+   * Whether a press of the command with these values would be refused as the same one again (commands §7): one waits for
+   * its part, or a lane command runs or waits, whoever asked. Not a `history` one: the lane refuses it while anything
+   * runs (§4.7). A part that is inert while its action works asks this, so it never refuses what the manager would take.
    */
-  #goesOn({ command, args }: Asked<Ctx>): boolean {
+  stillRunning(id: string, values?: CommandArgs): boolean {
+    const runs = this.#queue.entries.filter((e) => e.command.id === id && e.args);
+    const command = runs.length ? this.registered(id) : undefined;
+    if (!command) return false;
     const effect = effectOf(command);
     if (!command.load && (!inLane(effect) || effect === 'history')) return false;
-    const form = this.#inFlight();
-    const all: Partial<Asked<Ctx>>[] = [...this.#pressed, ...this.#queue.entries];
-    if (form) all.push({ command: form.command, args: form.args() });
-    return all.some((a) => a.command === command && !!a.args && sameData(a.args, args));
+    const args = this.#args.now(command, values ?? {});
+    return runs.some((e) => e.command === command && sameData(e.args, args));
   }
 
   /**
-   * Whether a command that asks lacks a value it needs, or starts at one it refuses. A given one it refuses is none it
-   * lacks: the run fails and says why (§2.5).
+   * The run of what an action names, while it is in flight, whoever started it (commands §4.7); a quiet one is none. The
+   * same on the values its `about` names; without it on every value, as a second press is judged (`stillRunning`). Of
+   * several the one that runs, else the first. Made once by what shows it, not at each render.
    */
-  #lacks(command: CommandDefinition<Ctx>, given: CommandArgs): boolean {
-    const ctx = this.#options.context.value;
-    try {
-      const start = this.#startArgs(command, { ctx, offered: this.#offeredTo(command, undefined), given });
-      const { takes, values } = start;
-      if (!takes || start.problem) return false;
-      const refused = this.#refusedField(command, takes, values, ctx);
-      if (refused !== undefined) return given[refused] === undefined;
-      const args = completeArgs(takes, values);
-      return Object.entries(takes).some(
-        ([name, f]) => !f.optional && !f.hidden && given[name] === undefined && isBlank(args[name]),
-      );
-    } catch {
-      return true;
-    }
+  activity(action: CommandAction): ReadonlyState<CommandRun<Ctx> | undefined> {
+    const { command: id, values = {}, about } = action;
+    // a run is judged once for its args: what the command starts with may follow what the run changes
+    const judged = new WeakMap<CommandArgs, boolean>();
+    const same = ({ command, args }: CommandRun<Ctx>) => {
+      if (about) return about.every((k) => sameData(args?.[k], values[k]));
+      if (!args) return false;
+      let is = judged.get(args);
+      if (is === undefined) judged.set(args, (is = sameData(args, this.#args.now(command, values))));
+      return is;
+    };
+    return derive(this.runs, (runs) => {
+      let first: CommandRun<Ctx> | undefined;
+      for (const r of runs) {
+        if (r.command.id !== id || r.quiet || !same(r)) continue;
+        if (r.status === 'running') return r;
+        first ??= r;
+      }
+      return first;
+    });
   }
 
   // --- A host's run (commands §4.6) --------------------------------------------------------------------
@@ -900,23 +607,8 @@ export class CommandManager<Ctx> extends ReactiveModel implements ActionSource {
    * other run. `discard`: what they changed was put back (a cancelled drag): no step.
    */
   endGesture(gesture: string, options: { readonly discard?: boolean } = {}): void {
-    if (this.#gestureTold?.gesture === gesture) this.#gestureTold = undefined;
+    this.#reports.gestureEnded(gesture);
     this.#options.endGesture?.(gesture, { discard: options.discard === true });
-  }
-
-  /** What the last gesture was told of its refused runs: a drag that is refused is told so once, not at each frame. */
-  #gestureTold: { readonly gesture: string; readonly told: Set<string> } | undefined;
-
-  /** Whether the gesture was told already that this command is refused so (§4.10); notes it. */
-  #toldInGesture(command: CommandDefinition<Ctx>, r: Failure, gesture: string | undefined): boolean {
-    if (gesture === undefined) return false;
-    if (this.#gestureTold?.gesture !== gesture) this.#gestureTold = { gesture, told: new Set() };
-    const { told } = this.#gestureTold!;
-    // not its words: they may name the value, another at each frame
-    const key = `${command.id}|${r.code}`;
-    if (told.has(key)) return true;
-    told.add(key);
-    return false;
   }
 
   /** A run, a group's when `frame` is given: its outcome is noted there, and it passes the group's lane. */
@@ -934,84 +626,8 @@ export class CommandManager<Ctx> extends ReactiveModel implements ActionSource {
 
   #runOnce(id: string, args: object, options: CommandRunOptions, frame: GroupFrame | undefined): Promise<RunOutcome> {
     const command = this.get(id);
-    if (!command) return Promise.resolve({ ok: false, code: 'not-found', message: `No command "${id}".` });
-    return this.#start(command, args, options, { ...(frame ? { frame } : {}) });
-  }
-
-  /**
-   * One run from its values to its end, whoever asked and however (commands §2.5, §4.6): what waits before it, its
-   * arguments built and checked, the lane's refusal, then the run. `remember`: a person's pick, kept in the recents.
-   */
-  async #start(
-    command: CommandDefinition<Ctx>,
-    given: object,
-    options: CommandRunOptions,
-    how: { offered?: CommandArgs; remember?: boolean; frame?: GroupFrame },
-  ): Promise<RunOutcome> {
-    const { signal, dryRun } = options;
-    // a person's run is told however it ends; a host's or a script's its caller only (commands §4.10)
-    const told = isTold(options) && !how.frame;
-    const refuse = (r: Failure): Failure => {
-      if (told && !this.#toldInGesture(command, r, options.gesture)) this.#refused(command, r);
-      return r;
-    };
-    if (signal?.aborted) return refuse(aborted);
-    if (command.load) {
-      // what the stub refuses already loads nothing (§4.2.1); then the whole command goes on as any
-      if (saysAll(command)) {
-        const early = this.#prepare(command, given, how.offered, this.#options.context.value);
-        if (!('args' in early)) return refuse(early);
-      } else {
-        const early = this.#refusal(command, given as CommandArgs);
-        if (early) return refuse({ ok: false, code: 'blocked', ...early });
-      }
-      const failed = await this.#load(command);
-      if (failed) return refuse(failed);
-      if (signal?.aborted) return refuse(aborted);
-    }
-    const first = dryRun ? undefined : this.#beforeRun(command);
-    if (first) await first;
-    // retired while it waited: nothing runs any more
-    if (this.isRetired || signal?.aborted) return refuse(aborted);
-    const ctx = this.#options.context.value;
-    const prepared = this.#prepare(command, given, how.offered, ctx);
-    if (!('args' in prepared)) return refuse(prepared);
-    if (dryRun) {
-      if (!command.dryRun) return { ok: false, code: 'invalid', message: `${titleOf(command)} has no dry run.` };
-      try {
-        const { dryRun: _, ...given } = options;
-        const runSignal = signal ?? new AbortController().signal;
-        const value = await command.dryRun(prepared.args, ctx, runSignal, { ...given, signal: runSignal });
-        return signal?.aborted ? aborted : { ok: true, value, result: {} };
-      } catch (e) {
-        return signal?.aborted ? aborted : failure(e);
-      }
-    }
-    const refused = this.#laneRefusal(command, signal, how.frame);
-    if (refused) return refuse({ ok: false, code: 'blocked', message: refused });
-    return this.#execute(command, prepared.args, options, how.remember === true, how.frame);
-  }
-
-  /**
-   * Why the lane refuses a run now (§4.7): a `history` run while the lane is busy (never queued, EC-130); a lane run
-   * asked for from inside a running lane run that is not a group, or from inside any run of a group (it passes that
-   * run's signal), which would wait for itself. A group's run (`frame`) passes the group's lane.
-   */
-  #laneRefusal(
-    command: CommandDefinition<Ctx>,
-    signal: AbortSignal | undefined,
-    frame?: GroupFrame,
-  ): string | undefined {
-    const effect = effectOf(command);
-    if (!inLane(effect)) return undefined;
-    const head = this.#queue.laneHead;
-    if (effect === 'history') return head ? `${titleOf(head.command)} is still running.` : undefined;
-    if (frame) return undefined;
-    const inside = signal ? this.#queue.entries.find((e) => e.signal === signal && e.status === 'running') : undefined;
-    // A non-lane run outside a group: a lane run asked for from it queues (it never holds the lane).
-    if (inside && (inLane(inside.effect) || openFrame(inside.within)))
-      return `${titleOf(command)} cannot run inside ${titleOf(inside.command)}: a lane run never waits for another (commands §4.7).`;
-    return undefined;
+    if (!command) return this.#unknown(id);
+    return this.#starter.start(command, args, options, { ...(frame ? { frame } : {}) });
   }
 
   /**
@@ -1025,55 +641,13 @@ export class CommandManager<Ctx> extends ReactiveModel implements ActionSource {
   ): { available: true } | { available: false; reason: string; detail?: CommandRefusal } | undefined {
     const command = this.get(id);
     if (!command) return undefined;
-    const blocked = this.#refusal(command, given);
+    const blocked = refusalNow(command, this.#options.context, given);
     if (blocked) {
       const { message, detail } = blocked;
       return { available: false, reason: message, ...(detail ? { detail: { message, ...detail } } : {}) };
     }
-    const refused = this.#laneRefusal(command, undefined);
+    const refused = this.#starter.laneRefusal(command, undefined);
     return refused ? { available: false, reason: refused } : { available: true };
-  }
-
-  /** A run's arguments (commands §2.5), then what a form asks before its run (`when`, the formats, `check`); or why not. */
-  #prepare(
-    command: CommandDefinition<Ctx>,
-    given: object,
-    offered: CommandArgs | undefined,
-    ctx: Ctx,
-  ): { args: CommandArgs } | Failure {
-    let args: Record<string, unknown>;
-    try {
-      const { takes, values, problem } = this.#startArgs(command, {
-        ctx,
-        offered: this.#offeredTo(command, offered),
-        given,
-      });
-      if (problem) return { ok: false, code: 'invalid', ...problem };
-      args = completeArgs(takes, values);
-    } catch (e) {
-      return failure(e);
-    }
-    const blocked = this.#refusal(command, args);
-    if (blocked) return { ok: false, code: 'blocked', ...blocked };
-    const unread = readFormats(command, this.#options.formats, args, ctx);
-    if (unread) {
-      const { field, refused } = unread;
-      return {
-        ok: false,
-        code: refused.notFound ? 'not-found' : 'invalid',
-        field,
-        message: refused.message,
-        ...(refused.hint ? { hint: refused.hint } : {}),
-        ...(refused.code ? { detail: { code: refused.code } } : {}),
-      };
-    }
-    try {
-      const problem = refusalOf(command.check?.(args, ctx));
-      if (problem) return { ok: false, code: 'invalid', ...problem };
-    } catch (e) {
-      return { ok: false, code: 'invalid', message: errorMessage(e) };
-    }
-    return { args };
   }
 
   // --- Keys (commands §6.1) ---------------------------------------------------------------------------
@@ -1107,7 +681,7 @@ export class CommandManager<Ctx> extends ReactiveModel implements ActionSource {
     if (isPlainChord(hit.chord)) {
       const reason = this.blocked(command);
       if (reason) {
-        if (how.tell && !e.repeat) this.#refused(command, { code: 'blocked', message: reason });
+        if (how.tell && !e.repeat) this.#reports.refused(command, { code: 'blocked', message: reason });
         return false;
       }
     }
@@ -1115,9 +689,9 @@ export class CommandManager<Ctx> extends ReactiveModel implements ActionSource {
       this.#pressedKey = key;
       this.#pressedId = command.id;
     }
-    const r = this.#open(command, {});
+    const r = this.#picks.open(command, { repeat: !!e.repeat });
     // A refusal is said at the press, not again at each repeat (one that loads first says its own).
-    if (r.kind === 'blocked' && !e.repeat) this.#refused(command, { code: 'blocked', message: r.reason });
+    if (r.kind === 'blocked' && !e.repeat) this.#reports.refused(command, { code: 'blocked', message: r.reason });
     if ((r.kind === 'ran' || r.kind === 'loading') && repeats) {
       // the run's end, also of one that had to load first: not its start
       const end = endOf(r);
@@ -1131,18 +705,6 @@ export class CommandManager<Ctx> extends ReactiveModel implements ActionSource {
 
   // --- Internals -------------------------------------------------------------------------------------
 
-  /** The open invocation, while its run is in flight, queued or waiting before the queue. */
-  #inFlight(): CommandInvocation<Ctx> | undefined {
-    const active = this.#active.value;
-    const status = active?.state.value.status;
-    return status === 'running' || status === 'cancelling' ? active : undefined;
-  }
-
-  /** The run of an invocation, while it is in flight. */
-  #entryOf(invocation: CommandInvocation<Ctx> | undefined): RunEntry<Ctx> | undefined {
-    return invocation ? this.#queue.entries.find((e) => e.invocation === invocation) : undefined;
-  }
-
   /** Commands going away: a run of theirs is cancelled (it reports to no one), their invocation closed. */
   #removed(gone: ReadonlySet<CommandDefinition<Ctx>>): void {
     for (const entry of this.#queue.entries) {
@@ -1150,158 +712,9 @@ export class CommandManager<Ctx> extends ReactiveModel implements ActionSource {
       entry.cancel();
       this.#queue.remove(entry);
     }
-    this.#dropPending((p) => gone.has(p.command));
-    const active = this.#active.value;
-    if (active && gone.has(active.command)) {
-      active.close();
-      this.#active.set(undefined);
-    }
+    this.#picks.removed(gone);
     const browsed = this.#browser.command;
     if (browsed && gone.has(browsed)) this.#browser.end();
-  }
-
-  /** A command that does not ask, picked (the menu, a key, a button): the person's run (commands §4.6, `origin`). */
-  async #runNow(
-    command: CommandDefinition<Ctx>,
-    given: CommandArgs,
-    offered: CommandArgs | undefined,
-  ): Promise<CommandResult | undefined> {
-    const r = await this.#start(
-      command,
-      given,
-      { origin: 'person' },
-      { remember: true, ...(offered ? { offered } : {}) },
-    );
-    return r.ok ? r.result : undefined;
-  }
-
-  /**
-   * One run through the queue (§4.7): it waits for its turn in the lane (a queued run aborted leaves it, `aborted`),
-   * runs, reports its outcome and leaves. `remember`: a person's pick, kept in the recents.
-   */
-  async #execute(
-    command: CommandDefinition<Ctx>,
-    args: CommandArgs,
-    options: CommandRunOptions,
-    remember: boolean,
-    frame?: GroupFrame,
-  ): Promise<RunOutcome> {
-    const { signal, dryRun: _, ...given } = options;
-    const abort = new AbortController();
-    const onAbort = () => abort.abort();
-    signal?.addEventListener('abort', onAbort, { once: true });
-    const entry = this.#queue.add({
-      command,
-      args,
-      effect: effectOf(command),
-      owner: this.#registry.ownerOf(command),
-      signal: abort.signal,
-      cancel: () => abort.abort(),
-      ...(frame ? { within: frame } : {}),
-    });
-    // A person's run is told (commands §4.10); a group's never: the group has one outcome (§4.6, `group`).
-    const told = isTold(options) && !frame;
-    const report = (outcome: CommandOutcome<Ctx>) => {
-      if (remember && outcome.kind === 'done') this.#remember(command);
-      if (told) this.#report(entry, outcome);
-    };
-    try {
-      if (entry.status === 'queued') {
-        if (!(await waitTurn(entry.turn, abort.signal))) {
-          this.#queue.remove(entry);
-          report({ kind: 'cancelled', command });
-          return aborted;
-        }
-        // The runs ahead changed the context: `when` is asked again at its turn.
-        const blocked = this.#refusal(command, args);
-        if (blocked) {
-          this.#queue.remove(entry);
-          report({ kind: 'blocked', command, message: blocked.message });
-          return { ok: false, code: 'blocked', ...blocked };
-        }
-      }
-      const onProgress = (p: { current: number; max: number; label?: string }) => {
-        this.#progress(entry, p);
-        given.onProgress?.(p);
-      };
-      const runOptions: CommandRunOptions = {
-        ...given,
-        signal: abort.signal,
-        onProgress,
-        ...(signal ? { callerSignal: signal } : {}),
-      };
-      const result = (await command.run(args, this.#options.context.value, abort.signal, runOptions)) ?? {};
-      this.#queue.remove(entry);
-      report({ kind: 'done', command, result });
-      return {
-        ok: true,
-        result,
-        ...(result.data !== undefined ? { value: result.data } : {}),
-        ...(result.message !== undefined ? { message: result.message } : {}),
-      };
-    } catch (e) {
-      this.#queue.remove(entry);
-      if (abort.signal.aborted) {
-        report({ kind: 'cancelled', command });
-        return aborted;
-      }
-      const failed = failure(e);
-      frame?.broke(failed);
-      report({ kind: 'failed', command, message: failed.message });
-      return failed;
-    } finally {
-      signal?.removeEventListener('abort', onAbort);
-    }
-  }
-
-  /**
-   * What a run waits for while a transaction is open (commands §4.8), before the lane; none otherwise. A `history` run
-   * (Undo) cancels it first: its optimistic value goes and what it sent is put back with no step, then the run moves
-   * through the steps before; one the lane refuses now cancels nothing (its caller asks the lane next). A command that
-   * `awaitsEdits` (a save) waits for it to end.
-   */
-  #beforeRun(command: CommandDefinition<Ctx>): Promise<unknown> | undefined {
-    if (this.transactions.pending.value === 0) return undefined;
-    if (effectOf(command) === 'history')
-      return this.#laneRefusal(command, undefined) ? undefined : this.transactions.cancelAll();
-    return command.awaitsEdits ? this.transactions.idle() : undefined;
-  }
-
-  /** A run's progress, in `runs` (commands §4.6); a progress after it settled is dropped. */
-  #progress(entry: RunEntry<Ctx> | undefined, p: { current: number; max: number; label?: string }): void {
-    if (entry) this.#queue.progress(entry, { current: p.current, max: p.max, ...(p.label ? { label: p.label } : {}) });
-  }
-
-  /** A person's run refused before it started, told (commands §4.10); `shown`: where it was asked says it itself. */
-  #refused(command: CommandDefinition<Ctx>, r: Pick<Failure, 'code' | 'message'>, shown?: boolean): void {
-    const { code, message } = r;
-    const open = shown ? { open: true } : {};
-    this.#report(
-      { command, owner: this.#registry.ownerOf(command) },
-      code === 'aborted'
-        ? { kind: 'cancelled', command }
-        : code === 'blocked'
-          ? { kind: 'blocked', command, message, ...open }
-          : { kind: 'failed', command, message, code, ...open },
-    );
-  }
-
-  /** An invocation settled: the run ends, its outcome is told, and it closes unless it stays to show an error. */
-  #settled(invocation: CommandInvocation<Ctx>, outcome: CommandOutcome<Ctx>): void {
-    const entry = this.#entryOf(invocation);
-    if (entry) this.#queue.remove(entry);
-    if (outcome.kind !== 'failed' && this.#active.value === invocation) {
-      invocation.close();
-      this.#active.set(undefined);
-    }
-    if (outcome.kind === 'done') this.#remember(outcome.command);
-    this.#report(entry ?? { command: outcome.command, owner: this.#registry.ownerOf(outcome.command) }, outcome);
-  }
-
-  #report(run: Reporter<Ctx>, outcome: CommandOutcome<Ctx>): void {
-    // Its registration went while it ran: there is no one to tell.
-    if (!run.owner || this.#registry.ownerOf(run.command) !== run.owner) return;
-    this.#outcomes.next(outcome);
   }
 
   #remember(command: CommandDefinition<Ctx>): void {
@@ -1322,14 +735,13 @@ export class CommandManager<Ctx> extends ReactiveModel implements ActionSource {
   /** Retired for good: the open invocation closes, a run is cancelled, browsing ends, `outcomes` completes. */
   protected override onRetire(): void {
     this.transactions.retire();
-    this.#dropPending();
+    this.#picks.dropPending();
     for (const entry of this.#queue.entries) {
       entry.cancel();
       this.#queue.remove(entry);
     }
-    this.#active.value?.close();
-    this.#active.set(undefined);
+    this.#picks.retire();
     this.#browser.end();
-    this.#outcomes.complete();
+    this.#reports.complete();
   }
 }

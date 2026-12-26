@@ -84,6 +84,25 @@ describe('lazyView', () => {
     expect(h2.textContent).toBe('Plot: failedAgain');
   });
 
+  it('mounted by a host without a shell, loads, and fails in the words by default', async () => {
+    let fail = true;
+    const view = lazyView(
+      async () => {
+        if (fail) throw new Error('offline');
+        return body;
+      },
+      { what: 'The plot' },
+    );
+    const host = document.createElement('div');
+    view.mount(host, {} as ShellViewContext, new ViewScope());
+    await settle();
+    expect(host.textContent).toBe('The plot could not loadRetry');
+    fail = false;
+    host.querySelector('button')!.click();
+    await settle();
+    expect(host.textContent).toBe('Loaded');
+  });
+
   it('draws the line when the loaded renderer throws as it mounts', async () => {
     const broken = {
       mount: () => {

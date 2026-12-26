@@ -10,7 +10,7 @@ import type { Coverage, Want } from '@molstar/seq-core/data';
 import type { ResolvedSection } from '@molstar/seq-core/view';
 import { AxisTransform, type Viewport } from './axis.js';
 import type { RenderConfig } from './config.js';
-import { coverageRead, type Overlay, type StoreReader } from './layer-type.js';
+import { type Box, coverageRead, type Overlay, type StoreReader } from './layer-type.js';
 import type { ThemeContext } from './channels.js';
 import type { PlaceContext, SectionLayoutType } from './layout/types.js';
 import type { LayoutInput, LayoutState, SectionLayout } from './tracks-types.js';
@@ -41,7 +41,7 @@ class SectionReads implements StoreReader {
     this.data = data;
     this.n = 0;
     this.m = 0;
-    this.over.clear();
+    if (this.over.size) this.over.clear();
     this.refusalsAt = data.refusals;
   }
   tilesOf(w: Want) {
@@ -109,7 +109,8 @@ export interface FrameSinks {
   readonly report: (i: Issue) => void;
   readonly theme: ThemeContext;
   readonly used: Set<string>;
-  readonly showing: Set<string>;
+  /** None where no node is held for being shown. */
+  readonly showing: Set<string> | undefined;
 }
 
 /**
@@ -129,6 +130,8 @@ export class SectionCache {
   lit: string | undefined;
   /** An open section a reader can fold (its header line drawn: part of its key). */
   foldable = false;
+  /** Its data box. */
+  box: Box | undefined;
   readonly reads = new SectionReads();
   private wants: Want[] = [];
   private nw = 0;
@@ -172,7 +175,7 @@ export class SectionCache {
   addShowing(a: string, b: string): void {
     this.showing[this.ns++] = a;
     this.showing[this.ns++] = b;
-    this.sinks.showing.add(a).add(b);
+    this.sinks.showing?.add(a).add(b);
   }
 
   /** The themes a section's layers read: the frame's, with the extents it saw recorded. */
@@ -205,7 +208,7 @@ export class SectionCache {
     for (let i = 0; i < this.nw; i++) sinks.wants.push(this.wants[i]);
     for (let i = 0; i < this.ni; i++) sinks.report(this.issues[i]);
     for (let i = 0; i < this.nu; i++) sinks.used.add(this.used[i]);
-    for (let i = 0; i < this.ns; i++) sinks.showing.add(this.showing[i]);
+    for (let i = 0; i < this.ns; i++) sinks.showing?.add(this.showing[i]);
     for (let i = 0; i < this.ne; i++)
       sinks.theme.extent(this.extentKeys[i], this.extentValues[2 * i], this.extentValues[2 * i + 1]);
   }
@@ -230,6 +233,7 @@ interface ViewStamp {
   readonly figure: boolean;
   readonly fillHeight: number | undefined;
   readonly compact: boolean;
+  readonly rulerNumbering: string | undefined;
   readonly windows: boolean;
   readonly rails: unknown;
   readonly rowsZoom: unknown;
@@ -263,6 +267,7 @@ export function viewStamp(
     figure: input.figure ?? false,
     fillHeight: input.fillHeight,
     compact: input.textDensity === 'compact',
+    rulerNumbering: input.rulerNumbering,
     windows: input.windows ?? false,
     rails: input.rails,
     rowsZoom: input.rowsZoom,
@@ -290,6 +295,7 @@ function sameStamp(a: ViewStamp, b: ViewStamp): boolean {
     a.figure === b.figure &&
     a.fillHeight === b.fillHeight &&
     a.compact === b.compact &&
+    a.rulerNumbering === b.rulerNumbering &&
     a.windows === b.windows &&
     a.rails === b.rails &&
     a.rowsZoom === b.rowsZoom &&

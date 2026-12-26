@@ -8,8 +8,8 @@
 
 // The Sequence node's inspector (viewer › Sequence, Inspector): its header (Sequence, the facts muted, the eye), then
 // the style, the letters and the chains (All or None as a strip, the checklist searched by chain id, virtual for a
-// structure of 1,000 chains, and Every chain apart), the kinds (Ligands, Ions, Water, Sugars), then follow and the
-// legend, then the tracks (an eye each, "N hidden", Show all). Every control a command through
+// structure of 1,000 chains, and Every chain apart), the kinds (Ligands, Ions, Water, Sugars), then follow, the
+// legend and the lens, then the tracks (an eye each, "N hidden", Show all). Every control a command through
 // `SequenceInspectorModel`. In the group inspectors' chunk (`inspectors.ts`): loaded at the first pick of a Sequence
 // row.
 
@@ -25,15 +25,19 @@ import { PinnedHeader } from '@molstar/ui/components/view/pinned-header';
 import { SwitchRow } from '@molstar/ui/components/view/switch-row';
 import { ViewRow } from '@molstar/ui/components/view/row';
 import { ViewStack } from '@molstar/ui/components/view/blocks';
-import type { Ref, StructPlugin, StructResult } from '@molstar/struct-plugin';
+import { chainNames, inRow, type Ref, type StructPlugin, type StructResult } from '@molstar/struct-plugin';
 import type { SequenceChain } from '@molstar/struct-plugin/default';
+import type { Numbering } from '@molstar/struct-plugin/features/sequence';
 import { ChoiceRow } from '@molstar/ui/components/field/choice-row';
 import { Eye } from '../scene/scene-eye.js';
 import { type ChainsMode, SequenceInspectorModel, type TrackRow } from './sequence-inspector-model.js';
 import {
   bandShownFor,
   KindOptions,
+  LensPlaces,
+  LensSizes,
   LetterSchemes,
+  NumberOptions,
   type StyleKind,
   StyleOptions,
   styleKind,
@@ -45,7 +49,8 @@ import {
 function ChainRow(props: { model: SequenceInspectorModel; chain: SequenceChain }) {
   const { model, chain } = props;
   const checked = derive(model.shown, (s) => s.has(chain.id));
-  const label = chain.auth === chain.id ? chain.id : `${chain.id} [auth ${chain.auth}]`;
+  // by the id the band draws on its strip
+  const label = inRow(chainNames(chain.id, chain.auth, 'label'));
   const toggle = () => void model.toggleChain(chain.id);
   return (
     <ViewRow
@@ -89,6 +94,8 @@ export function SequenceInspector(props: {
   plugin: StructPlugin;
   structure: Ref;
   run(id: string, args?: object): Promise<StructResult>;
+  /** The header Scene gives it (its row's); none, one of its own. */
+  header?: Child;
 }): Child {
   const model = new SequenceInspectorModel({ plugin: props.plugin, run: props.run }, props.structure);
   const seq = model.seq;
@@ -102,7 +109,7 @@ export function SequenceInspector(props: {
   const chainsMode = derive(model.chainsMode, (m): Exclude<ChainsMode, 'some'> | undefined =>
     m === 'some' ? undefined : m,
   );
-  const header = (
+  const header = props.header ?? (
     <div>
       <ViewRow
         icon="sequence"
@@ -209,6 +216,48 @@ export function SequenceInspector(props: {
             onChange={(on) => void model.setFollow(on)}
           />
           <SwitchRow label="Legend" on={model.legend} onChange={(on) => void model.setLegend(on)} />
+          <FormGroup>
+            <ChoiceRow
+              inset
+              label="Numbers"
+              options={NumberOptions}
+              value={model.numbering}
+              onChange={(n) => void model.setNumbering(n as Numbering)}
+            />
+          </FormGroup>
+          <SwitchRow
+            label="Lens"
+            description="the residues pointed at, enlarged"
+            on={derive(model.lens, (l) => l.on)}
+            onChange={(on) => void model.setLens({ on })}
+          />
+          <Show when={derive(model.lens, (l) => l.on)}>
+            {() => (
+              <>
+                <SwitchRow
+                  label="Values"
+                  on={derive(model.lens, (l) => l.values)}
+                  onChange={(values) => void model.setLens({ values })}
+                />
+                <FormGroup>
+                  <ChoiceRow
+                    inset
+                    label="Lens size"
+                    options={LensSizes.map(([n, label]) => [String(n), label] as const)}
+                    value={derive(model.lens, (l) => String(l.positions))}
+                    onChange={(n) => void model.setLens({ positions: n === 'auto' ? n : Number(n) })}
+                  />
+                  <ChoiceRow
+                    inset
+                    label="Lens place"
+                    options={LensPlaces}
+                    value={derive(model.lens, (l) => l.place)}
+                    onChange={(place) => void model.setLens({ place: place as (typeof LensPlaces)[number][0] })}
+                  />
+                </FormGroup>
+              </>
+            )}
+          </Show>
         </ViewStack>
         <section aria-label="Tracks" data-tracks="">
           <For each={model.tracks} by={(t) => `${t.id}:${t.shown}`}>

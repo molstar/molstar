@@ -21,7 +21,7 @@ import { EngineObjectTypes, EngineTransformers, isParticlesNodeCell } from '../.
 import type { Ref } from '../../models/scene-types.js';
 import { codeMessage } from '../../reporting/codes.js';
 import type { StructIssue } from '../../reporting/log.js';
-import { redactLocation } from '../../security/text.js';
+import { redactLocation, redactText } from '../../security/text.js';
 
 /** A target of a list: what stands for its particles (plugin › Particles). */
 export interface ParticleTargetInfo {
@@ -203,7 +203,7 @@ export class ParticlesModel {
       const frames = framesOf(this.engine, ref);
       out.push({
         ref,
-        label: cell.obj?.label ?? ref,
+        label: redactText(cell.obj?.label ?? ref),
         format: formatOf(this.engine, ref),
         ...facts,
         targets: targetsOf(this.engine, ref, list, facts.targets, this.pdbTemplate),

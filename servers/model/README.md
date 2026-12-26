@@ -2,6 +2,9 @@
 
 Mol* Model Server: serves structure data and queries over HTTP, with preprocessing tools
 
+For a molecule in a web page, start with [`molstar`](https://molstar.org/docs/v6/start/in-a-page/); in an app, with
+[`@molstar/struct-viewer`](https://molstar.org/docs/v6/viewers/embedding-struct/).
+
 The Mol* Model Server, which serves structures and query results over HTTP. It provides the commands `model-server`,
 `model-server-query` (run a query without a server) and `model-server-preprocess` (add custom data and convert to
 BinaryCIF). For people running their own structure data service.

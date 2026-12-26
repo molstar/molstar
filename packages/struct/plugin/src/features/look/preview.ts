@@ -25,19 +25,23 @@ import { SyncRuntimeContext } from '@molstar/core/task/execution/synchronous';
 import { createStructureRepresentationParams } from '@molstar/engine/state/helpers/structure-representation-params';
 import type { Ref } from '../../models/scene-types.js';
 import type { StructFeatureContext } from '../../spec.js';
-import { compileTarget } from '../component/index.js';
+import { compileTarget, readerCompile } from '../component/index.js';
 import { lociOf, readTarget, type TargetInput } from '../component/target.js';
 import { type PresetApplyMode, replaced, structuresFor } from './apply.js';
 import type { StructPresetsModel } from './presets-model.js';
 
+/** What a result's component selects, compiled: its query is a target's text, read as applying reads it. */
+const compiledQuery = (ctx: StructFeatureContext, n: Node) =>
+  compileTarget(
+    ctx.engine,
+    readTarget(String(n.params?.query ?? ''), (t) => ctx.targets.readInput(t)).select,
+    readerCompile(ctx),
+  );
+
 /** A result's components that select something in `structure` (an empty one is dropped, as applying drops it). */
 export function shownComponents(ctx: StructFeatureContext, structure: Structure, nodes: readonly Node[]): Node[] {
   return nodes.filter(
-    (n) =>
-      n.kind === 'component' &&
-      !StructureElement.Loci.isEmpty(
-        lociOf(compileTarget(ctx.engine, readTarget(String(n.params?.query ?? '')).select), structure),
-      ),
+    (n) => n.kind === 'component' && !StructureElement.Loci.isEmpty(lociOf(compiledQuery(ctx, n), structure)),
   );
 }
 
@@ -356,7 +360,7 @@ export class PresetPreviewModel {
       const data = this.ctx.models.scene.structureData(structure);
       if (!data) continue;
       for (const n of nodes) {
-        const loci = lociOf(compileTarget(engine, readTarget(String(n.params?.query ?? '')).select), data);
+        const loci = lociOf(compiledQuery(this.ctx, n), data);
         const part = partOf(loci, data);
         for (const r of n.children ?? []) {
           const p = (r.params ?? {}) as { type?: string; color?: string; typeParams?: { quality?: VisualQuality } };

@@ -5,13 +5,12 @@
  */
 
 // Scene's Focus group (viewer › Scene › Focus), headless: what is focused (`plugin.models.focus`) as its row (its
-// name; Keep this view and Unfocus on it; picked, its options in Scene's inspector) and, folded under it, a few recent
+// name; Keep this view and Clear focus on it; picked, its options in Scene's inspector) and, folded under it, a few recent
 // foci, same names told apart (picked, their facts; Focus again by the menu, a double-click or the inspector). Nothing
 // else: what is focused is picked in Entities (a row's Focus, a double-click) or on the canvas (the author: "the focus
 // menu is prolly too overcomplicated").
 
 import { derive, listen, type ReadonlyState, State } from '@molstar/core/reactive';
-import type { MenuItem } from '@molstar/ui/components/context-menu/context-menu';
 import {
   type Ref,
   type SceneNode,
@@ -21,6 +20,7 @@ import {
   type Target,
 } from '@molstar/struct-plugin';
 import type { SceneRow } from './scene-tree.js';
+import type { EditRunOptions } from '../run-options.js';
 
 /** The Focus group's picked row: what the inspector shows the focus's options for. */
 export const FocusKey = 'focus:current';
@@ -47,7 +47,7 @@ export interface RecentFocus {
 
 export interface SceneFocusHost {
   readonly plugin: StructPlugin;
-  run(id: string, args?: object, options?: { gesture?: string }): Promise<StructResult>;
+  run(id: string, args?: object, options?: EditRunOptions): Promise<StructResult>;
 }
 
 /** What the tree gives the group: its row (open or not), a state it reads. */
@@ -236,22 +236,6 @@ export class SceneFocus {
     return this.#namedRun(words, 'focus.set', { target });
   }
 
-  /** An Entities row's Focus (by its words) and, while something is focused, Add to the focus (v5's shift-click). */
-  entitiesMenu(n: SceneNode, entity: string | undefined): MenuItem[] {
-    const target = `@${n.id}`;
-    const items: MenuItem[] = [
-      { id: 'focus', label: 'Focus', icon: 'focus', run: () => void this.focus(target, focusWords(n, entity)) },
-    ];
-    if (this.current.value)
-      items.push({
-        id: 'add-focus',
-        label: 'Add to the focus',
-        icon: 'plus',
-        run: () => void this.focus(target, '', true),
-      });
-    return items;
-  }
-
   async #namedRun(words: string, id: string, args: object) {
     this.#words = words;
     try {
@@ -260,45 +244,6 @@ export class SceneFocus {
       // unchanged (the same focus again): no focus came to take the words
       this.#words = undefined;
     }
-  }
-
-  menu(row: SceneRow): MenuItem[] {
-    if (row.focus === 'current') return this.actions();
-    if (!row.recent) return [];
-    return [{ id: 'again', label: 'Focus again', icon: 'focus', run: () => void this.again(row.key) }];
-  }
-
-  /** The focused row's actions: Frame again, Keep this view, Unfocus, and v5's Reset (Unfocus, the camera reset). */
-  actions(): MenuItem[] {
-    const has = (id: string) => this.host.plugin.commands.get(id) !== undefined;
-    const reset = this.host.plugin.commands.describe('camera.reset')?.available === true;
-    const items: MenuItem[] = [{ id: 'frame', label: 'Frame again', icon: 'scan', run: () => void this.frame() }];
-    if (has('focus.keep'))
-      items.push({ id: 'keep', label: 'Keep this view', icon: 'pin', run: () => void this.keep() });
-    items.push({ id: 'unfocus', label: 'Unfocus', icon: 'x', separated: true, run: () => void this.unfocus() });
-    if (reset) {
-      items.push({
-        id: 'reset',
-        label: 'Unfocus and reset the camera',
-        icon: 'rotate-ccw',
-        run: () => void this.reset(),
-      });
-    }
-    return items;
-  }
-
-  unfocus() {
-    return this.host.run('focus.clear', {});
-  }
-
-  /** v5's Reset: unfocused, the camera back to the whole scene. */
-  async reset() {
-    await this.host.run('focus.clear', {});
-    return this.host.run('camera.reset', {});
-  }
-
-  keep() {
-    return this.host.run('focus.keep', {});
   }
 
   /** The camera to the focus again. */

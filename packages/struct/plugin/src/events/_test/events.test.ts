@@ -214,6 +214,19 @@ describe('plugin.events', () => {
       preventDefault() {},
     });
     expect(keys).toEqual(['canvas:mod+y']);
+    // held: its repeats are no presses (a mode's key would switch at each)
+    p.input.key({
+      key: 'Y',
+      code: 'KeyY',
+      modifiers: mods({ meta: true }),
+      x: 0,
+      y: 0,
+      pageX: 0,
+      pageY: 0,
+      repeat: true,
+      preventDefault() {},
+    });
+    expect(keys).toHaveLength(1);
   });
 
   it('dispose completes every stream; a subscribe after it completes at once', async () => {

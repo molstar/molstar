@@ -159,6 +159,62 @@ describe('Scene eyes', () => {
     }
   });
 
+  it('what a command composes says nothing of its own: a preset is told once, from its row in the menu too', async () => {
+    const bridge = statusBridge(plugin);
+    const said: string[] = [];
+    const off = bridge.status.current.subscribe((x) => {
+      if (x) said.push(x.text);
+    });
+    try {
+      await load1cbs(plugin);
+      await tick();
+      said.length = 0;
+      const run = (id: string, args: object) =>
+        (plugin.commands as unknown as { run(id: string, a: object, o: object): Promise<unknown> }).run(id, args, {
+          origin: 'person',
+        });
+      await run('structure.apply-preset', { preset: 'atomic-detail', mode: 'replace' });
+      expect([...new Set(said)]).toEqual(['Preset: Atomic detail']);
+      said.length = 0;
+      // the row is a command that runs the one that changes the scene
+      await run('structure.apply-preset.polymer-cartoon', { mode: 'replace' });
+      await tick();
+      expect([...new Set(said)]).toEqual(['Preset: Polymer cartoon']);
+    } finally {
+      off.unsubscribe();
+      bridge.dispose();
+    }
+  });
+
+  it('a coloring under a part’s own color offers Clear in its message: that color goes, one undo', async () => {
+    const bridge = statusBridge(plugin);
+    try {
+      await load1cbs(plugin);
+      await tick();
+      const run = (id: string, args: object) =>
+        (plugin.commands as unknown as { run(id: string, a: object, o: object): Promise<unknown> }).run(id, args, {
+          origin: 'person',
+        });
+      const structure = plugin.models.scene.roots.value.find((n) => n.kind === 'structure')!.id;
+      const layers = () => plugin.models.looks.layers(structure).value.length;
+      const color = (theme: string) => run('representation.color-by', { target: 'polymer', theme });
+      const clear = () =>
+        bridge.status.current.value?.actions?.find((a) => a.command === 'representation.clear-layers');
+      await color('sequence-id');
+      expect(clear()).toBeUndefined();
+      await run('representation.color', { target: 'polymer', color: 'red' });
+      await color('chain-id');
+      expect(bridge.status.current.value?.text).toContain('lies over it');
+      await run(clear()!.command!, clear()!.values as object);
+      expect(layers()).toBe(0);
+      await run('history.undo', {});
+      expect(layers()).toBe(1);
+      await run('history.redo', {});
+    } finally {
+      bridge.dispose();
+    }
+  });
+
   it('a gesture with words where a run failed: a later success says nothing, the failure stays the line', async () => {
     const m = make();
     const bridge = statusBridge(plugin);

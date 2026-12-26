@@ -40,6 +40,7 @@ const NctrajProvider = DataFormatProvider({
   description: 'NCTRAJ',
   category: CoordinatesFormatCategory,
   binaryExtensions: ['nc', 'nctraj'],
+  transformers: [CoordinatesFromNctraj],
   parse: (plugin, data) => {
     const coordinates = plugin.state.data.build().to(data).apply(CoordinatesFromNctraj);
 

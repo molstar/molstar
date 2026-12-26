@@ -8,34 +8,34 @@
 import { SetUtils } from '@molstar/core/util/set';
 import { Unit } from '../../structure.js';
 import type { QueryContext, QueryFn } from '../context.js';
-import type { StructureQuery } from '../query.js';
+import { StructureQuery } from '../query.js';
 import { StructureSelection } from '../selection.js';
 import { structureAreIntersecting } from '../utils/structure-set.js';
 import { Vec3 } from '@molstar/core/math/linear-algebra';
-import { checkStructureMaxRadiusDistance, checkStructureMinMaxDistance } from '../utils/structure-distance.js';
+import { RadiusLookup } from '../utils/structure-distance.js';
 import { Structure } from '../../structure/structure.js';
 import type { StructureElement } from '../../structure/element.js';
 import { SortedArray } from '@molstar/core/data/int';
 
 export function pick(query: StructureQuery, pred: QueryFn<any>): StructureQuery {
-  return (ctx) => {
-    const sel = query(ctx);
+  return StructureQuery.ofParts(function* (ctx) {
+    const sel = yield* StructureQuery.parts(query, ctx);
     const ret = StructureSelection.LinearBuilder(ctx.inputStructure);
     // the structure is pushed and popped, not an element: a nested pick restores the outer one (perf-audit-2 05/B6)
     ctx.pushCurrentStructure();
-    StructureSelection.forEach(sel, (s, i) => {
+    for (const s of StructureSelection.sets(sel)) {
       ctx.currentStructure = s;
       if (pred(ctx)) ret.add(s);
-      if (i % 100 === 0) ctx.throwIfTimedOut();
-    });
+      if (ctx.isDue(100)) yield;
+    }
     ctx.popCurrentStructure();
     return ret.getSelection();
-  };
+  });
 }
 
 export function first(query: StructureQuery): StructureQuery {
-  return (ctx) => {
-    const sel = query(ctx);
+  return StructureQuery.ofParts(function* (ctx) {
+    const sel = yield* StructureQuery.parts(query, ctx);
     const ret = StructureSelection.LinearBuilder(ctx.inputStructure);
     if (sel.kind === 'singletons') {
       if (sel.structure.elementCount > 0) {
@@ -51,7 +51,7 @@ export function first(query: StructureQuery): StructureQuery {
       }
     }
     return ret.getSelection();
-  };
+  });
 }
 
 export function getCurrentStructureProperties(ctx: QueryContext, props: QueryFn<any>, set: Set<any>) {
@@ -79,17 +79,16 @@ export function getCurrentStructureProperties(ctx: QueryContext, props: QueryFn<
   return set;
 }
 
-function getSelectionProperties(ctx: QueryContext, query: StructureQuery, props: QueryFn<any>) {
+function* getSelectionProperties(ctx: QueryContext, query: StructureQuery, props: QueryFn<any>) {
   const set = new Set();
 
-  const sel = query(ctx);
+  const sel = yield* StructureQuery.parts(query, ctx);
   ctx.pushCurrentStructure();
-  StructureSelection.forEach(sel, (s, i) => {
+  for (const s of StructureSelection.sets(sel)) {
     ctx.currentStructure = s;
     getCurrentStructureProperties(ctx, props, set);
-
-    if (i % 10 === 0) ctx.throwIfTimedOut();
-  });
+    if (ctx.isDue(100)) yield;
+  }
   ctx.popCurrentStructure();
   return set;
 }
@@ -99,37 +98,36 @@ export function withSameAtomProperties(
   propertySource: StructureQuery,
   props: QueryFn<any>,
 ): StructureQuery {
-  return (ctx) => {
-    const sel = query(ctx);
-    const propSet = getSelectionProperties(ctx, propertySource, props);
+  return StructureQuery.ofParts(function* (ctx) {
+    const sel = yield* StructureQuery.parts(query, ctx);
+    const propSet = yield* getSelectionProperties(ctx, propertySource, props);
 
     const ret = StructureSelection.LinearBuilder(ctx.inputStructure);
     ctx.pushCurrentStructure();
-    StructureSelection.forEach(sel, (s, i) => {
+    for (const s of StructureSelection.sets(sel)) {
       ctx.currentStructure = s;
       const currentProps = getCurrentStructureProperties(ctx, props, new Set());
       if (SetUtils.isSuperset(propSet, currentProps)) {
         ret.add(s);
       }
-
-      if (i % 10 === 0) ctx.throwIfTimedOut();
-    });
+      if (ctx.isDue(100)) yield;
+    }
     ctx.popCurrentStructure();
     return ret.getSelection();
-  };
+  });
 }
 
 export function areIntersectedBy(query: StructureQuery, by: StructureQuery): StructureQuery {
-  return (ctx) => {
-    const mask = StructureSelection.unionStructure(by(ctx));
+  return StructureQuery.ofParts(function* (ctx) {
+    const mask = StructureSelection.unionStructure(yield* StructureQuery.parts(by, ctx));
     const ret = StructureSelection.LinearBuilder(ctx.inputStructure);
 
-    StructureSelection.forEach(query(ctx), (s, i) => {
+    for (const s of StructureSelection.sets(yield* StructureQuery.parts(query, ctx))) {
       if (structureAreIntersecting(mask, s)) ret.add(s);
-      if (i % 10 === 0) ctx.throwIfTimedOut();
-    });
+      if (ctx.isDue(100)) yield;
+    }
     return ret.getSelection();
-  };
+  });
 }
 
 export interface WithinParams {
@@ -142,26 +140,25 @@ export interface WithinParams {
 }
 
 export function within(params: WithinParams): StructureQuery {
-  return (queryCtx) => {
+  return StructureQuery.ofParts(function* (queryCtx) {
     const ctx: WithinContext = {
       queryCtx,
-      selection: params.query(queryCtx),
-      target: params.target(queryCtx),
+      selection: yield* StructureQuery.parts(params.query, queryCtx),
+      target: yield* StructureQuery.parts(params.target, queryCtx),
       maxRadius: params.maxRadius,
       minRadius: params.minRadius ? Math.max(0, params.minRadius) : 0,
-      elementRadius: params.elementRadius!,
+      elementRadius: params.elementRadius ?? noRadius,
       invert: !!params.invert,
     };
 
-    if (ctx.minRadius === 0 && typeof params.minRadius === 'undefined') {
-      return withinMaxRadiusLookup(ctx);
-    } else if (ctx.minRadius === 0) {
-      return withinMaxRadius(ctx);
-    } else {
-      return withinMinMaxRadius(ctx);
+    if (ctx.minRadius === 0 && !params.elementRadius) {
+      return yield* withinMaxRadiusLookup(ctx);
     }
-  };
+    return yield* withinRadii(ctx);
+  });
 }
+
+const noRadius: QueryFn<number> = () => 0;
 
 interface WithinContext {
   queryCtx: QueryContext;
@@ -172,12 +169,12 @@ interface WithinContext {
   invert: boolean;
   elementRadius: QueryFn<number>;
 }
-function withinMaxRadiusLookup({ queryCtx, selection, target, maxRadius, invert }: WithinContext) {
+function* withinMaxRadiusLookup({ queryCtx, selection, target, maxRadius, invert }: WithinContext) {
   const targetLookup = StructureSelection.unionStructure(target).lookup3d;
   const ret = StructureSelection.LinearBuilder(queryCtx.inputStructure);
 
   const pos = Vec3.zero();
-  StructureSelection.forEach(selection, (s, sI) => {
+  for (const s of StructureSelection.sets(selection)) {
     const { units } = s;
     let withinRadius = false;
     for (let i = 0, _i = units.length; i < _i; i++) {
@@ -187,56 +184,34 @@ function withinMaxRadiusLookup({ queryCtx, selection, target, maxRadius, invert 
       for (let i = 0, _i = elements.length; i < _i; i++) {
         const e = elements[i];
         c.position(e, pos);
-        if (targetLookup.check(pos[0], pos[1], pos[2], maxRadius + c.r(e))) {
+        // from center to center: a radius is added only where `elementRadius` asks for it (query.md)
+        if (targetLookup.check(pos[0], pos[1], pos[2], maxRadius)) {
           withinRadius = true;
           break;
         }
+        if (queryCtx.isDue(20)) yield;
       }
       if (withinRadius) break;
     }
     if (invert) withinRadius = !withinRadius;
     if (withinRadius) ret.add(s);
-    if (sI % 10 === 0) queryCtx.throwIfTimedOut();
-  });
+    if (queryCtx.isDue(100)) yield;
+  }
 
   return ret.getSelection();
 }
 
-function withinMaxRadius({ queryCtx, selection, target, maxRadius, invert, elementRadius }: WithinContext) {
-  const targetStructure = StructureSelection.unionStructure(target);
+/** With the atoms' radii, or a least distance: from surface to surface. */
+function* withinRadii({ queryCtx, selection, target, minRadius, maxRadius, invert, elementRadius }: WithinContext) {
   const ret = StructureSelection.LinearBuilder(queryCtx.inputStructure);
 
   queryCtx.pushCurrentElement();
-  StructureSelection.forEach(selection, (s, sI) => {
-    let withinRadius = checkStructureMaxRadiusDistance(queryCtx, targetStructure, s, maxRadius, elementRadius);
-    if (invert) withinRadius = !withinRadius;
-    if (withinRadius) ret.add(s);
-    if (sI % 10 === 0) queryCtx.throwIfTimedOut();
-  });
-  queryCtx.popCurrentElement();
-
-  return ret.getSelection();
-}
-
-function withinMinMaxRadius({
-  queryCtx,
-  selection,
-  target,
-  minRadius,
-  maxRadius,
-  invert,
-  elementRadius,
-}: WithinContext) {
-  const targetStructure = StructureSelection.unionStructure(target);
-  const ret = StructureSelection.LinearBuilder(queryCtx.inputStructure);
-
-  queryCtx.pushCurrentElement();
-  StructureSelection.forEach(selection, (s, sI) => {
-    let withinRadius = checkStructureMinMaxDistance(queryCtx, targetStructure, s, minRadius, maxRadius, elementRadius);
-    if (invert) withinRadius = !withinRadius;
-    if (withinRadius) ret.add(s);
-    if (sI % 10 === 0) queryCtx.throwIfTimedOut();
-  });
+  const lookup = new RadiusLookup(queryCtx, StructureSelection.unionStructure(target), elementRadius);
+  for (const s of StructureSelection.sets(selection)) {
+    const isIn = minRadius === 0 ? lookup.isWithin(s, maxRadius) : lookup.isBetween(s, minRadius, maxRadius);
+    if (isIn !== invert) ret.add(s);
+    if (queryCtx.isDue(100)) yield;
+  }
   queryCtx.popCurrentElement();
 
   return ret.getSelection();
@@ -333,10 +308,10 @@ export interface IsConnectedToParams {
 }
 
 export function isConnectedTo({ query, target, disjunct, invert, bondTest }: IsConnectedToParams): StructureQuery {
-  return (ctx) => {
-    const targetSel = target(ctx);
+  return StructureQuery.ofParts(function* (ctx) {
+    const targetSel = yield* StructureQuery.parts(target, ctx);
     if (StructureSelection.isEmpty(targetSel)) return targetSel;
-    const selection = query(ctx);
+    const selection = yield* StructureQuery.parts(query, ctx);
     if (StructureSelection.isEmpty(selection)) return selection;
 
     const connCtx: IsConnectedToCtx = {
@@ -350,16 +325,16 @@ export function isConnectedTo({ query, target, disjunct, invert, bondTest }: IsC
     ctx.pushCurrentBond();
     ctx.atomicBond.setTestFn(bondTest);
 
-    StructureSelection.forEach(selection, (s, sI) => {
+    for (const s of StructureSelection.sets(selection)) {
       if (checkConnected(connCtx, s)) {
         ret.add(s);
       } else if (invert) {
         ret.add(s);
       }
-      if (sI % 5 === 0) ctx.throwIfTimedOut();
-    });
+      if (ctx.isDue(100)) yield;
+    }
     ctx.popCurrentBond();
 
     return ret.getSelection();
-  };
+  });
 }

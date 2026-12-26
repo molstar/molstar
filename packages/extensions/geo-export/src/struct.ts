@@ -15,7 +15,7 @@ import { Task } from '@molstar/core/task';
 import { ParamDefinition as PD } from '@molstar/core/util/param-definition';
 import type { Canvas3D } from '@molstar/graphics/canvas3d/canvas3d';
 import { codedError, type StructCommand, type StructExtension, type StructFile } from '@molstar/struct-plugin';
-import { LoadedStructure } from '@molstar/struct-plugin/commands/adapter';
+import { LoadedStructure } from '@molstar/struct-plugin/extension';
 
 export type GeometryFormat = 'glb' | 'stl' | 'obj' | 'usdz';
 

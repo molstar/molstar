@@ -14,16 +14,18 @@ import { listen, type ReadonlyState } from '@molstar/core/reactive';
 import type { Child } from '@molstar/ui/dom';
 import { getScope, onCleanup } from '@molstar/ui/dom';
 import type { SceneNode } from '@molstar/struct-plugin';
-import { mountPlace, placeEntries } from '../../places.js';
-import type { SceneRowPart, StructViewContext } from '../../spec.js';
+import { placeEntries } from '../../menu-rows.js';
+import { mountPlace } from '../../places.js';
+import type { PanelContext } from '../../panels/panel.js';
+import type { SceneRowPart, StructPanelContext } from '../../spec.js';
 
 /**
  * The row parts of `node` (viewer › Places, Scene row part), each its own element, mounted in the row's scope. A part
  * whose `when` returns a state is followed: the parts are asked again when it changes (EC-40).
  */
-export function rowParts(ctx: StructViewContext, node: SceneNode): Child {
+export function rowParts(ctx: PanelContext, node: SceneNode): Child {
   const scope = getScope()!;
-  const partCtx = Object.assign(Object.create(ctx) as StructViewContext, { node });
+  const partCtx = Object.assign(Object.create(ctx) as StructPanelContext, { node });
   let mounted: (() => void)[] = [];
   let stops: (() => void)[] = [];
   const host = document.createElement('span');

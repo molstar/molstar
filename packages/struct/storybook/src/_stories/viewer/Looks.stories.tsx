@@ -84,12 +84,11 @@ export const Preset = looksStory({ then: (v) => void v.menu.open({ group: 'prese
 
 /** Scene's Styles: the menu at the Styles group. */
 export const Styles = looksStory({ then: (v) => void v.menu.open({ group: 'styles' }) }, [
-  'check: Styles: Color by, Color, Set palette, Add style layer, Wiggle, then the quick styles (Style: Default, Illustrative, Stylized) with their thumbnails; a quick style is one step (outline, occlusion and the light together).',
-  "check: Wiggle's sentence: Dynamics (v5's: the look's wiggle), Uncertainty (the B-factors as 8 wiggle layers), Clear.",
+  'check: Styles: Color by, Color, Set palette, Style a part, then the quick styles (Style: Default, Illustrative, Stylized) with their thumbnails; a quick style is one step (outline, occlusion and the light together).',
   ...common,
 ]);
 
-/** Styles' Add style layer with layers applied: its sentence and the layers already there, as ui's layer list. */
+/** Styles' Style a part with some applied: its sentence and the layers already there, as ui's layer list. */
 export const StyleLayers = looksStory(
   {
     then: async (v) => {
@@ -99,7 +98,7 @@ export const StyleLayers = looksStory(
     },
   },
   [
-    "check: under Add style layer's sentence, the layers applied (transparency on the polymer, on the ligand), each a row of ui's layer list: its grip (drag, or the grip's arrows), the value edited in place, Remove; Clear all under them.",
+    "check: under Style a part's sentence, the styles applied (transparency on the polymer, on the ligand), each a row of ui's layer list: its grip (drag, or the grip's arrows), the value edited in place, Remove; Clear all under them.",
     'check: a move says where the layer went ("2 of 2") to a screen reader; each edit, move or removal is one step in the ran strip.',
     ...common,
   ],

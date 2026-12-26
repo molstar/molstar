@@ -6,8 +6,7 @@
 
 // The selection's words (plugin › Selection, Words): where, then how many: "A 23–38, 52–60 · B 7 · 26 residues"; one
 // residue by its name ("ALA 23 A (8 atoms)", a ligand "HEM 501 A"), atoms of one residue "ALA 23 A · 3 atoms". In the
-// person's numbering (`config.targets.numbering`: author chain ids and numbers with insertion codes by default, as the
-// sequence shows them): a range goes on only to the next number (or the next insertion code of one number), so a gap
+// person's numbering (`config.targets.numbering`: author chain ids and numbers with insertion codes by default): a range goes on only to the next number (or the next insertion code of one number), so a gap
 // in the numbering starts another; residues sharing one number (microheterogeneity) are one. One printer for the
 // summary, the bar, the panel's lines, the status words and the hover's line over several residues. A walk costs the
 // residues, never the atoms (a residue's end found by search), and a `Sel` keeps each unit's runs (a toggle walks the
@@ -17,12 +16,77 @@ import { OrderedSet } from '@molstar/core/data/int/ordered-set';
 import { SortedArray } from '@molstar/core/data/int/sorted-array';
 import { Column } from '@molstar/core/data/db/column';
 import type { StructureElement } from '@molstar/model/model/structure/structure/element';
+import { StructureProperties as P } from '@molstar/model/model/structure/structure/properties';
 import type { Structure } from '@molstar/model/model/structure/structure/structure';
 import { Unit } from '@molstar/model/model/structure/structure/unit';
 import type { UnitIndex } from '@molstar/model/model/structure/structure/element/util';
+import { nameInWords } from '../security/text.js';
 import type { Counts } from './types.js';
 
 export type Numbering = 'auth' | 'label';
+
+/**
+ * The words of the two numberings, wherever both numbers of a residue are said (plugin › Interaction › Labels):
+ * `label` is mmCIF's own word for the place in the chain's full sequence, which its reader need not know.
+ */
+export const NumberingWords: Readonly<Record<Numbering, string>> = { auth: 'author', label: 'sequence' };
+
+/** A residue or a chain in words: `text`, the `other` numbering's where it differs ("43 sequence", "C in the file"). */
+export interface TwoNames {
+  readonly text: string;
+  readonly other?: string;
+}
+
+/**
+ * A residue's name and its number in the person's numbering, the other numbering's after it where they differ: the one
+ * place both are put in words (the hover label, the lens's cells, the rows of Measure and Scene). `label` is `undefined`
+ * for a residue of no polymer (it has no place in a sequence); the insertion code is the author's number's.
+ */
+export function residueNames(
+  comp: string,
+  label: number | undefined,
+  auth: number,
+  ins: string,
+  numbering: Numbering,
+): TwoNames & { readonly number: string } {
+  const author = `${auth}${nameInWords(ins)}`;
+  const byLabel = numbering === 'label' && label !== undefined;
+  const number = byLabel ? `${label}` : author;
+  const text = `${nameInWords(comp)} ${number}`;
+  if (label === undefined || `${label}` === author) return { text, number };
+  return { text, number, other: byLabel ? `${author} ${NumberingWords.auth}` : `${label} ${NumberingWords.label}` };
+}
+
+/**
+ * A chain's id in the person's numbering, the other after it where they differ: "C in the file" (its `label_asym_id`),
+ * "A by the author". Not the numbers' words: a chain is in no sequence.
+ */
+export function chainNames(label: string, auth: string, numbering: Numbering): TwoNames {
+  [label, auth] = [nameInWords(label), nameInWords(auth)];
+  if (label === auth) return { text: auth };
+  return numbering === 'auth'
+    ? { text: auth, other: `${label} in the file` }
+    : { text: label, other: `${auth} by the author` };
+}
+
+/** Both names on one line of a list: the other in brackets, "ARG 111 [108 sequence]", "A [B in the file]". */
+export const inRow = (n: TwoNames): string => (n.other === undefined ? n.text : `${n.text} [${n.other}]`);
+
+/**
+ * One residue as a person reads it: its name, its number, and where the two numberings differ which this one is and the
+ * other ("GLN 136", "author · 43 sequence"); equal, one number. What the hover label and the sequence lens's cells say.
+ */
+export function residueWords(l: StructureElement.Location, numbering: Numbering) {
+  const name = nameInWords(P.atom.label_comp_id(l));
+  const { number, other } = residueNames(
+    name,
+    P.residue.label_seq_id(l) || undefined,
+    P.residue.auth_seq_id(l),
+    P.residue.pdbx_PDB_ins_code(l),
+    numbering,
+  );
+  return { name, number, note: other && `${NumberingWords[numbering]} · ${other}` };
+}
 
 /** Consecutive residues of one chain: a polymer's by number, a non-polymer's of one name (`comp`). */
 export interface ResidueRun {
@@ -66,7 +130,7 @@ export function isCopy(structure: Structure, unit: Unit): boolean {
 }
 
 const chainText = (unit: Unit, id: string, copy: boolean) =>
-  copy ? `${id} (${unit.conformation.operator.instanceId})` : id;
+  `${nameInWords(id)}${copy ? ` (${unit.conformation.operator.instanceId})` : ''}`;
 
 /**
  * One unit's selected atoms as residue runs, in order: a residue's end found by search (residues, not atoms). `copy`
@@ -126,8 +190,8 @@ export function unitRuns(
     const chain = chainText(unit, (label ? chains.label_asym_id : chains.auth_asym_id).value(ci), copy);
     const byLabel = label && residues.label_seq_id.valueKind(ri) === Column.ValueKinds.Present;
     const seq = byLabel ? residues.label_seq_id.value(ri) : residues.auth_seq_id.value(ri);
-    const ins = byLabel ? '' : residues.pdbx_PDB_ins_code.value(ri);
-    const comp = polymer ? undefined : atoms.label_comp_id.value(e);
+    const ins = byLabel ? '' : nameInWords(residues.pdbx_PDB_ins_code.value(ri));
+    const comp = polymer ? undefined : nameInWords(atoms.label_comp_id.value(e));
     const prev = runs[runs.length - 1];
     const next = prev && prev.chain === chain && prev.comp === comp && prev.last === ri - 1;
     // one number again (microheterogeneity): the same residue in the words
@@ -260,12 +324,12 @@ function oneResidue(loci: StructureElement.Loci, atomCount: number, numbering: N
   const e = unit.elements[OrderedSet.getAt(first.indices, 0)];
   const [run] = unitRuns(unit, first.indices, numbering, isCopy(loci.structure, unit)) as MutableRun[];
   const h = unit.model.atomicHierarchy;
-  const name = `${h.atoms.label_comp_id.value(e)} ${run.from} ${run.chain}`;
+  const name = `${nameInWords(h.atoms.label_comp_id.value(e))} ${run.from} ${run.chain}`;
   // whole: every atom of the residues the number names (one, or a microheterogeneity's)
   const offsets = h.residueAtomSegments.offsets;
   const whole = atomCount === offsets[run.last + 1] - offsets[run.first];
   if (whole) return run.comp ? name : `${name} (${many(atomCount, 'atom', 'atoms')})`;
-  if (atomCount === 1) return `${name} · atom ${h.atoms.label_atom_id.value(e)}`;
+  if (atomCount === 1) return `${name} · atom ${nameInWords(h.atoms.label_atom_id.value(e))}`;
   return `${name} · ${atomCount} atoms`;
 }
 
@@ -283,7 +347,10 @@ export function atomWords(
   options: WordsOptions = {},
 ): string {
   if (count.atoms === 0) return 'Nothing selected';
-  const groups = parts.map((p) => ({ ...(parts.length > 1 && p.name ? { name: p.name } : {}), runs: p.runs() }));
+  const groups = parts.map((p) => ({
+    ...(parts.length > 1 && p.name ? { name: p.name } : {}),
+    runs: p.runs(),
+  }));
   let residues = 0;
   for (const g of groups) for (const r of g.runs) residues += r.residues;
   if (residues === 1 && parts.length === 1) {

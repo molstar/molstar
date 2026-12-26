@@ -53,8 +53,9 @@ export function directTrajectory<P extends {}>(
     P
   >,
   transformerParams?: P,
-): Pick<TrajectoryFormatProvider, 'parse' | 'parseRaw'> {
+): Pick<TrajectoryFormatProvider, 'transformers' | 'parse' | 'parseRaw'> {
   return {
+    transformers: [transformer],
     parse: async (plugin, data, params) => {
       const state = plugin.state.data;
       const trajectory = await state

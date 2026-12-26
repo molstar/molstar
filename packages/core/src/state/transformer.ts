@@ -153,6 +153,13 @@ namespace Transformer {
      * Return an empty array or undefined to opt out.
      */
     getDependencies?(params: P): StateTransform.Ref[] | undefined;
+
+    /**
+     * A dependency on a node is on its last decorator too, as the node's children are: one inserted, updated or removed
+     * there evaluates this again. `dependencies` has, by the ref that was named, the object of the last decorator that
+     * has one, with the named node's tags.
+     */
+    readonly followsDecorators?: true;
   }
 
   export interface Definition<
@@ -212,7 +219,9 @@ namespace Transformer {
   export function get(id: string): Transformer {
     const t = registry.get(id as Id);
     if (!t) {
-      throw new Error(`A transformer with signature '${id}' is not registered.`);
+      throw new Error(
+        `A transformer with signature '${id}' is not registered: import the module that defines it first.`,
+      );
     }
     return t;
   }

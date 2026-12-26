@@ -5,25 +5,42 @@ Part of the specification indexed in [README.md](README.md).
 ## The plugin
 
 - **One object, `StructPlugin`** (`createStructPlugin`, `src/plugin.ts`): `spec`, `config`, `commands`, `api`,
-  `behaviors` (plugin › Behaviors), `models`, `issues`, `settle`, `views`, `attachCanvas`, `detachCanvas`, `dispose`;
-  the areas add theirs (`events`, `targets`, `on`, `runTask`, `extensions`: plugin › Extensions). A `StructView` is its
-  `id`, `size`, `camera` (plugin › Canvas › Camera), `canvas` (its look) and `image()` (plugin › Canvas › Image).
-  Nothing public returns or accepts the engine, a cell, an rxjs observable or an immutable.js value; the
-  implementation's internals (`host`, `runner`, `log`) are the plugin's own modules' and its tests'.
+  `behaviors` (plugin › Behaviors), `models`, `issues`, `settle`, `views`, `canvas`, `attachCanvas`, `detachCanvas`,
+  `dispose`; the areas add theirs (`events`, `targets`, `on`, `runTask`, `extensions`: plugin › Extensions). A
+  `StructView` is its `id`, `size`, `camera` (plugin › Canvas › Camera), `canvas` (its look) and `image()` (plugin ›
+  Canvas › Image). Nothing public returns or accepts the engine, a cell, an rxjs observable or an immutable.js value;
+  the implementation's internals (`host`, `runner`, `log`) are the plugin's own modules' and its tests'.
 - **Entries**: `@molstar/struct-plugin` (the root, `src/index.ts`: plugin › The plugin › Names),
   `@molstar/struct-plugin/default` (`src/default.ts`: the default spec and every built-in feature),
   `@molstar/struct-plugin/spec-full` (every built-in with the canvas given),
   `@molstar/struct-plugin/features/canvas/parts/*` (the canvas's parts and their loaders: plugin › Canvas › Parts),
-  `@molstar/struct-plugin/loci` (`toLoci`), `@molstar/struct-plugin/session-io` (`sessionCodecs`, `translateV5`),
-  `@molstar/struct-plugin/testing` (Node: `testStructPlugin`, `fixtureAssets`, `manualClock`),
-  `@molstar/struct-plugin/testing-canvas` (a view with no GPU: `standInCanvasHost`, `fakeImagePass`),
-  `@molstar/struct-plugin/commands/menu` (`createStructMenu`: the command menu's model, plugin › Commands › Menu), and,
-  from `@molstar/engine-headless`, `headless-canvas-host` (`headlessCanvasHost`: Node's renderer, apart so a browser
-  bundle never resolves the native modules; the port's types, `CanvasHost`, are that package's `canvas-host`,
-  re-exported from the root as `attachCanvas`'s parameter). A host imports these entries only; the other `./*` subpaths
-  are the package's own modules, no contract. Why: the root is what a minimal host bundles, so what only the default
-  spec, a converter or a host speaking `@molstar/model` needs is an entry of its own (the root measured:
-  `plugin, minimal`, plugin › Performance).
+  `@molstar/struct-plugin/features/{measurement,superposition,trajectory,tools}` (one feature alone, as `/default` gives
+  it: its folder's `entry.ts`, no internals; `tools/index.ts`), `@molstar/struct-plugin/features/camera/headless`
+  (framing as a value, with no view: for an extension that makes its camera so), `@molstar/struct-plugin/loci`
+  (`toLoci`), `@molstar/struct-plugin/session-io` (`sessionCodecs`, `translateV5`), `@molstar/struct-plugin/testing`
+  (Node: `testStructPlugin`, `fixtureAssets`, `manualClock`), `@molstar/struct-plugin/testing-canvas` (a view with no
+  GPU: `standInCanvasHost`, `fakeImagePass`), `@molstar/struct-plugin/commands/menu` (`createStructMenu`: the command
+  menu's model, plugin › Commands › Menu), and, from `@molstar/engine-headless`, `headless-canvas-host`
+  (`headlessCanvasHost`: Node's renderer, apart so a browser bundle never resolves the native modules; the port's types,
+  `CanvasHost`, are that package's `canvas-host`, re-exported from the root as `attachCanvas`'s parameter). A host
+  imports these entries only.
+- **An extension's entries**: `/extension` (what its loaded part uses beyond the root: `StructEngineContext`, the
+  scene's cell edits, `propertiesNodeOf`, `decoratedParent`, `LoadedStructure`, and for a scene of its own `entryOf`,
+  `accessionOf`, `entryFile`, `structureOfNode`: plugin › Loading › A scene in a page; its stub imports the root alone),
+  `/image-frame` (an image's region: `drawnCrop`, `autoRegion`, …), `/animations` (the engine's exportable animations),
+  `/features/canvas/backends/*`, `/security/policy` (the defaults, `judgeRead`), and the modules a `declare module`
+  names: `/commands/table`, `/config`. Fixtures: `/testing-cifs`, `/testing-maps`, `/testing-picks`.
+- **The default UI's entries**, no contract (`@molstar/struct-viewer` is released with the plugin): `/events/bindings`,
+  `/extensions/places`, `/features/canvas/{backend,device,helper-place,look,look-params,model,request}`,
+  `/features/keys/remap`, `/features/look/themes`, `/features/sequence`, `/features/sequence/clicks`,
+  `/features/{measurement,superposition,tools,trajectory}` (a page's scene that needs one takes it here: `/default`
+  would bring every feature's lazy code into the page's bundle), `/features/snapshots/links`,
+  `/models/{look-config,overlay}`, `/persistence/{storage,stores}`, `/session/ref-id`. Each a module of its own, not one
+  barrel or `/default`: the viewer's start takes no feature's code (`viewer/src/_test/menu-chunk.test.ts`). The README
+  lists them for who embeds, `package.json` points there.
+- Every entry is named in `package.json`, no `./*`: another subpath does not resolve. Why: the root is what a minimal
+  host bundles, so what only the default spec, a converter or a host speaking `@molstar/model` needs is an entry of its
+  own (the root measured: `plugin, minimal`, plugin › Performance).
 
 ### Names
 
@@ -61,7 +78,7 @@ together.
 | `StructCommand`, `defineCommands`, `StructCommandTable`, `StructModels`, `StructApi`, `StructOrigin`, `RunScope`, …                                                                                                                                  | the commands, their table, the typed API (as exported)                                                                                                        | `commands/*`                                                           | T, V |
 | `DefaultStructPluginConfig`, `applyConfigPatch`, `StructPluginConfig`, `StructPluginConfigPatch`                                                                                                                                                     | the config                                                                                                                                                    | `config.ts`                                                            | V, T |
 | `StructCodeCatalog`, `codedError`, `isCodedError`, `StructCode`, `StructIssue`, …                                                                                                                                                                    | the codes, errors and the log's entries                                                                                                                       | `reporting/*`                                                          | V, T |
-| `ScenePick`, `ScenePickArgs`, `SavedView`                                                                                                                                                                                                            | what `scene.pick` takes and answers; a named view (`camera.save-view`, `models.savedViews`)                                                                   | `features/scene/pick.ts`, `features/camera/model.ts`                   | T    |
+| `ScenePick` (`PickedAtoms`, `PickedPart`), `ScenePickArgs`, `SavedView`                                                                                                                                                                              | what `scene.pick` takes and answers; a named view (`camera.save-view`, `models.savedViews`)                                                                   | `features/scene/pick.ts`, `features/camera/model.ts`                   | T    |
 | `SceneNodeParams`, `sceneDisplayLabels`                                                                                                                                                                                                              | what `scene.read-node` answers; a view's labels of siblings ("1CBS (2)")                                                                                      | `features/scene/read-node.ts`, `models/scene-labels.ts`                | T, V |
 | `StructTool`, `ActiveTool`, `ToolRun`, `ToolLevel`                                                                                                                                                                                                   | a tool a part declares (`StructFeature.tools`), the one on (`models.tool`), what it runs, its picks' level                                                    | `features/tools/tool.ts`                                               | T    |
 | `LookParams`, `LookValues`                                                                                                                                                                                                                           | the look's params and values (`look.set`; drawn by the one form: Scene's Component options)                                                                   | `features/look/look-defaults.ts`                                       | V, T |
@@ -109,14 +126,21 @@ section names its own models as they land.
   params' values, by feature id), `report(issue)` (in the run in flight), and, amendments, `config`, the `storage` port
   and its `persistKey`, `runs.scope` (plugin › Commands › Runner), `commands` (the manager untyped by id: `run`,
   `group`, `registered`; slice 3, for a lane command that composes others, the command language's `script.run`). A
-  built-in's (`StructFeatureContext`) adds the engine, `runs.guard`, `checkpoint.add` (plugin › History › Checkpoint),
-  `engineData` (the bridge's write of each update: what a derived model follows, plugin › Scene) and `settle.add` (a
-  source of its own pending work `settle` waits for). Why: the engine, the guards and the checkpoint are the plugin's
-  insides; an extension reaches the engine through its `engineHook` only (plugin › Extensions).
+  built-in's (`StructFeatureContext`) adds `parts` (every eager part, the features then the extensions: what each
+  declares is read from there), the engine, `runs.guard`, `checkpoint.add` (plugin › History › Checkpoint), `engineData`
+  (the bridge's write of each update: what a derived model follows, plugin › Scene) and `settle.add` (a source of its
+  own pending work `settle` waits for). Why: the engine, the guards and the checkpoint are the plugin's insides; an
+  extension reaches the engine through its `engineHook` only (plugin › Extensions).
 - **`Feature.with(options)`** (`featureWithOptions`): a built-in narrowed by its own options, checked against its PD
   params (`checkArgs`, as a run's args): an unknown key or a value of another kind throws
   `struct.compose.invalid-options` with `field` and `allowed` in `data`. Why: a typo in a host's composition fails where
   it is written.
+
+- **A story** (`StoryPluginSpec`, `@molstar/struct-plugin/story`): the minimal spec with every canvas part, Hover,
+  Snapshots and Mvs; no Selection, Focus or Measure, and no pointer binding, so a click or a double click, on an atom or
+  beside it, changes no cell, no camera and no history. The pointer's names, a primitive's own link and tooltip and a
+  text's links work. Its list of features and command areas is a test: one more is a decision. Why: the scene is what
+  the story shows; a viewer's tools change it under the text.
 
 ### Built-in features
 
@@ -133,17 +157,17 @@ seam over the assets port, the link guard, `models.hostsPrompt`) and `settings` 
 `settings.*` and `storage.*`) follow `core` in both specs: the read policy and the preferences are always there. A
 built-in's `assets(ctx)` gives a read seam, made before the engine (`StructAssetsContext`: the config, and the log and
 run scope bound once the runner exists); the seams compose in the spec's order over the host's `readSeam`. A built-in's
-context lists the composed built-ins (`composed`): the settings areas are their `settings` params, and every composed
-part's label lines (`labels`) and tools (`tools`), and the pointer input's one hover registration
-(`input.registerHover`). `hover` (plugin › Interaction) is in the default spec only: the minimal one has no hover. The
-settings area of a feature is its id, or its `settingsArea` (the canvas feature's are `device`); two features giving one
-area fail creation, `struct.compose.duplicate-settings-area`. Both specs list `camera`, `canvas` and `export` (the
-export's rendering and encoders load with the first image). `volume` and `particles` are the default spec's only (their
-engine parts load from chunks of their own: plugin › Volumes, plugin › Particles). `audio` (plugin › Models › Audio) is
-the default spec's only, its player a chunk of its own. `snapshots` (the story, its playback and links, plugin › Session
-› Snapshots) is the default spec's only: a minimal host shows no story. `look-menu` (plugin › Presets › Menu: the Preset
-and Styles groups, their rows, the preset preview, quick styles, wiggle) is the default spec's only. Why: the bundle
-bound (12 kB gzipped).
+context lists the composed built-ins (`composed`) and every eager part (`parts`): the settings areas are the parts'
+`settings` params, and every composed part's label lines (`labels`) and tools (`tools`), and the pointer input's one
+hover registration (`input.registerHover`). `hover` (plugin › Interaction) is in the default spec only: the minimal one
+has no hover. The settings area of a feature is its id, or its `settingsArea` (the canvas feature's are `device`); two
+features giving one area fail creation, `struct.compose.duplicate-settings-area`. Both specs list `camera`, `canvas` and
+`export` (the export's rendering and encoders load with the first image). `volume` and `particles` are the default
+spec's only (their engine parts are those features' imports: plugin › Volumes, plugin › Particles). `audio` (plugin ›
+Models › Audio) is the default spec's only, its player a chunk of its own. `snapshots` (the story, its playback and
+links, plugin › Session › Snapshots) is the default spec's only: a minimal host shows no story. `look-menu` (plugin ›
+Presets › Menu: the Preset and Styles groups, their rows, the preset preview, quick styles, wiggle) is the default
+spec's only. Why: the bundle bound (12 kB gzipped).
 
 ### Parts
 
@@ -184,15 +208,15 @@ switches and replaces every reaction the same way; nothing the plugin does on it
 ### Events
 
 The occurrences an `event` trigger hears (`StructEventTable`, extended by the areas that emit theirs): `command` (every
-run the runner ran: id, args, origin, outcome, duration; a run refused before it starts is none) and `history`
-(`committed` for a step a lane run or a group recorded, a gesture's coalesced runs once when the gesture ends, with its
-`gesture`: a run of one carries `gestureOpen`, so a listener can wait for it; `undone`, `redone`), `loaded` (a load that
-made something: its origin, whether the scene was empty, whether it set the camera itself, what it made, skipped and its
-issues; plugin › Loading), and `snapshot` (`applied`, its key: a step shown, once whichever path showed it:
-`snapshot.*`, playback, or the engine applying its list's current entry's own snapshot (its keys, a loaded story's
-first: the bridge's `snapshotApplied`); an edit of the list (an add, a retake, a move) shows nothing and is none;
-emitted before the step's on-load commands run; plugin › Session › Snapshots). An event object is made only when
-something hears it.
+run the runner ran: id, args, origin, what made it (`by`, `within`, `group`: Commands › Runner, Who is told), outcome,
+duration; a run refused before it starts is none) and `history` (`committed` for a step a lane run or a group recorded,
+a gesture's coalesced runs once when the gesture ends, with its `gesture`: a run of one carries `gestureOpen`, so a
+listener can wait for it; `undone`, `redone`), `loaded` (a load that made something: its origin, whether the scene was
+empty, whether it set the camera itself, what it made, skipped and its issues; plugin › Loading), and `snapshot`
+(`applied`, its key: a step shown, once whichever path showed it: `snapshot.*`, playback, or the engine applying its
+list's current entry's own snapshot (its keys, a loaded story's first: the bridge's `snapshotApplied`); an edit of the
+list (an add, a retake, a move) shows nothing and is none; emitted before the step's on-load commands run; plugin ›
+Session › Snapshots). An event object is made only when something hears it.
 
 - **A feature's occurrence** (`StructFeatureContext.events.emit`, after `wants`): one emitted in a group's run is held
   with the group's; one emitted in any other lane run goes out once that run's step is recorded, heard through its
@@ -289,21 +313,22 @@ behaving differently.
 
 ### Default behaviors
 
-| Id                                          | Trigger                                                                                                                                               | Effect                                                                                                                                                                                     | Params (default)                                         | On  |
-| ------------------------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ | -------------------------------------------------------- | --- |
-| `core.behavior.keep-light`                  | event `history`; steps while a keep runs kept once after it, when it read an older history                                                            | `session.keep-light` (safe, view; it reads the tree once no lane run or group is open: `runs.idle`)                                                                                        | none                                                     | off |
-| `scene.behavior.properties-on-load`         | event `loaded`: each structure the load made; an undo or a redo is no load, a replay (`history.restoring`) is skipped                                 | `structure.compute-properties` (a commit)                                                                                                                                                  | `properties`: none                                       | off |
-| `camera.behavior.frame-on-load`             | event `loaded` that made something and did not set the camera itself (a session, a MolViewSpec file that keeps its own)                               | `camera.frame` (everything)                                                                                                                                                                | `when`: `first-load` (into an empty scene), `every-load` | on  |
-| `core.behavior.pointer-bindings`            | gesture `*`: every surface, before its event                                                                                                          | the table's command for the gesture (plugin › Events › Bindings)                                                                                                                           | `table` (matrix)                                         | on  |
-| `tools.behavior.canvas`                     | gesture `canvas.click`, key `canvas`, while a tool is on                                                                                              | `tool.pick` with the click's target; Escape: `tool.clear` (plugin › Tools › Tool mode)                                                                                                     | none                                                     | on  |
-| `core.behavior.keys` (the `keys` feature's) | key `*`: every scope, after a nearer key behavior                                                                                                     | the keymap's command for the key in the nearest scope (plugin › Keys)                                                                                                                      | `table`: none (the commands' own keys)                   | on  |
-| `sequence.behavior.follow`                  | event `loaded`: its first structure; state `focus`: the focused structure; skipped while a SeqViewSpec is shown and in a replay (`history.restoring`) | `sequence.show` (view)                                                                                                                                                                     | `focus`: on, `load`: on                                  | on  |
-| `snapshots.behavior.click-links`            | gesture `canvas.click-link`: a plain click in the Interact mode                                                                                       | `snapshot.follow-link`: its `snapshotKey`'s step, else its link commands (each run as `link`)                                                                                              | none                                                     | on  |
-| `focus.behavior.on-switch`                  | event `command` of a switch (assembly, model, symmetry); `history` undone, redone when the move cleared a focus                                       | `focus.set` of `focus.lost`                                                                                                                                                                | none                                                     | off |
-| `focus.behavior.surroundings`               | none: the switch; the focus's drawing follows it (plugin › Focus › Surroundings)                                                                      | the focused part and its surroundings drawn (the engine's focus representation)                                                                                                            | v5's focus representation params (from the engine)       | on  |
-| `particles.behavior.tiles-follow-camera`    | state `camera` (the default view's, mirrored at most once a frame), gated by state `particles` (a list read by tiles)                                 | `particles.stream-tiles` (transient, unrecorded; one in flight, a move meanwhile one more after it, dropped by `unregister`); with no tiled list a move runs nothing and allocates nothing | none                                                     | on  |
-| `audio.behavior.stop-on-step`               | event `snapshot` (`applied`) while audio plays or loads                                                                                               | `audio.stop` (transient)                                                                                                                                                                   | none                                                     | off |
-| `measurement.behavior.tool-keys`            | key `canvas`: Escape while the measure tool measures (else the key goes on)                                                                           | `measurement.cancel`                                                                                                                                                                       | none                                                     | on  |
+| Id                                          | Trigger                                                                                                                                                 | Effect                                                                                                                                                                                     | Params (default)                                         | On                                 |
+| ------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ | -------------------------------------------------------- | ---------------------------------- |
+| `core.behavior.keep-light`                  | event `history`; steps while a keep runs kept once after it, when it read an older history                                                              | `session.keep-light` (safe, view; it reads the tree once no lane run or group is open: `runs.idle`)                                                                                        | none                                                     | with `config.persist.keep.restore` |
+| `scene.behavior.properties-on-load`         | event `loaded`: each structure the load made; an undo or a redo is no load, a replay (`history.restoring`) is skipped                                   | `structure.compute-properties` (a commit)                                                                                                                                                  | `properties`: none                                       | off                                |
+| `camera.behavior.frame-on-load`             | event `loaded` that made something and did not set the camera itself (a session, a MolViewSpec file that keeps its own); a person's out of view, always | `camera.frame` (everything)                                                                                                                                                                | `when`: `first-load` (into an empty scene), `every-load` | on                                 |
+| `core.behavior.pointer-bindings`            | gesture `*`: every surface, before its event                                                                                                            | the table's command for the gesture (plugin › Events › Bindings)                                                                                                                           | `table` (matrix)                                         | on                                 |
+| `tools.behavior.canvas`                     | gesture `canvas.click`, key `canvas`, while a tool is on                                                                                                | `tool.pick` with the click's target; Escape: `tool.clear` (plugin › Tools › Tool mode)                                                                                                     | none                                                     | on                                 |
+| `core.behavior.keys` (the `keys` feature's) | key `*`: every scope, after a nearer key behavior                                                                                                       | the keymap's command for the key in the nearest scope (plugin › Keys)                                                                                                                      | `table`: none (the commands' own keys)                   | on                                 |
+| `sequence.behavior.follow`                  | event `loaded`: its first structure; state `focus`: the focused structure; skipped while a SeqViewSpec is shown and in a replay (`history.restoring`)   | `sequence.show` (view)                                                                                                                                                                     | `focus`: on, `load`: on                                  | on                                 |
+| `snapshots.behavior.click-links`            | gesture `canvas.click-link`: a plain click in the Interact mode                                                                                         | `snapshot.follow-link`: its `snapshotKey`'s step, else its link commands (each run as `link`)                                                                                              | none                                                     | on                                 |
+| `focus.behavior.on-switch`                  | event `command` of a switch (assembly, model, symmetry); `history` undone, redone when the move cleared a focus                                         | `focus.set` of `focus.lost`                                                                                                                                                                | none                                                     | off                                |
+| `focus.behavior.loaded-already`             | event `command`: a person's load that found it all there (`skipped[].refs`), its structures that are shown                                              | `focus.set` of them (plugin › Loading, Loaded already)                                                                                                                                     | none                                                     | on                                 |
+| `focus.behavior.surroundings`               | none: the switch; the focus's drawing follows it (plugin › Focus › Surroundings)                                                                        | the focused part and its surroundings drawn (the engine's focus representation)                                                                                                            | v5's focus representation params (from the engine)       | on                                 |
+| `particles.behavior.tiles-follow-camera`    | state `camera` (the default view's, mirrored at most once a frame), gated by state `particles` (a list read by tiles)                                   | `particles.stream-tiles` (transient, unrecorded; one in flight, a move meanwhile one more after it, dropped by `unregister`); with no tiled list a move runs nothing and allocates nothing | none                                                     | on                                 |
+| `audio.behavior.stop-on-step`               | event `snapshot` (`applied`) while audio plays or loads                                                                                                 | `audio.stop` (transient)                                                                                                                                                                   | none                                                     | off                                |
+| `measurement.behavior.tool-keys`            | key `canvas`: Escape while the measure tool measures (else the key goes on)                                                                             | `measurement.cancel`                                                                                                                                                                       | none                                                     | on                                 |
 
 The rest (the background following the UI, annotations) register with their features.
 
@@ -314,7 +339,17 @@ The rest (the background following the UI, annotations) register with their feat
   history and the manager (its `groupHooks` the runner's); each feature's `models`, then every feature's `commands`
   (overridden, adapted, registered at once), its `groups`, then the lazy parts' stubs and the eager extensions' engine
   hooks (plugin › Extensions), then each feature's `init` (awaited: it may be async), all in the composed order; then
-  the composed behaviors (plugin › Behaviors › Composed); then it resolves. No canvas until `attachCanvas`.
+  the composed behaviors (plugin › Behaviors › Composed); then it resolves. No canvas until `attachCanvas`, and none
+  waited for: the plugin is usable before, and while, its canvas is made (Lifetime).
+- **Nothing queued**: what creation always needs is imported statically (the message texts, the formats, the engine
+  parts of the composed features), never by an `import()` an `init` awaits. Why: each `init` is awaited in turn, so each
+  such chunk is a round trip of its own before the plugin exists, on any host's page (about 20 of them made the start
+  longer than its download did), and a budget on the static start did not see its bytes. A composition without the
+  feature still carries none of it (`sideEffects: false`, one importer each). A check over the sources finds an `init`
+  that waits for one, through the functions it calls (`_lint/creation-imports.mjs`, `pnpm lint` and a quick test). The
+  one chunk creation awaits is the extension host's, of the compositions made with it: asked for before the engine is
+  made. What is not needed at once loads at its first use, and `init` does not wait for it (MolViewSpec's runtime, the
+  particles: Particles › Loaded at first use).
 - **All or nothing** (EC-241): a throw in a feature's `models`, `commands` or `init` disposes what was made, in reverse,
   and rejects with `struct.compose.feature-failed` (`data.id` the feature, `detail` its message); a coded composition
   error passes as it is.
@@ -395,6 +430,12 @@ filter is installed. Filters are kept by owner (the focus's, a played animation'
 - **Views**: `attach(host, { id })` makes the host's canvas and gives it to the engine (`PluginContext.attachCanvas3d`),
   before or after a load: the engine adds the representations that exist. `detach` removes them from the canvas without
   destroying them (the scene stays) and disposes the canvas. The first view is `'main'` (`config.views.defaultId`).
+- **The canvas's making** (`plugin.canvas`, `CanvasStatus`: `none`, `making`, `ready`, `failed` with its error;
+  `EngineViews.status`): `making` from the call of `attachCanvas` until it settles. What needs the canvas waits for it
+  (plugin › Commands › Runner), `settle` counts it (`canvas`), a load goes ahead: the attach gives the engine what is
+  there. `detachCanvas(id)` or a disposal meanwhile **abandons** it: the id is free at once, the canvas is disposed when
+  it is made, its `attachCanvas` rejects (`aborted`, or `struct.plugin.disposed`). A failed one can be asked for again.
+  Why: a graphics device takes a second or more on some machines, and nothing else of the plugin needs it.
 - **One view** (`config.views.max`, 1): attaching while one is attached, or attaching, fails `struct.view.unsupported`;
   after a detach a new `'main'` can be attached. Why: the engine has one canvas, and it owns the representations' GPU
   objects.

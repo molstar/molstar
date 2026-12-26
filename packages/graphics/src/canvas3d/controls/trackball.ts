@@ -19,6 +19,7 @@ import {
   type PinchInput,
   ButtonsType,
   ModifiersKeys,
+  type KeyCode,
   type KeyInput,
   type MoveInput,
 } from '@molstar/core/util/input/input-observer';
@@ -212,6 +213,8 @@ namespace TrackballControls {
 
     const _zoomStart = Vec2();
     const _zoomEnd = Vec2();
+    /** What is left of the pinches' zoom, as the logarithm of a factor of the distance */
+    let _pinchLeft = 0;
     /** window coordinates (top-left origin, y down) of the last wheel or pinch zoom, for `zoomAbout: 'pointer'` */
     const _zoomPointer = Vec2();
     let _hasZoomPointer = false;
@@ -418,19 +421,30 @@ namespace TrackballControls {
       }
 
       const factor = 1.0 + (_zoomEnd[1] - _zoomStart[1]) * p.zoomSpeed;
-      if (factor !== 1.0 && factor > 0.0) {
-        if (p.zoomAbout === 'pointer' && _hasZoomPointer) {
-          zoomAboutPointer(factor);
-        } else {
-          Vec3.scale(_eye, _eye, factor);
-        }
-      }
+      if (factor !== 1.0 && factor > 0.0) zoomBy(factor);
 
       if (p.staticMoving) {
         Vec2.copy(_zoomStart, _zoomEnd);
       } else {
         _zoomStart[1] += (_zoomEnd[1] - _zoomStart[1]) * lagFactor(deltaT);
       }
+    }
+
+    /**
+     * The pinches' zoom (controls.md §2): each frame takes its part of what is left, so the parts multiply to the fingers'
+     * ratio however many frames there are
+     */
+    function pinchCamera(deltaT: number) {
+      if (_pinchLeft === 0) return;
+      const all = p.staticMoving || Math.abs(_pinchLeft) < MIN_DAMPING_DELTA;
+      const part = all ? _pinchLeft : _pinchLeft * lagFactor(deltaT);
+      _pinchLeft -= part;
+      zoomBy(Math.exp(part));
+    }
+
+    function zoomBy(factor: number) {
+      if (p.zoomAbout === 'pointer' && _hasZoomPointer) zoomAboutPointer(factor);
+      else Vec3.scale(_eye, _eye, factor);
     }
 
     const zoomRay = Ray3D();
@@ -638,6 +652,7 @@ namespace TrackballControls {
         Vec3.setMagnitude(_eye, _eye, maxDistance);
         Vec3.add(camera.position, camera.target, _eye);
         Vec2.copy(_zoomStart, _zoomEnd);
+        _pinchLeft = 0;
         Vec2.copy(_focusStart, _focusEnd);
       }
 
@@ -645,6 +660,7 @@ namespace TrackballControls {
         Vec3.setMagnitude(_eye, _eye, p.minDistance);
         Vec3.add(camera.position, camera.target, _eye);
         Vec2.copy(_zoomStart, _zoomEnd);
+        _pinchLeft = 0;
         Vec2.copy(_focusStart, _focusEnd);
       }
     }
@@ -673,6 +689,7 @@ namespace TrackballControls {
       pitchCamera(deltaT);
       yawCamera(deltaT);
       zoomCamera(deltaT);
+      pinchCamera(deltaT);
       focusCamera(deltaT);
       panCamera(deltaT);
 
@@ -767,6 +784,7 @@ namespace TrackballControls {
         camera.setState({ radius: dist / 5 });
       }
       if (dragPan) Vec2.copy(_panEnd, mouseOnScreenVec2);
+      if (!isStart && (dragRotate || dragRotateZ || dragPan || dragZoom || dragFocus || dragFocusZoom)) camera.placed();
     }
 
     function onInteractionEnd() {
@@ -789,18 +807,31 @@ namespace TrackballControls {
       if (Binding.match(b.scrollZoom, buttons, modifiers)) {
         _zoomEnd[1] += delta;
         setZoomPointer(x, y);
+        camera.placed();
       }
       if (Binding.match(b.scrollFocus, buttons, modifiers)) {
         _focusEnd[1] += delta;
+        camera.placed();
       }
     }
 
-    function onPinch({ isStart, startX, startY, centerX, centerY, fractionDelta, buttons, modifiers }: PinchInput) {
+    function onPinch({
+      isStart,
+      startX,
+      startY,
+      centerX,
+      centerY,
+      fraction,
+      fractionDelta,
+      buttons,
+      modifiers,
+    }: PinchInput) {
       if (outsideViewport(startX, startY)) return;
 
       const pan = Binding.match(b.dragPan, buttons, modifiers);
       const zoom = Binding.match(b.scrollZoom, buttons, modifiers);
       _isInteracting = pan || zoom;
+      if (_isInteracting && !isStart) camera.placed();
 
       if (pan) {
         getMouseOnScreen(centerX, centerY);
@@ -812,7 +843,9 @@ namespace TrackballControls {
         }
       }
       if (zoom) {
-        _zoomEnd[1] += p.gestureScaleFactor * fractionDelta;
+        // the fingers' distance last over now
+        const ratio = fraction / (fraction - fractionDelta);
+        if (ratio > 0 && Number.isFinite(ratio)) _pinchLeft += p.gestureScaleFactor * Math.log(ratio);
         setZoomPointer(centerX, centerY);
       }
     }
@@ -827,10 +860,33 @@ namespace TrackballControls {
 
       Vec2.copy(_rotPrev, getMouseOnCircle(cx, cy));
       Vec2.copy(_rotCurr, getMouseOnCircle(movementX + cx, movementY + cy));
+      camera.placed();
     }
 
-    function onKeyDown({ modifiers, code, key, x, y }: KeyInput) {
+    /** a key that moves the camera is down */
+    function moving() {
+      return (
+        keyState.moveForward === 1 ||
+        keyState.moveBack === 1 ||
+        keyState.moveLeft === 1 ||
+        keyState.moveRight === 1 ||
+        keyState.moveUp === 1 ||
+        keyState.moveDown === 1 ||
+        keyState.rollLeft === 1 ||
+        keyState.rollRight === 1 ||
+        keyState.pitchUp === 1 ||
+        keyState.pitchDown === 1 ||
+        keyState.yawLeft === 1 ||
+        keyState.yawRight === 1
+      );
+    }
+
+    function onKeyDown({ modifiers, code, key, x, y, preventDefault }: KeyInput) {
       if (outsideViewport(x, y)) return;
+
+      // the camera's: the page does not scroll by it as well
+      if (code.startsWith('Page') && Object.values(b).some((x) => Binding.matchKey(x, code, modifiers, key)))
+        preventDefault();
 
       if (Binding.matchKey(b.keyMoveForward, code, modifiers, key)) {
         keyState.moveForward = 1;
@@ -857,6 +913,7 @@ namespace TrackballControls {
       } else if (Binding.matchKey(b.keyYawRight, code, modifiers, key)) {
         keyState.yawRight = 1;
       }
+      if (moving()) camera.placed();
 
       if (Binding.matchKey(b.boostMove, code, modifiers, key)) {
         keyState.boostMove = 1;
@@ -871,6 +928,11 @@ namespace TrackballControls {
       if (outsideViewport(x, y)) return;
 
       let isModifierCode = false;
+      // a key let go stops its move whatever is held by then
+      const released = (binding: Binding, code: KeyCode) =>
+        isModifierCode
+          ? Binding.matchKey(binding, code, modifiers, key)
+          : binding.triggers.some((t) => Binding.Trigger.matchKey({ code: t.code }, code, modifiers, key));
 
       if (code.startsWith('Alt')) {
         isModifierCode = true;
@@ -906,34 +968,45 @@ namespace TrackballControls {
       }
 
       for (const code of codes) {
-        if (Binding.matchKey(b.keyMoveForward, code, modifiers, key)) {
+        if (released(b.keyMoveForward, code)) {
           keyState.moveForward = 0;
-        } else if (Binding.matchKey(b.keyMoveBack, code, modifiers, key)) {
+        }
+        if (released(b.keyMoveBack, code)) {
           keyState.moveBack = 0;
-        } else if (Binding.matchKey(b.keyMoveLeft, code, modifiers, key)) {
+        }
+        if (released(b.keyMoveLeft, code)) {
           keyState.moveLeft = 0;
-        } else if (Binding.matchKey(b.keyMoveRight, code, modifiers, key)) {
+        }
+        if (released(b.keyMoveRight, code)) {
           keyState.moveRight = 0;
-        } else if (Binding.matchKey(b.keyMoveUp, code, modifiers, key)) {
+        }
+        if (released(b.keyMoveUp, code)) {
           keyState.moveUp = 0;
-        } else if (Binding.matchKey(b.keyMoveDown, code, modifiers, key)) {
+        }
+        if (released(b.keyMoveDown, code)) {
           keyState.moveDown = 0;
-        } else if (Binding.matchKey(b.keyRollLeft, code, modifiers, key)) {
+        }
+        if (released(b.keyRollLeft, code)) {
           keyState.rollLeft = 0;
-        } else if (Binding.matchKey(b.keyRollRight, code, modifiers, key)) {
+        }
+        if (released(b.keyRollRight, code)) {
           keyState.rollRight = 0;
-        } else if (Binding.matchKey(b.keyPitchUp, code, modifiers, key)) {
+        }
+        if (released(b.keyPitchUp, code)) {
           keyState.pitchUp = 0;
-        } else if (Binding.matchKey(b.keyPitchDown, code, modifiers, key)) {
+        }
+        if (released(b.keyPitchDown, code)) {
           keyState.pitchDown = 0;
-        } else if (Binding.matchKey(b.keyYawLeft, code, modifiers, key)) {
+        }
+        if (released(b.keyYawLeft, code)) {
           keyState.yawLeft = 0;
-        } else if (Binding.matchKey(b.keyYawRight, code, modifiers, key)) {
+        }
+        if (released(b.keyYawRight, code)) {
           keyState.yawRight = 0;
         }
       }
 
-      if (Binding.matchKey(b.boostMove, code, modifiers, key)) {
+      if (released(b.boostMove, code)) {
         keyState.boostMove = 0;
       }
     }
@@ -1090,20 +1163,7 @@ namespace TrackballControls {
         return p.animate.name !== 'off';
       },
       get isMoving() {
-        return (
-          keyState.moveForward === 1 ||
-          keyState.moveBack === 1 ||
-          keyState.moveLeft === 1 ||
-          keyState.moveRight === 1 ||
-          keyState.moveUp === 1 ||
-          keyState.moveDown === 1 ||
-          keyState.rollLeft === 1 ||
-          keyState.rollRight === 1 ||
-          keyState.pitchUp === 1 ||
-          keyState.pitchDown === 1 ||
-          keyState.yawLeft === 1 ||
-          keyState.yawRight === 1
-        );
+        return moving();
       },
 
       get props() {

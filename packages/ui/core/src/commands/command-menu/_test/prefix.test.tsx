@@ -11,6 +11,7 @@ import { ParamDefinition as PD } from '@molstar/core/util/param-definition';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { KeyPlatform } from '../../../keys/keys.js';
 import { flush } from '../../../dom/index.js';
+import type { CommandDefinition } from '../../types.js';
 import type { CommandMenuAssistant } from '../command-menu.js';
 import { manager, mount, tick } from './fixture.js';
 
@@ -88,6 +89,91 @@ describe('a prefix’s rows', () => {
     t.key('Enter');
     expect(help).toHaveBeenCalledTimes(1);
     expect(t.closed()).toBe(1);
+  });
+});
+
+describe('rows from plain text', () => {
+  const commands = (): CommandDefinition<object>[] => [
+    { id: 'a', title: 'Move', category: 'View', alias: ['go to'], run: () => ({}) },
+    { id: 'b', title: 'Remove all', category: 'View', run: () => ({}) },
+    { id: 'c', title: 'Turn', category: 'View', params: () => ({ by: PD.Text('') }), alias: 'spin', run: () => ({}) },
+  ];
+  /** Every text of four letters or more is something to open. */
+  const setup = (more: Partial<Parameters<typeof mount>[0]> = {}) => {
+    const run = vi.fn();
+    const rowsOf = vi.fn((text: string) =>
+      text.trim().length > 3 ? [{ id: 'open', label: `Open ${text.trim()}`, run: () => run(text.trim()) }] : [],
+    );
+    return { run, rowsOf, t: mount({ manager: manager(commands()), rowsOf, ...more }) };
+  };
+
+  it('come before a likeness of scattered letters; Enter runs the first and the menu closes', () => {
+    const { t, run } = setup();
+    t.type('rmal');
+    expect(t.rows()).toEqual(['Open rmal', 'Remove allView']);
+    t.key('Enter');
+    expect(run).toHaveBeenCalledWith('rmal');
+    expect(t.closed()).toBe(1);
+  });
+
+  it('a command that has the text in its name, or another name of it, stays first', () => {
+    const { t } = setup();
+    t.type(' move ');
+    expect(t.rows().slice(0, 2)).toEqual(['MoveView', 'Open move']);
+    t.type('remo');
+    expect(t.rows()).toEqual(['Remove allView', 'Open remo']);
+    t.type('go to');
+    expect(t.rows().slice(0, 2)).toEqual(['MoveView', 'Open go to']);
+    // a command's other name with words after it is that command
+    t.type('spin fast');
+    expect(t.rows()[0]).toContain('Turn');
+    expect(t.rows()[1]).toBe('Open spin fast');
+  });
+
+  it('are the only rows of a text no command fits: it is matched, so Enter does not ask the assistant', () => {
+    const asked = vi.fn();
+    const assistant = { ready: () => true, propose: () => undefined, ask: asked, setup: () => {} };
+    const { t, run } = setup({ assistant });
+    t.type('xyzw');
+    expect(t.rows()).toEqual(['Open xyzw']);
+    t.key('Enter');
+    expect([run.mock.calls.length, asked.mock.calls.length]).toEqual([1, 0]);
+  });
+
+  it('a guess is listed, not highlighted: Enter alone does nothing, the arrows go to it', () => {
+    const run = vi.fn();
+    const asked = vi.fn();
+    const assistant = { ready: () => true, propose: () => undefined, ask: asked, setup: () => {} };
+    const rowsOf = (text: string) =>
+      /^\d+$/.test(text) ? [{ id: 'open', label: `Open ${text}`, isGuess: true as const, run }] : [];
+    const t = mount({ manager: manager(commands()), rowsOf, assistant });
+    t.type('1000');
+    expect(t.rows()).toEqual(['Open 1000']);
+    expect(t.container.querySelector('[aria-selected=true]')).toBeNull();
+    expect(t.input().getAttribute('aria-activedescendant')).toBeNull();
+    t.key('Enter');
+    expect([run.mock.calls.length, asked.mock.calls.length, t.closed()]).toEqual([0, 0, 0]);
+    t.key('ArrowUp');
+    expect(t.container.querySelector('[aria-selected=true]')?.textContent).toBe('Open 1000');
+    t.key('Enter');
+    expect(run).toHaveBeenCalledTimes(1);
+    // another text starts at its own first row again
+    t.type('move');
+    expect(t.container.querySelector('[aria-selected=true]')?.textContent).toBe('MoveView');
+  });
+
+  it('are not asked of nothing typed, a prefix’s text nor a group’s search', () => {
+    const { t, rowsOf } = setup({ prefixes: [{ char: '@', title: 'Scene', items: () => [] }] });
+    t.type('@remove');
+    t.type('?remove');
+    t.type('   ');
+    expect(rowsOf).not.toHaveBeenCalled();
+    const m = manager([{ id: 'g.a', title: 'Remove', category: 'View', group: 'g', run: () => ({}) }]);
+    m.registerGroups([{ id: 'g', title: 'Group' }]);
+    const inGroup = mount({ manager: m, group: 'g', rowsOf });
+    inGroup.type('remo');
+    expect(inGroup.rows()).toHaveLength(1);
+    expect(rowsOf).not.toHaveBeenCalled();
   });
 });
 

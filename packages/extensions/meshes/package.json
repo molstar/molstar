@@ -3,6 +3,11 @@
   "version": "6.0.0-dev.1",
   "type": "module",
   "description": "Mol* extension for mesh segmentations: a mesh CIF schema and streaming of segment meshes",
+  "keywords": [
+    "molstar",
+    "mesh",
+    "segmentation"
+  ],
   "license": "MIT",
   "repository": {
     "type": "git",

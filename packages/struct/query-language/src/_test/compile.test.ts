@@ -6,6 +6,8 @@
 
 import { describe, expect, it } from 'vitest';
 import { compileScript } from '../compile.js';
+import { CustomPropSymbol } from '../language/symbol.js';
+import { Type } from '../language/type.js';
 import { expressionValidationIssues } from '../language/validation.js';
 import { examples as pymol } from '../transpilers/pymol/examples.js';
 import { examples as vmd } from '../transpilers/vmd/examples.js';
@@ -45,6 +47,14 @@ describe('Text-to-MolQL compilation without runtime registration', () => {
     '(sel.atom.all) (sel.atom.all)',
   ])('rejects multiple top-level expressions: %s', (source) => {
     expect(() => compileScript('mol-script', source)).toThrow('Expected exactly one MolScript expression');
+  });
+
+  it("reads an application's symbol by its id, when told of it", () => {
+    const quality = CustomPropSymbol('test', 'quality', Type.Num);
+    const source = `(sel.atom.res (> (${quality.id}) 1))`;
+    expect(() => compileScript('mol-script', source)).toThrow(/Unknown callable symbol/);
+    const getSymbol = (name: string) => (name === quality.id ? quality : undefined);
+    expect(JSON.stringify(compileScript('mol-script', source, { getSymbol }))).toContain(quality.id);
   });
 
   it('accepts comments around a single expression', () => {

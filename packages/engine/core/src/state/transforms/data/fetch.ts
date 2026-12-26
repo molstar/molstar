@@ -6,6 +6,7 @@
  * @author Neli Fonseca <neli@ebi.ac.uk>
  */
 
+import { locationName } from '@molstar/core/util/location-name';
 import { PluginStateTransform, PluginStateObject as SO } from '@molstar/engine/state/objects';
 import { ParamDefinition as PD } from '@molstar/core/util/param-definition';
 import type { PluginContext } from '@molstar/engine/context';
@@ -59,7 +60,7 @@ async function readResponse(
   }).runInContext(ctx);
   cache.asset = held;
   // turned to text, the body holds one copy: the asset lets go of its bytes (`util/_spec/assets.md` §6)
-  const onText = () => plugin.managers.asset.letGoOfBytes?.(asset);
+  const onText = () => plugin.managers.asset.letGoOfBytes?.(held.asset ?? asset);
   return new SO.Data.Response(new SO.Data.ResponseBody(held.data, { onText }), { label });
 }
 
@@ -89,14 +90,16 @@ const Download = PluginStateTransform.BuiltIn({
     return Task.create('Download', async (ctx) => {
       const url = Asset.getUrlAsset(plugin.managers.asset, p.url);
       const decompress = decompressOf(p);
-      if (asResponseOf(p)) return readResponse(ctx, plugin, url, cache, p.label || url.url, decompress);
+      if (asResponseOf(p)) return readResponse(ctx, plugin, url, cache, p.label || locationName(url.url), decompress);
       const asset = await AssetManager.resolveData(plugin.managers.asset, url, p.isBinary ? 'binary' : 'string', {
         decompress,
       }).runInContext(ctx);
       (cache as any).asset = asset;
       return p.isBinary
-        ? new SO.Data.Binary(asset.data as Uint8Array<ArrayBuffer>, { label: p.label ? p.label : url.url })
-        : new SO.Data.String(asset.data as string, { label: p.label ? p.label : url.url });
+        ? new SO.Data.Binary(asset.data as Uint8Array<ArrayBuffer>, {
+            label: p.label ? p.label : locationName(url.url),
+          })
+        : new SO.Data.String(asset.data as string, { label: p.label ? p.label : locationName(url.url) });
     });
   },
   dispose({ cache }) {
@@ -111,7 +114,7 @@ const Download = PluginStateTransform.BuiltIn({
     )
       return StateTransformer.UpdateResult.Recreate;
     if (oldParams.label !== newParams.label) {
-      b.label = newParams.label || (typeof newParams.url === 'string' ? newParams.url : newParams.url.url);
+      b.label = newParams.label || locationName(typeof newParams.url === 'string' ? newParams.url : newParams.url.url);
       return StateTransformer.UpdateResult.Updated;
     }
     return StateTransformer.UpdateResult.Unchanged;
@@ -173,12 +176,13 @@ const DownloadBlob = PluginStateTransform.BuiltIn({
       for (let i = 0; i < data.length; i++) {
         const r = data[i],
           src = params.sources[i];
-        if (r.kind === 'error') plugin.log.warn(`Download ${r.id} (${src.url}) failed: ${r.error}`);
+        if (r.kind === 'error')
+          plugin.log.warn(`Download ${r.id} (${locationName(Asset.getUrl(src.url))}) failed: ${r.error}`);
         else {
           assets.push(r.result);
           if (asResponse) {
             // one shared hold of each entry's bytes for the node's lifetime, as `Download`'s `asResponse`
-            const asset = Asset.getUrlAsset(plugin.managers.asset, src.url);
+            const asset = r.result.asset ?? Asset.getUrlAsset(plugin.managers.asset, src.url);
             const onText = () => plugin.managers.asset.letGoOfBytes?.(asset);
             const body = new SO.Data.ResponseBody(r.result.data as Uint8Array<ArrayBuffer>, { onText });
             responses.push({ id: r.id, data: body });
@@ -446,7 +450,10 @@ const LazyVolume = PluginStateTransform.BuiltIn({
   apply({ a, params }) {
     return Task.create('Lazy Volume', async (ctx) => {
       const entryId = Array.isArray(params.entryId) ? params.entryId.join(', ') : params.entryId;
-      return new SO.Volume.Lazy(params, { label: `${entryId || params.url}`, description: 'Lazy Volume' });
+      return new SO.Volume.Lazy(params, {
+        label: entryId || locationName(typeof params.url === 'string' ? params.url : params.url.url),
+        description: 'Lazy Volume',
+      });
     });
   },
 });

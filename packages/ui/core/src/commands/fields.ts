@@ -20,8 +20,18 @@ interface FieldBase<T> {
   readonly description?: string;
   /** It may be left out, and a run then gets nothing for it: `defaultValue` says what that stands for. */
   readonly optional?: boolean;
+  /**
+   * A run is refused without it (a command's own field, not one inside a group): `defaultValue` is what a form starts
+   * with, a suggestion, and never fills in for a program that gave none.
+   */
+  readonly required?: boolean;
   /** Never shown in a form; a program may give it. */
   readonly hidden?: boolean;
+  /**
+   * Whether it says nothing with these values (what a run would get now: the defaults under those set): a form does not
+   * show it then, nor asks for it. A value set before stays, and a program may give one.
+   */
+  hideIf?(values: any): boolean;
   /** Whether two of its values are one; default: they hold the same. */
   same?(a: T, b: T): boolean;
 }
@@ -182,6 +192,11 @@ export function fieldsOf(params: CommandParams, read?: ParamReader, of?: { reado
     out[name] = isField(p) ? p : read!(p);
   }
   return out;
+}
+
+/** The names whose field shows with `values`: the same list while none is hidden. */
+export function shownFields(fields: Fields, names: readonly string[], values: object): readonly string[] {
+  return names.some((n) => fields[n]?.hideIf?.(values)) ? names.filter((n) => !fields[n]?.hideIf?.(values)) : names;
 }
 
 /** What a field stands for when nobody sets it. */

@@ -9,6 +9,7 @@
 // features and the code their lazy chunks share (plugin › Composition, Built-in features).
 
 export { DefaultStructPluginSpec } from './spec-default.js';
+export { Animation } from './features/animation/index.js';
 export { Audio } from './features/audio/index.js';
 export { Camera } from './features/camera/index.js';
 export { Canvas } from './features/canvas/index.js';
@@ -34,7 +35,7 @@ export { Hover } from './features/hover/index.js';
 export { Keys } from './features/keys/index.js';
 export { Look } from './features/look/index.js';
 export { LookMenu } from './features/look/menu.js';
-export { Measurement } from './features/measurement/index.js';
+export * from './features/measurement/entry.js';
 // Move is in the default list (its runs and handles load as their own chunks)
 export { Move } from './features/move/index.js';
 export type { MoveInfo, MoveKind, MovePlacement, MovePose } from './features/move/index.js';
@@ -57,19 +58,8 @@ export {
   StateTree,
 } from './features/state-tree/index.js';
 export { Structure } from './features/structure/index.js';
-export { Superposition } from './features/superposition/index.js';
-export {
-  type Periodic,
-  type PlaybackDirection,
-  type PlaybackMode,
-  type PlaybackOptions,
-  type PlaybackTiming,
-  playbackOptionParams,
-  Trajectory,
-  type TrajectoryFrame,
-  type TrajectoryFrames,
-  type TrajectoryState,
-} from './features/trajectory/index.js';
+export * from './features/superposition/entry.js';
+export * from './features/trajectory/entry.js';
 export { Volume } from './features/volume/index.js';
 export { QueryLanguages } from './selection/languages.js';
 export { Session } from './session/index.js';
@@ -94,13 +84,6 @@ export type {
   ParticleTargetInfo,
   ParticleTargetSource,
 } from './features/particles/index.js';
-export type {
-  MeasureKind,
-  MeasurePoint,
-  MeasureStyle,
-  MeasurementInfo,
-  MeasureTool,
-} from './features/measurement/index.js';
 export {
   type PresetPreview,
   PresetModes,
@@ -120,10 +103,13 @@ export {
   DefaultKinds,
   type LoadSvsArgs,
   type SequenceBand,
+  type SequencePick,
   type SequenceChain,
   type SequenceChains,
+  type SequenceLens,
   type SequenceStyle,
   type StructSequenceModel,
+  type TrackLeftOut,
 } from './features/sequence/index.js';
 export type { SnapshotEvent, SnapshotStep } from './features/snapshots/index.js';
 export { type LinkContext, type LinkReading, readLink } from './features/snapshots/links.js';

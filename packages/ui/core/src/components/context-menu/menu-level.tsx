@@ -36,6 +36,7 @@ import {
   actionKeys,
   actionNow,
   isCommandAction,
+  isInert,
   readAction,
 } from '../action/action.js';
 import { IconOnDemand as Icon } from '../icon/icon-on-demand.js';
@@ -44,6 +45,7 @@ import { lucideChevronRight } from '../icon/_generated/lucide/chevron-right.js';
 import { writeCutText } from '../cut-text/cut.js';
 import { dismissable } from '../popover/dismiss.js';
 import { ScrollArea } from '../scroll-area/scroll-area.js';
+import { actionWorking } from '../working/working.js';
 import { classes } from './_generated/context-menu.module.css.js';
 
 /**
@@ -328,7 +330,7 @@ export function menuLevels(items: readonly MenuItem[], options: MenuLevelOptions
     const rowOf = new Map<Element, readonly [MenuRow, (e: PointerEvent) => void]>();
     const rowAt = (e: Event) => rowOf.get((e.target as Element).closest?.('[role^="menuitem"]') as Element);
     const choose = ({ item, reader }: MenuRow, row: HTMLElement, fromKeys: boolean) => {
-      if (reader.now()?.reason) return;
+      if (isInert(reader.now())) return;
       // a press opens a flyout with the focus in it only when it holds a choice (on its chosen row, context-menu §1);
       // else as before: the focus goes in from the keyboard only
       if (hasSubmenu(item)) return openFlyout(item, row, depth, fromKeys || hasChoice);
@@ -445,6 +447,9 @@ export function menuLevels(items: readonly MenuItem[], options: MenuLevelOptions
               <span class={classes.check}>{on !== undefined ? <Icon name={lucideCheck} /> : null}</span>
             ) : null;
             const label = (<span class={classes.label}>{first.label}</span>) as HTMLElement;
+            const slot = icons
+              ? ((<span class={classes.slot}>{pictureOf(item, first, options.swatch)}</span>) as HTMLElement)
+              : undefined;
             row = (
               <button
                 type="button"
@@ -458,7 +463,7 @@ export function menuLevels(items: readonly MenuItem[], options: MenuLevelOptions
                 data-danger={first.danger ? '' : undefined}
                 onClick={(e: MouseEvent) => choose(entry, row, e.detail === 0)}
               >
-                {icons ? <span class={classes.slot}>{pictureOf(item, first, options.swatch)}</span> : null}
+                {slot ?? null}
                 {label}
                 {text && mark ? (
                   // both: one trailing cell (the row's columns stay), the text then the mark in its slot
@@ -480,12 +485,14 @@ export function menuLevels(items: readonly MenuItem[], options: MenuLevelOptions
               else if (label.textContent !== now.label) label.textContent = now.label;
               setAttr(row, 'hidden', undefined);
               setAttr(row, 'aria-checked', on === undefined ? undefined : String(!!now.on));
-              setAttr(row, 'aria-disabled', now.reason ? 'true' : undefined);
+              setAttr(row, 'aria-disabled', isInert(now) ? 'true' : undefined);
               // read as its description, and drawn from it under its label (context-menu §1)
-              setAttr(row, 'aria-description', now.reason);
+              setAttr(row, 'aria-description', now.reason ?? now.failed);
+              setAttr(row, 'data-failed', !!now.failed);
             };
             if (reader.sources.length) watch([...reader.sources], render);
             else render();
+            actionWorking(row, reader, slot && { slot });
             rowOf.set(row, [entry, rest]);
             const starts = item.group !== list[index - 1]?.item.group;
             // a heading or a separator is no row (the arrows skip it); no separator above the first item

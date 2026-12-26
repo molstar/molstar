@@ -1,7 +1,8 @@
 /**
- * Copyright (c) 2018 mol* contributors, licensed under MIT, See LICENSE file for more info.
+ * Copyright (c) 2018-2026 mol* contributors, licensed under MIT, See LICENSE file for more info.
  *
  * @author Alexander Rose <alexander.rose@weirdbyte.de>
+ * @author David Sehnal <david.sehnal@gmail.com>
  */
 
 export function readFile(file: File, isBinary = false) {
@@ -31,6 +32,7 @@ export function readFileAsBuffer(file: File) {
 }
 
 export async function readUrl(url: string, isBinary: boolean) {
+  // biome-ignore lint/style/noRestrictedGlobals: a script's own reader, by an address its caller gives
   const response = await fetch(url);
   return isBinary ? new Uint8Array(await response.arrayBuffer()) : await response.text();
 }

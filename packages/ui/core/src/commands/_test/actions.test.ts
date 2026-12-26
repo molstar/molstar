@@ -67,6 +67,18 @@ describe('the manager as a source of actions', () => {
     expect(ready.observed).toBe(false);
   });
 
+  it('is none while what its values name is not there (`offers`), the command’s other actions as they are', () => {
+    const views = new State(['home']);
+    const { manager } = setup({ offers: ({ view }) => views.value.includes(view as string), whenChanged: views });
+    const seen: boolean[] = [];
+    const off = manager.follow({ command: 'view.reset', values: { view: 'log' } }, (now) => seen.push(!!now));
+    expect(manager.resolve({ command: 'view.reset', values: { view: 'home' } })).toBeDefined();
+    expect([manager.offers('view.reset', { view: 'log' }), manager.offers('nope')]).toEqual([false, false]);
+    views.set(['home', 'log']);
+    expect(seen).toEqual([false, true]);
+    off();
+  });
+
   it('follows its registration: gone, then back', () => {
     const { manager, off } = setup();
     let now: ActionNow | undefined;

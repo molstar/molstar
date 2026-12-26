@@ -29,7 +29,7 @@ export interface StoreReader {
   coverage(source: string): Coverage | undefined;
   /** Whether a source's opening failed (its issue said): its tiles read as failed, not pending; absent: never. */
   unopened?(source: string): boolean;
-  keysOf(want: Want): string[];
+  keysOf(want: Want): readonly string[];
   /** Whether a want is past the store's bound on its tiles (\`keysOf\` then lists none), where the reader says it. */
   tooMany?(want: Want): boolean;
   get(key: string): DataEntry | undefined;
@@ -69,6 +69,12 @@ export interface Box {
   readonly height: number;
 }
 
+/** A box: the one it was while it is the same (a pan moves no band: a layout makes no box again). */
+export function boxOf(was: Box | undefined, x: number, y: number, width: number, height: number): Box {
+  if (was && was.x === x && was.y === y && was.width === width && was.height === height) return was;
+  return { x, y, width, height };
+}
+
 export interface LayoutContext {
   /** The track's data box, CSS px. */
   readonly box: Box;
@@ -97,6 +103,8 @@ export interface LayoutContext {
    * translated, which is where a rows layer is laid out.
    */
   readonly viewWidth?: number;
+  /** The numbering a ruler that names none counts by, the host's (`FrameInput.rulerNumbering`). */
+  readonly rulerNumbering?: string;
   /** The union of the strip's bands (a layer with `across`, frames, outlines it). */
   readonly span?: Box;
   /** The section's placement, for a `section` layer (it draws in page coordinates). */
@@ -402,6 +410,17 @@ export interface ItemDescription {
   readonly system?: string;
 }
 
+/** An item over a position (`LayerType.itemAt`): what a reader of one place asks, without naming every item shown. */
+export interface ItemAt {
+  readonly key: string | number;
+  readonly label: string;
+  /** Its extent on its data's system, `[start, end)`. */
+  readonly start: number;
+  readonly end: number;
+  /** The value its type draws it by (a helix's `category`), when it has one. */
+  readonly kind: string | undefined;
+}
+
 /**
  * A layer type: `prepare` is tier 1 (cached per resolved layer), `layout` per viewport (given its last layout to reuse
  * its buffers and keep its lanes), `draw` one pass into the lists, `hit` from the same layout.
@@ -474,6 +493,8 @@ export interface LayerType<Prep = unknown, Lay = unknown> {
    * each item once, its pieces' hull. Absent: the layer has no items to name (letters, values).
    */
   items?(lay: Lay): readonly ItemDescription[];
+  /** The item it shows over a position of its data's system. Absent: `items` is read. */
+  itemAt?(lay: Lay, position: number): ItemAt | undefined;
   /**
    * The hover card's lines for a hit of its layer (_spec/render-layer-types.md "Render", Layer types, Words): the first the card's
    * title, the rest its rows (`label: value`); the viewer's own text after. Absent: the viewer's words alone.

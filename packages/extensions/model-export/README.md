@@ -2,6 +2,9 @@
 
 Mol* extension that exports a structure as a model file, including PDB text
 
+For a molecule in a web page, start with [`molstar`](https://molstar.org/docs/v6/start/in-a-page/); in an app, with
+[`@molstar/struct-viewer`](https://molstar.org/docs/v6/viewers/embedding-struct/).
+
 Exports a structure as a file; the PDB writer writes coordinate records (ATOM, HETATM, TER, END) in the fixed columns of
 PDB v3.3. Entries: `@molstar/model-export-extension` for the classic plugin and `/ui`.
 

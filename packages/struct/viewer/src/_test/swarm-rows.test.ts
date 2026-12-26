@@ -8,7 +8,7 @@ import { afterAll, afterEach, beforeAll, describe, expect, it } from 'vitest';
 import type { StructPlugin } from '@molstar/struct-plugin';
 import { entitiesCif, framesSimularium, picksStar } from '@molstar/struct-plugin/testing';
 import { type SceneRow, SceneTreeModel } from '../views/scene/scene-tree.js';
-import { defaultPlugin } from './fixture.js';
+import { defaultPlugin, submenu } from './fixture.js';
 import { listLabel } from '../views/particles/particle-rows.js';
 
 // Scene's particle rows (viewer › Particles › Rows), headless over a real plugin: a list (200 picks or a 30-sphere
@@ -101,8 +101,9 @@ describe('particle rows', () => {
     const list = listRow(m, ref);
     expect(m.hasMenu(list)).toBe(true);
     const items = m.menu(list);
-    expect(items.map((i) => i.id)).toEqual(['add-representation', 'focus', 'move', 'remove']);
-    const adds = items[0].items!;
+    // no viewer here, so nothing that leads to its panel (Move…)
+    expect(items.map((i) => i.id)).toEqual(['core.node.focus', 'core.node.add-representation', 'core.node.remove']);
+    const adds = submenu(items[1]);
     expect(adds.map((i) => [i.label, i.reason])).toEqual([
       ['Spacefill', undefined],
       ['Orientation', undefined],

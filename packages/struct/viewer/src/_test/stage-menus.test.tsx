@@ -13,11 +13,11 @@
 // routes, so the move keeps them. On a thing in the selection, the selection's menu (the authors' GATE 2 report: Color…
 // and Show as… on a selected range colored the one residue); nine rows at most, the rest under More….
 
+import { ModifiersKeys } from '@molstar/core/util/input/input-observer';
 import type { ScenePick, StructPlugin, Target } from '@molstar/struct-plugin';
 import { MoreRowId } from '@molstar/ui/components/context-menu/routes';
 import { afterAll, afterEach, beforeAll, describe, expect, it, vi } from 'vitest';
-import { SelectionBarModel } from '../views/selection/selection-bar.js';
-import { stageMenus } from '../views/selection/selection-bar-view.js';
+import { stageMenus } from '../views/selection/stage-menus.js';
 import { defaultPlugin, load1cbs, microtasks, mountViewer } from './fixture.js';
 
 let plugin: StructPlugin;
@@ -36,6 +36,7 @@ afterEach(async () => {
   closeMenus();
   vi.restoreAllMocks();
   await plugin.api.selection.clear();
+  await plugin.commands.run('focus.clear');
   await m.viewer.settle();
   await microtasks();
 });
@@ -48,6 +49,8 @@ const canvas = () => m.el.querySelector('[data-struct-canvas]') as HTMLElement;
 const menus = () => [...document.querySelectorAll<HTMLElement>('[role="menu"]')];
 /** Why the camera's rows are greyed: no engine draws here. */
 const NoView = 'No view is attached';
+/** The atom menu's own rows before what More… may hold. */
+const AtomRows = ['Focus', 'Show surroundings', 'Color…', 'Show as…', 'Hide', 'Select', 'Measure from here'];
 /** A row's words, without its key's hint (its command's: `Reset camera`, `R`). */
 const wordsOf = (row: Element) =>
   [...row.childNodes]
@@ -129,7 +132,7 @@ function overResidue(address = 'A:12', label = 'GLU 12 | A', atomName = 'CA') {
 }
 
 describe('the canvas menu, on nothing', () => {
-  it('a right click opens it at the pointer: its rows in order, Clear selection greyed with why while empty', async () => {
+  it('a right click opens it at the pointer: its rows in order, none on a selection there is not', async () => {
     expect(rightClick(40, 30)).toBe(false);
     await settle();
     const [menu] = menus();
@@ -137,24 +140,28 @@ describe('the canvas menu, on nothing', () => {
     expect(titleOf(menu)).toBeNull();
     expect(rowsOf(menu)).toEqual([
       // no engine here, so the camera's commands say so (each row its command's reason)
-      { label: 'Reset camera', disabled: NoView },
-      { label: 'Back', disabled: NoView },
+      { label: 'Select mode' },
       { label: 'Select all' },
-      { label: 'Clear selection', disabled: 'Nothing is selected' },
+      { label: 'Reset camera', disabled: NoView },
+      { label: 'Previous view', disabled: NoView },
       { label: 'Show legends' },
-      { label: 'Screenshot' },
+      { label: 'Export image…' },
     ]);
-    expect(separatedOf(menu)).toEqual(['Select all', 'Show legends', 'Screenshot']);
+    expect(separatedOf(menu)).toEqual(['Reset camera', 'Show legends', 'Export image…']);
     expect(placeOf(menu)).toBe('translate(40px, 30px)');
   });
 
-  it('with something selected, Clear selection is live and runs `selection.clear`', async () => {
+  it('with something selected, Clear selection is there and runs `selection.clear`', async () => {
     await plugin.api.selection.set({ target: 'ligand' });
     rightClick(10, 10);
     await settle();
     const [menu] = menus();
-    expect(rowsOf(menu)[3]).toEqual({ label: 'Clear selection' });
-    menu.querySelectorAll<HTMLElement>('[data-menu-row]')[3].click();
+    expect(
+      rowsOf(menu)
+        .slice(0, 4)
+        .map((r) => r.label),
+    ).toEqual(['Focus the selection', 'Clear selection', 'Select mode', 'Select all']);
+    menu.querySelectorAll<HTMLElement>('[data-menu-row]')[1].click();
     await settle();
     expect(plugin.models.selection.summary.value.empty).toBe(true);
     expect(menus()).toHaveLength(0);
@@ -165,12 +172,12 @@ describe('the canvas menu, on nothing', () => {
     await settle();
     const [menu] = menus();
     expect(rowsOf(menu).map((r) => r.label)).toEqual([
-      'Reset camera',
-      'Back',
+      'Select mode',
       'Select all',
-      'Clear selection',
+      'Reset camera',
+      'Previous view',
       'Show legends',
-      'Screenshot',
+      'Export image…',
     ]);
     expect(placeOf(menu)).toBe('translate(7px, 9px)');
   });
@@ -201,20 +208,10 @@ describe('the atom menu, on something', () => {
     await settle();
     const [menu] = menus();
     expect(menus()).toHaveLength(1);
-    expect(titleOf(menu)).toBe('GLU 12 | A');
-    expect(rowsOf(menu).map((r) => r.label)).toEqual([
-      'Select',
-      'Add to selection',
-      'Focus',
-      'Show surroundings',
-      'Color…',
-      'Show as…',
-      'Measure from here',
-      'Make a component',
-      'Copy address',
-    ]);
-    // the title's line, then Copy address apart
-    expect(separatedOf(menu)).toEqual(['Select', 'Copy address']);
+    expect(titleOf(menu)).toBe('SER 12 · Chain A');
+    expect(rowsOf(menu).map((r) => r.label)).toEqual([...AtomRows, 'Make a component', 'Copy address', 'Select mode']);
+    // the title's line, then the selection's, the measurement's and the rest
+    expect(separatedOf(menu)).toEqual(['Focus', 'Select', 'Measure from here', 'Make a component', 'Select mode']);
     const subs = [...menu.querySelectorAll<HTMLElement>('[aria-haspopup="menu"]')].map((r) => r.textContent?.trim());
     expect(subs).toEqual(['Color…', 'Show as…']);
     expect(placeOf(menu)).toBe('translate(120px, 80px)');
@@ -226,8 +223,9 @@ describe('the atom menu, on something', () => {
     overResidue();
     rightClick(1, 1);
     await settle();
-    const select = menus()[0].querySelector<HTMLElement>('[role^="menuitem"]')!;
-    expect(select.textContent?.trim()).toBe('Select');
+    const select = [...menus()[0].querySelectorAll<HTMLElement>('[role^="menuitem"]')].find(
+      (r) => wordsOf(r) === 'Select',
+    )!;
     select.click();
     await settle();
     expect(plugin.models.selection.summary.value.label).toBe('SER 12 A (6 atoms)');
@@ -237,7 +235,7 @@ describe('the atom menu, on something', () => {
     overResidue();
     menuKey(13, 14);
     await settle();
-    expect(titleOf(menus()[0])).toBe('GLU 12 | A');
+    expect(titleOf(menus()[0])).toBe('SER 12 · Chain A');
     expect(placeOf(menus()[0])).toBe('translate(13px, 14px)');
   });
 
@@ -247,8 +245,8 @@ describe('the atom menu, on something', () => {
     overResidue('A:30', 'ALA 30 | A');
     rightClick(1, 1);
     await settle();
-    expect(titleOf(menus()[0])).toBe('ALA 30 | A');
-    expect(rowsOf(menus()[0])[0].label).toBe('Select');
+    expect(titleOf(menus()[0])).toBe(plugin.targets.nameOf('A:30'));
+    expect(rowsOf(menus()[0])[1].label).toBe('Show surroundings');
   });
 });
 
@@ -284,10 +282,12 @@ describe('the selection’s menu, on a thing in the selection', () => {
       'Color…',
       'Show as…',
       'Hide',
+      'Remove this from the selection',
+      'Clear selection',
+      'Select mode',
       'Make a component…',
       'Measure…',
-      'Clip…',
-      'More in Selection',
+      'More…',
     ]);
   });
 
@@ -366,8 +366,8 @@ describe('in the selection: the atom under the pointer', () => {
     overResidue('A:12', 'GLU 12 | A', 'CB');
     rightClick(1, 1);
     await settle();
-    expect(titleOf(menus()[0])).toBe('GLU 12 | A');
-    expect(rowsOf(menus()[0])[0].label).toBe('Select');
+    expect(titleOf(menus()[0])).toBe('SER 12 · Chain A');
+    expect(rowsOf(menus()[0])[1].label).toBe('Show surroundings');
     closeMenus();
     await settle();
     vi.restoreAllMocks();
@@ -418,34 +418,19 @@ describe('the selection’s menu from the keyboard, and its first focus', () => 
 });
 
 describe('nine rows at most', () => {
-  it('an extension’s tenth row on the atom menu goes under More…', () => {
+  it('past nine rows on the atom menu, an extension’s counted, the rest goes under More…', () => {
     const ext = { id: 'ext.ping', label: 'Ping', run() {} };
-    const model = new SelectionBarModel({
+    const menus = stageMenus({
       plugin,
       run: async () => ({ ok: true, value: undefined }) as never,
-      rows: (place) => (place === 'atom-menu' ? [ext] : []),
+      rows: (place) => (place === 'atom-menu' ? [ext, { ...ext, id: 'ext.pong', label: 'Pong' }] : []),
     });
-    try {
-      const { residue, atom } = residueTargets('A:12');
-      const menu = stageMenus(model).resolve({ kind: 'atom', target: residue, label: 'GLU 12 | A', atom })!;
-      expect(menu.rows.map((r) => r.label)).toEqual([
-        'Select',
-        'Add to selection',
-        'Focus',
-        'Show surroundings',
-        'Color…',
-        'Show as…',
-        'Measure from here',
-        'Make a component',
-        'Copy address',
-        'More…',
-      ]);
-      const more = menu.rows.at(-1)!;
-      expect(more.id).toBe(MoreRowId);
-      expect(more.items?.map((r) => r.id)).toEqual(['ext.ping']);
-    } finally {
-      model.dispose();
-    }
+    const { residue, atom } = residueTargets('A:12');
+    const menu = menus.resolve({ kind: 'atom', target: residue, label: 'GLU 12 | A', atom })!;
+    expect(menu.rows.map((r) => r.label)).toEqual([...AtomRows, 'Ping', 'Pong', 'More…']);
+    const more = menu.rows.at(-1)!;
+    expect(more.id).toBe(MoreRowId);
+    expect(more.items?.map((r) => r.id)).toEqual(['component', 'copy', 'mode']);
   });
 });
 
@@ -479,11 +464,36 @@ describe('the menus’ first focus', () => {
       open();
       await settle();
       expect(menus()).toHaveLength(1);
-      // the camera's rows are greyed: no engine here
-      expect(focused()).toBe('Select all');
+      expect(focused()).toBe('Select mode');
       closeMenus();
       await settle();
     }
+  });
+
+  it('a press held for the menu is no click when it is let go; the next press is', async () => {
+    const heard: unknown[] = [];
+    const sub = plugin.events.click.subscribe((e) => void heard.push(e));
+    const { engine } = (
+      plugin as unknown as { host: { engine: { behaviors: { interaction: { click: { next(e: object): void } } } } } }
+    ).host;
+    const click = () =>
+      engine.behaviors.interaction.click.next({
+        current: { loci: { kind: 'empty-loci' } },
+        buttons: 1,
+        button: 1,
+        modifiers: ModifiersKeys.None,
+      });
+    hold(10, 10);
+    click();
+    await settle();
+    closeMenus();
+    expect(heard).toHaveLength(0);
+    canvas().dispatchEvent(new PointerEvent('pointerdown', { pointerType: 'touch', isPrimary: true, bubbles: true }));
+    canvas().dispatchEvent(new PointerEvent('pointerup', { pointerType: 'touch', isPrimary: true, bubbles: true }));
+    click();
+    await settle();
+    expect(heard).toHaveLength(1);
+    sub.unsubscribe();
   });
 
   it('the atom menu rings its first row: right-click, the menu key, a long press', async () => {
@@ -492,7 +502,7 @@ describe('the menus’ first focus', () => {
       open();
       await settle();
       expect(menus()).toHaveLength(1);
-      expect(focused()).toBe('Select');
+      expect(focused()).toBe('Focus');
       closeMenus();
       await settle();
     }

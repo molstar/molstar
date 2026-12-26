@@ -22,7 +22,7 @@ export const ZenodoViews: LazyStructViewerExtension = {
       {
         place: 'home-import',
         id: ZenodoSectionId,
-        label: 'Zenodo Import',
+        label: 'Load from Zenodo',
         view: chunkView(() => import('./struct/section.js').then((m) => m.ZenodoSection), 'The Zenodo section'),
       },
     ],

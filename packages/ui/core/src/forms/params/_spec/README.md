@@ -108,7 +108,8 @@ number field without a params model are the field spec's (field §1, §2), the r
   the transaction's value. Why: settling to `committed` reverted a row whose owner reads after the step. Without it,
   `onChange` as before, the hold still kept from press to release. A press whose transaction ended before its release (a
   send refused, Undo) ignores the rest of its sets until the release: a drag's later frames are never edits of their
-  own. Why per path: EC-42's hold of a whole form froze the rows beside the one dragged.
+  own. A released edit not ended is said on its row (`sending(path)`; action §5). Why per path: EC-42's hold of a whole
+  form froze the rows beside the one dragged.
 
 - **Without `transactions`** a cancel tells `onChange` the value before the press, or what the owner loaded from
   elsewhere since; a load after the press's last value is shown at its release. Why: the form says what its owner has.

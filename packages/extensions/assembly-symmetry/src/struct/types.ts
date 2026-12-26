@@ -21,6 +21,7 @@ export const AssemblySymmetryCommandIds = {
   fetch: 'assembly-symmetry.fetch',
   show: 'assembly-symmetry.show',
   hide: 'assembly-symmetry.hide',
+  remove: 'assembly-symmetry.remove',
   set: 'assembly-symmetry.set',
   setAxes: 'assembly-symmetry.set-axes',
 } as const;
@@ -95,8 +96,10 @@ export interface SymmetryRow {
   readonly symmetries?: readonly SymmetryInfo[];
   /** The chosen symmetry's number. */
   readonly chosen?: number;
-  /** Its axes are in the scene. */
+  /** Its axes are in the scene, not hidden. */
   readonly shown: boolean;
+  /** The axes' node, shown or hidden. */
+  readonly node?: Ref;
   /** The structure's representations are colored by the chosen symmetry's clusters. */
   readonly colorByCluster: boolean;
 }

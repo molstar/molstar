@@ -62,12 +62,14 @@ function isToken(tokenizer: Tokenizer, str: string) {
   );
 }
 
-function handleMolecule(state: State) {
+/** Reads its header; what is wrong with it, none when it is right. */
+function handleMolecule(state: State): string | undefined {
   const { tokenizer, molecule } = state;
 
   while (!isToken(tokenizer, '@<TRIPOS>MOLECULE') && tokenizer.position < tokenizer.data.length) {
     markLine(tokenizer);
   }
+  if (!isToken(tokenizer, '@<TRIPOS>MOLECULE')) return 'No @<TRIPOS>MOLECULE in the file';
 
   markLine(tokenizer);
   molecule.mol_name = getTokenString(tokenizer);
@@ -75,6 +77,7 @@ function handleMolecule(state: State) {
   markLine(tokenizer);
   const values = getTokenString(tokenizer).trim().split(reWhitespace);
   molecule.num_atoms = parseInt(values[0]);
+  if (!(molecule.num_atoms >= 0)) return 'No number of atoms under @<TRIPOS>MOLECULE';
   molecule.num_bonds = parseInt(values[1]);
   molecule.num_subst = parseInt(values[2]);
   molecule.num_feat = parseInt(values[3]);
@@ -82,23 +85,24 @@ function handleMolecule(state: State) {
 
   markLine(tokenizer);
   const mol_type = getTokenString(tokenizer);
-  if (mol_type.startsWith('@<TRIPOS>')) return;
+  if (mol_type.startsWith('@<TRIPOS>')) return undefined;
   molecule.mol_type = mol_type;
 
   markLine(tokenizer);
   const charge_type = getTokenString(tokenizer);
-  if (charge_type.startsWith('@<TRIPOS>')) return;
+  if (charge_type.startsWith('@<TRIPOS>')) return undefined;
   molecule.charge_type = charge_type;
 
   markLine(tokenizer);
   const status_bits = getTokenString(tokenizer);
-  if (status_bits.startsWith('@<TRIPOS>')) return;
+  if (status_bits.startsWith('@<TRIPOS>')) return undefined;
   molecule.status_bits = status_bits;
 
   markLine(tokenizer);
   const mol_comment = getTokenString(tokenizer);
-  if (mol_comment.startsWith('@<TRIPOS>')) return;
+  if (mol_comment.startsWith('@<TRIPOS>')) return undefined;
   molecule.mol_comment = mol_comment;
+  return undefined;
 }
 
 /**
@@ -384,7 +388,8 @@ async function parseInternal(ctx: RuntimeContext, data: ReadonlyUint8Array, name
   const structures: Mol2Structure[] = [];
   while (tokenizer.position < data.length) {
     const state = State(tokenizer, ctx);
-    handleMolecule(state);
+    const problem = handleMolecule(state);
+    if (problem) return Result.error(problem);
     const atoms = await handleAtoms(state);
     const bonds = await handleBonds(state);
     const substructures = await handleSubstructures(state);

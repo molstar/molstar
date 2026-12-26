@@ -9,7 +9,7 @@
 // fixed order, as origin `url`. What the URL says that is not read is said once in the log, never dropped silently.
 
 import type { StructPlugin } from '@molstar/struct-plugin';
-import { type HostParams, queryParams, readHostParams } from '@molstar/struct-viewer/host-params';
+import { type HostParams, meantParam, queryParams, readHostParams } from '@molstar/struct-viewer/host-params';
 import { runHostLoads } from '@molstar/struct-viewer/host';
 
 /** The URL's options and loads. */
@@ -30,7 +30,9 @@ export function readUrlOptions(search: string): UrlOptions {
 /** What the URL said that was not read: one warning in the log, naming each (F-URL-2: "logged once"). */
 export function reportUrl(plugin: StructPlugin, url: UrlOptions): void {
   const lines = [
-    ...(url.unknown.length ? [`Unknown URL parameters: ${url.unknown.join(', ')}`] : []),
+    ...(url.unknown.length
+      ? [`Unknown URL parameters: ${url.unknown.map((n) => `${n}${meantParam(n)}`).join(', ')}`]
+      : []),
     ...url.problems.map((p) => `URL parameter ${p}`),
   ];
   if (!lines.length) return;

@@ -11,6 +11,7 @@ import { afterEach, describe, expect, it, vi } from 'vitest';
 import { ReactiveConfig } from '@molstar/core/reactive/config';
 import { BehaviorSubject, batch, derive, KeyedSelector, State, Subject } from '@molstar/core/reactive';
 import {
+  activity,
   bind,
   render,
   Show,
@@ -22,6 +23,7 @@ import {
   flush,
   flushFrame,
   follow,
+  onAsked,
   frameState,
   onActive,
   onCleanup,
@@ -39,6 +41,33 @@ afterEach(() => {
 });
 
 const tick = () => Promise.resolve();
+
+describe('onAsked', () => {
+  it('acts on each request once: not again as it resumes, on one asked meanwhile then', () => {
+    const asked = new State<string | undefined>('a', () => false);
+    const shown = new State(true);
+    const got: (string | undefined)[] = [];
+    const dispose = createRoot((d) => {
+      activity(shown, () => {
+        onAsked(asked, (v) => got.push(v));
+        return null;
+      });
+      return d;
+    });
+    expect(got).toEqual(['a']);
+    shown.set(false);
+    shown.set(true);
+    expect(got).toEqual(['a']);
+    asked.set('a');
+    expect(got).toEqual(['a', 'a']);
+    shown.set(false);
+    asked.set('b');
+    expect(got.length).toBe(2);
+    shown.set(true);
+    expect(got).toEqual(['a', 'a', 'b']);
+    dispose();
+  });
+});
 
 describe('watch', () => {
   it('renders now, then once a microtask however many sources changed', async () => {

@@ -8,13 +8,18 @@ import { readFileSync } from 'node:fs';
 import { until } from '@molstar/test-harness/wait';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { Task } from '@molstar/core/task';
+import { OrderedSet } from '@molstar/core/data/int';
 import { Asset, type AssetManager, DefaultAssetManager } from '@molstar/core/util/assets';
 import type { DataType } from '@molstar/core/util/data-source';
+import { Vec3 } from '@molstar/core/math/linear-algebra';
 import { type Structure, StructureElement } from '@molstar/model/model/structure';
 import { manualClock } from '../../../engine/ports.js';
 import type { LoadResult } from '../../../load/types.js';
 import { createStructPlugin, type StructPluginInternals } from '../../../plugin.js';
 import { MinimalStructPluginSpec } from '../../../spec-minimal.js';
+import { InitVolumeStreaming } from '@molstar/engine/behavior/dynamic/volume-streaming/transformers';
+import { Download, RawData } from '@molstar/engine/state/transforms/data/fetch';
+import { ParamDefinition as PD } from '@molstar/core/util/param-definition';
 import { VolumeStreaming } from '@molstar/engine/behavior/dynamic/volume-streaming/behavior';
 import { standInCanvasHost } from '../../canvas/_test/stand-in.js';
 import { Volume } from '../index.js';
@@ -24,8 +29,10 @@ import { Move } from '../../move/index.js';
 import { Shape } from '../../shape/index.js';
 import { Tools } from '../../tools/index.js';
 import type { StructFeature } from '../../../spec.js';
+import { securityPartOf } from '../../security/index.js';
 import { testSecurityDefaults } from '../../../security/policy.js';
 import { fetchData } from '@molstar/core/util/data-source';
+import { densityServerCif } from '../../../testing.js';
 import { densityHeader } from './fixtures.js';
 
 // Density streaming on fixture reads only (plugin › Volumes › Streaming): the density server is `fixture:ds`, its
@@ -41,6 +48,8 @@ class StreamingAssets extends DefaultAssetManager {
   #open: () => void = () => {};
   gate = Promise.resolve();
   header = true;
+  /** Whether the server has the data to give. */
+  data = true;
   /** The header's detail levels. */
   levels = 1;
 
@@ -75,8 +84,7 @@ class StreamingAssets extends DefaultAssetManager {
       return super.resolve(file('header.json', JSON.stringify(densityHeader(9, this.levels))), type, options);
     }
     if (url.startsWith(`${this.server}/x-ray/1cbs/`)) {
-      // the data: held until released (not a density-server file: its parse fails and is logged); as a network read,
-      // it ends when its signal aborts
+      // the data: held until released; as a network read, it ends when its signal aborts
       const signal = typeof options === 'object' ? options.signal : undefined;
       this.signals.push(signal);
       return Task.create(`Read ${url}`, async (ctx) => {
@@ -87,7 +95,8 @@ class StreamingAssets extends DefaultAssetManager {
             signal?.addEventListener('abort', () => reject(signal.reason), { once: true });
           }),
         ]);
-        return super.resolve(file('data.bcif', new Uint8Array(16)), type, options).runInContext(ctx);
+        if (!this.data) throw new Error('503: busy');
+        return super.resolve(file('data.bcif', densityServerCif()), type, options).runInContext(ctx);
       });
     }
     return Task.create(`Read ${url}`, async () => {
@@ -133,6 +142,19 @@ async function load1cbs(q: StructPluginInternals) {
 }
 
 describe('volume.set-streaming', () => {
+  it('a file whose entry id is the extended form asks the server by its last four', async () => {
+    const { q, assets } = await make();
+    const cif = readFileSync(new URL('1cbs_updated.cif', Examples), 'utf8').replace(
+      /_entry\.id( +)1CBS/,
+      '_entry.id$1pdb_00001cbs',
+    );
+    const r = await q.api.data.loadData({ data: cif, format: 'mmcif' }, { origin: 'host' });
+    if (!r.ok) throw new Error(r.message);
+    const structure = (r.value as LoadResult).structures[0];
+    expect(await q.api.volume.setStreaming({ structure, view: 'cell' })).toMatchObject({ ok: true });
+    expect(assets.reads).toContain('fixture:ds/x-ray/1cbs');
+  });
+
   it("settle waits for a streamed read: pending until the server's data arrives", async () => {
     const { q, assets } = await make();
     const structure = await load1cbs(q);
@@ -316,6 +338,23 @@ describe('volume.set-streaming', () => {
     ).toMatchObject({ ok: false, detail: { code: 'struct.volume.box-view' } });
   });
 
+  it('turned on and stopped by its signal: the read stops, nothing is left, no step', async () => {
+    const { q, assets } = await make();
+    const structure = await load1cbs(q);
+    const [cells, steps] = [q.host.engine.state.data.cells.size, q.models.history.steps.value.length];
+    assets.hold();
+    const stop = new AbortController();
+    const on = q.commands.run('volume.set-streaming', { structure, view: 'cell' }, { signal: stop.signal } as never);
+    await until(() => assets.signals.length > 0);
+    stop.abort();
+    expect((await on).ok).toBe(false);
+    expect(q.models.log?.entries?.value.filter((e) => e.type === 'error') ?? []).toEqual([]);
+    expect(assets.signals[0]?.aborted).toBe(true);
+    expect([q.host.engine.state.data.cells.size, q.models.history.steps.value.length]).toEqual([cells, steps]);
+    assets.letGo();
+    expect(await q.api.volume.setStreaming({ structure, view: 'cell' })).toMatchObject({ ok: true });
+  });
+
   it('a header that fails is the run’s failure with Retry; no server is refused; no entry id streams nothing', async () => {
     const { q, assets } = await make();
     assets.header = false;
@@ -338,6 +377,500 @@ describe('volume.set-streaming', () => {
     const g = (r.value as LoadResult).structures[0];
     const nothing = await gro.q.api.volume.setStreaming({ structure: g });
     expect(nothing).toMatchObject({ ok: false, detail: { code: 'struct.volume.no-density' } });
+  });
+});
+
+describe('its region is read beside the lane', () => {
+  const dataReads = (a: StreamingAssets) => a.reads.filter((u) => u.startsWith('fixture:ds/x-ray/1cbs/')).length;
+  const stateOf = async (q: StructPluginInternals, structure: string) => {
+    const r = await q.commands.run('volume.get-streaming', { structure });
+    if (!r.ok) throw new Error(r.message);
+    return r.value as import('../index.js').StreamingState;
+  };
+  const counts = (q: StructPluginInternals) => [
+    q.host.engine.state.data.cells.size,
+    q.models.history.steps.value.length,
+  ];
+  /** Turned on with its region held: the answer still to come, the node there. */
+  async function turningOn(options: object = {}) {
+    const { q, assets } = await make();
+    const structure = await load1cbs(q);
+    const before = counts(q);
+    assets.hold();
+    let answered = false;
+    const on = q.commands
+      .run('volume.set-streaming', { structure, view: 'cell' }, options as never)
+      .finally(() => (answered = true));
+    await until(() => dataReads(assets) > 0);
+    return { q, assets, structure, before, on, isAnswered: () => answered };
+  }
+
+  it('the node is there and says so, other edits run, and the answer comes with the region', async () => {
+    const { q, assets, structure, on, isAnswered } = await turningOn();
+    expect(q.models.scene.children(structure, 'other').value.map((n) => n.kind)).toEqual(['density']);
+    expect(await stateOf(q, structure)).toMatchObject({ on: true, state: 'waiting', reading: true });
+    // an edit through the lane, and one of the engine's own state
+    expect(await q.commands.run('scene.set-visibility', { node: structure, visible: true })).toMatchObject({
+      ok: true,
+    });
+    const { engine } = q.host;
+    await engine.build().toRoot().apply(RawData, { data: 'a' }, { ref: 'beside' }).commit();
+    expect(engine.state.data.cells.get('beside')?.status).toBe('ok');
+    expect(isAnswered()).toBe(false);
+    assets.letGo();
+    expect(await on).toMatchObject({ ok: true, result: { changed: true } });
+    expect(await stateOf(q, structure)).toMatchObject({ on: true, state: 'on' });
+  });
+
+  it('undone while it loads: the node goes, the read stops, the command ends', async () => {
+    const { q, assets, structure, before, on } = await turningOn();
+    expect(await q.commands.run('history.undo')).toMatchObject({ ok: true });
+    await on;
+    expect(assets.signals[0]?.aborted).toBe(true);
+    expect(counts(q)).toEqual(before);
+    expect((await q.settle({ frames: false })).settled).toBe(true);
+    expect(await stateOf(q, structure)).toMatchObject({ on: false, state: 'off' });
+  });
+
+  it('its structure removed or hidden stops the read; shown again, it is read', async () => {
+    const { q, assets, structure, on } = await turningOn();
+    await q.commands.run('scene.set-visibility', { node: structure, visible: false });
+    expect(await on).toMatchObject({ ok: true });
+    expect(assets.signals[0]?.aborted).toBe(true);
+    expect(await stateOf(q, structure)).toMatchObject({ on: true, state: 'waiting' });
+    expect((await stateOf(q, structure)).reading).toBeUndefined();
+    await q.commands.run('scene.set-visibility', { node: structure, visible: true });
+    await until(() => dataReads(assets) > 1);
+    await q.commands.run('structure.remove', { structure });
+    expect(assets.signals[1]?.aborted).toBe(true);
+    expect((await q.settle({ frames: false })).settled).toBe(true);
+  });
+
+  it('a region that fails is the command’s failure and the node’s, one step; Retry reads it again', async () => {
+    const { q, assets, structure, on } = await turningOn();
+    assets.data = false;
+    assets.letGo();
+    expect(await on).toMatchObject({ ok: false, detail: { code: 'struct.volume.stream-failed' } });
+    expect(await stateOf(q, structure)).toMatchObject({ state: 'failed', message: expect.stringContaining('503') });
+    assets.data = true;
+    expect(await q.commands.run('volume.set-streaming', { structure, view: 'cell', retry: true })).toMatchObject({
+      ok: true,
+    });
+    expect(await stateOf(q, structure)).toMatchObject({ on: true, state: 'on' });
+  });
+
+  it('a session saved meanwhile opens and reads again', async () => {
+    const { q, assets, on } = await turningOn();
+    const saved = q.host.engine.state.data.getSnapshot();
+    assets.letGo();
+    await on;
+    await q.host.engine.runTask(q.host.engine.state.data.setSnapshot(saved));
+    await q.settle({ frames: false });
+    const behavior = [...q.host.engine.state.data.cells.values()].find((c) =>
+      c.transform.transformer.id.includes('create-volume-streaming-behavior'),
+    )!.obj!.data as VolumeStreaming.Behavior;
+    expect(Object.keys(behavior.channels).length).toBeGreaterThan(0);
+  });
+
+  it('a job of its queue that fails leaves nobody waiting', async () => {
+    const { q, assets } = await make();
+    const structure = await load1cbs(q);
+    await q.api.volume.setStreaming({ structure, view: 'cell' });
+    const behavior = behaviorOf(q) as unknown as { enqueue(job: () => Promise<void>): void };
+    assets.hold();
+    const moving = q.commands.run('volume.set-streaming', { structure, box: boxAt(0) });
+    behavior.enqueue(() => Promise.reject(new Error('a job that fails')));
+    assets.letGo();
+    expect(await moving).toMatchObject({ ok: true });
+    expect((await q.settle({ frames: false })).settled).toBe(true);
+  });
+
+  it('in a group it has the lane: the run waits for its region there', async () => {
+    const { q, assets } = await make();
+    const structure = await load1cbs(q);
+    await q.commands.group('a density', (g) => g.run('volume.set-streaming', { structure, view: 'cell' }));
+    expect(dataReads(assets)).toBeGreaterThan(0);
+    expect(await stateOf(q, structure)).toMatchObject({ state: 'on' });
+  });
+});
+
+const boxAt = (a: number) => ({ min: [a, a, a], max: [a + 5, a + 5, a + 5] });
+const behaviorCell = (q: StructPluginInternals) =>
+  [...q.host.engine.state.data.cells.values()].find((c) =>
+    c.transform.transformer.id.includes('create-volume-streaming-behavior'),
+  )!;
+const behaviorOf = (q: StructPluginInternals) => behaviorCell(q).obj!.data as VolumeStreaming.Behavior;
+
+describe('one region after another', () => {
+  const dataReads = (a: StreamingAssets) => a.reads.filter((u) => u.startsWith(`${a.server}/x-ray/1cbs/`)).length;
+  const stateOf = async (q: StructPluginInternals, structure: string) => {
+    const r = await q.commands.run('volume.get-streaming', { structure });
+    if (!r.ok) throw new Error(r.message);
+    return r.value as import('../index.js').StreamingState;
+  };
+  const set = (q: StructPluginInternals, structure: string, args: object, options: object = {}) =>
+    q.commands.run('volume.set-streaming', { structure, ...args } as never, options as never);
+  /** A stream with a box drawn. */
+  async function drawn(server?: string, extra: readonly StructFeature[] = []) {
+    const { q, assets } = await make(server, extra);
+    const structure = await load1cbs(q);
+    expect(await set(q, structure, { box: boxAt(0) }, { origin: 'person' })).toMatchObject({ ok: true });
+    return { q, assets, structure };
+  }
+
+  it('a redo reads as who set it up: cells ok, one read, the lane free meanwhile', async () => {
+    const { q, assets, structure } = await drawn(Granted);
+    await q.commands.run('history.undo');
+    assets.hold();
+    const before = dataReads(assets);
+    expect(await q.commands.run('history.redo')).toMatchObject({ ok: true });
+    expect(await q.commands.run('scene.set-visibility', { node: structure, visible: true })).toMatchObject({
+      ok: true,
+    });
+    assets.letGo();
+    await q.settle({ frames: false });
+    expect(behaviorCell(q).status).toBe('ok');
+    expect(await stateOf(q, structure)).toMatchObject({ on: true, state: 'on' });
+    expect(dataReads(assets)).toBe(before + 1);
+    // the reads are on its cells' record: whoever may not make them may not have what they made
+    const part = securityPartOf(q.config)!;
+    expect(part.mayRead(behaviorCell(q), { origin: 'person' })).toBe(true);
+    expect(part.mayRead(behaviorCell(q), { origin: 'file' })).toBe(false);
+  });
+
+  it('a story step listed with it reads as who set it up; the same cells a file says do not', async () => {
+    const { Snapshots } = await import('../../snapshots/index.js');
+    const { q, assets } = await make(Granted, [Snapshots]);
+    const structure = await load1cbs(q);
+    await q.commands.run('snapshot.add', { title: 'none' } as never);
+    await set(q, structure, { view: 'cell' }, { origin: 'person' });
+    await q.commands.run('snapshot.add', { title: 'density' } as never);
+    const keys = q.models.snapshots.steps.value.map((s) => s.key);
+    const said = JSON.parse(JSON.stringify(q.host.engine.state.data.getSnapshot()));
+    expect(await q.commands.run('snapshot.apply', { key: keys[0] })).toMatchObject({ ok: true });
+    const before = dataReads(assets);
+    expect(await q.commands.run('snapshot.apply', { key: keys[1] }, { origin: 'link' } as never)).toMatchObject({
+      ok: true,
+    });
+    await q.settle({ frames: false });
+    expect(behaviorCell(q).status).toBe('ok');
+    expect(dataReads(assets)).toBe(before + 1);
+    // the same refs, said by a file
+    await q.commands.run('snapshot.clear', {} as never);
+    await set(q, structure, { on: false });
+    const reads = dataReads(assets);
+    for (const t of said.tree.transforms) t.version = `${t.version}-file`;
+    await q.host.engine.runTask(q.host.engine.state.data.setSnapshot(said));
+    await q.settle({ frames: false });
+    expect(dataReads(assets)).toBe(reads);
+  });
+
+  it('a level set while the redraw waits for its turn stays', async () => {
+    const { q, assets, structure } = await drawn();
+    assets.hold();
+    const moving = set(q, structure, { box: boxAt(10) });
+    const before = assets.signals.length;
+    await until(() => assets.signals.length >= before && assets.signals.length > 1);
+    // the state is at work: the level queues behind it, the redraw behind the level
+    const { engine } = q.host;
+    let free = () => {};
+    const slow = new Promise<void>((resolve) => (free = resolve));
+    const resolved = vi
+      .spyOn(assets, 'resolve')
+      .mockImplementationOnce(
+        () => Task.create('slow', async () => (await slow, { data: 'x', dispose() {} })) as never,
+      );
+    const working = engine
+      .build()
+      .toRoot()
+      .apply(Download, { url: Asset.Url('fixture:slow'), isBinary: false })
+      .commit();
+    await until(() => resolved.mock.calls.length > 0);
+    const level = set(q, structure, { channels: { '2fo-fc': { on: true, level: 2.5 } } });
+    // (no event says a queued edit waits: time for each to queue)
+    await new Promise((r) => setTimeout(r, 40));
+    assets.letGo();
+    await new Promise((r) => setTimeout(r, 80));
+    free();
+    await Promise.all([working, level, moving]);
+    await q.settle({ frames: false });
+    expect((await stateOf(q, structure)).channels[0].level).toBe(2.5);
+    expect(await stateOf(q, structure)).toMatchObject({ box: { min: [10, 10, 10] } });
+  });
+
+  it('a region that fails over one drawn: the old stays, said with Retry, which keeps levels; back to the old, no failure', async () => {
+    const { q, assets, structure } = await drawn();
+    await set(q, structure, { channels: { '2fo-fc': { on: true, level: 2 } } });
+    assets.data = false;
+    expect(await set(q, structure, { box: boxAt(10) })).toMatchObject({ ok: false });
+    expect(await stateOf(q, structure)).toMatchObject({ state: 'on', message: expect.stringContaining('503') });
+    // an edit of a channel is not its failure
+    expect(await set(q, structure, { channels: { '2fo-fc': { on: true, level: 2.5 } } })).toMatchObject({ ok: true });
+    assets.data = true;
+    const info = q.models.scene.children(structure, 'other').value[0].id;
+    expect(await set(q, structure, { retry: true })).toMatchObject({ ok: true });
+    const now = await stateOf(q, structure);
+    expect(now.message).toBeUndefined();
+    expect(now.channels[0].level).toBe(2.5);
+    expect(now.ref).toBe(info);
+    // one more fails; the drawn one asked for again is good
+    assets.data = false;
+    await set(q, structure, { box: boxAt(20) });
+    expect(await set(q, structure, { box: boxAt(0) })).toMatchObject({ ok: true });
+    expect((await stateOf(q, structure)).message).toBeUndefined();
+  });
+
+  it('a redo whose region fails says so, with Retry', async () => {
+    const { q, assets, structure } = await drawn();
+    await q.commands.run('history.undo');
+    assets.data = false;
+    await q.commands.run('history.redo');
+    await q.settle({ frames: false });
+    await until(() => q.models.density.committed(structure)?.state === 'failed');
+    expect(await stateOf(q, structure)).toMatchObject({ state: 'failed', message: expect.stringContaining('503') });
+    assets.data = true;
+    expect(await set(q, structure, { retry: true })).toMatchObject({ ok: true });
+    expect(await stateOf(q, structure)).toMatchObject({ state: 'on' });
+  });
+
+  it('a box change cancelled stops its read, and a read that never ends holds up no other', async () => {
+    const { q, assets, structure } = await drawn();
+    assets.hold();
+    const stop = new AbortController();
+    const n = assets.signals.length;
+    const cancelled = set(q, structure, { box: boxAt(9) }, { signal: stop.signal });
+    await until(() => assets.signals.length > n);
+    stop.abort();
+    expect(await cancelled).toMatchObject({ ok: false });
+    expect(assets.signals[n]?.aborted).toBe(true);
+    expect(await stateOf(q, structure)).toMatchObject({ state: 'on', box: { min: [0, 0, 0] } });
+    // a read nobody answers, then a focus's, then a box
+    const never = set(q, structure, { view: 'selection' });
+    const { focus } = q.host.engine.managers.structure;
+    const all = StructureElement.Loci.all(q.host.engine.state.data.cells.get(structure)!.obj!.data as Structure);
+    await never;
+    focus.setFromLoci(StructureElement.Loci.firstResidue(all));
+    await until(() => assets.signals.length > n + 1);
+    assets.gate = Promise.resolve();
+    expect(await set(q, structure, { box: boxAt(3) })).toMatchObject({ ok: true });
+    expect(assets.signals[n + 1]?.aborted).toBe(true);
+    expect((await q.settle({ frames: false })).settled).toBe(true);
+  });
+
+  /** The state at work until `free`: what is asked of it meanwhile queues. */
+  async function working(q: StructPluginInternals, assets: StreamingAssets) {
+    let free = () => {};
+    const slow = new Promise<void>((resolve) => (free = resolve));
+    const resolved = vi
+      .spyOn(assets, 'resolve')
+      .mockImplementationOnce(
+        () => Task.create('slow', async () => (await slow, { data: 'x', dispose() {} })) as never,
+      );
+    const done = q.host.engine
+      .build()
+      .toRoot()
+      .apply(Download, { url: Asset.Url('fixture:slow'), isBinary: false })
+      .commit();
+    await until(() => resolved.mock.calls.length > 0);
+    return { free, done };
+  }
+  const residue = (q: StructPluginInternals, structure: string, index: number) => {
+    const s = q.host.engine.state.data.cells.get(structure)!.obj!.data as Structure;
+    return StructureElement.Loci(s, [{ unit: s.units[0], indices: new Int32Array([index]) as never }]);
+  };
+  const turn = (ms: number) => new Promise((r) => setTimeout(r, ms));
+
+  it('a node hidden before a session that shows it stays shown as a region is drawn', async () => {
+    const { q, structure } = await drawn();
+    const { data } = q.host.engine.state;
+    const saved = data.getSnapshot();
+    expect(await q.commands.run('scene.set-visibility', { node: structure, visible: false })).toMatchObject({
+      ok: true,
+    });
+    await q.host.engine.runTask(data.setSnapshot(saved));
+    expect(await set(q, structure, { box: boxAt(10) })).toMatchObject({ ok: true });
+    await q.settle({ frames: false });
+    expect(!!data.tree.transforms.get(structure).state.isHidden).toBe(false);
+    expect(!!data.cells.get(structure)!.state.isHidden).toBe(false);
+  });
+
+  it('of two focuses the last has the box, though the first was read as the second waited for its turn', async () => {
+    const { q, assets, structure } = await drawn();
+    await set(q, structure, { view: 'selection' });
+    const { focus } = q.host.engine.managers.structure;
+    const corner = () => {
+      const { view } = (behaviorCell(q).transform.params as VolumeStreaming.Params).entry.params;
+      return [...(view.params as { bottomLeft: ArrayLike<number> & Iterable<number> }).bottomLeft];
+    };
+    assets.hold();
+    const n = assets.signals.length;
+    focus.setFromLoci(residue(q, structure, 0));
+    await until(() => assets.signals.length > n);
+    const first = corner();
+    const { free, done } = await working(q, assets);
+    focus.setFromLoci(residue(q, structure, 600));
+    // (no event says a queued edit waits: time for each to queue)
+    await turn(40);
+    assets.letGo();
+    await turn(80);
+    free();
+    await done;
+    await q.settle({ frames: false });
+    expect(corner()).not.toEqual(first);
+    const b = behaviorOf(q);
+    expect(corner()).toEqual([
+      ...(b as unknown as { getBoxFromLoci(l: unknown): { min: Iterable<number> } }).getBoxFromLoci(
+        residue(q, structure, 600),
+      ).min,
+    ]);
+    expect(b.region).toBe(assets.reads.filter((u) => u.includes('/box/')).at(-1));
+  });
+
+  it('a level set while the focus’s first region is read keeps the box around it', async () => {
+    const { q, assets, structure } = await drawn();
+    q.host.engine.managers.structure.focus.setFromLoci(residue(q, structure, 0));
+    await q.settle({ frames: false });
+    assets.hold();
+    const n = assets.signals.length;
+    const around = set(q, structure, { view: 'selection' });
+    await until(() => assets.signals.length > n);
+    expect(await set(q, structure, { channels: { '2fo-fc': { on: true, level: 2.5 } } })).toMatchObject({ ok: true });
+    assets.letGo();
+    expect(await around).toMatchObject({ ok: true });
+    await q.settle({ frames: false });
+    expect(behaviorOf(q).isDrawn).toBe(true);
+    expect((await stateOf(q, structure)).channels[0].level).toBe(2.5);
+  });
+
+  /** A camera the test moves. */
+  function cameraOf(q: StructPluginInternals) {
+    const listeners = new Set<() => void>();
+    let x = 20;
+    VolumeStreaming.setCamera(q.host.engine, {
+      snapshot: () => ({ target: Vec3.create(x, 20, 20), position: Vec3.create(x, 20, 60), fov: 0.8 }) as never,
+      listen: (f) => {
+        listeners.add(f);
+        return () => void listeners.delete(f);
+      },
+      aspect: () => 1,
+    });
+    return (to: number) => {
+      x = to;
+      for (const f of listeners) f();
+    };
+  }
+
+  it('a camera that moves on lets the read under way end and be drawn; another view stops it', async () => {
+    const { q, assets, structure } = await drawn();
+    const move = cameraOf(q);
+    expect(await set(q, structure, { view: 'camera-target' })).toMatchObject({ ok: true });
+    await q.settle({ frames: false });
+    const shown = () => behaviorOf(q).channels['2fo-fc']!.data;
+    const before = shown();
+    assets.hold();
+    const n = assets.signals.length;
+    move(21);
+    await until(() => assets.signals.length > n);
+    // (at most one move each 500 ms is heard)
+    move(22);
+    await turn(600);
+    move(23);
+    await turn(600);
+    expect(assets.signals[n]?.aborted).toBe(false);
+    expect(assets.signals).toHaveLength(n + 1);
+    // the first is drawn while the next is read
+    const { gate } = assets;
+    const letGo = assets.letGo.bind(assets);
+    const first = gate.then(() => assets.hold());
+    letGo();
+    await first;
+    await until(() => shown() !== before);
+    await until(() => assets.signals.length > n + 1);
+    assets.gate = Promise.resolve();
+    expect(await set(q, structure, { box: boxAt(3) })).toMatchObject({ ok: true });
+    expect(assets.signals[n + 1]?.aborted).toBe(true);
+    expect((await q.settle({ frames: false })).settled).toBe(true);
+  });
+
+  it('a server that never answers is given up after a minute, said with Retry', async () => {
+    const { q, assets, structure } = await drawn();
+    assets.hold();
+    const n = assets.signals.length;
+    vi.useFakeTimers({ toFake: ['setTimeout', 'clearTimeout'] });
+    const asked = set(q, structure, { box: boxAt(10) });
+    while (assets.signals.length === n) await vi.advanceTimersByTimeAsync(1);
+    await vi.advanceTimersByTimeAsync(60_000);
+    vi.useRealTimers();
+    expect(await Promise.race([asked, turn(500)])).toMatchObject({ ok: false });
+    expect(assets.signals[n]?.aborted).toBe(true);
+    expect(await stateOf(q, structure)).toMatchObject({ state: 'on', message: expect.stringContaining('60 s') });
+  });
+
+  it('a file’s cells under the ref of a stream that is on read as the file', async () => {
+    const { q, assets } = await drawn(Granted);
+    const { data } = q.host.engine.state;
+    const said = JSON.parse(JSON.stringify(data.getSnapshot()));
+    for (const t of said.tree.transforms) {
+      t.version = `${t.version}-file`;
+      const view = t.transformer.includes('streaming-behavior') && t.params.entry.params.view.params;
+      if (view) Object.assign(view, { bottomLeft: [1, 1, 1], topRight: [9, 9, 9] });
+    }
+    const reads = () => assets.reads.filter((u) => u.startsWith(Granted)).length;
+    const before = reads();
+    await q.commands.group('open', () => q.host.engine.runTask(data.setSnapshot(said)), undefined, { origin: 'file' });
+    await q.settle({ frames: false });
+    expect(reads()).toBe(before);
+    // nor later, in a run of the person's or none
+    q.host.engine.managers.structure.focus.clear();
+    await q.settle({ frames: false });
+    expect(reads()).toBe(before);
+  });
+
+  it('a session file opened while it streams: nothing is read as the person', async () => {
+    const { q, assets, structure } = await drawn(Granted);
+    const saved = await q.commands.run('session.save', {});
+    if (!saved.ok) throw new Error(saved.message);
+    const file = saved.value as { name: string; bytes: Uint8Array };
+    // its box is another now: what the file says has to be read
+    expect(await set(q, structure, { box: boxAt(10) }, { origin: 'person' })).toMatchObject({ ok: true });
+    const reads = () => assets.reads.filter((u) => u.startsWith(Granted)).length;
+    const before = reads();
+    expect(
+      await q.commands.run('session.open', { file: { name: file.name, bytes: file.bytes } } as never, {
+        origin: 'person',
+      }),
+    ).toMatchObject({ ok: true });
+    await q.settle({ frames: false });
+    expect(reads()).toBe(before);
+  });
+});
+
+describe('the engine’s own streaming, as in 5.x', () => {
+  it('InitVolumeStreaming awaited has its first region', async () => {
+    const { q, assets } = await make();
+    const structure = await load1cbs(q);
+    const { engine } = q.host;
+    const cell = engine.state.data.cells.get(structure)!;
+    const params = PD.getDefaultValues(InitVolumeStreaming.definition.params!(cell.obj as never, engine));
+    assets.hold();
+    let done = false;
+    const run = engine
+      .runTask(
+        engine.state.data.applyAction(
+          InitVolumeStreaming,
+          { ...params, defaultView: 'cell', options: { ...params.options, serverUrl: 'fixture:ds' } },
+          structure,
+        ),
+      )
+      .then(() => (done = true));
+    await until(() => assets.signals.length > 0);
+    expect(done).toBe(false);
+    assets.letGo();
+    await run;
+    const behavior = [...engine.state.data.cells.values()].find((c) =>
+      c.transform.transformer.id.includes('create-volume-streaming-behavior'),
+    )!.obj!.data as VolumeStreaming.Behavior;
+    expect(Object.keys(behavior.channels).length).toBeGreaterThan(0);
   });
 });
 
@@ -373,7 +906,7 @@ describe('streamed density in the scene and its read (the Density row, plugin �
       server: 'fixture:ds',
       view: 'cell',
       detail: 0,
-      details: ['1 [ 100³ cells ]'],
+      details: ['1 · 100³ cells'],
     });
     // the defaults (views' Density): 2Fo-Fc at 1.5 σ, Fo-Fc at ±3 σ, green and red
     expect(on.channels.map((c) => [c.name, c.level, c.on])).toEqual([
@@ -578,18 +1111,21 @@ describe('a stream reads as the origin that set it up (never the lane run’s)',
     focusFirstResidue(q, structure);
     await until(() => dataReads(assets) > before);
     expect((await q.settle({ frames: false })).settled).toBe(true);
-    // during a link's run: still the person's
+    // during a link's run: still the person's (another place: the first one's box is held)
     const during = dataReads(assets);
-    await q.commands.group(
+    const link = await q.commands.group(
       'a link',
       async () => {
-        q.host.engine.managers.structure.focus.clear();
-        focusFirstResidue(q, structure);
+        const s = q.host.engine.state.data.cells.get(structure)!.obj!.data as Structure;
+        const unit = s.units[s.units.length - 1];
+        const there = [{ unit, indices: OrderedSet.ofSingleton(0 as StructureElement.UnitIndex) }];
+        q.host.engine.managers.structure.focus.setFromLoci(StructureElement.Loci(s, there));
         await until(() => dataReads(assets) > during);
       },
       undefined,
       { origin: 'link' },
     );
+    expect(link).toMatchObject({ ok: true });
     await q.settle({ frames: false });
     expect(refused(q)).toEqual([]);
   });

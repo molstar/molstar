@@ -2,6 +2,7 @@
  * Copyright (c) 2026 mol* contributors, licensed under MIT, See LICENSE file for more info.
  *
  * @author Alexander Rose <alexander.rose@weirdbyte.de>
+ * @author David Sehnal <david.sehnal@gmail.com>
  */
 
 import { describe, expect, it } from 'vitest';
@@ -50,7 +51,7 @@ describe('arena surface', () => {
       drawArgs: { destroy: () => (destroyed += 1) },
       kernels: { destroy: () => {} },
     });
-    Object.assign(surface.arena, { tableRanges: { free }, triangleRanges: { free } });
+    Object.assign(surface.arena, { tableRanges: { free }, triangleRanges: { free }, takenTriangles: new Map() });
     const arena = new ArenaSurface('triangles');
     arena.bind(surface, compute, 1);
     const [a, b] = [arena.hold(), arena.hold()];

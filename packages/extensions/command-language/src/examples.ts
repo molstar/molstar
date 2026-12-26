@@ -60,7 +60,7 @@ count_atoms pocket
   ],
   structures: [{ name: '1cbs.cif', example: '1cbs_updated.cif' }],
   // The camera's: in the browser only (orient needs a canvas).
-  warns: ['transparent in every representation', 'orients along the structure'],
+  warns: ['orients along the structure'],
 };
 
 /** The p53 core domain on DNA in PyMOL: chains, a B-factor spectrum, the zinc. */
@@ -86,6 +86,38 @@ get_names
   ],
   structures: [{ name: '1tup.bcif', example: '1tup.bcif' }],
   warns: ['colors whole components by a theme', 'sizes the atoms in every representation'],
+};
+
+/** A binding-site figure in ChimeraX: the pocket's side chains, colors by element, two distances. */
+export const PocketCxc: ExampleScript = {
+  title: 'A binding-site figure (ChimeraX)',
+  dialect: 'chimerax',
+  scripts: [
+    {
+      name: 'pocket.cxc',
+      text: `# Retinoic acid in CRABP-II (1CBS): the pocket around the ligand
+open 1cbs.cif
+set bgColor white
+lighting soft
+graphics silhouettes true
+
+hide solvent
+color #1 light gray target c
+show ligand :<4 & sideonly
+color ligand :<4 & protein cornflower blue
+color ligand orange
+color ligand :<4 byhetero
+
+distance /A:132@NE /A:200@O1
+distance /A:134@OH /A:200@O2
+select ligand
+view ligand
+turn y 30
+`,
+    },
+  ],
+  structures: [{ name: '1cbs.cif', example: '1cbs_updated.cif' }],
+  warns: ['lighting is ignored', 'silhouettes is ignored'],
 };
 
 /** A script that includes another (`@style.pml`): crambin's secondary structure and its disulfides. */
@@ -150,4 +182,4 @@ puts "reps added"
   structures: [{ name: '1cbs.cif', example: '1cbs_updated.cif' }],
 };
 
-export const ExampleScripts: readonly ExampleScript[] = [BindingSitePml, ProteinDnaPml, IncludePml, RepsTcl];
+export const ExampleScripts: readonly ExampleScript[] = [BindingSitePml, ProteinDnaPml, IncludePml, RepsTcl, PocketCxc];

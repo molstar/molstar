@@ -12,6 +12,7 @@
 import { BehaviorSubject, State, Subject } from '@molstar/core/reactive';
 import { Sphere3D } from '@molstar/core/math/geometry';
 import { Vec3 } from '@molstar/core/math/linear-algebra';
+import { Asset, type AssetManager } from '@molstar/core/util/assets';
 import { InputObserver } from '@molstar/core/util/input/input-observer';
 import { ParamDefinition as PD } from '@molstar/core/util/param-definition';
 import { Camera } from '@molstar/graphics/canvas3d/camera';
@@ -133,6 +134,23 @@ export function standInCanvasHost(
     }
     return { ...next, postprocessing: pp as Canvas3DProps['postprocessing'] };
   };
+  // as Canvas3D's: an image named by an address is read as soon as the props name another, by the host's manager
+  const images: { url: string; read: Promise<boolean> }[] = [];
+  let manager: AssetManager | undefined;
+  let background = '';
+  const readBackground = () => {
+    const { name, params } = props.postprocessing.background.variant;
+    const from = name === 'image' ? params.source : name === 'skybox' ? params.faces : undefined;
+    const named = JSON.stringify(from);
+    if (background === named) return;
+    background = named;
+    if (!from || !manager || (from.name !== 'url' && from.name !== 'urls')) return;
+    for (const url of typeof from.params === 'string' ? [from.params] : Object.values(from.params)) {
+      if (!url) continue;
+      const read = manager.resolve(Asset.getUrlAsset(manager, url as string), 'binary').run();
+      images.push({ url: url as string, read: read.then(() => true).catch(() => false) });
+    }
+  };
   const wake = new Subject<void>();
   const commited = new BehaviorSubject(0);
   let idle = true;
@@ -161,6 +179,7 @@ export function standInCanvasHost(
     },
     setProps(p: Partial<Canvas3DProps>) {
       props = limit(applyProps(props, p));
+      readBackground();
       if (p.camera) camera.setState({ mode: props.camera.mode, fov: (props.camera.fov * Math.PI) / 180 });
     },
     requestCameraReset(o: Reset = {}) {
@@ -178,7 +197,14 @@ export function standInCanvasHost(
     add: () => {},
     remove: () => {},
     update: () => {},
-    commit: () => {},
+    // a reset waiting is resolved by the commit, a tick's or one asked for now
+    commit() {
+      if (!pendingReset) return;
+      const o = pendingReset;
+      pendingReset = undefined;
+      resolveReset(o);
+      commited.next(commited.value);
+    },
     tick(t: number) {
       if (pendingReset) {
         const o = pendingReset;
@@ -211,7 +237,8 @@ export function standInCanvasHost(
   const host: CanvasHost = {
     kind: 'headless',
     size: sizeState.asReadonly,
-    async create() {
+    async create(o) {
+      manager = o?.assets;
       return { canvas3d, context, dispose: () => {} };
     },
   };
@@ -225,6 +252,8 @@ export function standInCanvasHost(
       return canvas3d.props;
     },
     contextProps,
+    /** The addresses of a background the canvas read, and whether it was let. */
+    images,
     moves,
     input,
     /** The visible scene's bounds a deferred reset frames (a radius of 0: an empty scene). */

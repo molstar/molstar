@@ -2,6 +2,9 @@
 
 Mol* extension for assembly symmetry: RCSB PDB annotation, axes in 3D and cluster colouring
 
+For a molecule in a web page, start with [`molstar`](https://molstar.org/docs/v6/start/in-a-page/); in an app, with
+[`@molstar/struct-viewer`](https://molstar.org/docs/v6/viewers/embedding-struct/).
+
 Shows the symmetry annotation of a PDB assembly (from RCSB PDB, or PDBe when configured), its axes in 3D, and a colour
 theme by symmetry cluster. Entries: `@molstar/assembly-symmetry-extension` for the classic plugin, `/ui`, and lazy
 Struct* entries `/struct-plugin` and `/struct-viewer`.

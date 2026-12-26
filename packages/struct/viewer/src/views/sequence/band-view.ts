@@ -6,28 +6,42 @@
 
 // The sequence band's chunk (viewer › Sequence): the plugin's one Seq* viewer (made at its first use, its link to the
 // structure the plugin's) mounted with Seq*'s canvas, on the canvas's ink (its color under the tracks, the wells
-// tinted from it, no frame of its own: `inkProperties`), no head and no controls of its own: what it shows is the Sequence node's to set.
+// tinted from it, no frame of its own: `inkProperties`), no head, and one control of its own, there only while it is
+// zoomed: Seq*'s fit control, the way back to the whole sequence. What it shows is the Sequence node's to set.
 // The ruler's rail is the band's range brush: the `navigator` behavior registered on the viewer while a band is
 // mounted (the plugin composes Seq* headless, without it). The legend (the band's colors, while the Sequence node's
-// Legend is on) is a row under the tracks, in the same ink. Loaded at the band's first show.
+// Legend is on) is a row under the tracks, in the same ink; its lens is `band-lens.ts`'s. Loaded at the band's first show.
 
+import { markRoot } from '@molstar/ui/styles/root';
 import { ScrollArea } from '@molstar/ui/components/scroll-area/scroll-area';
-import { createRoot } from '@molstar/ui/dom';
+import { createRoot, render } from '@molstar/ui/dom';
 import { defineStyles } from '@molstar/ui/styles/registry';
 import type { CanvasInk } from '@molstar/ui/stage/canvas-ink';
 import type { StageModel } from '@molstar/ui/stage/stage-model';
 import { NavigatorProvider } from '@molstar/seq-viewer/behaviors';
 import { defineViewerExtension } from '@molstar/seq-viewer/extension';
 import { mountCanvas } from '@molstar/seq-viewer/mount';
+import { fitControlMount } from '@molstar/seq-viewer/mount-fit-control';
 import { mountLegend } from '@molstar/seq-viewer/mount-legend';
 import type { StructPlugin } from '@molstar/struct-plugin';
-import { bandContentHeight } from './sequence-band.js';
+import { openRouteMenu } from '@molstar/ui/components/context-menu/menu-routes';
+import { menuGestures } from '../selection/canvas-menu.js';
+import { menuAbout, menuRoot } from '../selection/canvas-menus.js';
+import { bandTargetAt, keyTarget, type StageMenuHost, stageMenus } from '../selection/stage-menus.js';
+import { aloneMenuHost } from '../selection/viewer-menus.js';
+import { bandLens } from './band-lens.js';
+import { LeftOutRows } from './left-out-rows.js';
+import { bandContentHeight, shownLeftOut } from './sequence-band.js';
 import type {} from '@molstar/struct-plugin/default';
 
 /** The band's element (the pane's body, scrolled when the chains outgrow it). */
 export const BandAttribute = 'data-struct-sequence-band';
 /** The legend's row under the tracks. */
 export const LegendAttribute = 'data-struct-sequence-legend';
+/** The row of the tracks left out. */
+export const LeftOutAttribute = 'data-struct-sequence-left-out';
+/** The lens's row under the tracks (`sequence.set-lens`, `under`). */
+export const LensAttribute = 'data-struct-sequence-lens';
 
 // The band's layout (viewer › Sequence, Join): it fills its pane however tall the pane is resized (one background below
 // the tracks, the band's, never the pane's own), scrolls the chains that outgrow it (`ScrollArea`), and insets its tracks.
@@ -78,6 +92,38 @@ export function inkProperties(ink: CanvasInk): Readonly<Record<string, string>> 
  */
 export const LegendRowPx = 24;
 
+/** A left-out track's row before the page has laid it out, as `LegendRowPx`. */
+const LeftOutPx = 32;
+
+/** The lens row's height before the page has laid it out, as `LegendRowPx`. */
+const LensRowPx = 96;
+
+/**
+ * A row of the band under its tracks: hidden while off, so an empty row takes no room (the band's content never
+ * overflows its height). Tells its height (0 while off) to `height`: at each change, and once laid out.
+ */
+function bandRow(el: HTMLElement, attribute: string, padding: string, unlaid: number, height: (px: number) => void) {
+  const element = el.ownerDocument.createElement('div');
+  element.setAttribute(attribute, '');
+  Object.assign(element.style, { padding });
+  element.hidden = true;
+  el.append(element);
+  const measure = () => height(element.hidden ? 0 : element.offsetHeight || unlaid);
+  const observer = typeof ResizeObserver === 'function' ? new ResizeObserver(measure) : undefined;
+  observer?.observe(element);
+  return {
+    element,
+    show(on: boolean) {
+      element.hidden = !on;
+      measure();
+    },
+    dispose() {
+      observer?.disconnect();
+      element.remove();
+    },
+  };
+}
+
 /**
  * The legend under the tracks while the Sequence node's Legend is on (`sequence.set-legend`): Seq*'s legend of the
  * band's colors, compact and in a row (a legend card, in the band). Tells its height (0 while off) to `height`;
@@ -89,38 +135,81 @@ function legendRow(
   el: HTMLElement,
   height: (px: number) => void,
 ): () => void {
-  const row = el.ownerDocument.createElement('div');
-  row.setAttribute(LegendAttribute, '');
-  Object.assign(row.style, { padding: '0 8px 4px' });
-  el.append(row);
+  const row = bandRow(el, LegendAttribute, '0 8px 4px', LegendRowPx, height);
   let off: (() => void) | undefined;
-  const measure = () => height(off ? row.offsetHeight || LegendRowPx : 0);
   const sub = plugin.models.sequence.legend.subscribe((on) => {
-    // hidden while off: an empty row takes no room (the band's content never overflows its height)
-    row.hidden = !on;
-    if (on && !off) off = mountLegend(row, viewer, { form: 'compact', orient: 'horizontal', channels: 'collapse' });
+    if (on && !off)
+      off = mountLegend(row.element, viewer, { form: 'compact', orient: 'horizontal', channels: 'collapse' });
     else if (!on && off) {
       off();
       off = undefined;
     }
-    measure();
+    row.show(on);
   });
-  // its wrapped lines, once laid out
-  const observer = typeof ResizeObserver === 'function' ? new ResizeObserver(measure) : undefined;
-  observer?.observe(row);
   return () => {
     sub.unsubscribe();
-    observer?.disconnect();
     off?.();
-    row.remove();
+    row.dispose();
+  };
+}
+
+/** The tracks left out, under those drawn: each why, with Retry (viewer › Sequence, Left out). */
+function leftOutRow(plugin: StructPlugin, el: HTMLElement, height: (px: number) => void): () => void {
+  const row = bandRow(el, LeftOutAttribute, '4px 8px', LeftOutPx, height);
+  // in a band alone nothing around it is the UI's
+  markRoot(row.element);
+  const left = shownLeftOut(plugin);
+  const stop = createRoot((dispose) => {
+    render(() => LeftOutRows({ plugin, left }), row.element);
+    return dispose;
+  });
+  const sub = left.subscribe((l) => row.show(l.length > 0));
+  return () => {
+    sub.unsubscribe();
+    stop();
+    row.dispose();
+  };
+}
+
+/**
+ * The band's menus (viewer › Selection › Menus): a right click, the menu key, and a press held on touch unless the lens
+ * is on, whose a held press is.
+ */
+function bandMenus(host: StageMenuHost, rows: HTMLElement): () => void {
+  const el = rows.querySelector<HTMLElement>('[role="application"]')!;
+  const menus = stageMenus(host);
+  const { plugin } = host;
+  const seq = plugin.models.sequence;
+  // a band alone is in no UI root: its menus have one
+  const page = menuRoot(el);
+  const opened = { keyboard: true, from: el, root: page.root, ...menuAbout(plugin) };
+  const off = menuGestures(el, {
+    slopPx: plugin.config.interaction.clickSlopPx.pointer,
+    open(at, held) {
+      if (held && seq.lens.value.on && seq.style.value === 'tracks') return false;
+      const rect = el.getBoundingClientRect();
+      openRouteMenu(menus, bandTargetAt(host, at.x - rect.left, at.y - rect.top), at, opened);
+      return undefined;
+    },
+    key: () => void openRouteMenu(menus, keyTarget(host, 'sequence'), { below: el }, opened),
+  });
+  return () => {
+    off();
+    page.end();
   };
 }
 
 /**
  * Mounts the band into `host`: Seq*'s canvas of the plugin's sequence viewer; with a stage, on its color and in its
- * ink (the band is the canvas's, not a panel). Returns its unmount.
+ * ink (the band is the canvas's, not a panel); `menus`: what its menus are over, in a viewer the viewer's. Returns its
+ * unmount.
  */
-export function mountBand(plugin: StructPlugin, host: HTMLElement, stage?: StageModel): () => void {
+export function mountBand(
+  plugin: StructPlugin,
+  host: HTMLElement,
+  stage?: StageModel,
+  menus: StageMenuHost = aloneMenuHost(plugin),
+): () => void {
   const el = host.ownerDocument.createElement('div');
   el.setAttribute(BandAttribute, '');
   host.append(el);
@@ -157,6 +246,8 @@ export function mountBand(plugin: StructPlugin, host: HTMLElement, stage?: Stage
       // a page with no 2D canvas (a test's DOM) has no band to draw: the pane stays empty, the plugin's link stays
       try {
         offs.push(mountCanvas(viewer, rows));
+        offs.push(fitControlMount(viewer, rows));
+        offs.push(bandMenus(menus, rows));
       } catch {
         el.setAttribute('data-unavailable', '');
       }
@@ -164,14 +255,16 @@ export function mountBand(plugin: StructPlugin, host: HTMLElement, stage?: Stage
       // as its content) and the legend row, told at each frame drawn and each legend change
       const wanted = bandContentHeight(plugin);
       let legend = 0;
+      let lens = 0;
+      let left = 0;
       const tell = () => {
-        if (viewer.height > 0) wanted.set(viewer.height + legend + inset);
+        if (viewer.height > 0) wanted.set(viewer.height + lens + left + legend + inset);
       };
-      // the band's room (its host's height) less its inset and legend: what a text fills (Seq*'s
+      // the band's room (its host's height) less its inset, lens and legend: what a text fills (Seq*'s
       // `setFillHeight`: its lines wrap across the width and scroll inside past it, one scrollbar)
       roomChanged = () => {
         const room = host.clientHeight;
-        viewer.setFillHeight(room > 0 ? Math.max(0, room - inset - legend) : undefined);
+        viewer.setFillHeight(room > 0 ? Math.max(0, room - inset - lens - left - legend) : undefined);
       };
       const resized = typeof ResizeObserver === 'function' ? new ResizeObserver(() => roomChanged()) : undefined;
       resized?.observe(host);
@@ -180,6 +273,22 @@ export function mountBand(plugin: StructPlugin, host: HTMLElement, stage?: Stage
         resized?.disconnect();
         viewer.setFillHeight(undefined);
       });
+      // its picture's own inset with it: its tracks' wells in line with the band's
+      const lensRow = bandRow(rows, LensAttribute, '0 2px 4px', LensRowPx, (px) => {
+        if (px === lens) return;
+        lens = px;
+        roomChanged();
+        tell();
+      });
+      offs.push(lensRow.dispose);
+      if (!el.hasAttribute('data-unavailable')) offs.push(bandLens(plugin, viewer, lensRow));
+      offs.push(
+        leftOutRow(plugin, rows, (px) => {
+          left = px;
+          roomChanged();
+          tell();
+        }),
+      );
       offs.push(
         legendRow(plugin, viewer, rows, (px) => {
           legend = px;

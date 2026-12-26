@@ -1,7 +1,8 @@
 /**
- * Copyright (c) 2019-2023 mol* contributors, licensed under MIT, See LICENSE file for more info.
+ * Copyright (c) 2019-2026 mol* contributors, licensed under MIT, See LICENSE file for more info.
  *
  * @author Alexander Rose <alexander.rose@weirdbyte.de>
+ * @author David Sehnal <david.sehnal@gmail.com>
  */
 
 import { Loci } from '@molstar/model/model/loci';
@@ -107,11 +108,16 @@ namespace Overpaint {
   }
 
   export type ScriptLayer = { script: Script; color: Color; clear: boolean };
-  export function ofScript(scriptLayers: ScriptLayer[], structure: Structure): Overpaint {
+  /** `lociOf`: what a layer's script selects, where it was asked before (`Script.lociInParts`). */
+  export function ofScript(
+    scriptLayers: ScriptLayer[],
+    structure: Structure,
+    lociOf: (script: Script, structure: Structure) => StructureElement.Loci = Script.toLoci,
+  ): Overpaint {
     const layers: Overpaint.Layer[] = [];
     for (let i = 0, il = scriptLayers.length; i < il; ++i) {
       const { script, color, clear } = scriptLayers[i];
-      const loci = Script.toLoci(script, structure);
+      const loci = lociOf(script, structure);
       if (!StructureElement.Loci.isEmpty(loci)) {
         layers.push({ loci, color, clear });
       }

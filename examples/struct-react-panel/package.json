@@ -1,0 +1,51 @@
+{
+  "name": "@molstar/struct-react-panel-example",
+  "version": "6.0.0-dev.0",
+  "private": true,
+  "type": "module",
+  "description": "Struct*: your own panel beside the canvas, in plain DOM and in React",
+  "license": "MIT",
+  "engines": {
+    "node": ">=22.13.0"
+  },
+  "exports": {
+    "./start": {
+      "molstar-src": "./src/start.tsx",
+      "types": "./lib/start.d.ts",
+      "import": "./lib/start.js"
+    },
+    "./src/*": "./src/*",
+    "./src/_test/*": null
+  },
+  "files": [
+    "lib",
+    "src",
+    "!**/_test/**"
+  ],
+  "scripts": {
+    "build": "node ../../scripts/esbuild/app.mjs examples/struct-react-panel --prd",
+    "typecheck": "tsc -b",
+    "dev": "node ../../scripts/esbuild/app.mjs examples/struct-react-panel --dev"
+  },
+  "dependencies": {
+    "@molstar/struct-plugin": "workspace:^",
+    "@molstar/struct-viewer": "workspace:^",
+    "@molstar/ui": "workspace:^",
+    "react": "catalog:",
+    "react-dom": "catalog:",
+    "tslib": "catalog:"
+  },
+  "devDependencies": {
+    "@types/node": "catalog:",
+    "@types/webxr": "catalog:",
+    "@types/react": "catalog:",
+    "@types/react-dom": "catalog:",
+    "typescript": "catalog:",
+    "vitest": "catalog:"
+  },
+  "molstar": {
+    "entry": "src/index.ts",
+    "format": "esm",
+    "filename": "index.js"
+  }
+}

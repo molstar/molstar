@@ -40,6 +40,7 @@ const XtcProvider = DataFormatProvider({
   description: 'XTC',
   category: CoordinatesFormatCategory,
   binaryExtensions: ['xtc'],
+  transformers: [CoordinatesFromXtc],
   parse: (plugin, data) => {
     const coordinates = plugin.state.data.build().to(data).apply(CoordinatesFromXtc);
 

@@ -152,6 +152,29 @@ export const Busy: StoryObj = {
 /** Compact (a narrow shell): the views in a bottom sheet, its bar of the `compactBar` views and More. */
 export const Compact = shellStory({ width: '390px', height: '760px', setup: (s) => s.show('layers') });
 
+/** Compact, More open (shell §3.7): the views the bar has no room for, then the rail's items, a menu a submenu. */
+export const CompactMore = shellStory({
+  width: '390px',
+  height: '760px',
+  setup: (s) => {
+    s.registerRailItems([
+      {
+        id: 'density',
+        icon: 'list',
+        label: 'Density',
+        menu: () => ['Compact', 'Comfortable'].map((label) => ({ id: label, label, run: () => {} })),
+      },
+    ]);
+    requestAnimationFrame(() =>
+      requestAnimationFrame(() =>
+        [...document.querySelectorAll<HTMLElement>('button[aria-haspopup="menu"]')]
+          .find((b) => b.textContent === s.labels.more)
+          ?.click(),
+      ),
+    );
+  },
+});
+
 /** Compact, a window shown: it opens as a card in the sheet. */
 export const CompactWindow = shellStory({
   width: '390px',

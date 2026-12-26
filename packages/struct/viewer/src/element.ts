@@ -8,12 +8,15 @@
 // itself the target (no shadow root: the viewer's styles and its body-mounted menus are the page's). Its attributes are
 // v5's URL parameters by name (`readHostParams`: `pdb`, `afdb`, `emdb`, `url` with `url-format`, `mvs-url`,
 // `snapshot-url`, `theme`, `hide-controls`, `pixel-scale`, …): the options read when the viewer is made; a load's
-// attribute changed loads what it names now (one loaded already is not loaded again); `theme`, `hide-controls` and
-// `collapse-left-panel` follow their changes. Its `spec` property takes the plugin's and the viewer's specs; a new one
+// attribute changed loads what it names now (one loaded already is not loaded again); `theme`, `view`, `hide-controls`,
+// `collapse-left-panel` and `panel-width` follow their changes, any other says that it is read as the viewer is made. Its `spec` property takes the plugin's and the viewer's specs; a new one
 // makes the viewer again. Several on a page each own their viewer; one moved within the page keeps it, one leaving
 // disposes it, and coming back makes a new one. The class is made by a function, so importing this module needs no DOM.
 
-import { HostParamNames, readHostParams } from './host-params.js';
+import { HostParamNames, meantParam, readHostParams } from './host-params.js';
+import { ElementOptionsShape, ElementSpecShape } from './host-shapes.js';
+import { checkShape } from './shape.js';
+import { DefaultColumnSize } from '@molstar/ui/shell/layout';
 import {
   createStructViewerHost,
   type StructHostLoad,
@@ -22,8 +25,7 @@ import {
   type StructViewerHostInit,
 } from './host.js';
 import type { StructPluginSpec } from '@molstar/struct-plugin';
-import { setTheme } from './theme.js';
-import { isThemeName } from '@molstar/ui/styles/theme';
+import { setPageTheme } from './theme.js';
 import type { StructViewerSpec } from './spec.js';
 
 /** The element's default tag (the design's). */
@@ -70,13 +72,33 @@ const LoadAttributes = new Set([
   'url',
 ]);
 
+/** The attributes of the panel, and the options a change of an attribute applies to the viewer that is there. */
+const PanelAttributes = new Set(['hide-controls', 'collapse-left-panel']);
+/** Read with the next load: a change of one alone loads nothing, and says nothing. */
+const LoadModifiers = new Set(['assembly', 'all-models', 'snapshot-url-type']);
+const Followed = new Set<keyof StructHostOptions>(['theme', 'panel', 'panelWidth', 'view']);
+
 /** The attributes as the parameters' source: only the names the reader knows (a page's `class`, `id` are its own). */
 function attributesOf(el: HTMLElement) {
   return {
     get: (name: string) => el.getAttribute(name),
     keys: () => HostParamNames.filter((n) => el.hasAttribute(n)),
+    element: el,
   };
 }
+
+/**
+ * The attributes that are nearly one of the reader's (`panel-widht`). The page's own are not the element's to judge: a
+ * `data-*`, an `aria-*`, a handler, a name of HTML's.
+ */
+const mistyped = (el: HTMLElement) =>
+  el
+    .getAttributeNames()
+    .filter((n) => !HtmlNames.has(n) && !/^(data-|aria-|on)|[:@.]/.test(n))
+    .filter((n) => !(HostParamNames as readonly string[]).includes(n) && meantParam(n));
+const HtmlNames = new Set(
+  'class style id slot part title lang dir hidden tabindex role is nonce inert popover translate draggable'.split(' '),
+);
 
 /**
  * What a load is, by its own source (never its modifiers or format): an entry by each id, a URL by its address, data
@@ -124,6 +146,7 @@ function elementDefaults(el: HTMLElement) {
 export function createStructViewerElementClass(
   options: StructViewerElementOptions = {},
 ): new () => StructViewerElement {
+  checkShape('The element', ElementOptionsShape, options);
   const create = options.create ?? createStructViewerHost;
   const defaultSpec = options.defaultSpec ?? ((): StructViewerElementSpec => ({}));
 
@@ -192,13 +215,43 @@ export function createStructViewerElementClass(
       const host = this.#viewer;
       if (!host || old === value) return;
       if (LoadAttributes.has(name) || name.endsWith('-format') || name.endsWith('-is-binary')) this.#askLoad(host);
-      else if (name === 'theme' && isThemeName(value)) void setTheme(host.plugin, value);
-      else if (name === 'hide-controls' || name === 'collapse-left-panel') this.#applyPanel(host);
+      else if (name === 'view') this.#applyView(host, value);
+      else if (LoadModifiers.has(name)) return;
+      else {
+        const { options, problems } = readHostParams(attributesOf(this));
+        const wrong = problems.filter((p) => p.startsWith(`${name}: `));
+        for (const p of wrong) this.#say(host, p);
+        if (wrong.length) return;
+        if (name === 'theme') this.#applyTheme(host, options);
+        else if (name === 'panel-width') this.#applyWidth(host, options);
+        else if (PanelAttributes.has(name)) this.#applyPanel(host, options);
+        else this.#say(host, `${name} is read as the viewer is made: set it before, or a new \`spec\` makes it again`);
+      }
     }
 
-    #applyPanel(host: StructViewerHost): void {
-      const panel = readHostParams(attributesOf(this)).options.panel ?? 'full';
-      void (host.plugin.commands as unknown as UntypedRun).run('view.set-layout', { panel }, { origin: 'host' });
+    /** Said in the viewer's log, by the element's name. */
+    #say(host: StructViewerHost, text: string): void {
+      host.plugin.models.log.write({ text: `<${this.localName}> ${text}`, kind: 'warning', source: 'element' });
+    }
+
+    /** None: the person's own again, or the spec's. */
+    #applyTheme(host: StructViewerHost, { theme }: StructHostOptions): void {
+      setPageTheme(host.plugin, theme);
+    }
+
+    #applyPanel(host: StructViewerHost, { panel = 'full' }: StructHostOptions): void {
+      void host.setPanel({ panel });
+    }
+
+    /** A width alone: a panel that is hidden or folded stays so. None: the width it comes with. */
+    #applyWidth(host: StructViewerHost, { panelWidth }: StructHostOptions): void {
+      void host.setPanel({ width: panelWidth ?? DefaultColumnSize });
+    }
+
+    /** `view` set to a tab: shown now. One that is not there is said in the log (the command's words). */
+    #applyView(host: StructViewerHost, view: string | null): void {
+      if (view?.trim()) host.show(view.trim()).catch(() => undefined);
+      else this.#say(host, 'view was taken away: the tab that is open stays');
     }
 
     /**
@@ -207,17 +260,15 @@ export function createStructViewerElementClass(
      */
     #catchUp(host: StructViewerHost, made: StructHostOptions): void {
       const now = readHostParams(attributesOf(this)).options;
-      if (now.theme !== made.theme && now.theme) void setTheme(host.plugin, now.theme);
-      if (now.panel !== made.panel) this.#applyPanel(host);
+      if (now.theme !== made.theme) this.#applyTheme(host, now);
+      if (now.view !== made.view) this.#applyView(host, now.view ?? null);
+      if (now.panel !== made.panel) this.#applyPanel(host, now);
+      if (now.panelWidth !== made.panelWidth) this.#applyWidth(host, now);
       const late = (Object.keys({ ...made, ...now }) as (keyof StructHostOptions)[]).filter(
-        (k) => k !== 'theme' && k !== 'panel' && JSON.stringify(now[k]) !== JSON.stringify(made[k]),
+        (k) => !Followed.has(k) && JSON.stringify(now[k]) !== JSON.stringify(made[k]),
       );
       if (late.length)
-        host.plugin.models.log.write({
-          text: `<${this.localName}> ${late.join(', ')} changed while the viewer was made: read when it is made again`,
-          kind: 'warning',
-          source: 'element',
-        });
+        this.#say(host, `${late.join(', ')} changed while the viewer was made: read when it is made again`);
     }
 
     #newReady() {
@@ -244,14 +295,16 @@ export function createStructViewerElementClass(
     async #make(): Promise<void> {
       const generation = this.#generation;
       if (this.#settled) this.#newReady();
-      const spec = this.#spec ?? defaultSpec();
       const params = readHostParams(attributesOf(this));
       let host: StructViewerHost;
       try {
+        const spec = this.#spec ?? defaultSpec();
+        checkShape(`The spec of <${this.localName}>`, ElementSpecShape, spec);
         host = await create(this, {
           ...(spec.plugin ? { pluginSpec: spec.plugin } : {}),
           ...(spec.viewer ? { viewerSpec: spec.viewer } : {}),
           options: params.options,
+          loadsLater: params.loads.length > 0,
         });
       } catch (error) {
         if (generation === this.#generation) {
@@ -269,8 +322,8 @@ export function createStructViewerElementClass(
       this.#viewer = host;
       this.#made = generation;
       this.#loaded = new Set();
-      for (const p of params.problems)
-        host.plugin.models.log.write({ text: `<${this.localName}> ${p}`, kind: 'warning', source: 'element' });
+      for (const p of params.problems) this.#say(host, p);
+      for (const n of mistyped(this)) this.#say(host, `has no attribute '${n}'${meantParam(n)}`);
       this.#settled = true;
       this.#resolve(host);
       this.dispatchEvent(new CustomEvent('ready', { detail: { viewer: host } }));
@@ -319,8 +372,4 @@ export function defineStructViewerElement(
   if (typeof customElements === 'undefined' || customElements.get(tag)) return false;
   customElements.define(tag, createStructViewerElementClass(options));
   return true;
-}
-
-interface UntypedRun {
-  run(id: string, args: object, options: { origin: 'host' }): Promise<unknown>;
 }

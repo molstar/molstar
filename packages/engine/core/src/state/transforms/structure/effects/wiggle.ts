@@ -6,6 +6,7 @@
  */
 
 import { deepEqual } from '@molstar/core/util';
+import type { PluginContext } from '@molstar/engine/context';
 import { PluginStateTransform, PluginStateObject as SO } from '@molstar/engine/state/objects';
 import { ParamDefinition as PD } from '@molstar/core/util/param-definition';
 import { Script } from '@molstar/model/script/script';
@@ -42,38 +43,44 @@ const WiggleStructureRepresentation3DFromScript = PluginStateTransform.BuiltIn({
   canAutoUpdate() {
     return true;
   },
-  apply({ a, params }) {
-    const structure = a.data.sourceData;
-    const geometryVersion = a.data.repr.geometryVersion;
-    const wiggle = Wiggle.ofScript(params.layers, structure);
+  apply({ a, params }, plugin: PluginContext) {
+    return plugin.queryWork.run(function* (turns) {
+      const structure = a.data.sourceData;
+      const geometryVersion = a.data.repr.geometryVersion;
+      const lociOf = yield* Script.lociInParts(params.layers, structure, turns);
+      const wiggle = Wiggle.ofScript(params.layers, structure, lociOf);
 
-    return new SO.Molecule.Structure.Representation3DState(
-      {
-        state: { wiggle },
-        initialState: { wiggle: Wiggle.Empty },
-        info: { structure, geometryVersion },
-        repr: a.data.repr,
-      },
-      { label: `Wiggle (${wiggle.layers.length} Layers)` },
-    );
+      return new SO.Molecule.Structure.Representation3DState(
+        {
+          state: { wiggle },
+          initialState: { wiggle: Wiggle.Empty },
+          info: { structure, geometryVersion },
+          repr: a.data.repr,
+        },
+        { label: `Wiggle (${wiggle.layers.length} Layers)` },
+      );
+    });
   },
-  update({ a, b, newParams, oldParams }) {
-    const info = b.data.info as { structure: Structure; geometryVersion: number };
-    const newStructure = a.data.sourceData;
-    // a trajectory frame: the layers again on the new structure, in place
-    const structureChanged = newStructure !== info.structure;
-    if (a.data.repr !== b.data.repr) return StateTransformer.UpdateResult.Recreate;
+  update({ a, b, newParams, oldParams }, plugin: PluginContext) {
+    return plugin.queryWork.run(function* (turns) {
+      const info = b.data.info as { structure: Structure; geometryVersion: number };
+      const newStructure = a.data.sourceData;
+      // a trajectory frame: the layers again on the new structure, in place
+      const structureChanged = newStructure !== info.structure;
+      if (a.data.repr !== b.data.repr) return StateTransformer.UpdateResult.Recreate;
 
-    const oldWiggle = b.data.state.wiggle!;
-    const newWiggle = Wiggle.ofScript(newParams.layers, newStructure);
-    if (!structureChanged && Wiggle.areEqual(oldWiggle, newWiggle)) return StateTransformer.UpdateResult.Unchanged;
+      const oldWiggle = b.data.state.wiggle!;
+      const lociOf = yield* Script.lociInParts(newParams.layers, newStructure, turns);
+      const newWiggle = Wiggle.ofScript(newParams.layers, newStructure, lociOf);
+      if (!structureChanged && Wiggle.areEqual(oldWiggle, newWiggle)) return StateTransformer.UpdateResult.Unchanged;
 
-    info.geometryVersion = a.data.repr.geometryVersion;
-    info.structure = newStructure;
-    b.data.state.wiggle = newWiggle;
-    b.data.repr = a.data.repr;
-    b.label = `Wiggle (${newWiggle.layers.length} Layers)`;
-    return StateTransformer.UpdateResult.Updated;
+      info.geometryVersion = a.data.repr.geometryVersion;
+      info.structure = newStructure;
+      b.data.state.wiggle = newWiggle;
+      b.data.repr = a.data.repr;
+      b.label = `Wiggle (${newWiggle.layers.length} Layers)`;
+      return StateTransformer.UpdateResult.Updated;
+    });
   },
 });
 

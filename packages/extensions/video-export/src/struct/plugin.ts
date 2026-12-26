@@ -191,7 +191,7 @@ export function videoExtension(options: VideoExportOptions = {}): StructExtensio
     async engineHook({ engine, registrar, models }) {
       Engines.set(models, engine);
       // v5's Other (Unwind assembly, Spin structure, Animate time) until animation providers exist (F-ANIM-3)
-      const { ExportableEngineAnimations } = await import('@molstar/struct-plugin/engine/animations');
+      const { ExportableEngineAnimations } = await import('@molstar/struct-plugin/animations');
       const known = new Set(engine.managers.animation.animations.map((a) => a.name));
       const animations = ExportableEngineAnimations.filter((a) => !known.has(a.name));
       if (animations.length) registrar.registryEntry({ animations });

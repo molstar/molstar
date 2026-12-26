@@ -110,7 +110,7 @@ export interface SpecEdit {
 }
 
 /** The core's options for a patch of the spec: the language, its slots, the `seq.lang` checks of a change. */
-export const SpecPatchApply: ApplyOptions = {
+export const SeqPatchOptions: ApplyOptions = {
   language: SeqLanguage,
   validate: SeqValidateOptions,
   validators: [SeqPatchValidator],
@@ -418,7 +418,7 @@ export class SpecModel extends ReactiveModel implements SeqHistoryParticipant {
 
   private _options(options: SpecPatchOptions): ApplyOptions {
     return {
-      ...SpecPatchApply,
+      ...SeqPatchOptions,
       // the configuration's bounds on nesting, as the whole spec's check holds them
       validators: [seqPatchValidator(this.config.bounds)],
       ...(options.requireBase ? { requireBase: true } : {}),

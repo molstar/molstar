@@ -1,0 +1,96 @@
+<!DOCTYPE html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>How a cell carries retinoic acid</title>
+    <style>
+      body {
+        margin: 0;
+        background: #fbf7ef;
+        color: #33291c;
+        font: 17px / 1.55 Georgia, serif;
+      }
+      main {
+        box-sizing: border-box;
+        max-width: 60rem;
+        margin: 0 auto;
+        padding: 32px 24px;
+      }
+      h1 {
+        margin: 0 0 8px;
+        color: #7a2e1d;
+        font-size: 30px;
+        line-height: 1.2;
+      }
+      .beside {
+        display: grid;
+        grid-template-columns: 3fr 2fr;
+        gap: 24px;
+        align-items: start;
+      }
+      #picture {
+        height: 420px;
+      }
+      #contacts {
+        margin: 0;
+        padding: 0;
+        list-style: none;
+      }
+      #contacts button {
+        width: 100%;
+        padding: 10px 12px;
+        border: 0;
+        border-top: 1px solid #ddcfb6;
+        background: none;
+        color: inherit;
+        font: inherit;
+        text-align: left;
+        cursor: pointer;
+      }
+      #contacts button[aria-pressed='true'] {
+        background: #f0e4cc;
+      }
+      #contacts strong {
+        display: block;
+        color: #7a2e1d;
+      }
+      @media (max-width: 640px) {
+        .beside {
+          grid-template-columns: 1fr;
+        }
+      }
+    </style>
+  </head>
+  <body>
+    <main>
+      <h1>How a cell carries retinoic acid</h1>
+      <p>
+        Retinoic acid, made from vitamin A, does not dissolve in water. The protein CRABP-II wraps it in a barrel and
+        takes it to the nucleus. Three residues inside the barrel hold its acid end.
+      </p>
+      <div class="beside">
+        <div id="picture"></div>
+        <ul id="contacts">
+          <li>
+            <button type="button" value="132" aria-pressed="false">
+              <strong>Arginine 132</strong> A salt bridge to the acid, directly.
+            </button>
+          </li>
+          <li>
+            <button type="button" value="134" aria-pressed="false">
+              <strong>Tyrosine 134</strong> A hydrogen bond to the acid.
+            </button>
+          </li>
+          <li>
+            <button type="button" value="111" aria-pressed="false">
+              <strong>Arginine 111</strong> Reaches the acid through a water.
+            </button>
+          </li>
+        </ul>
+      </div>
+      <p><small>Structure: PDB 1CBS.</small></p>
+    </main>
+    <script type="module" src="./index.js"></script>
+  </body>
+</html>

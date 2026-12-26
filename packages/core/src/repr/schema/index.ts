@@ -66,7 +66,7 @@ export type {
   UnsetOp,
 } from './ops.js';
 export { SchemaIssues } from './issues.js';
-export { refHint, typeName } from './type-names.js';
+export { quoted, refHint, typeName } from './type-names.js';
 export { exposedResolver, type ExposedTarget } from './uses.js';
 export { validate, validateValue } from './validate.js';
 export { validateChanges } from './validate-changes.js';

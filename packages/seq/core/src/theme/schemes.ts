@@ -89,6 +89,17 @@ const group = (letters: string, value: string, label: string): ThemeNode => ({
   params: { letters, value, label },
 });
 
+const ResidueClasses = {
+  protein: { hydrophobic: 'AVLIMC', aromatic: 'FWY', polar: 'STNQ', positive: 'KRH', negative: 'DE', special: 'GP' },
+  nucleotide: { purine: 'AG', pyrimidine: 'CTU' },
+} as const;
+
+/** The residue classes as groups, each in its color. */
+const classGroups = (colors: Readonly<Record<keyof typeof ResidueClasses.protein, string>>): ThemeNode[] =>
+  Object.entries(ResidueClasses.protein).map(([name, letters]) =>
+    group(letters, colors[name as keyof typeof colors], name),
+  );
+
 /** A field form over a palette, with overrides merged into a categorical dictionary. */
 const field =
   (name: string, palette: ThemeNode) =>
@@ -171,14 +182,17 @@ export const BuiltInSchemes: readonly SchemeEntry[] = [
     subject: 'protein',
     cvdSafe: false,
     dark: 'same',
-    expand: letters({}, [
-      group('AVLIMC', 'token:aa-hydrophobic', 'hydrophobic'),
-      group('FWY', 'token:aa-aromatic', 'aromatic'),
-      group('STNQ', 'token:aa-polar', 'polar'),
-      group('KRH', 'token:aa-positive', 'positive'),
-      group('DE', 'token:aa-negative', 'negative'),
-      group('GP', 'token:aa-special', 'special'),
-    ]),
+    expand: letters(
+      {},
+      classGroups({
+        hydrophobic: 'token:aa-hydrophobic',
+        aromatic: 'token:aa-aromatic',
+        polar: 'token:aa-polar',
+        positive: 'token:aa-positive',
+        negative: 'token:aa-negative',
+        special: 'token:aa-special',
+      }),
+    ),
     substitute: 'classes-safe',
   },
   {
@@ -189,14 +203,17 @@ export const BuiltInSchemes: readonly SchemeEntry[] = [
     subject: 'protein',
     cvdSafe: true,
     dark: 'same',
-    expand: letters({}, [
-      group('AVLIMC', '#56b4e9', 'hydrophobic'),
-      group('FWY', '#cc79a7', 'aromatic'),
-      group('STNQ', '#009e73', 'polar'),
-      group('KRH', '#0072b2', 'positive'),
-      group('DE', '#d55e00', 'negative'),
-      group('GP', '#f0e442', 'special'),
-    ]),
+    expand: letters(
+      {},
+      classGroups({
+        hydrophobic: '#56b4e9',
+        aromatic: '#cc79a7',
+        polar: '#009e73',
+        positive: '#0072b2',
+        negative: '#d55e00',
+        special: '#f0e442',
+      }),
+    ),
   },
   residue('clustal-x', {
     needs: ['share'],
@@ -422,6 +439,13 @@ export const BuiltInSchemes: readonly SchemeEntry[] = [
 /** A registry of the built-in schemes. */
 export function builtInSchemes(): SchemeRegistry {
   return new SchemeRegistry(BuiltInSchemes);
+}
+
+/** A letter's class in words, the one the `classes` scheme groups a residue in, a base's its ring; undefined: none. */
+export function residueClassOf(alphabet: 'protein' | 'dna' | 'rna', letter: string): string | undefined {
+  const of = ResidueClasses[alphabet === 'protein' ? 'protein' : 'nucleotide'];
+  for (const [name, letters] of Object.entries(of)) if (letter && letters.includes(letter)) return name;
+  return undefined;
 }
 
 /** The default scheme of a letters layer by its alphabet. */

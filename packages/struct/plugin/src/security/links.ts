@@ -54,12 +54,25 @@ export function checkLinkCommand(
   return { allowed: true };
 }
 
-/** A run's check by its origin: a `link` run is a link's, any other origin is not judged here. */
+/** Origins of others' making: an address, a file, a link. */
+const Others: readonly (StructOrigin | undefined)[] = ['url', 'file', 'link'];
+
+/**
+ * A run's check by its origin. What gives something out (`effect: 'output'`: an image, a file, an upload) is a
+ * person's or the page's to ask for, never an address's, a file's or a link's, however its text is written; a `link`
+ * run is a link's in all else too.
+ */
 export function checkRunOrigin(
   command: LinkableCommand,
   origin: StructOrigin | undefined,
   linkCommands: LinkCommands = 'safe',
 ): LinkJudgement {
+  if (command.effect === 'output' && Others.includes(origin))
+    return {
+      allowed: false,
+      code: 'struct.security.link-refused',
+      reason: `runs \`${command.id}\`: a link or a file saves and sends nothing`,
+    };
   return origin === 'link' ? checkLinkCommand(command.id, command, linkCommands) : { allowed: true };
 }
 

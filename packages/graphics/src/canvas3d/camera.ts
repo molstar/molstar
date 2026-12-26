@@ -108,6 +108,20 @@ export class Camera implements ICamera {
   /** Fires whenever update() produces a changed view/projection (covers all mutations, including direct ones from controls), not a sample's jitter (`update(true)`). */
   readonly changed = new Subject<void>();
 
+  /**
+   * How often the camera was put somewhere on purpose (`controls.md §1`): a view set (`setState`), a person's input
+   * (`placed`); never the frames of what runs on, a spin or a rock (`CameraTransitionOptions.runsOn`)
+   */
+  get placements() {
+    return this._placements;
+  }
+  private _placements = 0;
+  /** A person's input moved it: the controls write the position in place, from where a move under way has come to */
+  placed() {
+    this.transition.stop();
+    this._placements++;
+  }
+
   get position() {
     return this.state.position;
   }
@@ -190,6 +204,7 @@ export class Camera implements ICamera {
   }
 
   setState(snapshot: Partial<Camera.Snapshot>, durationMs?: number, options?: CameraTransitionOptions) {
+    if (!options?.runsOn && (snapshot.position || snapshot.target || snapshot.up)) this._placements++;
     this.transition.apply(snapshot, durationMs, undefined, options);
     this.stateChanged.next(snapshot);
   }

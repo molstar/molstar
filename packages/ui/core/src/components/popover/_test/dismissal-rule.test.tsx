@@ -15,6 +15,7 @@ import { showPopovers } from '../../../testing/popovers.js';
 import { MenuPopover, Select } from '../../select/select.js';
 import { TextInput } from '../../text-input/text-input.js';
 import { Toolbar } from '../../toolbar/toolbar.js';
+import { pressClosedMenu } from '../dismiss.js';
 import { Popover } from '../popover.js';
 
 // The dismissal rule (shell §4, Escape): Escape and a press outside close the topmost overlay wherever the focus is
@@ -119,6 +120,10 @@ describe('the dismissal rule, each overlay kind', () => {
       press(t.canvas);
       await settle();
       expect(t.layer()).toBeNull();
+      // a menu's: its click does nothing on what is drawn there; the next press is its own
+      expect(pressClosedMenu()).toBe(kind === 'menu');
+      press(t.canvas);
+      expect(pressClosedMenu()).toBe(false);
     });
   }
 

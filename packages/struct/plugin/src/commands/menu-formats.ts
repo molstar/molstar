@@ -14,9 +14,11 @@
 import type { CommandFormat, CommandFormats, FormatCompletion } from '@molstar/ui/commands/types';
 import { rankBy } from '@molstar/ui/text/match';
 import { isCodedError } from '../reporting/errors.js';
+import { nothingWords, numbersWords, otherAs, readAs } from '../selection/numbers-read.js';
 import type { Counts, QueryLanguage, ResolvedTarget, Target } from '../selection/types.js';
 import type { StructMenuContribution } from './menu-contribution.js';
-import { StructureFormat } from './structure-format.js';
+import { SceneFormats } from './structure-format.js';
+import { nodeWords, targetWords } from './target-words.js';
 import type { StructCommandContext } from './types.js';
 
 export type { StructMenuContext, StructMenuContribution } from './menu-contribution.js';
@@ -55,6 +57,9 @@ function labelOf(ctx: Ctx, ref: string): string {
 
 const countText = (c: Counts) =>
   `${c.residues} residue${c.residues === 1 ? '' : 's'} · ${c.atoms} atom${c.atoms === 1 ? '' : 's'}`;
+
+/** A target's text as a person reads it: a node it names by its row's name. */
+const nameOf = (text: string, ctx: Ctx) => targetWords(text, nodeWords(ctx.models.scene));
 
 /** The text read, by the control's language when it is a query not naming its own; its value as the reader prints. */
 function readText(text: string, ctx: Ctx, language?: string): { target: Target; value: string } {
@@ -117,22 +122,28 @@ export const TargetFormat: CommandFormat<Ctx> = {
       // a name that reads two ways (a named selection and a keyword) is readable: say how to choose
       if (isCodedError(e) && e.code === 'struct.target.ambiguous')
         return { ok: false, message, hint: 'Rename the selection, or write the keyword in another case' };
-      return { ok: false, message, ...(isCodedError(e) && e.detail ? { hint: e.detail } : {}) };
+      // its detail is for whoever makes the page (plugin › Errors)
+      return { ok: false, message };
     }
     const nothing = selectsNothing(read.target, ctx);
     if (nothing) {
+      const numbers = ctx.targets.numbersRead(ctx.targets.resolveLoci(read.target));
       const where = [...new Set((Array.isArray(read.target.structures) ? read.target.structures : []) as string[])];
       return {
         ok: false,
         notFound: true,
-        message: `Nothing matches “${text.trim()}”`,
-        hint: where.length
-          ? `Searched ${where.map((r) => labelOf(ctx, r)).join(', ')}.`
-          : 'Searched the current structures.',
+        message: `Nothing matches “${nameOf(text, ctx)}”`,
+        hint:
+          (where.length
+            ? `Searched ${where.map((r) => labelOf(ctx, r)).join(', ')}.`
+            : 'Searched the current structures.') +
+          (numbers ? ` Read ${numbers.selects ? 'by' : 'as'} ${numbersWords(numbers)}.` : ''),
       };
     }
     return { ok: true, value: read.value };
   },
+  // a node by its row's name (`@ref`), the ref what is sent; any other text as it is
+  label: (value, ctx) => (value.startsWith('@') ? nameOf(value, ctx) : undefined),
   complete(text, ctx, language) {
     const named = (ctx.models as { selection?: { named: { value: readonly { name: string }[] } } }).selection;
     const all: FormatCompletion[] = [
@@ -149,7 +160,8 @@ export const TargetFormat: CommandFormat<Ctx> = {
 
 /**
  * What the text reads as: a query explained (its language, what it selects); in two structures or more, one row per
- * structure, each the target in that one (`@<ref>: <target>`, EC-5).
+ * structure, each the target in that one (`@<ref>: <target>`, EC-5). An address the two numberings read
+ * differently: a row with how it is read, and one with the same digits (or letter) in the other, each with what it selects.
  */
 function readRows(text: string, ctx: Ctx, language?: string): FormatCompletion[] {
   let read: { target: Target; value: string };
@@ -171,6 +183,20 @@ function readRows(text: string, ctx: Ctx, language?: string): FormatCompletion[]
       detail: `${title} · ${countText(r.count)}`,
       explanation: `Read as a ${title} query: ${a.query}\nSelects ${countText(r.count)} in ${where}.`,
     });
+  }
+  const loci = ctx.targets.resolveLoci(read.target);
+  const nothing = r.byStructure.size ? nothingWords(ctx.targets.emptyParts(loci)) : '';
+  if (nothing) out.push({ value: read.value, label: text, detail: `${nothing} · ${countText(r.count)}` });
+  const numbers = ctx.targets.numbersRead(loci);
+  if (numbers) {
+    if (r.byStructure.size && !nothing)
+      out.push({ value: read.value, label: text, detail: `${readAs(numbers)} · ${countText(r.count)}` });
+    const { other } = numbers;
+    const o = other && ctx.targets.resolve({ ...read.target, select: ctx.targets.read(other).select });
+    if (o && o.byStructure.size) {
+      const value = ctx.targets.print(o.target) ?? other;
+      out.push({ value, label: other, detail: `${otherAs(numbers)} · ${countText(o.count)}` });
+    }
   }
   if (r.byStructure.size > 1 && !Array.isArray(read.target.structures)) {
     // two of one name read "1CBS" and "1CBS (2)" (EC-32)
@@ -194,10 +220,7 @@ function readRows(text: string, ctx: Ctx, language?: string): FormatCompletion[]
 export function menuFormats(
   parts: readonly { readonly id: string; readonly menu?: StructMenuContribution }[],
 ): CommandFormats<StructCommandContext> {
-  const byName = new Map<string, CommandFormat<StructCommandContext>>([
-    ['target', TargetFormat],
-    ['structure', StructureFormat],
-  ]);
+  const byName = new Map<string, CommandFormat<StructCommandContext>>([['target', TargetFormat], ...SceneFormats]);
   for (const part of parts)
     for (const [name, format] of Object.entries(part.menu?.formats ?? {}))
       if (!byName.has(name)) byName.set(name, format);

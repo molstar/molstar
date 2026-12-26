@@ -3,6 +3,9 @@
   "version": "6.0.0-dev.1",
   "type": "module",
   "description": "Mol* shared UI: a JSX DOM runtime on core's reactive states, the shell, the stage and components",
+  "keywords": [
+    "molstar"
+  ],
   "license": "MIT",
   "repository": {
     "type": "git",
@@ -25,6 +28,21 @@
       "molstar-src": "./src/*.ts",
       "types": "./lib/*.d.ts",
       "import": "./lib/*.js"
+    },
+    "./components/action-bar/action-bar": {
+      "molstar-src": "./src/components/action-bar/action-bar.tsx",
+      "types": "./lib/components/action-bar/action-bar.d.ts",
+      "import": "./lib/components/action-bar/action-bar.js"
+    },
+    "./components/content/lazy-part": {
+      "molstar-src": "./src/components/content/lazy-part.tsx",
+      "types": "./lib/components/content/lazy-part.d.ts",
+      "import": "./lib/components/content/lazy-part.js"
+    },
+    "./components/content/view-content": {
+      "molstar-src": "./src/components/content/view-content.tsx",
+      "types": "./lib/components/content/view-content.d.ts",
+      "import": "./lib/components/content/view-content.js"
     },
     "./components/icon/lucide/*": {
       "molstar-src": "./src/components/icon/_generated/lucide/*.ts",
@@ -271,6 +289,11 @@
       "types": "./lib/components/playback/timeline-row.d.ts",
       "import": "./lib/components/playback/timeline-row.js"
     },
+    "./components/popover/dismiss": {
+      "molstar-src": "./src/components/popover/dismiss.ts",
+      "types": "./lib/components/popover/dismiss.d.ts",
+      "import": "./lib/components/popover/dismiss.js"
+    },
     "./components/popover/floating": {
       "molstar-src": "./src/components/popover/floating.tsx",
       "types": "./lib/components/popover/floating.d.ts",
@@ -280,6 +303,11 @@
       "molstar-src": "./src/components/popover/popover.tsx",
       "types": "./lib/components/popover/popover.d.ts",
       "import": "./lib/components/popover/popover.js"
+    },
+    "./components/scale-bar/scale-bar": {
+      "molstar-src": "./src/components/scale-bar/scale-bar.tsx",
+      "types": "./lib/components/scale-bar/scale-bar.d.ts",
+      "import": "./lib/components/scale-bar/scale-bar.js"
     },
     "./components/scroll-area/scroll-area": {
       "molstar-src": "./src/components/scroll-area/scroll-area.tsx",
@@ -315,6 +343,11 @@
       "molstar-src": "./src/components/stage-block/stage-block.tsx",
       "types": "./lib/components/stage-block/stage-block.d.ts",
       "import": "./lib/components/stage-block/stage-block.js"
+    },
+    "./components/swatches/color-button": {
+      "molstar-src": "./src/components/swatches/color-button.tsx",
+      "types": "./lib/components/swatches/color-button.d.ts",
+      "import": "./lib/components/swatches/color-button.js"
     },
     "./components/swatches/swatches": {
       "molstar-src": "./src/components/swatches/swatches.tsx",
@@ -518,6 +551,8 @@
     "./commands/command-menu/_test/*": null,
     "./commands/command-menu/find-mode": null,
     "./commands/command-menu/search-box": null,
+    "./components/action-bar/_test/*": null,
+    "./components/action-bar/_stories/*": null,
     "./components/action-footer/_stories/*": null,
     "./components/action-footer/_test/*": null,
     "./components/action/_test/*": null,
@@ -534,6 +569,8 @@
     "./components/choices/_test/*": null,
     "./components/color/_stories/*": null,
     "./components/color/_test/*": null,
+    "./components/content/_test/*": null,
+    "./components/content/_stories/*": null,
     "./components/context-menu/_stories/*": null,
     "./components/context-menu/_test/*": null,
     "./components/context-menu/menu-level": null,
@@ -559,6 +596,8 @@
     "./components/markdown/_stories/*": null,
     "./components/markdown/_test/*": null,
     "./components/meter/_stories/*": null,
+    "./components/scale-bar/_stories/*": null,
+    "./components/scale-bar/_test/*": null,
     "./components/meter/_test/*": null,
     "./components/paint/_test/*": null,
     "./components/playback/_stories/*": null,
@@ -598,6 +637,8 @@
     "./components/view/_test/*": null,
     "./components/virtual-list/_stories/*": null,
     "./components/virtual-list/_test/*": null,
+    "./components/working/_test/*": null,
+    "./components/working/_stories/*": null,
     "./components/zoom/_stories/*": null,
     "./components/zoom/_test/*": null,
     "./dom/_test/*": null,

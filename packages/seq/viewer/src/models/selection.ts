@@ -307,17 +307,27 @@ interface Rest {
   readonly location: Location;
 }
 
+/** A selection as the viewers over one document share it. */
+interface Held {
+  readonly value: State<Emphasized>;
+  readonly picked: State<SelectionPick | undefined>;
+  /** The extents of elements selected by a hit, by key: what is drawn of them without resolving them again. */
+  readonly extents: Map<string, Location>;
+  anchor: Anchor | undefined;
+  /** What an extend from the anchor keeps (the other ranges and elements); none after a click sets the selection. */
+  rest: Rest;
+  /** Where a rect's extend starts (a grid's cell). */
+  cellAnchor: GridCell | undefined;
+}
+
 const NoRest: Rest = Object.freeze({ elements: EmptyKeys, location: EmptyLocation });
 
 export class SelectionModel extends ReactiveModel {
-  private readonly _value = new State<Emphasized>(Nothing, same);
+  /** What the viewers over one document share (`shared`); the cursor and a drag are a viewer's own. */
+  private readonly _held: Held;
+  private readonly _value: State<Emphasized>;
+  private readonly _picked: State<SelectionPick | undefined>;
   private readonly _cursor = new State<Cursor | undefined>(undefined, sameCursor);
-  private readonly _picked = new State<SelectionPick | undefined>(undefined);
-  /** The extents of elements selected by a hit, by key: what is drawn of them without resolving them again. */
-  private readonly _extents = new Map<string, Location>();
-  private _anchor: Anchor | undefined;
-  /** What an extend from the anchor keeps (the other ranges and elements); none after a click sets the selection. */
-  private _rest: Rest = NoRest;
   /** The holes of the units the drag's anchor and its other end snapped to (a split codon's intron): never selected. */
   private _holes: readonly number[] | undefined;
   private _anchorHoles: readonly number[] | undefined;
@@ -340,8 +350,6 @@ export class SelectionModel extends ReactiveModel {
         wrote: Emphasized | undefined;
       }
     | undefined;
-  /** Where a rect's extend starts (a grid's cell), and a rect drag's first cell and the selection when it began. */
-  private _cellAnchor: GridCell | undefined;
   /** A rect drag: its first cell, its mode, the selection as it began and the cell last applied. */
   private _rectDrag:
     | { from: GridCell; mode: DragMode; before: Emphasized; x: number; y: number; wrote: Emphasized | undefined }
@@ -351,48 +359,70 @@ export class SelectionModel extends ReactiveModel {
   private readonly _snap: SelectionOptions['snap'];
   private readonly _inert: SelectionOptions['inert'];
   /** The selection: an equal value tells nothing. */
-  readonly value: ReadonlyState<Emphasized> = this._value.asReadonly;
+  readonly value: ReadonlyState<Emphasized>;
   /** The keyboard cursor; an equal one tells nothing. */
   readonly cursor: ReadonlyState<Cursor | undefined> = this._cursor.asReadonly;
   /** The last click a host decides (`pick`): each click a new value, the selection never changed by it. */
-  readonly picked: ReadonlyState<SelectionPick | undefined> = this._picked.asReadonly;
+  readonly picked: ReadonlyState<SelectionPick | undefined>;
 
   /**
    * `extentOf`: an element's extent when no hit gave it (one selected by an address, then toggled): the viewer's
-   * addresses resolve it. Without one, an element with no known extent is held and not drawn.
+   * addresses resolve it. Without one, an element with no known extent is held and not drawn. `held`: another model's
+   * selection to stand over (`shared`).
    */
   constructor(
     private readonly extentOf?: (elements: Keys) => Location,
-    options: SelectionOptions = {},
+    private readonly options: SelectionOptions = {},
+    held?: Held,
   ) {
     super();
+    this._held = held ?? {
+      value: new State<Emphasized>(Nothing, same),
+      picked: new State<SelectionPick | undefined>(undefined),
+      extents: new Map(),
+      anchor: undefined,
+      rest: NoRest,
+      cellAnchor: undefined,
+    };
+    this._value = this._held.value;
+    this._picked = this._held.picked;
+    this.value = this._value.asReadonly;
+    this.picked = this._picked.asReadonly;
     this._scope = options.extendScope ?? 'range';
     this._across = options.acrossBreaks ?? 'shown';
     this._snap = options.snap;
     this._inert = options.inert;
   }
 
+  /**
+   * The same selection for another viewer over this one's document (_spec/composition.md "Composition", Over another
+   * viewer): one value, one anchor, whichever changes it; a keyboard cursor and a drag of its own.
+   */
+  shared(): SelectionModel {
+    return new SelectionModel(this.extentOf, this.options, this._held);
+  }
+
   /** Where an extend starts: the last element or cell set, toggled or begun from (none after a clear). */
   get anchor(): Anchor | undefined {
-    return this._anchor;
+    return this._held.anchor;
   }
 
   /** Sets the selection; with an anchor, an extend from it keeps the rest of the value (less the anchor's span). */
   set(value: Emphasized, anchor?: Anchor): void {
-    this._anchor = anchor;
-    this._rest = anchor
+    this._held.anchor = anchor;
+    this._held.rest = anchor
       ? { elements: value.elements, location: subtractLocations(value.location, spanLocation(anchor, undefined)) }
       : NoRest;
     this._value.set(value);
   }
 
   clear(): void {
-    this._anchor = undefined;
-    this._cellAnchor = undefined;
+    this._held.anchor = undefined;
+    this._held.cellAnchor = undefined;
     this._rectDrag = undefined;
-    this._rest = NoRest;
+    this._held.rest = NoRest;
     this._drag = undefined;
-    this._extents.clear();
+    this._held.extents.clear();
     this._value.set(Nothing);
   }
 
@@ -445,8 +475,8 @@ export class SelectionModel extends ReactiveModel {
     // what is selected, wherever it was set from (a link's DBD clears on the first click on it)
     if (keysEqual(next.elements, before.elements) && locationsEqual(next.location, before.location)) this.clear();
     else {
-      this._anchor = range;
-      this._rest = NoRest;
+      this._held.anchor = range;
+      this._held.rest = NoRest;
       this._value.set(next);
     }
     return before !== this._value.value;
@@ -465,8 +495,8 @@ export class SelectionModel extends ReactiveModel {
     const next = this._compose(keySet(keys), EmptyLocation);
     if (keysEqual(next.elements, before.elements) && locationsEqual(next.location, before.location)) this.clear();
     else {
-      this._anchor = undefined;
-      this._rest = NoRest;
+      this._held.anchor = undefined;
+      this._held.rest = NoRest;
       this._value.set(next);
     }
     return before !== this._value.value;
@@ -478,7 +508,7 @@ export class SelectionModel extends ReactiveModel {
    * there, a click. The anchor stays, so extends from it replace one another.
    */
   extend(hit: Hit | undefined, axis?: Axis): boolean {
-    const a = this._anchor;
+    const a = this._held.anchor;
     const range = hit ? hitRange(hit, axis, this._extentOfHit(hit)) : undefined;
     if (!a || !range || range.system !== a.system) return hit ? this.select(hit, axis) : false;
     const before = this._value.value;
@@ -506,10 +536,10 @@ export class SelectionModel extends ReactiveModel {
       const inside = locationsEqual(subtractLocations(cell, loc), EmptyLocation);
       loc = inside ? subtractLocations(loc, cell) : unionLocations(loc, cell);
     }
-    this._anchor = range;
+    this._held.anchor = range;
     // an extend from here keeps the rest: all but what was hit
     const el = hit.element;
-    this._rest = {
+    this._held.rest = {
       elements: el ? keySet(els.keys.filter((k) => k.owner !== el.owner || k.key !== el.key)) : els,
       location: subtractLocations(loc, cell),
     };
@@ -525,10 +555,10 @@ export class SelectionModel extends ReactiveModel {
   add(loc: Location, anchor?: Anchor): boolean {
     const before = this._value.value;
     if (anchor) {
-      this._anchor = anchor;
-      this._rest = { elements: before.elements, location: before.location };
-    } else if (this._anchor) {
-      this._rest = { elements: this._rest.elements, location: unionLocations(this._rest.location, loc) };
+      this._held.anchor = anchor;
+      this._held.rest = { elements: before.elements, location: before.location };
+    } else if (this._held.anchor) {
+      this._held.rest = { elements: this._held.rest.elements, location: unionLocations(this._held.rest.location, loc) };
     }
     this._value.set(this._compose(before.elements, unionLocations(before.location, loc)));
     return before !== this._value.value;
@@ -542,7 +572,7 @@ export class SelectionModel extends ReactiveModel {
   subtract(loc: Location): boolean {
     const before = this._value.value;
     const next = this._without(before, loc);
-    this._rest = this._restAround(next);
+    this._held.rest = this._restAround(next);
     this._value.set(next);
     return before !== this._value.value;
   }
@@ -560,15 +590,15 @@ export class SelectionModel extends ReactiveModel {
     this._holes = undefined;
     if (!hit?.element) range = this._snapped(range);
     this._anchorHoles = this._holes;
-    const a = this._anchor;
+    const a = this._held.anchor;
     const extend = mode === 'extend' && !!a && a.system === range.system;
     this._drag = {
       anchor: extend ? a! : range,
       snap: !!hit?.element,
       mode: mode === 'extend' && !extend ? 'replace' : mode,
       before: this._value.value,
-      beforeAnchor: this._anchor,
-      beforeRest: this._rest,
+      beforeAnchor: this._held.anchor,
+      beforeRest: this._held.rest,
       at: Number.NaN,
       item: undefined,
       system: undefined,
@@ -617,18 +647,18 @@ export class SelectionModel extends ReactiveModel {
     if (inert?.length) loc = subtractLocations(loc, rangesLocation(a.system, inert));
     switch (d.mode) {
       case 'replace':
-        this._anchor = a;
-        this._rest = NoRest;
+        this._held.anchor = a;
+        this._held.rest = NoRest;
         this._value.set({ elements: EmptyKeys, location: loc, shown: loc });
         break;
       case 'add':
-        this._anchor = a;
-        this._rest = { elements: d.before.elements, location: d.before.location };
+        this._held.anchor = a;
+        this._held.rest = { elements: d.before.elements, location: d.before.location };
         this._value.set(this._compose(d.before.elements, unionLocations(d.before.location, loc)));
         break;
       case 'subtract': {
         const next = this._without(d.before, loc);
-        this._rest = this._restAround(next);
+        this._held.rest = this._restAround(next);
         this._value.set(next);
         break;
       }
@@ -660,8 +690,8 @@ export class SelectionModel extends ReactiveModel {
     const d = this._drag;
     if (!d) return;
     this._drag = undefined;
-    this._anchor = d.beforeAnchor;
-    this._rest = d.beforeRest;
+    this._held.anchor = d.beforeAnchor;
+    this._held.rest = d.beforeRest;
     this._value.set(d.before);
   }
 
@@ -683,16 +713,16 @@ export class SelectionModel extends ReactiveModel {
    */
   selectCell(cell: GridCell, how: 'replace' | 'extend' | 'toggle' = 'replace'): boolean {
     const before = this._value.value;
-    const a = this._cellAnchor;
+    const a = this._held.cellAnchor;
     if (how === 'extend' && a && a.system === cell.system && a.ySystem === cell.ySystem) {
       const r = cellsRect(a, cell);
       this._value.set({ elements: EmptyKeys, location: r, shown: r });
       return before !== this._value.value;
     }
     const r = cellsRect(cell, cell);
-    this._cellAnchor = cell;
-    this._anchor = undefined;
-    this._rest = NoRest;
+    this._held.cellAnchor = cell;
+    this._held.anchor = undefined;
+    this._held.rest = NoRest;
     if (how === 'toggle') {
       const loc = before.location;
       this._value.set(
@@ -705,7 +735,7 @@ export class SelectionModel extends ReactiveModel {
 
   /** A rect drag begins on a cell: it replaces, adds to, takes out of the selection, or extends from the cell anchor. */
   beginRectDrag(cell: GridCell, mode: DragMode = 'replace'): void {
-    const a = this._cellAnchor;
+    const a = this._held.cellAnchor;
     const extend = mode === 'extend' && !!a && a.system === cell.system && a.ySystem === cell.ySystem;
     this._rectDrag = {
       from: extend ? a! : cell,
@@ -715,7 +745,7 @@ export class SelectionModel extends ReactiveModel {
       y: Number.NaN,
       wrote: undefined,
     };
-    if (!extend) this._cellAnchor = cell;
+    if (!extend) this._held.cellAnchor = cell;
   }
 
   /**
@@ -744,8 +774,8 @@ export class SelectionModel extends ReactiveModel {
         this._value.set(this._without(d.before, r));
         break;
     }
-    this._anchor = undefined;
-    this._rest = NoRest;
+    this._held.anchor = undefined;
+    this._held.rest = NoRest;
     d.wrote = this._value.value;
     return before !== this._value.value;
   }
@@ -768,12 +798,12 @@ export class SelectionModel extends ReactiveModel {
   dropGone(gone: readonly string[]): boolean {
     const value = this._value.value;
     const next = withoutGone(value, gone);
-    const anchor = this._anchor && isUnder(this._anchor.system, gone) ? undefined : this._anchor;
+    const anchor = this._held.anchor && isUnder(this._held.anchor.system, gone) ? undefined : this._held.anchor;
     const cursor = this._cursor.value;
     const cursorGone =
       !!cursor && (isUnder(cursor.system, gone) || (!!cursor.ySystem && isUnder(cursor.ySystem, gone)));
-    if (next === value && anchor === this._anchor && !cursorGone) return false;
-    if (next !== value || anchor !== this._anchor) this.set(next, anchor);
+    if (next === value && anchor === this._held.anchor && !cursorGone) return false;
+    if (next !== value || anchor !== this._held.anchor) this.set(next, anchor);
     if (cursorGone) this._cursor.set(undefined);
     return true;
   }
@@ -791,7 +821,7 @@ export class SelectionModel extends ReactiveModel {
    * of it when the anchor is in none; nothing without an anchor).
    */
   private _restAround(value: Emphasized): Rest {
-    const a = this._anchor;
+    const a = this._held.anchor;
     if (!a) return NoRest;
     const r = partOf(value.location, a.system)?.ranges;
     if (r)
@@ -806,7 +836,7 @@ export class SelectionModel extends ReactiveModel {
 
   /** An extend's value: the anchor's range `loc` with what the extend keeps (`selection.extendScope`). */
   private _extended(loc: Location): Emphasized {
-    const r = this._rest;
+    const r = this._held.rest;
     if (this._scope === 'selection' || (!r.elements.keys.length && isEmptyLocation(r.location)))
       return { elements: EmptyKeys, location: loc, shown: loc };
     return this._compose(r.elements, unionLocations(r.location, loc));
@@ -817,7 +847,7 @@ export class SelectionModel extends ReactiveModel {
     let positions = subtractLocations(value.location, loc);
     const keep: Key[] = [];
     for (const k of value.elements.keys) {
-      const e = this._extents.get(keyId(k)) ?? this.extentOf?.(keySet([k]));
+      const e = this._held.extents.get(keyId(k)) ?? this.extentOf?.(keySet([k]));
       const left = e ? subtractLocations(e, loc) : undefined;
       if (!e || !left || locationsEqual(left, e)) keep.push(k);
       else positions = unionLocations(positions, left);
@@ -844,7 +874,7 @@ export class SelectionModel extends ReactiveModel {
     const el = hit.element;
     if (!el) return undefined;
     const id = keyId(el);
-    const kept = this._extents.get(id);
+    const kept = this._held.extents.get(id);
     if (
       kept &&
       (!hit.extent || kept === hit.extent || locationsEqual(subtractLocations(hit.extent, kept), EmptyLocation))
@@ -853,7 +883,7 @@ export class SelectionModel extends ReactiveModel {
     let e = hit.extent ?? EmptyLocation;
     if (this.extentOf) e = unionLocations(e, this.extentOf(keySet([el])));
     if (isEmptyLocation(e)) return hit.extent;
-    this._extents.set(id, e);
+    this._held.extents.set(id, e);
     return e;
   }
 
@@ -862,15 +892,15 @@ export class SelectionModel extends ReactiveModel {
     let shown = loc;
     const unknown: Key[] = [];
     for (const k of els.keys) {
-      const e = this._extents.get(keyId(k));
+      const e = this._held.extents.get(keyId(k));
       if (e) shown = unionLocations(shown, e);
       else unknown.push(k);
     }
     if (unknown.length && this.extentOf) shown = unionLocations(shown, this.extentOf(keySet(unknown)));
     // the extents kept are those still selected
-    if (this._extents.size > els.keys.length) {
+    if (this._held.extents.size > els.keys.length) {
       const keep = new Set(els.keys.map(keyId));
-      for (const id of [...this._extents.keys()]) if (!keep.has(id)) this._extents.delete(id);
+      for (const id of [...this._held.extents.keys()]) if (!keep.has(id)) this._held.extents.delete(id);
     }
     return { elements: els, location: loc, shown: isEmptyLocation(shown) ? EmptyLocation : shown };
   }

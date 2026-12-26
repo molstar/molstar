@@ -25,15 +25,15 @@ import type { StructFeature, StructFeatureContext } from '../../spec.js';
 import { formatsOf } from '../data-loads/index.js';
 import { type IsoLevel, volumeSourceId } from './config.js';
 import { DensityStreams } from './density.js';
+import { StreamingCells, streamOverCamera, Summaries, VolumeEngineEntries } from './engine.js';
+import { DensityChannelKind, DensityKind, StreamingTransformers } from './kinds.js';
 import { DensityRegionsModel, type VolumeInfo, VolumesModel } from './model.js';
 import { StreamingScopes } from './streaming-scopes.js';
 import type { StructSceneModel } from '../../models/scene.js';
-import { securityPartOf } from '../security/index.js';
-import * as Ccp4Format from '@molstar/engine/state/formats/volume/ccp4';
-import * as CubeFormat from '@molstar/engine/state/formats/volume/cube';
-import * as DscifFormat from '@molstar/engine/state/formats/volume/density-server';
-import * as Dsn6Format from '@molstar/engine/state/formats/volume/dsn6';
-import * as DxFormat from '@molstar/engine/state/formats/volume/dx';
+import { loadSubject } from '../../load/subject.js';
+import { readScopeOf, securityPartOf } from '../security/index.js';
+import type { LevelUnit } from './units.js';
+import { volumeWords } from './values.js';
 import * as VolumeOps from '@molstar/engine/state/transforms/volume/ops';
 import { transformersOf } from '../../session/transformers.js';
 
@@ -93,8 +93,11 @@ export interface StreamingState {
   /** Its `density` node, while streaming is on. */
   readonly ref?: Ref;
   readonly on: boolean;
-  /** `failed`: the info cell failed (its message); `waiting`: on, its first data not arrived yet. */
+  /** `failed`: nothing of it could be read (`message`); `waiting`: on, no data arrived yet. */
   readonly state: 'off' | 'waiting' | 'on' | 'failed';
+  /** While `waiting`: its first region is on its way (else nothing is asked for: no focus, hidden). */
+  readonly reading?: true;
+  /** Why it failed; while `on`: why the region asked for last could not be read (the one before is drawn). */
   readonly message?: string;
   /** `x-ray` or `em`, the entry's id and the server. */
   readonly kind?: string;
@@ -180,6 +183,13 @@ export interface SetVolumeRepresentationArgs {
   readonly value?: unknown;
 }
 
+declare module '../../values/types.js' {
+  interface StructValues {
+    /** In σ from the mean; `{ unit: 'absolute' }`: in the map's own units. */
+    isovalue: { value: number; takes: number; options: { readonly unit?: LevelUnit } };
+  }
+}
+
 declare module '../../commands/types.js' {
   interface StructModels {
     /** Each map with its statistics and histogram (plugin › Volumes). */
@@ -250,6 +260,16 @@ function loadSourceProblem(args: LoadVolumeArgs): Refusal {
     code: 'struct.data.source',
     field: given[1] ?? 'id',
   };
+}
+
+/** A level is a number of something: a bare one would be read by what draws it, far from who wrote it. */
+function isoLevelProblem(level: unknown): Refusal {
+  if (level === undefined) return undefined;
+  const { value, unit } = (level ?? {}) as Partial<IsoLevel>;
+  if (Number.isFinite(value) && (unit === 'sigma' || unit === 'absolute')) return undefined;
+  const code = 'struct.volume.iso-level';
+  const written = typeof level === 'number' && Number.isFinite(level) ? level : 1.5;
+  return { message: codeMessage(code, { written }), code, field: 'isoLevel' };
 }
 
 const commit = { category: 'Volume', effect: 'commit' as const };
@@ -325,7 +345,10 @@ export function volumeCommands(ctx: StructFeatureContext): StructCommand[] {
       ctx,
       {
         id: 'data.load-volume',
-        title: 'Download density',
+        loads: (args) => loadSubject(args, ctx.config),
+        before: async (args, c, signal, options) =>
+          (await runs()).beforeLoad(ctx, args, { signal, options, ...(c.assets ? { assets: c.assets } : {}) }),
+        title: 'Load density',
         description: "An entry's map, or EMDB",
         icon: 'volume',
         alias: ['map', 'emdb'],
@@ -361,7 +384,7 @@ export function volumeCommands(ctx: StructFeatureContext): StructCommand[] {
         }),
         reshapes: ['source', 'provider'],
         check: checks<LoadVolumeArgs>((args) => {
-          const problem = loadSourceProblem(args);
+          const problem = loadSourceProblem(args) ?? isoLevelProblem(args.isoLevel);
           if (problem || args.id === undefined) return problem;
           const sources = config.data.volume.sources;
           // v5's default; the plugin's earlier ids accepted (`VolumeSourceAliases`)
@@ -475,6 +498,9 @@ export function volumeCommands(ctx: StructFeatureContext): StructCommand[] {
         // a channel's drag is one step (a transaction's sends carry one gesture, plugin › History)
         coalesce: 'volume.set-streaming',
         reshapesScene: true,
+        // the headers read before the lane, the region after it
+        before: async (args, c, signal, options) =>
+          args.on === false ? undefined : (await runs()).beforeStreaming(ctx, args, c.assets, signal, options),
         params: () => ({
           structure: PD.Text(''),
           on: optional(PD.Boolean(true)),
@@ -576,28 +602,32 @@ export const Volume: StructFeature = {
   id: 'volume',
   title: 'Volumes',
   depends: ['data-loads', 'scene'],
-  // the cells a volume's load makes (its format's parse and volume transformers, the ops), so a session holding one
-  // opens again (plugin › Session › Data: the language lists what the composition lists)
-  session: { transformers: transformersOf(Ccp4Format, CubeFormat, DscifFormat, Dsn6Format, DxFormat, VolumeOps) },
+  // the ops and a stream's cells; a map's reader lists its own (plugin › Session › Data)
+  session: { transformers: [...transformersOf(VolumeOps), ...StreamingCells] },
   models(ctx) {
     const model = new VolumesModel(ctx.engine, ctx.config.volume.histogramBins);
-    const streams = new StreamingScopes(ctx.engine, () => securityPartOf(ctx.config)?.assets);
+    const streams = new StreamingScopes(
+      ctx.engine,
+      () => securityPartOf(ctx.config),
+      () => readScopeOf(ctx.runs.scope()),
+    );
     const regions = new DensityRegionsModel(ctx.engine);
     const density = new DensityStreams(ctx.commands.transactions, () => ctx.commands);
     Parts.set(ctx.config, { model, streams, regions, density });
     return { volumes: model.state, densityRegions: regions.state, density };
   },
   commands: volumeCommands,
-  async init(ctx) {
+  values: volumeWords,
+  init(ctx) {
     const { model, streams, regions, density } = Parts.get(ctx.config)!;
-    // streamed density's nodes (plugin › Volumes › Streaming), their kinds from a chunk (none in the app's start)
-    const { DensityChannelKind, DensityKind, StreamingTransformers } = await import('./kinds.js');
+    // streamed density's nodes (plugin › Volumes › Streaming)
     regions.behavior = StreamingTransformers.behavior;
+    // a region that failed updates no node
+    regions.onFailed = () => density._invalidate();
     const scene = ctx.models.scene as StructSceneModel;
     const kinds = [scene.registerKind(DensityKind), scene.registerKind(DensityChannelKind)];
-    // the readers, representations, themes and transforms from their own chunk; the format list read again
-    const { VolumeEngineEntries, streamOverCamera, Summaries } = await import('./engine.js');
-    // the rows' summaries (a representation's level and color, a map's voxel size): in the same chunk
+    // the readers, representations, themes and transforms registered with the engine; the format list read again. The
+    // rows' summaries: a representation's level and color, a map's voxel size
     model.summaries = Summaries;
     const unregister = VolumeEngineEntries.map((entry) => ctx.engine.register(entry));
     // streaming around the camera reads the camera model (the camera feature's, when composed), never the canvas

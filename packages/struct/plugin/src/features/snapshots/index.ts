@@ -17,11 +17,15 @@ import type { PluginState } from '@molstar/engine/state';
 import type { Cmd, NoArgs } from '../../commands/table.js';
 import type { BehaviorParams, GestureLink, StructBehavior } from '../../behaviors/types.js';
 import type { StructCommand } from '../../commands/types.js';
+import { heldLocation } from '../../load/described.js';
+import { isSceneEdit } from '../../models/overlay.js';
 import { optional, Unchanged } from '../../models/scene-edit.js';
 import { SessionLevels, type SessionLevel } from '../../session/types.js';
 import type { StructFeature, StructFeatureContext } from '../../spec.js';
+import { backgroundsOf } from '../../security/canvas-owner.js';
+import { securityPartOf } from '../security/index.js';
 import type { LinkCommand } from './links.js';
-import { SnapshotsModel } from './model.js';
+import { GivenUp, SnapshotsModel } from './model.js';
 
 export { type LinkCommand, type LinkContext, type LinkReading, parseLinkArgs, readLink, readOnLoad } from './links.js';
 export { SnapshotsModel, type SnapshotStep } from './model.js';
@@ -139,6 +143,8 @@ function badImage(image: string | undefined) {
 
 export function snapshotCommands(ctx: StructFeatureContext, model: SnapshotsModel): StructCommand[] {
   const view = { category: 'Snapshots', effect: 'view' as const };
+  // a step's camera, taken or shown, is the canvas's: one being made is waited for
+  const shows = { ...view, usesCanvas: () => true };
   const steps = () => model.steps.value;
   const some = () => (steps().length ? true : { message: 'No steps in the story', code: 'struct.snapshot.none' });
 
@@ -146,7 +152,7 @@ export function snapshotCommands(ctx: StructFeatureContext, model: SnapshotsMode
     { title?: string; description?: string; include?: readonly SessionLevel[]; image?: string },
     { key: string }
   > = {
-    ...view,
+    ...shows,
     id: 'snapshot.add',
     title: 'Add step',
     // a step holds no value half dragged (plugin › Persistence)
@@ -360,25 +366,29 @@ export function snapshotCommands(ctx: StructFeatureContext, model: SnapshotsMode
       return { message: 'Cleared the story' };
     },
   };
+  const shown = (key: string, onLoad: readonly LinkCommand[] | undefined) =>
+    onLoad ? { data: { onLoad }, message: `Showing "${key}"` } : { ...Unchanged(GivenUp), data: { onLoad: [] } };
   const apply: StructCommand<{ key: string }, { onLoad: readonly LinkCommand[] }> = {
-    ...view,
+    ...shows,
     id: 'snapshot.apply',
     title: 'Show step',
     safe: true,
     replacesData: true,
+    replacesScene: () => true,
     when: some,
     params: () => ({ key: key() }),
     async run(args) {
-      return { data: { onLoad: await model.apply(args.key) }, message: `Showing "${args.key}"` };
+      return shown(args.key, await model.apply(args.key));
     },
   };
   // not `safe`: a link never runs another link's commands; what it runs is checked as the link's. Its body is a chunk
   // of its own (`follow.ts`): only a document's visuals link
   const followLink: StructCommand<GestureLink, { ran: readonly LinkCommand[] }> = {
-    ...view,
+    ...shows,
     id: 'snapshot.follow-link',
     title: 'Follow a link',
     replacesData: true,
+    replacesScene: (args) => args.snapshotKey !== undefined,
     params: () => ({ snapshotKey: optional(key()), commands: optional(PD.Value<object>({})) }),
     run: async (args) => (await import('./follow.js')).followLink(model, args),
   };
@@ -388,23 +398,26 @@ export function snapshotCommands(ctx: StructFeatureContext, model: SnapshotsMode
     id: 'snapshot.next' | 'snapshot.previous',
     dir: 1 | -1,
   ): StructCommand<NoArgs, { onLoad: readonly LinkCommand[] }> => ({
-    ...view,
+    ...shows,
     ...keyed(dir === 1 ? 'ArrowRight' : 'ArrowLeft'),
     id,
     title: dir === 1 ? 'Next step' : 'Previous step',
     safe: true,
     replacesData: true,
+    replacesScene: () => true,
     when: some,
     async run() {
       const k = model.neighbor(dir)!;
-      return { data: { onLoad: await model.apply(k) }, message: `Showing "${k}"` };
+      return shown(k, await model.apply(k));
     },
   });
   const play: StructCommand<{ restart?: boolean; delayMs?: number }> = {
-    ...view,
+    ...shows,
     id: 'snapshot.play',
     title: 'Play the story',
     safe: true,
+    // (from where it is, it shows nothing new yet: each step it plays on to, as it does)
+    replacesScene: (args) => !!args.restart || !model.current.value,
     when: some,
     params: () => ({
       restart: optional(PD.Boolean(false)),
@@ -427,11 +440,12 @@ export function snapshotCommands(ctx: StructFeatureContext, model: SnapshotsMode
     model.transitionDuration.value > 0 ? true : { message: 'No animation in this step', code: 'struct.snapshot.none' };
   const plays = derive([model.playing, model.transitionPlaying], (a, b) => a || b);
   const togglePlay: StructCommand = {
-    ...view,
+    ...shows,
     ...keyed(' '),
     id: 'snapshot.toggle-play',
     title: 'Play or pause the story',
     safe: true,
+    replacesScene: () => !model.current.value,
     on: () => plays,
     when: () => {
       const has = some();
@@ -447,7 +461,7 @@ export function snapshotCommands(ctx: StructFeatureContext, model: SnapshotsMode
     },
   };
   const frame = (id: 'snapshot.frame-back' | 'snapshot.frame-forward', dir: 1 | -1): StructCommand => ({
-    ...view,
+    ...shows,
     ...keyed(dir === 1 ? '.' : ','),
     id,
     title: dir === 1 ? 'Animation forward a frame' : 'Animation back a frame',
@@ -462,7 +476,7 @@ export function snapshotCommands(ctx: StructFeatureContext, model: SnapshotsMode
     },
   });
   const seek: StructCommand<{ key?: string; time?: number }> = {
-    ...view,
+    ...shows,
     id: 'snapshot.seek',
     title: 'Seek',
     safe: true,
@@ -470,13 +484,13 @@ export function snapshotCommands(ctx: StructFeatureContext, model: SnapshotsMode
     when: some,
     params: () => ({ key: optional(key()), time: optional(PD.Numeric(0, { min: 0 })) }),
     async run(args) {
-      if (args.key !== undefined) await model.apply(args.key);
+      if (args.key !== undefined && !(await model.apply(args.key))) return Unchanged(GivenUp);
       if (args.time !== undefined) model.seek(args.time);
       return { message: 'Seeked' };
     },
   };
   const playTransition: StructCommand<{ key?: string; from?: number }> = {
-    ...view,
+    ...shows,
     id: 'snapshot.play-transition',
     title: 'Play the transition',
     safe: true,
@@ -490,7 +504,7 @@ export function snapshotCommands(ctx: StructFeatureContext, model: SnapshotsMode
   };
   return [
     add,
-    retake,
+    { ...retake, usesCanvas: () => true },
     remove,
     restore,
     move,
@@ -502,7 +516,7 @@ export function snapshotCommands(ctx: StructFeatureContext, model: SnapshotsMode
     setImage,
     setTransition,
     editTransition,
-    addFrame,
+    { ...addFrame, usesCanvas: () => true },
     clear,
     apply,
     followLink,
@@ -570,10 +584,44 @@ export const Snapshots: StructFeature = {
     const model = new SnapshotsModel(ctx.engine, ctx.config, ctx.clock, {
       links: () => ({ commands: ctx.commands, linkCommands: ctx.config.security.linkCommands }),
       runLink: async (c) => {
-        const r = await ctx.commands.run(c.id, c.args, { origin: 'link' });
+        const r = await ctx.commands.run(c.id, c.args, {
+          origin: 'link',
+          // the plugin's own doing, as a behavior's (Commands › Runner, Who is told)
+          scope: { origin: 'link', depth: 1 },
+        });
         return r.ok ? { ok: true } : { ok: false, message: r.message };
       },
+      isPlace: (ref) => {
+        const kind = ctx.models.scene.get(ref)?.kind;
+        return kind === 'structure' || kind === 'component';
+      },
       report: (issue) => ctx.report(issue),
+      numbers: () => ctx.models.scene.numbersNow(),
+      bringBack: (numbers) => ctx.models.scene.bringBack(numbers),
+      idle: () => ctx.runs.idle(),
+      replaces: () => ctx.runs.replaces(),
+      listed: (snapshot) => {
+        const { data, transition } = snapshot;
+        const { grants, canvas } = securityPartOf(ctx.config) ?? {};
+        for (const b of backgroundsOf(snapshot)) canvas?.keep(b, canvas.brought);
+        for (const d of [data, ...(transition?.frames.map((f) => f.data) ?? [])])
+          for (const t of d?.tree.transforms ?? []) if (t.params && t.version) grants?.keep(t.version, t.params);
+      },
+      // (one its archive lacks too: said, never looked for beside the page)
+      hasPicture: (src) => heldLocation(ctx, src) !== undefined,
+      picture: (src, { held, signal }) => {
+        // (a picture in the text itself is its own: nothing read, its bytes judged as any)
+        const known = heldLocation(ctx, src);
+        if (held && known === undefined) return undefined;
+        return import('./picture.js').then((m) => m.readPicture(ctx, src, known, signal));
+      },
+      unlisted: () => securityPartOf(ctx.config)?.grants.keepNone(),
+      applying: (camera) => {
+        // before the scene changes too: an edit's send runs beside this (plugin › Models › Overlay)
+        ctx.commands.transactions.drop(isSceneEdit);
+        return (ctx.models as Partial<typeof ctx.models>).focus?.leave?.(camera);
+      },
+      showing: (signal, work) => ctx.runs.showing(signal, work),
       applied: (key) => {
         if (ctx.events.wants('snapshot')) ctx.events.emit('snapshot', { kind: 'applied', key });
       },
@@ -591,7 +639,17 @@ export const Snapshots: StructFeature = {
     const offAdopt = adoptEngineTransitions(ctx, model);
     const offCurrent = followEngineApplied(ctx, model);
     const offSettle = ctx.settle.add(model.settleSource);
+    // the story is no part of the document: it goes with its scene (plugin › History, A scene replaced)
+    const offScene = ctx.checkpoint.add({
+      id: 'story',
+      revision: () => 0,
+      checkpoint: () => undefined,
+      restore: () => {},
+      ofScene: () => model.keep(),
+      still: (only) => model.still(only),
+    });
     return () => {
+      offScene();
       off();
       offAdopt();
       offCurrent();

@@ -845,4 +845,14 @@ describe('mol2 reader', () => {
     expect(atoms.x.toArray()).toEqual(reference.result.structures[0].atoms.x.toArray());
     expect(atoms.atom_type.toArray()).toEqual(reference.result.structures[0].atoms.atom_type.toArray());
   });
+
+  it('says what a file that is none lacks', async () => {
+    const parsed = async (text: string) => parseMol2(text, '').run();
+    for (const text of ['x', 'a line\nand another\n'])
+      expect(await parsed(text)).toMatchObject({ isError: true, message: 'No @<TRIPOS>MOLECULE in the file' });
+    expect(await parsed('@<TRIPOS>MOLECULE\nname\nnot a count\n')).toMatchObject({
+      isError: true,
+      message: 'No number of atoms under @<TRIPOS>MOLECULE',
+    });
+  });
 });

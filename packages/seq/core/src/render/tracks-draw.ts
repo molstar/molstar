@@ -18,7 +18,7 @@ import {
 } from './draw-lists.js';
 import type { Box, Emphasis } from './layer-type.js';
 import type { SeqTokens } from './tokens.js';
-import type { RenderConfig } from './config.js';
+import { fontSize, type RenderConfig } from './config.js';
 import { WarpKind } from './layout/strips.js';
 import { TranslateWarp } from './layout/warp.js';
 import { drawRail } from './rail.js';
@@ -89,7 +89,7 @@ const ViewDraws = passDraws<ViewLayout, Emphasis | undefined>({
  */
 function drawBackground(layout: ViewLayout, out: PassWriter, emphasis: Emphasis | undefined) {
   const { tokens, config } = layout;
-  out.fill(0, 0, layout.width, layout.height, tokens.colors['msui-bg']);
+  if (config.ground === 'page') out.fill(0, 0, layout.width, layout.height, tokens.colors['msui-bg']);
   const under = config.emphasis.selectionPlace === 'under' && emphasis !== undefined;
   const column = config.emphasis.selectionShape === 'column';
   for (let si = 0; si < layout.sections.length; si++) {
@@ -395,6 +395,10 @@ function drawStrips(
             if (marksIn(w.pass) > at) HoverDrew = 1;
           }
         }
+        if (pass === 'data' && isWaiting(lays, box, layout.config)) {
+          layout.waits = true;
+          if (!layout.quietLoading) drawLoading(w, box, tokens, layout.config);
+        }
         if (clip) w.unclip();
       }
       if (head >= 0 && head < nb) w.unclip();
@@ -470,6 +474,38 @@ function drawBreaks(out: PassWriter, b: readonly number[], axis: AxisTransform, 
       out.rectArgs();
     }
   }
+}
+
+/** The text a band says while nothing in it has been read yet (_spec/render-layer-types.md "Render", Data). */
+export const LoadingText = 'Loading';
+/** The layer types whose `pending` are `x0, x1, cut` spans of the band. */
+const SpanTypes: ReadonlySet<string> = new Set(['letters', 'secondary', 'values', 'ranges', 'variants', 'bands']);
+const LoadingWidth = 64;
+
+/** Whether a layer of a band with room for a word waits for all the band shows. */
+function isWaiting(lays: readonly LayerLayout[], box: Box, config: RenderConfig): boolean {
+  if (box.width < LoadingWidth || box.height < fontSize(config.labelFont)) return false;
+  for (let i = 0; i < lays.length; i++) {
+    const l = lays[i];
+    if (l.zoomIn || !SpanTypes.has(l.type.name)) continue;
+    const { pending } = l.lay as { pending?: readonly number[] };
+    if (!pending?.length) continue;
+    let waits = 0;
+    for (let k = 0; k + 2 < pending.length; k += 3) waits += pending[k + 1] - pending[k];
+    if (waits >= box.width - 2) return true;
+  }
+  return false;
+}
+
+/** `LoadingText` in the middle of a band over its pending fill, the label's font and the muted ink. */
+function drawLoading(w: PassWriter, box: Box, tokens: SeqTokens, config: RenderConfig): void {
+  const g = w.args;
+  g[0] = box.x + box.width / 2;
+  g[1] = box.y + box.height / 2 + 4;
+  g[2] = 0;
+  g[3] = box.width;
+  g[4] = tokens.colors['msui-text-muted'];
+  w.textArgs(LoadingText, Anchor.middle, config.labelFont);
 }
 
 /** The text a layer refused by the store's bounds says over its band (_spec/render-layer-types.md "Render", Data). */

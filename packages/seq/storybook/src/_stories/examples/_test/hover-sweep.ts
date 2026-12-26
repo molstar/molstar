@@ -8,7 +8,7 @@ import { type Location, rangesLocation } from '@molstar/seq-core/query';
 import { DrawLists, drawListsToSvg, type Frame, type SectionLayout, WarpKind } from '@molstar/seq-core/render';
 import { projectOntoView } from '@molstar/seq-core/view';
 import { CanvasBackend, type CanvasLike, type Context2D } from '@molstar/seq-viewer/canvas';
-import { describerFor } from '@molstar/seq-viewer/describe';
+import { type Describer, describerFor } from '@molstar/seq-viewer/describe';
 import { legendRows } from '@molstar/seq-viewer/legends';
 import type { SeqViewer } from '@molstar/seq-viewer/viewer';
 import { type Bounds, passBoxes, probesOf } from './hover-probes.js';
@@ -163,6 +163,8 @@ export interface Swept {
   readonly probes: number;
   /** Probes in a rail's grab zone (the rail's hover is its own). */
   readonly rails: number;
+  /** The cards that named a letter, each checked against the system's own. */
+  readonly letters: number;
   /** The layer types that answered a probe on their own marks (by the hit, never the probe). */
   readonly types: string[];
   readonly layouts: string[];
@@ -183,11 +185,64 @@ function typeOf(f: Frame, key: string): string | undefined {
   return f.layout.bridges?.list.some((b) => key.endsWith(`/${b.id}`) || key === b.id) ? 'bridge' : undefined;
 }
 
+type Card = NonNullable<ReturnType<Describer['describe']>>;
+
+const Complement: Readonly<Record<string, string>> = { A: 'T', C: 'G', G: 'C', T: 'A', U: 'A' };
+
+/**
+ * A system's letter as its document or its source stores it, read without a layer: a unit's from the molecule it is of,
+ * a source's from the tile that holds the position. '' for a molecule, a ligand written as `X`, and past the end;
+ * undefined while its tile is not here.
+ */
+function storedLetter(v: SeqViewer, system: string, position: number): string | undefined {
+  const model = v.view.model.value;
+  let s = model.systems.get(system);
+  if (s?.kind === 'atoms') return '';
+  while (s?.parent) {
+    position += s.parent.start;
+    s = model.systems.get(s.parent.system);
+  }
+  if (!s || model.molecular.molecules.get(s.address)?.residues) return '';
+  if (s.letters !== undefined) return /[^X]/.test(s.letters) ? (s.letters[position] ?? '') : '';
+  if (!s.source) return '';
+  const { store } = v.store;
+  const want = { source: s.source, system: s.name, start: position, end: position + 1, level: 1 };
+  store.bring([want]);
+  for (const k of store.keysOf(want)) {
+    const e = store.get(k);
+    if (e?.status !== 'loaded') return e?.status === 'empty' ? '' : undefined;
+    const t = e.tables.letters;
+    const l = t?.letters[position - t.start];
+    if (l !== undefined) return typeof l === 'string' ? l : (t!.alphabet?.[l] ?? '');
+  }
+  return '';
+}
+
+/**
+ * The letter a card must say: a residue's over its codon as stored (its card gives the residue's index), else the
+ * hovered place's own, a nucleotide's complement where the strand on screen is read backwards or its layer says `always`.
+ */
+function trueLetter(v: SeqViewer, s: SectionLayout | undefined, card: Card): string | undefined {
+  const h = v.hover.current;
+  const row = (label: string) => card.rows.find((r) => r.label === label)?.value;
+  const layers = s?.tracks.flatMap((t) => t.layers.filter((l) => l.type.name === 'letters')) ?? [];
+  if (row('Codon') !== undefined)
+    return storedLetter(v, layers.find((l) => l.key === h.layer)!.layer.data!.system!, Number(row('Index')));
+  const letter = storedLetter(v, h.system!, Math.floor(h.position));
+  const { alphabet } = v.view.model.value.systems.get(h.system!)!;
+  if (!letter || alphabet === 'protein') return letter;
+  const block = s?.section.blocks?.[h.block ?? s.section.blocks.findIndex((b) => b.systems.includes(h.system!))];
+  const { dir } = block?.axis ?? s!.section.axis;
+  const complement = layers[0]?.layer.params.complement;
+  if (complement === 'never' || (complement !== 'always' && dir === 1)) return letter;
+  return letter === 'A' && alphabet === 'rna' ? 'U' : (Complement[letter] ?? letter);
+}
+
 /**
  * The hover contract over one settled view: each probe's pointer move answers with (1) the probe's layer's hit (or an
  * upper layer's over the same point, recorded: the probe's type must answer somewhere in the view), (2) a hover mark
  * over the probe's point and over the hover's positions in each linked section, in the lists, the canvas and the SVG,
- * (3) a card with words.
+ * (3) a card with words, (4) whose letter is the hovered system's own.
  */
 export function sweepHover(v: SeqViewer, id: string, per = 4): Swept {
   const wrong: string[] = [];
@@ -196,6 +251,7 @@ export function sweepHover(v: SeqViewer, id: string, per = 4): Swept {
   const layouts = new Set<string>();
   const entries = new Map<string, Region>();
   let rails = 0;
+  let letters = 0;
   let linked = 0;
   let links = false;
   let cards = '';
@@ -264,6 +320,13 @@ export function sweepHover(v: SeqViewer, id: string, per = 4): Swept {
     // (3) a card with words
     const card = words.describe(h);
     if (!card || (!card.title && !card.rows.length)) wrong.push(`${where}: no card (hit ${h.layer})`);
+    // (4) the letter it says is what the hovered system has there, on the strand on screen: never another block's
+    const said = card?.rows.find((r) => r.label === 'Letter')?.value;
+    if (said !== undefined) {
+      letters++;
+      const own = trueLetter(v, s, card!);
+      if (said !== own) wrong.push(`${where}: letter ${said}, ${h.system} has ${own ?? 'one not here'} there`);
+    }
     cards += `${JSON.stringify(card ?? null)}\n`;
     // the legend entry the item reads as (outlined): the way back is swept by `sweepLegends`
     const entry = v.legends.hover.value;
@@ -277,6 +340,7 @@ export function sweepHover(v: SeqViewer, id: string, per = 4): Swept {
     wrong,
     probes: probes.length,
     rails,
+    letters,
     types: [...answered],
     layouts: [...layouts],
     linked,

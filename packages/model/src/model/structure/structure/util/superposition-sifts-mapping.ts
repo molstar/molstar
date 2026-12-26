@@ -1,5 +1,5 @@
 /**
- * Copyright (c) 2021-2022 mol* contributors, licensed under MIT, See LICENSE file for more info.
+ * Copyright (c) 2021-2026 mol* contributors, licensed under MIT, See LICENSE file for more info.
  *
  * @author David Sehnal <david.sehnal@gmail.com>
  * @author Sebastian Bittrich <sebastian.bittrich@rcsb.org>
@@ -17,6 +17,8 @@ export interface AlignmentResultEntry {
   transform: MinimizeRmsd.Result;
   pivot: number;
   other: number;
+  /** The atoms paired, in order. */
+  positions: Pick<MinimizeRmsd.Input, 'a' | 'b'>;
 }
 
 export interface AlignmentResult {
@@ -66,7 +68,7 @@ export function alignAndSuperposeWithSIFTSMapping(
       if (Number.isNaN(transform.rmsd)) {
         failedPairs.push([p.i, p.j]);
       } else {
-        entries.push({ transform, pivot: p.i, other: p.j });
+        entries.push({ transform, pivot: p.i, other: p.j, positions: { a, b } });
       }
     }
   }

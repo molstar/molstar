@@ -70,8 +70,7 @@ const lay = (v: SeqViewer) => {
 };
 
 const redraw = (v: SeqViewer) => {
-  vi.advanceTimersByTime(v.config.view.jumpMs + 1);
-  frames!.flush();
+  frames!.advance(v.config.view.jumpMs + 1);
   v.draw();
   frames!.flush();
 };

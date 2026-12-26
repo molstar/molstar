@@ -5,7 +5,8 @@
  */
 
 // A unit's unobserved positions kept inert (_spec/commands.md "Configuration", `selection.unobserved`): `live` (the
-// default) hovers them as any; `inert` hovers none of them (no box, no card) and a drag across them never selects them.
+// default) hovers them as any; `inert` hovers none of them (no box, no card) and a drag across them never selects them;
+// a lens is over them all the same (_spec/models.md "Lenses"): their letters are drawn, to be read.
 
 import { createSeqSpec } from '@molstar/seq-core/lang';
 import { partOf } from '@molstar/seq-core/query';
@@ -14,6 +15,7 @@ import { FakeCanvas } from '../canvas/_test/recording.js';
 import { CanvasBackend } from '../canvas/backend.js';
 import { viewerItem } from '../config.js';
 import { DefaultSeqViewerSpec } from '../default-spec.js';
+import { createLenses } from '../lens.js';
 import { unobservedRanges } from '../models/unobserved.js';
 import { createSeqViewer, type SeqViewer } from '../viewer.js';
 import { type Frames, installFrames } from './frames.js';
@@ -40,12 +42,15 @@ function spec() {
   return b.build();
 }
 
-async function make(unobserved: 'live' | 'inert') {
+async function make(unobserved: 'live' | 'inert', config: [string, unknown][] = []) {
   frames = installFrames();
   const viewer = createSeqViewer({
     ...DefaultSeqViewerSpec(),
     ui: undefined,
-    config: [[viewerItem('selection.unobserved'), unobserved]],
+    config: [
+      [viewerItem('selection.unobserved'), unobserved],
+      ...config.map(([k, v]) => [viewerItem(k as never), v] as const),
+    ] as never,
   });
   viewers.push(viewer);
   viewer.useBackend(new CanvasBackend(new FakeCanvas(), new FakeCanvas(), new FakeCanvas()));
@@ -91,5 +96,36 @@ describe('a unit’s unobserved positions', () => {
     v.selection.dragTo(36, hit(36));
     v.selection.endDrag();
     expect([...(partOf(v.selection.value.value.shown, Unit)?.ranges ?? [])]).toEqual([10, 30]);
+  });
+
+  it('`inert`: a lens is over each of them, hovered or not, and goes with the pointer', async () => {
+    // its letters too small to read, the lens at once
+    const v = await make('inert', [
+      ['lens.belowPx', 100],
+      ['lens.showMs', 0],
+      ['lens.graceMs', 0],
+    ]);
+    const lenses = createLenses(v);
+    const lens = lenses.follower.value;
+    const box = v.frame!.layout.sections[0].tracks[0].box;
+    const y = box.y + box.height / 2;
+    const at = (p: number) => v.input.move(box.x + ((p + 0.5) * box.width) / 40, y);
+    const read: (number | undefined)[] = [];
+    // straight onto one, on to the next, across the modeled ones and out at the other end
+    for (const p of [3, 4, 20, 35, 36]) {
+      at(p);
+      frames!.flush();
+      expect(v.hover.active).toBe(p === 20);
+      read.push(lens.shown.value && lens.current.value);
+    }
+    expect(read).toEqual([3, 4, 20, 35, 36]);
+    // off the letters from an unmodeled one: nothing was hovered, and it goes
+    v.input.move(box.x + box.width / 2, box.y + box.height + 200);
+    expect(lens.shown.value).toBeUndefined();
+    at(36);
+    expect(lens.shown.value).toBeDefined();
+    v.input.leave();
+    expect(lens.shown.value).toBeUndefined();
+    lenses.dispose();
   });
 });

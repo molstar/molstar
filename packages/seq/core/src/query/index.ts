@@ -87,6 +87,7 @@ export {
   partOf,
   positionCount,
   type RectInput,
+  positionLocation,
   rangesLocation,
   subtractLocations,
   unionLocations,
@@ -94,6 +95,7 @@ export {
 export type {
   ItemsRead,
   Numbering,
+  NumberingRun,
   QueryAnnotation,
   PropertyColumn,
   PropertyRead,

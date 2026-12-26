@@ -7,6 +7,7 @@
  * @author David Sehnal <david.sehnal@gmail.com>
  */
 
+import fs from 'node:fs';
 import path from 'node:path';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { stageCanvas } from '../../stage/stage-canvas.js';
@@ -290,7 +291,8 @@ describe('StatusLine', () => {
     ];
     status.setTasks(tasks(0));
     flush();
-    const pills = () => [...host.querySelectorAll('[data-task]')];
+    // (the line grows upward: the first is at its foot)
+    const pills = () => [...host.querySelectorAll('[data-task]')].reverse();
     const cancel = () => host.querySelectorAll<HTMLButtonElement>('button[aria-label^="Cancel"]:not([hidden])');
     const first = pills();
     const button = cancel()[0];
@@ -380,7 +382,7 @@ describe('tasks with parts (status §1, §2)', () => {
     const { status, aborted } = tree();
     const host = mount(() => <StatusLine status={status} />);
     flush();
-    const pills = [...host.querySelectorAll<HTMLElement>('[data-task]')];
+    const pills = [...host.querySelectorAll<HTMLElement>('[data-task]')].reverse();
     expect(pills).toHaveLength(2);
     expect(pills[0].textContent).toContain('Loading archive');
     expect(pills[0].textContent).toContain('Downloading 50 %');
@@ -717,7 +719,7 @@ describe('StatusLine labels', () => {
     expect(host.querySelector('button[data-tip="Probleme"]')).not.toBeNull();
     expect(host.querySelector('button[aria-label="Schließen"]')).not.toBeNull();
     const cancels = [...host.querySelectorAll('[data-task] button')].map((b) => b.getAttribute('aria-label'));
-    expect(cancels).toEqual(['Laden abbrechen', 'Rechnen abbrechen']);
+    expect(cancels).toEqual(['Rechnen abbrechen', 'Laden abbrechen']);
     status.retire();
   });
 
@@ -817,33 +819,48 @@ describe('default count words', () => {
     expect(press()).toBeUndefined();
   });
 
-  it('a message wraps: up to its lines where a press opens it whole, onto all it needs without one', () => {
+  it('a message is one line whatever it holds; cut, its tip has it whole, by pointer and by keyboard', () => {
     const status = new StatusModel();
-    const lines = (host: HTMLElement) =>
-      [...host.querySelectorAll<HTMLElement>('[data-kind] [data-tip-part]')].map((e) =>
-        e.style.getPropertyValue('--msui-status-lines'),
-      );
     const host = mount(() => (
       <>
         <StatusLine status={status} onOpenLog={() => {}} />
-        <StatusLine status={status} onOpenLog={() => {}} lines={1} />
         <StatusLine status={status} />
       </>
     ));
     status.post('A long message', 'info', { detail: 'and what to do' });
     flush();
-    expect(lines(host)).toEqual(['3', '1', '']);
-    // cut after its last line, the tip has the words whole, by pointer and by keyboard
-    const [words] = host.querySelectorAll<HTMLElement>('[data-kind] [data-tip-part]');
+    const css = fs.readFileSync(path.resolve(import.meta.dirname, '../status-line.module.css'), 'utf8');
+    expect(css).toMatch(/\.message \{[^}]*-webkit-line-clamp: 1;/);
+    const [words, alone] = host.querySelectorAll<HTMLElement>('[data-kind] [data-tip-part]');
     const body = words.closest('button')!;
     expect(body.getAttribute('data-tip')).toBe('Show the log');
-    Object.defineProperty(words, 'scrollHeight', { configurable: true, value: 80 });
-    Object.defineProperty(words, 'clientHeight', { configurable: true, value: 48 });
-    words.dispatchEvent(new PointerEvent('pointerover', { bubbles: true }));
+    const cut = (el: HTMLElement, by: number) => {
+      Object.defineProperty(el, 'scrollHeight', { configurable: true, value: 16 + by });
+      Object.defineProperty(el, 'clientHeight', { configurable: true, value: 16 });
+      el.dispatchEvent(new PointerEvent('pointerover', { bubbles: true }));
+    };
+    cut(words, 16);
     expect(body.getAttribute('data-tip')).toBe('A long message and what to do · Show the log');
-    Object.defineProperty(words, 'scrollHeight', { configurable: true, value: 48 });
+    // with no press the tip is the words alone, and none while they are whole
+    cut(alone, 16);
+    expect(alone.parentElement!.getAttribute('data-tip')).toBe('A long message and what to do');
+    cut(alone, 0);
+    expect(alone.parentElement!.hasAttribute('data-tip')).toBe(false);
+    Object.defineProperty(words, 'scrollHeight', { configurable: true, value: 16 });
     body.focus();
     expect(body.getAttribute('data-tip')).toBe('Show the log');
+  });
+
+  it('a message from elsewhere: its line breaks and unseen characters gone, cut at 400; whole in the log', () => {
+    const status = new StatusModel();
+    const host = mount(() => <StatusLine status={status} onOpenLog={() => {}} />);
+    const text = `Bad answer:\n\n<html>\u202e\n${'x '.repeat(5000)}`;
+    status.post(text, 'error');
+    flush();
+    const shown = host.querySelector('[data-kind] [data-tip-part]')!.textContent!;
+    expect(shown).toMatch(/^Bad answer: <html> x x .*…$/);
+    expect(shown.length).toBeLessThanOrEqual(400);
+    expect(status.log.latest(text)?.text).toBe(text);
   });
 
   it('a task’s pill is a button with `onTask`, told its id; its name does not change with its progress', async () => {
@@ -945,6 +962,32 @@ describe('default count words', () => {
       status.setTasks([]);
       expect(status.asked.value).toBeUndefined();
     });
+  });
+
+  it('a pill’s ✕ stays through its task, its place until it ends', () => {
+    const status = new StatusModel();
+    const host = mount(() => <StatusLine status={status} />);
+    const task = (id: string, label = id) => ({ id, label, abort: () => {} });
+    const show = (...tasks: { id: string; label: string; abort?(): void }[]) => {
+      status.setTasks(tasks);
+      flush();
+      // from the foot up, as the line grows
+      const line = host.querySelector('[data-task]')?.parentElement;
+      return [...(line?.children ?? [])].map((e) => e.getAttribute('data-task') ?? '').reverse();
+    };
+    expect(show(task('a'), task('b'), task('c'))).toEqual(['a', 'b', 'c']);
+    expect(show(task('b'), task('c'))).toEqual(['', 'b', 'c']);
+    expect(show(task('b'), task('c'), task('d'))).toEqual(['d', 'b', 'c']);
+    expect(show(task('d'))).toEqual(['d']);
+    expect(show()).toEqual([]);
+    show(task('e', 'Loading'));
+    const cancel = host.querySelector<HTMLButtonElement>('button[aria-label="Cancel Loading"]')!;
+    cancel.focus();
+    show({ id: 'e', label: 'Stopping…' });
+    expect(cancel.hidden).toBe(false);
+    expect(cancel.getAttribute('aria-disabled')).toBe('true');
+    expect(cancel.getAttribute('aria-label')).toBe('Cancel Loading');
+    expect(document.activeElement).toBe(cancel);
   });
 
   it('without `onTask` a pill is no button', () => {

@@ -12,7 +12,7 @@ import type { Dialect } from '../language/ir.js';
 // app's start carries this and nothing else of the extension (`script.run`'s params come with its chunk).
 
 export const CommandLanguageId = 'command-language';
-export const CommandLanguageTitle = 'PyMOL and VMD commands';
+export const CommandLanguageTitle = 'PyMOL, VMD and ChimeraX commands';
 
 /** The Console's rail tab (the viewer part's): `view.open` opens it. */
 export const ConsoleTabId = 'command-language.tab.console';
@@ -28,6 +28,10 @@ export interface ScriptRunArgs {
   readonly dialect: Dialect;
   readonly source: string;
   readonly files?: readonly ScriptFile[];
+  /** Where a file not among them is read: the page's address (`load model.pdb` is beside it). None: it is no file. */
+  readonly folder?: string;
+  /** False: the images made are answered, not downloaded too. */
+  readonly download?: boolean;
 }
 
 /** The script formats (the load option): a file of one opens the Console with it in the composer, runs nothing. */
@@ -45,6 +49,14 @@ export const ScriptFormats: readonly StructFormat[] = [
     label: 'VMD script',
     category: 'script',
     extensions: ['tcl', 'vmd'],
+    binary: false,
+    command: 'script.open',
+  },
+  {
+    id: 'chimerax-script',
+    label: 'ChimeraX script',
+    category: 'script',
+    extensions: ['cxc'],
     binary: false,
     command: 'script.open',
   },

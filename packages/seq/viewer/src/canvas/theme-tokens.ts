@@ -14,7 +14,7 @@ import {
   type SeqTokens,
 } from '@molstar/seq-core/render';
 import { colorHex as rgbHex, type CssColor, rgba32 } from '@molstar/ui/styles/color';
-import { readTokenValues, resolveColors, type TokenValues } from '@molstar/ui/styles/drawing';
+import { lengthPx, readTokenValues, resolveColors, type TokenValues } from '@molstar/ui/styles/drawing';
 import { type ThemeName, themeKindOf, themeOf } from '@molstar/ui/styles/theme';
 
 // The mounted viewer's token table (core _spec "Render", Tokens; viewer _spec "Canvas2D backend", Tokens): the custom
@@ -38,6 +38,9 @@ const FromTheme: Partial<Record<SeqTokenName, string>> = {
 const Fonts = ['--msui-font-sans', '--msui-font-mono'] as const;
 /** `--seq-logo-chroma` is a number, not a color. */
 const Chroma = '--seq-logo-chroma';
+/** A surface's corner, and whether the browser draws it a squircle (the UI's radii are half more then, ui styles §6). */
+const Radius = '--msui-radius-lg';
+const Corner = '--msui-corner-shape';
 const Colors = [...new Set([...SeqTokenNames.map((n) => `--${n}`), ...Object.values(FromTheme)])];
 
 /** The system colors forced colors name (`CanvasText` and the rest), as hex strings. */
@@ -56,7 +59,7 @@ const SystemNames = [
 ] as const satisfies readonly (keyof SystemColors)[];
 
 /** What the tables are read from: the custom properties, and the system colors for forced ones (`watchTokens`). */
-export const ThemeProperties: readonly string[] = [...Colors, ...Fonts, Chroma, ...SystemNames];
+export const ThemeProperties: readonly string[] = [...Colors, ...Fonts, Chroma, Radius, Corner, ...SystemNames];
 
 /** What a browser gives the system colors without a theme to say (its default light scheme), for one that cannot resolve them. */
 export const DefaultSystemColors: SystemColors = {
@@ -105,7 +108,7 @@ export function forcedColorTokens(tokens: SeqTokens, system: SystemColors = Defa
     'seq-wash': withAlpha(Highlight, 0.2),
     'seq-cell-edge': CanvasText,
   } satisfies Partial<Record<SeqTokenName, string>>);
-  return createTokens(tokens.theme, colors, tokens.fonts, tokens.logoChroma);
+  return createTokens(tokens.theme, colors, tokens.fonts, tokens.logoChroma, tokens.radius);
 }
 
 /** The system colors of a root's page. */
@@ -160,7 +163,10 @@ export function themeTables(root: Element, values: TokenValues = readTokenValues
     mono: text['--msui-font-mono'] || fallback.fonts.mono,
   };
   const chroma = Number.parseFloat(text[Chroma]);
-  const own = createTokens(kind, colors, fonts, chroma >= 0 ? chroma : fallback.logoChroma);
+  // the core's corner is a squircle by its own rule: a CSS squircle's radius a third less
+  const lg = lengthPx(root, text[Radius]);
+  const radius = lg === undefined ? fallback.radius : text[Corner] === 'squircle' ? (lg * 2) / 3 : lg;
+  const own = createTokens(kind, colors, fonts, chroma >= 0 ? chroma : fallback.logoChroma, radius);
   const forced = forcedColorsActive(root.ownerDocument.defaultView);
   return {
     shown: forced

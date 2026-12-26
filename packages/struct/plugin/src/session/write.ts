@@ -9,7 +9,8 @@
 
 import { hashBytes, type Node, type Value } from '@molstar/core/repr/tree';
 import type { StateTransform, StateTree } from '@molstar/core/state';
-import type { Asset } from '@molstar/core/util/assets';
+import { Asset, type AssetManager } from '@molstar/core/util/assets';
+import { archiveOf } from '@molstar/mvs/archive-entry';
 import type { StructIssue } from '../reporting/log.js';
 import { kindOfTransformer } from './language.js';
 import { refToId } from './ref-id.js';
@@ -125,6 +126,17 @@ export class SessionWriter {
     } else id = this.notHeld({ name: asset.name });
     this.#byEngineId.set(asset.id, id);
     return id;
+  }
+
+  /** The files of the opened archives that `sources` and the URL assets written name, each with its address. */
+  archives(manager: AssetManager, sources: Iterable<string | undefined>) {
+    const ids = new Set([...sources, ...[...this.assets.values()].map((a) => a.params.url as string)].map(archiveOf));
+    ids.delete(undefined);
+    if (!ids.size) return;
+    for (const { asset, file } of manager.assets) {
+      if (!Asset.isUrl(asset) || !ids.has(archiveOf(asset.url))) continue;
+      this.assets.get(this.engineAsset(Asset.File(file)))!.params.address = asset.url;
+    }
   }
 
   /** Once per save and code: a param that is no value. */

@@ -32,7 +32,7 @@ vi.mock('@molstar/struct-plugin', async (importOriginal) => {
 
 const { defaultPlugin, mountViewer } = await import('./fixture.js');
 const { Icon } = await import('@molstar/ui/components/icon/icon');
-const { StructIcons } = await import('@molstar/struct-plugin/commands/icons');
+const { StructIcons } = await import('@molstar/struct-plugin');
 
 let plugin: StructPlugin;
 let close: () => Promise<void>;

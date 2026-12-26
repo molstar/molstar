@@ -17,13 +17,13 @@ import { chordFromEvent, chordId, formatChord } from '@molstar/ui/keys/keys';
 import { type Child, domView, effect, For, frames, observeResize, Show, watch } from '@molstar/ui/dom';
 import { ViewEmpty, ViewToolbar } from '@molstar/ui/components/view/blocks';
 import type { Signature } from '../language/completion.js';
+import { DialectFacts } from '../language/dialect.js';
 import { type Dialect, DialectNames, Dialects } from '../language/ir.js';
 import { dialectPrefix } from '../language/script.js';
 import { classes } from './console-styles.js';
 import {
   type ConsoleCompletion,
   type ConsoleEntry,
-  ConsoleExamples,
   type ConsoleInspection,
   type ConsoleLine,
   type ConsoleModel,
@@ -32,7 +32,7 @@ import {
 import { commandLanguageModels } from './plugin.js';
 import { CommandLanguageId } from './stub.js';
 
-// The Console (_spec §11.2; the viewer's conditional rail tab place, always shown): the PyMOL / VMD console on
+// The Console (_spec §11.2; the viewer's conditional rail tab place, always shown): the PyMOL / VMD / ChimeraX console on
 // `@molstar/ui/dom` over the plugin part's `ConsoleModel`. The transcript (each run's status, dialect, command, time,
 // what it said, Edit), the empty state's examples, the composer (`ViewToolbar` with a field of two to eight lines, the
 // files given with it as chips, Run), its live line (what Enter will do; the keys while empty), the completion card over
@@ -146,11 +146,11 @@ function EmptyView(props: { model: ConsoleModel; onPick: (text: string) => void 
   return (
     <div class={classes.empty} data-console-empty="">
       <ViewEmpty>
-        Type the PyMOL or VMD commands you know; Enter runs them as one step, which Undo takes back.
+        Type the PyMOL, VMD or ChimeraX commands you know; Enter runs them as one step, which Undo takes back.
       </ViewEmpty>
       <div class={classes.examplesTitle}>Examples</div>
       <div class={classes.examples} role="list" aria-label="Examples">
-        <For each={derive(props.model.dialect, (d) => ConsoleExamples[d])}>
+        <For each={derive(props.model.dialect, (d) => DialectFacts[d].lines)}>
           {(example) => (
             <div role="listitem">
               <Button variant="ghost" size="xs" class={classes.example} onClick={() => props.onPick(example)}>
@@ -197,7 +197,7 @@ function LiveLine(props: { inspection: ConsoleInspection; usageShown: boolean })
 /** The card's header: the usage with the argument being typed in bold, then what the command does. */
 function SignatureView(props: { signature: Signature; dialect: Dialect }) {
   const { signature: sig, dialect } = props;
-  const sep = dialect === 'pymol' ? ', ' : ' ';
+  const sep = DialectFacts[dialect].separator;
   const parts: Child[] = [<span class={classes.sigName}>{sig.name}</span>, ' '];
   sig.params.forEach((p, k) => {
     if (k) parts.push(sep);
@@ -453,18 +453,18 @@ export function ConsoleView(props: { model: ConsoleModel; compact?: ReadonlyStat
           variant="ghost"
           size="sm"
           icon="upload"
-          title="Import a .pml, .tcl or .vmd script with the files it loads, or structure files (or drop them here)"
+          title="Import a .pml, .tcl, .vmd or .cxc script with the files it loads, or structure files (or drop them here)"
+          // its icon alone: beside three dialects its word would push Clear out of the narrow tab
+          aria-label="Import"
           onClick={() => picker.click()}
-        >
-          Import
-        </Button>
+        />
         <Button
           variant="ghost"
           size="sm"
           icon="trash-2"
           aria-label="Clear"
-          title={derive(clearReason, (r) => r ?? 'Clear the output')}
-          disabled={derive(clearReason, (r) => !!r)}
+          title="Clear the output"
+          reason={clearReason}
           onClick={() => model.clear()}
         />
         {picker}
@@ -542,8 +542,8 @@ export function ConsoleView(props: { model: ConsoleModel; compact?: ReadonlyStat
             size="sm"
             icon="arrow-up"
             aria-label="Run"
-            title={derive(runReason, (r) => r ?? 'Run (Enter)')}
-            disabled={derive(runReason, (r) => !!r)}
+            title="Run (Enter)"
+            reason={runReason}
             onClick={run}
           />
         </ViewToolbar>
@@ -554,7 +554,7 @@ export function ConsoleView(props: { model: ConsoleModel; compact?: ReadonlyStat
         </div>
       </div>
       <div class={classes.drop} aria-hidden="true">
-        Drop a .pml, .tcl or .vmd script with the files it loads
+        Drop a .pml, .tcl, .vmd or .cxc script with the files it loads
       </div>
     </div>
   ) as HTMLElement;
@@ -574,14 +574,13 @@ export const ConsoleTabView = domView<StructViewContext>(({ ctx }) => {
     void plugin.extensions.load(CommandLanguageId).then((r) => state.set(r.ok ? 'ready' : { error: r.message }));
   };
   load();
-  const compact = derive(ctx.shell.mode, (m) => m === 'compact');
   return (
     <div class={classes.tab} data-console-tab="">
       <Show when={derive(state, (s) => (s === 'ready' ? consoleModel(plugin) : undefined))}>
-        {(model) => <ConsoleView model={model} compact={compact} />}
+        {(model) => <ConsoleView model={model} compact={ctx.compact} />}
       </Show>
       <Show when={derive(state, (s) => (s === 'loading' ? true : undefined))}>
-        {() => <ViewEmpty>Loading the PyMOL and VMD commands…</ViewEmpty>}
+        {() => <ViewEmpty>Loading the PyMOL, VMD and ChimeraX commands…</ViewEmpty>}
       </Show>
       <Show when={derive(state, (s) => (typeof s === 'object' ? s.error : undefined))}>
         {(error) => (

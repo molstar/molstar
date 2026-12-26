@@ -2,6 +2,9 @@
 
 Mol* extension for mesh segmentations: a mesh CIF schema and streaming of segment meshes
 
+For a molecule in a web page, start with [`molstar`](https://molstar.org/docs/v6/start/in-a-page/); in an app, with
+[`@molstar/struct-viewer`](https://molstar.org/docs/v6/viewers/embedding-struct/).
+
 Handles mesh data for segmentations: a CIF schema for meshes, loading meshes as shapes, and mesh streaming, with example
 scripts. For plugin authors working with segmentation meshes.
 

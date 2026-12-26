@@ -127,7 +127,7 @@ interface LabelLine {
   lines' formats with the same parsers. A Seq\*-only line (a
   track's value) stays Seq\*'s.
 - **Lazy and bounded**: lines are computed for the hovered target only, after `config.interaction.labels.delayMs`, each
-  provider bounded by `config.interaction.labels.budgetMs` (one that overruns is skipped for that hover and counted; three in
+  provider bounded by `config.interaction.labels.budgetMs` (an extension's that overruns is counted, its line shown; three in
   a row disable it for the session with a log warning).
 - The engine's label manager is wrapped as one provider (`engine.labels`) until each of its providers is ported; a
   replacement-list row in plugin-context.md.
@@ -189,12 +189,16 @@ A press becomes a click only if the pointer moved less than `viewerSpec.interact
 before release: past it, it was a rotate or a pan and does nothing to the selection (A5), nor opens a menu: a right
 drag pans and never opens the canvas menu (the author, 2026-11-26: "right click + drag moves the structure, but also
 shows the context menu"); the browser's own menu is suppressed on the canvas. A right-click (or a long
-press on touch) on an atom or residue opens the **atom menu** in both modes (ux-principles.md); on empty canvas, the
-canvas menu (Reset camera, Back, Select all, Clear selection, Hide (or Show) legends, Screenshot). Neither a right-click nor Escape resets the
-camera by itself. Escape, after a tool and the overlays, clears the focus, then on the next press the selection (the
+press on touch) on an atom or residue opens the **atom menu** in both modes (ux-principles.md); on a volume, a shape
+or a particle list its Scene row's actions; on the sequence band the residue's or the sequence's; on empty canvas, the
+canvas menu, by what is focused, what is selected and the mode. Rows in one order (the thing, the selection, the mode,
+the view), what cannot apply left out; a menu's Select never changes the mode; the menu key opens the same ones. The
+mode is told in the status line on entering it, has a key (V), and is offered in the selection bar while a selection
+stands in Interact. A press that changed nothing says so in the status line. Neither a right-click nor Escape resets the
+camera by itself (a focus's end gives back what it moved). Escape, after a tool and the overlays, clears the focus, then on the next press the selection (the
 author, 2026-11-27; the toolbar's Clear focus does the first alone); never while typing in a field. A left click on empty canvas is v5's (the author, 2026-11-26: "double click on empty space resets
-camera?"): in Interact it resets the camera, in Select it clears the selection (with its Restore; Cmd/Ctrl+click resets
-the camera), and a double click on nothing resets the camera in both modes (`canvas.click-empty@interact`,
+camera?"): in Interact it ends the focus, the camera and the band back where they were (the author, 2026-12-25), and with nothing focused resets the camera; in Select it clears the selection (with its Restore; Cmd/Ctrl+click resets
+the camera), and a double click on nothing resets the camera in both modes (`canvas.click-empty@interact`: `focus.leave`,
 `canvas.dblclick-empty`: `camera.reset`); never an error.
 
 ### Code mocks

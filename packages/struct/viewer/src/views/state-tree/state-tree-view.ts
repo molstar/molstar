@@ -4,18 +4,12 @@
  * @author David Sehnal <david.sehnal@gmail.com>
  */
 
-// The state tree page's part view (viewer › State tree): the page is a chunk loaded at its first open, mounted into the
-// page's host once loaded; closed before then, nothing is mounted. The app's start carries none of it.
+// The state tree's chunk (viewer › State tree), loaded as it first shows: the app's start carries none of it. One that
+// fails to load (a redeploy since the page opened, the network) says so with Retry (`LazyPart`), never an empty panel.
 
-import type { ViewRenderer } from '@molstar/ui/dom';
-import type { StructViewContext } from '../../spec.js';
-import { lazyView } from '@molstar/ui/shell/view-frame';
+import { LoadOnce } from '@molstar/ui/load-once';
 
-/** Loads the page's chunk (once; a test or a host may load it ahead). */
-export const loadStateTreePage = () => import('./state-tree-page.js');
+export const StateTreeCode = new LoadOnce(() => import('./state-tree-page.js'));
 
-// a chunk that fails to load (a redeploy since the page opened, the network) says so: never an empty panel
-export const StateTreeView: ViewRenderer<StructViewContext> = lazyView(
-  () => loadStateTreePage().then((m) => m.StateTreePage),
-  { what: 'The State tree' },
-);
+/** Loads the chunk (once; a test or a host may load it ahead). */
+export const loadStateTreePage = () => StateTreeCode.load();

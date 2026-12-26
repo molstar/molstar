@@ -73,7 +73,7 @@ describe('measurement.list (plugin › Measurements, Read)', () => {
     expect(a.value).toMatch(/^\d+\.\d\d°$/);
     expect(Object.keys(a.style.values)).toEqual(['customText', 'textColor', 'textSize', 'color', 'linesSize']);
     expect(l.value).toBeUndefined();
-    expect(l.points.map((x) => x.name)).toEqual(['REA 200 · B [auth A]']);
+    expect(l.points.map((x) => x.name)).toEqual(['REA 200 · A [B in the file]']);
   });
 
   it('hidden: `visible` follows `measurement.set-visibility`', async () => {

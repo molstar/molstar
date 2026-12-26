@@ -14,6 +14,9 @@ import {
   StructureQuery,
   Queries,
   QueryContext,
+  type QueryTurns,
+  type QueryWork,
+  queryWorkOf,
   Model,
   Unit,
 } from '@molstar/model/model/structure';
@@ -78,13 +81,28 @@ export interface StructureComponentCache {
   entry?: StructureQueryHelper.CacheEntry;
   /** The component is the source structure itself (e.g. every element is selected), so its properties are not its own and it must not dispose them */
   isSource?: boolean;
+  /** What its query is part of, where it is not the change being made to the scene. */
+  work?: QueryWork;
 }
+
+type Component = SO.Molecule.Structure | typeof StateObject.Null;
 
 export function createStructureComponent(
   a: Structure,
   params: StructureComponentParams,
   cache: StructureComponentCache,
-) {
+): Component {
+  return StructureQuery.through(createStructureComponentInParts(a, params, cache));
+}
+
+/** In parts, for a transform (`QueryWorkMeter.run`); `turns`: those of the page, none: it runs through. */
+export function* createStructureComponentInParts(
+  a: Structure,
+  params: StructureComponentParams,
+  cache: StructureComponentCache,
+  turns?: QueryTurns,
+): StructureQuery.Parts<Component> {
+  if (turns?.isDue) yield;
   cache.source = a;
 
   let component: Structure = Structure.Empty;
@@ -146,13 +164,14 @@ export function createStructureComponent(
         default:
           assertUnreachable(params.type);
       }
-      const result = query(new QueryContext(a));
+      const result = yield* StructureQuery.parts(query, new QueryContext(a, { turns }));
       component = Sel.unionStructure(result);
       break;
     }
     case 'script':
     case 'expression': {
-      const { selection, entry } = StructureQueryHelper.createAndRun(a, params.type.params);
+      const work = cache.work ?? queryWorkOf(a);
+      const { selection, entry } = yield* StructureQueryHelper.createAndRunInParts(a, params.type.params, turns, work);
       cache.entry = entry;
       component = Sel.unionStructure(selection);
       break;
@@ -180,7 +199,19 @@ export function updateStructureComponent(
   oldParams: StructureComponentParams,
   newParams: StructureComponentParams,
   cache: StructureComponentCache,
-) {
+): StateTransformer.UpdateResult {
+  return StructureQuery.through(updateStructureComponentInParts(a, b, oldParams, newParams, cache));
+}
+
+/** As `createStructureComponentInParts`. */
+export function* updateStructureComponentInParts(
+  a: Structure,
+  b: SO.Molecule.Structure,
+  oldParams: StructureComponentParams,
+  newParams: StructureComponentParams,
+  cache: StructureComponentCache,
+  turns?: QueryTurns,
+): StructureQuery.Parts<StateTransformer.UpdateResult> {
   if (oldParams.type.name !== newParams.type.name) return StateTransformer.UpdateResult.Recreate;
 
   let updated = false;
@@ -227,7 +258,7 @@ export function updateStructureComponent(
 
       const entry = (cache as { entry: StructureQueryHelper.CacheEntry }).entry;
 
-      const selection = StructureQueryHelper.updateStructure(entry, a);
+      const selection = yield* StructureQueryHelper.updateStructureInParts(entry, a, turns);
       cache.source = a;
       b.data = Sel.unionStructure(selection);
       cache.isSource = b.data === a;

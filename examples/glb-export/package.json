@@ -48,6 +48,7 @@
     "typescript": "catalog:"
   },
   "molstar": {
+    "platform": "node",
     "entry": "src/index.ts",
     "filename": "index.js",
     "globalName": "molstar"

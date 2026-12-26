@@ -40,6 +40,7 @@ const LammpsTrajectoryProvider = DataFormatProvider({
   description: 'LAMMPSTRAJ',
   category: CoordinatesFormatCategory,
   stringExtensions: ['lammpstrj'],
+  transformers: [CoordinatesFromLammpstraj],
   parse: (plugin, data) => {
     const coordinates = plugin.state.data.build().to(data).apply(CoordinatesFromLammpstraj);
 

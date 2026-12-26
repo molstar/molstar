@@ -80,7 +80,7 @@ export function placeLabels(lay: RangesLay, ctx: LayoutContext) {
     if (lay.hx1[j] > lay.right[i]) lay.right[i] = lay.hx1[j];
   }
   // whole inside, else beside, else inside cut (range-labels.ts): an item labeled once
-  lay.labeled.clear();
+  if (lay.labeled.size) lay.labeled.clear();
   labelsInside(lay, ctx.text, ctx.tokens, 0);
   if (lay.labelY >= 0) placeBeside(lay, ctx);
   labelsInside(lay, ctx.text, ctx.tokens, ctx.config.labels.minChars);
@@ -164,7 +164,7 @@ function firstOfRuns(lay: RangesLay, ctx: LayoutContext, c: number): number {
   sortArrayRange(cand, 0, c, leftFirst);
   SortLeft = NoNumbers;
   const ends = lay.runEnds;
-  ends.clear();
+  if (ends.size) ends.clear();
   let k = 0;
   for (let q = 0; q < c; q++) {
     const i = cand[q];

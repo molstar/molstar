@@ -1,7 +1,8 @@
 /**
- * Copyright (c) 2018-2019 mol* contributors, licensed under MIT, See LICENSE file for more info.
+ * Copyright (c) 2018-2026 mol* contributors, licensed under MIT, See LICENSE file for more info.
  *
  * @author Alexander Rose <alexander.rose@weirdbyte.de>
+ * @author David Sehnal <david.sehnal@gmail.com>
  */
 
 import { ColorMap, type Color } from './color.js';
@@ -173,3 +174,16 @@ export const ColorNamesValueMap = (function () {
   });
   return map;
 })();
+
+/** A name by its value, the first a value has; made at the first color that asks. */
+let NameOf: Map<number, string> | undefined;
+
+/** A color as a person reads it: its name when it has one ("white"), else its hex ("#3362b2"). */
+export function colorWords(color: number): string {
+  if (!NameOf) {
+    NameOf = new Map();
+    for (const [name, value] of Object.entries(ColorNames)) if (!NameOf.has(value)) NameOf.set(value, name);
+  }
+  const c = color & 0xffffff;
+  return NameOf.get(c) ?? `#${c.toString(16).padStart(6, '0')}`;
+}

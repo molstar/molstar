@@ -44,7 +44,7 @@ import type { Fields, KindSpec, Language, ParamSpec, ParamType } from './languag
 import { OpKinds, overrideForm, overrideLanguage, readIdOps } from './ops.js';
 import { heldNodes, paramsNodes, slotsNodes, valueNodes } from './placed.js';
 import { type SkeletonNode, Skeletons } from './skeleton.js';
-import { typeName } from './type-names.js';
+import { typeName, unknownName } from './type-names.js';
 
 /** The body a node is in: its def, its root, its parameters (undefined where one's shape is none), the root's address. */
 export interface Body {
@@ -633,7 +633,12 @@ export function defsChecker(c: Checker, lang: Language, d: DefinitionsSpec): Def
         at(['children', i], () => {
           const kind = own(o.kinds, op.kind);
           if (!kind || op.kind === 'patch')
-            return c.report('repr.schema.kind.unknown', `Not a kind of ${o.id}`, OpKinds.join(', '), 'kind');
+            return c.report(
+              'repr.schema.kind.unknown',
+              unknownName(op.kind, `a kind of ${o.id}`, OpKinds),
+              OpKinds.join(', '),
+              'kind',
+            );
           if (op.id !== undefined) c.report('repr.schema.id.forbidden', `${op.kind} takes no id`, undefined, 'id');
           op.children?.forEach((_, j) =>
             c.report('repr.schema.parent.invalid', 'An op holds no children', undefined, 'children', j, 'kind'),

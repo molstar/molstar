@@ -129,7 +129,7 @@ export function layerSource(model: StaticModel, layer: ResolvedLayer): LayerSour
  * `mergeNear`: what a layer reads); without, exactly those in view (what a layer walks position by position).
  */
 export function dataRegions(src: LayerSource, axis: AxisTransform, hidden = false, near = true): number[] {
-  const vis = axis.visible([]);
+  const vis = axis.inView();
   if (hidden) {
     const b = axis.breaks([]);
     for (let i = 0; i + 2 < b.length; i += 3)
@@ -164,6 +164,7 @@ export const ReadGap = 16;
  * in view (150,000 single positions, EC-33) are read as a few regions, not a want each.
  */
 export function mergeNear(ranges: ArrayLike<number>, gap = ReadGap): number[] {
+  if (ranges.length === 2) return [ranges[0], ranges[1]];
   const out: number[] = [];
   for (let i = 0; i + 1 < ranges.length; i += 2) {
     const n = out.length;
@@ -171,6 +172,14 @@ export function mergeNear(ranges: ArrayLike<number>, gap = ReadGap): number[] {
     else out.push(ranges[i], ranges[i + 1]);
   }
   return out;
+}
+
+/** `mergeNear` of regions in any order (a window's pieces in display order: over a cyclic origin, reversed). */
+export function nearRegions(ranges: readonly number[]): number[] {
+  // sorted only when it must be: a pan over thousands of pieces lays letters each frame
+  for (let i = 2; i < ranges.length; i += 2)
+    if (ranges[i] < ranges[i - 1]) return mergeNear(HalfOpenRanges.normalize(ranges));
+  return mergeNear(ranges);
 }
 
 /** A region on the data's system carried onto the section's as pieces (`[start, end, …]`), into `out`. */
@@ -459,7 +468,7 @@ function sameSig(sig: Float64Array): boolean {
 
 /** The tiles' state over the regions read: loaded entries, and the data positions still pending or failed. */
 export interface TileRead {
-  readonly entries: Extract<DataEntry, { status: 'loaded' }>[];
+  entries: Extract<DataEntry, { status: 'loaded' }>[];
   /** `[start, end, …]` on the data's system. */
   readonly pending: number[];
   readonly failed: number[];
@@ -490,7 +499,7 @@ export function readTiles(
   const out: TileRead = { entries: [], pending: [], failed: [] };
   const known = data.coverage(src.source) !== undefined;
   // two regions can share a tile (a cyclic view wrapping a short system): each entry is read once
-  const seen = new Set<string>();
+  const seen = regions.length > 2 ? new Set<string>() : undefined;
   for (let i = 0; i + 1 < regions.length; i += 2) {
     const start = regions[i];
     const end = regions[i + 1];
@@ -531,8 +540,10 @@ export function readTiles(
     for (const key of keys) {
       const e = data.get(key);
       if (e?.status === 'loaded') {
-        if (!seen.has(key)) out.entries.push(e);
-        seen.add(key);
+        // (the first in a list made for it: a list grown from nothing takes room for seventeen)
+        if (!out.entries.length) out.entries = [e];
+        else if (!seen?.has(key)) out.entries.push(e);
+        seen?.add(key);
       } else if (e?.status === 'empty') continue;
       else if (e?.status === 'failed') out.failed.push(Math.max(start, e.region.start), Math.min(end, e.region.end));
       else if (e) out.pending.push(Math.max(start, e.region.start), Math.min(end, e.region.end));
@@ -562,6 +573,7 @@ function wantOf(
 
 /** Placeholders' x extents: data positions carried onto the section and to x (`x0, x1, cut` triples), into `out`. */
 export function placeholderSpans(src: LayerSource, axis: AxisTransform, ranges: readonly number[], out: number[]) {
+  if (!ranges.length) return out;
   const pieces: number[] = [];
   const merged = HalfOpenRanges.normalize(ranges);
   for (let i = 0; i + 1 < merged.length; i += 2) {

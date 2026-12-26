@@ -119,3 +119,22 @@ Line numbers are `master` at `e6918d9ee` (N59, N60: `e420b11ea`).
 | N58 | **A side column's head that rests alone**, its lower groups open. | `shell/folds.ts:86`: the head's fold is the column's | missing | moved out of `slice-10` (a design first); `slice-11` |
 | N59 | **A tool's drag hands on every sample**, with its time: the coalesced ones and the slop's. | `stage/stage-tools.ts:32`: `StagePointer`, one point a move | missing | `slice-11` |
 | N60 | **A pane beside the content as tall as its content**, the rest of its side the content's. | `shell/region-sizing.ts`: a node sized along its split only | missing | `slice-11` (a design first) |
+
+### An action at work, an inspector's and a row's parts
+
+From the audit of an app that composes the package (2026-12-24); evidence and lanes in `slice-12`'s plan.
+
+| # | Need | Stands | Work |
+|---|---|---|---|
+| N61 | Whether a command is running, for given values. | missing | `slice-12` |
+| N62 | An action that says it is working. | missing | `slice-12` |
+| N63 | One timing for waiting. | partly | `slice-12` |
+| N64 | A button of words alone that shows it is working. | missing | `slice-12` |
+| N65 | A form's button keeps the focus while it works. | wrong | `slice-12` |
+| N66 | One content state, for a row's line and a view's body. | partly | `slice-12` |
+| N67 | A lazy part that failed can be tried again. | partly | `slice-12` |
+| N68 | A bar of a few actions, the rest in "…". | missing | `slice-12` |
+| N69 | A color tile that opens its picker where it stands. | missing | `slice-12` |
+| N70 | The keyboard stays the app's when the focused element is removed. | wrong | `slice-12` |
+| N71 | A scale bar of the page's own, placed anywhere. | missing | `slice-12` |
+| N72 | Actions look like actions at rest, everywhere; what cannot be pressed never does. | partial: a rule for a block's toolbar only | `slice-12` |

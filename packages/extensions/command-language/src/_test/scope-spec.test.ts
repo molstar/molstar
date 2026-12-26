@@ -11,6 +11,8 @@ import { PymolReps, PymolRepsUnsupported } from '../language/pymol/args.js';
 import { PymolCommands } from '../language/pymol/commands.js';
 import { PymolSettings } from '../language/pymol/settings.js';
 import { PymolUnsupported } from '../language/pymol/unsupported.js';
+import { ChimeraXCommands } from '../language/chimerax/commands.js';
+import { ChimeraXAdorns, ChimeraXUnsupported } from '../language/chimerax/unsupported.js';
 import type { RepType } from '../language/ir.js';
 import type { Unsupported } from '../language/table.js';
 import { VmdCommands } from '../language/vmd/commands.js';
@@ -18,7 +20,7 @@ import { VmdColorMethodNames, VmdStyleNames } from '../language/vmd/styles.js';
 import { VmdUnsupported } from '../language/vmd/unsupported.js';
 import { MolstarReps } from '../struct/reps.js';
 
-// The scope tables (_spec/pymol.md, _spec/vmd.md) are written from the command tables, so they say what the code
+// The scope tables (_spec/pymol.md, _spec/vmd.md, _spec/chimerax.md) are written from the command tables, so they say what the code
 // does. This test fails when a file is not what the code says; `UPDATE_SPEC=1 pnpm test:unit
 // packages/extensions/command-language/src/_test/scope-spec.test.ts` writes them.
 
@@ -124,10 +126,46 @@ function vmd(): string {
   ].join('\n');
 }
 
+function chimerax(): string {
+  return [
+    '# ChimeraX: scope',
+    '',
+    'What the ChimeraX dialect does ([README](README.md) §3.4), written from the command tables by',
+    '`src/_test/scope-spec.test.ts` (`UPDATE_SPEC=1` writes it). Beta: read from its documentation, not yet compared with',
+    'the program line by line. `spec` is a specification (`#1/A:45@CA`, `ligand :<5`); an omitted one is everything.',
+    '',
+    '## Commands',
+    '',
+    '| Command | Usage | What it does in Mol\\* |',
+    '| --- | --- | --- |',
+    ...ChimeraXCommands.map(
+      (c) =>
+        `| ${code(c.name)}${c.aliases?.length ? ` (${c.aliases.map(code).join(', ')})` : ''} | ${code(c.usage)} | ${cell(c.summary)} |`,
+    ),
+    '',
+    'Also `help [command]`, and `open file.cxc`: a script given with this one runs in its place. A command, an option and',
+    'a keyword may be cut short while one word begins so.',
+    '',
+    '## Said and passed over',
+    '',
+    'What only adorns the picture: a warning, once, and the script goes on.',
+    '',
+    '| Command | Instead |',
+    '| --- | --- |',
+    ...Object.entries(ChimeraXAdorns).map(([k, why]) => `| ${code(k)} | ${cell(why)} |`),
+    '',
+    '## Not supported',
+    '',
+    ...unsupportedTable(ChimeraXUnsupported),
+    '',
+  ].join('\n');
+}
+
 describe('the scope spec', () => {
   for (const [name, text] of [
     ['pymol.md', pymol()],
     ['vmd.md', vmd()],
+    ['chimerax.md', chimerax()],
   ] as const) {
     it(`${name} is what the code says`, () => {
       const file = new URL(`../../_spec/${name}`, import.meta.url);

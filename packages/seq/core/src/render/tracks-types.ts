@@ -201,6 +201,10 @@ export interface ViewLayout {
   readonly sections: readonly SectionLayout[];
   /** What the layers need from the store now. */
   readonly wants: readonly Want[];
+  /** Whether a band drawn waits for all it shows (set as its data pass is drawn). */
+  waits?: boolean;
+  /** Its waiting bands do not say so yet (`FrameInput.quietLoading`). */
+  quietLoading?: boolean;
   /** The issues of this layout (a color it cannot read, a layer it cannot draw), each once. */
   readonly issues: readonly Issue[];
   /** The dynamic nodes this layout shows, with what they name (with `nodes.holdShown`): its owner holds them. */
@@ -240,6 +244,8 @@ export interface LayoutInput {
   readonly fillHeight?: number;
   /** A text's density (`FrameInput.textDensity`). */
   readonly textDensity?: 'regular' | 'compact';
+  /** The rulers' numbering, the host's (`FrameInput.rulerNumbering`). */
+  readonly rulerNumbering?: string;
   /** Draws the windows a figure leaves out by default (a ring's in an export). */
   readonly windows?: boolean;
   /** The clades a rows layer folds by its track's address, where its band gives none (an export's `folds`). */
@@ -292,7 +298,7 @@ export interface HeldDomains {
 /** What a layout keeps between frames: each layer's prepared form (per resolved layer) and its last layout. */
 export class LayoutState {
   readonly preps = new WeakMap<ResolvedLayer, unknown>();
-  readonly lays = new Map<string, { type: LayerType<any, any>; lay: unknown }>();
+  readonly lays = new Map<string, LayerLayout>();
   /**
    * Open scales' domains (_spec/themes-and-queries.md "Themes", Palettes and scales): the union over the layers naming each, of their
    * values in view, computed when the view settles and held while it moves.

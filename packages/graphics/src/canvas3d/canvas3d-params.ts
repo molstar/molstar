@@ -257,14 +257,18 @@ export function getCanvas3DParams(effects: EffectList): typeof Canvas3DParams {
 
 /**
  * `props` (e.g. of a snapshot), its renamed params' old values mapped (`migrateCanvas3DProps`), normalized to the
- * canvas params (`PD.normalizeParams`, defaults for the missing
- * children), the post-processing values of effects not in `effects` (an outside effect not listed yet) kept as given:
- * a canvas keeps them until the effect is listed (`Canvas3D.effects`)
+ * canvas params (`PD.normalizeParams`, defaults for the missing children, unless they are to be left out: `missing`
+ * 'skip'), the post-processing values of effects not in `effects` (an outside effect not listed yet) kept as given: a
+ * canvas keeps them until the effect is listed (`Canvas3D.effects`)
  */
-export function normalizeCanvas3DProps(effects: EffectList | undefined, props: unknown): Partial<Canvas3DProps> {
+export function normalizeCanvas3DProps(
+  effects: EffectList | undefined,
+  props: unknown,
+  missing: 'children' | 'skip' = 'children',
+): Partial<Canvas3DProps> {
   props = migrateCanvas3DProps(props);
   const params = effects ? getCanvas3DParams(effects) : Canvas3DParams;
-  const normalized: Partial<Canvas3DProps> = PD.normalizeParams(params, props, 'children');
+  const normalized: Partial<Canvas3DProps> = PD.normalizeParams(params, props, missing);
   const given = (props as Partial<Canvas3DProps> | undefined)?.postprocessing as Record<string, unknown> | undefined;
   if (!given || !normalized.postprocessing) return normalized;
   const postprocessing = normalized.postprocessing as Record<string, unknown>;
@@ -317,6 +321,11 @@ export const DefaultCanvas3DAttribs = {
    * first hover doesn't wait for compiling (`Canvas3D.prepare`)
    */
   warmUp: true,
+  /**
+   * a camera somebody placed (a view set, a person's own move: `Camera.placements`) stays while anything it was placed
+   * over is there, whatever comes or moves; false: new content out of view resets it, as in v5
+   */
+  keepPlacedCamera: false,
 };
 export type Canvas3DAttribs = typeof DefaultCanvas3DAttribs;
 export type PartialCanvas3DAttribs = {

@@ -27,6 +27,20 @@ Needs R1–R23 are built.
 - `packages/core/TODO.md`, Repr: the open items both slices filed (the CBOR tag block's IANA registration, a chunked
   column hash, move and rename inference in `diff`, a `set`'s values read by place below the cap, a use held in an
   `any` param validated as a use, and more).
+- State, transactions that overlap (`state/_spec/reconcile.md` §1): transaction 1 edits `b` and waits; transaction 2,
+  begun meanwhile by somebody else, breaks `a` and waits; 1 ends first. 1 is reverted for `a`, which it did not touch,
+  and says so; its revert took `a`'s edit back, so 2 ends as if all went well, its work gone. On master too. In Struct\*:
+  a story step beside a load in the lane. Needs: an update that says which transaction it is of (a handle `transaction`
+  gives its edits, passed on by the builders' commits and `updateTree`; no async context in a browser), failures kept by
+  it, and either a revert of its own edits only (a patch, not the tree from before) or transactions of strangers one
+  after another, which would make a step wait for a load.
+- State, the first of two overlapping transactions to end closes both (on master too): transaction 2 begins in 1 and
+  outlives it. From then on `withinTransaction` and `isUpdating` are false while 2 is open, its first plain edit clears
+  1's undo step, and its own `canUndo` adds none. Ending with the last record instead is not only `state.ts`'s: the
+  engine's managers (structure, volume and particles hierarchy, measurements) sync on `events.changed` with
+  `inTransaction` false and `isUpdating` false, so who awaited 1 would read them stale until 2 ends. `withinTransaction`
+  alone is no cure: a load of its own (`load-document.ts`) stopped beside a stranger's would not be put back. Needs the
+  handle above.
 - The PR for both slices: its message drafted for the authors, not opened.
 
 ## Next

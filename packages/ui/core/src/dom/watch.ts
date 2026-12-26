@@ -17,7 +17,7 @@ import {
   unfollow,
   versionOf,
 } from '@molstar/core/reactive/state';
-import type { Listenable, Unsubscribable } from '@molstar/core/reactive/types';
+import type { Listenable, ReadonlyState, Unsubscribable } from '@molstar/core/reactive/types';
 import { FrameLane, FrameState, flushFrame, requestFrame } from './frame.js';
 import { DomHost } from './host.js';
 import { DomCounts, DomProbe } from './probe.js';
@@ -25,6 +25,8 @@ import {
   getScope,
   type Live,
   type MaybeReactive,
+  onActive,
+  onCleanup,
   requireScope,
   runInScope,
   toStream,
@@ -156,6 +158,7 @@ export function flush(): void {
   } finally {
     flushing = false;
   }
+  tellInserted();
 }
 
 /** The frame's tick, after the frame states published: the microtask lane, then the frame lane, once each. */
@@ -453,6 +456,31 @@ function drainBindings(): void {
   } finally {
     draining = false;
   }
+  tellInserted();
+}
+
+let inserted: (() => void)[] = [];
+
+/**
+ * @internal Calls `fn` once what is being drawn is in the document: at the end of this drain or flush (in the same task,
+ * before any microtask what is drawn asked for), else in a microtask (drawn by a plain call).
+ */
+export function onceInserted(fn: () => void): void {
+  inserted.push(fn);
+  if (!draining && !flushing) DomHost.queueMicrotask(tellInserted);
+}
+
+function tellInserted(): void {
+  if (draining || flushing || !inserted.length) return;
+  const list = inserted;
+  inserted = [];
+  for (const fn of list) {
+    try {
+      fn();
+    } catch (e) {
+      reportUnhandledError(e);
+    }
+  }
 }
 
 /** A foreign source's values, written by a binding. */
@@ -667,6 +695,21 @@ export function effect<T>(source: MaybeReactive<T>, fn: (value: T) => void): voi
 }
 
 /**
+ * `effect` for a request (bring this into view, go to that): each acted on once. One asked before the part was made, or
+ * while its scope was paused, is acted on as it starts; as it only resumes, nothing is asked again.
+ */
+export function onAsked<T>(source: ReadonlyState<T>, fn: (value: T) => void): void {
+  const node = graphNode(source)!;
+  let seen: number | undefined;
+  effect(source, (value) => {
+    const now = versionOf(node);
+    if (now === seen) return;
+    seen = now;
+    fn(value);
+  });
+}
+
+/**
  * A frame state (`FrameState`, dom §3) for input in a component: `offer` the latest value at every event; it publishes
  * once a frame, and its pending offer goes with the current scope.
  */
@@ -674,4 +717,26 @@ export function frameState<T>(initial: T, equals?: (a: T, b: T) => boolean): Fra
   const s = new FrameState(initial, equals);
   getScope()?.onCleanup(() => s.dispose());
   return s;
+}
+
+/**
+ * `listen` in the current scope: `fn` at once as a source changes (no render, no wait for the flush: a few attributes
+ * every button writes), nothing followed while the scope is paused, `fn` once as it resumes. Not called at first.
+ */
+export function heard(sources: readonly ReadonlyState<unknown>[], fn: () => void): void {
+  let offs: (() => void)[] | undefined;
+  const stop = () => {
+    for (const off of offs ?? []) off();
+    offs = undefined;
+  };
+  let first = true;
+  onActive((active) => {
+    stop();
+    if (active) {
+      offs = sources.map((s) => listen(s, fn));
+      if (!first) fn();
+    }
+    first = false;
+  });
+  onCleanup(stop);
 }

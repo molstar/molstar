@@ -6,26 +6,28 @@
  * @author David Sehnal <david.sehnal@gmail.com>
  */
 
-import { derive, listen, type ReadonlyState, State } from '@molstar/core/reactive';
+import { derive, State } from '@molstar/core/reactive';
 import { isMenuKey } from '../keys/keys.js';
 import {
   actionKeys,
   actionName,
   actionNow,
-  type ActionSource,
   isCommandAction,
+  isInert,
   readAction,
 } from '../components/action/action.js';
+import { actionWorking } from '../components/working/working.js';
 import { Button } from '../components/button/button.js';
 import { type MenuItem, openMenu } from '../components/context-menu/context-menu.js';
 import { Icon, type IconRef } from '../components/icon/icon.js';
 import { captionName } from '../components/toolbar/caption-name.js';
-import { createRoot, DomHost, For, observeResize, onCleanup, rovingFocus, Show, setAttr, watch } from '../dom/index.js';
+import { DomHost, For, observeResize, rovingFocus, Show, setAttr, watch } from '../dom/index.js';
 import { isRtl } from '../dom/focus.js';
 import { classes } from './_generated/rail.module.css.js';
 import { classes as shellClasses } from './_generated/shell.module.css.js';
 import { railGroup } from './layout.js';
 import { fitRail, type RailEntry, railEntries, railHideIcon } from './rail.js';
+import { drawnItems } from './rail-items.js';
 import { type RailItem, type ShellModel } from './shell-model.js';
 import { putBackShown } from './put-back-view.js';
 import { putBackRows, railMenu } from './view-menu.js';
@@ -123,7 +125,7 @@ export function Rail(props: { shell: ShellModel; hideable: boolean }) {
   const press = (item: RailItem, anchor: HTMLElement) => {
     const now = actionNow(item, shell.source);
     // a command's goes to its source whatever it shows (action §3)
-    if (!now || (now.reason && !isCommandAction(item))) return;
+    if (!now || (isInert(now) && !isCommandAction(item))) return;
     if (now.run) return now.run(anchor);
     if (!item.menu) return;
     openMenu({ beside: anchor }, item.menu(), shell.source ? { source: shell.source } : {});
@@ -177,6 +179,7 @@ export function Rail(props: { shell: ShellModel; hideable: boolean }) {
     const item = e.item!;
     const reader = readAction(item, shell.source);
     const under = (<span class={classes.caption} />) as HTMLElement;
+    const slot = (<span style="display: contents" />) as HTMLElement;
     const el = (
       <button
         type="button"
@@ -186,6 +189,7 @@ export function Rail(props: { shell: ShellModel; hideable: boolean }) {
         aria-haspopup={item.menu && !isCommandAction(item) && !item.run ? 'menu' : undefined}
         onClick={(ev: MouseEvent) => press(item, ev.currentTarget as HTMLElement)}
       >
+        {slot}
         {under}
       </button>
     ) as HTMLElement;
@@ -199,7 +203,7 @@ export function Rail(props: { shell: ShellModel; hideable: boolean }) {
         drawn?.remove();
         icon = now.icon;
         drawn = icon ? (Icon({ name: icon }) as Element) : undefined;
-        if (drawn) el.prepend(drawn);
+        if (drawn) slot.append(drawn);
       }
       // its caption's words in its name; a key its shortcut, drawn as a hint, the name its action's (styles §10)
       const keys = actionKeys(now);
@@ -210,9 +214,10 @@ export function Rail(props: { shell: ShellModel; hideable: boolean }) {
       setAttr(el, 'aria-label', named.name);
       setAttr(el, 'aria-keyshortcuts', keys?.aria ?? named.keys);
       // the key is under the icon already
-      setAttr(el, 'data-tip', now.reason ?? actionName(now));
-      setAttr(el, 'aria-disabled', now.reason ? 'true' : undefined);
-      setAttr(el, 'aria-description', now.reason);
+      const why = now.reason ?? now.failed;
+      setAttr(el, 'data-tip', why ?? actionName(now));
+      setAttr(el, 'aria-disabled', isInert(now) ? 'true' : undefined);
+      setAttr(el, 'aria-description', why);
       setAttr(el, 'aria-pressed', now.on === undefined ? undefined : String(now.on));
       setAttr(under, 'hidden', !caption);
       setAttr(under, 'aria-hidden', hint ? 'true' : undefined);
@@ -220,6 +225,7 @@ export function Rail(props: { shell: ShellModel; hideable: boolean }) {
       const words = hint ? '' : (caption ?? '');
       if (under.textContent !== words) under.textContent = words;
     });
+    actionWorking(el, reader, { slot });
     return el;
   };
   const run = (name: string, tablist = false) => {
@@ -356,36 +362,6 @@ export function Rail(props: { shell: ShellModel; hideable: boolean }) {
     ) as Node,
   );
   return rail;
-}
-
-/**
- * The rail items that draw something, in the current scope: not one whose command nobody registered (action §2). It takes
- * no place in the rail, so a group of them draws no section and More holds none (shell §3.2).
- */
-function drawnItems(
-  items: ReadonlyState<readonly RailItem[]>,
-  source: ActionSource | undefined,
-): ReadonlyState<readonly RailItem[]> {
-  const out = new State<readonly RailItem[]>([], (a, b) => a.length === b.length && a.every((x, i) => x === b[i]));
-  let stop = () => {};
-  const read = () => {
-    stop();
-    createRoot((dispose) => {
-      stop = dispose;
-      const list = items.value;
-      const readers = list.map((i) => (isCommandAction(i) ? readAction(i, source) : undefined));
-      const tell = () => out.set(list.filter((_, i) => !readers[i] || !!readers[i]!.now()));
-      for (const r of readers) for (const s of r?.sources ?? []) onCleanup(listen(s, tell));
-      tell();
-    });
-  };
-  read();
-  const off = listen(items, read);
-  onCleanup(() => {
-    off();
-    stop();
-  });
-  return out.asReadonly;
 }
 
 /**

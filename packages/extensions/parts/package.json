@@ -1,0 +1,89 @@
+{
+  "name": "@molstar/parts-extension",
+  "version": "6.0.0-dev.1",
+  "type": "module",
+  "description": "Say a molecular picture in a page as small parts that combine: a structure, how it is shown, colors, labels, distances.",
+  "keywords": [
+    "molstar",
+    "molecule",
+    "protein",
+    "molecule-viewer",
+    "3d",
+    "pdb",
+    "mmcif",
+    "protein-viewer",
+    "alphafold",
+    "molecular-visualization"
+  ],
+  "license": "MIT",
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/molstar/molstar.git",
+    "directory": "packages/extensions/parts"
+  },
+  "engines": {
+    "node": ">=22.13.0"
+  },
+  "exports": {
+    ".": {
+      "molstar-src": "./src/struct/index.ts",
+      "types": "./lib/struct/index.d.ts",
+      "import": "./lib/struct/index.js"
+    },
+    "./parts": {
+      "molstar-src": "./src/struct/parts-only.ts",
+      "types": "./lib/struct/parts-only.d.ts",
+      "import": "./lib/struct/parts-only.js"
+    }
+  },
+  "files": [
+    "lib",
+    "src",
+    "!**/_test/**",
+    "!**/*.tsbuildinfo"
+  ],
+  "scripts": {
+    "build": "tsc -b",
+    "typecheck": "tsc -b"
+  },
+  "dependencies": {
+    "tslib": "catalog:"
+  },
+  "devDependencies": {
+    "@molstar/core": "workspace:^",
+    "@molstar/graphics": "workspace:^",
+    "@molstar/io": "workspace:^",
+    "@molstar/model": "workspace:^",
+    "@molstar/engine": "workspace:^",
+    "@molstar/struct-query-language": "workspace:^",
+    "@molstar/struct-plugin": "workspace:^",
+    "@molstar/struct-viewer": "workspace:^",
+    "@molstar/ui": "workspace:^",
+    "@molstar/mvs-builder": "workspace:^",
+    "@molstar/model-archive-extension": "workspace:^",
+    "@types/node": "catalog:",
+    "@types/webxr": "catalog:",
+    "typescript": "catalog:"
+  },
+  "peerDependencies": {
+    "@molstar/core": "workspace:^",
+    "@molstar/graphics": "workspace:^",
+    "@molstar/io": "workspace:^",
+    "@molstar/model": "workspace:^",
+    "@molstar/engine": "workspace:^",
+    "@molstar/struct-query-language": "workspace:^",
+    "@molstar/struct-plugin": "workspace:^",
+    "@molstar/struct-viewer": "workspace:^",
+    "@molstar/ui": "workspace:^",
+    "@molstar/mvs-builder": "workspace:^",
+    "@molstar/model-archive-extension": "workspace:^"
+  },
+  "homepage": "https://molstar.org",
+  "bugs": {
+    "url": "https://github.com/molstar/molstar/issues"
+  },
+  "publishConfig": {
+    "access": "public",
+    "tag": "dev"
+  }
+}

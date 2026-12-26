@@ -2,6 +2,7 @@
  * Copyright (c) 2018-2026 mol* contributors, licensed under MIT, See LICENSE file for more info.
  *
  * @author Alexander Rose <alexander.rose@weirdbyte.de>
+ * @author David Sehnal <david.sehnal@gmail.com>
  */
 
 import { ColorTheme } from './color.js';
@@ -64,13 +65,17 @@ namespace Theme {
     data: ThemeDataContext,
     props: Props,
   ) {
-    await theme.colorThemeRegistry.get(props.colorTheme.name).ensureCustomProperties?.attach(ctx, data);
-    await theme.sizeThemeRegistry.get(props.sizeTheme.name).ensureCustomProperties?.attach(ctx, data);
+    await theme.colorThemeRegistry
+      .get(props.colorTheme.name)
+      .ensureCustomProperties?.attach(ctx, data, props.colorTheme.params);
+    await theme.sizeThemeRegistry
+      .get(props.sizeTheme.name)
+      .ensureCustomProperties?.attach(ctx, data, props.sizeTheme.params);
   }
 
   export function releaseDependencies(theme: ThemeRegistryContext, data: ThemeDataContext, props: Props) {
-    theme.colorThemeRegistry.get(props.colorTheme.name).ensureCustomProperties?.detach(data);
-    theme.sizeThemeRegistry.get(props.sizeTheme.name).ensureCustomProperties?.detach(data);
+    theme.colorThemeRegistry.get(props.colorTheme.name).ensureCustomProperties?.detach(data, props.colorTheme.params);
+    theme.sizeThemeRegistry.get(props.sizeTheme.name).ensureCustomProperties?.detach(data, props.sizeTheme.params);
   }
 }
 
@@ -94,9 +99,10 @@ export interface ThemeProvider<
    * created without data is taken; see `getColorThemeSignature`)
    */
   readonly getSignatureGranularities?: (props: PD.Values<P>) => readonly G[];
+  /** The data the theme reads. `props` are the theme's where it is drawn with, for one whose props say what it reads. */
   readonly ensureCustomProperties?: {
-    attach: (ctx: CustomProperty.Context, data: ThemeDataContext) => Promise<void>;
-    detach: (data: ThemeDataContext) => void;
+    attach: (ctx: CustomProperty.Context, data: ThemeDataContext, props?: PD.Values<P>) => Promise<void>;
+    detach: (data: ThemeDataContext, props?: PD.Values<P>) => void;
   };
 }
 

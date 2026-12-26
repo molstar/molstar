@@ -33,6 +33,25 @@ const engineBackground = (p: StructPluginInternals, color: number) =>
     renderer: { ...p.host.engine.canvas3d!.props.renderer, backgroundColor: Color(color) },
   });
 
+describe('the first frame', () => {
+  it('waits for the look, the device settings and the background: none is drawn with the defaults', async () => {
+    q = (await testStructPlugin()) as StructPluginInternals;
+    await q.commands.run('canvas.set-shown-background', { color: 0x336699 });
+    const standIn = standInCanvasHost();
+    const atRelease: number[] = [];
+    const holds: Promise<unknown>[] = [];
+    Object.assign(standIn.canvas3d, {
+      holdFrames: (until: Promise<unknown>) =>
+        holds.push(until.then(() => atRelease.push(standIn.props.renderer.backgroundColor))),
+    });
+    await q.attachCanvas(standIn.host);
+    // held in the attach itself, before any frame
+    expect(holds).toHaveLength(1);
+    await holds[0];
+    expect(atRelease).toEqual([0x336699]);
+  });
+});
+
 describe('the engine writes the view', () => {
   it("a step's background becomes the look's", async () => {
     const standIn = await attached();

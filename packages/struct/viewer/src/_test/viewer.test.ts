@@ -6,7 +6,7 @@
  * @author David Sehnal <david.sehnal@gmail.com>
  */
 
-import { afterAll, beforeAll, describe, expect, it } from 'vitest';
+import { afterAll, beforeAll, describe, expect, it, vi } from 'vitest';
 import { flush } from '@molstar/ui/dom';
 import { ordered, overridden } from '@molstar/ui/contribution-order';
 import { BandMaxShare } from '@molstar/ui/shell/layout';
@@ -14,13 +14,17 @@ import { State } from '@molstar/core/reactive';
 import type { StructPlugin } from '@molstar/struct-plugin';
 import { DefaultStructPluginSpec } from '@molstar/struct-plugin/default';
 import { testStructPlugin } from '@molstar/struct-plugin/testing';
+import { standInCanvasHost } from '@molstar/struct-plugin/testing-canvas';
+import { hostCanvasHost } from '../host.js';
 import {
+  type CanvasHostMaker,
   createStructViewer,
   DefaultStructViewerSpec,
+  domCanvasHost,
   hoverPlacement,
-  resolvePlaces,
   type StructViewerSpec,
 } from '../index.js';
+import { resolvePlaces } from '../testing.js';
 
 // `createStructViewer` over a real plugin (viewer › Composition): the spec's parts registered with the shell, the
 // `view.*` commands mounted on the plugin, the page in the host's element; disposal takes all of it back; a spec naming
@@ -51,7 +55,7 @@ describe('createStructViewer', () => {
       expect(root.getAttribute('data-msui-theme')).toBe('auto');
       // the rail's tabs in the spec's order, the foot after the work
       const rail = [...root.querySelectorAll('nav button[aria-label]')].map((b) => b.getAttribute('aria-label'));
-      expect(rail.slice(0, 6)).toEqual(['Home', 'Scene', 'Selection', 'State tree', 'Snapshots', 'Animation']);
+      expect(rail.slice(0, 5)).toEqual(['Home', 'Scene', 'Selection', 'Snapshots', 'Export']);
       expect(rail.indexOf('History')).toBeGreaterThan(rail.indexOf('Snapshots'));
       // the page's commands, on the plugin while the viewer lives
       expect(plugin.commands.get('view.open')).toBeDefined();
@@ -98,6 +102,30 @@ describe('createStructViewer', () => {
     }
   });
 
+  it('asks for the canvas’s code as it starts, before the page and the canvas are made (viewer › Ports › Canvas host)', async () => {
+    const el = host();
+    const calls: string[] = [];
+    const canvasHost: CanvasHostMaker = () => {
+      calls.push('made');
+      return standInCanvasHost([400, 300]).host;
+    };
+    canvasHost.request = (backends, device) => {
+      expect(backends).toBe(plugin.models.canvas.backends);
+      expect(device).not.toHaveProperty('effects');
+      calls.push(`asked, ${el.childElementCount} in the page`);
+    };
+    const viewer = await createStructViewer(plugin, el, undefined, { canvasHost });
+    await viewer.dispose();
+    el.remove();
+    expect(calls).toEqual(['asked, 0 in the page', 'made']);
+    // a host's own backend is the one asked for (v5's `webgl` is no device setting)
+    const request = vi.spyOn(domCanvasHost, 'request').mockImplementation(() => {});
+    hostCanvasHost({ graphicsBackend: 'webgl' }).request!(plugin.models.canvas.backends, {
+      powerPreference: 'low-power',
+    });
+    expect(request.mock.calls[0][1]).toMatchObject({ backend: 'webgl', powerPreference: 'low-power' });
+  });
+
   it('a part id nobody contributes fails creation naming it, and leaves nothing (EC-221)', async () => {
     const el = host();
     const spec: StructViewerSpec = { ...DefaultStructViewerSpec(), tabs: ['core.tab.scene', 'host.tab.notes'] };
@@ -129,8 +157,6 @@ describe('createStructViewer', () => {
       'host.tab.notes',
       'core.tab.scene',
       'core.tab.selection',
-      'core.tab.state-tree',
-      'core.tab.animation',
       'core.tab.export',
       'core.tab.history',
       'core.tab.settings',

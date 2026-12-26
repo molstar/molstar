@@ -4,11 +4,15 @@
  * @author David Sehnal <david.sehnal@gmail.com>
  */
 
+import { readFileSync } from 'node:fs';
+import type { LocationColor } from '@molstar/graphics/theme/color';
+import { Structure, StructureElement } from '@molstar/model/model/structure';
 import type { StructExtension, StructPlugin } from '@molstar/struct-plugin';
 import { DefaultStructPluginSpec } from '@molstar/struct-plugin/default';
-import { hemeCif, recordingAssets, testStructPlugin } from '@molstar/struct-plugin/testing';
+import { hemeCif, recordingAssets, testStructPlugin, trackSays } from '@molstar/struct-plugin/testing';
 import { afterEach, describe, expect, it } from 'vitest';
-import { PDBe, PDBeCommandIds, QualityThemeName } from '../struct-plugin.js';
+import { PDBe, PDBeCommandIds, QualityThemeName, QualityTrackId } from '../struct-plugin.js';
+import { StructureQualityReportColorTheme, ValidationColors } from '../structure-quality-report/color.js';
 import { QualityLabel } from '../struct/plugin.js';
 
 // PDBe's Struct* part (the package's `_spec`): the quality report's theme listed before the part loads, applied through
@@ -141,6 +145,119 @@ describe('PDBe (Struct*)', () => {
     expect(line(0)).toBe('Validation: clashes, sidechain-outliers');
   });
 
+  it('the issues track: added, the report is fetched once; its cell is the hover line’s words; a failed fetch adds none', async () => {
+    const { p, structure, assets } = await setup();
+    expect(p.models.sequence.band(structure).tracks).not.toContain(QualityTrackId);
+    const r = await run(p, 'sequence.add-track', { structure, track: QualityTrackId });
+    expect(r.ok, r.message).toBe(true);
+    await p.settle();
+    expect(assets.reads.filter((u) => u.includes('/residuewise_outlier_summary/'))).toHaveLength(1);
+    const data = p.models.scene.structureData(structure)!;
+    const loci = { structure: data, elements: [{ unit: data.units[0], indices: [0] }] };
+    const line = QualityLabel.line({} as never, { loci: () => loci as never } as never)?.text;
+    expect(line).toBe('Validation: clashes, sidechain-outliers');
+    expect(`Validation: ${trackSays(p, QualityTrackId, 0)}`).toBe(line);
+    await p.dispose();
+
+    const { p: q, structure: s } = await setup(
+      hemeCif().replace(/HEME/g, '1TQN'),
+      recordingAssets(() => undefined),
+    );
+    expect((await run(q, 'sequence.add-track', { structure: s, track: QualityTrackId })).message).toMatch(/from PDBe/);
+    expect(q.models.sequence.band(s).tracks).not.toContain(QualityTrackId);
+  });
+
+  it('the issues track by the author’s numbers with insertion codes, a residue not modeled between', async () => {
+    // the repository's INS1: authors' 50, 51, 52, 52A, 52B, 53 …; its residue 51 taken out of the model here
+    const file = readFileSync(new URL('../../../../../data/examples/ins1.cif', import.meta.url), 'utf8');
+    const cif = file
+      .split('\n')
+      .filter((l) => !/^ATOM .* VAL /.test(l))
+      .join('\n')
+      .replace(/INS1/g, '1INS');
+    const residue = (n: number, ins: string, ...issues: string[]) => ({
+      author_residue_number: n,
+      author_insertion_code: ins,
+      outlier_types: issues,
+    });
+    const residues = [residue(52, '', 'clashes'), residue(52, 'A', 'RSRZ', 'clashes'), residue(53, '', 'rama')];
+    const molecules = [{ entity_id: 1, chains: [{ struct_asym_id: 'A', models: [{ model_id: 1, residues }] }] }];
+    const { p, structure } = await setup(
+      cif,
+      recordingAssets((url) =>
+        url.includes('/residuewise_outlier_summary/') ? JSON.stringify({ '1ins': { molecules } }) : undefined,
+      ),
+    );
+    const r = await run(p, 'sequence.add-track', { structure, track: QualityTrackId });
+    expect(r.ok, r.message).toBe(true);
+    await p.settle();
+    const says = [0, 1, 2, 3, 4, 5].map((i) => trackSays(p, QualityTrackId, i));
+    expect(says).toEqual(['No Issues', undefined, 'clashes', 'RSRZ, clashes', 'No Issues', 'rama']);
+    const bars: number[][] = [];
+    const walk = (n: any) => {
+      if (n.kind === 'values') bars.push([...n.params.values].slice(0, 6));
+      for (const c of n.children ?? []) walk(c);
+    };
+    walk(p.models.sequence.current!.spec.root.value);
+    expect(bars).toEqual([[0, Number.NaN, 1, 2, 0, 1]]);
+  });
+
+  it('each model of a file has its own issues, read from one report: the track’s bars and the label’s', async () => {
+    const file = readFileSync(new URL('../../../../../data/examples/ins1.cif', import.meta.url), 'utf8');
+    const atoms = file.split('\n').filter((l) => l.startsWith('ATOM'));
+    const second = atoms.map((l, i) => l.replace(/^ATOM \d+/, `ATOM ${atoms.length + i + 1}`).replace(/ 1$/, ' 2'));
+    const last = atoms[atoms.length - 1];
+    const cif = file.replace(last, () => `${last}\n${second.join('\n')}`).replace(/INS1/g, '1INS');
+    const model = (model_id: number, n: number) => ({
+      model_id,
+      residues: [{ author_residue_number: n, author_insertion_code: '', outlier_types: ['clashes'] }],
+    });
+    const molecules = [{ entity_id: 1, chains: [{ struct_asym_id: 'A', models: [model(1, 50), model(2, 53)] }] }];
+    const assets = recordingAssets((url) =>
+      url.includes('/residuewise_outlier_summary/') ? JSON.stringify({ '1ins': { molecules } }) : undefined,
+    );
+    const { p, structure } = await setup(cif, assets);
+    expect((await run(p, 'sequence.add-track', { structure, track: QualityTrackId })).ok).toBe(true);
+    await p.settle();
+    const says = () => [0, 5].map((i) => trackSays(p, QualityTrackId, i));
+    expect(says()).toEqual(['clashes', 'No Issues']);
+    expect((await run(p, 'structure.set-model', { structure, model: 1 })).ok).toBe(true);
+    await p.settle();
+    expect(says()).toEqual(['No Issues', 'clashes']);
+  });
+
+  it('a model the report does not hold is not one without issues: the track, the line and the color', async () => {
+    const file = readFileSync(new URL('../../../../../data/examples/ins1.cif', import.meta.url), 'utf8');
+    const atoms = file.split('\n').filter((l) => l.startsWith('ATOM'));
+    const second = atoms.map((l, i) => l.replace(/^ATOM \d+/, `ATOM ${atoms.length + i + 1}`).replace(/ 1$/, ' 2'));
+    const last = atoms[atoms.length - 1];
+    const cif = file.replace(last, () => `${last}\n${second.join('\n')}`).replace(/INS1/g, '1INS');
+    const residues = [{ author_residue_number: 50, author_insertion_code: '', outlier_types: ['clashes'] }];
+    const molecules = [{ entity_id: 1, chains: [{ struct_asym_id: 'A', models: [{ model_id: 1, residues }] }] }];
+    const assets = recordingAssets((url) =>
+      url.includes('/residuewise_outlier_summary/') ? JSON.stringify({ '1ins': { molecules } }) : undefined,
+    );
+    const { p, structure } = await setup(cif, assets);
+    expect((await run(p, 'sequence.add-track', { structure, track: QualityTrackId })).ok).toBe(true);
+    await p.settle();
+    const data = () => p.models.scene.structureData(structure)!;
+    const says = () => {
+      const s = data();
+      const at = StructureElement.Location.create(s, s.units[0], s.units[0].elements[0]);
+      const loci = Structure.toStructureElementLoci(s);
+      const theme = StructureQualityReportColorTheme({ structure: s }, { type: { name: 'issue-count', params: {} } });
+      return [
+        trackSays(p, QualityTrackId, 5),
+        (QualityLabel.line({} as never, { loci: () => loci } as never) as { text: string }).text,
+        (theme.color as LocationColor)(at, false),
+      ];
+    };
+    expect(says()).toEqual(['No Issues', 'Validation: clashes', ValidationColors[2]]);
+    expect((await run(p, 'structure.set-model', { structure, model: 1 })).ok).toBe(true);
+    await p.settle();
+    expect(says()).toEqual(['Not in the report', 'Validation: Not in the report', ValidationColors[0]]);
+  });
+
   it('a failed report fetch fails the command with the service’s error: the previous coloring stays', async () => {
     const { p } = await setup(
       hemeCif().replace(/HEME/g, '1TQN'),
@@ -183,6 +300,19 @@ describe('PDBe (Struct*)', () => {
     ]);
     expect(p.models.history.steps.value.length).toBe(steps);
     expect(assets.reads.filter((u) => u.includes('/pdbe/api/')).length).toBeGreaterThanOrEqual(2);
+  });
+
+  it('a file with the extended id: PDBe’s answers, keyed by the short one, are found', async () => {
+    const { p, structure, assets } = await setup(hemeCif().replace(/HEME/g, 'pdb_00001tqn'));
+    const a = await run(p, PDBeCommandIds.preferredAssembly, { structure });
+    expect(a.value).toEqual({ assembly: '2', from: 'PDBe' });
+    const r = await run(p, 'representation.color-by', { target: 'all', theme: QualityThemeName });
+    expect(r.ok, r.message).toBe(true);
+    await p.settle();
+    const data = p.models.scene.structureData(structure)!;
+    const at = { structure: data, elements: [{ unit: data.units[0], indices: [0] }] };
+    expect(QualityLabel.line({} as never, { loci: () => at as never } as never)?.text).toContain('clashes');
+    expect(assets.reads.some((u) => u.includes('/residuewise_outlier_summary/'))).toBe(true);
   });
 
   it('the file’s own category first: no read', async () => {

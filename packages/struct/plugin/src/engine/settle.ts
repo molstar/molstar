@@ -16,7 +16,8 @@ import { isManualClock, type StructClock } from './ports.js';
 /**
  * Settle (plugin › Settle): resolves when every source of pending work is idle. The engine has no single quiescence
  * signal, so each source is listed and read: the engine's state updates, its tasks, its commands in flight, the focus
- * representation's and volume streaming's updates, the immediates and timers it scheduled, the bridge's writes, and
+ * representation's and volume streaming's updates, the immediates and timers it scheduled, the bridge's writes, a canvas
+ * being made, and
  * (with `frames`, unless the clock is paused) a frame asked for and not drawn; the plugin adds its own (its commands, lazy parts, properties).
  */
 export type PendingKind =
@@ -29,6 +30,7 @@ export type PendingKind =
   | 'focus'
   | 'streaming'
   | 'derived'
+  | 'canvas'
   | 'frame'
   | 'scheduled';
 

@@ -6,12 +6,13 @@
 
 import { MolScriptBuilder as B } from '@molstar/struct-query-language/language/builder';
 import { fail, note, type Span, warning } from '../diagnostics.js';
-import { PdbIdHint, pdbId } from '../entries.js';
+import { PdbIdHint, pdbId } from '@molstar/core/util/pdb-id';
 import type { ColorSpec, CommandBody, LabelPart, Sel } from '../ir.js';
 import type { CommandHelp, Compiled, Compiler, ParamSpec } from '../table.js';
 import { PymolArgs, pymolRep } from './args.js';
 import { compileScript } from '@molstar/struct-query-language/compile';
-import { fixedTo } from '../selection.js';
+import { colorElements, ofElement } from '../elements.js';
+import { fixedTo, mapped, selectionOn } from '../selection.js';
 import { PymolSettings, settingNamed } from './settings.js';
 import type { PymolCall } from './tokenizer.js';
 import { unquote } from './tokenizer.js';
@@ -58,39 +59,16 @@ const ElementColors: Readonly<Record<string, number>> = {
 
 const CarbonColor = 0x33ff33;
 
-/** The atoms of an element within a selection: each part intersected with `elem X`. */
-function ofElement(s: Sel, element: string): Sel {
-  const test = B.struct.generator.atomGroups({
-    'atom-test': B.core.rel.eq([B.acp('elementSymbol'), B.es(element)]),
-  });
-  return {
-    ...s,
-    text: `(${s.text}) and elem ${element}`,
-    parts: s.parts.map((x) => ({ ...x, molql: B.struct.modifier.intersectBy({ 0: x.molql, by: test }) })),
-  };
-}
-
 /** The atoms with no covalent bond within a selection (PyMOL's `nb_spheres`, `nonbonded`). */
 function nonbonded(s: Sel): Sel {
   const test = B.struct.generator.atomGroups({
     'atom-test': B.core.rel.eq([B.struct.atomProperty.core.bondCount(), 0]),
   });
-  return {
-    ...s,
-    text: `(${s.text}) and not bonded`,
-    parts: s.parts.map((x) => ({ ...x, molql: B.struct.modifier.intersectBy({ 0: x.molql, by: test }) })),
-  };
+  return mapped(s, `(${s.text}) and not bonded`, (molql) => B.struct.modifier.intersectBy({ 0: molql, by: test }));
 }
 
 /** `util.cnc`: the non-carbons by element, as PyMOL's color commands do. */
-function colorNonCarbons(s: Sel): CommandBody[] {
-  return Object.entries(ElementColors).map(([e, rgb]) => ({
-    kind: 'color',
-    sel: ofElement(s, e),
-    color: { rgb },
-    optional: true,
-  }));
-}
+const colorNonCarbons = (s: Sel) => colorElements(s, ElementColors);
 
 /** `util.cba*`: carbons in one color, the rest by element. */
 const carbonsAnd =
@@ -136,8 +114,9 @@ const LabelProps: Readonly<Record<string, LabelPart>> = {
   name: { property: 'name' },
   elem: { property: 'elem' },
   b: { property: 'b' },
-  index: { property: 'index' },
-  id: { property: 'index' },
+  // PyMOL's are from 1, as its selections read them
+  index: { property: 'id' },
+  id: { property: 'id' },
 };
 
 export function labelParts(expression: string, at: Span): LabelPart[] {
@@ -294,17 +273,8 @@ export const PymolCommands: readonly PymolCommand[] = [
     examples: ['load https://files.rcsb.org/download/1cbs.cif', 'load model.pdb, mine'],
     compile(a, c) {
       const file = a.text('filename');
-      const url = /^(https?|ftp):\/\//i.test(file);
-      if (!url && !c.state.files.some((f) => f === file || f.split('/').pop() === file.split('/').pop())) {
-        fail(
-          'no-name',
-          `There is no file '${file}' with this script.`,
-          a.at('filename'),
-          c.state.files.length
-            ? `Files given: ${c.state.files.join(', ')}.`
-            : 'Open the file with the script (drop both), or give a URL.',
-        );
-      }
+      const [why, hint] = c.state.noFile(file);
+      const from = c.state.sourceOf(file) ?? fail('no-name', why, a.at('filename'), hint);
       if (a.has('state'))
         c.report(warning('unsupported-argument', 'state is ignored: every model loads.', a.at('state')));
       const stem = (file.split(/[\\/]/).pop() ?? file).replace(/\.(gz|zip)$/i, '').replace(/\.[^.]+$/, '');
@@ -313,7 +283,7 @@ export const PymolCommands: readonly PymolCommand[] = [
       return [
         {
           kind: 'load',
-          from: url ? { url: file } : { file },
+          from,
           name,
           molecule: c.state.nextMolecule,
           look: 'default',
@@ -357,7 +327,9 @@ export const PymolCommands: readonly PymolCommand[] = [
         if (object) return [{ kind: 'object.visibility', objects: [object.name], visible: verb === 'enable' }];
         const named = c.state.name(name);
         if (named)
-          return verb === 'enable' ? [{ kind: 'select', mode: 'set', sel: named.sel }] : [{ kind: 'select.clear' }];
+          return verb === 'enable'
+            ? [{ kind: 'select', mode: 'set', sel: named.sel, name: named.name }]
+            : [{ kind: 'select.clear', name: named.name }];
         return fail('no-name', `No object or selection is named '${name}'.`, a.at('name'), namesHint(c));
       },
     }),
@@ -383,17 +355,22 @@ export const PymolCommands: readonly PymolCommand[] = [
         c.state.objects.map((o) => o.name),
       );
       // A name the selection language reads as its own word (`b` is the B-factor) cannot be used after: said now.
-      if (!one && !usableName(name)) {
+      if (!one && !usableName(name, c)) {
         fail(
           'argument',
-          `'${name}' cannot name a selection: PyMOL's selection words take it.`,
+          `'${name}' cannot name a selection: it is a word of the selection language.`,
           a.at('name'),
           'Pick another name (lig, site_1).',
         );
       }
-      const out: CommandBody[] = [{ kind: 'name.set', name, sel: fixed }];
-      if (a.bool('enable', true)) out.push({ kind: 'select', mode: 'set', sel: s });
-      return out;
+      // (a page's text names it: what is selected is drawn over the colors, _spec §12)
+      const isNameOnly = c.state.folder !== undefined && name !== 'sele';
+      if (a.bool('enable', !isNameOnly))
+        return [
+          { kind: 'name.set', name, sel: fixed },
+          { kind: 'select', mode: 'set', sel: s, name },
+        ];
+      return [{ kind: 'name.set', name, sel: fixed, enabled: a.has('enable') ? 'off' : 'along' }];
     },
   },
   {
@@ -537,15 +514,15 @@ export const PymolCommands: readonly PymolCommand[] = [
   {
     name: 'spectrum',
     summary: 'Color along a property: count or resi (residue number), b (B-factor), chain.',
-    usage: 'spectrum [expression [, palette [, selection]]]',
+    usage: 'spectrum [expression [, palette [, selection [, minimum [, maximum]]]]]',
     params: [
       p('expression', 'enum', true, Object.keys(SpectrumBy)),
       p('palette', 'enum', true, SpectrumPalettes),
       sel(),
+      p('minimum', 'number'),
+      p('maximum', 'number'),
     ],
     ignored: {
-      minimum: 'The range is the data’s.',
-      maximum: 'The range is the data’s.',
       byres: 'Residues are colored whole.',
       quiet: Ignored.quiet,
     },
@@ -570,8 +547,23 @@ export const PymolCommands: readonly PymolCommand[] = [
           `Palettes: ${SpectrumPalettes.join(', ')}.`,
         );
       }
+      const ends = a.has('minimum') || a.has('maximum');
+      if (ends && theme !== 'uncertainty')
+        a.c.report(warning('unsupported-argument', 'minimum and maximum are of b alone here.', a.at('minimum')));
+      if (ends && !(a.has('minimum') && a.has('maximum')))
+        fail(
+          'argument',
+          'Give both minimum and maximum, or neither.',
+          a.at('minimum'),
+          'spectrum b, rainbow, all, 10, 60',
+        );
+      const domain = ends ? [a.number('minimum', 0), a.number('maximum', 0)] : 'full';
       const color: ColorSpec =
-        palette === 'rainbow' && theme !== 'uncertainty' ? { theme } : { theme, params: { palette } };
+        theme === 'uncertainty'
+          ? { theme, params: { palette, domain } }
+          : palette === 'rainbow'
+            ? { theme }
+            : { theme, params: { palette } };
       return [{ kind: 'color', sel: a.sel('selection'), color }];
     },
   },
@@ -953,15 +945,21 @@ function joinSels(xs: readonly Sel[]): Sel {
     text: xs.map((x) => `(${x.text})`).join(' or '),
     dialect: xs[0].dialect,
     parts: [...scopes.values()].map((e) => ({ scope: e.scope, molql: B.struct.combinator.merge(e.molqls) })),
+    ...(xs.some((x) => x.live)
+      ? { live: (object: string) => B.struct.combinator.merge(xs.map((x) => selectionOn(x, object))) }
+      : {}),
   };
 }
 
 /** Whether a name reads as itself in a selection (not as a keyword or a property of PyMOL's). */
-function usableName(name: string): boolean {
+function usableName(name: string, c: Compiler): boolean {
   // A marker no keyword compiles to: the name reads as itself when the text is the marker.
   const marker = B.struct.generator.atomGroups({ 'atom-test': B.core.rel.eq([B.acp('sourceIndex'), -1]) });
   try {
-    const probe = compileScript('pymol', name, { resolveName: (n) => (n === name ? marker : undefined) });
+    const probe = compileScript('pymol', name, {
+      resolveName: (n) => (n === name ? marker : undefined),
+      words: c.state.words?.selection('pymol'),
+    });
     return JSON.stringify(probe) === JSON.stringify(marker);
   } catch {
     return false;

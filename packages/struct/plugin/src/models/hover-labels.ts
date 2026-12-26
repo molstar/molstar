@@ -7,8 +7,8 @@
 // The label-line registry (plugin › Interaction › Labels): one registry of providers (`StructFeature.labels`) for the
 // 3D label, a host's tooltip and Seq*'s hover card. A line says its format (`text`, `html` of inline tags, `markdown`);
 // a format the host left out is shown as its text. Lines are made for the hovered target only, when read; a provider
-// past `config.interaction.labels.budgetMs` is skipped for that hover, three in a row and it is off for the session
-// (`struct.label.slow`).
+// past `config.interaction.labels.budgetMs` three hovers in a row is off for the session (`struct.label.slow`), the core's
+// never. A line that was made is shown: its time is spent, and a busy machine's first hover would lose the residue.
 
 import { decodeHtmlEntities } from '@molstar/core/util/html-entities';
 import type { StructureElement } from '@molstar/model/model/structure/structure/element';
@@ -115,16 +115,14 @@ export class LabelRegistry {
         this.#once(p.id, 'struct.label.threw', { id: p.id, message: e instanceof Error ? e.message : String(e) });
         continue;
       }
-      if (this.now() - t0 > budget) {
+      if (!p.core && this.now() - t0 > budget) {
         const n = (this.#slow.get(p.id) ?? 0) + 1;
         this.#slow.set(p.id, n);
         if (n >= SlowInARow) {
           this.#off.add(p.id);
           this.#once(p.id, 'struct.label.slow', { id: p.id, budget, times: n }, 'warning');
         }
-        continue;
-      }
-      this.#slow.delete(p.id);
+      } else this.#slow.delete(p.id);
       if (!line) continue;
       line = this.#narrow(line);
       if (p.group === undefined) {

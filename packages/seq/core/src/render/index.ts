@@ -110,6 +110,7 @@ export {
   type HitMark,
   type HitTarget,
   type LabelSink,
+  type ItemAt,
   type ItemDescription,
   type LayerPlace,
   type LayerType,
@@ -184,6 +185,12 @@ export {
   windowPart,
 } from './window.js';
 export type { NavigatorPicture, NavigatorPictureContext, NavigatorPictureTracks } from './navigator-picture.js';
+export type {
+  LensPicture,
+  LensPictureContext,
+  LensPictureTracks,
+  ResolvedLensPicture,
+} from './lens-picture.js';
 export { type NarrowColumns, narrowColumns, overviewWidth } from './narrow.js';
 export { type SourceLabelsOptions, withSourceNumberings } from './numberings.js';
 export {

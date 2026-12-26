@@ -12,7 +12,7 @@
 // through the run's asset manager. Imported only by the stub's `load`.
 
 import { Task } from '@molstar/core/task';
-import type { AssetManager } from '@molstar/core/util/assets';
+import { Asset, type AssetManager } from '@molstar/core/util/assets';
 import { ParamDefinition as PD } from '@molstar/core/util/param-definition';
 import type { Structure } from '@molstar/model/model/structure';
 import { DefaultQueryRuntimeTable } from '@molstar/model/script/runtime/query/compiler';
@@ -22,15 +22,16 @@ import {
   type StructCommand,
   type StructExtension,
   type StructExtensionContext,
+  type LabelProvider,
 } from '@molstar/struct-plugin';
-import type { StructEngineContext } from '@molstar/struct-plugin/extensions/types';
-import type { LabelProvider } from '@molstar/struct-plugin/models/hover-labels';
+import type { StructEngineContext } from '@molstar/struct-plugin/extension';
 import { DensityFitColorThemeProvider } from '../validation-report/color/density-fit.js';
 import { GeometryQualityColorThemeProvider } from '../validation-report/color/geometry-quality.js';
 import { RandomCoilIndexColorThemeProvider } from '../validation-report/color/random-coil-index.js';
 import { densityFitLabel, geometryQualityLabel, randomCoilIndexLabel } from '../validation-report/labels.js';
 import { ValidationReport, ValidationReportProvider } from '../validation-report/prop.js';
 import { ClashesRepresentationProvider } from '../validation-report/representation.js';
+import { ValidationReportTracks } from './tracks.js';
 import {
   ClashesRepresentation,
   RcsbCommandIds as Ids,
@@ -86,7 +87,7 @@ function commands(ctx: StructExtensionContext): StructCommand[] {
     return s;
   };
   /** The report attached to the structure's model: fetched once through the run's assets (none: refused). */
-  const attach = async (s: Structure, assets: AssetManager | undefined) => {
+  const attach = async (s: Structure, assets: AssetManager | undefined, signal: AbortSignal) => {
     if (ValidationReportProvider.get(s.models[0]).value) return;
     if (!ValidationReport.isApplicable(s.models[0]))
       throw codedError('struct.properties.failed', `RCSB PDB has no validation report for "${s.models[0].entryId}"`);
@@ -96,21 +97,33 @@ function commands(ctx: StructExtensionContext): StructCommand[] {
         'No read policy to fetch the validation report: compose the security feature',
       );
     const engine = engineOf();
+    const url = ValidationReport.getEntryUrl(s.models[0].entryId, ValidationReport.DefaultBaseUrl);
     try {
-      await engine.runTask(
-        Task.create('Validation report', (runtime) =>
-          ValidationReportProvider.attach(
-            { runtime, assetManager: assets, errorContext: engine.errorContext },
-            s.models[0],
+      // (held for the attach, which reads it with no signal of its own)
+      const held = await assets.resolve(Asset.getUrlAsset(assets, url), 'xml', { signal }).run();
+      await engine
+        .runTask(
+          Task.create('Validation report', (runtime) =>
+            ValidationReportProvider.attach(
+              { runtime, assetManager: assets, errorContext: engine.errorContext },
+              s.models[0],
+            ),
           ),
-        ),
-      );
+        )
+        .finally(() => held.dispose());
     } catch (e) {
+      if (Task.isAbort(e) || signal.aborted) throw e;
       throw codedError(
         'struct.properties.failed',
         `Could not get the validation report of "${s.models[0].entryId}" from RCSB PDB: ${e instanceof Error ? e.message : e}`,
       );
     }
+  };
+
+  /** The report is fetched before the run waits for its turn (it changes no document); `run` finds it attached. */
+  const before: StructCommand<StructureArgs>['before'] = async (args, run, signal) => {
+    await attach(structureOf(args.structure), run.assets, signal);
+    return undefined;
   };
 
   const showClashes: StructCommand<StructureArgs> = {
@@ -119,9 +132,10 @@ function commands(ctx: StructExtensionContext): StructCommand[] {
     category: 'Validation',
     effect: 'commit',
     params,
-    async run(args, run) {
+    before,
+    async run(args, run, signal) {
       const s = structureOf(args.structure);
-      await attach(s, run.assets);
+      await attach(s, run.assets, signal);
       const engine = engineOf();
       const cell = engine.state.data.cells.get(args.structure);
       if (!cell) throw codedError('struct.scene.not-found', `No structure '${args.structure}'`);
@@ -152,9 +166,10 @@ function commands(ctx: StructExtensionContext): StructCommand[] {
     category: 'Validation',
     effect: 'view',
     params,
+    before,
     async run(args, run, signal, options) {
       const s = structureOf(args.structure);
-      await attach(s, run.assets);
+      await attach(s, run.assets, signal);
       const r = await ctx.commands.run(
         'selection.set',
         { target: { structures: [args.structure], select: { expression: ClashesExpression } } },
@@ -189,4 +204,5 @@ export const RcsbLoaded: StructExtension = {
   },
   commands,
   labels: [ValidationLabel],
+  sequenceTracks: ValidationReportTracks,
 };

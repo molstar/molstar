@@ -10,7 +10,9 @@
 // (never the engine's linear default); reduced motion (the device's) makes it a cut.
 
 import { ParamDefinition as PD } from '@molstar/core/util/param-definition';
-import type { Camera } from '@molstar/graphics/canvas3d/camera';
+import { Camera } from '@molstar/graphics/canvas3d/camera';
+import { Viewport } from '@molstar/graphics/canvas3d/camera/util';
+import { worldPerPixel } from '@molstar/graphics/canvas3d/helper/scale-length';
 import type { Loci } from '@molstar/model/model/loci';
 import { Structure } from '@molstar/model/model/structure/structure/structure';
 import { codedError } from '../../reporting/errors.js';
@@ -20,6 +22,7 @@ import type { StructFeature, StructFeatureContext } from '../../spec.js';
 import { optional } from '../../models/scene-edit.js';
 import type { Cmd } from '../../commands/table.js';
 import { FrameOnLoad } from './frame-on-load.js';
+import { type Canvas3DLike, cameraMoves, putCamera, sameView } from './moves.js';
 import { frameSphere, frameSpheres, framedRadius, headlessFrame } from './headless.js';
 import { type TargetInput, targetStructures } from '../component/index.js';
 import { patchLook } from '../canvas/look.js';
@@ -32,7 +35,7 @@ import {
   toCameraState,
 } from './model.js';
 import { lazyCommands } from '../../commands/lazy.js';
-import type { ReadonlyState } from '@molstar/core/reactive';
+import { derive, type ReadonlyState } from '@molstar/core/reactive';
 
 export { CameraModel, type CameraState, type SavedView } from './model.js';
 
@@ -102,23 +105,12 @@ export function cameraCommands(ctx: StructFeatureContext): StructCommand[] {
     if (!c) throw codedError('struct.view.none', 'No view is attached');
     return c;
   };
-  /** The device's reduced motion makes every move a cut. */
-  const reduced = () => (ctx.settings.device as { reducedMotion?: boolean } | undefined)?.reducedMotion === true;
-  const duration = (args: { durationMs?: number }) =>
-    reduced() ? 0 : (args.durationMs ?? config.camera.transition.durationMs);
-  /** How every move a command makes eases (plugin › Canvas › Camera, Transitions). */
-  const ease = () => ({ easing: config.camera.transition.easing });
+  const moves = cameraMoves(ctx);
+  const duration = (args: { durationMs?: number }) => moves.duration(args.durationMs);
+  const ease = () => moves.ease();
   /**
-   * The moves requested and not yet resolved by their canvas, per view: the first one's camera before is what the
-   * commit compares with. Gone at the commit, when the canvas's subject ends, or when another canvas is attached.
-   */
-  const unresolved = new Map<string, { readonly canvas: object; readonly done: () => void }>();
-  /**
-   * Runs a move, remembered for `camera.back` when the camera moved. Canvas3D resolves a move at its next frame's commit
-   * (`requestCameraReset`, where the scene's bounds are known): one not settled yet is remembered then, if the camera
-   * it settles to is not the one before (plugin › Canvas › Camera, History). `expect` is where the move goes when the
-   * command can tell before the commit (a reset: the visible scene's focus; null: nothing to go to): the same camera
-   * is "already there".
+   * A move as a command's result (`moves.ts`). `expect` is where it goes when the command can tell before the commit (a
+   * reset: the visible scene's focus; null: nothing to go to): the same camera is "already there".
    */
   const move = (
     args: ViewArg,
@@ -127,53 +119,13 @@ export function cameraCommands(ctx: StructFeatureContext): StructCommand[] {
     expect?: (c: Canvas3DLike) => Partial<Camera.Snapshot> | null | undefined,
   ): StructCommandReturn<unknown> => {
     const c = canvas(args);
-    const id = viewId(args);
     const before = c.camera.getSettledSnapshot();
-    const { near, far } = c.camera;
     const expected = expect?.(c);
-    // another canvas attached since a move was asked of the one before: that one never resolves here
-    const stale = unresolved.get(id);
-    if (stale && stale.canvas !== c) stale.done();
-    f();
-    if (!sameSnapshot(before, c.camera.getSettledSnapshot())) {
-      unresolved.get(id)?.done();
-      model.remember(id, before, near, far);
-      model.sync(id, c.camera);
-      return { changed: true, message };
-    }
-    // nothing left for a frame (a canvas that applied the move at once): the camera did not move
-    if (c.isIdle) return Unchanged('The camera is already there');
-    // a frame's commit resolves it: the first one after this (the subject replays its last value at once)
-    if (!unresolved.has(id)) {
-      let replay = true;
-      let sub: { unsubscribe(): void } | undefined;
-      let ended = false;
-      const watch = {
-        canvas: c as object,
-        done: () => {
-          ended = true;
-          sub?.unsubscribe();
-          if (unresolved.get(id) === watch) unresolved.delete(id);
-        },
-      };
-      unresolved.set(id, watch);
-      sub = c.commited.subscribe({
-        next: () => {
-          if (replay) return;
-          watch.done();
-          if (sameSnapshot(before, c.camera.getSettledSnapshot())) return;
-          model.remember(id, before, near, far);
-          model.sync(id, c.camera);
-        },
-        complete: () => watch.done(),
-        error: () => watch.done(),
-      });
-      replay = false;
-      // ended while subscribing (a subject already complete)
-      if (ended) sub.unsubscribe();
-    }
+    const outcome = moves.move(viewId(args), c, f);
+    if (outcome === 'moved') return { changed: true, message };
+    if (outcome === 'there' || (expected && sameView(before, expected)))
+      return Unchanged('The camera is already there');
     if (expected === null) return Unchanged('Nothing to move the camera to');
-    if (expected && sameView(before, expected)) return Unchanged('The camera is already there');
     return { changed: true, message };
   };
   /** Where a reset goes, as Canvas3D's resolves it: the visible scene's focus; none visible, nowhere. */
@@ -199,6 +151,7 @@ export function cameraCommands(ctx: StructFeatureContext): StructCommand[] {
     view: true,
     safe: true,
     params: moveParams,
+    usesCanvas: () => true,
     async run(args) {
       const loci = args.target === undefined ? undefined : targetLoci(ctx, args.target);
       const { headlessSize, framePadding: padding } = config.camera;
@@ -231,6 +184,7 @@ export function cameraCommands(ctx: StructFeatureContext): StructCommand[] {
                 const { center, radius } = scene.boundingSphereVisible;
                 return radius > 0 ? camera.getFocus(center, radius * (1 + padding)) : {};
               },
+              fits: true,
               durationMs: duration(args),
               ...ease(),
             });
@@ -299,13 +253,19 @@ export function cameraCommands(ctx: StructFeatureContext): StructCommand[] {
 
   const back: StructCommand<ViewArg> = {
     id: 'camera.back',
-    title: 'Previous camera',
+    title: 'Previous view',
     category: 'Camera',
     effect: 'view',
     view: true,
     safe: true,
-    when,
-    whenChanged: ctx.views,
+    // greyed with why until a move was remembered (a key pressed then is the page's)
+    when: () => {
+      const view = when();
+      // (nor while a canvas is made: waiting for it would only find that)
+      const asked = view === true || ctx.canvas.value.status === 'making';
+      return asked && !model.history().value.length ? 'No earlier camera' : view;
+    },
+    whenChanged: derive([ctx.views, model.history()], (views, moves) => ({ views, moves })),
     params: () => viewParam,
     async run(args) {
       const c = canvas(args);
@@ -344,6 +304,7 @@ export function cameraCommands(ctx: StructFeatureContext): StructCommand[] {
   // headless: the model's camera (pending until a view attaches)
   const snapshot: StructCommand<ViewArg, CameraState> = {
     id: 'camera.snapshot',
+    usesCanvas: () => true,
     title: 'Camera snapshot',
     category: 'Camera',
     effect: 'read',
@@ -360,6 +321,7 @@ export function cameraCommands(ctx: StructFeatureContext): StructCommand[] {
 
   const set: StructCommand<ViewArg & { camera: Partial<CameraState>; durationMs?: number }> = {
     id: 'camera.set',
+    usesCanvas: () => true,
     title: 'Set camera',
     category: 'Camera',
     effect: 'view',
@@ -379,7 +341,7 @@ export function cameraCommands(ctx: StructFeatureContext): StructCommand[] {
       }
       return move(
         args,
-        () => engine.managers.camera.setSnapshot(s, reduced() ? 0 : (args.durationMs ?? 0), ease()),
+        () => engine.managers.camera.setSnapshot(s, moves.duration(args.durationMs ?? 0), ease()),
         'Set the camera',
       );
     },
@@ -390,6 +352,7 @@ export function cameraCommands(ctx: StructFeatureContext): StructCommand[] {
     [
       {
         id: 'camera.save-view',
+        usesCanvas: () => true,
         title: 'Save view',
         category: 'Camera',
         effect: 'commit',
@@ -441,22 +404,6 @@ function targetLoci(ctx: StructFeatureContext, input: TargetInput): Loci[] {
   return loci;
 }
 
-type Canvas3DLike = NonNullable<StructFeatureContext['engine']['canvas3d']>;
-
-/** The same view: where the camera is, where it looks and its up (not its radius or bounds: what it clips). */
-function sameView(a: Camera.Snapshot, b: Partial<Camera.Snapshot>) {
-  const near = (x: ArrayLike<number> | undefined, y: ArrayLike<number>) =>
-    !x || (Math.abs(x[0] - y[0]) < 1e-6 && Math.abs(x[1] - y[1]) < 1e-6 && Math.abs(x[2] - y[2]) < 1e-6);
-  return near(b.position, a.position) && near(b.target, a.target) && near(b.up, a.up);
-}
-
-function sameSnapshot(a: Camera.Snapshot, b: Camera.Snapshot) {
-  return sameValue(
-    { ...a, position: [...a.position], target: [...a.target], up: [...a.up] },
-    { ...b, position: [...b.position], target: [...b.target], up: [...b.up] },
-  );
-}
-
 /**
  * The camera: the model per view (mirrored from the engine's camera at most once a frame, a pending camera applied on
  * attach), the commands over the engine's camera manager; each move needs a view (`when`).
@@ -480,18 +427,50 @@ export const CameraFeature: StructFeature = {
       const c = engine.canvas3d;
       if (c) model.sync(DefaultView, c.camera);
     };
+    // how long a pixel is, as drawn; measured only for a new camera or size: a still frame makes no number
+    const perPixel = model.perPixel(DefaultView);
+    const camera = model.view(DefaultView);
+    let seen: CameraState | undefined;
+    const frame = Viewport.zero();
+    let height = 0;
+    let ratio = 0;
+    const measure = () => {
+      const c = engine.canvas3d;
+      if (!c) return;
+      const h = Camera.getFrame(frame, c.camera).height;
+      const r = c.graphics?.pixelRatio ?? 1;
+      if (camera.value === seen && h === height && r === ratio && perPixel.value !== undefined) return;
+      seen = camera.value;
+      height = h;
+      ratio = r;
+      const px = worldPerPixel(c.camera, r);
+      model.setPerPixel(DefaultView, px > 0 && Number.isFinite(px) ? px : undefined);
+    };
     // gestures and Canvas3D's own transitions: mirrored once a frame (the engine has no hook to route them)
     const drew = ctx.canvasEvents.subscribe((e) => {
-      if (e.kind === 'drew') mirror();
+      if (e.kind === 'drew') {
+        mirror();
+        measure();
+      } else if (e.kind === 'context-lost') model.setPerPixel(DefaultView, undefined);
     });
     let attached = 0;
     const views = ctx.views.subscribe((list) => {
       if (list.length > attached) {
+        engine.canvas3d?.setAttribs?.({ trackball: { bindings: ctx.config.camera.bindings } });
         const pending = model.takePending(DefaultView);
-        if (pending) engine.canvas3d?.requestCameraReset({ snapshot: pending, durationMs: 0 });
+        if (pending?.camera) engine.canvas3d?.requestCameraReset({ snapshot: pending.camera, durationMs: 0 });
+        if (pending?.focus) engine.managers.camera.focusObject({ ...pending.focus, durationMs: 0 });
         mirror();
       }
+      if (!list.length) model.setPerPixel(DefaultView, undefined);
       attached = list.length;
+    });
+    // the engine gives a snapshot's camera (a MolViewSpec's, a step's) to its canvas alone: with none it is pending, as
+    // `camera.set`'s (plugin › Canvas › Camera, Headless)
+    const applied = ctx.engineSnapshotApplied.subscribe(({ camera }) => {
+      if (engine.canvas3d || !camera) return;
+      if (camera.current) model.setPending(DefaultView, camera.current);
+      else if (camera.focus) model.setPendingFocus(DefaultView, camera.focus);
     });
     // the named views: a level of the document (undone, redone)
     const saved = SavedViews.get(ctx.config)!;
@@ -500,6 +479,21 @@ export const CameraFeature: StructFeature = {
       revision: () => saved.revision,
       checkpoint: () => saved.state.value,
       restore: (list) => saved.set(list as readonly SavedView[]),
+      ofScene: () => {
+        const c = engine.canvas3d;
+        if (!c) return model.keepPending(DefaultView);
+        // a move asked for waits for a frame: made now, here and as it is put back, so the one kept is the last
+        c.commit(true);
+        const view = c.camera.getSettledSnapshot();
+        const fits = c.isCameraPlaced === false;
+        return () => {
+          const now = engine.canvas3d;
+          if (!now) return model.setPending(DefaultView, view);
+          now.commit(true);
+          putCamera(now, view, fits);
+          mirror();
+        };
+      },
       // and a level of a saved session (plugin › Session, Levels)
       session: {
         kind: 'camera-views',
@@ -510,9 +504,30 @@ export const CameraFeature: StructFeature = {
         value: (items) => items.map((i) => ({ name: i.id, camera: i.value as CameraState })),
       },
     });
+    // what a load did to the camera goes with its step (plugin › History, The camera of a load)
+    const moves = cameraMoves(ctx);
+    const offLoads = ctx.checkpoint.add({
+      id: 'camera-loads',
+      revision: () => 0,
+      // (a step begins: what moves the camera from here on is not the last load's)
+      checkpoint: () => {
+        moves.endLoad();
+        return moves.loads;
+      },
+      restore: (loads, isMove) => {
+        if (isMove) moves.goTo(loads as typeof moves.loads);
+        else moves.loads = loads as typeof moves.loads;
+      },
+      reset: () => {
+        moves.loads = [];
+      },
+    });
     return () => {
+      moves.endLoad();
+      offLoads();
       drew.unsubscribe();
       views.unsubscribe();
+      applied.unsubscribe();
       offLevel();
       Models.delete(ctx.config);
       SavedViews.delete(ctx.config);

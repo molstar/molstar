@@ -91,8 +91,8 @@ key is named here (`shell-model.test.ts` checks it), by what it says:
 
 - **Chrome**: `workspace`, `workspaceRole`, `mainArea`, `mainTitle`, `resize`, `rail`, `railViews`, `railTools`, `more`,
   `hideViews`, `showViews`, `window`, `cancel`, `compactBar`, `dropFiles`, `close(title)`, `layoutMenu(title)`,
-  `back(title)`, `loadFailed(what)`, `retry` (a lazy view that could not load), `fullscreenUnavailable`,
-  `fullscreenNoApi`, `fullscreenNotAllowed`.
+  `back(title)`, `loadFailed(what)`, `retry`, `pageUpdated(what)`, `reload` (a lazy view that could not load),
+  `fullscreenUnavailable`, `fullscreenNoApi`, `fullscreenNotAllowed`.
 - **Folds**: `foldedViews` (the left edge's toolbar), `foldGroup(title)`, `unfoldGroup(title)`, `fold` (⋯'s row),
   `badged(title, count)`, `changed(name)` (a changed view's mark, §3.2).
 - **The menus** (`viewMenu`, `paneMenu`, `railMenu`): `dock`, `moveWithKeyboard`, `resizeWithKeyboard`,

@@ -32,7 +32,7 @@ export interface InteractionConfig {
       readonly formats: readonly LabelFormat[];
       /** When a view reads the lines after the pointer rests: the core's, the extensions'. */
       readonly delayMs: { readonly core: number; readonly extensions: number };
-      /** A provider past it is skipped for that hover; three in a row, off for the session. */
+      /** An extension's provider past it three hovers in a row is off for the session. */
       readonly budgetMs: number;
       /** Priorities by provider id over each provider's own (higher first). */
       readonly priority: Readonly<Record<string, number>>;
@@ -43,7 +43,7 @@ export interface InteractionConfig {
   readonly events: {
     /** `immediate`: each click runs at once, then the double click's; `wait`: a click waits for a second. */
     readonly doubleClick: 'immediate' | 'wait';
-    /** Two clicks on one target this close are a double click (ms). */
+    /** Two clicks on one target, or at one place of the canvas, this close are a double click (ms; the system's 500). */
     readonly doubleClickMs: number;
   };
 }
@@ -60,6 +60,8 @@ export function InteractionConfigDefaults(): InteractionConfig {
         priority: {},
       },
       channels: {
+        // what an open menu is about stays lit while the pointer is on its rows (viewer › Selection › Menus)
+        menu: { priority: 60 },
         hover: { priority: 50 },
         link: { priority: 45 },
         preview: { priority: 40 },
@@ -67,6 +69,6 @@ export function InteractionConfigDefaults(): InteractionConfig {
         search: { priority: 30 },
       },
     },
-    events: { doubleClick: 'immediate', doubleClickMs: 300 },
+    events: { doubleClick: 'immediate', doubleClickMs: 500 },
   };
 }

@@ -2,6 +2,9 @@
 
 Mol* extension for volume tools: masks, segmentation and soft masks
 
+For a molecule in a web page, start with [`molstar`](https://molstar.org/docs/v6/start/in-a-page/); in an app, with
+[`@molstar/struct-viewer`](https://molstar.org/docs/v6/viewers/embedding-struct/).
+
 Tools for volumes: a mask behaviour, a segmentor, candidate computation, view selection, soft masks and voxel labels.
 Entries: `@molstar/volume-tools-extension/mask`, `/segmentor` and others.
 

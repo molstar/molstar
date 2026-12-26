@@ -1,5 +1,5 @@
 /*
- * Copyright (c) 2018 Mol* contributors, licensed under MIT, See LICENSE file for more info.
+ * Copyright (c) 2018-2026 Mol* contributors, licensed under MIT, See LICENSE file for more info.
  *
  * @author David Sehnal <david.sehnal@gmail.com>
  */
@@ -56,7 +56,7 @@ export namespace Arguments {
 export type ExpressionArguments<T> = { [P in keyof T]?: Expression } | { [index: number]: Expression };
 
 export interface MSymbol<A extends Arguments = Arguments, T extends Type = Type> {
-  (args?: ExpressionArguments<A['@type']>): Expression;
+  (args?: ExpressionArguments<A['@type']>): Expression.Apply;
   info: {
     namespace: string;
     name: string;

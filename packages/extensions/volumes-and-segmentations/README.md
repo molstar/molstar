@@ -2,6 +2,9 @@
 
 Mol* extension for volumes and segmentations (VolSeg) entries and their UI
 
+For a molecule in a web page, start with [`molstar`](https://molstar.org/docs/v6/start/in-a-page/); in an app, with
+[`@molstar/struct-viewer`](https://molstar.org/docs/v6/viewers/embedding-struct/).
+
 Loads and shows volume and segmentation entries, with entry data and parameters for loading them. Entries:
 `@molstar/volumes-and-segmentations-extension` and `/ui`.
 

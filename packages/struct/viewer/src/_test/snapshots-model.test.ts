@@ -54,6 +54,10 @@ function model(extra: Partial<SnapshotsHost> = {}) {
   });
 }
 
+/** A row of the editor set, as its form does: an edit of the row's key. */
+const set = (m: SnapshotsPanelModel, row: string, value: unknown) =>
+  plugin.commands.transactions.edit(m.editorEdit(row)!, value);
+
 async function reset() {
   await plugin.commands.run('snapshot.clear', { confirm: true });
   await plugin.commands.run('settings.set', { area: 'layout', values: { snapshots: {} } });
@@ -220,8 +224,9 @@ describe('the Snapshots tab model (viewer › Snapshots)', () => {
     expect(m.keyProblem('site')).toBe('The key "site" is taken by "Site": keys are unique');
     expect(m.keyProblem('overview')).toBeUndefined();
     // refused: nothing runs
-    expect(await m.setKey('site')).toBeUndefined();
-    await m.setKey('start');
+    expect(await set(m, 'key', 'site')).toMatchObject({ ok: false, reason: m.keyProblem('site') });
+    expect(runs.some((r) => r.id === 'snapshot.set-key')).toBe(false);
+    await set(m, 'key', 'start');
     expect(plugin.models.snapshots.steps.value.map((s) => s.key)).toEqual(['start', 'site']);
     expect(plugin.models.snapshots.steps.value[1].description).toBe('Back to [the start](#start).');
     // the step keeps its pick under its new key, never unpicked between (no flicker, the focus kept)
@@ -231,7 +236,7 @@ describe('the Snapshots tab model (viewer › Snapshots)', () => {
     // renamed from elsewhere (the command menu, a host): the pick follows too
     await plugin.commands.run('snapshot.set-key', { key: 'start', to: 'intro' });
     expect(m.picked.value).toBe('intro');
-    await m.setKey('first');
+    await set(m, 'key', 'first');
     expect(m.picked.value).toBe('first');
     expect(seen).not.toContain(undefined);
     sub.unsubscribe();
@@ -322,16 +327,16 @@ describe('the Snapshots tab model (viewer › Snapshots)', () => {
     const m = model();
     await plugin.commands.run('snapshot.add', { title: 'A' });
     await m.pick('a');
-    await m.setShowFor(3);
+    await set(m, 'showFor', 3);
     expect(plugin.models.snapshots.steps.value[0].durationMs).toBe(3000);
     expect(m.editor.value?.showFor).toBe(3);
-    await m.setShowFor(plugin.config.snapshot.playDelayMs / 1000);
+    await set(m, 'showFor', plugin.config.snapshot.playDelayMs / 1000);
     expect(runs.at(-1)).toEqual({ id: 'snapshot.set-duration', args: { key: 'a', ms: null } });
     expect(plugin.models.snapshots.steps.value[0].durationMs).toBeUndefined();
     m.dispose();
   });
 
-  it("the camera's ease and its easing (v5's camera transition): one run with both, the editor shows them", async () => {
+  it("the camera's ease and its easing (v5's camera transition): each its own edit, the easing keeping the time; the editor shows them", async () => {
     await reset();
     const m = model();
     await plugin.commands.run('snapshot.add', { title: 'A' });
@@ -343,7 +348,9 @@ describe('the Snapshots tab model (viewer › Snapshots)', () => {
     entry.snapshot.camera = { current: {}, transitionStyle: 'animate', transitionDurationInMs: 250 };
     plugin.models.snapshots.sync();
     expect(m.editor.value).toMatchObject({ camera: 0.25, cameraEasing: 'linear' });
-    await m.setCamera(0.5, 'cubic-in-out');
+    await set(m, 'camera', 0.5);
+    expect(runs.at(-1)).toEqual({ id: 'snapshot.set-camera-transition', args: { key: 'a', ms: 500 } });
+    await set(m, 'cameraEasing', 'cubic-in-out');
     expect(runs.at(-1)).toEqual({
       id: 'snapshot.set-camera-transition',
       args: { key: 'a', ms: 500, easing: 'cubic-in-out' },

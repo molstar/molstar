@@ -19,6 +19,9 @@ import { beginItems, type ItemsBase, type ItemsPrep, itemHit, newItemsBase, read
 import { layerSource, toSection } from './layer-data.js';
 import type { Box, Hit, LayerType, LayoutContext } from './layer-type.js';
 
+/** The fields its items read (one list: `collectItems` knows its rows by it). */
+const Fields: readonly string[] = ['label'];
+
 // the anchor a number read once: a draw reads no property of an imported object (_spec/render.md "Render", Draw lists)
 const AnchorStart: number = Anchor.start;
 const CutLeft: number = Cut.left;
@@ -71,7 +74,7 @@ export const FrameType: LayerType<FramePrep, FrameLay> = {
     lay.titleY = ctx.box.y + ctx.box.height - 2;
     const src = prep.src;
     if (!src) return lay;
-    readItems(lay, ctx, data, src, ['label']);
+    readItems(lay, ctx, data, src, Fields);
     const axis = ctx.axis;
     const rows = lay.rows;
     for (let i = 0; i < rows.n; i++) {

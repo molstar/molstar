@@ -11,10 +11,13 @@
 import type { BackendChoice, CanvasBackend } from './backend.js';
 import { derive, type ReadonlyState, State } from '@molstar/core/reactive';
 import type { ParamDefinition as PD } from '@molstar/core/util/param-definition';
+import type { Canvas3DProps } from '@molstar/graphics/canvas3d/canvas3d-params';
 import type { Transaction, Transactions, TxSent } from '@molstar/ui/commands/transactions';
+import type { CanvasOwner, ImageOwner } from '../../security/canvas-owner.js';
+import type { ReadScope } from '../../security/policy.js';
 import { atDotted, overlay, withDotted } from '../../models/overlay.js';
 import { type HelperRaise, NoRaise } from './helper-place.js';
-import { type CanvasLook, type MarkTones, markTonesOf } from './look.js';
+import { type CanvasLook, type MarkTones, markTonesOf, type ShownLook, withShown } from './look.js';
 
 /**
  * A background style offered beside the background's own params (plugin › Canvas › Background styles): a named value
@@ -84,10 +87,22 @@ interface ViewLook {
   composed?: ReadonlyState<CanvasLook>;
   /** The look's mark tones, moved only when they change. */
   readonly tones: State<MarkTones>;
+  /** The page's color over the look's background. */
   readonly shown: State<number | undefined>;
+  /** A reader's own over both (`canvas.set-shown-look`). */
+  readonly over: State<ShownLook>;
+  /** The background that shows over the look's: the reader's, else the page's. */
+  readonly behind: ReadonlyState<number | undefined>;
+  /** The look with the reader's over it. */
+  readonly drawn: ReadonlyState<CanvasLook>;
   /** A person set the look's background (any color: white chosen on purpose too). */
   readonly backgroundSet: State<boolean>;
+  /** The same, or a document says it. */
+  isBackgroundSaid?: ReadonlyState<boolean>;
 }
+
+/** The defaults' own images: the host's. */
+export const HostScope: ReadScope = { origin: 'host' };
 
 /** `look` saying whose its background is: itself when it says so already. */
 function owned(look: CanvasLook, own: boolean): CanvasLook {
@@ -99,20 +114,30 @@ export class CanvasModel {
   private _revision = 0;
   /** The selection's mark over the main view's look, none: the look's own (the selection feature's reaction). */
   readonly shownMark = new State<ShownMark | undefined>(undefined);
+  /** A document of the scene says the main view's background (the MolViewSpec feature's). */
+  readonly documentBackground = new State(false);
   readonly #styles = new State<readonly BackgroundStyle[]>([]);
   readonly #drawn = new State<CanvasDrawn | undefined>(undefined);
   readonly #raise = new State<HelperRaise>(NoRaise);
   /**
-   * How far up the main view draws the camera's helper from the canvas's bottom edge (plugin › Canvas › Look and device):
+   * How far up the main view draws the camera's axes from the canvas's bottom edge (plugin › Canvas › Look and device):
    * what lies over the canvas there says it. No setting, never saved, not in an image.
    */
   readonly helperRaise: ReadonlyState<HelperRaise> = this.#raise.asReadonly;
+  readonly #scales = new State(0);
+  /**
+   * Whether the page shows the main view's scale (`showScaleOnPage`): the canvas's own line is not drawn then, whatever
+   * its setting. No setting, never saved: the canvas's props and an image have the line as it was asked for.
+   */
+  readonly scaleOnPage: ReadonlyState<boolean> = derive(this.#scales, (n) => n > 0);
 
   constructor(
     private readonly initial: () => CanvasLook,
     private readonly defaultView = 'main',
     /** The graphics backends a page's canvas may be made with, in the order tried (plugin › Canvas › Backends). */
     readonly backends: readonly CanvasBackend[] = [],
+    /** Whose the images of the background are (plugin › Security › The canvas's images). */
+    private readonly owner?: CanvasOwner,
   ) {}
 
   #ready: (look: CanvasLook, image: boolean) => Promise<void> = async () => {};
@@ -127,12 +152,64 @@ export class CanvasModel {
    * with what every image needs; rejects with `struct.canvas.part-failed` (plugin › Canvas › Parts).
    */
   ready(options: { readonly look?: CanvasLook; readonly image?: boolean } = {}): Promise<void> {
-    return this.#ready(options.look ?? this.of().look.value, !!options.image);
+    return this.#ready(options.look ?? this.of().drawn.value, !!options.image);
+  }
+
+  #lookProps: () => Canvas3DProps | undefined = () => undefined;
+
+  /** @internal The canvas feature's. */
+  setLookProps(props: () => Canvas3DProps | undefined) {
+    this.#lookProps = props;
+  }
+
+  /**
+   * @internal The canvas's props without what a reader has over the look, for a document made from them; none: the
+   * canvas's own are that.
+   */
+  lookProps(): Canvas3DProps | undefined {
+    return this.#lookProps();
+  }
+
+  readonly #waits = new State(false);
+  /**
+   * A reader's own illumination waits: what plays (a step's animation, a scene that spins) moves the scene each frame, which starts the
+   * light anew and would show its first, grainy round for as long as it plays. A story's own is its author's, and stays.
+   */
+  readonly illuminationWaits: ReadonlyState<boolean> = this.#waits.asReadonly;
+
+  /** @internal The canvas feature's. */
+  setIlluminationWaits(waits: boolean) {
+    this.#waits.set(waits);
+  }
+
+  #refining: () => { readonly done: number; readonly total: number } | undefined = () => undefined;
+
+  /** @internal The canvas feature's. */
+  setRefining(refining: () => { readonly done: number; readonly total: number } | undefined) {
+    this.#refining = refining;
+  }
+
+  /**
+   * How far the picture that accumulates over frames has come (illumination's iterations, temporal samples); none where
+   * none does. Read by whoever shows it, at its own rate: it changes every frame.
+   */
+  refining(): { readonly done: number; readonly total: number } | undefined {
+    return this.#refining();
   }
 
   setHelperRaise(raise: HelperRaise): void {
     const now = this.#raise.value;
     if (now.left !== raise.left || now.middle !== raise.middle || now.right !== raise.right) this.#raise.set(raise);
+  }
+
+  /** A scale of the page's own shows while this holds (a `ScaleBar` over `camera.perPixel`): returns its undo. */
+  showScaleOnPage(): () => void {
+    this.#scales.set(this.#scales.value + 1);
+    let held = true;
+    return () => {
+      if (held) this.#scales.set(this.#scales.value - 1);
+      held = false;
+    };
   }
 
   private of(id = this.defaultView): ViewLook {
@@ -141,13 +218,20 @@ export class CanvasModel {
       const first = this.views.values().next().value as ViewLook | undefined;
       const own = first ? first.backgroundSet.value : false;
       const look = owned(first ? first.look.value : this.initial(), own);
+      const state = new State(look);
+      const shown = new State<number | undefined>(undefined);
+      const over = new State<ShownLook>({});
       v = {
-        look: new State(look),
+        look: state,
         tones: new State(markTonesOf(look)),
-        shown: new State<number | undefined>(undefined),
+        shown,
+        over,
+        behind: derive([shown, over], (page, o) => o.background ?? page),
+        drawn: derive([state, over], (l, o) => withShown(l, o)),
         backgroundSet: new State(own),
       };
       this.views.set(id, v);
+      if (!first) this.owner?.show(look.background.style, HostScope);
     }
     return v;
   }
@@ -203,8 +287,8 @@ export class CanvasModel {
       key: `look:${id}/${path}`,
       read: derive(this.of(id).look, (look) => atDotted(look, steps)),
       label: 'Look',
-      send: (value, { gesture }) =>
-        commands().run('canvas.set', { view: id, look: withDotted({}, steps, value) }, { gesture }),
+      send: (value, { gesture, signal }) =>
+        commands().run('canvas.set', { view: id, look: withDotted({}, steps, value) }, { gesture, signal }),
     });
   }
 
@@ -218,15 +302,15 @@ export class CanvasModel {
     const before = v.look.value.background.color;
     const tx = t.begin<Background>({
       key: `look:${id}/${BackgroundColor}`,
-      read: derive([v.look, v.shown, v.backgroundSet], (look, shown, own): Background => {
+      read: derive([v.look, v.behind, v.backgroundSet], (look, shown, own): Background => {
         return { color: own ? look.background.color : (shown ?? look.background.color), own };
       }),
       equals: (a, b) => a.own === b.own && Object.is(a.color, b.color),
       label: 'Look',
-      send: async ({ color, own }, { gesture }) => {
+      send: async ({ color, own }, { gesture, signal }) => {
         // not the person's: a cancel's put-back, the look's own color under the theme's
         const look = { background: { color: own ? color : before, own } };
-        return commands().run('canvas.set', { view: id, look }, { gesture });
+        return commands().run('canvas.set', { view: id, look }, { gesture, signal });
       },
     });
     return {
@@ -263,18 +347,40 @@ export class CanvasModel {
     return this.of(id).tones.asReadonly;
   }
 
-  /** The background drawn over the look's own (`canvas.set-shown-background`), none when the look's shows. */
+  /**
+   * The background drawn over the look's own (`canvas.set-shown-look`'s, else `canvas.set-shown-background`'s), none
+   * when the look's shows.
+   */
   shownBackground(id?: string): ReadonlyState<number | undefined> {
+    return this.of(id).behind;
+  }
+
+  /** The page's own of these (`canvas.set-shown-background`), whether or not a reader's is over it. */
+  pageBackground(id?: string): ReadonlyState<number | undefined> {
     return this.of(id).shown.asReadonly;
   }
 
+  /** What a reader has over the look (`canvas.set-shown-look`): never saved, no undo step, kept from step to step. */
+  shownLook(id?: string): ReadonlyState<ShownLook> {
+    return this.of(id).over.asReadonly;
+  }
+
+  /** The committed look with the reader's over it: what the canvas draws and an image is made of. */
+  drawnLook(id?: string): ReadonlyState<CanvasLook> {
+    return this.of(id).drawn;
+  }
+
   /**
-   * Whether a person set view `id`'s background (`canvas.set` of origin `person` with a background color): what the
-   * background behavior keeps, undone, redone and saved with the look (`background.own`); a look restored without it (an
-   * older session's) says it by its color (the defaults' is unset).
+   * Whether view `id`'s background is somebody's: a person set it (`canvas.set` of origin `person` with a background
+   * color), or a document of the scene says it, any color. What the background behavior and a page's color keep. A
+   * person's is undone, redone and saved with the look (`background.own`); a look restored without it (an older
+   * session's) says it by its color (the defaults' is unset).
    */
-  backgroundSet(id?: string): ReadonlyState<boolean> {
-    return this.of(id).backgroundSet.asReadonly;
+  backgroundSet(id = this.defaultView): ReadonlyState<boolean> {
+    const v = this.of(id);
+    if (id !== this.defaultView) return v.backgroundSet.asReadonly;
+    v.isBackgroundSaid ??= derive([v.backgroundSet, this.documentBackground], (own, said) => own || said);
+    return v.isBackgroundSaid;
   }
 
   /** The background styles offered (plugin › Canvas › Background styles), in registration order. */
@@ -311,7 +417,30 @@ export class CanvasModel {
     return this._revision;
   }
 
-  setLook(id: string | undefined, next: CanvasLook) {
+  #readAgain = false;
+  /** @internal Whether an image of the background is to be read again though its address is the same; asked once. */
+  takeReadAgain(): boolean {
+    const is = this.#readAgain;
+    this.#readAgain = false;
+    return is;
+  }
+
+  /**
+   * A command's look: whose its images are, `named` those it names (plugin › Security › The canvas's images). Whether
+   * it takes one over. `from`: the style its gesture began with, whose addresses keep their owners as they come back.
+   */
+  names(id: string | undefined, next: CanvasLook, named: unknown, from?: object): boolean {
+    const v = this.of(id);
+    if (v !== this.of() || !this.owner) return false;
+    const now = v.look.value.background.style;
+    if (next.background.style === now) return false;
+    const isTaken = this.owner.edit(next.background.style, now, named, from);
+    this.#readAgain ||= isTaken;
+    return isTaken;
+  }
+
+  /** `by`: whose the images of its background are, where nobody is known (`CanvasOwner.show`). */
+  setLook(id: string | undefined, next: CanvasLook, by?: ImageOwner) {
     const v = this.of(id);
     // a look that does not say whose its background is (an engine props object's) leaves it as it was
     const own = next.background.own ?? v.backgroundSet.value;
@@ -319,6 +448,7 @@ export class CanvasModel {
     if (v.look.value === look) return;
     this._revision += 1;
     v.backgroundSet.set(own);
+    if (v === this.of()) this.owner?.show(look.background.style, by);
     v.look.set(look);
     const t = markTonesOf(look);
     if (t.primary !== v.tones.value.primary || t.secondary !== v.tones.value.secondary) v.tones.set(t);
@@ -326,6 +456,10 @@ export class CanvasModel {
 
   setShown(id: string | undefined, color: number | undefined) {
     this.of(id).shown.set(color);
+  }
+
+  setShownLook(id: string | undefined, over: ShownLook) {
+    this.of(id).over.set(over);
   }
 
   /** Every view's look, by id, each saying whose its background is: what the checkpoint and the session keep. */
@@ -336,9 +470,9 @@ export class CanvasModel {
     return out;
   }
 
-  restore(looks: Readonly<Record<string, CanvasLook>>) {
+  restore(looks: Readonly<Record<string, CanvasLook>>, by?: ImageOwner) {
     const standard = this.initial().background.color;
     for (const [id, look] of Object.entries(looks))
-      this.setLook(id, owned(look, look.background.own ?? look.background.color !== standard));
+      this.setLook(id, owned(look, look.background.own ?? look.background.color !== standard), by);
   }
 }

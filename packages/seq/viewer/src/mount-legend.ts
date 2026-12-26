@@ -4,6 +4,7 @@
  * @author David Sehnal <david.sehnal@gmail.com>
  */
 
+import { LoadOnce } from '@molstar/ui/load-once';
 import { colorHex } from '@molstar/seq-core/theme/index';
 import {
   type LegendChannels,
@@ -53,13 +54,14 @@ export interface LegendPartOptions extends LegendSelection {
   readonly layers?: boolean;
 }
 
-/** The eyes' chunk (`legend-eye-dom.ts`: `@molstar/ui`'s button, its tooltip, the DOM runtime), loaded on first use. */
+/**
+ * The eyes' chunk (`legend-eye-dom.ts`: `@molstar/ui`'s button, its tooltip, the DOM runtime), loaded on first use; a
+ * load that failed is tried again as the pointer or the focus next comes into a legend.
+ */
 type EyeChunk = typeof import('./legend-eye-dom.js');
-let eyeChunk: EyeChunk | undefined;
-let eyeLoading: Promise<EyeChunk> | undefined;
+const Eyes = new LoadOnce<EyeChunk>(() => import('./legend-eye-dom.js'));
 /** @internal The eyes' chunk, landed (a test awaits it before its gestures). */
-export const loadLegendEyes = (): Promise<EyeChunk> =>
-  (eyeLoading ??= import('./legend-eye-dom.js').then((m) => (eyeChunk = m)));
+export const loadLegendEyes = (): Promise<EyeChunk> => Eyes.load();
 
 /** What an entry's click does, said in its tooltip and its accessible description (themes design, Legends). */
 export function entryHint(eye: boolean): string {
@@ -68,6 +70,9 @@ export function entryHint(eye: boolean): string {
 
 /** A hidden layer's row: its title and swatches dimmed (_spec/commands.md "Legends", a layer's row keeps its place). */
 const HiddenOpacity = '0.45';
+
+/** A chunk that failed to load: asked for again by the next gesture that needs it. */
+const NotLoaded = () => undefined;
 
 let mounts = 0;
 
@@ -155,12 +160,13 @@ export function mountLegend(element: HTMLElement, viewer: SeqViewer, options: Le
         ];
         // titled as its button, and as the track header's menus: it covers the row it acts on
         closeMenu = m.openMenu({ below: eye }, items, { title });
-      });
+        // a load that failed: the next press asks again
+      }, NotLoaded);
     };
     // drawn again once the chunk lands (the first draw holds the room only)
-    if (eyeChunk)
+    if (Eyes.value)
       eyeScopes.push(
-        eyeChunk.renderEye(holder, {
+        Eyes.value.renderEye(holder, {
           title,
           off: row.hidden || one?.hidden === true,
           menu: !one,
@@ -264,7 +270,7 @@ export function mountLegend(element: HTMLElement, viewer: SeqViewer, options: Le
         if (compact) item.title = hint ? `${e.name}\n${hint}` : e.name;
         else if (hint) item.title = hint;
         // a hidden layer's entries: no action, and the pointer says so
-        item.style.cssText = `display: inline-flex; align-items: center; gap: 4px; cursor: ${row.hidden ? 'not-allowed' : e.action ? 'pointer' : 'default'}; border-radius: 3px; padding: 0 2px;${e.hovered ? ' outline: 2px solid var(--msui-accent, currentColor);' : ''}${dim}`;
+        item.style.cssText = `display: inline-flex; align-items: center; gap: 4px; cursor: ${row.hidden ? 'not-allowed' : e.action ? 'pointer' : 'default'}; border-radius: var(--msui-radius-sm, 3px); padding: 0 2px;${e.hovered ? ' outline: 2px solid var(--msui-accent, currentColor);' : ''}${dim}`;
         if (row.hidden) item.setAttribute('aria-disabled', 'true');
         const swatch = doc.createElement('span');
         // the swatches match the canvas: never forced (forced colors keep data colors)
@@ -475,12 +481,19 @@ export function mountLegend(element: HTMLElement, viewer: SeqViewer, options: Le
     viewer.tokensVersion.listen(() => highlightKey() !== shownKey && draw()),
   ];
   draw();
-  if (eyes)
+  const wantEyes = () => {
+    if (untips) return;
     void loadLegendEyes().then((m) => {
-      if (retired) return;
+      if (retired || untips) return;
       untips = m.eyeTooltips(root);
       draw();
-    });
+    }, NotLoaded);
+  };
+  if (eyes) {
+    wantEyes();
+    root.addEventListener('pointerenter', wantEyes);
+    root.addEventListener('focusin', wantEyes);
+  }
   return () => {
     retired = true;
     for (const u of unlisten) u();

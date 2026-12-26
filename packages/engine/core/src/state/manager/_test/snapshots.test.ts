@@ -6,7 +6,11 @@
 
 import { describe, expect, it, vi } from 'vitest';
 import { StateTransformer } from '@molstar/core/state';
-import type { PluginContext } from '@molstar/engine/context';
+import { Asset } from '@molstar/core/util/assets';
+import { Unzip } from '@molstar/core/util/zip/zip';
+import { PluginContext } from '@molstar/engine/context';
+import { DefaultPluginSpec } from '@molstar/engine/default-spec';
+import { Download } from '@molstar/engine/state/transforms/data/fetch';
 import type { PluginState } from '@molstar/engine/state';
 import { PluginStateSnapshotManager } from '../snapshots.js';
 
@@ -79,5 +83,54 @@ describe('PluginStateSnapshotManager.setStateSnapshot', () => {
     manager.remove('a');
     expect(ids()).toEqual(['a2', 'b']);
     manager.dispose();
+  });
+});
+
+describe('a password of an address', () => {
+  const At = 'https://me:pw@files.test/1cbs.bcif';
+  const Text = `See [it](${At}), mail me@here.org (https://files.test/a)`;
+
+  async function create() {
+    const plugin = new PluginContext(DefaultPluginSpec());
+    await plugin.init();
+    const asset = Asset.getUrlAsset(plugin.managers.asset, At);
+    plugin.managers.asset.set(asset, new File(['x'], '1cbs.bcif'));
+    await plugin.build().toRoot().apply(Download, { url: asset, label: At }).commit();
+    const { snapshot } = plugin.managers;
+    const held = plugin.state.getSnapshot({ camera: false });
+    snapshot.add(PluginStateSnapshotManager.Entry(held, { key: 'a', name: 'a', description: Text, sourceUrl: At }));
+    const warned: string[] = [];
+    plugin.log.warn = (m: string) => void warned.push(m);
+    const url = () => [...plugin.state.data.cells.values()].flatMap((c) => c.transform.params?.url?.url ?? []);
+    return { plugin, snapshot, warned, url };
+  }
+
+  it.each(['molj', 'molx'] as const)('is in no %s, and the log says so; the open scene keeps its own', async (type) => {
+    const { plugin, snapshot, warned, url } = await create();
+    try {
+      const extra = { fields: { from: At } };
+      const file = (await snapshot.serialize({ type, extra, params: { camera: false } })) as Blob;
+      let texts = [await file.text()];
+      if (type === 'molx') {
+        const zip = (await plugin.runTask(Unzip(await file.arrayBuffer()))) as Record<string, Uint8Array>;
+        texts = ['state.json', 'assets.json'].map((name) => new TextDecoder().decode(zip[name]));
+      }
+      for (const text of texts) {
+        expect(text).toContain('https://files.test/1cbs.bcif');
+        expect(text).not.toContain('pw@');
+      }
+      expect(texts[0]).toContain('See [it](https://files.test/1cbs.bcif), mail me@here.org (https://files.test/a)');
+      expect(warned).toHaveLength(1);
+      expect(warned[0]).toContain('password');
+      expect(url()).toEqual([At]);
+      expect(snapshot.state.entries.get(0)!.sourceUrl).toBe(At);
+      snapshot.clear();
+      warned.length = 0;
+      await plugin.clear();
+      await snapshot.serialize({ type: 'molj', params: { camera: false } });
+      expect(warned).toEqual([]);
+    } finally {
+      plugin.dispose();
+    }
   });
 });

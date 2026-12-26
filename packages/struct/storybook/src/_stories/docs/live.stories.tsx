@@ -21,6 +21,3 @@ export const CommandsAndUndo: StoryObj = { render: () => liveStory(LiveExamples.
 
 /** The minimal extension, both parts composed: Extending's. */
 export const HelloExtension: StoryObj = { render: () => liveStory(LiveExamples.helloExtension, '480px') };
-
-/** `createStructViewerHost` with `embedded`: Embedding's. */
-export const Embedded: StoryObj = { render: () => liveStory(LiveExamples.embedded, '420px') };

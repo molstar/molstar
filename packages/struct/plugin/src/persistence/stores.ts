@@ -27,12 +27,30 @@ export type ItemStore = (typeof ItemStores)[number];
 
 export const StoreNames: readonly StoreName[] = [...PreferenceStores, ...ItemStores, 'restore'];
 
+/**
+ * `config.persist.keep`: what is kept between visits, a switch a kind; only what is the same for any structure by
+ * default. What is not kept works for the visit. The keys are `settings`' (the behaviors' area).
+ */
+export interface PersistKeep {
+  /** The settings areas' changes: every area's, none, or these areas' (`['device']`; `plugin.models.settings.ids`). */
+  readonly settings: boolean | readonly string[];
+  /** The `layout` area: docks, sizes, the theme, what a panel shows. */
+  readonly layout: boolean;
+  /** Looks saved by `preset.save-current`. */
+  readonly presets: boolean;
+  /** Sessions saved to the browser. */
+  readonly sessions: boolean;
+  /** The scene after each step (`core.behavior.keep-light`, there only with it). */
+  readonly restore: boolean;
+}
+
 /** `config.persist`. */
 export interface PersistConfig {
-  readonly sessions: { readonly enabled: boolean; readonly max: number; readonly maxBytes: number };
+  readonly keep: PersistKeep;
+  readonly sessions: { readonly max: number; readonly maxBytes: number };
   /** `reread`: last write wins per key, the other tab re-reads; `off`: each tab keeps its own until reload. */
   readonly crossTab: 'reread' | 'off';
-  /** The light restore: written when `core.behavior.keep-light` is on, at most `maxBytes`. */
+  /** The light restore (`keep.restore`), at most `maxBytes`. */
   readonly restore: { readonly maxBytes: number };
   readonly settings: { readonly maxBytes: number };
   readonly keymap: { readonly maxBytes: number };
@@ -45,7 +63,8 @@ const KB = 1024;
 const MB = 1024 * KB;
 
 export const DefaultPersistConfig: PersistConfig = {
-  sessions: { enabled: false, max: 20, maxBytes: 500 * MB },
+  keep: { settings: true, layout: true, presets: false, sessions: false, restore: false },
+  sessions: { max: 20, maxBytes: 500 * MB },
   crossTab: 'reread',
   restore: { maxBytes: 10 * MB },
   settings: { maxBytes: 64 * KB },
@@ -135,6 +154,8 @@ export class StructStores {
   /** A storage that keeps was passed: what is written outlives the visit (memory storage keeps nothing). */
   readonly keeps: boolean;
   private storage: StructStorage;
+  /** What `config.persist.keep` leaves out, for the visit. */
+  private readonly visit = memoryStorage();
   private readonly prefix: string;
   private readonly versions: Readonly<Record<StoreName, number>>;
   private readonly report: (issue: StorageIssue) => void;
@@ -206,6 +227,34 @@ export class StructStores {
     return () => this.listeners.delete(fn);
   }
 
+  /** Whether what is written to the store outlives the visit: a storage that keeps, and `config.persist.keep`. */
+  keepsStore(store: StoreName): boolean {
+    return this.keeps && this.isOn(store);
+  }
+
+  /** Whether anything written outlives the visit. */
+  get keepsAny(): boolean {
+    return StoreNames.some((s) => this.keepsStore(s));
+  }
+
+  /** Whether an area of a preference store is kept (`keep.settings` may name areas). */
+  isAreaKept(store: PreferenceStore, area: string): boolean {
+    const { settings } = this.config.keep;
+    return this.isOn(store) && (store === 'layout' || typeof settings === 'boolean' || settings.includes(area));
+  }
+
+  /** `config.persist.keep` for a store (`keymap` is the settings'). */
+  private isOn(store: StoreName): boolean {
+    const { keep } = this.config;
+    if (store !== 'settings' && store !== 'keymap') return keep[store];
+    return typeof keep.settings === 'boolean' ? keep.settings : keep.settings.length > 0;
+  }
+
+  /** Where a store's values are: the storage, or the visit's memory. */
+  private at(store: StoreName): StructStorage {
+    return this.isOn(store) ? this.storage : this.visit;
+  }
+
   // ---- reading ----
 
   /** A preference store's value, or the restore; undefined when none is kept (or it was dropped). */
@@ -219,11 +268,12 @@ export class StructStores {
   /** One kept item (a saved session, a preset): an older version's migrates, a newer one's is dropped. */
   async readItem<T>(store: ItemStore, id: string): Promise<T | undefined> {
     const current = this.versions[store];
-    const e = await this.envelope(this.key(store, id));
+    const from = this.at(store);
+    const e = await this.envelope(this.key(store, id), from);
     if (e) return e.version === current ? (e.value as T) : (this.migrate(store, e.version, e.value) as T | undefined);
-    for (const v of (await this.itemVersions(store, id)).sort((a, b) => b - a)) {
+    for (const v of (await this.itemVersions(store, id, from)).sort((a, b) => b - a)) {
       if (v > current) continue;
-      const old = await this.envelope(this.key(store, id, v));
+      const old = await this.envelope(this.key(store, id, v), from);
       if (old) return this.migrate(store, v, old.value) as T | undefined;
     }
     return undefined;
@@ -234,11 +284,15 @@ export class StructStores {
    * one tab wrote last); sizes and times from the index, else from the item. An older version's item is listed when
    * it migrates; a newer one's is not this viewer's.
    */
-  async items(store: ItemStore): Promise<ItemIndex> {
+  items(store: ItemStore): Promise<ItemIndex> {
+    return this.itemsIn(store, this.at(store));
+  }
+
+  private async itemsIn(store: ItemStore, from: StructStorage): Promise<ItemIndex> {
     const current = this.versions[store];
-    const index = ((await this.envelope(this.key(store)))?.value ?? {}) as ItemIndex;
+    const index = ((await this.envelope(this.key(store), from))?.value ?? {}) as ItemIndex;
     const found = new Map<string, number>();
-    for (const k of await this.safely(() => this.storage.keys(`${this.prefix}${store}/v`), [] as string[])) {
+    for (const k of await this.safely(() => from.keys(`${this.prefix}${store}/v`), [] as string[])) {
       const m = /^v(\d+)\/(.+)$/s.exec(k.slice(this.prefix.length + store.length + 1));
       if (!m) continue;
       const v = Number(m[1]);
@@ -251,23 +305,26 @@ export class StructStores {
       const meta = v === current ? index[id] : undefined;
       if (meta) out[id] = meta;
       else {
-        const e = await this.envelope(this.key(store, id, v));
+        const e = await this.envelope(this.key(store, id, v), from);
         if (e) out[id] = { bytes: sizeOf(e.value), time: e.time };
       }
     }
     return out;
   }
 
-  /** What is kept: every store and item with its size and time (`storage.list`). */
+  /**
+   * What is kept: every store and item with its size and time (`storage.list`); what an earlier composition kept is
+   * listed though this one does not keep it (it can be forgotten), what is the visit's only is not.
+   */
   async list(): Promise<StoredRow[]> {
     await this.flush();
     const rows: StoredRow[] = [];
     for (const store of [...PreferenceStores, 'restore'] as const) {
-      const e = await this.envelope(this.key(store));
+      const e = await this.envelope(this.key(store), this.storage);
       if (e) rows.push({ store, bytes: sizeOf(e), time: e.time });
     }
     for (const store of ItemStores)
-      for (const [id, { bytes, time }] of Object.entries(await this.items(store)))
+      for (const [id, { bytes, time }] of Object.entries(await this.itemsIn(store, this.storage)))
         rows.push({ store, id, bytes, time });
     return rows;
   }
@@ -280,7 +337,7 @@ export class StructStores {
    * written by it, and a write later would land after the key is free (another plugin's, made again under it).
    */
   writePreference(store: PreferenceStore, value: unknown): void {
-    if (this.disposed) return;
+    if (this.disposed || !this.isOn(store)) return;
     this.pending.get(store)?.cancel();
     const cancel = this.schedule(() => {
       this.pending.delete(store);
@@ -320,9 +377,10 @@ export class StructStores {
    */
   writeItem(store: ItemStore, id: string, value: unknown): Promise<void> {
     return this.enqueue(async () => {
-      if (store === 'sessions' && !this.config.sessions.enabled)
+      if (store === 'sessions' && !this.config.keep.sessions)
         throw new StorageError('struct.storage.unavailable', 'Keeping sessions in this browser is off');
-      if (this.inMemory)
+      const to = this.at(store);
+      if (this.inMemory && to === this.storage)
         throw new StorageError('struct.storage.unavailable', 'This browser does not keep data now', undefined);
       const budget = this.config[store];
       const index = await this.items(store);
@@ -337,11 +395,11 @@ export class StructStores {
         );
       const time = this.now();
       try {
-        await this.storage.set(this.key(store, id), { version: this.versions[store], time, value } satisfies Envelope);
-        await this.updateIndex(store, (ix) => ({ ...ix, [id]: { bytes, time } }));
+        await to.set(this.key(store, id), { version: this.versions[store], time, value } satisfies Envelope);
+        await this.updateIndex(store, to, (ix) => ({ ...ix, [id]: { bytes, time } }));
       } catch (e) {
         // a half-written item is removed: nothing half-written remains
-        await this.storage.remove(this.key(store, id)).catch(() => {});
+        await to.remove(this.key(store, id)).catch(() => {});
         const err = this.failure(e);
         if (err.code === 'struct.storage.unavailable') this.toMemory();
         throw err;
@@ -355,7 +413,7 @@ export class StructStores {
    */
   writeRestore(value: unknown): Promise<boolean> {
     return this.enqueue(async () => {
-      if (this.inMemory) return false;
+      if (this.inMemory || !this.isOn('restore')) return false;
       const bytes = sizeOf(value);
       if (bytes > this.config.restore.maxBytes) {
         await this.safely(() => this.storage.remove(this.key('restore')));
@@ -373,7 +431,7 @@ export class StructStores {
     });
   }
 
-  /** Forgets one item, or a whole store. */
+  /** Forgets one kept item, or a whole store, in the storage. */
   forget(store: StoreName, id?: string): Promise<void> {
     if (id === undefined && store !== 'restore' && (PreferenceStores as readonly string[]).includes(store)) {
       this.pending.get(store as PreferenceStore)?.cancel();
@@ -385,14 +443,24 @@ export class StructStores {
           const s = store as ItemStore;
           if (id === undefined) {
             for (const k of await this.storage.keys(`${this.prefix}${s}/`)) await this.storage.remove(k);
-          } else {
-            for (const v of [this.versions[s], ...(await this.itemVersions(s, id))])
-              await this.storage.remove(this.key(s, id, v));
-            await this.updateIndex(s, ({ [id]: _, ...rest }) => rest);
-          }
+          } else await this.removeFrom(s, id, this.storage);
         } else await this.storage.remove(this.key(store));
       }),
     );
+  }
+
+  /**
+   * Removes an item from where the store's items are (`items`): one of the visit's leaves a kept one of its id, which
+   * `forget` takes.
+   */
+  removeItem(store: ItemStore, id: string): Promise<void> {
+    return this.enqueue(() => this.safely(() => this.removeFrom(store, id, this.at(store))));
+  }
+
+  private async removeFrom(store: ItemStore, id: string, at: StructStorage) {
+    for (const v of [this.versions[store], ...(await this.itemVersions(store, id, at))])
+      await at.remove(this.key(store, id, v));
+    await this.updateIndex(store, at, ({ [id]: _, ...rest }) => rest);
   }
 
   /** Forgets everything under this `persistKey`, after the writes already queued (EC-293). */
@@ -462,18 +530,19 @@ export class StructStores {
   }
 
   private async readKey<T>(store: StoreName, id?: string): Promise<T | undefined> {
+    if (!this.isOn(store)) return undefined;
     const current = this.versions[store];
-    const e = await this.envelope(this.key(store, id));
+    const e = await this.envelope(this.key(store, id), this.storage);
     if (e) return e.version === current ? (e.value as T) : (this.migrate(store, e.version, e.value) as T | undefined);
     if (id !== undefined) return undefined;
     // nothing at the current version: an older one migrates, a newer one is dropped with one line
-    const older = await this.versionsKept(store);
+    const older = await this.versionsKept(store, this.storage);
     for (const v of older.sort((a, b) => b - a)) {
       if (v > current) {
         this.dropped(store, v);
         return undefined;
       }
-      const old = await this.envelope(this.key(store, undefined, v));
+      const old = await this.envelope(this.key(store, undefined, v), this.storage);
       if (!old) continue;
       return this.migrate(store, v, old.value) as T | undefined;
     }
@@ -509,17 +578,17 @@ export class StructStores {
   }
 
   /** The versions an item is kept under besides the current one. */
-  private async itemVersions(store: ItemStore, id: string): Promise<number[]> {
+  private async itemVersions(store: ItemStore, id: string, from: StructStorage): Promise<number[]> {
     const out: number[] = [];
-    for (const v of await this.versionsKept(store))
-      if ((await this.safely(() => this.storage.get(this.key(store, id, v)), undefined)) !== undefined) out.push(v);
+    for (const v of await this.versionsKept(store, from))
+      if ((await this.safely(() => from.get(this.key(store, id, v)), undefined)) !== undefined) out.push(v);
     return out;
   }
 
   /** The index re-read and changed at once: another tab's entries are kept. */
-  private async updateIndex(store: ItemStore, f: (index: ItemIndex) => ItemIndex) {
-    const fresh = ((await this.storage.get<Envelope<ItemIndex>>(this.key(store)))?.value ?? {}) as ItemIndex;
-    await this.storage.set(this.key(store), {
+  private async updateIndex(store: ItemStore, at: StructStorage, f: (index: ItemIndex) => ItemIndex) {
+    const fresh = ((await at.get<Envelope<ItemIndex>>(this.key(store)))?.value ?? {}) as ItemIndex;
+    await at.set(this.key(store), {
       version: this.versions[store],
       time: this.now(),
       value: f(fresh),
@@ -527,8 +596,8 @@ export class StructStores {
   }
 
   /** The versions a store has under its prefix (`v<n>`, its index or value key). */
-  private async versionsKept(store: StoreName): Promise<number[]> {
-    const keys = await this.safely(() => this.storage.keys(`${this.prefix}${store}/v`), []);
+  private async versionsKept(store: StoreName, from: StructStorage): Promise<number[]> {
+    const keys = await this.safely(() => from.keys(`${this.prefix}${store}/v`), []);
     const out = new Set<number>();
     for (const k of keys) {
       const m = /^v(\d+)$/.exec(k.slice(this.prefix.length + store.length + 1));
@@ -538,8 +607,8 @@ export class StructStores {
     return [...out];
   }
 
-  private async envelope(key: string): Promise<Envelope | undefined> {
-    const e = await this.safely(() => this.storage.get<Envelope>(key), undefined);
+  private async envelope(key: string, from: StructStorage): Promise<Envelope | undefined> {
+    const e = await this.safely(() => from.get<Envelope>(key), undefined);
     if (e === undefined) return undefined;
     if (!e || typeof e !== 'object' || typeof e.version !== 'number' || !('value' in e)) {
       this.report({

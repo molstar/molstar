@@ -20,6 +20,7 @@ import {
 } from '@molstar/mvs-builder/tree/generic/tree-utils';
 import { type FullMVSTree, type MVSTree, MVSTreeSchema } from '@molstar/mvs-builder/tree/mvs/mvs-tree';
 import { MolstarParseFormatT, ParseFormatT } from '@molstar/mvs-builder/tree/mvs/param-types';
+import { mapCustomUrls } from './custom-urls.js';
 import type { MolstarKind, MolstarNode, MolstarSubtree, MolstarTree } from './molstar-tree.js';
 
 /** The structure's keys its shown model reads (`molstar_periodic`, load.md §6); none: no custom. */
@@ -166,15 +167,10 @@ export function convertMvsToMolstar(mvsTree: MVSTree, sourceUrl: string | undefi
   return condensed;
 }
 
-/**
- * Mol*-specific keys with addresses resolved as `url` params are (load.md §6): `custom.molstar_boxes.url` on a
- * `coordinates` node. A new `custom` object: the caller's tree is not changed.
- */
+/** Mol*-specific addresses resolved as `url` params are (load.md §6). A new `custom`: the caller's tree is not changed. */
 function resolveCustomUrls(tree: MVSTree, sourceUrl: string) {
   dfs(tree, (node) => {
-    const boxes = (node.custom as { molstar_boxes?: { url?: unknown } } | undefined)?.molstar_boxes;
-    if (!boxes || typeof boxes.url !== 'string') return;
-    node.custom = { ...node.custom, molstar_boxes: { ...boxes, url: resolveUri(boxes.url, sourceUrl, windowUrl()) } };
+    if (node.custom) node.custom = mapCustomUrls(node.custom, (url) => resolveUri(url, sourceUrl, windowUrl()));
   });
 }
 

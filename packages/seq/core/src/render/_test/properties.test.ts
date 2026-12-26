@@ -359,11 +359,12 @@ describe('draw lists: pure and keyed', () => {
     const before = s.renderer.frame(input);
     // nothing was wanted yet: the layers wait, drawn as pending
     expect(blocks(before.lists)[0].letters).toBe(0);
+    const { key } = before;
     s.store.want(before.wants);
     await s.store.whenSettled();
     const after = s.renderer.frame(input);
     expect(after.rebuilt).toBe(true);
-    expect(after.key).not.toBe(before.key);
+    expect(after.key).not.toBe(key);
     expect(blocks(after.lists)[0].letters).toBe(30);
   });
 });

@@ -1,0 +1,115 @@
+<!DOCTYPE html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>Practical 3: how a cell carries vitamin A</title>
+    <style>
+      body {
+        margin: 0;
+        background: #faf8f4;
+        color: #26303a;
+        font: 17px / 1.55 "Avenir Next", "Segoe UI", sans-serif;
+      }
+      main {
+        box-sizing: border-box;
+        max-width: 64rem;
+        margin: 0 auto;
+        padding: 32px 24px;
+      }
+      h1 {
+        margin: 0 0 8px;
+        font-size: 30px;
+        line-height: 1.2;
+      }
+      .beside {
+        display: grid;
+        grid-template-columns: 2fr 3fr;
+        gap: 28px;
+        align-items: start;
+      }
+      #picture {
+        position: sticky;
+        top: 24px;
+        box-sizing: border-box;
+        height: 480px;
+        overflow: hidden;
+        border: 1px solid #d3cbbb;
+        border-radius: 6px;
+        background: #fff;
+      }
+      h2 {
+        margin: 20px 0 4px;
+        font-size: 18px;
+      }
+      p {
+        margin: 0 0 10px;
+      }
+      textarea {
+        box-sizing: border-box;
+        width: 100%;
+        height: 15em;
+        padding: 10px 12px;
+        border: 1px solid #d3cbbb;
+        border-radius: 6px;
+        background: #fff;
+        color: inherit;
+        font: 14px / 1.5 ui-monospace, Menlo, Consolas, monospace;
+        resize: vertical;
+      }
+      #said {
+        min-height: 1.5em;
+        color: #a3341f;
+        font-size: 14px;
+        white-space: pre-line;
+      }
+      button {
+        padding: 6px 12px;
+        border: 1px solid #b9ae99;
+        border-radius: 6px;
+        background: #fff;
+        color: inherit;
+        font: inherit;
+        font-size: 15px;
+        cursor: pointer;
+      }
+      @media (max-width: 640px) {
+        .beside {
+          grid-template-columns: 1fr;
+        }
+        #picture {
+          order: -1;
+          position: static;
+          height: 340px;
+        }
+      }
+    </style>
+  </head>
+  <body>
+    <main>
+      <h1>Practical 3: how a cell carries vitamin A</h1>
+      <p>
+        Retinoic acid, made from vitamin A, does not dissolve in water. A small protein, CRABP-II, carries it through
+        the cell inside a barrel of strands. Write PyMOL commands; the picture follows.
+      </p>
+      <div class="beside">
+        <div>
+          <textarea id="commands" aria-label="PyMOL commands" aria-describedby="said" spellcheck="false"></textarea>
+          <p id="said" role="status"></p>
+          <h2>1. The pocket</h2>
+          <p>Which residues touch the ligand? Color them by whether they like water: what do most have in common?</p>
+          <button type="button" value="pocket">Write the first lines</button>
+          <h2>2. The acid's end</h2>
+          <p>Two arginines and a tyrosine hold the charged end. Label them, and measure the shortest distance.</p>
+          <button type="button" value="acid">Write the first lines</button>
+          <h2>3. Check your count</h2>
+          <p>How many residues are within 4 Å of the ligand? Count first.</p>
+          <button type="button" id="count">Show the answer</button> <output id="answer"></output>
+        </div>
+        <div id="picture"></div>
+      </div>
+      <p><small>Structure: PDB 1CBS.</small></p>
+    </main>
+    <script type="module" src="./index.js"></script>
+  </body>
+</html>

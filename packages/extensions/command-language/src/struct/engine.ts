@@ -10,7 +10,7 @@ import { GaussianSurfaceRepresentationProvider } from '@molstar/graphics/repr/st
 import { MolecularSurfaceRepresentationProvider } from '@molstar/graphics/repr/structure/representation/molecular-surface';
 import { PointRepresentationProvider } from '@molstar/graphics/repr/structure/representation/point';
 import { PuttyRepresentationProvider } from '@molstar/graphics/repr/structure/representation/putty';
-import type { StructEngineContext } from '@molstar/struct-plugin/extensions/types';
+import type { StructEngineContext } from '@molstar/struct-plugin/extension';
 
 // The representation types the dialects name that a composition may lack (PyMOL's putty, mesh, dots; VMD's QuickSurf,
 // Points), registered through the extension's engine hook when the engine has none of that name (plugin › Extensions ›

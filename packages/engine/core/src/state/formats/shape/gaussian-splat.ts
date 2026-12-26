@@ -63,6 +63,7 @@ function GaussianSplatFileProvider(kind: GaussianSplatFileKind, description: str
     description,
     category: ShapeFormatCategory,
     binaryExtensions: [kind],
+    transformers: [ShapeFromGaussianSplatFile, ShapeRepresentation3D],
     parse: async (plugin, data) => {
       const shape = plugin.state.data.build().to(data).apply(ShapeFromGaussianSplatFile, { kind });
       await shape.commit();

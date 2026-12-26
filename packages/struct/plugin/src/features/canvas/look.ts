@@ -227,6 +227,31 @@ export const LookEffectIds = {
 } as const;
 export type LookEffectSection = keyof typeof LookEffectIds;
 
+/** The effects a reader may turn over the look's (`ShownLook`). */
+export type ShownEffect = LookEffectSection | 'illumination';
+export const ShownEffects: readonly ShownEffect[] = [
+  'illumination',
+  ...(Object.keys(LookEffectIds) as LookEffectSection[]),
+];
+
+/** What is drawn over the look (plugin › Canvas › The shown look); an item not in it is the look's. */
+export interface ShownLook {
+  readonly background?: number;
+  readonly effects?: Readonly<Partial<Record<ShownEffect, boolean>>>;
+}
+
+/** The look as drawn with `shown` over it: a plain color for its background, an effect turned on with its own params. */
+export function withShown(look: CanvasLook, { background, effects }: ShownLook): CanvasLook {
+  const out: Record<string, unknown> = { ...look };
+  if (background !== undefined)
+    out.background = { ...look.background, color: background, transparent: false, style: { name: 'off', params: {} } };
+  for (const [id, on] of Object.entries(effects ?? {})) {
+    const now = look[id as ShownEffect];
+    if (now?.on !== on) out[id] = { ...now, on };
+  }
+  return out as unknown as CanvasLook;
+}
+
 export type Mapped = { readonly name: string; readonly params: Readonly<Record<string, unknown>> };
 
 /** The 'on' params' defaults of a mapped engine param (what an effect turned on without params gets). */

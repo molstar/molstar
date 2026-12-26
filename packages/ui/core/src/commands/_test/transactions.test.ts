@@ -9,7 +9,8 @@
 import { describe, expect, it } from 'vitest';
 import { derive, State } from '@molstar/core/reactive';
 import { CommandManager } from '../manager.js';
-import { type TxSent, type TxSpec, Transactions } from '../transactions.js';
+import type { CommandRun } from '../run-queue.js';
+import { type TransactionHost, type TxSent, type TxSpec, Transactions } from '../transactions.js';
 
 const flush = async () => {
   await new Promise((r) => setTimeout(r, 0));
@@ -40,9 +41,9 @@ function stub<T>(initial: T, auto = false) {
   return { read, sends, held, resolve, outcome, send };
 }
 
-function manager() {
+function manager(host: Partial<TransactionHost> = {}) {
   const ended: { gesture: string; discard: boolean }[] = [];
-  const tx = new Transactions({ endGesture: (gesture, o) => ended.push({ gesture, discard: o.discard }) });
+  const tx = new Transactions({ endGesture: (gesture, o) => ended.push({ gesture, discard: o.discard }), ...host });
   return { tx, ended };
 }
 
@@ -64,6 +65,38 @@ describe('transactions (commands §4.8)', () => {
     expect(ended).toEqual([{ gesture: t.gesture, discard: false }]);
     expect(tx.state('k').value).toBeUndefined();
     expect(tx.pending.value).toBe(0);
+  });
+
+  it('dropped (what it edits is another): nothing sent after, nothing put back, no step, the rest of the press nothing', async () => {
+    const { tx, ended } = manager();
+    const s = stub(0);
+    const other = stub(0);
+    const t = tx.begin({ key: 'cell:a/x', read: s.read, send: s.send });
+    const released = tx.begin({ key: 'cell:b/x', read: s.read, send: s.send });
+    const kept = tx.begin({ key: 'setting:x', read: other.read, send: other.send });
+    t.update(1);
+    t.update(2);
+    released.update(3);
+    released.update(4);
+    const done = released.commit();
+    tx.drop((key) => key.startsWith('cell:'));
+    expect([t.phase, released.phase, kept.phase]).toEqual(['cancelled', 'cancelled', 'open']);
+    expect([tx.has('cell:a/x'), tx.state('cell:a/x').value, tx.pending.value]).toEqual([false, undefined, 1]);
+    await s.resolve();
+    await s.resolve();
+    t.update(5);
+    expect(await t.commit()).toMatchObject({ ok: false, phase: 'cancelled' });
+    expect(await done).toMatchObject({ ok: false, phase: 'cancelled' });
+    expect(await t.outcome).toMatchObject({ ok: false, phase: 'cancelled' });
+    expect(s.sends.map((x) => x.value)).toEqual([1, 3]);
+    expect(ended).toEqual([
+      { gesture: t.gesture, discard: true },
+      { gesture: released.gesture, discard: true },
+    ]);
+    // the next press is one of its own
+    const again = tx.begin({ key: 'cell:a/x', read: s.read, send: s.send });
+    again.update(7);
+    expect(s.sends.at(-1)!.value).toBe(7);
   });
 
   it('shows the optimistic value at once; a settle to an equal value tells nothing; a rollback is one flush', async () => {
@@ -236,6 +269,238 @@ describe('transactions (commands §4.8)', () => {
   });
 });
 
+describe('a key as a field (commands §4.8)', () => {
+  it('a drag is one step, shown at once; a failed one goes back and says why, until the next', async () => {
+    const { tx, ended } = manager();
+    const s = stub(0);
+    const f = tx.field({ key: 'k', read: s.read, send: s.send });
+    f.gesture.begin();
+    f.onChange(1);
+    f.onChange(2);
+    expect([f.value.value, f.busy.value]).toEqual([2, false]);
+    f.gesture.commit();
+    expect(f.busy.value).toBe(true);
+    await s.resolve();
+    await s.resolve();
+    await flush();
+    expect([f.value.value, f.busy.value, ended.map((e) => e.discard)]).toEqual([2, false, [false]]);
+    s.outcome.next = { ok: false, message: 'No.' };
+    f.onChange(3);
+    f.gesture.commit();
+    expect(f.value.value).toBe(3);
+    await s.resolve();
+    await flush();
+    expect([f.value.value, f.failed.value]).toEqual([2, 'No.']);
+    s.outcome.next = { ok: true };
+    f.onChange(4);
+    f.gesture.commit();
+    expect(f.failed.value).toBeUndefined();
+    await s.resolve();
+    await flush();
+  });
+});
+
+describe('an edit on its way (commands §4.8)', () => {
+  /** A paint held until `paint`. */
+  function painting() {
+    let go = () => {};
+    let asked = 0;
+    return {
+      painted: () => {
+        asked++;
+        return new Promise<void>((r) => (go = r));
+      },
+      paint: async () => {
+        go();
+        await flush();
+      },
+      get asked() {
+        return asked;
+      },
+    };
+  }
+  /** A send that stops with its signal, or (`deaf`) does not read it. */
+  const stopping = (s: ReturnType<typeof stub<number>>, deaf = false): TxSpec<number>['send'] => {
+    return (v, o) =>
+      deaf
+        ? s.send(v, o)
+        : Promise.race([
+            s.send(v, o),
+            new Promise<TxSent>((r) =>
+              o.signal.addEventListener('abort', () => {
+                s.held.length = 0;
+                r({ ok: false, message: 'aborted' });
+              }),
+            ),
+          ]);
+  };
+
+  it('is shown, then painted, then sent: once a gesture while its sends are quick; the latest value', async () => {
+    const p = painting();
+    const { tx } = manager(p);
+    const s = stub(0, true);
+    const t = tx.begin({ key: 'k', read: s.read, send: s.send });
+    t.update(1);
+    t.update(2);
+    await flush();
+    expect([tx.optimistic.get('k'), s.sends]).toEqual([2, []]);
+    await p.paint();
+    expect(s.sends.map((x) => x.value)).toEqual([2]);
+    t.update(3);
+    expect(s.sends.map((x) => x.value)).toEqual([2, 3]);
+    expect(p.asked).toBe(1);
+    expect(await t.commit()).toEqual({ ok: true });
+  });
+
+  it('after a send longer than a frame the next one waits for the paint too', async () => {
+    const p = painting();
+    const { tx } = manager(p);
+    const s = stub(0);
+    const t = tx.begin({ key: 'k', read: s.read, send: s.send });
+    t.update(1);
+    await p.paint();
+    t.update(2);
+    await new Promise((r) => setTimeout(r, 25));
+    await s.resolve();
+    expect([p.asked, s.sends.length]).toEqual([2, 1]);
+    await p.paint();
+    expect(s.sends.map((x) => x.value)).toEqual([1, 2]);
+    await s.resolve();
+    await t.commit();
+  });
+
+  it('pressed again before it landed: stopped, nothing sent, no step; its caller told it was cancelled', async () => {
+    const { tx, ended } = manager();
+    const s = stub(0);
+    const spec = { key: 'k', read: s.read, send: stopping(s) };
+    const first = tx.edit(spec, 1);
+    const second = tx.edit(spec, 0);
+    expect(tx.optimistic.get('k')).toBe(0);
+    expect(await second).toEqual({ ok: true });
+    expect(await first).toMatchObject({ ok: false, phase: 'cancelled' });
+    expect(s.sends.map((x) => x.value)).toEqual([1]);
+    expect(ended).toEqual([{ gesture: s.sends[0].gesture, discard: true }]);
+    expect(tx.state('k').value).toBeUndefined();
+  });
+
+  it('pressed again where it cannot be stopped: the value sent after, in one gesture, no step', async () => {
+    const { tx, ended } = manager();
+    const s = stub(0);
+    const spec = { key: 'k', read: s.read, send: stopping(s, true) };
+    void tx.edit(spec, 1);
+    const second = tx.edit(spec, 0);
+    await flush();
+    expect(s.sends.map((x) => x.value)).toEqual([1]);
+    await s.resolve();
+    await s.resolve();
+    expect(await second).toEqual({ ok: true });
+    expect(s.sends.map((x) => x.value)).toEqual([1, 0]);
+    expect(new Set(s.sends.map((x) => x.gesture)).size).toBe(1);
+    expect(ended.map((e) => e.discard)).toEqual([true]);
+  });
+
+  it('a third press, on again; and another value: one step', async () => {
+    const { tx, ended } = manager();
+    const s = stub(0);
+    const spec = { key: 'k', read: s.read, send: stopping(s) };
+    void tx.edit(spec, 1);
+    void tx.edit(spec, 0);
+    const third = tx.edit(spec, 2);
+    await flush();
+    await s.resolve();
+    expect(await third).toEqual({ ok: true });
+    expect([s.sends.map((x) => x.value), s.read.value]).toEqual([[1, 2], 2]);
+    expect(ended.map((e) => e.discard)).toEqual([false]);
+  });
+
+  it('written over between its last send and its release: sent again, once; what the engine made of it is not that', async () => {
+    const { tx, ended } = manager();
+    const s = stub(0, true);
+    // (the engine keeps half of what it is given)
+    const send: typeof s.send = async (v, o) => {
+      const r = await s.send(v, o);
+      s.read.set(v / 2);
+      return r;
+    };
+    const drag = async (between: () => void) => {
+      const t = tx.begin({ key: 'k', read: s.read, send });
+      t.update(8);
+      await flush();
+      between();
+      expect(await t.commit()).toEqual({ ok: true });
+      return s.sends.splice(0).map((x) => x.value);
+    };
+    expect(await drag(() => {})).toEqual([8]);
+    s.read.set(0);
+    expect(await drag(() => s.read.set(3))).toEqual([8, 8]);
+    expect(s.read.value).toBe(4);
+    expect(ended.map((e) => e.discard)).toEqual([false, false]);
+  });
+
+  it('the same value again while the first is refused is sent again, and says why', async () => {
+    const { tx } = manager();
+    const s = stub(0);
+    s.outcome.next = { ok: false, message: 'No.' };
+    void tx.edit({ key: 'k', read: s.read, send: s.send }, 1);
+    const second = tx.edit({ key: 'k', read: s.read, send: s.send }, 1);
+    await s.resolve();
+    await s.resolve();
+    expect(await second).toEqual({ ok: false, phase: 'failed', reason: 'No.' });
+    expect(tx.state('k').value).toMatchObject({ phase: 'failed', reason: 'No.' });
+    expect(tx.has('k')).toBe(false);
+  });
+
+  it('cancelled on its way: stopped, else waited for and put back; the key says it is cancelling', async () => {
+    for (const deaf of [false, true]) {
+      const { tx, ended } = manager();
+      const s = stub(0);
+      const t = tx.begin({ key: 'k', read: s.read, send: stopping(s, deaf) });
+      t.update(1);
+      void t.commit();
+      const out = t.cancel();
+      expect(tx.state('k').value).toMatchObject({ phase: 'committing', cancelling: true });
+      if (deaf) {
+        await s.resolve();
+        await s.resolve();
+      }
+      expect(await out).toEqual({ ok: false, phase: 'cancelled', reason: 'Cancelled.' });
+      expect(s.sends.map((x) => x.value)).toEqual(deaf ? [1, 0] : [1]);
+      expect(s.read.value).toBe(0);
+      expect(ended.map((e) => e.discard)).toEqual([true]);
+    }
+  });
+
+  it('cancelled while it waits for its paint: nothing sent, no step to end', async () => {
+    const p = painting();
+    const { tx, ended } = manager(p);
+    const s = stub(0);
+    const t = tx.begin({ key: 'k', read: s.read, send: s.send });
+    t.update(1);
+    const out = t.cancel();
+    await p.paint();
+    expect(await out).toMatchObject({ phase: 'cancelled' });
+    expect([s.sends, ended]).toEqual([[], []]);
+  });
+
+  it('says its run, found by the gesture, while it is released; not while it is held', async () => {
+    const runs = new State<readonly CommandRun<unknown>[]>([]);
+    const { tx } = manager({ runs });
+    const s = stub(0);
+    const t = tx.begin({ key: 'k', read: s.read, send: s.send });
+    t.update(1);
+    const run = { gesture: t.gesture, id: 1 } as CommandRun<unknown>;
+    runs.set([run]);
+    expect(tx.state('k').value?.run).toBeUndefined();
+    void t.commit();
+    expect(tx.state('k').value?.run).toBe(run);
+    const next = { ...run, progress: { current: 1, max: 2 } };
+    runs.set([next]);
+    expect(tx.state('k').value?.run).toBe(next);
+    await s.resolve();
+    expect(tx.state('k').value).toBeUndefined();
+  });
+});
+
 describe('the manager’s transactions (commands §4.6, §4.8)', () => {
   it('endGesture reaches the host; Undo during an open drag cancels it, then undoes', async () => {
     const log: string[] = [];
@@ -276,6 +541,17 @@ describe('the manager’s transactions (commands §4.6, §4.8)', () => {
     expect(undo.ok).toBe(true);
     expect(log).toEqual(['set 5 gesture', 'set 0 gesture', 'end tx discard', 'undo at 0']);
     expect(t.phase).toBe('cancelled');
+    // a released one in the background is left to its work: Undo does not wait for it
+    let land!: (r: { ok: boolean }) => void;
+    const far = m.transactions.edit(
+      { key: 'far', read: new State(false), background: true, send: () => new Promise((r) => (land = r)) },
+      true,
+    );
+    await flush();
+    expect((await m.run('undo')).ok).toBe(true);
+    expect(m.transactions.has('far')).toBe(true);
+    land({ ok: true });
+    expect(await far).toEqual({ ok: true });
     m.retire();
   });
 });

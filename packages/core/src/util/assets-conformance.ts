@@ -253,6 +253,17 @@ const cases: Record<string, Case> = {
     }
   },
 
+  'a read that names no referrer names none, or is refused': async (create, fake, fail) => {
+    const url = 'https://x.org/unnamed';
+    fake.serve(url, 'abc');
+    const m = create();
+    const r = await failure(m.resolve(Asset.Url(url), 'string', { referrerPolicy: 'no-referrer' }).run());
+    const sent = fake.seen.filter((s) => s.url === url);
+    if (!r.error && !sent.some((s) => s.init.referrerPolicy === 'no-referrer'))
+      fail(`a read with 'no-referrer' was made with '${sent[0]?.init.referrerPolicy ?? 'the default'}'`);
+    m.dispose();
+  },
+
   'redirects are honored or the read refused': async (create, fake, fail) => {
     fake.serve('https://x.org/moved', { redirectTo: 'https://x.org/target' });
     fake.serve('https://x.org/target', 'target');

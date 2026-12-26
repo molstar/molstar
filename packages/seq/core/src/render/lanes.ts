@@ -54,6 +54,8 @@ function raised(order: ArrayLike<number>, first: ArrayLike<number>, kept: Int32A
 
 export class StickyLanes {
   private kept = new Map<Key, number>();
+  /** How many items the last packing left out. */
+  private overflow = 0;
   private readonly starts: number[][] = [];
   private readonly ends: number[][] = [];
 
@@ -88,24 +90,35 @@ export class StickyLanes {
     first?: ArrayLike<number>,
   ): number {
     const sticky = this.pack(keys, starts, ends, order, maxLanes, out, true);
+    const overflow = this.overflow;
     if (settled && this.kept.size > 0) {
       const fresh = new Int32Array(out.length);
       const packed = this.pack(keys, starts, ends, order, maxLanes, fresh, false);
       // fewer lanes for no more left out, fewer left out (a sticky lane that would overflow lanes enough for all), or an
       // item packed first kept below where the packing order puts it
       if (
-        packed.overflow < sticky.overflow ||
-        (packed.used < sticky.used && packed.overflow <= sticky.overflow) ||
+        this.overflow < overflow ||
+        (packed < sticky && this.overflow <= overflow) ||
         (first !== undefined && raised(order, first, out, fresh))
       ) {
         out.set(fresh);
-        return this.keep(keys, order, out, packed.used);
+        return this.keep(keys, order, out, packed);
       }
     }
-    return this.keep(keys, order, out, sticky.used);
+    return this.keep(keys, order, out, sticky);
   }
 
   private keep(keys: readonly Key[], order: ArrayLike<number>, lanes: Int32Array, used: number): number {
+    // the same items in the same lanes (a pan of a cell): as they were
+    let n = 0;
+    let same = true;
+    for (let k = 0; k < order.length && same; k++) {
+      const i = order[k];
+      if (lanes[i] < 0) continue;
+      n++;
+      same = this.kept.get(keys[i]) === lanes[i];
+    }
+    if (same && n === this.kept.size) return used;
     const next = new Map<Key, number>();
     for (let k = 0; k < order.length; k++) {
       const i = order[k];
@@ -123,7 +136,7 @@ export class StickyLanes {
     maxLanes: number,
     out: Int32Array,
     sticky: boolean,
-  ): { used: number; overflow: number } {
+  ): number {
     // only the lanes held so far are cleared: `maxLanes` is a bound (1,000 by `ranges.maxLanes`), not the lanes in use, and
     // a lane no item reached is made when the first item needs it (a pan's frame repacks, so this runs each)
     for (let l = 0; l < this.starts.length; l++) {
@@ -167,7 +180,8 @@ export class StickyLanes {
       out[i] = lane;
       if (lane + 1 > used) used = lane + 1;
     }
-    return { used, overflow };
+    this.overflow = overflow;
+    return used;
   }
 }
 
@@ -176,29 +190,40 @@ export class StickyLanes {
  * right edges, so the marks under x are found in O(log n + what is there).
  */
 export class LaneIndex {
-  /** Mark indices by (lane, x0). */
+  /** Mark indices by (lane, x0), `laneStart[lanes]` of them (the array may be longer). */
   order = new Int32Array(0);
   /** Where each lane's marks start in `order`; `laneStart[lanes]` is the count. */
   laneStart = new Int32Array(1);
   runMax = new Float64Array(0);
+  private fill = new Int32Array(1);
   private x0: ArrayLike<number> = [];
   private x1: ArrayLike<number> = [];
 
   build(n: number, lanes: ArrayLike<number>, x0: ArrayLike<number>, x1: ArrayLike<number>, laneCount: number): void {
     this.x0 = x0;
     this.x1 = x1;
-    const counts = new Int32Array(laneCount + 1);
+    // its arrays kept while they are long enough: built again on every frame of a pan
+    if (this.laneStart.length !== laneCount + 1) {
+      this.laneStart = new Int32Array(laneCount + 1);
+      this.fill = new Int32Array(laneCount + 1);
+    }
+    const counts = this.laneStart.fill(0);
     for (let i = 0; i < n; i++) if (lanes[i] >= 0) counts[lanes[i] + 1]++;
     for (let l = 0; l < laneCount; l++) counts[l + 1] += counts[l];
-    this.laneStart = counts.slice();
-    const fill = counts.slice();
-    const order = new Int32Array(counts[laneCount]);
+    const fill = this.fill;
+    fill.set(counts);
+    if (this.order.length < counts[laneCount]) {
+      this.order = new Int32Array(Math.max(counts[laneCount], 2 * this.order.length));
+      this.runMax = new Float64Array(this.order.length);
+    }
+    const order = this.order;
     for (let i = 0; i < n; i++) if (lanes[i] >= 0) order[fill[lanes[i]]++] = i;
     for (let l = 0; l < laneCount; l++) {
-      const seg = order.subarray(counts[l], counts[l + 1]);
-      seg.sort((a, b) => x0[a] - x0[b]);
+      let sorted = true;
+      for (let k = counts[l] + 1; k < counts[l + 1] && sorted; k++) sorted = x0[order[k - 1]] <= x0[order[k]];
+      if (!sorted) order.subarray(counts[l], counts[l + 1]).sort((a, b) => x0[a] - x0[b]);
     }
-    const runMax = new Float64Array(order.length);
+    const runMax = this.runMax;
     for (let l = 0; l < laneCount; l++) {
       let m = Number.NEGATIVE_INFINITY;
       for (let k = counts[l]; k < counts[l + 1]; k++) {
@@ -206,8 +231,6 @@ export class LaneIndex {
         runMax[k] = m;
       }
     }
-    this.order = order;
-    this.runMax = runMax;
   }
 
   /** The mark under x in a lane (the last drawn there), or −1. */

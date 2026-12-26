@@ -220,7 +220,10 @@ export function createTrajectoryAnimation<A extends StateTransformer, TTraj exte
       }
 
       if (update.editInfo.count > 0) {
-        await PluginCommands.State.Update(ctx.plugin, { state, tree: update, options: { doNotLogTiming: true } });
+        const options = { doNotLogTiming: true };
+        await ctx.plugin.queryWork.asFrame(() =>
+          PluginCommands.State.Update(ctx.plugin, { state, tree: update, options }),
+        );
       }
 
       if (allSingles || (params.mode.name === 'once' && isEnd)) return { kind: 'finished' };

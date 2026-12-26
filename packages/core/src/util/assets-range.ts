@@ -39,8 +39,33 @@ export interface AssetRangeReader {
   dispose(): void;
 }
 
+/** One request of `AssetRequests`: a range's bytes, or none (a HEAD: the headers alone). */
+export interface AssetRequest {
+  readonly range?: AssetRange;
+  /** Drops the request: it rejects as aborted. */
+  readonly signal?: AbortSignal;
+}
+
+/** The answer to an `AssetRequest`, whatever its status. */
+export interface AssetAnswer {
+  readonly status: number;
+  /** As sent; from another origin, only those its server exposes. */
+  readonly headers: Headers;
+  /** The range's bytes as sent (never more than asked for) of a 206; empty for any other status, its body let go. */
+  readonly bytes: Uint8Array;
+}
+
+/**
+ * Single requests to one URL, nothing cached: for a reader with ranges and checks of its own (a particle pack: its size
+ * from its own header where the server gives none). Everything else reads by `openRanges`.
+ */
+export type AssetRequests = (request: AssetRequest) => Promise<AssetAnswer>;
+
 export interface RangeReadOptions
-  extends Pick<AssetManager.ResolveOptions, 'credentials' | 'redirect' | 'signal' | 'maxBytes'> {
+  extends Pick<
+    AssetManager.ResolveOptions,
+    'credentials' | 'redirect' | 'referrerPolicy' | 'signal' | 'maxBytes' | 'partition'
+  > {
   /** The page size, bytes (default 64 KiB; a power of two, 4 KiB to 4 MiB). */
   pageSize?: number;
   /** Pages held at most for this asset (default 256: 16 MiB); least recently used go first. */

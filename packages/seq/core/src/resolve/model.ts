@@ -1003,6 +1003,7 @@ class Model implements StaticModel {
   }
 
   close(loc: Location, among?: readonly string[]): Location {
+    if (!this.codons.length) return loc;
     const allowed = among ? new Set(among) : undefined;
     let out = loc;
     for (const { map, down, up } of this.codons) {

@@ -11,7 +11,7 @@ import {
   valuePalettePropsFromSpec,
 } from '@molstar/core/util/color/value-palette-eval';
 import { PlddtBands, plddtColor } from '../quality-assessment/plddt-bands.js';
-import { ConfidenceColor } from '../struct/track.js';
+import { ConfidenceColors, ConfidenceEdges } from '../struct/track.js';
 
 // The confidence track's band and the 3D theme are one rule: a score is in a band when it is above the band's edge, so
 // 90 is Confident, 70 Low and 50 Very low, in the sequence band as on the structure, the value itself unchanged.
@@ -39,10 +39,11 @@ const Defaults: ValuePaletteSpecDefaults = {
 };
 
 /** The track's binned palette through the value-palette function Seq*'s `binned` palette is built on (its construction). */
-const { edges, colors } = ConfidenceColor.params.palette.params;
-const ranges = colors.map(
-  (c, i) => [Number.parseInt(c.slice(1), 16), edges[i], edges[i + 1]] as [number, number, number],
-);
+const ranges = ConfidenceColors.map((c, i): [number, number, number] => [
+  c,
+  ConfidenceEdges[i],
+  ConfidenceEdges[i + 1],
+]);
 const palette = makeValuePaletteFunction(
   valuePalettePropsFromSpec({ kind: 'discrete', mode: 'absolute', colors: ranges, scale: 'linear' }, Defaults),
   [],

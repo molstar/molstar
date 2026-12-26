@@ -6,8 +6,7 @@
 
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { Asset } from '@molstar/core/util/assets';
-import type { ReadOrigin } from '@molstar/struct-plugin/security/codes';
-import { appSecurityDefaults, judgeRead } from '@molstar/struct-plugin/security/policy';
+import { appSecurityDefaults, judgeRead, type ReadOrigin } from '@molstar/struct-plugin/security/policy';
 import { ccp4Map, fixtureAssets, manualClock, recordingAssets } from '@molstar/struct-plugin/testing';
 import {
   FixtureNames,
@@ -106,6 +105,8 @@ describe("a step's links", () => {
       expect(r.ok, r.message).toBe(true);
       const snaps = real.plugin.models.snapshots;
       expect(snaps.current.value).toBe('a');
+      // the load's own reactions first (the band shows it once its chunk is here): a run is listed when it ends
+      await real.plugin.settle();
       expect(await followLink(real.plugin, '!next-snapshot=1')).toEqual({ kind: 'command', ran: ['snapshot.next'] });
       expect(snaps.current.value).toBe('b');
       expect(real.surface.runs.value.at(-1)).toMatchObject({ id: 'snapshot.next', origin: 'link' });

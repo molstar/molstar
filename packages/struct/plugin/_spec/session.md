@@ -8,11 +8,12 @@ One tree in one language, `molstar-session` (`src/session/`), on `@molstar/core/
 options, interactivity, the look by view), `behaviors`, `sequences`, `selections`, `view` (cameras by view id, the
 current step), `snapshots`, `assets`. Committed: data, scene, behaviors, sequences, selections; saved, not undone: view,
 snapshots, assets. `plugin.models.session`: the placeholders, the last open's report, the summary. What saving and
-opening run (the language, codecs, patches, the archive) is `session/io.ts` (`@molstar/struct-plugin/session/io`),
-loaded at the first save or open: a plugin that never saves carries none of it (+13 kB eager, 110 kB lazy, gzipped). The
-`session` feature brings `session.save` (output), `session.open` and `session.clear` (commit: one undo step; clear asks
-first, `struct.session.confirm-required`); `sequences` and `selections` are written by their areas. A save may carry
-v5's `image` and `durationInMs`: `thumbnail` (a PNG data URL the caller made, at most 1 MB, checked in the save's chunk:
+opening run (the language, codecs, patches, the archive) is `session/io.ts` (internal; `/session-io` is the entry),
+loaded at the first save or open: a plugin that never saves carries none of it (+13 kB eager, 110 kB lazy, gzipped). An
+app that saves where chunks may no longer come asks for it ahead (`@molstar/struct-plugin/session/io`). The `session`
+feature brings `session.save` (output), `session.open` and `session.clear` (commit: one undo step; clear asks first,
+`struct.session.confirm-required`); `sequences` and `selections` are written by their areas. A save may carry v5's
+`image` and `durationInMs`: `thumbnail` (a PNG data URL the caller made, at most 1 MB, checked in the save's chunk:
 `struct.session.bad-thumbnail`) and `durationMs`, in the root as `thumbnail` and `duration-ms`. v5's `canvas3d` and
 `interactivity` are the `scene` level's; its `canvas3dContext` is not saved (the device is never the session's), nor
 `animation` (no animation yet).
@@ -23,14 +24,22 @@ v5's `image` and `durationInMs`: `thumbnail` (a PNG data URL the caller made, at
   each the session has and leaves one it lacks as it is (as the core's levels), or restores its `absent` value when it
   names one and the session holds the level's include (its `scene` node: v5's do; the palette's legacy, EC-316; a
   session saved without the include leaves the level as it is); `session.clear` empties them (`value([])`), and a level
-  as cleared counts as empty. A root level whose feature this composition lacks is kept opaque
-  (`plugin.models.session`'s part, a checkpoint level of its own) and saved back unchanged (EC-141), one
-  `struct.session.unknown-kind` issue each on open. `camera-views` (the camera's named views, with `camera`),
-  `sequence-bands` (the bands of the loaded structures, with `sequences`, ids the structures') and `palette` (the
-  scene's, with `scene`; Themes › Palette). The looks stay on their own provider (`session/looks.ts`: TODO, a level like
-  these); a look's `background.own` says whether a person set its background's color, and one saved without it is judged
-  by the color, the defaults' unset (Canvas › The shown background). Why: black picked in a light theme is the default
-  color too, and opened again it must stay black.
+  as cleared counts as empty. The component options a session or its step put there go with it, those the person set
+  stay, also where the session had the same (`LookLevel`'s `own`: the act, not the difference); an undo has both again,
+  and the level picks are made at. A level with an `absent` value whose include writes no node of its own (the bands) is
+  written empty when it has no items: the sign that there were none, so an open takes away the plugin's; a session
+  without it leaves them. A root level whose feature this composition lacks is kept opaque (`plugin.models.session`'s
+  part, a checkpoint level of its own) and saved back unchanged (EC-141), one `struct.session.unknown-kind` issue each
+  on open. The camera kept is the view it comes to (a move under way ended), and set on open over any move asked while
+  the tree is made; one nobody placed is written with `fits` and is the canvas's own again (as before a reload), so what
+  is loaded next is framed. `camera-views` (the camera's named views, with `camera`), `sequence-bands` (the bands of the
+  loaded structures and what a person changed in each, with `sequences`, ids the structures'; loading › Tracks, Edits),
+  `selections` (with `selections`; Selection › Named), `structure-numbers` (with `scene`, ids the structures'; Scene ›
+  Numbers), `palette-places` (with `scene`; Themes › Several structures; told before the cells are made, the level's
+  `before`) and `palette` (the scene's, with `scene`; Themes › Palette). The looks stay on their own provider
+  (`session/looks.ts`: TODO, a level like these); a look's `background.own` says whether a person set its background's
+  color, and one saved without it is judged by the color, the defaults' unset (Canvas › The shown background). Why:
+  black picked in a light theme is the default color too, and opened again it must stay black.
 
 ### Summary
 
@@ -45,13 +54,23 @@ host's own panel read one value.
 
 ### Data
 
-- **The language is built at the first save or open** (`languageOf`), from the transformers the composition lists (the
-  built-in features' in `session/transformers.ts`; a feature's `session.transformers` and `session.kinds`), never from
-  the engine's process-wide registry. A kind is the transformer's id: `ms-plugin.x` is `x`, `ns.x` is `ns:x`; its params
-  are the definition's names (values `any`: the engine checks and completes them on build). A kind whose params are its
-  input's is open (`SessionKind.open`: the names a saved cell has are not checked, as a kind no transformer makes): the
-  engine's shape representation, the shape feature's (`shape-representation-3d`), its params its shape's, so a session's
-  shapes (a kinemage's, the tunnels') draw again. Checked by repr's `defineLanguage`; no repr change.
+- **The language is built at the first save or open** (`languageOf`), from the transformers the composition lists: the
+  built-in features' (`session/transformers.ts`), a feature's `session.transformers` and `session.kinds`, and each
+  registered format's own (`DataFormatProvider.transformers`: a format brings the cells its reader makes, no list of
+  formats beside), never from the engine's process-wide registry. A test compares the two: a transformer the default
+  composition carries and lists nowhere fails it. Why: a cell nobody lists is saved, and opens as a placeholder: a
+  person's saved work, empty. Such a cell is said by the save too (`struct.session.unlisted-kind`), while the scene is
+  still there; its raw data is in the file, so a composition that lists the kind opens it.
+- **Transformers in a chunk** (`FeatureSession.late`: MolViewSpec's runtime, the particles): an open that meets a kind
+  nothing here makes loads them, one feature after the other until it is known (the one it looks like first, `likely`:
+  only an order); a chunk that fails is `struct.session.late-failed`, its cells placeholders, the rest open, and opening
+  again loads it again. No list of their kinds is kept, so none can be forgotten.
+- **The language's kinds.** A kind is the transformer's id: `ms-plugin.x` is `x`, `ns.x` is `ns:x`; its params are the
+  definition's names (values `any`: the engine checks and completes them on build). A kind whose params are its input's
+  (a definition's function that takes it, or `SessionKind.open`) is open (the names a saved cell has are not checked, as
+  a kind no transformer makes: a name it cannot know must not refuse a person's file): the engine's shape
+  representation, the shape feature's (`shape-representation-3d`), its params its shape's, so a session's shapes (a
+  kinemage's, the tunnels') draw again. Checked by repr's `defineLanguage`; no repr change.
 - **Each cell is one node**, in the cells' order: kind, `id` the ref through the ref ↔ id map, params in the
   definitions' JSON spelling. The cell's state is the `cell:` namespace (`cell:hidden`, `collapsed`, `locked`, `ghost`,
   `hidden-parts`: the contents an eye hid, by their items, `tags`, `depends-on`). repr declares no param with a `:` and
@@ -83,13 +102,19 @@ anything changes: the tree's bounds, the step count, the version (a newer major 
 (any error but an unknown kind: `struct.session.invalid`), the hosts of every location it reads (its URL assets and
 plain-string `url` params) asked once (`fileScope`). **Its reads are the file's**: the build runs under
 `runs.narrow(fileScope's answer)`, or `{ origin: 'file' }` with no location or no security part, so every cell it makes
-reads as `file`. Applied in order: component options and interactivity, the look, behaviors
-(`struct.session.unknown-behavior`), data, the story, the view. A node of a kind the composition lacks, one whose held
-file is missing (`struct.session.missing-asset`) and a cell that fails to build (`struct.session.cell-failed`, removed
-from the engine's tree) are placeholders with their subtrees, saved back unchanged; nothing made at all fails
-(`struct.session.nothing-made`, naming the first cause). The engine's transaction reverts on any failed cell: the open
-accepts its own failed cells, restoring the engine's error flag to what it was before (an enclosing group's failure
-stays); a public "accept partial" option is an engine TODO. The report: `{ opened, cells, placeholders, issues }`.
+reads as `file`. Applied in order: component options and interactivity, each by its own params (`session/options.ts`,
+`values/fitted.ts`: an unknown item dropped, one it does not say its default; a step's alike; a part of a step of
+another shape than the engine reads, its animation or camera, is left out of that step, `struct.session.step-part`), the
+look, behaviors (`struct.session.unknown-behavior`), data, the story, the view. A node of a kind the composition lacks,
+one whose held file is missing (`struct.session.missing-asset`) and a cell that fails to build
+(`struct.session.cell-failed`, removed from the engine's tree, unless its feature keeps it in place,
+`FeatureSession.keepsFailed`: a document's, which the next update tries again; or it is a query left out for the others
+of the load, Security › Bounds: Retry runs it alone) are placeholders with their subtrees, saved back unchanged; nothing
+made at all, kept failed cells or not, fails (`struct.session.nothing-made`, naming the first cause). The engine's
+transaction reverts for a cell that failed: the open keeps its own (`keepErrors`), an enclosing group's failure stays
+one. The report: `{ opened, cells, placeholders, failed?, issues, missing? }`, `failed` those that stay in place,
+`missing` both by name with why (`isRead`: a read failed, opening again may do). The message names them ("Opened without
+1CRN (…)"), a load's too, and with none says the first issue.
 
 ### Archive
 
@@ -97,22 +122,67 @@ stays); a public "accept partial" option is an engine TODO. The report: `{ opene
 the tree alone (held files dropped, `struct.session.not-held`). Held bytes are written once: by their hash, the bytes
 compared on a hit; a file read at save whose bytes another asset holds is a `copy` of it. A URL asset's request headers
 and body are not saved (`config.session.keepRequestHeaders`, off: they carry secrets; `struct.session.request-dropped`).
+Nor is a `user:password@`, of an address or in a text, and the save says so (`struct.session.password-left-out`); an
+address with an access key is said (`struct.session.access-key`, plugin › Security › Redaction). So is what the person
+read that a file may not, the private network's: opened, it is not read again (`struct.session.not-read-again`).
 `config.session.form` `auto`: an archive when a held file exists. Encoding JSON, MessagePack when a column passes
 `config.session.inlineMaxBytes` (`auto`). An archive past `config.session.maxHeldBytes` fails naming its largest files
-(`struct.session.too-large`). Read within the archive bounds, its central directory first.
+(`struct.session.too-large`). A story whose animation frames would be more than an open reads
+(`config.security.bounds.sessionBytes`) fails the same way, before anything is written (`framesSize`: counted as it is
+written, no text made): each frame is a whole scene there, though in memory they share nearly all of it. So does a whole
+tree larger than that. The files of an `.mvsx` that a step (its `source`) or a cell is of are held whole, each asset
+with its `address` in the archive, and open under it (`SessionArchives.hold`); an archive that is not in the session has
+nothing for its steps. Why: its sounds and pictures come along, those a later edit names too. Read within the archive
+bounds, its central directory first.
 
 ### Snapshots
 
 - **The list is the engine's** for now (its owner until the MolViewSpec runtime has a port): `plugin.models.snapshots`
   (`steps`, `current`, `playing`, `transitionPlaying`, `lastRemoved`; the current step's transition read only for a
   playback bar: `transitionTime`, `transitionDuration`, `transitionFrameMs` in ms, 0 without one, `transitionLoop`)
-  reads it again after each engine update (`followEngineList`) and after each of its commands; an entry without a key
-  gets `step-<n>`. A step's picture is read on demand (`image(key)`: its asset's file, none without one), never kept in
-  a step's row.
+  reads it again after each engine update (`followEngineList`), a step the engine shows itself (one with no data makes
+  no update: `followEngineApplied`), after a session is opened or cleared (its scene may be empty: no update) and after
+  each of its commands; an entry without a key gets `step-<n>`, a later one under a key taken `<key>-<n>` from 2 (a
+  `#key` link goes to the first), so each is reached. A step's picture is read on demand (`image(key)`: its asset's
+  file, none without one), never kept in a step's row.
+- **It goes with its scene**: the list is no part of a step, but a scene replaced takes it away and brings it back
+  (plugin › History, A scene replaced; the engine manager's `keep()`).
+- **The story's name** (`title`): what the document that brought it says (`metadata.title`), as plain text. Steps
+  appended to a story that has one leave it; another story, a list emptied and a session opened take it away (a session
+  does not hold it). Why: a page that tells the story says what it shows.
+- **The story that comes** (`coming`: `title`, `steps`, `first`): a document read whose first scene's files are still
+  being read; none once it shows, failed or was stopped, and none for steps appended. Why: a page tells the text at
+  once, seconds before the scene.
+- **The step asked for** (`asked`): its key from the asking until its scene is there, or it is given up; the last one
+  asked for wins. What tells a step (its text, its place in the list) reads `asked ?? current`, what is of the scene
+  `current`. Why: a press is answered at once, though the step's file takes seconds.
+- **What of the step shown is not there** (`missing`: `what`, `why`): the topmost cells that failed; the same story
+  loaded again asks for them again. Why: the scene lists what was made; a file that could not be read made nothing.
+- **A picture a description names** (`picture(src, { held? })` → `{ blob, pixels }`; `features/snapshots/picture.ts`, a
+  chunk of its own): its own data URI, a file of the story's own archive (one it lacks is said), else read whole through
+  the policy as origin `file`, at most `config.markdown.maxImageBytes` (32 MB), no credentials. `held`: no address read;
+  `hasPicture(src)` says whether one is needed.
+  - **Known by its bytes** (core's `imageHeader`; a drawing by its `<svg>`), typed by them; anything else is refused.
+    Why: a `blob:` of a page's, opened in a tab, is a page of its origin, and bytes without a type are looked into. So a
+    drawing, which may hold a script, is shown by a `data:` address, never by a `blob:` (viewer › Markdown).
+  - **Its pixels before it is decoded**: at most `maxImagePixels` (40,000,000), a drawing's the rasters' in it. Why: 27
+    kB can be a gigabyte.
+  - **What a drawing draws before it is shown** (core's `drawingWeight`, at most `MaxDrawingWeight`): what `use`, a
+    pattern, marker, mask or filter names counted each time, never less than a browser draws; one that cannot be told
+    (nested entities, a circle, an animated name) is refused. Why: a kilobyte of `<use>` in `<use>` stops the page.
+  - **Why not, in the reader's words**: no code or config path (the cause has them). A browser does not tell a redirect
+    refused from a server that lets no page read it: said as either.
+- **A picture's bytes, not a permitted address**: a browser does not say where an `<img>` was redirected to, so an
+  address judged could still end in the private network; a read refuses the redirect. The cost: a server that lets no
+  page read it (no CORS) shows no picture, a link with why. Not seen from a page: a public name that resolves to a
+  private address (the read is asked, and answered only by a server that allows the page).
 - **A step** keeps its key, title, Markdown description, duration, picture, the levels it includes
-  (`config.snapshot.include` on Add) and its content: a patch over the session's `data` level, or a full state past
-  `config.session.fullRatio` of the base (`config.session.stepForm`); the rest of the engine's snapshot in its `engine`
-  record; a transition's frames with their data as data levels. A patch whose base moved is stale
+  (`config.snapshot.include` on Add), its structures' numbers (`numbers`, by their ids; Scene › Numbers) and its
+  content: a patch over the session's `data` level, or a full state past `config.session.fullRatio` of the base
+  (`config.session.stepForm`); the rest of the engine's snapshot in its `engine` record, what its canvas says there as a
+  look (Canvas › Look and device); a transition's frames with their data as data levels. Read back are the fields
+  written alone (`EngineFields`, a transition's and a frame's), by name: a canvas, its context or a behavior tree there
+  is not applied, and behaviors change by the session's `behaviors` level only. A patch whose base moved is stale
   (`struct.session.stale-step`, retake it). A step that keeps a camera keeps v5's camera transition (`cameraMs`: how
   long the camera eases into it, v5's `animate` and its duration, 250 ms by v5's default; 0 jumps, written `animate`
   over 0 ms: the engine's `instant` passes no duration and its camera reset eases 250 ms; a step without a duration, an
@@ -129,9 +199,14 @@ and body are not saved (`config.session.keepRequestHeaders`, off: they carry sec
   wait while the next step is still being shown (never two applied at once); `apply`, `next`, `previous`, `seek`,
   `frame-back` and `frame-forward` declare `replacesData` (plugin › Commands › Effects). A step's on-load commands are
   read through the link table, judged against the registered commands, run as `link` (a failure
-  `struct.snapshot.on-load-failed`) and returned (`onLoad`); the engine's `tryExecute` never runs.
-  `snapshot.follow-link` (`{ snapshotKey?, commands? }`, view, `replacesData`, not `safe`; its body a chunk of its own)
-  follows a visual's link: its step, else its commands the same way (a failure `struct.snapshot.link-failed`).
+  `struct.snapshot.on-load-failed`) and returned (`onLoad`); the engine's `tryExecute` never runs. None is a
+  `snapshot.*`, on any step (said the same way). Why: a step that moves on by itself aborts the load that shows it, and
+  two that name each other never end; a story plays by `play-on-load`, a transition by its autoplay. The step a
+  document's load shows runs them once the load is over, not waited for by it (settle waits), its sound opened and not
+  played (`audio.open`). Why: one that takes the lane would wait for the load that waits for it; and nobody has pressed
+  anything of the story yet, but the reader sees that it has a voice. `snapshot.follow-link`
+  (`{ snapshotKey?, commands? }`, view, `replacesData`, not `safe`; its body a chunk of its own) follows a visual's
+  link: its step, else its commands the same way (a failure `struct.snapshot.link-failed`).
 - **A step's picture** (v5's `image`): `snapshot.add { image }` or `snapshot.set-image { key, image }`, a PNG data URL
   of at most 1,000,000 bytes (`struct.session.bad-thumbnail` otherwise; empty removes it), kept as the step's asset and
   saved with a session; `snapshots.image(key)` reads it. A retake drops it (the engine's replace). The plugin takes no
@@ -165,14 +240,14 @@ and body are not saved (`config.session.keepRequestHeaders`, off: they carry sec
 
 ### Extensions
 
-A feature's `session` (`FeatureSession`): `transformers`, `kinds`, `translate` (v5 translators by v5 id). The built-in
-features' are read at creation; an extension's (eager, loaded or mounted) join while it is active
+A feature's `session` (`FeatureSession`): `transformers`, `kinds`, `translate` (v5 translators by v5 id), `late` (Data).
+The built-in features' are read at creation; an extension's (eager, loaded or mounted) join while it is active
 (`SessionContributions`), and the language is built again when they change. Opening checks the tree's bounds, its step
 count and its version first (a refused session loads nothing), then reads its kinds: a kind a lazy stub declares
-(`stub.session.kinds`) loads its owner before the tree is checked (EC-140); a v5 file's transformer ids that a stub
-declares (`stub.session.v5`) load it before the file is translated, with its translators (EC-160). An owner that fails
-to load leaves its nodes placeholders (its failure in the log); a kind with no owner is a placeholder
-(`struct.session.unknown-kind`).
+(`stub.session.kinds`: its loaded part's transformers and its formats' cells, checked when it loads) loads its owner
+before the tree is checked (EC-140); a v5 file's transformer ids that a stub declares (`stub.session.v5`) load it before
+the file is translated, with its translators (EC-160). An owner that fails to load leaves its nodes placeholders (its
+failure in the log); a kind with no owner is a placeholder (`struct.session.unknown-kind`).
 
 ### MolViewSpec
 
@@ -289,7 +364,9 @@ The `look-menu` feature (`features/look/menu.ts`, the default spec's): the Prese
   name of the icon registry: monochrome as every command's; a saved one's `palette`, else `sparkles`; no colored
   thumbnail: at a row's size it told nothing), its description (and "Adds beside what is there", or "Applies on click,
   no preview" for a wrapped one). Greyed with its reason where it does not apply (EC-253). A run is
-  `structure.apply-preset` (a `view` that queues it: one step, "Preset: <title>").
+  `structure.apply-preset` (a `view` that queues it: one step, "Preset: <title>"). **Its words, and Styles', are a
+  reader's**: no version of Mol\*, no "engine", no "layer" ("Style a part"); a field's own names ("Asm Id", "Operator
+  HKL") stay, their tip a sentence. Why: a menu is read by a structural biologist, who knows none of ours.
 - **The mode** (keep mine, replace all, add) is the Preset group's shared argument, `keep-mine` by default; it is shown
   always (a group's shared argument is static), not only while the structure has the person's components.
 - **The target** is a row's own param, with `ask: false` (ui's commands §2.1): picked, it runs at once, on what the menu
@@ -331,14 +408,21 @@ The `look-menu` feature (`features/look/menu.ts`, the default spec's): the Prese
   with `reset: ['ignoreLight']`: a representation's own value goes too, v5's) and the canvas's effects (`canvas.set`) in
   one group; unchanged only while nothing differs and no representation has its own light. A preset row applies the
   style applied last again after it, as v5's quick styles.
-- **Wiggle** (`representation.wiggle { target?, mode, scale? }`, one step; v5's Procedural Animation), on the target's
-  structures only (each its own layer, the old wiggle layers removed from those structures alone): `dynamics` sets the
-  look's animation (speed 7, amplitude 1, frequency 0.2) and removes the wiggle layers; `uncertainty` sets the
-  amplitudes to 0 and adds a wiggle layer `{ uncertainty: scale }` per structure, compiled as v5's
-  (`features/look/wiggle.ts`): an atom's B-factor, a coarse sphere's RMSF, normalised on the structure's own range, in
-  256 levels, an entry per level over the target's atoms (the compile's `LayerValueEntries`, registered by the look
-  menu: without it such a layer compiles to nothing); `clear` sets the amplitudes to 0 and removes the wiggle layers. A
-  structure with no spread gets none, and the message says so.
+- **Wiggle** (`representation.wiggle { target?, mode, scale? }`, one step; v5's Procedural Animation; `scale` is
+  Amplitude in the menu, shown with Uncertainty, which alone reads it), on the target only: `dynamics` sets the look's
+  animation (speed 7, amplitude 1, frequency 0.2) and removes the wiggle layers; `uncertainty` sets the amplitudes to 0
+  and adds a wiggle layer `{ uncertainty: scale }` per structure, compiled as v5's (`features/look/wiggle.ts`): an
+  atom's B-factor, a coarse sphere's RMSF, normalised on the structure's own range, in 256 levels, an entry per level
+  over the target's atoms (the compile's `LayerValueEntries`, registered by the look menu: without it such a layer
+  compiles to nothing); `clear` sets the amplitudes to 0 and removes the wiggle layers, with no target every
+  structure's, hidden or not. Of all of it, each mode sets the representations with a value of their own too (one a
+  preset made since), their other animation settings kept; `clear` takes the engine's wiggle layers of others too (v5's
+  controls, a session). `looks.wiggles`: whether anything drawn does, read from the engine's cells, so Stop sees what it
+  can end. Its place is Animation (viewer › Animation), no menu group. A structure with no spread gets none, and the
+  message says so. That is the whole scene's. **On a part** (a component, a representation, some of the structures) it
+  is a wiggle layer over that part (1; the uncertainty; for `clear` a layer that stops it), and an amplitude the look
+  had goes on as a layer per structure first. Why: the look's amplitude is every representation's and adds to a layer's,
+  so a part could neither move alone nor be still among the others.
 - **Every theme** (`look.load-themes`, read): the engine's other color themes registered (plugin › Themes › On demand)
   and the catalog read again (`themes.refresh()`), so a picker lists v5's whole list.
 
@@ -369,10 +453,13 @@ loads them). A late part reads the state as it is and a picker lists the catalog
 the names a document uses, registered through the look's registry before a loader builds what names them
 (`LookRegistry.names`, resolved in `names.ts`, a chunk of its own): a lazy representation or theme, else one of the
 engine's other color themes over a structure, size themes or color themes over a volume (`engine-themes.ts`; their
-labels the catalog's, `choices.ts`), or a lazy extension's theme (its stub's `themes`: listed in the catalog, the
-extension loaded), each once, taken out at disposal. Each name on its own: an unknown one, or one whose chunk failed, is
-returned missing and left to the engine's default, the others still register. Why: one path for every loader
-(MolViewSpec's names, a session's), never a loader's own registrations.
+labels the catalog's, `choices.ts`), `external-structure` or `external-volume` over a structure (they color by another
+object, which a document names; no form lists them), or a lazy extension's theme (its stub's `themes`: listed in the
+catalog, the extension loaded), each once, taken out at disposal. Each name on its own: an unknown one, or one whose
+chunk failed, is returned missing and left to the engine's default, the others still register. Why: one path for every
+loader (MolViewSpec's names, a session's), never a loader's own registrations. `StructThemesModel.ensure(name)` takes
+the same path, so `representation.color-by` colors by any of them, and reads the catalog again where the theme is not in
+it (a representation brings its own).
 
 ### Catalog
 
@@ -403,8 +490,9 @@ The look's defaults (F-LOOK-1: hydrogens, quality, ignore light, material, solid
 interactions) are the engine's component options, so the engine's presets read them too. `look.set({ values, reset? })`
 changes them (checked against their params, `struct.look.bad-value`): a representation on the old default follows, one
 with its own value keeps it, unless `reset` names the key (its own value goes too). An override is read from the
-representation's params (`looks.overrides(ref)`, F-LOOK-2), never stored apart. The options are a checkpoint level
-(`look`): undo restores them. `look.reset` returns to the options at creation; `look.get` reads them.
+representation's params (`looks.overrides(ref)`, F-LOOK-2), never stored apart; `representation.follow-look { ref }`
+makes one follow again (its own values go, one step). The options are a checkpoint level (`look`): undo restores them.
+`look.reset` returns to the options at creation; `look.get` reads them.
 
 ### Layers
 
@@ -417,19 +505,34 @@ representation's params (`looks.overrides(ref)`, F-LOOK-2), never stored apart. 
   the selection model's (`layerTarget`), so the minimal plugin, which has no selection, never carries it. Exact atoms (a
   bundle: a pick's, `scene.pick`, the atom menu's target) are written the same way, each structure's atoms as its own
   element-level expression (the target reader's `asQuery`, one place for every layer and `representation.hide`); a
-  bundle never reaches a layer. A structure's layers are kept in order on its cell (`struct:layers:` tag): undo, a
-  checkpoint and a session restore them with the tree. `types` (v5's "representations") keeps a layer to representations
-  of those types (sorted, once each; none or empty: every type), part of its place. `looks.layers(structure)` lists them
-  with their ref (`<structure>/looks/<id>`) and whether the target matches anything (EC-313: one that matches nothing
-  stays, marked) and where it is (`where`: its atoms as an address of a few ranges, else their count; read when asked;
-  the address is the selection model's `addressOf`: without the selection, the count).
+  bundle never reaches a layer. A text only the target reader compiles (an address, PyMOL, an extension's keyword) is
+  kept as its expression (`heldSelect`): layers are compiled again at every update without the reader. A structure's
+  layers are kept in order on its cell (`struct:layers:` tag): undo, a checkpoint and a session restore them with the
+  tree. `types` (v5's "representations") keeps a layer to representations of those types (sorted, once each; none or
+  empty: every type), part of its place. `looks.layers(structure)` lists them with their ref (`<structure>/looks/<id>`)
+  and whether the target matches anything (EC-313: one that matches nothing stays, marked) and where it is (`where`: its
+  atoms as an address of a few ranges, else their count; read when asked; the address is the selection model's
+  `addressOf`: without the selection, the count).
 - `representation.color({ target, color })` is a color layer. A layer of the same place (normalized target, scope, kind)
-  replaces the old one's value (`config.themes.layers.samePlace`); within a kind later layers win, kinds stack; `clear`
-  removes earlier layers of its kind. `add-layer`, `update-layer` (coalesced), `move-layer`, `remove-layer`,
-  `clear-layers`: one step each. Its message names what was styled: the live selection by its words (Selection › Words:
-  "Colored ILE 10 A (8 atoms)", "Added transparency to A 10–12 · 3 residues", "Colored SER 12 A · 2 atoms"; beside other
-  kinds its atoms' count, in atoms when one atom or picked at the element level), another target by its structures
-  ("Colored 1 structure"). Why: the status says what the person changed, not where it is kept.
+  replaces the old one's value (`config.themes.layers.samePlace`) where it is, unless a later layer of the kind lies
+  over some of its atoms: then it goes last. Why: the last said wins, by a command and in the panel alike. A layer that
+  then lies wholly under the new one goes in the same step: its atoms, `types` and scope all in the other's, in the
+  whole models too, and both told by what lasts (ids, entities; not a distance, a B-factor or a secondary structure,
+  which another frame or model moves); not one a slider has open, nor a hide under a person's transparency or the other
+  way round. Why: seventy residues painted one by one, then the chain, are one layer to draw and to list. So taking the
+  later one away shows the bare look; an undo has them all again. `update-layer` (a slider's) stays where it is, and
+  says what lies over it where nothing of it shows. Within a kind later layers win, kinds stack; `clear` removes earlier
+  layers of its kind. `clear-layers` with a `kind` and a target takes that kind off those atoms (in `types` alone): a
+  layer that lies in them goes, one that reaches past gets a `clear` over it. A new theme leaves the layers (a person's
+  paint, as in 5.x), and `color-by`'s answer says that they lie over it; a script's theme clears them first (its last
+  line wins). `looks.colorsOver(target)` counts the colors that show over what a target's representations draw (one
+  cleared there not), for whoever offers the way out beside the coloring. `add-layer`, `update-layer` (coalesced),
+  `move-layer`, `remove-layer`, `clear-layers`: one step each. Its message names what was styled: the live selection by
+  its words (Selection › Words: "Colored ILE 10 A (8 atoms)", "Added transparency to A 10–12 · 3 residues", "Colored SER
+  12 A · 2 atoms"; beside other kinds its atoms' count, in atoms when one atom or picked at the element level), another
+  target by what it came to ("Colored A:45-60, 129 atoms, in 1CBS"). One that matches nothing anywhere is kept and said,
+  in the message and as the warning `struct.target.nothing`, with the chains there are where it names one. Why: the
+  status says what the person changed, not where it is kept, and a wrong chain id read as success.
 - Compiled into the engine's layer cells from bundles, one per representation and kind (tagged `struct:layer-cell`;
   another writer's cells are left alone), each target resolved on the structure's root; only what differs is written.
 - **Re-resolution** (`layerReresolution`, a reaction a behavior will own): at the end of every lane run (a commit or a
@@ -448,6 +551,35 @@ themes draw from it. A new (or cleared) scene starts with `config.themes.palette
 no palette (v5's, an older save) opens with `config.themes.palette.legacy` (`standard`, EC-316); one saved without
 `scene` leaves the palette as it is. Why: its themes' colors were made without the scene's palette; a session without a
 scene says nothing of it.
+
+### Several structures
+
+Which model, structure and chains of the scene each is: `Model.Index`, `Model.AsymIdOffset`, `Structure.Index`, read by
+`model-index`, `structure-index` and `chain-id` (so by `element-symbol`'s carbons): a further structure's chains go on
+in the palette. The engine's `StructureInfo` gives them, composed by the Scene feature, so every composition has it.
+`trajectory-index` reads the file's frame and needs none. Why not the structures' numbers (Scene › Numbers): those are a
+person's names, given once a run ends; a theme needs its place before the first picture, and by model.
+
+- **Before the pictures** (`structureNumbering(engine).isEarly`): each root gets its places as soon as it is made, not
+  at the end of the update as in v5. Why: several made in one update (a session, an Undo) are colored as if loaded one
+  after another.
+- **Kept**: an update of a structure keeps its places, a removal moves no other's, and one that comes back by its ref
+  (an Undo, a view saved here) has those it had, where they are free. One that a preset makes again under another ref
+  (`structure.apply-hierarchy`) takes the place of the one it replaces. A session keeps them (`palette-places`) unless
+  an open gives the same anyway.
+- **A published MolViewSpec document as in v5** (`State.UpdateOptions.isPublished`: a load, an update of an app's
+  document, a story's step; an option of the update, not a switch of the plugin. Why: steps asked for at once overlap,
+  and one's switch was put back by the other): places at the end of the update, so what is drawn in the update that
+  loads several is all colored as the first, and what is drawn later goes on in the palette. Why: published stories look
+  as they were made. Which pictures were drawn before their structure had a place is kept, by their transform's version
+  (`asFirst`; a session's `as-first` items), so an Undo or a session draws each in the colors it had. Not so with
+  `structuresApart` (loading.md, A document of an app). A session of a document's structures apart always says their
+  places; one that says none (of before they were kept) opens as the document does, all as the first. Structures apart:
+  parts, and a builder given to a mount, have no published look to keep.
+- **No walk for each**: the places are counted as the roots come and go, the max is set on all once an update ends. Why:
+  a walk of the roots for each new model made a thousand of one update take seconds. The pictures drawn as the first are
+  kept without their data (a weak reference): what is removed is let go.
+- `chain-id`'s legend says the colors its chains have, not the palette's start.
 
 ### Legends
 
@@ -480,8 +612,10 @@ as the form that edits those colors, and never shows a raw name; a lower case ke
 hidden on the canvas; effect `view` (no undo step), held in `lookMenu.hiddenLegends` for the plugin's life, never saved,
 never pruned: a removed representation's entry stays, so an undone Remove brings it back with its legend hidden (a ref
 never names another node, and the set holds only what the person hid). A hidden representation adds nothing to
-`lookMenu.legends` (its theme's legend over the others' data, or none). Why a view setting, not the scene's: what the
-canvas shows beside the picture, like `view.legends` (all of them, the viewer's) and `sequence.set-legend`.
+`lookMenu.legends` (its theme's legend over the others' data, or none). A shown one is also in `lookMenu.shownLegends`,
+its legend over its own data alone in `lookMenu.ownLegends`: what a view draws while the others are off (`resetLegends`
+empties both: a view's Show or Hide legends). Why a view setting, not the scene's: what the canvas shows beside the
+picture, like `view.legends` (all of them, the viewer's) and `sequence.set-legend`.
 
 ### Previews
 
@@ -495,10 +629,13 @@ properties, or a structure past `config.preview.maxAtoms`, gives a placeholder, 
 ## Markdown
 
 `readLink(href, { commands, linkCommands, focusRadius })` (`src/features/snapshots/links.ts`, no DOM): `#key` a step,
-`https:` a page, `!k=v&…` (URI-decoded; a part encoded whole, `k%3Dv`, decoded before its split, as the engine reads it;
-a malformed escape `unknown`) an engine action through the link table, each event (`click`, `enter`, `leave`) its
-commands: `apply-snapshot`, `next-snapshot`, `play-snapshots`, `stop-animation`, `play-transition`, `center-camera`,
-`focus-refs`, `highlight-refs` (channel `link`), `query` (highlight on enter by default, focus on click with
-`action=focus`, radius 3 Å), the audio actions, `cmd=<id>&<param>=<text>` (enter and leave only for `highlight.*`). A
-command not flagged `safe`, or not registered, makes the link `blocked` with its reason (plugin › Commands › Links); a
-key with no row is `unknown`. Refs are scene node ids (resolvers for `mvs-ref:` tags: a TODO).
+`https:` or `http:` a page (pressed by a person, a new tab), `!k=v&…` (URI-decoded; a part encoded whole, `k%3Dv`,
+decoded before its split, as the engine reads it; a malformed escape `unknown`) an engine action through the link table,
+each event (`click`, `enter`, `leave`) its commands: `apply-snapshot`, `next-snapshot`, `play-snapshots`,
+`stop-animation`, `play-transition`, `center-camera`, `focus-refs`, `highlight-refs` (channel `link`), `query`
+(highlight on enter by default, focus on click with `action=focus`, radius 3 Å), the audio actions,
+`cmd=<id>&<param>=<text>` (enter and leave only for `highlight.*`). A command not flagged `safe`, or not registered,
+makes the link `blocked` with its reason (plugin › Commands › Links); a key with no row is `unknown`. Where the Focus
+feature is not composed, a focus is `camera.frame` on the same target. Refs are scene node ids or the names of a
+MolViewSpec file's nodes (`snapshots.placesOf`: the structure or component of the node, of what is drawn the component
+it is drawn of), looked for as the link runs; one link's `highlight-refs` and `focus-refs` both count.

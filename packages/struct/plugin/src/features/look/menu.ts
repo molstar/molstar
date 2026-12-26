@@ -10,7 +10,7 @@
 // with `config.presets.preview` (off by default) a pure one previews on its row's rest (a transient overlay,
 // `PresetPreviewModel`) and counts what it makes, else a row runs on pick; the mode
 // (keep mine, replace all, add) is the group's shared argument. Styles: color by, color, palette, layers, the quick
-// styles (`structure.apply-style.<id>`) and wiggle. A preset's row takes a target (what the menu was opened for: the
+// styles (`structure.apply-style.<id>`). A preset's row takes a target (what the menu was opened for: the
 // family's, the viewer's) and runs at once; without one it acts on the current structures.
 
 import { type ReadonlyState, State } from '@molstar/core/reactive';
@@ -26,7 +26,7 @@ import type { TargetInput } from '../component/target.js';
 import { type PresetApplyMode, structuresFor } from './apply.js';
 import type { PresetInfo } from './presets-model.js';
 import { legendCut } from './drawn.js';
-import { type ThemeLegend, themeLegends } from './legends.js';
+import { ownLegends, type ThemeLegend, themeLegends } from './legends.js';
 import { type PresetPreview, PresetPreviewModel, shownComponents } from './preview.js';
 import { LayerValueEntries } from './layers.js';
 import { failed, LastStyle, QuickStyles, styleCommands } from './styles.js';
@@ -44,6 +44,12 @@ export interface StructLookMenuModel {
   readonly legends: ReadonlyState<readonly ThemeLegend[]>;
   /** The representations whose legend is hidden (`representation.set-legend`): the view's, never saved. */
   readonly hiddenLegends: ReadonlyState<ReadonlySet<Ref>>;
+  /** The representations whose legend was asked for by itself: on the canvas also while the others are off. Never saved. */
+  readonly shownLegends: ReadonlyState<ReadonlySet<Ref>>;
+  /** The legends of `shownLegends` alone, over what those draw. */
+  readonly ownLegends: ReadonlyState<readonly ThemeLegend[]>;
+  /** Forgets which legends were shown or hidden one by one: a view's Show legends shows all, its Hide legends none. */
+  readonly resetLegends: () => void;
 }
 
 declare module '../../commands/types.js' {
@@ -247,11 +253,18 @@ export const LookMenu: StructFeature = {
   models(ctx) {
     const preview = new PresetPreviewModel(ctx, ctx.models.presets);
     const hidden = new State<ReadonlySet<Ref>>(new Set());
-    Previews.set(ctx.config, { preview, hidden });
+    const own = new State<ReadonlySet<Ref>>(new Set());
+    Previews.set(ctx.config, { preview, hidden, own });
     const lookMenu: StructLookMenuModel = {
       preview: preview.shown,
       legends: themeLegends(ctx, hidden),
       hiddenLegends: hidden.asReadonly,
+      shownLegends: own.asReadonly,
+      ownLegends: ownLegends(ctx, own),
+      resetLegends() {
+        hidden.set(new Set());
+        own.set(new Set());
+      },
     };
     return { lookMenu };
   },
@@ -283,7 +296,10 @@ export const LookMenu: StructFeature = {
 };
 
 /** Each plugin's menu parts, by its composed config. */
-const Previews = new WeakMap<object, { preview: PresetPreviewModel; hidden: State<ReadonlySet<Ref>> }>();
+const Previews = new WeakMap<
+  object,
+  { preview: PresetPreviewModel; hidden: State<ReadonlySet<Ref>>; own: State<ReadonlySet<Ref>> }
+>();
 
 /**
  * `representation.set-legend` (plugin › Themes › Legends): a representation's legend shown or hidden on the canvas, the
@@ -300,14 +316,18 @@ function legendCommand(ctx: StructFeatureContext): StructCommand<{ ref: Ref; sho
     async run(args) {
       nodeOf(ctx.models.scene, args.ref, ['representation'], 'representation');
       // never pruned (plugin › Themes › Legends): an undone Remove comes back with its legend hidden
-      const hidden = Previews.get(ctx.config)!.hidden;
+      const { hidden, own } = Previews.get(ctx.config)!;
       const show = args.show ?? hidden.value.has(args.ref);
-      if (show !== hidden.value.has(args.ref))
+      if (show !== hidden.value.has(args.ref) && show === own.value.has(args.ref))
         return { ...Unchanged(`The legend is ${show ? 'shown' : 'hidden'} already`), data: { show } };
-      const next = new Set(hidden.value);
-      if (show) next.delete(args.ref);
-      else next.add(args.ref);
-      hidden.set(next);
+      const put = (of: State<ReadonlySet<Ref>>, there: boolean) => {
+        const next = new Set(of.value);
+        if (there) next.add(args.ref);
+        else next.delete(args.ref);
+        of.set(next);
+      };
+      put(hidden, !show);
+      put(own, show);
       return { changed: true, data: { show }, message: show ? 'Legend shown' : 'Legend hidden' };
     },
   };

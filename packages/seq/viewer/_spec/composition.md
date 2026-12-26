@@ -51,17 +51,27 @@ selection moves (`viewer-selection.ts`) and the frame (`viewer-frame.ts`).
   `<id>:<name>`; core's "Render", Navigators, Pictures); a host that draws its navigator itself mounts none and calls
   its `NavigatorModel` (Models, NavigatorModel: the contract). `ui.railToggle` (`railToggleMount`; for a viewer embedded
   in a host's cell) puts a button in the canvas's corner that hides and shows the ruler rails (`setRailsShown`,
-  `railsShown`: the reader's session, never the spec). The rails (`navigator.form: rail`, the default): every linear
-  section, beside a declared navigator too (`navigator.positionsRail`: `always`; `unlessNavigator` the old rule: no
-  shown navigator binds the section along its positions, the view's declared ones and a host's (`viewer.navigator(def)`)
-  alike, a hidden one bringing the rail back; `none`) in the row `navigator.railPlace` says (`railSections`, `railRows`:
-  core's "Render", Navigators); each active while the `navigator` behavior is listed and its window is not idle, found
-  again after the layout placed the view (an idle flip drawn in the same frame, the window pass alone). Each rows
-  layer's band has a rows rail (`rowsRailTracks`, by its track: beside a shown overview or miniature over its section,
-  `navigator.rowsRail`), live while the behavior is listed, idle only while every row shows and would at the zoom-in
-  limit too (the layout's: navigators' idle rule, so a rail zoomed out to the whole band keeps its grips). The viewer's
-  export leaves the rails out with its navigators (its picture without its chrome: no slim row); with
-  `navigators: include` they are drawn plain.
+  `railsShown`: the reader's session, never the spec).
+- **The fit control** (`ui.fitControl`: `fitControlMount` of `@molstar/seq-viewer/mount-fit-control`, on in the default
+  spec): one button a scroll group over the canvas, there only while the group is not fitted (Models, ViewModel,
+  Fitted), that shows the whole (`view.fit`). An icon in a button's filled look, pressable at rest; "Show the whole
+  sequence" with the command's key is its tooltip and its accessible name. At the end of the first section's rail that
+  has one, above the rail's row (over the ruler's last numbers, the window's grip free; on a rail with no ruler, on the
+  rail), or in the top right corner of a ring or a grid; a text has none (it wraps the whole). An attached follower's is
+  its leader's. A keyboard's focus on it goes to the canvas when it goes. Placed after each frame, writing its style
+  only when it moves. A host's navigator takes one of its own at the start of its readout's line (`mountNavigator`'s
+  `fitControl: true`), for a canvas that has none. Why always shown while zoomed: a way back found only on a hover, or
+  by a double-click on the rail, is not found. Why no words: they took the ruler's room.
+- **The rails** (`navigator.form: rail`, the default): every linear section, beside a declared navigator too
+  (`navigator.positionsRail`: `always`; `unlessNavigator` the old rule: no shown navigator binds the section along its
+  positions, the view's declared ones and a host's (`viewer.navigator(def)`) alike, a hidden one bringing the rail back;
+  `none`) in the row `navigator.railPlace` says (`railSections`, `railRows`: core's "Render", Navigators); each active
+  while the `navigator` behavior is listed and its window is not idle, found again after the layout placed the view (an
+  idle flip drawn in the same frame, the window pass alone). Each rows layer's band has a rows rail (`rowsRailTracks`,
+  by its track: beside a shown overview or miniature over its section, `navigator.rowsRail`), live while the behavior is
+  listed, idle only while every row shows and would at the zoom-in limit too (the layout's: navigators' idle rule, so a
+  rail zoomed out to the whole band keeps its grips). The viewer's export leaves the rails out with its navigators (its
+  picture without its chrome: no slim row); with `navigators: include` they are drawn plain.
 - `SeqViewerSpec`: `registry` (the core's entries: format runtimes, layer types, layouts; and the viewer's own kind,
   `header-action`, the `headers` behavior's, left out of the core's context; `viewer.registry` as listed), `behaviors`
   (a provider and its params), `bindings` (a preset, override layers, extra action ids), `config` (`[item, value]`
@@ -80,12 +90,13 @@ selection moves (`viewer-selection.ts`) and the frame (`viewer-frame.ts`).
   and animation ports' types, the five model behaviors a headless spec lists (hover, navigate, select, addressing,
   editing), the host link and the structure link (`linkHost`, `linkStructure` and their types), and the core's pieces
   such a host needs (the seq runtime, the built-in render registry, `createSeqSpec`, `checkSeqSpec`, `readArchive`,
-  `archiveReader`, `structureFacts`, `DefaultSyncLimits`, `location`, `locationsEqual`, `isEmptyLocation`), and the
-  core's config items (`SeqCoreConfig`, with `RenderConfigOverrides`: a host sets the layout's numbers, such as
-  `labelWidth: 0` and `labelGap: 0` for no label column, core's "Render", Configuration) and the viewer's (`viewerItem`:
-  a host's `pointer.verticalWheel`). Never a view, a mount, an overlay or the default spec (it lists the UI's parts).
-  Why: a structure plugin imports Seq* headless through one subpath its lint allows, until these modules move into the
-  core. What it bundles is `viewer.ts`'s graph (its canvas mount included, never run without a target).
+  `archiveReader`, `structureFacts`, `DefaultSyncLimits`, `location`, `locationsEqual`, `isEmptyLocation`,
+  `residueClassOf`), what a lens's cells are given (`TrackReading`, `TrackCell`, `ValueCell`), and the core's config
+  items (`SeqCoreConfig`, with `RenderConfigOverrides`: a host sets the layout's numbers, such as `labelWidth: 0` and
+  `labelGap: 0` for no label column, core's "Render", Configuration) and the viewer's (`viewerItem`: a host's
+  `pointer.verticalWheel`). Never a view, a mount, an overlay or the default spec (it lists the UI's parts). Why: a
+  structure plugin imports Seq* headless through one subpath its lint allows, until these modules move into the core.
+  What it bundles is `viewer.ts`'s graph (its canvas mount included, never run without a target).
 - **Injected, opt in**: what the spec does not list is not in the viewer's bundle. `createSeqViewer` imports no layer
   type, layout, navigator, story, history or rows piece: the context is `composeSeqContext` of the spec's registry (the
   canvas, the navigation's layouts and `renderSvg` draw its layer types and layouts alone; a layer of another type or a
@@ -120,6 +131,10 @@ selection moves (`viewer-selection.ts`) and the frame (`viewer-frame.ts`).
   apply in the frame that draws them. Changes that ask: the model, the resolved view, a viewport, the hover, the
   selection, the cursor, a highlight channel, the store's version and settledness, a resize. A frame whose base passes
   were drawn again (`Frame.base`: the selection's tint under the data) redraws the base canvas.
+- **In memory**: what a layout wants of a source in memory is in the store when the asking returns, and the frame is
+  laid out again with it before it is drawn (twice at most; what that wants more comes the next frame), the navigators'
+  too: no picture of data at hand is drawn without it. Every view of one viewer or of one over it goes this way: a lens,
+  a pin, a band zoomed to its letters; a card takes in the letter it names (`DataStore.bring`).
 - **Settled**: the view counts as settled `canvas.settleMs` after its last move and while the store has nothing pending
   (open domains computed, lanes packed).
 - **Size**: the width is the target's; the data box is the width less the layout's inset, label column and gap
@@ -130,17 +145,20 @@ selection moves (`viewer-selection.ts`) and the frame (`viewer-frame.ts`).
   from every leading section's viewport drawn last (`drawnViewports`: its window, a text's anchor and letter size) to
   the model's, requested of the animation port over `view.jumpMs` (240): each section its own view channel, eased in and
   out, its width and letter size geometric and its centre along, a ring's window round its shortest arc (`cyclic` totals
-  of the sections that wrap). The view is unsettled while it runs; the model is there at once, and hits read the frame
-  drawn. Pointer input (a press, a click, a double-click, a wheel) first stops a motion, a jump's or a story's, or a
-  host's frame, where it is drawn (`stopMotion`: each leading section takes the viewport drawn, `setViewport`, the
-  state's spec is shown, and a frame is drawn), so what it hits, the pointer's offset and a drag read one picture; a key
-  and a side button act on the model (a repeated `-` steps from where the last one went). A move by hand ends any motion
-  and clears a host's frame. Whether motion plays is one item for jumps and stories alike, `view.motion`: `platform` (a
-  cut under reduced motion: `reducedMotion`, the mounted UI's media query), `cut`, `animate`; a jump is also a cut with
-  `jumpMs` 0. Why one item: two that both decide whether motion plays overlap, and a reader asks it once.
-  `drawnViewport` is the first section's window the last frame drew; `viewport` and `renderSvg` read the model during a
-  jump (the destination), a story's frame as shown. Why the drawn window, not the model: the model's state is the
-  destination (tests, links, the history read it), and only the eye needs the way there.
+  of the sections that wrap). A host that enters no story step lists the transitions alone (`motion: MotionPart`, in the
+  headless entry). A loaded document's first view is a cut (its sections may have the last one's addresses, whose window
+  is no way to it). The view is unsettled while it runs; the model is there at once, and hits read the frame drawn.
+  Pointer input (a press, a click, a double-click but of a motion its own second click began, a wheel) first stops a
+  motion, a jump's or a story's, or a host's frame, where it is drawn (`stopMotion`: each leading section takes the
+  viewport drawn, `setViewport`, the state's spec is shown, and a frame is drawn), so what it hits, the pointer's offset
+  and a drag read one picture; a key and a side button act on the model (a repeated `-` steps from where the last one
+  went). A move by hand ends any motion and clears a host's frame. Whether motion plays is one item for jumps and
+  stories alike, `view.motion`: `platform` (a cut under reduced motion: `reducedMotion`, the mounted UI's media query,
+  or `hostReducedMotion()`, a setting of the host's app), `cut`, `animate`; a jump is also a cut with `jumpMs` 0. Why
+  one item: two that both decide whether motion plays overlap, and a reader asks it once. `drawnViewport` is the first
+  section's window the last frame drew; `viewport` and `renderSvg` read the model during a jump (the destination), a
+  story's frame as shown. Why the drawn window, not the model: the model's state is the destination (tests, links, the
+  history read it), and only the eye needs the way there.
 - **Stories** (`playStep(id | undefined, { run })`): entering a step (or leaving one) is a transition: the step's state
   is shown at once in the model (the spec's step, its view's sections placed from positions by `setViewport`, its view
   shown), and a plan from what was drawn to it, timed by the step (`duration`, `easing`; else `story.transition`), runs
@@ -157,6 +175,25 @@ selection moves (`viewer-selection.ts`) and the frame (`viewer-frame.ts`).
   shows); the context's `renderSvg` of the same spec, size and window gives the same string.
 - **Links** (`runLink(text)`): a link's actions, in order, each through the model method its command runs (the
   `addressing` behavior's); undefined when the text is no link or the behavior is not listed.
+- **The host's ruler numbering** (`setRulerNumbering(id | undefined)`, `viewer.rulerNumbering` a state): the numbering
+  the rulers that name none count by where their system has it (core's "Render", Layer types, `ruler`), the viewer's and
+  every lens's at once, with what a lens says of its range and its ruler's value, and the exported picture. A setting of
+  the view: in no spec, no history. Seq\* gives no numbering a meaning: the host declares it on its sequences
+  (`numbering('author', …)`) and names it here. `shownNumberAt(viewer, system, position)` (headless): a position as the
+  shown ruler of its system numbers it, for a host's own words of a range.
+- **Over another viewer** (`SeqViewerSpec.over`: `{ viewer, view, viewKey?, lights?, ask? }`, `viewer-over.ts`): a
+  second viewer of the first's document. Borrowed, never retired by it: the context (as it stands, a late extension with
+  it), the spec's model, the store and its sources, the highlights, the legends, the settings (its own spec's laid over
+  them), the image cache and the held domains (`viewKey`: a layer's key as the first says it, so a value has one color
+  in both), and the selection, whose value is one and whose cursor and drag are each viewer's (`SelectionModel.shared`).
+  Its own: the view (`view`, resolved over the first's model at an address no view of the spec has), the hover, the
+  input, the clock and frames, the store's overlay slot (StoreModel), one ambient want set (core's `store.md`), so its
+  data never unsettles the first, and its `settled` (`SeqViewer.settled`: the store's in an ordinary viewer). It edits
+  nothing, loads nothing (`load` throws) and exports the first (`renderSvg`); it rewrites none of the first's addresses
+  on a spec change. A view that is undefined draws nothing and wants nothing. It ends when the first retires, while the
+  first's models stand; retired before, it takes away only its own. Why a resolved view and not a node: the view and the
+  model it is resolved over change together, and a lens gives it its block's axis. Why not a second spec over a shared
+  store: each spec makes its own source objects, and the two would detach each other's.
 - **Retire** (`retire()`): the viewer is marked retired first (its disposer is registered last, so it runs first), so
   the teardown that follows asks for no frame; the frame callback and the settle timer are cancelled, then the mounted
   UI, the behaviors, the want set, the models and the context's owned ports go. After it no frame is pending and input
@@ -214,8 +251,9 @@ factory given the participant, called once per viewer; none: the page's frames.
   one clock, or cuts both. Ownership as the history's (`disposeWithViewer`, `dispose`).
 - **Adapters** (`animation.ts`, the entry `@molstar/seq-viewer/animation`), in the composition roots: `frameAnimation()`
   (the default spec's: `@molstar/ui/dom`'s frame callbacks, timed by `DomHost.now` from the request, its last frame at
-  `t` 1); `headlessAnimation()` (`{ port, clock }`: a fake clock that moves only by `tick(ms)`, each tick showing every
-  running plan at its time and drawing it; `runAll(stepMs)`), what a headless twin and an export run on.
+  `t` 1; a frame moves it on by 50 ms at most, so work that holds the page up pauses a motion, not skips it);
+  `headlessAnimation()` (`{ port, clock }`: a fake clock that moves only by `tick(ms)`, each tick showing every running
+  plan at its time and drawing it; `runAll(stepMs)`), what a headless twin and an export run on.
 
 ### Hover card
 
@@ -291,6 +329,10 @@ headless; the author decided, 2026-11-19), not `spec.ports`: the core's ports ar
   hovered on the item or on any image (symmetric: an image's other images lit too). A place is a colinear chain of the
   item's runs (core "Render", A liftover: an insertion splits none). One place says nothing: it is the projected hover
   itself. A lifted item's `Strand` is its row's as carried (turned by an inverted run, `describe-lift.ts`).
+- **A place's letter** (`CardReads.letterAt`) is its own system's: on a section of blocks the layer of the block it is
+  on, a merged copy's the block that stands for it, else none. A molecule, its atoms and a sequence of `X` alone (a
+  ligand written as one) have none. Why: a section's first letters layer is its first block's, so every chain was told
+  that one's letters.
 - **A residue over its codon**: a hit on a letters layer whose data is on another system than its section's through a
   codon step (a protein's letters over its gene; an alignment row, an offset or a pairwise map keeps the place's card)
   is titled by the residue (`p 12`), with its `Index`, its letter and the codon's positions on the section's system, a
@@ -302,9 +344,9 @@ headless; the author decided, 2026-11-19), not `spec.ports`: the core's ports ar
   above the anchor, else below it, else to its right or left, inside the view. Why boxes: the host's card has its own
   size; the viewer knows what it must not cover.
 - **The port** (`HoverCardPort`): `show(card, place, options)` (one card: a show replaces the last), `hide()`,
-  `dispose()`, `disposeWithViewer`. `options` (`HoverCardShowOptions`): `lines` (`hover.tooltipLines`, 3) and, for a
-  card with a link (`cardHasLink`), `link(href)` (run through the viewer's `runLink`, the card hidden), `enter()` and
-  `leave()` (the enterable card, Behaviors, hoverCard).
+  `lens?(lens)` (A lens, below), `dispose()`, `disposeWithViewer`. `options` (`HoverCardShowOptions`): `lines`
+  (`hover.tooltipLines`, 3) and, for a card with a link (`cardHasLink`), `link(href)` (run through the viewer's
+  `runLink`, the card hidden), `enter()` and `leave()` (the enterable card, Behaviors, hoverCard).
 - **The default adapter** (`hoverCardOverlay()`): `@molstar/ui`'s primitives in the canvas's element (`msui-surface`,
   its tokens and squircle, a header, a form of rows; the rows' elements kept across shows), `aria-hidden` (the live
   region says the same), never in the draw lists or an export. **It floats as the library's parts do** (`@molstar/ui`'s
@@ -326,6 +368,41 @@ headless; the author decided, 2026-11-19), not `spec.ports`: the core's ports ar
   column is as wide as its longest label: a long text there would never wrap). A card with a link (in the rows drawn,
   past `cutItems`) takes the pointer (`pointer-events: auto`, its `pointerenter` and `pointerleave` the options' `enter`
   and `leave`); one without never does, so it never steals a hover from the data.
+
+#### A lens
+
+`lens-places.ts` (`@molstar/seq-viewer/lens-places`; its DOM, `lens-dom.tsx`, a lazy chunk): two ready places for the
+lenses of [models.md](models.md), which an application passes to `createLenses`; it may write its own (`LensPlace`).
+
+- **One surface with the card** (`lensPopover()`): a lens is given to the card's port (`HoverCardPort.lens`: an element
+  and a `place` function), which draws it in the card's surface, the card's rows beside it as they come and go. It takes
+  no pointer. The data's side of the surface is the lens's, so its rows move nothing. A viewer without the behavior gets
+  a surface of the lens's own, in the UI's root as a pin is (the UI's colors, whatever the view is drawn on); a host's
+  port with no `lens` draws none, said once (`seq.viewer.lens.port`).
+- **Where** (`lens-place.ts`, DOM-free): centred on the cell, below the section, else above it, clear of the pins; where
+  the window has no such room, clear of the track pointed at. It keeps its side while the other is little better. The
+  rows are cut to the room left, the lens never.
+- **In the page** (`lensIn(element)`): there from the first picture, as wide as the element. No surface, background or
+  edge of its own: those are the page's.
+- **Its line** says its range as the ruler numbers it and what it is of; an application that numbers residues another
+  way says both itself (`LensOptions.where`, given the window; undefined: Seq\*'s own).
+- **A pin** is a popover of its own that takes the pointer: dragged by its line, kept in the window and off the section
+  where there is room, raised at a press, closed by its button or Esc in it. `pinsIn` puts the pins in an element
+  instead. While a lens at the pointer shows that could not stand beside it (the window narrower than two), it is its
+  line alone (`data-folded`; clipped, its data kept). Its canvas is the one it had. A finger's lens gets its Pin button
+  when the finger lifts (`Lenses.left`).
+- **The marks** (`lens.mark`): what each lens shows, on the first viewer, as two edges (two pairs over an origin); a pin
+  has its number there, at the nearest place that covers no number of the ruler and no block's name, which lights its
+  lens and is lit by it. Only on a layout with a line of positions.
+
+#### A track's value
+
+`track-reading.ts` (DOM-free). The view reads (`TrackReading`: the system and the position, the number, the letter, the
+value, the item with its extent and the value it is drawn by), the application says (`TrackCell`, by the track's name in
+the spec): a text, a muted note, a meter. With none composed the reading is said as it is. A cell is data, so a lens's
+column and the card's row of the track say the same. A position is matched by an item's runs, never by where it is
+drawn: over an origin those differ. An item on the position's own system is asked of its layer (`LayerType.itemAt`), so
+a move describes no other item.
 
 ### Header menu and Header parts
 
@@ -414,16 +491,18 @@ the passes.
   faded text makes a gradient; a dashed path an array).
 - **Tokens** (`canvas/theme-tokens.ts`, `themeTables(root)`): a mounted viewer reads the token table from the computed
   style of its container, by `@molstar/ui`'s reader (`styles/drawing`, ui styles §1.1): `--msui-*` (its theme: the
-  chrome tokens and `--msui-font-sans|mono`) and `--seq-*` (data colors a host sets) as `createTokens` takes them. Every
-  token the CSS does not define is the built-in table's, light or dark as the root shows (`themeKindOf`), and so is the
-  table's `theme`: what `light-dark()` and the color schemes pick by, in a dark theme by any name. The window (the
-  navigators, a rail in use) is the accent and the wash the page, unless the host sets the `--seq-*`. Why: blue windows
-  beside a yellow accent read as another state. A theme the tables are not drawn for (blue, high contrast, a host's)
-  also gives the wells (`seq-track`) its surface, the ruler and the grips its muted text. Why: a dark well tuned for one
-  page is wrong on another. Why not in light and dark: there a well is a step fainter than a surface, a ruler than muted
-  text. Why not the config's theme: a host's theme switch is CSS, and the viewer must follow it without being told. That
-  is `theme.source: root` (the default); `config` reads the core's `theme` item instead, and so does a headless viewer
-  always (it has no root). Why the choice: a host that sets the theme in its spec wants no CSS to override it.
+  chrome tokens and `--msui-font-sans|mono`) and `--seq-*` (data colors a host sets) as `createTokens` takes them;
+  `--msui-radius-lg` its corners' radius (two thirds of it where the UI draws CSS squircles, whose radii are half more).
+  Every token the CSS does not define is the built-in table's, light or dark as the root shows (`themeKindOf`), and so
+  is the table's `theme`: what `light-dark()` and the color schemes pick by, in a dark theme by any name. The window
+  (the navigators, a rail in use) is the accent and the wash the page, unless the host sets the `--seq-*`. Why: blue
+  windows beside a yellow accent read as another state. A theme the tables are not drawn for (blue, high contrast, a
+  host's) also gives the wells (`seq-track`) its surface, the ruler and the grips its muted text. Why: a dark well tuned
+  for one page is wrong on another. Why not in light and dark: there a well is a step fainter than a surface, a ruler
+  than muted text. Why not the config's theme: a host's theme switch is CSS, and the viewer must follow it without being
+  told. That is `theme.source: root` (the default); `config` reads the core's `theme` item instead, and so does a
+  headless viewer always (it has no root). Why the choice: a host that sets the theme in its spec wants no CSS to
+  override it.
 - **A theme switch**: `watchTokens` (ui styles §1.1) reads the table again, with every other canvas of the page, when
   the theme or a host's own colors around the container change, the system's do, or the UI's styles or the page's own
   place for it come after the canvas; never per frame. `viewer.setTokens` keeps the current one when its version is

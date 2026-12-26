@@ -40,6 +40,18 @@ describe('component.add: a component is a target', () => {
     expect(atoms(ref)).toBe(22);
   });
 
+  it('of a structure that is gone is refused, as a selection is: never made in another', async () => {
+    const two = await load1cbs(p.engine);
+    const target = { structures: [two.structure], select: { address: 'A:12' } };
+    await p.engine.build().delete(two.data).commit();
+    const before = p.models.scene.children(one.structure, 'components').value.length;
+    await expect(p.run('component.add', { target })).rejects.toMatchObject({ code: 'struct.target.no-structure' });
+    await expect(p.run('component.add', { target: 'water', structures: [two.structure] })).rejects.toMatchObject({
+      code: 'struct.target.no-structure',
+    });
+    expect(p.models.scene.children(one.structure, 'components').value).toHaveLength(before);
+  });
+
   it('`checkExisting`: the same structure and target again returns the existing one, changed: false (EC-9)', async () => {
     const first = (await p.run<{ ref: string }>('component.add', { target: 'water' })).data!.ref;
     const again = await p.run<{ ref: string }>('component.add', {
@@ -83,7 +95,7 @@ describe('component.add: a component is a target', () => {
       code: 'struct.target.invalid-query',
     });
     await expect(p.run('component.add', { target: '' })).rejects.toMatchObject({ code: 'struct.target.unreadable' });
-    expect(() => readTarget('A:12', (t) => ({ select: { query: t, language: 'pymol' } }))).not.toThrow();
+    expect(() => readTarget('A:12', (t) => ({ select: { query: t as string, language: 'pymol' } }))).not.toThrow();
   });
 });
 

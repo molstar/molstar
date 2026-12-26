@@ -36,6 +36,13 @@ export type ConfigPatch<T> = {
 };
 
 /** The core's areas: settle, views, the engine, history, previews, keys, commands, behaviors, reporting. */
+/** How much of the described pictures is held at once: how many, their files' bytes, their pixels once decoded. */
+export interface DescribedImagesBound {
+  readonly count: number;
+  readonly bytes: number;
+  readonly pixels: number;
+}
+
 export interface CoreConfig {
   settle: {
     /** 30,000; `Infinity` waits for ever. */
@@ -54,7 +61,7 @@ export interface CoreConfig {
     defaultId: string;
   };
   history: {
-    /** 10 steps keep their checkpoint; an older step is "Too old to undo" (EC-131). */
+    /** 10 steps keep their checkpoint; an older step is "Too old to undo" (EC-131). 0: no undo. */
     limit: number;
     /** 200 MB in all, estimated as retained heap (not JSON); past it the oldest checkpoints go, said once (EC-132). */
     maxCheckpointBytes: number;
@@ -85,6 +92,20 @@ export interface CoreConfig {
   markdown: {
     /** 32 MB: the largest audio a description's link plays, read whole through the policy (plugin › Models › Audio). */
     maxAudioBytes: number;
+    /** 32 MB: the largest picture a description shows that is read through the policy (plugin › Session › Snapshots). */
+    maxImageBytes: number;
+    /**
+     * 40,000,000: the most pixels of a picture a description shows, by its file's own word (four bytes each once decoded:
+     * a file of 27 kB can be a gigabyte).
+     */
+    maxImagePixels: number;
+    /** What a description's pictures take together, a text (freed with it) and all texts shown at once. */
+    images: {
+      /** 100 pictures, 128 MB, 200,000,000 pixels. */
+      perText: DescribedImagesBound;
+      /** 300 pictures, 256 MB, 400,000,000 pixels. */
+      perPage: DescribedImagesBound;
+    };
   };
   reporting: {
     tasks: {
@@ -138,7 +159,15 @@ export function CoreConfigDefaults(): CoreConfig {
     commands: { checkEffects: !isProductionMode },
     behaviors: { maxDepth: 8 },
     settings: { overrides: {} },
-    markdown: { maxAudioBytes: 32 * 1024 * 1024 },
+    markdown: {
+      maxAudioBytes: 32 * 1024 * 1024,
+      maxImageBytes: 32 * 1024 * 1024,
+      maxImagePixels: 40_000_000,
+      images: {
+        perText: { count: 100, bytes: 128 * 1024 * 1024, pixels: 200_000_000 },
+        perPage: { count: 300, bytes: 256 * 1024 * 1024, pixels: 400_000_000 },
+      },
+    },
     reporting: {
       tasks: { showAfterMs: 500 },
       log: { max: 1000, debug: false, mergeRepeats: 'per-run' },

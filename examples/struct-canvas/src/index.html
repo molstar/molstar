@@ -1,0 +1,77 @@
+<!DOCTYPE html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>Struct*: the canvas alone</title>
+    <style>
+      .page {
+        box-sizing: border-box;
+        min-height: 100vh;
+        padding: 20px 28px 28px;
+        background: #fbf7ef;
+        color: #33291c;
+        font: 17px / 1.5 Georgia, serif;
+      }
+      .page h1 {
+        margin: 0 0 4px;
+        color: #7a2e1d;
+        font-size: 26px;
+        letter-spacing: 0.02em;
+      }
+      .page p {
+        margin: 0 0 12px;
+        max-width: 42em;
+      }
+      .page input {
+        padding: 6px 10px;
+        border: 2px solid #c9b79a;
+        border-radius: 0;
+        background: #fff;
+        color: inherit;
+        font: inherit;
+      }
+
+      .pages {
+        display: grid;
+        grid-template-columns: 1fr 1fr;
+      }
+      .page.dark {
+        background: #16202b;
+        color: #d6dee6;
+      }
+      .page.dark h1 {
+        color: #8fc7ff;
+      }
+      .page.dark input {
+        border-color: #41566b;
+        background: #0e161e;
+      }
+      .page figure {
+        margin: 0 0 16px;
+      }
+      .page .view {
+        height: 220px;
+      }
+    </style>
+  </head>
+  <body style="margin: 0">
+    <div class="pages">
+      <section class="page light">
+        <h1>Field notes</h1>
+        <p>A retinoic acid carrier, drawn in the page’s own paper color.</p>
+        <p><input aria-label="Search" placeholder="Search the notes" /></p>
+        <figure><div class="view" id="light"></div><figcaption><code>background</code> not given: the page’s</figcaption></figure>
+        <figure><div class="view" id="light-given"></div><figcaption><code>background</code> given</figcaption></figure>
+      </section>
+      <section class="page dark">
+        <h1>Night shift</h1>
+        <p>The same call on a dark page; the scale and the axes stay readable.</p>
+        <p><input aria-label="Search" placeholder="Search the notes" /></p>
+        <figure><div class="view" id="dark"></div><figcaption><code>background</code> not given: the page’s</figcaption></figure>
+        <figure><div class="view" id="dark-given"></div><figcaption><code>background</code> given</figcaption></figure>
+      </section>
+    </div>
+    <script type="module" src="./index.js"></script>
+  </body>
+</html>

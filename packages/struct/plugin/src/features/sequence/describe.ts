@@ -16,12 +16,8 @@ import type { UnitIndex } from '@molstar/model/model/structure/structure/element
 import type { Structure } from '@molstar/model/model/structure/structure/structure';
 import { Unit } from '@molstar/model/model/structure/structure/unit';
 import { Sequence } from '@molstar/model/model/sequence';
-import { ModelSecondaryStructure } from '@molstar/model/formats/structure/property/secondary-structure';
-import type { SecondaryStructure } from '@molstar/model/model/structure/model/properties/secondary-structure';
-import type { ResidueIndex } from '@molstar/model/model/structure/model/indexing';
-import { SecondaryStructureType } from '@molstar/model/model/structure/model/types';
-import { SecondaryStructureProvider as ComputedSecondaryStructure } from '@molstar/model/props/computed/secondary-structure';
 import { createSeqSpec, type Location, location, type StructureFacts } from '@molstar/seq-viewer/headless';
+import { NumberingWords } from '../../selection/words.js';
 import type { SequenceTrackLayer } from '../../spec.js';
 import {
   type BandTrack,
@@ -30,8 +26,10 @@ import {
   bandKinds,
   BuiltInTrackLabels,
   DefaultBand,
+  EmptyRowPx,
   type SequenceBand,
 } from './band.js';
+import { type DescribedLayer, RangeElement, secondaryLayer } from './track-secondary.js';
 import type { SequenceSyncLimits } from './config.js';
 
 type SpecBuilder = ReturnType<typeof createSeqSpec>;
@@ -47,7 +45,8 @@ export const TextView = '/views/text';
 const alphabetOf = (s: Sequence): 'protein' | 'dna' | 'rna' =>
   s.kind === Sequence.Kind.DNA ? 'dna' : s.kind === Sequence.Kind.RNA ? 'rna' : 'protein';
 
-const chainOf = (u: Unit.Atomic) => u.model.atomicHierarchy.chains.label_asym_id.value(u.chainIndex[u.elements[0]]);
+export const chainOf = (u: Unit.Atomic) =>
+  u.model.atomicHierarchy.chains.label_asym_id.value(u.chainIndex[u.elements[0]]);
 const authChainOf = (u: Unit.Atomic) => u.model.atomicHierarchy.chains.auth_asym_id.value(u.chainIndex[u.elements[0]]);
 const entityOf = (u: Unit.Atomic) => u.model.atomicHierarchy.index.getEntityFromChain(u.chainIndex[u.elements[0]]);
 
@@ -112,7 +111,7 @@ export function describeStructure(
   structure: Structure,
   name: string,
   band: SequenceBand = DefaultBand,
-  extra: TrackLayers = NoTracks,
+  extra: TrackLayers = builtInLayers(structure),
 ): Node {
   const b = createSeqSpec({ title: name });
   const shown = band.chains === 'all' ? undefined : new Set(band.chains);
@@ -129,6 +128,11 @@ export function describeStructure(
     collapsed.add(c);
     return true;
   });
+  /** The copies a collapsed chain's row stands for, its own unit first. */
+  const copiesOf = (u: Unit.Atomic) => {
+    const chain = chainOf(u);
+    return collapsed.has(chain) ? all.filter((o) => chainOf(o) === chain && o.invariantId === u.invariantId) : [u];
+  };
   const entities = new Map<number, ReturnType<typeof b.data.sequence>>();
   for (const u of units) {
     const e = entityOf(u);
@@ -200,16 +204,21 @@ export function describeStructure(
     units.forEach((u, i) => {
       const chain = chainOf(u);
       const observed = observedRuns(u);
+      const author = authorNumbers(u);
       const n = collapsed.has(chain) ? copies.get(chain)! : 0;
-      addresses[i] = c.unit(`u${i}`, {
-        of: entities.get(entityOf(u))!,
-        chain,
-        auth_chain: authChainOf(u),
-        label: n ? `${chain} ×${n}` : chain,
-        // a collapsed chain names no operator: the link joins it to every copy (`buildLinkTable`)
-        ...(!n && (copies.get(chain) ?? 0) > 1 ? { operator: u.conformation.operator.name } : {}),
-        observed: { start: observed.start, end: observed.end },
-      });
+      addresses[i] = c.unit(
+        `u${i}`,
+        {
+          of: entities.get(entityOf(u))!,
+          chain,
+          auth_chain: authChainOf(u),
+          label: n ? `${chain} ×${n}` : chain,
+          // a collapsed chain names no operator: the link joins it to every copy (`buildLinkTable`)
+          ...(!n && (copies.get(chain) ?? 0) > 1 ? { operator: u.conformation.operator.name } : {}),
+          observed: { start: observed.start, end: observed.end },
+        },
+        author && ((of) => of.numbering(NumberingWords.auth, { method: 'segments', segments: author, scheme: 'auth' })),
+      );
     });
     others.forEach((u, i) => {
       const chain = chainOf(u);
@@ -225,20 +234,6 @@ export function describeStructure(
       });
     });
   });
-  // the secondary structure (made only when its track is shown), computed once a chain's copies (its entity and
-  // invariant id: an assembly's copies have one assignment), a node a unit on it, the copies sharing their rows: an
-  // element hovered is its unit's (one copy, or every copy a collapsed row stands for), never its molecule's (a node
-  // on the molecule is every unit's of it)
-  const secondary: ReturnType<typeof b.data.ranges>[] = [];
-  if (band.tracks.includes('secondary')) {
-    const rowsOf = new Map<string, SecondaryRows | undefined>();
-    units.forEach((u, i) => {
-      const key = `${entityOf(u)}:${u.invariantId}`;
-      if (!rowsOf.has(key)) rowsOf.set(key, secondaryRows(structure, u));
-      const rows = rowsOf.get(key);
-      if (rows) secondary.push(b.data.ranges(`ss-u${i}`, { target: addresses[i], rows }));
-    });
-  }
   // the tracks in the band's order, each named as the band's track list names it; the letters colored by the band's
   // scheme (its alphabet's default without one); an extension's track: its layer asked once a description, one that
   // throws left out (EC-123)
@@ -247,17 +242,35 @@ export function describeStructure(
     if (!layers.has(t)) layers.set(t, extra.layer(t));
     return layers.get(t);
   };
-  // a track's values nodes, made once a description (both styles' sections name them): an entity the band shows each
-  const valueNodes = new Map<string, [number, ReturnType<typeof b.data.values>][]>();
-  const valuesOf = (t: string, values: NonNullable<SequenceTrackLayer['values']>) => {
-    let nodes = valueNodes.get(t);
-    if (!nodes) {
-      nodes = [];
-      for (const [e, list] of values) {
-        const target = entities.get(e);
-        if (target) nodes.push([e, b.data.values(`${t}-e${e}`, { target, values: Float32Array.from(list) })]);
+  // a track's data nodes, made once a description (both styles' sections name them), a chain each, on its unit (an
+  // element hovered is its unit's: one copy, or every copy a collapsed row stands for; a node on the molecule is every
+  // unit's of it), a chain's copies sharing what is read
+  const trackNodes = new Map<
+    string,
+    { unit: number; data: ReturnType<typeof b.data.values | typeof b.data.ranges> }[]
+  >();
+  const nodesOf = (t: string, { values, ranges, [RangeElement]: element }: DescribedLayer) => {
+    let nodes = trackNodes.get(t);
+    if (nodes) return nodes;
+    trackNodes.set(t, (nodes = []));
+    // one that reads positions is asked for each copy; a row that stands for its copies says what they all have
+    const positions = extra.readsPositions?.(t);
+    const read = new Map<string, { list?: Float32Array; rows?: CategoryRows }>();
+    for (let i = 0; i < units.length; i++) {
+      const u = units[i];
+      const key = positions ? `u${i}` : `${entityOf(u)}:${u.invariantId}`;
+      let data = read.get(key);
+      if (!data) {
+        const of = positions ? copiesOf(u) : [u];
+        data = values
+          ? { list: residueValues(structure, of, values) }
+          : { rows: residueRows(structure, of, ranges!, element) };
+        read.set(key, data);
       }
-      valueNodes.set(t, nodes);
+      if (data.list)
+        nodes.push({ unit: i, data: b.data.values(`${t}-u${i}`, { target: addresses[i], values: data.list }) });
+      else if (data.rows)
+        nodes.push({ unit: i, data: b.data.ranges(`${t}-u${i}`, { target: addresses[i], rows: data.rows }) });
     }
     return nodes;
   };
@@ -265,26 +278,36 @@ export function describeStructure(
     for (const t of band.tracks) {
       // the text numbers its lines and each group's end (one numbering, matching the wrap): no ruler's ticks too
       if (text && t === 'ruler') continue;
-      if (t in BandTracks) {
-        const track = s.track(t, { label: BuiltInTrackLabels[t as BandTrack] });
-        if (t === 'secondary') secondary.forEach((data, i) => track.layer(`ss${i}`, { type: 'secondary', data }));
-        else {
-          const color = t === 'letters' && band.colors ? { color: schemeForm(band.colors) } : {};
-          track.layer(t, { type: BandTracks[t as BandTrack], ...color } as never);
-        }
+      if (t === 'ruler' || t === 'letters') {
+        const color = t === 'letters' && band.colors ? { color: schemeForm(band.colors) } : {};
+        s.track(t, { label: BuiltInTrackLabels[t] }).layer(t, { type: BandTracks[t], ...color } as never);
         continue;
       }
+      // a built-in track keeps its row while it has nothing (its assignment being computed, all coil), one on its way
+      // too: as tall as what comes, so nothing below the band moves (a text's lines have heights of their own)
+      const label = t in BandTracks ? BuiltInTrackLabels[t as BandTrack] : (extra.label?.(t) ?? t);
+      const empty = (px: number) => s.track(t, { label, ...(text ? {} : { height: px }) });
       const layer = layerOf(t);
-      if (!layer) continue;
-      const { values, ...params } = layer;
-      if (!values) {
-        s.track(t).layer(t, params as never);
+      if (!layer) {
+        if (t in BandTracks) empty(EmptyRowPx.builtIn);
+        else if (!text && extra.coming?.(t)) empty(EmptyRowPx.coming);
         continue;
       }
-      // its values: a layer a polymer entity shown, over the entity's values node (plugin › Sequence › Tracks)
-      const track = s.track(t);
-      valuesOf(t, values).forEach(([e, data], i) =>
-        track.layer(i ? `${t}-e${e}` : t, { ...params, type: 'values', data } as never),
+      const { values, ranges, [RangeElement]: _, ...params } = layer as DescribedLayer;
+      if (!values && !ranges) {
+        s.track(t, { label }).layer(t, params as never);
+        continue;
+      }
+      // its data: a layer a chain shown, over the chain's node (plugin › Sequence › Tracks); none has any: no row
+      const nodes = nodesOf(t, layer);
+      if (!nodes.length) {
+        if (t in BandTracks) empty(EmptyRowPx.builtIn);
+        continue;
+      }
+      const track = s.track(t, { label });
+      // a layer after the first named by its chain: an edit of it stays that chain's when another has no data
+      nodes.forEach(({ unit, data }, i) =>
+        track.layer(i ? `${t}-u${unit}` : t, { type: values ? 'values' : 'ranges', ...params, data } as never),
       );
     }
   };
@@ -341,70 +364,100 @@ export function describeStructure(
   return b.build();
 }
 
-/** A residue's class from Mol*'s flags: a helix (any), a strand, a turn (a bend too when the file lists it); else coil. */
-export function secondaryCategory(
-  type: SecondaryStructureType,
-  bends: boolean,
-): 'helix' | 'strand' | 'turn' | undefined {
-  const is = (f: SecondaryStructureType.Flag) => SecondaryStructureType.is(type, f);
-  if (is(SecondaryStructureType.Flag.Helix) || is(SecondaryStructureType.Flag.DoubleHelix)) return 'helix';
-  if (is(SecondaryStructureType.Flag.Beta)) return 'strand';
-  if (is(SecondaryStructureType.Flag.Turn) || (bends && is(SecondaryStructureType.Flag.Bend))) return 'turn';
-  return undefined;
-}
+type CategoryRows = { readonly start: number[]; readonly end: number[]; readonly category: string[] };
 
 /**
- * A chain's helices, strands and turns as ranges on its unit's positions (`label_seq_id - 1`), one an element of the
- * assignment the 3D view draws: Mol*'s computed one where the structure has it (a cartoon computed it), else the
- * model's own (mmCIF's `struct_conf`, `struct_sheet_range`). Undefined: no assignment, or no element (all coil).
+ * What a track has at each residue of a chain, by its position (`label_seq_id - 1`), `at` on its first atom (one,
+ * reused); of its copies (`units`), what they all have, a residue one copy says otherwise left out.
  */
-type SecondaryRows = { readonly start: number[]; readonly end: number[]; readonly category: string[] };
-
-function secondaryRows(structure: Structure, u: Unit.Atomic): SecondaryRows | undefined {
-  const own = ModelSecondaryStructure.Provider.get(u.model);
-  const computed = ComputedSecondaryStructure.get(structure.root).value?.get(u.invariantId);
-  const ss: SecondaryStructure | undefined = computed ?? own;
-  if (!ss) return undefined;
-  // a file's bends are rows; a computed assignment's are not (DSSP assigns them freely, the cartoon draws none)
-  const bends = ss === own;
+function eachResidue<T>(
+  structure: Structure,
+  units: readonly Unit.Atomic[],
+  read: (at: StructureElement.Location) => T | undefined,
+  visit: (p: number, value: T) => void,
+) {
+  const u = units[0];
+  const at = StructureElement.Location.create(structure, u, u.elements[0]);
   const seqIds = u.model.atomicHierarchy.residues.label_seq_id;
-  const start: number[] = [];
-  const end: number[] = [];
-  const category: string[] = [];
-  let open: string | undefined;
-  let key = -1;
-  let last = -2;
   const it = Segmentation.transientSegments(u.model.atomicHierarchy.residueAtomSegments, u.elements);
   while (it.hasNext) {
-    const r = it.move().index as ResidueIndex;
-    const p = seqIds.value(r) - 1;
+    const seg = it.move();
+    const p = seqIds.value(seg.index) - 1;
     if (p < 0) continue;
-    const i = ss.getIndex(r);
-    const kind = secondaryCategory(ss.type[i], bends);
-    const k = ss.key[i];
-    // an element goes on while its class and key do and the residues are consecutive
-    if (kind !== open || k !== key || p !== last + 1) {
-      if (open !== undefined) end[end.length - 1] = last + 1;
-      open = kind;
-      key = k;
-      if (kind !== undefined) {
-        start.push(p);
-        end.push(p + 1);
-        category.push(kind);
+    let value: T | undefined;
+    for (let i = 0; i < units.length; i++) {
+      at.unit = units[i];
+      at.element = units[i].elements[seg.start];
+      const v = read(at);
+      if (i && !Object.is(v, value)) {
+        value = undefined;
+        break;
       }
+      value = v;
     }
-    last = p;
+    if (value !== undefined) visit(p, value);
   }
-  if (open !== undefined) end[end.length - 1] = last + 1;
-  return start.length ? { start, end, category } : undefined;
+}
+
+/** A track's values on a chain's positions, NaN where it has none; undefined: none at all. */
+function residueValues(
+  structure: Structure,
+  units: readonly Unit.Atomic[],
+  value: NonNullable<SequenceTrackLayer['values']>,
+): Float32Array | undefined {
+  const list: number[] = [];
+  let any = false;
+  eachResidue(structure, units, value, (p, v) => {
+    if (Number.isNaN(v)) return;
+    while (list.length < p) list.push(Number.NaN);
+    list[p] = v;
+    any = true;
+  });
+  return any ? Float32Array.from(list) : undefined;
+}
+
+/** A track's categories on a chain's positions as runs of one category; undefined: none. */
+function residueRows(
+  structure: Structure,
+  units: readonly Unit.Atomic[],
+  categoryAt: NonNullable<SequenceTrackLayer['ranges']>,
+  elementAt?: (at: StructureElement.Location) => unknown,
+): CategoryRows | undefined {
+  const rows: CategoryRows = { start: [], end: [], category: [] };
+  let element: unknown;
+  let open: unknown;
+  const read = (at: StructureElement.Location) => {
+    element = elementAt?.(at);
+    return categoryAt(at);
+  };
+  eachResidue(structure, units, read, (p, c) => {
+    const last = rows.end.length - 1;
+    const goesOn = last >= 0 && rows.end[last] === p && rows.category[last] === c && open === element;
+    open = element;
+    if (goesOn) rows.end[last] = p + 1;
+    else {
+      rows.start.push(p);
+      rows.end.push(p + 1);
+      rows.category.push(c);
+    }
+  });
+  return rows.start.length ? rows : undefined;
 }
 
 /** The extensions' tracks' layers by id (plugin › Sequence › Tracks): none for one unknown or failed. */
 export interface TrackLayers {
   layer(track: string): SequenceTrackLayer | undefined;
+  label?(track: string): string | undefined;
+  /** Whether its part or its data is on its way: it keeps a row meanwhile. */
+  coming?(track: string): boolean;
+  /** Whether it is asked for each copy of a chain (`SequenceTrackProvider.readsPositions`). */
+  readsPositions?(track: string): boolean | undefined;
 }
 
-const NoTracks: TrackLayers = { layer: () => undefined };
+/** The built-in track with data alone: a band without extensions. */
+const builtInLayers = (structure: Structure): TrackLayers => ({
+  layer: (track) => (track === BandTracks.secondary ? secondaryLayer(structure) : undefined),
+});
 
 /** A Seq* theme form naming a scheme (the language's `scheme` form). */
 function schemeForm(colors: NonNullable<SequenceBand['colors']>): Node {
@@ -428,6 +481,37 @@ function observedRuns(u: Unit.Atomic): { start: number[]; end: number[] } {
     }
   }
   return { start, end };
+}
+
+/**
+ * The author's numbers of a chain's modeled residues as runs that count on by one (plugin › Sequence, Numbers): a gap, a
+ * jump or an insertion code starts another; a residue not modeled has none. None where every number is the place in the
+ * sequence.
+ */
+function authorNumbers(u: Unit.Atomic) {
+  const { label_seq_id, auth_seq_id, pdbx_PDB_ins_code } = u.model.atomicHierarchy.residues;
+  const out = { start: [] as number[], end: [] as number[], first: [] as number[], insertion: [] as (string | null)[] };
+  let differ = false;
+  const it = Segmentation.transientSegments(u.model.atomicHierarchy.residueAtomSegments, u.elements);
+  while (it.hasNext) {
+    const { index } = it.move();
+    const p = label_seq_id.value(index) - 1;
+    const last = out.end.length - 1;
+    // residues of one place (microheterogeneity) have its first's number
+    if (p < 0 || (last >= 0 && p < out.end[last])) continue;
+    const n = auth_seq_id.value(index);
+    const ins = pdbx_PDB_ins_code.value(index) || null;
+    if (n !== p + 1 || ins) differ = true;
+    if (last >= 0 && !ins && !out.insertion[last] && out.end[last] === p && out.first[last] + p - out.start[last] === n)
+      out.end[last] = p + 1;
+    else {
+      out.start.push(p);
+      out.end.push(p + 1);
+      out.first.push(n);
+      out.insertion.push(ins);
+    }
+  }
+  return differ ? out : undefined;
 }
 
 // ---- the link table ----

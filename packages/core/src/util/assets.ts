@@ -19,17 +19,21 @@ import {
   readFromFile,
 } from './data-source.js';
 import { Task, type RuntimeContext } from '@molstar/core/task';
+import { locationName } from './location-name.js';
 import { File_ as File } from './nodejs-shims.js';
 import { iterableToArray } from '@molstar/core/data/util/array';
 import { gzipDeclaredSize, isGzip, MaxDeflateRatio, ungzip } from './zip/zip.js';
-import type { AssetRangeReader, RangeReadOptions } from './assets-range.js';
-import { defaultRanges } from './internal/range-pages.js';
+import type { AssetRangeReader, AssetRequests, RangeReadOptions } from './assets-range.js';
+import { defaultRanges, httpRequests } from './internal/range-pages.js';
 
 export { AssetManager, DefaultAssetManager, Asset, HttpStatusError, NetworkError, SizeLimitExceeded };
 export {
   type AssetRange,
   AssetRangeError,
+  type AssetAnswer,
   type AssetRangeReader,
+  type AssetRequest,
+  type AssetRequests,
   openRanges,
   type RangeReadOptions,
 } from './assets-range.js';
@@ -65,6 +69,8 @@ namespace Asset {
   }
 
   export interface Wrapper<T extends DataType = DataType> {
+    /** What the manager holds it as: the asset asked for, or its own of the same address. */
+    readonly asset?: Asset;
     readonly data: DataResponse<T>;
     dispose: () => void;
   }
@@ -72,6 +78,7 @@ namespace Asset {
   export function Wrapper<T extends DataType = DataType>(data: DataResponse<T>, asset: Asset, manager: AssetManager) {
     return {
       data,
+      asset,
       dispose: () => {
         manager.release(asset);
       },
@@ -123,25 +130,28 @@ function urlCacheKey(asset: Asset.Url, net: NetOptions): string | undefined {
         .sort()
         .map((k) => [k, asset.headers![k]])
     : [];
-  // what changes the response or the refusal is part of the key: reads with other credentials, redirect rule or bound
-  // do not share a download (`util/_spec/assets.md` §8)
-  return JSON.stringify(['GET', asset.url, headers, netKey(net), net.maxBytes ?? null]);
+  // what changes the response is part of the key: reads with other credentials or redirect rule do not share a download;
+  // the bound is no part of it, what a reader accepts is its own (`util/_spec/assets.md` §8)
+  return JSON.stringify(['GET', asset.url, headers, netKey(net)]);
 }
 
 /** The options of a read that go to the download (`AssetManager.ResolveOptions`, `util/_spec/assets.md` §8). */
-type NetOptions = Pick<FetchDataParams, 'credentials' | 'redirect' | 'maxBytes' | 'signal'>;
+type NetOptions = Pick<FetchDataParams, 'credentials' | 'redirect' | 'referrerPolicy' | 'maxBytes' | 'signal'> &
+  Pick<AssetManager.ResolveOptions, 'partition'>;
 
 /** What of a read's options changes the response, as held with an asset: another read does not take it as its own. */
 function netKey(net: NetOptions) {
-  return `${net.credentials ?? ''}|${net.redirect ?? ''}`;
+  return `${net.credentials ?? ''}|${net.redirect ?? ''}|${net.partition ?? ''}`;
 }
 
 function netOptions(options: boolean | AssetManager.ResolveOptions): NetOptions {
   if (typeof options === 'boolean') return {};
-  const { credentials, redirect, signal, maxBytes } = options;
+  const { credentials, redirect, referrerPolicy, signal, maxBytes, partition } = options;
   return {
+    ...(partition !== undefined ? { partition } : {}),
     ...(credentials !== undefined ? { credentials } : {}),
     ...(redirect !== undefined ? { redirect } : {}),
+    ...(referrerPolicy !== undefined ? { referrerPolicy } : {}),
     ...(signal !== undefined ? { signal } : {}),
     ...(maxBytes !== undefined ? { maxBytes } : {}),
   };
@@ -172,6 +182,9 @@ function untilAborted<T>(promise: Promise<T>, signal: AbortSignal | undefined): 
   });
 }
 
+/** A URL asset as a task or an error names it: never its address, which may hold a password or a key. */
+const calledOf = (asset: Asset.Url) => asset.title || locationName(asset.url);
+
 /** Refuses held bytes that are over the bound of this read (a hit of the cache, a file). */
 function checkSize(size: number, net: NetOptions, what: string) {
   if (net.maxBytes !== undefined && size > net.maxBytes) throw new SizeLimitExceeded(net.maxBytes, what);
@@ -180,6 +193,8 @@ function checkSize(size: number, net: NetOptions, what: string) {
 /** A cached download: in flight (`pending`) or done (`bytes`); `refCount` counts holders, in-flight waiters included. */
 interface UrlCacheEntry extends InflatedCache {
   refCount: number;
+  /** What the download stops at (its first reader's `maxBytes`). */
+  readonly limit: number;
   bytes?: Uint8Array<ArrayBuffer>;
   pending?: Promise<Uint8Array<ArrayBuffer>>;
 }
@@ -237,6 +252,18 @@ class HeldAsset implements AssetManager.Entry {
     return this.source;
   }
 
+  /** The same bytes held as another asset: no other reader's download, let go of on its own. */
+  as(asset: Asset): HeldAsset {
+    const held = new HeldAsset(asset, this.source, this.bytes, undefined, this.isStatic, this.tag);
+    held.net = this.net;
+    return held;
+  }
+
+  /** What was inflated of them goes (made again on demand). */
+  dropInflated() {
+    this.inflatedCache.inflated = undefined;
+  }
+
   /** Lets go of bytes read from the source file; a download's bytes are all it has and stay. */
   dropBytes() {
     if (!this.source) return;
@@ -259,8 +286,8 @@ class HeldAsset implements AssetManager.Entry {
     /** The file the bytes are read from; `undefined` for a download, until `toSource`. */
     private source: File | undefined,
     bytes?: Uint8Array<ArrayBuffer>,
-    /** The URL cache entry it holds; `undefined` once it has let go of it (`letGoOfBytes`). */
-    public cacheKey?: string,
+    /** The URL cache entry it holds, with its key; `undefined` once it has let go of it (`letGoOfBytes`). */
+    public cached?: { readonly key: string; readonly entry: UrlCacheEntry },
     readonly isStatic?: boolean,
     readonly tag?: string,
     /** A download's is its URL cache entry's, shared by every asset of the URL. */
@@ -358,10 +385,24 @@ interface AssetManager {
    */
   letGoOfBytes?(asset: Asset): void;
   /**
+   * What is held of `asset` now, whatever its holders do next: for who may need it again (an undo); the same object
+   * for the same bytes. It takes no reference; the bytes go with the last who has it. Optional: without it such a
+   * reader reads the asset again.
+   */
+  keep?(asset: Asset): AssetManager.Kept | undefined;
+  /**
    * Byte ranges of the asset, read by page and cached by asset and page (`util/_spec/assets.md` §10). Optional:
    * `openRanges` serves a manager without it by reading the asset whole.
    */
   readonly openRange?: (asset: Asset, options?: RangeReadOptions) => Task<AssetRangeReader>;
+  /**
+   * Single range and HEAD requests to a URL, nothing cached (`util/_spec/assets.md` §10). Optional: without it such a
+   * reader reads the asset whole. A manager that refuses the URL throws.
+   */
+  readonly openRequests?: (
+    asset: Asset.Url,
+    options?: Pick<AssetManager.ResolveOptions, 'credentials' | 'redirect' | 'referrerPolicy'>,
+  ) => AssetRequests;
   clearTag(tag: string): void;
   clear(): void;
   dispose(): void;
@@ -380,13 +421,13 @@ namespace AssetManager {
     options: ResolveOptions = {},
   ): Task<Asset.Wrapper<T>> {
     if (!options.decompress || manager.decompresses) return manager.resolve(asset, type, options);
-    return Task.create(`Read ${Asset.isUrl(asset) ? asset.url : asset.name}`, async (ctx) => {
+    return Task.create(`Read ${Asset.isUrl(asset) ? calledOf(asset) : asset.name}`, async (ctx) => {
       const held = await manager.resolve(asset, 'binary', { ...options, decompress: false }).runInContext(ctx);
       try {
         let bytes = held.data;
         if (type !== 'zip' && isGzip(bytes)) bytes = await inflateGzip(ctx, bytes);
         const data = (type === 'binary' ? bytes : await decodeData(ctx, bytes, type)) as DataResponse<T>;
-        return { data, dispose: held.dispose };
+        return { data, asset: held.asset ?? asset, dispose: held.dispose };
       } catch (e) {
         held.dispose();
         throw e;
@@ -402,6 +443,16 @@ namespace AssetManager {
     credentials?: 'omit' | 'same-origin' | 'include';
     /** What a redirect does: followed, or the read fails. A manager honors it or refuses the read (default `'follow'`). */
     redirect?: 'follow' | 'error';
+    /**
+     * What a download tells the server of the page that reads it (`fetch`'s `referrerPolicy`): `'no-referrer'`, nothing.
+     * A manager honors it or refuses the read (default: the page's own).
+     */
+    referrerPolicy?: 'no-referrer';
+    /**
+     * Whose read it is, where a host tells its readers apart: bytes held or on their way for one partition are not
+     * given to another, which reads its own. A hint: a manager may do without (default: one for all).
+     */
+    partition?: string;
     /** Cancels the read: it rejects as aborted and the download stops. A manager honors it or refuses the read. */
     signal?: AbortSignal;
     /**
@@ -418,6 +469,19 @@ namespace AssetManager {
      * `false`): a server that sends `.gz` files without `Content-Encoding`. Not for `'zip'` reads.
      */
     decompress?: boolean;
+  }
+
+  /** An asset as it was held (`keep`). */
+  export interface Kept {
+    /** In bytes as received. */
+    readonly size: number;
+    /** Whether the manager holds it still: its bytes cost nothing more. */
+    readonly isHeld: boolean;
+    /**
+     * Holds it again, as `asset` unless that is held, for the next `resolve` to take; the returned function lets go of
+     * it when none did.
+     */
+    holdAs(asset: Asset): () => void;
   }
 
   export interface Entry {
@@ -449,6 +513,7 @@ class DefaultAssetManager implements AssetManager {
   readonly decompresses = true;
 
   private _assets = new Map<string, HeldAsset>();
+  private readonly _kept = new WeakMap<HeldAsset, AssetManager.Kept>();
   private _urlCache = new Map<string, UrlCacheEntry>();
   /** Range readers' page stores, by the URL cache's key or the file (§10). */
   private _ranges = defaultRanges({
@@ -464,6 +529,8 @@ class DefaultAssetManager implements AssetManager {
 
   readonly openRange = (asset: Asset, options?: RangeReadOptions): Task<AssetRangeReader> =>
     this._ranges.open(asset, options);
+
+  readonly openRequests = httpRequests;
 
   get assets(): AssetManager.Entry[] {
     return iterableToArray(this._assets.values());
@@ -526,14 +593,16 @@ class DefaultAssetManager implements AssetManager {
     const decompress = typeof options === 'boolean' ? false : !!options.decompress;
     const net = netOptions(options);
     if (Asset.isUrl(asset)) {
-      return Task.create(`Download ${asset.title || asset.url}`, async (ctx) => {
+      return Task.create(`Download ${calledOf(asset)}`, async (ctx) => {
         checkMaxBytes(net.maxBytes);
         if (net.signal?.aborted) throw abortedBy(net.signal);
         if (this._assets.has(asset.id)) {
           const entry = this._assets.get(asset.id)!;
           // held bytes are what the credentials of their own read got: another read is refused, not served them
           if (entry.net !== undefined && entry.net !== netKey(net))
-            throw new Error(`${asset.url} is held from a read with other credentials or redirect rule`);
+            throw new Error(
+              `${calledOf(asset)} is held from another kind of read: other credentials, another partition or rule`,
+            );
           checkSize(entry.size, net, asset.url);
           entry.refCount++;
           return this._readHeld(ctx, entry, type, shared, decompress);
@@ -565,11 +634,13 @@ class DefaultAssetManager implements AssetManager {
         let entry = this._assets.get(asset.id);
         if (entry) {
           // the same asset was resolved concurrently and registered first
-          this._releaseUrl(key);
+          this._releaseUrl(key, held);
           if (entry.net !== undefined && entry.net !== netKey(net))
-            throw new Error(`${asset.url} is held from a read with other credentials or redirect rule`);
+            throw new Error(
+              `${calledOf(asset)} is held from another kind of read: other credentials, another partition or rule`,
+            );
         } else {
-          entry = new HeldAsset(asset, undefined, held.bytes!, key, undefined, undefined, held);
+          entry = new HeldAsset(asset, undefined, held.bytes!, { key, entry: held }, undefined, undefined, held);
           entry.net = netKey(net);
           this._assets.set(asset.id, entry);
         }
@@ -623,15 +694,40 @@ class DefaultAssetManager implements AssetManager {
   letGoOfBytes(asset: Asset) {
     const entry = this._assets.get(asset.id);
     if (!entry) return;
-    if (entry.cacheKey !== undefined) {
-      const url = this._urlCache.get(entry.cacheKey);
-      if (url && url.refCount > 1) return;
-      // the bytes leave the URL cache with its only hold, this entry's: the next download of the URL fetches again,
-      // and a release of this entry does not reach the new one
-      if (url) this._urlCache.delete(entry.cacheKey);
-      entry.cacheKey = undefined;
+    if (entry.cached) {
+      if (entry.cached.entry.refCount > 1) return;
+      // the bytes leave the URL cache with its only hold, this entry's: the next download of the URL fetches again
+      this._releaseUrl(entry.cached.key, entry.cached.entry);
+      entry.cached = undefined;
     }
     entry.toSource();
+  }
+
+  keep(asset: Asset): AssetManager.Kept | undefined {
+    const held = this._assets.get(asset.id);
+    if (!held) return undefined;
+    const known = this._kept.get(held);
+    if (known) return known;
+    let entry = held;
+    const isHeld = () => this._assets.get(entry.asset.id) === entry;
+    const kept: AssetManager.Kept = {
+      size: entry.size,
+      get isHeld() {
+        return isHeld();
+      },
+      holdAs: (as) => {
+        if (this._assets.has(as.id)) return () => {};
+        const again = entry.as(as);
+        this._assets.set(as.id, again);
+        entry = again;
+        this._kept.set(again, kept);
+        return () => {
+          if (again.refCount <= 0 && this._assets.get(as.id) === again) this._remove(as.id);
+        };
+      },
+    };
+    this._kept.set(held, kept);
+    return kept;
   }
 
   release(asset: Asset) {
@@ -669,12 +765,13 @@ class DefaultAssetManager implements AssetManager {
     const entry = this._assets.get(id);
     if (!entry) return false;
     this._assets.delete(id);
-    if (entry.cacheKey !== undefined) this._releaseUrl(entry.cacheKey);
+    if (entry.cached) this._releaseUrl(entry.cached.key, entry.cached.entry);
+    // (kept past its last holder, its bytes alone)
+    if (!entry.cached || entry.cached.entry.refCount <= 0) entry.dropInflated();
     return true;
   }
 
-  private _releaseUrl(key: string, entry = this._urlCache.get(key)) {
-    if (!entry) return;
+  private _releaseUrl(key: string, entry: UrlCacheEntry) {
     entry.refCount--;
     if (entry.refCount <= 0 && this._urlCache.get(key) === entry) this._urlCache.delete(key);
   }
@@ -688,15 +785,19 @@ class DefaultAssetManager implements AssetManager {
   ): Promise<UrlCacheEntry> {
     for (;;) {
       const entry = this._urlCache.get(key);
-      if (!entry) return this._download(ctx, asset, key, net);
+      // one on its way that stops at less is not waited for: its refusal is its own reader's. This one takes its place
+      if (!entry || (!entry.bytes && entry.limit < (net.maxBytes ?? Number.POSITIVE_INFINITY)))
+        return this._download(ctx, asset, key, net);
 
+      if (entry.bytes) checkSize(entry.bytes.length, net, asset.url);
       entry.refCount++;
       if (entry.bytes) return entry;
 
       // wait for the download in flight (an abort of this task, or of this read's signal, surfaces here)
       try {
-        await ctx.update({ message: `Waiting for ${asset.title || asset.url}` });
-        await untilAborted(entry.pending!, net.signal);
+        await ctx.update({ message: `Waiting for ${calledOf(asset)}` });
+        const bytes = await untilAborted(entry.pending!, net.signal);
+        checkSize(bytes.length, net, asset.url);
         return entry;
       } catch (e) {
         this._releaseUrl(key, entry);
@@ -708,7 +809,7 @@ class DefaultAssetManager implements AssetManager {
   }
 
   private async _download(ctx: RuntimeContext, asset: Asset.Url, key: string, net: NetOptions): Promise<UrlCacheEntry> {
-    const entry: UrlCacheEntry = { refCount: 1 };
+    const entry: UrlCacheEntry = { refCount: 1, limit: net.maxBytes ?? Number.POSITIVE_INFINITY };
     this._urlCache.set(key, entry);
     const pending = fetchData({ ...asset, ...net, type: 'binary' }).runInContext(ctx);
     entry.pending = pending;

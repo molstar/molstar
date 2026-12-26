@@ -16,6 +16,10 @@
 .pinnedHeader {
   flex: none;
   min-width: 0;
+
+  /* The body starts as a stack's next block does (styles §8.3): its first caption or field never touches the header's
+     action bar. */
+  padding-block-end: var(--msui-space-2);
 }
 
 .pinnedBody {
@@ -128,7 +132,13 @@
 
 .emptyAction {
   display: flex;
+  align-items: center;
   gap: var(--msui-space-1);
+
+  /* an action that comes and goes: no line without one */
+  &:not(:has(*)) {
+    display: none;
+  }
 }
 
 .error {
@@ -149,6 +159,25 @@
   }
 
   & > :not(span, svg) {
+    flex: none;
+  }
+}
+
+.note {
+  display: flex;
+  align-items: center;
+  gap: var(--msui-space-1);
+  min-height: var(--msui-row);
+  padding-inline: var(--msui-inner);
+  color: var(--msui-text-muted);
+
+  & > span {
+    flex: 1;
+    min-width: 0;
+    overflow-wrap: anywhere;
+  }
+
+  & > :not(span) {
     flex: none;
   }
 }

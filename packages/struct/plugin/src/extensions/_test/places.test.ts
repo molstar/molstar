@@ -34,7 +34,7 @@ const ids = (items: readonly { entry: PlaceEntry }[]) => items.map((i) => i.entr
 
 describe('the places as a model', () => {
   it('the one list: every place has a contract', () => {
-    expect(PlaceNames).toHaveLength(22);
+    expect(PlaceNames).toHaveLength(24);
     expect(new Set(PlaceNames).size).toBe(PlaceNames.length);
   });
 

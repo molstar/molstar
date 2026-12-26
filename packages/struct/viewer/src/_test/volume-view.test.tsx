@@ -83,7 +83,7 @@ describe('volume rows and inspectors', () => {
     await until(() => row('Isosurface')?.textContent?.includes('1.50 σ'));
     const repr = row('Isosurface');
     expect(repr.textContent).toContain('1.50 σ');
-    expect(repr.querySelector('[role="img"][aria-label="Color of Isosurface"]')).not.toBeNull();
+    expect(repr.querySelector('button[aria-label="Color of Isosurface"]')).not.toBeNull();
     await click(repr);
     await until(() => inspector().querySelector('[data-volume-level]'));
     const text = inspector().textContent!;
@@ -125,7 +125,6 @@ describe('volume rows and inspectors', () => {
     await click(density);
     await until(() => inspector().textContent?.includes('Streaming is off.'));
     const text = inspector().textContent!;
-    expect(text).toContain('Density streaming');
     expect(text).toContain('Streaming is off.');
     // the header's eye: Scene's, named by its thing, not pressed while off
     const eye = inspector().querySelector<HTMLButtonElement>('[data-eye]')!;

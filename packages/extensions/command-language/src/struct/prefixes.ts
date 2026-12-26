@@ -8,12 +8,13 @@ import type { CommandMenuItem, CommandMenuPrefix } from '@molstar/ui/commands/ty
 import { applyCompletion, complete } from '../language/completion.js';
 import { describeCommand } from '../language/describe.js';
 import { formatDiagnostic } from '../language/diagnostics.js';
+import { DialectFacts } from '../language/dialect.js';
 import { type Dialect, DialectNames, Dialects } from '../language/ir.js';
 import { hasErrors } from '../language/script.js';
 import type { ConsoleModel } from './console-model.js';
 
-// The language in the command menu (_spec §11.3; plugin › Commands › Menu, palette prefixes): `pymol `, `vmd `, and
-// `!` for the default dialect. A line's rows are its parse: what it will do (Enter runs it as one step, as the
+// The language in the command menu (_spec §11.3; plugin › Commands › Menu, palette prefixes): `pymol `, `vmd `, `chimerax `,
+// and `!` for the default dialect. A line's rows are its parse: what it will do (Enter runs it as one step, as the
 // person's: never in the Console's transcript) or what does not read (a row that keeps the menu open), then
 // completions that edit the line. `undo` and `redo` alone run the plugin's own history.
 
@@ -28,10 +29,7 @@ export function prefixRows(model: ConsoleModel, prefix: string, dialect: Dialect
       {
         id: `${dialect}:help`,
         label: `Type a ${name} command`,
-        detail:
-          dialect === 'pymol'
-            ? 'show sticks, resn HEM · color red, chain A · help'
-            : 'mol addrep top · mol color Chain · help',
+        detail: DialectFacts[dialect].example,
         icon: 'terminal',
         run: () => true,
       },
@@ -81,7 +79,7 @@ export function prefixRows(model: ConsoleModel, prefix: string, dialect: Dialect
   return [runRow, ...completions];
 }
 
-/** The prefixes: `pymol `, `vmd `, and `!` for the default dialect. */
+/** The prefixes: one a dialect, and `!` for the default dialect. */
 export function commandPrefixes(model: ConsoleModel): CommandMenuPrefix[] {
   const word = (dialect: Dialect): CommandMenuPrefix => ({
     char: `${dialect} `,
@@ -90,12 +88,11 @@ export function commandPrefixes(model: ConsoleModel): CommandMenuPrefix[] {
     items: (text) => prefixRows(model, `${dialect} `, dialect, text),
   });
   return [
-    word('pymol'),
-    word('vmd'),
+    ...Dialects.map(word),
     {
       char: '!',
       title: 'Command in the default dialect',
-      placeholder: 'A command in your default dialect (PyMOL or VMD)',
+      placeholder: 'A command in your default dialect',
       items: (text) => {
         const dialect = model.defaultDialect.value;
         // The choice is made here, where it is used (no setting elsewhere to look for); it lasts for the session.
@@ -113,8 +110,11 @@ export function commandPrefixes(model: ConsoleModel): CommandMenuPrefix[] {
         if (!dialect) return Dialects.map((d) => choose(d, `Read ! as ${DialectNames[d]}`));
         const rows = prefixRows(model, '!', dialect, text);
         if (text.trim()) return rows;
-        const other = Dialects.find((d) => d !== dialect)!;
-        return [...rows, choose(other, `Read ! as ${DialectNames[other]} instead of ${DialectNames[dialect]}`)];
+        const others = Dialects.filter((d) => d !== dialect);
+        return [
+          ...rows,
+          ...others.map((d) => choose(d, `Read ! as ${DialectNames[d]} instead of ${DialectNames[dialect]}`)),
+        ];
       },
     },
   ];

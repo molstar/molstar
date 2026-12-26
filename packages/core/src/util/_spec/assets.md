@@ -82,6 +82,11 @@ The code is the truth for how; this file records the rules the code relies on, e
   download of the URL fetches again; the entry forgets its key, so its release does not reach a new one). Why: a text
   format then holds one copy, its text, as before held bytes; a session still saves the asset (`file`).
 - Not while other assets of the URL share the bytes (the URL cache entry has other holds): they read them.
+- `keep(asset)` (optional on `AssetManager`): what is held of the asset now, for who may need it after its last holder
+  (an undo), the same object for the same bytes. It takes no reference and shows in no list: the asset goes with its
+  holders as ever, and a new read of its URL is a new download; the bytes themselves last as long as the `Kept`. `size`
+  and `isHeld` are for a bound; `holdAs(asset)` holds them again under an id for the next `resolve`, with their net
+  options, and is undone when nobody took them. What was inflated of them goes with the last holder.
 
 ## 7. Sessions
 
@@ -95,10 +100,11 @@ The code is the truth for how; this file records the rules the code relies on, e
 ## 8. Network options of a read
 
 - `ResolveOptions` carries what a read of a URL needs to be safe in an app that composes the manager: `credentials`
-  (`'omit' | 'same-origin' | 'include'`), `redirect` (`'follow' | 'error'`), `signal` and `maxBytes`; `fetchData`'s
-  params take the same. A manager **honors each or refuses the read**: it never reads as if the option were not given.
-  Why: an app's policy (a lab server behind a login needs `'include'`, a public viewer wants `'omit'`) cannot be fixed
-  in the core, and an option a manager silently drops is a hole the policy believed closed.
+  (`'omit' | 'same-origin' | 'include'`), `redirect` (`'follow' | 'error'`), `referrerPolicy` (`'no-referrer'`),
+  `signal` and `maxBytes`; `fetchData`'s params take the same. The referrer is no part of a key: it changes no bytes. A
+  manager **honors each or refuses the read**: it never reads as if the option were not given. Why: an app's policy (a
+  lab server behind a login needs `'include'`, a public viewer wants `'omit'`) cannot be fixed in the core, and an
+  option a manager silently drops is a hole the policy believed closed.
 - `DefaultAssetManager` passes an option to `fetch` only when it is given: **no option, the same fetch as before** for
   every app (`fetch`'s defaults: `'same-origin'`, `'follow'`, no bound).
 - `maxBytes` counts bytes as received (after the transport's content decoding) and is enforced while the body streams: a
@@ -113,15 +119,20 @@ The code is the truth for how; this file records the rules the code relies on, e
   again, since the holder's reference would otherwise be shared across two answers. A read with the same options (none,
   both) is served as before. Held bytes, a cache hit, and a file are also refused over the bound of the read (by their
   size, the source file's when the bytes were let go of, §6).
+- `partition` says whose read it is: bytes held or on their way for one are not given to another, as with other
+  credentials. A hint, unlike the rest: a manager without it shares more, and reads nothing it was told not to. A
+  wrapper's `asset` is what its bytes are held as. Why: an app's policies by origin answer for their own reads.
 - `maxBytes` that is not a size (`NaN`, negative) refuses the read: a bound cannot be honored when it is not one.
 - `file://` reads in Node.js: `credentials` and `redirect` mean nothing, the signal is checked before and after the
   read, and the file is `stat`ed against `maxBytes` before it is read.
-- The URL cache key includes the credentials, redirect rule and bound of the read: reads with others do not share a
-  download. Why: another credential can answer differently, and a bound is a refusal that must not become another read's
-  failure. So a bounded and an unbounded read of one URL download separately (accepted: bounded reads are the policy's,
-  unbounded ones are the app's). Reads with the same options share as before. The cache behavior is otherwise unchanged;
-  range reads (§10) key their pages the same way.
-- `SizeLimitExceeded` (`util/data-source`, re-exported from `util/assets`) names its `source`, a URL or a file name.
+- The URL cache key includes the credentials, redirect rule and partition of the read: reads with others do not share a
+  download. Why: they can be answered differently. The bound is no part of it: it is what a reader accepts, not what was
+  asked. Held bytes over a reader's bound are refused to that reader alone; a download under way that stops at less than
+  a reader accepts is not waited for, the reader makes its own, which later ones share. Why: a file read by two with
+  different bounds was downloaded twice, and one's refusal must not become another's failure. Range reads (§10) key
+  their pages the same way and by the bound, which their first request is checked against.
+- `SizeLimitExceeded` (`util/data-source`, re-exported from `util/assets`) has its `source` whole, a URL or a file name;
+  its message names it by `locationName`.
 - `HttpStatusError` (the same modules) is a download answered with a status outside 200–399, whole or by range: its
   `status`, its `code` `'http-status'` and its `source`, the URL; its message is `Download failed with status code N`,
   as before. Why: a caller tells a missing file (404) from a failing server by data, not by parsing a message.
@@ -196,6 +207,12 @@ The code is the truth for how; this file records the rules the code relies on, e
   asset) compares them, with `size`, across opens, by its own rule (strong only, weak too, the time); only the server's
   own spelling compares exactly, and one spelling of the time whatever the source. A source with none is compared by
   size alone, and a file replaced by one of the same size and time to the second reads as the same: the source's limits.
+- `openRequests(asset, { credentials, redirect, referrerPolicy })` (optional on `AssetManager`) gives single requests to
+  one URL: a range, or none (a HEAD), answered with the status, the headers and a 206's bytes, at most those asked for
+  (any other body is let go). Nothing is cached or checked. For a reader with ranges and checks of its own: a particle
+  pack has its own cache and size (from its header where the server exposes none, which `openRange` reads whole), and
+  may be many GB. Why on the manager: a wrapping one judges the address, so such a reader has no reason to fetch by
+  itself. A manager that refuses the URL throws; without the member the asset is read whole.
 - The implementation is in `util/internal/` (`range-pages.ts`: the page stores and the whole-asset fallback; `fs.ts`:
   the module `setFSModule` sets), which the package does not export (`"./util/internal/*": null`): only the names above
   are public. Why: `DefaultAssetManager` needs the stores, and core's `./*` would otherwise publish them.
@@ -238,9 +255,9 @@ module's own policy of who may read what (a per-origin one) builds on it.
 - **For a policy built on it**: `checkLocation` returns the URL and whether the location was `relative`, both decided on
   what the parser reads, so a layer above branches on the result (the scheme from `url.protocol`), never on the raw
   string (a control before the scheme or a tab inside it reads otherwise). `normalHost`, `isSizeLimit`,
-  `isRefusedRedirect` and `bounded` (a read under a signal and a time, raced against a manager that ignores its signal,
-  its late result disposed, size and redirect failures mapped through the caller's `refuse`) are exported for it. Why:
-  one copy of each rule.
+  `isRefusedRedirect` and `bounded` (a read under a signal and a time, both raced against a manager that ignores its
+  signal, its late result disposed, size and redirect failures mapped through the caller's `refuse`) are exported for
+  it. Why: one copy of each rule.
 
 ## 12. Archive bounds
 

@@ -12,7 +12,7 @@
 // the bar moved onto ui's `SelectionBar`; its order and parts are GATE 2's decided ones (question 2).
 
 import type { StructPlugin } from '@molstar/struct-plugin';
-import { afterAll, afterEach, beforeAll, describe, expect, it } from 'vitest';
+import { afterAll, afterEach, beforeAll, describe, expect, it, vi } from 'vitest';
 import { SelectionBarModel } from '../views/selection/selection-bar.js';
 import { defaultPlugin, load1cbs, microtasks, mountViewer } from './fixture.js';
 
@@ -68,7 +68,7 @@ describe('the selection bar', () => {
     expect(bar()!.textContent).not.toContain('8 residues');
   });
 
-  it('the words, its ✕ right after them, Color, Show as and Hide labelled, then ⋯, in that order; each runs its command', async () => {
+  it('the words, its ✕ right after them, Color, Show as, Hide and Select mode labelled, then ⋯, in that order; each runs its command', async () => {
     // the decided order (GATE 2, question 2: the bar on ui's `SelectionBar`)
     await plugin.api.selection.set({ target: 'A:10-17' });
     await settle();
@@ -81,10 +81,12 @@ describe('the selection bar', () => {
       button('Color'),
       button('Show as'),
       button('Hide'),
+      button('Select mode'),
       more,
     ]);
     // labelled buttons, no separators between them
-    for (const name of ['Color', 'Show as', 'Hide']) expect(button(name)!.textContent?.trim()).toBe(name);
+    for (const name of ['Color', 'Show as', 'Hide', 'Select mode'])
+      expect(button(name)!.textContent?.trim()).toBe(name);
     expect(bar()!.querySelector('[role="separator"]')).toBeNull();
     // what a press ran (opening the panel runs its own beside it)
     const press = async (name: string) => {
@@ -101,7 +103,20 @@ describe('the selection bar', () => {
       id: 'view.show-section',
       args: expect.objectContaining({ section: 'show-as' }),
     });
-    expect((await press('Hide')).map((r) => r.id)).toContain('representation.hide');
+    // Hide shows its run at once
+    ran = [];
+    button('Hide')!.click();
+    await microtasks();
+    expect(button('Hide')!.getAttribute('aria-busy')).toBe('true');
+    await vi.waitFor(() => expect(ran.map((r) => r.id)).toContain('representation.hide'));
+    await settle();
+    expect(button('Hide')!.getAttribute('aria-busy')).not.toBe('true');
+    // on Select a click selects already: the button goes, back with Interact
+    expect(await press('Select mode')).toEqual([{ id: 'selection.set-mode', args: { mode: 'select' } }]);
+    expect(button('Select mode')).toBeUndefined();
+    await plugin.api.selection.setMode({ mode: 'interact' });
+    await settle();
+    expect(button('Select mode')).toBeDefined();
     button('Clear the selection')!.click();
     await settle();
     expect(ran.some((r) => r.id === 'selection.clear')).toBe(true);
@@ -203,6 +218,21 @@ describe('the selection bar', () => {
     await settle();
     expect(notice()).toBeNull();
     expect(plugin.models.selection.summary.value.empty).toBe(true);
+  });
+
+  it('a double click’s second toggle leaves no "Selection cleared"', async () => {
+    const toggle = (quiet?: true) =>
+      plugin.commands.run('selection.toggle', { target: 'A:20' }, { origin: 'person', ...(quiet ? { quiet } : {}) });
+    await toggle();
+    await toggle(true);
+    await settle();
+    expect(plugin.models.selection.summary.value.empty).toBe(true);
+    expect(bar()?.textContent ?? '').not.toContain('Selection cleared');
+    // one toggled away by a click of its own is
+    await toggle();
+    await toggle();
+    await settle();
+    expect(bar()!.textContent).toContain('Selection cleared');
   });
 
   it('Restore’s ✕ from the keyboard gives the focus to the canvas, not the page’s body', async () => {

@@ -12,6 +12,7 @@ import { hashMurmur32o } from '@molstar/core/data/util/hash-functions';
 import { derive, type ReadonlyState, State } from '@molstar/core/reactive';
 import type { Color } from '@molstar/core/util/color';
 import { getColorListFromName } from '@molstar/core/util/color/lists';
+import { nearest } from '@molstar/core/util/nearest';
 import { ParamDefinition as PD } from '@molstar/core/util/param-definition';
 import type { ColorTheme } from '@molstar/graphics/theme/color';
 import { StructureElement } from '@molstar/model/model/structure/structure/element';
@@ -121,6 +122,9 @@ export type LegendCut = (
   drawn: () => readonly Structure[],
 ) => Legend;
 
+/** The params of a theme that has not loaded. */
+const Unloaded = () => ({});
+
 /** The engine's legend as the plugin's. */
 function legendOf(theme: ColorTheme<PD.Params>): Legend | undefined {
   const l = theme.legend;
@@ -229,12 +233,12 @@ export class StructThemesModel {
     return this.registry.has(name) ? (this.registry.get(name) as Provider) : undefined;
   }
 
-  /** The provider of `name`, a lazy theme loaded and registered first. */
+  /** The provider of `name`, loaded and registered first where it is not: a lazy theme's, any of the engine's own. */
   async ensure(name: string): Promise<Provider | undefined> {
-    if (!this.registry.has(name) && (LazyThemes[name] || this.lazy.extensionThemes.some((t) => t.name === name))) {
-      await this.lazy.theme(name);
+    if (!this.registry.has(name)) await this.lazy.names({ colorThemes: [name] });
+    // (a representation brings its own theme with it: registered, and not in the catalog yet)
+    if (this.registry.has(name) && !this.#catalog.value.some((t) => t.name === name && t.params !== Unloaded))
       this.refresh();
-    }
     return this.provider(name);
   }
 
@@ -266,7 +270,7 @@ export class StructThemesModel {
       name,
       label,
       category,
-      params: () => ({}),
+      params: Unloaded,
       applies: () => true,
       legend: () => undefined,
       description: () => undefined,
@@ -371,6 +375,19 @@ export class StructThemesModel {
     return [...out.filter((c) => c.applies === 'all'), ...out.filter((c) => c.applies !== 'all')];
   }
 
+  /** What a name that is no color theme's is told: the nearest, else all there are. */
+  async unknown(name: string): Promise<Error> {
+    const { EngineColorThemeNames } = await import('./choices.js');
+    const names = [...new Set([...this.catalog.value.map((t) => t.name), ...Object.keys(EngineColorThemeNames)])];
+    const near = nearest(name, names);
+    const { missingTheme } = await import('../../reporting/brought-by.js');
+    const there = missingTheme(name) ?? (near ? `Did you mean '${near}'?` : `There is ${names.join(', ')}`);
+    return codedError('struct.theme.unknown', `No color theme '${name}'. ${there}`, undefined, undefined, {
+      field: 'theme',
+      allowed: names,
+    });
+  }
+
   /**
    * The colors `theme` gives a sample of `structure` (at most `config.themes.preview.maxElements` elements by stride, in
    * order), computed headless off the frame (yielding past `config.themes.preview.budgetMs`), cached by the structure's
@@ -382,7 +399,7 @@ export class StructThemesModel {
     const data = this.scene.structureData(structure);
     if (!node || !data) throw codedError('struct.scene.not-found', `No structure '${structure}'`);
     const provider = await this.ensure(theme.name);
-    if (!provider) throw codedError('struct.theme.unknown', `No color theme '${theme.name}'`);
+    if (!provider) throw await this.unknown(theme.name);
     if (provider.ensureCustomProperties) return { colors: [], state: 'placeholder', needs: provider.label };
     if (data.elementCount > this.config.preview.maxAtoms) return { colors: [], state: 'placeholder' };
     const palette = this.palette.value;

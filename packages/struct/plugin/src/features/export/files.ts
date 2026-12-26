@@ -15,7 +15,7 @@ import { Asset } from '@molstar/core/util/assets';
 import { ParamDefinition as PD } from '@molstar/core/util/param-definition';
 import { LoadedStructure } from '../../commands/adapter.js';
 import type { Cmd } from '../../commands/table.js';
-import { runOrigin } from '../../commands/runner.js';
+import { runOrigin } from '../../commands/run-scope.js';
 import type { StructCommand } from '../../commands/types.js';
 import type { StructFile } from '../../engine/ports.js';
 import { tipOf } from '../../models/scene-cells.js';
@@ -119,6 +119,8 @@ export function exportFileCommands(ctx: StructFeatureContext): StructCommand[] {
   const models: StructCommand<ModelsArgs, StructFile> = {
     id: 'export.models',
     title: 'Export models',
+    // written in one go: nothing in it reads the signal
+    cancellable: false,
     category: 'Export',
     effect: 'output',
     params: () => ({

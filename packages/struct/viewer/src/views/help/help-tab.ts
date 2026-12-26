@@ -8,10 +8,10 @@
 // once loaded; closed before then, nothing is mounted.
 
 import { ButtonsType } from '@molstar/core/util/input/input-observer';
-import { DefaultTrackballBindings } from '@molstar/graphics/canvas3d/controls/trackball';
-import { canonicalBinding } from '@molstar/struct-plugin/events/bindings';
+import { boundCommand, canonicalBinding } from '@molstar/struct-plugin/events/bindings';
 import type { ViewRenderer } from '@molstar/ui/dom';
-import type { StructViewContext } from '../../spec.js';
+import { lazyView } from '@molstar/ui/shell/view-host';
+import type { BuiltInViewContext as StructViewContext } from '../../spec.js';
 import type { HelpReaders } from './help-model.js';
 
 /** Loads the panel's chunk (once; a test or a host may load it ahead). */
@@ -22,21 +22,12 @@ export const loadHelpPanel = () => import('./help-view.js');
  * statically: a dynamic import of a module the start holds makes it a chunk boundary of its own (+3 kB at start).
  */
 export const DefaultHelpReaders: HelpReaders = {
-  trackball: DefaultTrackballBindings,
   buttons: ButtonsType,
   canonicalBinding,
+  boundCommand,
 };
 
-export const HelpView: ViewRenderer<StructViewContext> = {
-  mount(host, ctx, scope) {
-    let gone = false;
-    let unmount: (() => void) | undefined;
-    void loadHelpPanel().then((m) => {
-      if (!gone) unmount = m.helpPanel(DefaultHelpReaders).mount(host, ctx, scope);
-    });
-    return () => {
-      gone = true;
-      unmount?.();
-    };
-  },
-};
+export const HelpView: ViewRenderer<StructViewContext> = lazyView(
+  () => loadHelpPanel().then((m) => m.helpPanel(DefaultHelpReaders)),
+  { what: 'The Help panel' },
+);

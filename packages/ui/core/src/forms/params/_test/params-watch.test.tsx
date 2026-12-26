@@ -57,6 +57,38 @@ const params = {
 };
 
 describe('the params form rows as views of their field', () => {
+  it('an edit that is sent, and ends before the spinner’s wait, renders its row only; the row says it is on its way', async () => {
+    let land!: () => void;
+    const form = new ParamsFormModel(params, undefined, {
+      transactions: {
+        begin: () => {
+          const sent = new Promise<{ ok: boolean }>((r) => (land = () => r({ ok: true })));
+          return {
+            base: 1,
+            value: 1.5,
+            committed: 1,
+            phase: 'open',
+            update: () => {},
+            commit: () => sent,
+            cancel: () => sent,
+            outcome: sent,
+          };
+        },
+      },
+    });
+    const container = mount(form);
+    const busy = () => container.querySelectorAll('[aria-busy="true"]').length;
+    expect(renders(() => form.set('size', 1.5))).toBe(1);
+    expect(busy()).toBe(1);
+    const before = rendered;
+    land();
+    await Promise.resolve();
+    await Promise.resolve();
+    flush();
+    expect([busy(), rendered - before]).toEqual([0, 0]);
+    expect(container.querySelector('.msui-working-spinner')).toBeNull();
+  });
+
   it('an edit of one field renders that field’s row only; a select’s label follows it', () => {
     const form = new ParamsFormModel(params);
     const container = mount(form);

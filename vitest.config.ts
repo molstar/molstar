@@ -78,8 +78,12 @@ const files = globSync(include, {
 // after every file). A file that mocks or resets modules runs isolated, found by reading it; so do the files below,
 // which need a registry of their own (shuffled runs find more: `vitest run --sequence.shuffle.files --maxWorkers=3`).
 const Isolated = new Set([
+  // counts the document's listeners from none: an element another file made with no root keeps them on
+  'packages/ui/core/src/dom/_test/page-leftovers.test.tsx',
   // asserts which languages are registered: another file's import registers them too
   'packages/struct/query-language/src/_test/compile.test.ts',
+  // compares every registered transformer with one composition's: another file's imports register theirs too
+  'packages/struct/plugin/src/session/_test/kinds.test.ts',
   // lists every registered provider: another file's registrations are listed too
   'cli/state-docs/src/_test/state-docs.test.ts',
   // spies on `Vec3.orthogonalize` before `curve-segment.ts` loads and keeps it in a constant

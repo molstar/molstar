@@ -93,6 +93,7 @@ describe('PluginState.setSnapshot', () => {
         managers: { animation: { stop }, structure: { component: { _setSnapshotState: sideEffect } } },
         runTask: sideEffect,
       },
+      snapshotParts: new Set(),
       behaviors: { setSnapshot: sideEffect },
       data: { setSnapshot: sideEffect },
     };

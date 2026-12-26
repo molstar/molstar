@@ -21,6 +21,24 @@ const pickOf = (ps: Record<string, PD.Any>, keys: readonly string[]) => Object.f
 /** A mapped engine param's `on` params. */
 const onParams = (p: PD.Any) => ((p as PD.Mapped<any>).map('on') as PD.Group<PD.Params>).params;
 
+/**
+ * The camera's helper, its axes placed for a page with a row along the canvas's bottom: their origin 28 px in from both
+ * edges, the middle of a row 40 high and 8 px in (viewer › Stage, The axes), and short enough to turn there whole.
+ */
+function helperParams(): PD.Group<PD.Params> {
+  const helper = group(C.camera).helper as PD.Group<PD.Params>;
+  const axes = helper.params.axes as PD.Mapped<PD.NamedParams>;
+  const place = { scale: 0.25, locationOffsetX: -3.25, locationOffsetY: -3.25 };
+  const on = PD.Group(PD.withDefaults(onParams(axes), place) as PD.Params);
+  const placed: PD.Any = {
+    ...axes,
+    defaultValue: { name: 'on', params: on.defaultValue },
+    map: (name: string) => (name === 'on' ? on : axes.map(name)),
+  };
+  const params: PD.Params = { ...helper.params, axes: placed };
+  return { ...helper, params, defaultValue: PD.getDefaultValues(params) };
+}
+
 export const DeviceParams = {
   pixelScale: PD.Numeric(1, { min: 0.1, max: 2, step: 0.05 }),
   resolutionMode: PD.Select('auto', PD.arrayToOptions(['auto', 'scaled', 'native'] as const)),
@@ -53,7 +71,7 @@ export const DeviceParams = {
   /** The trackball's spin or rock (v5's `animate`): the toolbar's Spin, `camera.spin`. */
   animate: group(C.trackball).animate as PD.Mapped<PD.NamedParams>,
   /** The camera's helper: the axes and the scale bar over the canvas (v5's camera group). */
-  cameraHelper: group(C.camera).helper as PD.Group<PD.Params>,
+  cameraHelper: helperParams(),
   /** Side-by-side stereo: the viewer's hardware (a headset, glasses), not the picture. */
   stereo: PD.Boolean(false),
   /** Camera moves are cuts (the person's setting; the platform's is the viewer's to pass). */

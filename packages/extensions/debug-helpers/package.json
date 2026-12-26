@@ -3,6 +3,10 @@
   "version": "6.0.0-dev.1",
   "type": "module",
   "description": "Mol* extension with canvas debug helpers: bounding spheres, clip objects, normals and edges",
+  "keywords": [
+    "molstar",
+    "debug"
+  ],
   "license": "MIT",
   "repository": {
     "type": "git",

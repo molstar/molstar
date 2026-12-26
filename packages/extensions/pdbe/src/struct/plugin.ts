@@ -18,16 +18,18 @@ import type { Model } from '@molstar/model/model/structure';
 import { StructureElement } from '@molstar/model/model/structure';
 import { ModelSymmetry } from '@molstar/model/formats/structure/property/symmetry';
 import { ParamDefinition as PD } from '@molstar/core/util/param-definition';
+import { shortPdbId } from '@molstar/core/util/pdb-id';
 import {
   codedError,
   type StructCommand,
   type StructCommandContext,
   type StructExtension,
   type StructModels,
+  type LabelProvider,
 } from '@molstar/struct-plugin';
-import type { LabelProvider } from '@molstar/struct-plugin/models/hover-labels';
 import { StructureQualityReportColorThemeProvider } from '../structure-quality-report/color.js';
 import { StructureQualityReport, StructureQualityReportProvider } from '../structure-quality-report/prop.js';
+import { QualityTrack } from './track.js';
 import {
   type DomainRow,
   PDBeApi,
@@ -48,9 +50,10 @@ export const QualityLabel: LabelProvider = {
     const e = loci.elements[0];
     const u = e.unit;
     if (!u.model.customProperties.hasReference(StructureQualityReportProvider.descriptor)) return undefined;
+    // not read yet (another model's just asked for)
+    if (!StructureQualityReportProvider.get(u.model).value) return undefined;
     const se = StructureElement.Location.create(loci.structure, u, u.elements[OrderedSet.getAt(e.indices, 0)]);
-    const issues = StructureQualityReport.getIssues(se);
-    return { text: issues.length === 0 ? 'Validation: No Issues' : `Validation: ${issues.join(', ')}`, format: 'text' };
+    return { text: `Validation: ${StructureQualityReport.issuesText(se)}`, format: 'text' };
   },
 };
 
@@ -61,22 +64,29 @@ function categoryOf(model: Model, name: string): CifCategory | undefined {
 }
 
 /** PDBe's API answer for the model's entry (`<api>/<id>`: `{ <id>: … }`), read through the run's assets. */
-async function fromApi(ctx: StructCommandContext, model: Model, api: string, name: string): Promise<any> {
+async function fromApi(
+  ctx: StructCommandContext,
+  model: Model,
+  api: string,
+  name: string,
+  signal: AbortSignal,
+): Promise<any> {
   if (!ctx.assets)
     throw codedError(
       'struct.properties.failed',
       `No read policy to ask PDBe for ${name}: compose the security feature`,
     );
-  const id = model.entryId.toLowerCase();
+  const id = shortPdbId(model.entryId).toLowerCase(); // its answers are keyed by the short id
   const url = `${api}/${id}`;
   try {
-    const json = await ctx.assets.resolve(Asset.getUrlAsset(ctx.assets, url), 'json').run();
+    const json = await ctx.assets.resolve(Asset.getUrlAsset(ctx.assets, url), 'json', { signal }).run();
     try {
       return (json.data as Record<string, unknown>)[id];
     } finally {
       json.dispose();
     }
   } catch (e) {
+    if (signal.aborted) throw e;
     throw codedError(
       'struct.properties.failed',
       `PDBe has no ${name} for ${model.entryId}: ${e instanceof Error ? e.message : e}`,
@@ -85,11 +95,15 @@ async function fromApi(ctx: StructCommandContext, model: Model, api: string, nam
 }
 
 /** The preferred assembly: the file's `pdbe_preferred_assembly`, else PDBe's entry summary (v5's `asmNameFromJson`). */
-async function preferredAssembly(ctx: StructCommandContext, model: Model): Promise<PreferredAssembly> {
+async function preferredAssembly(
+  ctx: StructCommandContext,
+  model: Model,
+  signal: AbortSignal,
+): Promise<PreferredAssembly> {
   const own = categoryOf(model, 'pdbe_preferred_assembly')?.getField('assembly_id')?.str(0);
   if (own) return { assembly: own, from: 'file' };
   const first = ModelSymmetry.Provider.get(model)?.assemblies[0]?.id ?? '';
-  const data = await fromApi(ctx, model, PDBeApi.summary, 'the preferred assembly');
+  const data = await fromApi(ctx, model, PDBeApi.summary, 'the preferred assembly', signal);
   const assemblies = (data?.[0]?.assemblies ?? []) as { assembly_id: string; preferred?: boolean }[];
   const assembly = assemblies.find((a) => a.preferred)?.assembly_id ?? assemblies[0]?.assembly_id ?? first;
   if (!assembly) throw codedError('struct.properties.failed', `PDBe lists no assembly for ${model.entryId}`);
@@ -97,7 +111,7 @@ async function preferredAssembly(ctx: StructCommandContext, model: Model): Promi
 }
 
 /** The domains: the file's `pdbe_struct_ref_domain`, else PDBe's sequence domains (v5's `fromPDBeJson`). */
-async function domains(ctx: StructCommandContext, model: Model): Promise<readonly DomainRow[]> {
+async function domains(ctx: StructCommandContext, model: Model, signal: AbortSignal): Promise<readonly DomainRow[]> {
   const cat = categoryOf(model, 'pdbe_struct_ref_domain');
   if (cat) {
     const f = (n: string) => cat.getField(n);
@@ -112,7 +126,10 @@ async function domains(ctx: StructCommandContext, model: Model): Promise<readonl
       end: f('end_label_seq_id')?.int(i) ?? 0,
     }));
   }
-  const data = ((await fromApi(ctx, model, PDBeApi.domains, 'domains')) ?? {}) as Record<string, Record<string, any>>;
+  const data = ((await fromApi(ctx, model, PDBeApi.domains, 'domains', signal)) ?? {}) as Record<
+    string,
+    Record<string, any>
+  >;
   const rows: DomainRow[] = [];
   for (const db of Object.keys(data)) {
     for (const code of Object.keys(data[db])) {
@@ -148,9 +165,9 @@ function commands(models: StructModels): StructCommand[] {
     category: 'PDBe',
     effect: 'read',
     params,
-    async run(args, ctx) {
+    async run(args, ctx, signal) {
       const model = modelOf(args.structure);
-      const data = await preferredAssembly(ctx, model);
+      const data = await preferredAssembly(ctx, model, signal);
       return { data, changed: false, message: `PDBe prefers assembly ${data.assembly} of ${model.entryId}` };
     },
   };
@@ -160,9 +177,9 @@ function commands(models: StructModels): StructCommand[] {
     category: 'PDBe',
     effect: 'read',
     params,
-    async run(args, ctx) {
+    async run(args, ctx, signal) {
       const model = modelOf(args.structure);
-      const data = await domains(ctx, model);
+      const data = await domains(ctx, model, signal);
       return {
         data,
         changed: false,
@@ -184,4 +201,5 @@ export const PDBeLoaded: StructExtension = {
   },
   commands: (ctx) => commands(ctx.models),
   labels: [QualityLabel],
+  sequenceTracks: [QualityTrack],
 };

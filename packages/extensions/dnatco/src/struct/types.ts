@@ -11,6 +11,12 @@ import type { Ref } from '@molstar/struct-plugin';
 
 export const DnatcoId = 'dnatco';
 
+/** The sequence track of the steps' classes (plugin › Sequence › Tracks). */
+export const NtcTrackId = 'dnatco.ntc';
+
+/** The hover line of a nucleotide's step (plugin › Hover). */
+export const NtcLabelId = 'dnatco.ntc';
+
 /** The two NtC views: the confal pyramids and the NtC tube (v5's representations, each with its color theme). */
 export type NtcKind = 'pyramids' | 'tube';
 

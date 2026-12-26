@@ -228,7 +228,8 @@ export function isSizeLimit(e: unknown) {
 
 /** Whether `fetch` failed on a redirect it was told to refuse: Node.js says so (in a cause of the `NetworkError`), a browser does not. */
 export function isRefusedRedirect(e: unknown) {
-  for (let x: any = e, i = 0; x && i < 4; x = x.cause, i++) if (/redirect/i.test(String(x.message ?? ''))) return true;
+  for (let x: any = e, i = 0; x && i < 4; x = x.cause, i++)
+    if (/unexpected redirect|^redirect/i.test(String(x.message ?? ''))) return true;
   return false;
 }
 
@@ -335,8 +336,8 @@ export function policyAssets(manager: AssetManager, policy: AssetPolicy): AssetR
 
 /**
  * `f` under the caller's signal and a time (`timeoutMs`): the signal `f` is given stops at either, and a read past the
- * time rejects with `refuse('the read took too long')` even when `f` does not honor its signal (what it resolves to
- * later is disposed, when it has `dispose`). A size limit maps to `refuse('larger than the limit')`, a refused
+ * time rejects with `refuse('the read took too long')`, one aborted with the signal's reason, even when `f` does not
+ * honor its signal (what it resolves to later is disposed, when it has `dispose`). A size limit maps to `refuse('larger than the limit')`, a refused
  * redirect (with `redirect: 'error'`) to `refuse('a redirect is not followed')`. `refuse` is `AssetRefused` by
  * default; a policy layer above core passes its own coded error.
  */
@@ -349,11 +350,15 @@ export async function bounded<T>(
   const refuse = options.refuse ?? ((why: string) => new AssetRefused(uri, why));
   if (signal?.aborted) throw signal.reason ?? new Error('aborted');
   const stop = new AbortController();
-  const onAbort = () => stop.abort(signal!.reason);
-  signal?.addEventListener('abort', onAbort, { once: true });
+  let onAbort: (() => void) | undefined;
   let timer: ReturnType<typeof setTimeout> | undefined;
   let late: Error | undefined;
   const limit = new Promise<never>((_, reject) => {
+    onAbort = () => {
+      stop.abort(signal!.reason);
+      reject(signal!.reason ?? new Error('aborted'));
+    };
+    signal?.addEventListener('abort', onAbort, { once: true });
     if (options.timeoutMs === undefined) return;
     timer = setTimeout(() => {
       late = refuse('the read took too long');
@@ -361,9 +366,13 @@ export async function bounded<T>(
       reject(late);
     }, options.timeoutMs);
   });
-  const work = f(stop.signal);
+  // (work that throws at once rejects like any other: else the timer stays, and rejects with nobody listening)
+  const work = (async () => f(stop.signal))();
+  let given = false;
   try {
-    return await Promise.race([work, limit]);
+    const result = await Promise.race([work, limit]);
+    given = true;
+    return result;
   } catch (e) {
     if (late) throw late;
     if (signal?.aborted) throw signal.reason ?? e;
@@ -372,9 +381,9 @@ export async function bounded<T>(
     throw e;
   } finally {
     if (timer !== undefined) clearTimeout(timer);
-    signal?.removeEventListener('abort', onAbort);
+    signal?.removeEventListener('abort', onAbort!);
     // a read that lost the race (a manager that ignores the signal) still finishes: its result is let go
-    if (late)
+    if (!given)
       work.then(
         (w) => (w as { dispose?: () => void } | undefined)?.dispose?.(),
         () => {},

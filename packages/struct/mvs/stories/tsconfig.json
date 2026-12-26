@@ -1,0 +1,32 @@
+{
+  "extends": "../../../../tsconfig.base.json",
+  "compilerOptions": {
+    "rootDir": "src",
+    "outDir": "lib",
+    "tsBuildInfoFile": "lib/tsconfig.tsbuildinfo",
+    "jsxImportSource": "@molstar/ui/dom",
+    "lib": ["ES2023", "DOM", "DOM.Iterable"]
+  },
+  "include": ["src/**/*"],
+  "exclude": ["src/**/_test/**"],
+  "references": [
+    {
+      "path": "../../../core"
+    },
+    {
+      "path": "../../plugin"
+    },
+    {
+      "path": "../../viewer"
+    },
+    {
+      "path": "../../../ui/core"
+    },
+    {
+      "path": "../../../extensions/geo-export"
+    },
+    {
+      "path": "../../../extensions/video-export"
+    }
+  ]
+}

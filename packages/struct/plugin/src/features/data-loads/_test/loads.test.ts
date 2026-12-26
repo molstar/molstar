@@ -13,9 +13,10 @@ import { lazyChunk } from '../../../load/made.js';
 import { parsedBy, type LoadContext } from '../../../load/pipeline.js';
 import type { LoadFilesResult, LoadResult, RegisteredFormat, StructFormat } from '../../../load/types.js';
 import type { StructPlugin, StructPluginInternals } from '../../../plugin.js';
+import { Asset, HttpStatusError } from '@molstar/core/util/assets';
 import { testSecurityDefaults } from '../../../security/policy.js';
 import type { StructFeature } from '../../../spec.js';
-import { testStructPlugin } from '../../../testing.js';
+import { recordingAssets, testStructPlugin } from '../../../testing.js';
 
 const Examples = new URL('../../../../../../../data/examples/', import.meta.url);
 const bytes = (name: string) => new Uint8Array(readFileSync(new URL(name, Examples)));
@@ -110,9 +111,52 @@ describe('data.load-entry', () => {
     await q.settle();
     expect(r.value.structures).toHaveLength(2);
     expect(r.value.skipped).toEqual([{ what: 'ab', reason: 'shorter than 4 characters' }]);
+    // what was left out is said, not only returned; alone, it is not "loaded already"
+    expect(r.result.message).toMatch(/^Loaded 1CBS, 1GRM.*; 'ab' left out: shorter than 4 characters$/);
+    expect((await q.api.data.loadEntry({ ids: 'ab' })).message).toBe(
+      "Nothing loaded: 'ab' is shorter than 4 characters",
+    );
     expect(r.value.made.map((m) => m.kind)).toContain('representation');
     expect(structures(q)).toHaveLength(2);
     expect(q.models.history.steps.value).toHaveLength(1);
+  });
+
+  it('one entry named twice, in either form, loads once, and is named as the scene names it', async () => {
+    const q = await make();
+    const r = await ok<LoadResult>(q.api.data.loadEntry({ ids: 'pdb_00001cbs, 1cbs 1CBS' }));
+    expect(structures(q)).toHaveLength(1);
+    expect(r.value.skipped).toEqual([
+      { what: '1cbs', reason: 'the same entry as pdb_00001cbs' },
+      { what: '1CBS', reason: 'the same entry as pdb_00001cbs' },
+    ]);
+    expect(r.result.message).toBe('Loaded 1CBS');
+    expect(q.models.history.steps.value.map((s) => s.label)).toEqual([expect.stringMatching(/\b1CBS$/)]);
+  });
+
+  it('a PDB entry its server does not have: where else it may be, and PDB-IHM a click away; nothing asked unsaid', async () => {
+    const assets = recordingAssets((url) => {
+      throw new HttpStatusError(404, url);
+    });
+    p = await testStructPlugin({ assets, config: { security: { host: 'app' } } });
+    const log = () => (p as StructPluginInternals).log.entries.value.at(-1);
+    const r = await p.api.data.loadEntry({ ids: 'pdb_00008zzc', variant: 'updated' });
+    expect(r.message).toBe(
+      "8ZZC is not at PDBe. Try RCSB PDB: { provider: 'rcsb' }. Integrative structures are at PDB-IHM: { source: 'pdb-ihm' }. Or there is no such entry.",
+    );
+    expect(r).toMatchObject({ ok: false, detail: { code: 'struct.data.entry-not-found' } });
+    expect(assets.reads).toHaveLength(1);
+    expect(log()?.action).toEqual({
+      label: 'Load from PDB-IHM',
+      command: 'data.load-entry',
+      params: { source: 'pdb-ihm', ids: ['8zzc'] },
+    });
+    // the other server names the first; another source's failure is its own
+    expect((await p.api.data.loadEntry({ ids: '8zzc', provider: 'rcsb' })).message).toMatch(
+      /^8ZZC is not at RCSB PDB\. Try PDBe:/,
+    );
+    const ihm = await p.api.data.loadEntry({ ids: '8zzc', source: 'pdb-ihm' });
+    expect(ihm).toMatchObject({ detail: { code: 'struct.data.load-failed' } });
+    expect(log()?.action?.label).toBe('Retry');
   });
 
   it('EC-50: an entry loaded already is said, nothing loads, no step; `copy: true` loads it again', async () => {
@@ -120,8 +164,8 @@ describe('data.load-entry', () => {
     await ok(q.api.data.loadEntry({ ids: ['1cbs'] }));
     const again = await ok<LoadResult>(q.api.data.loadEntry({ ids: ['1cbs'] }));
     expect(again.result.changed).toBe(false);
-    expect(again.value.skipped).toEqual([{ what: '1cbs', reason: 'loaded already' }]);
-    expect(again.result.message).toContain('Load a copy');
+    expect(again.value.skipped).toMatchObject([{ what: '1cbs', reason: 'loaded already' }]);
+    expect(again.result.message).toBe('1cbs is loaded already');
     expect(q.models.history.steps.value).toHaveLength(1);
     await ok(q.api.data.loadEntry({ ids: ['1cbs'], copy: true }));
     await q.settle();
@@ -221,7 +265,73 @@ describe('a URL read is bounded by the read policy, in the asset manager every l
   });
 });
 
+describe('a failed load says what was asked for and why', () => {
+  it('an entry its id, a URL its file, the reason the read gave; nothing left in the tree', async () => {
+    const q = await make();
+    const why = /fixture/i;
+    for (const [r, what] of [
+      [await q.api.data.loadEntry({ ids: '9xyz' }), '9xyz'],
+      [await q.api.data.loadUrl({ url: 'fixture:missing.cif' }), 'missing.cif: '],
+      [await q.api.data.download({ url: 'fixture:missing.cif' }), 'missing.cif: '],
+    ] as const) {
+      if (r.ok) throw new Error('loaded');
+      expect(r.message).toContain(what);
+      expect(r.message).toMatch(why);
+      expect(r.message).not.toMatch(/nothing was read|Error:/);
+      expect(r.detail).toMatchObject({ code: 'struct.data.load-failed' });
+    }
+    expect((q as StructPluginInternals).host.engine.state.data.cells.size).toBe(1);
+    expect(q.models.history.steps.value).toHaveLength(0);
+  });
+});
+
+describe('a load without what it loads', () => {
+  it('names it, and never loads the example its form starts with', async () => {
+    const q = await make();
+    for (const [id, given, field] of [
+      ['data.download', {}, 'url'],
+      ['data.load-url', {}, 'url'],
+      ['data.load-url', { format: 'mmcif' }, 'url'],
+      ['data.load-trajectory', {}, 'model'],
+      ['data.load-trajectory', { model: { url: 'fixture:1crn.cif' } }, 'coordinates'],
+      ['data.load-entry', {}, 'ids'],
+      ['data.load-entry', { source: 'pdb' }, 'ids'],
+    ] as const) {
+      const r = await (q.commands.run as (id: string, args: object) => Promise<object>)(id, given);
+      expect([id, r]).toMatchObject([
+        id,
+        { ok: false, code: 'invalid', field, message: expect.stringMatching(`"${field}" is required`) },
+      ]);
+    }
+    expect((q as StructPluginInternals).host.engine.state.data.cells.size).toBe(1);
+  });
+
+  it('is told to a program that asks, and a form starts with the example', async () => {
+    const q = await make();
+    const url = q.commands.catalogue().find((c) => c.id === 'data.download')!.arguments[0];
+    expect(url).toMatchObject({ name: 'url', required: true });
+    expect(url).not.toHaveProperty('value');
+    const params = q.commands.get('data.download')!.params!(q.commands.context.value, {} as never) as PD.Params;
+    expect(params.url.defaultValue.url).toMatch(/1cbs/);
+  });
+});
+
 describe('data.load-url', () => {
+  it('no URL is said, and one from a form (an `Asset.Url`) is read as its text', async () => {
+    const q = await make();
+    const none = [
+      await q.commands.run('data.load-url', { url: Asset.Url('') }),
+      await q.commands.run('data.load-trajectory', { model: { url: Asset.Url('') }, coordinates: {} }),
+    ];
+    expect(none.map((r) => [r.ok, !r.ok && r.message])).toEqual([
+      [false, expect.stringMatching(/a URL to load/)],
+      [false, expect.stringMatching(/model: a URL or a file/)],
+    ]);
+    const r = await q.commands.run('data.load-url', { url: Asset.Url('fixture:1crn.cif') });
+    expect(r).toMatchObject({ ok: true });
+    expect(structures(q)).toHaveLength(1);
+  });
+
   it('reads through the read policy with its run’s origin: a host a person may read, a URL parameter may not', async () => {
     // the person's policy lists files.test, the URL parameters' lists nothing
     const security = { test: { ...testSecurityDefaults({ hosts: ['files.test'] }), url: testSecurityDefaults().url } };
@@ -280,7 +390,8 @@ describe('data.load-data', () => {
         expect(r.ok).toBe(false);
         if (r.ok) continue;
         expect(r.detail).toMatchObject({ code: 'struct.data.unreadable', data: { format } });
-        expect(r.message).toBe(`The data could not be read as ${label}`);
+        expect(r.message).toMatch(new RegExp(`^The data could not be read as ${label}(: .*)?\\.`));
+        expect(r.message).toContain(data.trim() ? `It begins with '${data}'.` : 'It is empty.');
         expect(r.message).not.toMatch(/undefined|Cannot read|TypeError/);
       }
     }
@@ -293,25 +404,28 @@ describe('data.load-data', () => {
     expect(r.ok).toBe(false);
     q.log.model.flush();
     const entry = q.models.log.entries.value.find((e) => e.code === 'struct.data.unreadable');
-    expect(entry?.text).toBe('The data could not be read as mmCIF');
+    expect(entry?.text).toMatch(/^The data could not be read as mmCIF: /);
     expect(typeof entry?.detail).toBe('string');
     expect(entry?.detail).not.toBe('');
   });
 
   it('a cancel while it parses is a cancel, never the data being unreadable', async () => {
     const controller = new AbortController();
+    const { engine } = ((await make()) as StructPluginInternals).host;
     const reader = {
       parse: async () => {
         controller.abort();
         throw new Error('stopped');
       },
     };
-    const ctx = { signal: controller.signal, engine: {} } as unknown as LoadContext;
+    const ctx = { signal: controller.signal, engine } as unknown as LoadContext;
     const format = { id: 'mmcif', label: 'mmCIF' } as RegisteredFormat;
-    await expect(parsedBy(ctx, format, reader as never, '')).rejects.toThrow('stopped');
+    await expect(parsedBy(ctx, format, reader as never, {} as never)).rejects.toThrow('stopped');
     // not cancelled: the data is unreadable
-    const live = { signal: new AbortController().signal, engine: {} } as unknown as LoadContext;
-    await expect(parsedBy(live, format, reader as never, '')).rejects.toMatchObject({ code: 'struct.data.unreadable' });
+    const live = { signal: new AbortController().signal, engine } as unknown as LoadContext;
+    await expect(parsedBy(live, format, reader as never, {} as never)).rejects.toMatchObject({
+      code: 'struct.data.unreadable',
+    });
   });
 });
 
@@ -461,11 +575,11 @@ describe('`plugin.models.loadActions`', () => {
     };
     const q = await make({ features: [own] });
     expect(q.models.loadActions.value.map((a) => a.title)).toEqual([
-      'Download structure',
+      'Load structure',
       'Open files',
-      'Download file',
+      'Load file',
       'Load trajectory',
-      'Download data',
+      'Load data',
       'Paste data',
       'Membrane',
     ]);

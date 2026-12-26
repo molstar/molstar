@@ -15,19 +15,9 @@ import { referenceOn, type StoryId, StoryIds, standInFonts, structOn } from './s
 // story, on Struct*'s default spec through `data.load-mvs` and on a reference engine (the default one), compared by
 // what draws it: each representation's type, its params and its color and size themes with theirs (by ref: the
 // runtime's refs are the document's), and the canvas's look (background, postprocessing, renderer), both the view's and
-// the look model's. A step with a transition is compared at its first and its last frame. Every difference fails but
-// those listed in `Known`, each with its reason. Quick: TATA's first step (a theme named by `molstar_color_theme_name`,
+// the look model's. A step with a transition is compared at its first and its last frame. Every difference fails.
+// Quick: TATA's first step (a theme named by `molstar_color_theme_name`,
 // the canvas's white); medium: every step of every story.
-
-/**
- * Differences kept, by `<story>#<step> <path>` (the path as `differences` writes it): why each is not Struct*'s to fix
- * here.
- */
-const Known: Readonly<Record<string, string>> = {
-  'audio-example#2 !mvs:ac4d092b3b7ac3b5:0.colorTheme.params.value':
-    'the story gives two steps the key "interlude": Struct* shows a step by its key (the first of the two, gray), the engine by its id (violet); snapshots: keys are not made unique, a TODO of that feature',
-};
-const pathOf = (difference: string) => difference.slice(0, difference.indexOf(': Mol*'));
 
 type Drawn = Record<string, unknown>;
 
@@ -127,7 +117,7 @@ async function steps(id: StoryId, only?: number) {
           await q.host.engine.state.setAnimationSnapshot(own, frame);
           await q.settle();
         }
-        const d = compare(ref, q).filter((x) => !Known[`${tag} ${pathOf(x)}`]);
+        const d = compare(ref, q);
         if (d.length)
           found[tag] = [...(found[tag] ?? []), ...d.map((x) => (frame === undefined ? x : `@${frame} ${x}`))];
       }
@@ -156,21 +146,23 @@ describe('a MolViewSpec story draws in Struct* as in Mol*', () => {
     });
   }
 
-  it('every known difference is still one', { tags: ['medium'] }, async () => {
-    for (const key of Object.keys(Known)) {
-      const [tag, path] = key.split(' ');
-      const [id, step] = tag.split('#');
-      const ref = await referenceOn(id as StoryId);
-      const q = await structOn(id as StoryId);
-      try {
-        await ref.managers.snapshot.applyId(ref.managers.snapshot.state.entries.get(Number(step))!.snapshot.id);
-        await q.commands.run('snapshot.apply', { key: q.models.snapshots.steps.value[Number(step)].key });
+  it('two steps the story gives one key are each shown by a key of their own', { tags: ['medium'] }, async () => {
+    const ref = await referenceOn('audio-example');
+    const q = await structOn('audio-example');
+    try {
+      const { entries } = ref.managers.snapshot.state;
+      const twins = entries.toArray().flatMap((e, i) => (e.key === 'interlude' ? [i] : []));
+      const keys = twins.map((i) => q.models.snapshots.steps.value[i].key);
+      expect(keys).toEqual(['interlude', 'interlude-2']);
+      for (const [n, i] of twins.entries()) {
+        await ref.managers.snapshot.applyId(entries.get(i)!.snapshot.id);
+        await q.commands.run('snapshot.apply', { key: keys[n] });
         await q.settle();
-        expect(compare(ref, q).map(pathOf), key).toContain(path);
-      } finally {
-        ref.dispose();
-        await q.dispose();
+        expect(compare(ref, q), keys[n]).toEqual([]);
       }
+    } finally {
+      ref.dispose();
+      await q.dispose();
     }
   });
 });

@@ -12,12 +12,8 @@ import type { StructPlugin } from '@molstar/struct-plugin';
 import { createStructMenu } from '@molstar/struct-plugin/commands/menu';
 import { DefaultStructPluginSpec } from '@molstar/struct-plugin/default';
 import { testStructPlugin } from '@molstar/struct-plugin/testing';
-import {
-  createStructViewer,
-  DefaultStructViewerSpec,
-  loadCommandMenu,
-  type StructViewer,
-} from '@molstar/struct-viewer';
+import { createStructViewer, DefaultStructViewerSpec, type StructViewer } from '@molstar/struct-viewer';
+import { loadCommandMenu } from '@molstar/struct-viewer/testing';
 import { flush, flushFrame } from '@molstar/ui/dom';
 import { afterEach, describe, expect, it } from 'vitest';
 import { CommandLanguage } from '../struct-plugin.js';
@@ -93,7 +89,7 @@ describe('the command menu: pymol, vmd and !', () => {
     menu.dispose();
     await openMenu();
     type('pymol show sticks, resn REA');
-    expect(rows()[0]).toMatch(/Loading PyMOL and VMD commands/);
+    expect(rows()[0]).toMatch(/Loading PyMOL, VMD and ChimeraX commands/);
     await plugin.extensions.load('command-language');
     await turn();
     // the loaded part's rows replace "Loading…" as it lands, no keystroke: the line's parse, what Enter will do
@@ -123,17 +119,22 @@ describe('the command menu: pymol, vmd and !', () => {
     expect(commandLanguageModels(plugin.models)!.console.entries.value).toEqual([]);
   });
 
-  it('! with no default dialect offers both; once chosen, the other dialect is its last row', async () => {
+  it('! with no default dialect offers each; once chosen, the other dialects are its last rows', async () => {
     const { plugin, openMenu, type, rows, option } = await setup();
     await plugin.extensions.load('command-language');
     await openMenu();
     type('!');
-    expect(rows()).toEqual([expect.stringContaining('Read ! as PyMOL'), expect.stringContaining('Read ! as VMD')]);
+    expect(rows()).toEqual([
+      expect.stringContaining('Read ! as PyMOL'),
+      expect.stringContaining('Read ! as VMD'),
+      expect.stringContaining('Read ! as ChimeraX'),
+    ]);
     option('Read ! as VMD')!.click();
     await turn();
     flushFrame();
     flush();
-    expect(rows().at(-1)).toMatch(/Read ! as PyMOL instead of VMD/);
+    expect(rows().at(-2)).toMatch(/Read ! as PyMOL instead of VMD/);
+    expect(rows().at(-1)).toMatch(/Read ! as ChimeraX instead of VMD/);
     type('!mol addrep top');
     expect(rows()[0]).toMatch(/rep/i);
   });

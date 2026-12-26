@@ -1,6 +1,11 @@
 # @molstar/model
 
-Mol* model: structures, volumes, shapes, formats, properties and queries, without graphics
+Molecular structures as data in JavaScript: chains, residues, assemblies, secondary structure, contacts, surface areas,
+queries.
+
+A layer under the viewers. For a molecule in a web page, start with
+[`molstar`](https://molstar.org/docs/v6/start/in-a-page/); in an app, with
+[`@molstar/struct-viewer`](https://molstar.org/docs/v6/viewers/embedding-struct/).
 
 Molecular data without graphics: files become models (atoms, coarse elements, coordinates), models become structures
 (units, operators, assemblies, bonds), and loci and queries select their parts. It also holds volumes, particle lists,

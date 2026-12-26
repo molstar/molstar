@@ -17,6 +17,7 @@ import { Unit } from '@molstar/model/model/structure/structure/unit';
 import { Bond } from '@molstar/model/model/structure/structure/unit/bonds';
 import type { PluginContext } from '@molstar/engine/context';
 import { structureHash } from './reader.js';
+import { isOfResidues, ofResidues } from './places.js';
 import type { Granularity, Ref, Target } from './types.js';
 
 const EngineGranularity: Record<Granularity, Loci.Granularity> = {
@@ -61,11 +62,17 @@ export function applyGranularity(loci: StructureElement.Loci, g: Granularity): S
   return StructureElement.Loci.is(out) ? out : loci;
 }
 
-/** Exact atoms of one structure version as a target. */
+/** A level that takes whole residues. */
+export const isResidueLevel = (g: Granularity): boolean => g !== 'element' && g !== 'element-instances';
+
+/** Exact atoms of one structure version as a target; picked as residues, it stays so (`ofResidues`). */
 export function bundleTarget(ref: Ref, loci: StructureElement.Loci): Target {
   return {
     structures: [ref],
-    select: { bundle: StructureElement.Bundle.fromLoci(loci), structureHash: structureHash(loci.structure) },
+    select: {
+      bundle: ofResidues(StructureElement.Bundle.fromLoci(loci), isOfResidues(loci)),
+      structureHash: structureHash(loci.structure),
+    },
   };
 }
 
@@ -100,7 +107,9 @@ export function onScene(engine: PluginContext, loci: StructureElement.Loci): Str
  */
 export function pickTarget(engine: PluginContext, loci: StructureElement.Loci, g: Granularity): Target | undefined {
   const ref = structureRef(engine, loci.structure);
-  return ref === undefined ? undefined : bundleTarget(ref, applyGranularity(onScene(engine, loci), g));
+  if (ref === undefined) return undefined;
+  const at = applyGranularity(onScene(engine, loci), g);
+  return bundleTarget(ref, ofResidues(at, isResidueLevel(g)));
 }
 
 /**

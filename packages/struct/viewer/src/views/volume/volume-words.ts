@@ -33,3 +33,16 @@ export const VolumeTypeIcons: Readonly<Record<string, string>> = {
 
 /** A color (`0xRRGGBB`) as CSS: the rows' marks, the inspectors' tiles and swatches. */
 export const hexOf = (c: number) => Color.toHexStyle(Color(c & 0xffffff));
+
+/** A density server by the service's name (its address is the tip): the two known ones, else its host. */
+export function serviceWords(server: string | null | undefined): string {
+  if (!server) return 'the server';
+  let host = server;
+  try {
+    host = new URL(server).hostname;
+  } catch {
+    // not an absolute address: as given
+  }
+  if (host.endsWith('ebi.ac.uk')) return 'PDBe';
+  return host.endsWith('rcsb.org') ? 'RCSB PDB' : host;
+}

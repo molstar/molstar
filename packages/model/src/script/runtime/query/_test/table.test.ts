@@ -129,3 +129,24 @@ describe('query table arguments', () => {
     expect(run(asObject)).not.toBe(run(MS.struct.type.ringFingerprint(['N', 'O'])));
   });
 });
+
+describe('a symbol called with no arguments', () => {
+  it('is that of an empty list: no flag, the neutral value', () => {
+    const run = (e: Expression) => compile(e)(new QueryContext(Structure.Empty));
+    expect(run(MS.struct.type.bondFlags())).toBe(0);
+    expect(run(MS.struct.type.secondaryStructureFlags())).toBe(0);
+    expect(run(MS.core.type.list())).toEqual([]);
+    expect(run(MS.core.logic.and())).toBe(true);
+    expect(run(MS.core.logic.or())).toBe(false);
+  });
+});
+
+describe('core.type.regex', () => {
+  it('matches each text from its start, whatever its flags: `g` and `y` keep no place between two', () => {
+    for (const flags of ['g', 'y', 'gi', undefined]) {
+      const regex = compile<RegExp>(MS.re('^c', flags) as Expression)(new QueryContext(Structure.Empty));
+      expect(regex.flags).toBe(flags === 'gi' ? 'i' : '');
+      expect(['ca', 'cb', 'cg'].map((t) => regex.test(t))).toEqual([true, true, true]);
+    }
+  });
+});

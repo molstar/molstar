@@ -148,13 +148,16 @@ describe('label lines', () => {
     expect(current()!.lines[0].text).toBe('<b>CA</b> <small>C</small>');
   });
 
-  it("the providers' budget is the clock port's time: past it on the clock, a provider is skipped, then off", async () => {
+  it("the providers' budget is the clock port's time: past it on the clock three times, a provider is off", async () => {
     stepMs = 5;
     try {
       for (const address of ['A:10', 'A:11', 'A:12']) {
         await p.run('hover.set', { target: address });
-        expect(current()!.lines.map((l) => l.text)).not.toContain('stepped');
+        // (made, so shown)
+        expect(current()!.lines.map((l) => l.text)).toContain('stepped');
       }
+      await p.run('hover.set', { target: 'A:13' });
+      expect(current()!.lines.map((l) => l.text)).not.toContain('stepped');
       expect(p.plugin.issues.value.some((i) => i.code === 'struct.label.slow')).toBe(true);
     } finally {
       stepMs = 0;
@@ -226,7 +229,7 @@ describe('label lines', () => {
     expect(priority.providers.map((x) => x.id)).toEqual(['v2', 'a', 'v1']);
   });
 
-  it('a provider past its budget is skipped for that hover; three in a row and it is off, said once; a throw is said', () => {
+  it('a provider past its budget three times in a row is off, said once, the core’s never; a throw is said', () => {
     let now = 0;
     const issues: string[] = [];
     const slow: LabelProvider = {
@@ -243,7 +246,7 @@ describe('label lines', () => {
       },
     };
     const r = new LabelRegistry(
-      [slow, broken, { id: 'ok', line: () => ({ text: 'ok' }) }],
+      [slow, { ...slow, id: 'core.late', core: true }, broken, { id: 'ok', line: () => ({ text: 'ok' }) }],
       p.plugin.config.interaction.labels,
       (i) => issues.push(i.code),
       () => now,
@@ -256,8 +259,10 @@ describe('label lines', () => {
       rule: 'named',
     } as const;
     const ctx = { numbering: 'auth', surface: 'canvas', loci: () => undefined } as const;
-    for (let i = 0; i < 4; i++) expect(r.lines(t, ctx).map((l) => l.text)).toEqual(['ok']);
-    expect(r.off.has('slow')).toBe(true);
+    // (a line that was made is shown: a click on a busy machine names its residue)
+    for (let i = 0; i < 3; i++) expect(r.lines(t, ctx).map((l) => l.text)).toEqual(['slow', 'slow', 'ok']);
+    expect(r.lines(t, ctx).map((l) => l.text)).toEqual(['slow', 'ok']);
+    expect([...r.off]).toEqual(['slow']);
     expect(issues).toEqual(['struct.label.threw', 'struct.label.slow']);
     expect(issues).toContain('struct.label.slow');
     expect(issues.filter((c) => c === 'struct.label.threw')).toHaveLength(1);

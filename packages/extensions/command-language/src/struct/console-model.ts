@@ -4,14 +4,16 @@
  * @author David Sehnal <david.sehnal@gmail.com>
  */
 
+import type { ScriptWords } from '../language/words.js';
 import { type ReadonlyState, State } from '@molstar/core/reactive';
 import type { StructExtensionCommands, StructResult } from '@molstar/struct-plugin';
-import type { StructSceneModel } from '@molstar/struct-plugin/models/scene';
+import type { StructSceneModel } from '@molstar/struct-plugin/extension';
 import { applyCompletion, type CompletionItem, complete, type Signature } from '../language/completion.js';
 import { describeCommand } from '../language/describe.js';
 import { formatDiagnostic } from '../language/diagnostics.js';
 import { createScriptSession, type ScriptEnv, type ScriptSession } from '../language/env.js';
-import { type Dialect, DialectNames } from '../language/ir.js';
+import { DialectFacts } from '../language/dialect.js';
+import { type Dialect, DialectNames, Dialects } from '../language/ir.js';
 import {
   type CompiledScript,
   compileScript,
@@ -122,21 +124,8 @@ export interface ConsoleAssist {
   readonly signature?: Signature;
 }
 
-/** Lines that show what each dialect reads (the empty console's examples). */
-export const ConsoleExamples: Readonly<Record<Dialect, readonly string[]>> = {
-  pymol: ['fetch 1cbs', 'as cartoon', 'show sticks, resn REA', 'color red, chain A', 'zoom resn REA, 5', 'help'],
-  vmd: [
-    'mol pdbload 1cbs',
-    'mol delrep 0 top',
-    'mol representation NewCartoon',
-    'mol addrep top',
-    'set sel [atomselect top "resname REA"]',
-    'help',
-  ],
-};
-
 /** The script files the console runs, by extension; the other files are what they load. */
-export const ScriptExtensions = ['pml', 'tcl', 'vmd'];
+export const ScriptExtensions = Dialects.flatMap((d) => DialectFacts[d].fileExtensions);
 
 const decoder = new TextDecoder();
 
@@ -150,6 +139,8 @@ export function scriptTexts(files: readonly ScriptFile[]): Map<string, string> {
 export interface ConsoleModelOptions {
   readonly commands: StructExtensionCommands;
   readonly scene: StructSceneModel;
+  /** The words added to the dialects, now. */
+  readonly words?: () => ScriptWords;
   readonly names: NamesModel;
   /** Tcl variables and atomselect handles, across submissions (not undone, not saved, as in VMD). */
   readonly session: ScriptSession;
@@ -258,7 +249,7 @@ export class ConsoleModel {
 
   /** What names mean now: for the preview and completion (no run). */
   env(files: readonly string[] = []): ScriptEnv {
-    return envOf(this.options.scene, this.options.names.value, files);
+    return envOf(this.options.scene, this.options.names.value, files, this.options.words?.());
   }
 
   /** A submission compiled against the scene now, without running it. */
@@ -282,7 +273,7 @@ export class ConsoleModel {
 
   /**
    * Enter: the chips' scripts, then the draft, each a submission. A typed line that does not read stays in the composer
-   * and runs nothing (its error is the live line); a `pymol ` or `vmd ` first word runs it in that dialect.
+   * and runs nothing (its error is the live line); a first word `pymol `, `vmd ` or `chimerax ` runs it in that dialect.
    */
   async submit(text = this.#draft.value): Promise<readonly ConsoleEntry[]> {
     const files = this.#files.value;
@@ -314,10 +305,7 @@ export class ConsoleModel {
     if (!scripts.length) {
       if (!alone) return [];
       const dialect = this.#dialect.value;
-      const quoted = (name: string) => (/[\s,;"'{}]/.test(name) ? `"${name.replace(/"/g, '')}"` : name);
-      const text = files
-        .map((f) => (dialect === 'pymol' ? `load ${quoted(f.name)}` : `mol new ${quoted(f.name)}`))
-        .join('\n');
+      const text = files.map((f) => DialectFacts[dialect].load(f.name)).join('\n');
       return [this.#enqueue(() => this.#run(dialect, text, text, files))];
     }
     return scripts.map((script) =>
@@ -499,7 +487,7 @@ export class ConsoleModel {
 
   /** What the field says it reads, for its placeholder. */
   placeholder(d: Dialect): string {
-    return d === 'pymol' ? 'A PyMOL command: show sticks, resn REA' : 'A VMD command: mol addrep top';
+    return DialectFacts[d].placeholder;
   }
 
   /** The dialect's name. */

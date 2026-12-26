@@ -7,9 +7,9 @@
  */
 
 import { derive, type ReadonlyState } from '@molstar/core/reactive';
-import type { Child, ElementProps, MaybeReactive } from '../../dom/index.js';
-import type { IconOrNode, IconRef } from '../icon/icon.js';
-import { IconOnDemand as Icon } from '../icon/icon-on-demand.js';
+import { type Child, type ElementProps, type MaybeReactive, on, setAttr, watch } from '../../dom/index.js';
+import type { IconOrNode } from '../icon/icon.js';
+import { iconOf } from '../icon/icon-on-demand.js';
 import { classes } from './_generated/row.module.css.js';
 import { CutLine, CutText } from '../cut-text/cut-text.js';
 import { held } from '../../state.js';
@@ -32,6 +32,8 @@ export function ViewRow(
      * column and shrinks with it, its own sides the row's; `label` still names the row for a reader.
      */
     content?: Child;
+    /** On its way out (its removal sent, not done; commands §4.8): dimmed and inert until it goes, or is back. */
+    removed?: ReadonlyState<boolean>;
     /**
      * No icon slot (`.msui-row-plain`): a list of facts, its text on the column; a list of things keeps the slot. A state
      * switches it in place (`data-plain`: a list whose compact view has no icons, its expanded view a picture).
@@ -48,10 +50,10 @@ export function ViewRow(
     class?: string;
   } & Omit<ElementProps<HTMLDivElement>, 'class' | 'children'>,
 ) {
-  const { icon, label, description, trailing, content, plain, size, level, class: cls, ...rest } = props;
+  const { icon, label, description, trailing, content, removed, plain, size, level, class: cls, ...rest } = props;
   const fixedPlain = plain === true;
   const base = fixedPlain ? `msui-row msui-row-plain ${classes.row}` : `msui-row ${classes.row}`;
-  return (
+  const row = (
     <div
       {...rest}
       class={cls ? `${base} ${cls}` : base}
@@ -60,9 +62,7 @@ export function ViewRow(
       data-plain={typeof plain === 'object' ? derive(plain, (p) => (p ? '' : undefined)) : undefined}
       style={level ? `--msui-level: ${level}` : undefined}
     >
-      {fixedPlain ? null : (
-        <span class="msui-slot">{typeof icon === 'string' ? <Icon name={icon as IconRef} /> : (icon ?? null)}</span>
-      )}
+      {fixedPlain ? null : <span class="msui-slot">{iconOf(icon ?? null)}</span>}
       {content !== undefined ? (
         <span class={classes.rowContent} aria-label={label}>
           {content}
@@ -83,7 +83,16 @@ export function ViewRow(
       )}
       {trailing !== undefined ? <span class={classes.rowTrailing}>{trailing}</span> : null}
     </div>
-  );
+  ) as HTMLElement;
+  if (removed) {
+    watch([removed], () => {
+      setAttr(row, 'data-removed', removed.value);
+      setAttr(row, 'aria-disabled', removed.value ? 'true' : undefined);
+    });
+    // its controls too, a key's press on them included; the focus stays where it is (not `inert`, which drops it)
+    on(row, 'click', (e) => removed.value && e.stopPropagation(), { capture: true });
+  }
+  return row;
 }
 
 /**

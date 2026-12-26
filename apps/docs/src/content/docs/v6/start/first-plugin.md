@@ -1,6 +1,6 @@
 ---
 title: A first viewer
-description: 'Put Mol* in a page: Struct*, the v6 viewer; the classic plugin and Viewer from v5, with a bundler or from the molstar browser distribution; and where the examples are.'
+description: 'The v6 viewer Struct*, or the classic plugin and Viewer from v5, in a page: with a bundler or from the browser bundles; where the examples are.'
 ---
 
 ## Struct\*
@@ -24,7 +24,8 @@ Or as a custom element, after `defineStructViewerElement()` from `@molstar/struc
 <struct-viewer pdb="1cbs" style="height: 480px"></struct-viewer>
 ```
 
-Its page covers the options, the loads and the headless plugin.
+[Embedding Struct\*](/docs/v6/viewers/embedding-struct/) has the canvas without a UI, a panel of your own and your own
+colors.
 
 ## The classic plugin with a bundler
 
@@ -67,11 +68,13 @@ await viewer.loadPdb('1cbs');
 ## The classic Viewer without a bundler
 
 The `molstar` package carries the classic Viewer as ready-built browser files in `build/`, which a CDN serves as they
-are.
+are. Mol\* 6 is not on npm yet, so the addresses below do not answer today:
+[which version to write](/docs/v6/start/installation/#which-version-to-write) says how to check.
 
 A script tag, with the `molstar` global as in v5:
 
 ```html
+<!-- Mol* 6. Check the version first: https://molstar.org/docs/v6/start/installation/#which-version-to-write -->
 <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/molstar@6.0.0-dev.1/build/viewer/molstar.css" />
 <div id="app" style="width: 800px; height: 600px"></div>
 <script src="https://cdn.jsdelivr.net/npm/molstar@6.0.0-dev.1/build/viewer/molstar.js"></script>
@@ -85,6 +88,7 @@ The classic global keeps v5's names: `molstar.Viewer`, `molstar.lib.plugin`, `mo
 Native ES modules, from `build/esm/`:
 
 ```html
+<!-- Mol* 6. Check the version first: https://molstar.org/docs/v6/start/installation/#which-version-to-write -->
 <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/molstar@6.0.0-dev.1/build/esm/viewer.css" />
 <div id="app" style="width: 800px; height: 600px"></div>
 <script type="module">
@@ -103,6 +107,10 @@ chunks with the Viewer, and an `import-map.json` that maps their package names. 
 ## Examples
 
 The repository's [`examples/`](https://github.com/molstar/molstar/tree/master/examples) folder has small apps on the v6
-packages, among them `slim-plugin` (a plugin with only what an SDF ligand needs), `basic-wrapper` (a plugin wrapped in
-an API of its own), `react` (the plugin and its UI in a React app), `canvas-host` (Mol\* next to another renderer) and
-`image-renderer` (screenshots in Node).
+packages, among them `parts-in-page` (a lesson whose picture is said in parts), `script-in-page` (a practical whose
+picture is PyMOL commands), `view-in-page` (a described scene beside a table), `struct-canvas`, `struct-in-page`,
+`struct-less-tabs`, `struct-own-words`, `struct-panel`, `struct-mutants`, `struct-notebook`, `struct-density`,
+`struct-react-panel` and `struct-own-look` (Struct\* in a page, a project a way), and for the classic plugin
+`slim-plugin` (a plugin with only what an SDF ligand needs), `basic-wrapper` (a plugin wrapped in an API of its own),
+`react` (the plugin and its UI in a React app), `canvas-host` (Mol\* next to another renderer) and `image-renderer`
+(screenshots in Node).

@@ -17,30 +17,72 @@ import type { IconRef } from '@molstar/ui/components/icon/icon';
 import type { ParamEditor, ParamEditorKey } from '@molstar/ui/forms/params/params-editors';
 import type { ParamsFormModel } from '@molstar/ui/forms/params-form';
 import type { Live } from '@molstar/ui/components/action/action';
-import type { Child, ViewRenderer } from '@molstar/ui/dom';
-import type { ShellViewContext } from '@molstar/ui/shell/shell-model';
+import type { Child, ViewRenderer, ViewScope } from '@molstar/ui/dom';
+import type { SectionSource } from '@molstar/ui/shell/section-list';
+import type { ShellModel, ShellViewContext } from '@molstar/ui/shell/shell-model';
 import type { HoverPlacement } from '@molstar/ui/stage/stage-model';
 import type { Ref, SceneNode, StructPlugin, TargetInput } from '@molstar/struct-plugin';
+import type { ViewerBackground } from './page-background.js';
+import type { When } from './guards.js';
+import type { SceneRowKind } from './scene-kinds.js';
 import type { PlaybackOptions } from './playback.js';
 import { DefaultMenuForms } from './views/menu/forms.js';
-import type { StructViewerLegendsSpec } from './views/looks/stage-looks.js';
+import type { StructViewerLegendsSpec } from './views/looks/legends-shown.js';
 import type { StructViewerMenuSpec } from './views/menu/menu-model.js';
 import type { SelectionPanelOptions } from './views/selection/selection-model.js';
 import type { StructViewer } from './viewer.js';
 import type { ThemeName } from '@molstar/ui/styles/theme';
 import { DefaultParts } from './views.js';
+import type { ActionContext, StructPieceId, StructPieces } from './pieces.js';
+import type { ExportImageStart } from './views/export/image-start.js';
 
-/** What a view of the viewer gets: the shell's context, the plugin, the viewer. */
-export interface StructViewContext extends ShellViewContext {
+/** What a part may use wherever it is mounted: in a viewer, or as a panel alone (viewer › Hosts › Panels alone). */
+export type StructUiHost = Pick<StructViewer, 'plugin' | 'run' | 'load' | 'status' | 'theme'>;
+
+/**
+ * What a part's view may use of the viewer it is in (viewer › Composition, A part's view): no shell, no stage, no layout, so
+ * it is a view wherever it is mounted. Its place is asked for by a command (`view.open`, `view.open-commands`). A part's
+ * callbacks (a toolbar button's `run`, a band's `shown`) get the same.
+ */
+export type StructViewHost = StructUiHost & Pick<StructViewer, 'badge' | 'controls' | 'xr'>;
+
+/** What the view of a panel's part gets, a viewer around it or not (`PanelSectionPart`). */
+export interface StructPanelContext
+  extends Pick<ShellViewContext, 'ref' | 'key' | 'subject' | 'focus' | 'placement' | 'close'> {
   readonly plugin: StructPlugin;
+  readonly viewer: StructUiHost;
+  /** The narrow layout is on (a phone): fields of one line, larger targets. */
+  readonly compact: ReadonlyState<boolean>;
+}
+
+/** What a part's view gets: what it is about, where it is, the plugin and its host. */
+export interface StructViewContext extends StructPanelContext {
+  readonly viewer: StructViewHost;
+}
+
+/** What the viewer's own views get: the shell's context and the whole viewer too. Not a part's: `StructViewContext`. */
+export interface BuiltInViewContext extends StructViewContext, Omit<ShellViewContext, 'shell'> {
   readonly viewer: StructViewer;
+  /** The sections added to it, and which are open. */
+  readonly shell: SectionSource;
+  readonly around: ViewSurroundings;
+}
+
+/** What a built-in view asks of what it is in, a shell or a page's element (viewer › Hosts › Panels alone). */
+export interface ViewSurroundings {
+  /** Whether it is the view a person looks at: in front of its group, not folded. */
+  inFront(): boolean;
+  /** The command menu's button, where it is in; none where there is no menu. */
+  readonly commands: ReadonlyState<ShellModel['railItems']['value'][number] | undefined>;
+  /** A control's name when what it opens changed out of sight. */
+  changedLabel(label: string): string;
 }
 
 /**
  * An `export-output` part's context (viewer › Export, The shared frame): the frame's rows (Resolution, Axes, Scale,
  * Legend) as a form for the part to draw first in its own `FormGroup`, so they share its value column.
  */
-export interface ExportOutputContext extends StructViewContext {
+export interface ExportOutputContext extends StructPanelContext {
   readonly exportFrame?: ParamsFormModel;
 }
 
@@ -59,12 +101,12 @@ export interface RailTabPart extends PartBase {
   /** In the compact tab bar (default true for `head` and `strip`). */
   readonly compactBar?: boolean;
   /** A conditional tab (EC-209): shown while this holds. */
-  readonly when?: (viewer: StructViewer) => ReadonlyState<boolean>;
+  readonly when?: When<StructViewHost>;
   readonly fill?: boolean;
   /** Its header when it differs from its label: a view (Home's wordmark). */
-  readonly heading?: (viewer: StructViewer) => Child;
+  heading?(viewer: StructViewHost): Child;
   /** What goes in its header after its title (Selection's Queries; ui shell's `actions`). */
-  readonly actions?: (viewer: StructViewer) => Child;
+  actions?(viewer: StructViewHost): Child;
 }
 
 /**
@@ -74,14 +116,10 @@ export interface RailTabPart extends PartBase {
 export interface CardPart extends PartBase {
   readonly place: 'card';
   readonly view: ViewRenderer<StructViewContext>;
-  /** @deprecated A docked panel stays on a press outside: ignored. */
-  readonly persistent?: boolean;
-  /** @deprecated A docked panel has the panel's width (the person resizes it): ignored. */
-  readonly widthPx?: number;
   /** Its content takes the body's height and scrolls its own parts. */
   readonly fill?: boolean;
   /** Its header when it differs from its label: a view (the Story card's current step). */
-  readonly heading?: (viewer: StructViewer) => Child;
+  heading?(viewer: StructViewHost): Child;
 }
 
 /**
@@ -92,7 +130,7 @@ export interface StagePanePart extends PartBase {
   readonly place: 'stage-pane';
   readonly view: ViewRenderer<StructViewContext>;
   /** Available while this holds: closed when it turns false, `view.open` refused while false. None: always. */
-  readonly when?: (viewer: StructViewer) => ReadonlyState<boolean>;
+  readonly when?: When<StructViewHost>;
 }
 
 /**
@@ -113,14 +151,14 @@ export interface PagePart extends PartBase {
 export interface StageTopPart extends PartBase {
   readonly place: 'stage-top';
   readonly view: ViewRenderer<StructViewContext>;
-  shown(viewer: StructViewer): ReadonlyState<boolean>;
+  shown(viewer: StructViewHost): ReadonlyState<boolean>;
   /** Its height when first shown (px; default the shell's 96); then its last height, kept in the `layout` store. */
   readonly heightPx?: number;
   /**
    * The height its content wants (px; undefined until known): with it, the band shows at that height, at most
    * `maxShare` of the stage, until the person drags one (kept as `heightPx`'s), and follows it while shown.
    */
-  contentHeight?(viewer: StructViewer): ReadonlyState<number | undefined>;
+  contentHeight?(viewer: StructViewHost): ReadonlyState<number | undefined>;
   /**
    * The most of the stage's height a band fitting its content takes (default the shell's 0.4; the shell's `band.maxShare`
    * is one for every band: the least the parts give): past it, it scrolls.
@@ -142,11 +180,11 @@ export interface ToolbarPart extends PartBase {
   /** The command a press runs as the person, with `values`; absent from the plugin, the part is not shown. */
   readonly command?: string;
   readonly values?: Readonly<Record<string, unknown>>;
-  menu?(viewer: StructViewer): Live<readonly MenuItem[]>;
+  menu?(viewer: StructViewHost): Live<readonly MenuItem[]>;
   /** What a press does in place of a command (a toggle by what is on now), its state `on`, its key `keys`. */
-  run?(viewer: StructViewer, anchor: HTMLElement): void;
-  on?(viewer: StructViewer): ReadonlyState<boolean>;
-  keys?(viewer: StructViewer): Live<string | KeyChord | undefined>;
+  run?(viewer: StructViewHost, anchor: HTMLElement): void;
+  on?(viewer: StructViewHost): ReadonlyState<boolean>;
+  keys?(viewer: StructViewHost): Live<string | KeyChord | undefined>;
   /** A command it needs and does not name: absent from the plugin, the part is not shown. */
   readonly needs?: string;
   /**
@@ -156,10 +194,10 @@ export interface ToolbarPart extends PartBase {
    */
   readonly pane?: string;
   /** Its words by state, for a row under More that says what it does now (Show controls, Hide controls), not a check. */
-  labelOf?(viewer: StructViewer): ReadonlyState<string>;
+  labelOf?(viewer: StructViewHost): ReadonlyState<string>;
   /** Shown while this holds (default: always). */
-  visible?(viewer: StructViewer): boolean | ReadonlyState<boolean>;
-  badge?(viewer: StructViewer): ReadonlyState<IconRef | undefined>;
+  visible?(viewer: StructViewHost): boolean | ReadonlyState<boolean>;
+  badge?(viewer: StructViewHost): ReadonlyState<IconRef | undefined>;
 }
 
 /**
@@ -174,8 +212,8 @@ export interface RailItemPart extends PartBase {
   readonly values?: Readonly<Record<string, unknown>>;
   /** A short text under the icon, in place of the key. */
   readonly caption?: string;
-  run?(viewer: StructViewer, anchor: HTMLElement): void;
-  menu?(viewer: StructViewer): readonly MenuItem[];
+  run?(viewer: StructViewHost, anchor: HTMLElement): void;
+  menu?(viewer: StructViewHost): readonly MenuItem[];
 }
 
 /** A corner of the stage a canvas overlay sits in. */
@@ -192,31 +230,46 @@ export interface CanvasOverlayPart {
   readonly label: string;
   readonly corner: OverlayCorner;
   readonly view: ViewRenderer<StructViewContext>;
-  readonly when?: (viewer: StructViewer) => ReadonlyState<boolean>;
+  readonly when?: When<StructViewHost>;
 }
+
+/** The menus a host adds rows to: the atom's, the empty canvas's, the sequence band's, the selection's, a Scene row's. */
+export type MenuRowPlace = 'atom-menu' | 'canvas-menu' | 'sequence-menu' | 'summary-menu' | 'node-menu';
 
 /** What a menu row is asked about: the atom menu's and the summary's target, a node menu's node. */
 export interface MenuRowContext {
   readonly target?: TargetInput;
+  /** The node of a scene row, where it is a node's. */
   readonly node?: SceneNode;
+  /** The scene row asked about: its kind (`MenuRowPart.kinds`) and the structure it is in or is. */
+  readonly row?: { readonly kind: string; readonly key: string; readonly structure?: Ref };
   /** The plugin the menu is over (set by the viewer): a `when` reads its models. */
   readonly plugin?: StructPlugin;
 }
 
 /**
- * A row of a menu (viewer › Places, Menu rows): the atom menu's (after the built-in rows), the selection summary's
- * (before More in Selection), a scene node's (after the built-in rows). Runs `command` with `args(on)` as the person's;
- * left out when its command is not composed, or when `when` is false; a `when` that throws leaves it out, said once
+ * A row of a menu (viewer › Places, Menu rows): the atom menu's, the empty canvas's and the sequence band's (on a residue, its `target`; off it, none), the selection summary's
+ * (before More in Selection), a Scene row's (its "…", its right-click and its inspector's bar, after the built-in ones). Runs `command` with `args(on)` as the person's, or the
+ * host's own `run(on)`; left out when its command is not composed, or when `when` is false; a `when` that throws leaves it out, said once
  * (`struct.place.when-threw`, a warning).
  */
 export interface MenuRowPart {
-  readonly place: 'atom-menu' | 'summary-menu' | 'node-menu';
+  readonly place: MenuRowPlace;
   readonly id: string;
   readonly label: string;
   readonly icon?: IconRef;
-  readonly command: string;
+  readonly command?: string;
+  /** What a press does in place of a command. */
+  run?(on: ActionContext): void;
+  /**
+   * `node-menu`: the kinds of row it is on: a node's kind, `group:<group>`, `section:<section>`, `density`, `place`,
+   * `focus` (viewer › Scene › Tree › Actions). None: every node's row, no other.
+   */
+  readonly kinds?: readonly SceneRowKind[];
+  /** `node-menu`: a button of the inspector's bar too, in this order after the built-in ones; none: the menus only. */
+  readonly common?: number;
   args?(on: MenuRowContext): object;
-  when?(on: MenuRowContext): boolean;
+  readonly when?: When<MenuRowContext>;
 }
 
 /**
@@ -227,8 +280,8 @@ export interface SceneRowPart {
   readonly place: 'scene-row-part';
   readonly id: string;
   readonly label: string;
-  when?(node: SceneNode): boolean;
-  readonly view: ViewRenderer<StructViewContext & { readonly node: SceneNode }>;
+  readonly when?: When<SceneNode>;
+  readonly view: PanelViewRenderer<StructPanelContext & { readonly node: SceneNode }>;
 }
 
 /** What a Scene other row is asked about: the plugin and the structure whose Other group it is in. */
@@ -238,7 +291,7 @@ export interface SceneOtherRowOn {
 }
 
 /** What a Scene other row's body gets: the view's context, its structure, its debounced edits. */
-export interface SceneOtherRowContext extends StructViewContext {
+export interface SceneOtherRowContext extends StructPanelContext {
   readonly structure: Ref;
   /**
    * Runs `command` as the person's `ms` (300) after the last call (a slider's drag): a call pending when the body
@@ -257,7 +310,7 @@ export interface SceneOtherRowPart {
   readonly id: string;
   readonly label: string;
   readonly icon?: IconRef;
-  when?(on: SceneOtherRowOn): boolean | ReadonlyState<boolean>;
+  readonly when?: When<SceneOtherRowOn>;
   /**
    * Why the row has nothing for this structure, an answer found only by running (a service's, a refused read): the row
    * stays, muted, the reason ("RCSB PDB has no symmetry for this entry") its description after "Not available:", its
@@ -267,17 +320,34 @@ export interface SceneOtherRowPart {
   unavailable?(on: SceneOtherRowOn): ReadonlyState<string | undefined>;
   /** The line after the label (its state now: "4 operators", "fetched"). */
   line?(on: SceneOtherRowOn): ReadonlyState<string>;
-  /** An eye: whether it shows, and the command a press runs (`args(on, visible)`, default `{ structure, visible }`). */
+  /**
+   * What turning it on does, said before the first press: a sentence without its full stop ("Computed here with ANVIL",
+   * "From RCSB PDB"). The inspector's words while there is nothing to show yet; a stub's line too.
+   */
+  readonly about?: string | ((on: SceneOtherRowOn) => string);
+  /**
+   * An eye: whether it shows, and the command a press runs (`args(on, visible)`, default `{ structure, visible }`). One
+   * press from off to shown (viewer › Scene › Other rows, The switch); off hides and keeps what was made.
+   */
   readonly eye?: {
-    shown(on: SceneOtherRowOn): ReadonlyState<boolean>;
+    /** None (a stub's): off. */
+    shown?(on: SceneOtherRowOn): ReadonlyState<boolean>;
     readonly command: string;
+    /** What the row says from the press until it shows, when that may take long ("Computing…", "Fetching from X…"). */
+    readonly working?: string | ((on: SceneOtherRowOn) => string);
     args?(on: SceneOtherRowOn, visible: boolean): object;
     /**
-     * What a press that shows runs first (a fetch the show needs, `{ structure }` by default): the eye's command only
-     * once it succeeded and `ready(on)` holds (an answer with nothing to show is the row's `unavailable`, said once).
+     * What a press that shows runs first (a fetch, a computation: a read, so nothing waits for it; `{ structure }`): the
+     * eye's command, a short edit, only once it succeeded and `ready(on)` holds (an answer with nothing to show is the
+     * row's `unavailable`, said once).
      */
     readonly first?: { readonly command: string; ready?(on: SceneOtherRowOn): boolean };
   };
+  /**
+   * The scene node the eye made, while there is one: the row is that node's. The inspector shows its whole form (its
+   * kind's `update`) over `view`, and the tree does not list it again.
+   */
+  node?(on: SceneOtherRowOn): ReadonlyState<Ref | undefined>;
   /**
    * What the eye made, removed with its subtree, where hiding keeps it (a unit cell; a row whose eye-off removes needs
    * none): the row's ⋯ › Remove while `made(on)`, its command run with `args(on)` (default `{ structure }`). Why: the
@@ -305,11 +375,17 @@ export interface SceneOtherRowPart {
    * Its body: in the inspector while the row is picked, never in the tree (a tree row is data; its actions are its
    * buttons, its menu, Enter, a double-click and the inspector: viewer › Scene › Other rows).
    */
-  readonly view?: ViewRenderer<SceneOtherRowContext>;
+  readonly view?: PanelViewRenderer<SceneOtherRowContext>;
 }
 
-/** A lazy viewer part's row, declared before its code loads (drawn as its label, a placeholder and Retry). */
-export type SceneOtherRowStub = Pick<SceneOtherRowPart, 'place' | 'id' | 'label' | 'icon' | 'when'>;
+/**
+ * A lazy viewer part's row, declared before its code loads: a row like any other, off. Its eye (or its `opens`) loads
+ * the code and acts, in one press; with neither, a pick loads it.
+ */
+export type SceneOtherRowStub = Pick<
+  SceneOtherRowPart,
+  'place' | 'id' | 'label' | 'icon' | 'when' | 'about' | 'eye' | 'opens'
+>;
 
 /**
  * An extension's viewer part (viewer › Composition): its places, after the spec's own, owned by its id (the same id as
@@ -361,11 +437,9 @@ export interface SectionOn {
   readonly subject: unknown;
 }
 
-export interface SectionPart {
-  readonly place: SectionPlace;
+interface SectionBase {
   readonly id: string;
   readonly label: string;
-  readonly view: ViewRenderer<StructViewContext>;
   readonly order?: number;
   readonly open?: boolean;
   /**
@@ -374,8 +448,32 @@ export interface SectionPart {
    * for the same thing (cached by it), never a new one each ask. One that throws leaves the section out, said once
    * (`struct.place.when-threw`).
    */
-  when?(on: SectionOn): boolean | ReadonlyState<boolean>;
+  readonly when?: When<SectionOn>;
 }
+
+/** The sections of a view that is a panel by a record (viewer › Hosts › Panels alone, A record). */
+export type PanelSectionPlace = 'export-section' | 'export-output' | 'selection-section' | 'inspector-section';
+
+/**
+ * A view that asks no more than a panel alone has. (`mount` a field, not a method: one that asks for the viewer's does not
+ * compile.)
+ */
+export interface PanelViewRenderer<C extends StructPanelContext = StructPanelContext> {
+  readonly mount: (host: HTMLElement, ctx: C, scope: ViewScope) => () => void;
+}
+
+/** A section of Export, Selection or the inspector: in a viewer, or in a panel in a page's own element with none. */
+export interface PanelSectionPart<P extends PanelSectionPlace = PanelSectionPlace> extends SectionBase {
+  readonly place: P;
+  readonly view: PanelViewRenderer;
+}
+
+export type SectionPart =
+  | PanelSectionPart
+  | (SectionBase & {
+      readonly place: Exclude<SectionPlace, PanelSectionPlace>;
+      readonly view: ViewRenderer<StructViewContext>;
+    });
 
 /** One contribution to the one list of places. */
 export type PlaceContribution =
@@ -396,10 +494,65 @@ export type PlaceContribution =
 /** Ids of a place's entries in order; `'...'` every entry not named, in the places' order (at most one). */
 export type PlaceOrder = readonly string[];
 
+/**
+ * The parts a spec's `overrides`, `after` and `before` may name, by id (viewer › Composition, Parts have ids): the
+ * built-ins', written by hand; an extension adds its own (`declare module '@molstar/struct-viewer'`). A wrong id does
+ * not compile. With the pieces smaller than a part (`StructPieces`: actions, the frame's, sections, the inspector's form),
+ * which an override changes and nothing is placed next to.
+ */
+export interface StructParts extends StructPieces {
+  'core.tab.home': RailTabPart;
+  'core.tab.scene': RailTabPart;
+  'core.tab.selection': RailTabPart;
+  'core.tab.snapshots': RailTabPart;
+  'core.tab.export': RailTabPart;
+  'core.tab.history': RailTabPart;
+  'core.tab.settings': RailTabPart;
+  'core.tab.help': RailTabPart;
+  'core.card.story': CardPart;
+  'core.top.sequence': StageTopPart;
+  'core.toolbar.stop': ToolbarPart;
+  'core.toolbar.clear-focus': ToolbarPart;
+  'core.toolbar.interact': ToolbarPart;
+  'core.toolbar.spin': ToolbarPart;
+  'core.toolbar.mode': ToolbarPart;
+  'core.toolbar.measure': ToolbarPart;
+  'core.toolbar.illumination': ToolbarPart;
+  'core.toolbar.xr': ToolbarPart;
+  'core.toolbar.camera': ToolbarPart;
+  'core.toolbar.expand': ToolbarPart;
+  'core.toolbar.canvas': ToolbarPart;
+  'core.toolbar.export': ToolbarPart;
+  'core.toolbar.sequence': ToolbarPart;
+  'core.toolbar.fullscreen': ToolbarPart;
+  'core.toolbar.show-controls': ToolbarPart;
+  'core.toolbar.controls': ToolbarPart;
+  'core.rail.commands': RailItemPart;
+  'core.rail.theme': RailItemPart;
+  'core.other.unit-cell': SceneOtherRowPart;
+}
+
+export type StructPartId = keyof StructParts;
+
+/** `overrides`: a part's own fields, its `id` and `place` kept. */
+export type StructPartOverrides = {
+  readonly [K in StructPartId]?:
+    | (K extends 'core.frame.hosts-prompt' ? never : null)
+    | Partial<Omit<StructParts[K], 'id' | 'place'>>;
+};
+
+/** A part of `add`, next to the part `after` or `before` names (one of them; of its own place); neither: last. */
+export type AddedPart = PlaceContribution & { readonly after?: PlacedPartId; readonly before?: PlacedPartId };
+/** The parts that have a place in a list: all but the pieces. */
+type PlacedPartId = Exclude<StructPartId, StructPieceId>;
+
 export interface StructViewerLayoutSpec {
   /** `auto`: desktop, or compact below `compactBelowPx`; `embedded` the host's choice only (F-SHELL-10). */
   readonly mode?: 'auto' | 'desktop' | 'compact' | 'embedded';
-  /** The rail tab open at start when nothing is loaded (`viewerSpec.home.atStart`); none: Home. */
+  /**
+   * The tab open at start (its part's id, or that id's last word: `scene`). None: Home while nothing is loaded, Scene
+   * where the page brings the content (viewer › Layout, The start).
+   */
   readonly start?: string;
   /** 720: the viewer's own width under which it is compact (F-SHELL-9). */
   readonly compactBelowPx?: number;
@@ -434,19 +587,31 @@ export interface StructViewerSpec {
    */
   readonly backgroundFollowsTheme?: boolean;
   /**
+   * What is behind the picture while nobody set one (viewer › Themes): a color, or one for the light themes and one for
+   * the dark ones. Left out: white and black, or the look's own with `backgroundFollowsTheme` off.
+   */
+  readonly background?: ViewerBackground;
+  /**
    * A status mark by the app's name ("Beta"): Home's heading and Help show it; none by default, the app sets it
    * (viewer › Composition).
    */
   readonly badge?: string;
-  /** The glass empty mark (the only splash); default on. */
+  /**
+   * The page is the viewer's: Home's first field takes the focus at start (viewer › Home). Default off: a page that
+   * embeds the viewer keeps its own focus.
+   */
+  readonly autofocus?: boolean;
+  /** The glass empty mark (the only splash); default on. A host's own in its place (`core.frame.empty-mark`) shows still. */
   readonly splash?: boolean;
-  /** The one list of contributions: the built-ins' parts and extensions'. */
-  readonly places: readonly PlaceContribution[];
+  /** The one list of contributions; default the built-ins' (`DefaultParts()`), which `add` adds to. */
+  readonly places?: readonly PlaceContribution[];
+  /** Parts beside `places`: each where its `after` or `before` says, in its order list too. */
+  readonly add?: readonly AddedPart[];
   readonly tabs?: PlaceOrder;
   readonly cards?: PlaceOrder;
   readonly toolbar?: PlaceOrder;
-  /** By part id: `null` removes it, an object patches its fields. */
-  readonly overrides?: Readonly<Record<string, null | object>>;
+  /** By part id (`StructParts`): `null` removes it, an object patches its fields. */
+  readonly overrides?: StructPartOverrides;
   /** Extensions' viewer parts, their places after `places` (each needs its plugin part composed: EC-221). */
   readonly extensions?: readonly (StructViewerExtension | LazyStructViewerExtension)[];
   readonly playback?: PlaybackOptions;
@@ -471,6 +636,8 @@ export interface StructViewerSpec {
   readonly export?: {
     /** Download with Auto-crop waits for the preview to settle this long (ms, 2,000), then crops from the render. */
     readonly frame?: { readonly maxWaitMs?: number };
+    /** What the Image section starts at; the person changes it from there. */
+    readonly image?: ExportImageStart;
   };
   /**
    * The busy overlay (viewer › Stage › Busy): shown only once what holds the app (a person's export) has run this long
@@ -478,10 +645,10 @@ export interface StructViewerSpec {
    */
   readonly busy?: { readonly showAfterMs?: number };
   /**
-   * The stage's bottom row (viewer › Stage › Status): the width kept clear at its middle (px, 160), so the status line
-   * never runs under what the canvas draws there (the camera helper's scale line: 120 px at most and its label).
+   * The stage's bottom row (viewer › Stage, The scale bar): whether the scale is at its middle (default true). Off, a
+   * host places a `StructScale` where it wants it; with none on the page the canvas draws its own line.
    */
-  readonly bottomRow?: { readonly reservePx?: number };
+  readonly bottomRow?: { readonly scale?: boolean };
   /** The canvas overlays (viewer › Places, Canvas overlay): how many a corner shows before its "N more" (2). */
   readonly overlay?: { readonly maxPerCorner?: number };
   /** The stage pane: in the panel's place (default) or floating, and the floating box (F-SHELL-17). */
@@ -505,7 +672,7 @@ export const DefaultStagePaneBox = { width: 420, height: 480, inset: 12 } as con
 export const DefaultViewerLayout = { compactBelowPx: 720, cornerRowBelowPx: 560 } as const;
 
 /** The default viewer (viewer › Composition): every built-in part, the rail, cards and pill in their order. */
-export function DefaultStructViewerSpec(): StructViewerSpec {
+export function DefaultStructViewerSpec(): StructViewerSpec & Required<Pick<StructViewerSpec, 'places'>> {
   return {
     layout: { mode: 'auto', ...DefaultViewerLayout },
     theme: 'auto',
@@ -516,9 +683,7 @@ export function DefaultStructViewerSpec(): StructViewerSpec {
       'core.tab.home',
       'core.tab.scene',
       'core.tab.selection',
-      'core.tab.state-tree',
       'core.tab.snapshots',
-      'core.tab.animation',
       'core.tab.export',
       '...',
       'core.tab.history',
@@ -535,7 +700,6 @@ export function DefaultStructViewerSpec(): StructViewerSpec {
     settings: { behaviorsFirst: ['focus.behavior.surroundings'] },
     legends: { show: false, max: 3 },
     hoverLabel: 'bottom-right',
-    bottomRow: { reservePx: 160 },
     overlay: { maxPerCorner: 2 },
     stagePane: { open: 'panel', floating: { ...DefaultStagePaneBox } },
   };

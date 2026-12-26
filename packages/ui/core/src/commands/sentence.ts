@@ -14,6 +14,7 @@ import {
   type CommandParams,
   defaultOf,
   defaultsOf,
+  shownFields,
   type Field,
   type Fields,
   fieldsOf,
@@ -31,7 +32,7 @@ import {
   valueLabel,
 } from './flat-fields.js';
 import { rankBy } from '../text/match.js';
-import { checkFormat } from './format.js';
+import { checkFormat, formatLabel } from './format.js';
 import type {
   CommandArgs,
   CommandDefinition,
@@ -69,7 +70,7 @@ export function split(
   const inline = formFields(takes, command.fields);
   // The declared few, and every required one (it must be set); the rest are options (commands §2.2).
   const primary = command.primary;
-  const fields = primary ? inline.filter((f) => f.required || primary.includes(f.id)) : inline;
+  const fields = primary ? inline.filter((f) => f.required || f.suggested || primary.includes(f.id)) : inline;
   const formOnly = formOnlyParams(takes, fields);
   return { takes, params, fields, formOnly, key: JSON.stringify([fields, formOnly]) };
 }
@@ -97,18 +98,20 @@ export function missingFields(fields: readonly FormFieldView[], values: CommandV
   return out;
 }
 
-/** The first empty required field (after `after`, wrapping), then the first empty optional one. */
+/** The first empty required field (after `after`, wrapping), then one with a suggestion, then an optional one. */
 export function nextEmpty(fields: readonly FormFieldView[], values: CommandValues, after?: string): string | undefined {
   const i = after ? fields.findIndex((f) => f.id === after) : -1;
   const n = fields.length;
+  let suggested: string | undefined;
   let optional: string | undefined;
   for (let k = 1; k <= n; k++) {
     const f = fields[(i + k) % n] as FormFieldView;
     if (values[f.id] !== undefined || f.id === after) continue;
     if (f.required) return f.id;
-    optional ??= f.id;
+    if (f.suggested) suggested ??= f.id;
+    else optional ??= f.id;
   }
-  return optional;
+  return suggested ?? optional;
 }
 
 // --- The sentence (commands §3.2) ---------------------------------------------------------------
@@ -119,7 +122,7 @@ export interface SentenceField extends FormFieldView {
   value: FieldValue | undefined;
   /** The value as it reads (an option's label, on/off, the number); '' when empty. */
   display: string;
-  /** Its param's default (what an empty optional field stands for); none for a required text. */
+  /** Its param's default (what an empty optional field, or a suggested one, stands for); none for a required text. */
   defaultValue: FieldValue | undefined;
   defaultDisplay: string;
   empty: boolean;
@@ -186,15 +189,19 @@ export function optionsOf(
   takes: Fields,
   formOnly: readonly string[],
   set: Readonly<Record<string, unknown>>,
+  /** The sentence's values: what an option's `hideIf` reads beside the options. */
+  inline: CommandValues = {},
 ): InvocationOptions {
   const defaults = defaultsOf(Object.fromEntries(formOnly.map((name) => [name, takes[name]])));
   const values: Record<string, unknown> = { ...defaults };
   const changed: ChangedOption[] = [];
+  const shown = new Set(shownFields(takes, formOnly, { ...defaultsOf(takes), ...inline, ...set }));
   for (const name of formOnly) {
     if (!(name in set)) continue;
     const value = set[name];
     values[name] = value;
-    if (!isSameValue(takes[name], value, defaults[name])) changed.push({ name, label: labelOf(takes, name), value });
+    if (shown.has(name) && !isSameValue(takes[name], value, defaults[name]))
+      changed.push({ name, label: labelOf(takes, name), value });
   }
   return { values, changed };
 }
@@ -265,7 +272,10 @@ function formatCompletions<Ctx>(format: CommandFormat<Ctx>, text: string, ctx: C
   // typed rather than a name that happens to match.
   const typed = text.trim() ? checkFormat(format, text, ctx) : undefined;
   if (typed?.ok && !completions.some((c) => c.value === typed.value))
-    return [{ value: typed.value, label: typed.value, detail: 'as typed' }, ...completions];
+    return [
+      { value: typed.value, label: formatLabel(format, typed.value, ctx) ?? typed.value, detail: 'as typed' },
+      ...completions,
+    ];
   return completions;
 }
 

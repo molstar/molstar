@@ -6,13 +6,16 @@
  * @author David Sehnal <david.sehnal@gmail.com>
  */
 
-// The state tree panel (viewer › State tree): a docked rail tab split as Scene (ui's `ViewSplit`, the lower part's
-// height kept: `keptSplit`): above, the toolbar (the filter, the failed count; no Add: the root is filled from Home) and
-// the plugin's cells as a virtual tree (a row: the kind's icon, the label, its marks, the eye, "…"; no transformer id,
-// no root row); below, the picked cell (its label and kind, the eye, "…", its error with Retry, its params as a draft
-// committed by Update, its details), or the form of what is being added under a cell. Empty, it points to Home. All
-// state is `StateTreePageModel`'s; every action a command. A chunk of its own (`state-tree-view.ts`).
+// The state tree (viewer › State tree), in the place of Scene's rows and split as they are (ui's `ViewSplit`): above, the
+// plugin's cells as a virtual tree (a row: the kind's icon, the label, its marks, the eye, "…"; no transformer id, no
+// root row); below, the picked cell (its label and kind, the eye, "…", its error with Retry, its params as a draft
+// committed by Update, its details), or the form of what is being added under a cell. Its tools (the filter, the failed
+// count; no Add: the root is filled from Home) are in Scene's toolbar. Empty, it points to Home. All state is
+// `StateTreePageModel`'s; every action a command. A chunk of its own (`state-tree-view.ts`).
 
+import type { ParamDefinition as PD } from '@molstar/core/util/param-definition';
+import type { ParamsFormModel } from '@molstar/ui/forms/params-form';
+import { leadsTo } from '../leads.js';
 import { derive, type ReadonlyState, State } from '@molstar/core/reactive';
 import { LegendView } from '@molstar/ui/components/legend/color-legend';
 import { ActionFooter } from '@molstar/ui/components/action-footer/action-footer';
@@ -23,19 +26,18 @@ import { Icon, type IconName } from '@molstar/ui/components/icon/icon';
 import { ParamsEditors, ParamsForm } from '@molstar/ui/forms/params/params-form';
 import { TextInput } from '@molstar/ui/components/text-input/text-input';
 import { selectionOfOne, Tree, type TreeRowView } from '@molstar/ui/components/tree/tree';
-import { domView, onCleanup, Show } from '@molstar/ui/dom';
+import { Show } from '@molstar/ui/dom';
 import { ViewSplit } from '@molstar/ui/components/view/view-split';
 import { PinnedHeader } from '@molstar/ui/components/view/pinned-header';
 import { RowMore } from '@molstar/ui/components/view/row-more';
-import { ViewEmpty, ViewError, ViewStack, ViewToolbar } from '@molstar/ui/components/view/blocks';
+import { ViewEmpty, ViewError, ViewStack } from '@molstar/ui/components/view/blocks';
 import { ViewRow } from '@molstar/ui/components/view/row';
 import { defineStyles } from '@molstar/ui/styles/registry';
 import type { StateNode } from '@molstar/struct-plugin/default';
-import type { StructViewContext } from '../../spec.js';
-import { keptSplit } from '../kept-split.js';
+import { revealRow } from '../reveal-row.js';
+import type { SceneContext } from '../scene/scene-host.js';
 import { ViewerRoot } from '../../root.js';
 import { Eye } from '../scene/scene-eye.js';
-import { scenePickedCell } from '../scene/scene-picked.js';
 import { type ApplyDraft, type CellDraft, RootRef, type StateRow, StateTreePageModel } from './state-tree-model.js';
 
 // The failed mark in the danger ink (viewer › Visual language).
@@ -143,11 +145,12 @@ function rowView(model: StateTreePageModel, row: StateRow): TreeRowView {
   const node = model.node(row.ref);
   const label = derive(node, (n) => n?.label ?? '');
   const status = derive(node, (n) => n?.status ?? 'ok');
+  const eye = model.eye(row.ref);
   return {
     icon: kindIcon(node.value),
     label,
     description: derive(node, (n) => n?.description ?? ''),
-    muted: derive(node, (n) => !!n?.hidden || !!n?.ghost),
+    muted: derive([node, eye.on as ReadonlyState<boolean>], (n, on) => !on || !!n?.ghost),
     trailing: (
       <span style="display: contents;" data-state-tree-ref={row.ref}>
         <Show when={derive(status, (s) => s === 'pending')}>{() => <Mark icon="loader-circle" tip="Working" />}</Show>
@@ -157,16 +160,11 @@ function rowView(model: StateTreePageModel, row: StateRow): TreeRowView {
         <Show when={derive(status, (s) => s === 'error')}>
           {() => <Mark icon="circle-alert" tip={derive(node, (n) => `Failed: ${n?.error ?? ''}`)} failed />}
         </Show>
-        <Eye
-          visible={derive(node, (n) => !n?.hidden)}
-          name={label}
-          onClick={() => void model.toggleVisible(row.ref)}
-          busy={model.pending.busy(row.ref)}
-        />
+        <Eye action={eye} name={label} />
         <MoreButton model={model} ref={row.ref} label={label} />
       </span>
     ),
-    working: model.pending.busy(row.ref),
+    working: eye.busy as ReadonlyState<boolean>,
   };
 }
 
@@ -182,7 +180,7 @@ function CellTree(props: { model: StateTreePageModel }) {
               <Button size="sm" onClick={() => model.query.set('')}>
                 Clear
               </Button>
-            ) : (
+            ) : !leadsTo(model.host.plugin, 'core.tab.home') ? null : (
               <Button
                 size="sm"
                 icon="molstar"
@@ -194,7 +192,9 @@ function CellTree(props: { model: StateTreePageModel }) {
           )}
         >
           {derive(model.query, (q) =>
-            q ? `Nothing matches '${q}'.` : 'Nothing is loaded yet. Open an entry from Home.',
+            q
+              ? `Nothing matches '${q}'.`
+              : `Nothing is loaded yet.${leadsTo(model.host.plugin, 'core.tab.home') ? ' Open an entry from Home.' : ''}`,
           )}
         </ViewEmpty>
       )}
@@ -219,6 +219,7 @@ function CellTree(props: { model: StateTreePageModel }) {
           onMenu={(r, at, anchor) => openCellMenu(model, r.ref, anchor, at)}
           aria-label="State tree"
           edge
+          ref={revealRow(model.reveal, () => model.rows.value.map((r) => r.ref))}
           render={(r) => rowView(model, r)}
         />
       )}
@@ -226,11 +227,12 @@ function CellTree(props: { model: StateTreePageModel }) {
   );
 }
 
-function Toolbar(props: { model: StateTreePageModel }) {
+/** The state tree's tools, in Scene's toolbar: the filter, and the failed cells' count. */
+export function StateTreeTools(props: { model: StateTreePageModel }) {
   const { model } = props;
   const failed = model.failed;
   return (
-    <ViewToolbar label="State tree">
+    <>
       <TextInput
         search
         aria-label="Filter cells"
@@ -256,7 +258,7 @@ function Toolbar(props: { model: StateTreePageModel }) {
           </Button>
         )}
       </Show>
-    </ViewToolbar>
+    </>
   );
 }
 
@@ -275,7 +277,7 @@ function ParamsWell(props: {
   return (
     <Show when={draft.form} fallback={() => <ViewRow icon="loader-circle" label="Reading its parameters…" />}>
       {(form) =>
-        Object.keys(form.params).length ? (
+        hasFields(form) ? (
           <Expandable
             title="Parameters"
             open
@@ -319,13 +321,15 @@ function ParamsWell(props: {
               </div>
             )}
           </Expandable>
-        ) : (
-          <ViewRow label="No parameters" description="It takes none." />
-        )
+        ) : null
       }
     </Show>
   );
 }
+
+/** Whether a form has anything to set: a cell's params may all be hidden ones (a component's). */
+const hasFields = (form: ParamsFormModel<PD.Params>) =>
+  Object.values(form.params).some((p) => !p.isHidden && p.type !== 'value');
 
 /** The cell's facts: what made it, its ref, tags and flags. */
 function DetailsWell(props: { node: ReadonlyState<StateNode | undefined> }) {
@@ -366,12 +370,7 @@ function CellView(props: { model: StateTreePageModel; ref: string }) {
             description={derive(node, kindWord)}
             trailing={
               <>
-                <Eye
-                  visible={derive(node, (n) => !n?.hidden)}
-                  name={label}
-                  onClick={() => void model.toggleVisible(ref)}
-                  busy={model.pending.busy(ref)}
-                />
+                <Eye action={model.eye(ref)} name={label} />
                 <MoreButton model={model} ref={ref} label={label} />
               </>
             }
@@ -383,15 +382,7 @@ function CellView(props: { model: StateTreePageModel; ref: string }) {
         <Show when={derive(node, (n) => (n?.failed ? (n.error ?? 'It failed.') : undefined))}>
           {(error) => (
             <div data-state-tree-error="">
-              <ViewError
-                action={
-                  <Button size="sm" icon={<Icon name="refresh-cw" />} onClick={() => void model.retry(ref)}>
-                    Retry
-                  </Button>
-                }
-              >
-                {error}
-              </ViewError>
+              <ViewError action={<Button size="sm" action={model.retrying(ref)} labelled />}>{error}</ViewError>
             </div>
           )}
         </Show>
@@ -449,7 +440,7 @@ function AddingView(props: { model: StateTreePageModel; adding: ApplyDraft }) {
               )}
             >
               {() =>
-                Object.keys(form.params).length ? (
+                hasFields(form) ? (
                   <div style="display: grid;" data-state-tree-form="">
                     <ParamsForm form={form} legend={LegendView} />
                   </div>
@@ -485,50 +476,49 @@ function Column(props: { model: StateTreePageModel }) {
   );
 }
 
-/** The panel (a `rail-tab` part's view, `fill`). */
-export const StateTreePage = domView<StructViewContext>(({ ctx }) => {
-  const model = new StateTreePageModel({
+/** The model of a viewer's state tree (`SceneStateTree.mount`). */
+export const stateTreeModel = (ctx: Pick<SceneContext, 'plugin' | 'viewer'>) =>
+  new StateTreePageModel({
     plugin: ctx.plugin,
-    run: (id, args) => ctx.viewer.run(id, args),
+    run: (id, args, options) => ctx.viewer.run(id, args, options),
     editors: ctx.viewer.editors,
   });
-  onCleanup(() => model.dispose());
-  // opened at the node it is about (`view.open`'s context), else at the cell of Scene's picked row
-  const openAt = (subject: unknown) =>
-    void model.openAt((subject as { node?: string } | undefined)?.node ?? scenePickedCell(ctx.viewer));
-  openAt(ctx.subject.value);
-  onCleanup(ctx.subject.listen(openAt));
-  return <StateTreeBody model={model} split={keptSplit(ctx, 'stateTree')} />;
-});
+
+/** The picked cell's part. */
+export const StateTreeCell = (props: { model: StateTreePageModel }) => (
+  <section data-state-tree-cell="" aria-label="Cell">
+    <Column model={props.model} />
+  </section>
+);
 
 /**
- * The panel's body over its model: the toolbar and the tree above, the cell below, split as Scene (`ViewSplit`; the
- * lower part `split.size` of it, half the panel until moved). Mounted by the panel; a test or a host may mount it over a
- * model of its own.
+ * The state tree over its model: the tree above, the cell below, split as Scene (`ViewSplit`; the lower part
+ * `split.size` of it, half the panel until moved). Its tools are Scene's toolbar's (`StateTreeTools`).
  */
 export function StateTreeBody(props: {
   model: StateTreePageModel;
   split?: { readonly size: ReadonlyState<number | undefined>; onResize(share: number): void };
+  /** What else may show in the cell's place (viewer › Animation): given the cell's part, the lower half. */
+  lower?(cell: () => HTMLElement): HTMLElement;
+  /** While true the tree alone: the cell is in another place (viewer › Hosts › Panels alone, Scene in two). */
+  alone?: ReadonlyState<boolean>;
 }) {
   const { model } = props;
+  const cell = () => (<StateTreeCell model={model} />) as HTMLElement;
   const split = props.split ?? { size: new State<number | undefined>(undefined), onResize: () => {} };
   return (
     <div data-state-tree-page="" style="display: flex; flex-direction: column; flex: 1; min-height: 0; min-width: 0;">
       {ViewSplit({
         top: (
           <div data-state-tree-main="">
-            <Toolbar model={model} />
             <CellTree model={model} />
           </div>
         ) as HTMLElement,
-        bottom: (
-          <section data-state-tree-cell="" aria-label="Cell">
-            <Column model={model} />
-          </section>
-        ) as HTMLElement,
+        bottom: props.lower ? props.lower(cell) : cell(),
         size: split.size,
         onResize: (share) => split.onResize(share),
         label: 'Resize the cell',
+        ...(props.alone ? { alone: props.alone } : {}),
       })}
     </div>
   );

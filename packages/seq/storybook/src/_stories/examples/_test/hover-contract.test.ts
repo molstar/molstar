@@ -85,5 +85,7 @@ describe('the hover contract: every drawn mark answers a hover with a hit, a mar
     for (const l of ['blocks', 'rows', 'bridge']) expect(layouts.has(l), l).toBe(true);
     // the sweep is a sample: a few marks a layer, still thousands of probes
     expect(all.reduce((n, r) => n + r.probes, 0)).toBeGreaterThan(2000);
+    // and hundreds of its cards name a letter, each checked against its sequence
+    expect(all.reduce((n, r) => n + r.letters, 0)).toBeGreaterThan(500);
   });
 });

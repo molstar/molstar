@@ -10,6 +10,7 @@ import { describe, expect, it, vi } from 'vitest';
 import { ParamDefinition as PD } from '@molstar/core/util/param-definition';
 import { State } from '@molstar/core/reactive';
 import { defaultOf } from '../fields.js';
+import type { CommandInvocation } from '../invocation.js';
 import { CommandManager, type OpenOptions } from '../manager.js';
 import type { CommandDefinition, CommandOutcome } from '../types.js';
 import { paramField } from '../../forms/param-fields.js';
@@ -311,5 +312,46 @@ describe('what waits before a run (commands §4.8)', () => {
     await done;
     expect(ran).toEqual([]);
     expect(manager.active.value).toBeUndefined();
+  });
+});
+
+describe('a required argument', () => {
+  const example = {
+    url: PD.Text('example', { isRequired: true, description: 'Where it is.' }),
+    n: PD.Optional(PD.Numeric(1)) as PD.Any,
+  };
+
+  it('is asked of what was given, never filled with the default; a form starts with it and sends it', async () => {
+    const run = vi.fn(async () => ({}));
+    const make = (more: Partial<CommandDefinition<Ctx>> = {}) => {
+      const context = new State<Ctx>({ picked: 'ref:a' });
+      const manager = new CommandManager<Ctx>({ readParam: paramField, context: context.asReadonly });
+      manager.register([{ id: 'get', title: 'Get', category: 'T', params: () => example, run, ...more }]);
+      return manager;
+    };
+    const manager = make();
+    expect(await manager.run('get', { n: 2 })).toMatchObject({
+      ok: false,
+      code: 'invalid',
+      field: 'url',
+      message: '"url" is required: Where it is.',
+    });
+    expect(run).not.toHaveBeenCalled();
+    expect(manager.catalogue()[0].arguments).toMatchObject([
+      { name: 'url', required: true },
+      { name: 'n', optional: true },
+    ]);
+    expect(await manager.run('get', { url: 'x' })).toMatchObject({ ok: true });
+    const opened = manager.open('get') as { kind: string; invocation: CommandInvocation<Ctx> };
+    expect(opened.kind).toBe('form');
+    expect(opened.invocation.args()).toEqual({ url: 'example' });
+    expect(opened.invocation.state.value).toMatchObject({ field: 'url', missing: [] });
+    opened.invocation.type('mine');
+    await opened.invocation.enter();
+    expect(run).toHaveBeenLastCalledWith({ url: 'mine' }, expect.anything(), expect.anything(), expect.anything());
+    // the command's own `defaults` are a value it starts with, not a suggestion
+    const own = make({ defaults: () => ({ url: 'mine' }) });
+    expect(await own.run('get')).toMatchObject({ ok: true });
+    expect(own.catalogue()[0].arguments[0]).toMatchObject({ value: 'mine' });
   });
 });

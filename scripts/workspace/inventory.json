@@ -19,7 +19,7 @@
       "private": true
     },
     {
-      "name": "@molstar/mvs-stories",
+      "name": "@molstar/mvs-stories-app",
       "path": "apps/mvs-stories",
       "kind": "app",
       "private": true
@@ -33,6 +33,12 @@
     {
       "name": "@molstar/struct-viewer-app",
       "path": "apps/struct-viewer",
+      "kind": "app",
+      "private": true
+    },
+    {
+      "name": "@molstar/stories-viewer-app",
+      "path": "apps/stories-viewer",
       "kind": "app",
       "private": true
     },
@@ -205,9 +211,93 @@
       "private": true
     },
     {
+      "name": "@molstar/struct-canvas-example",
+      "path": "examples/struct-canvas",
+      "kind": "example",
+      "private": true
+    },
+    {
+      "name": "@molstar/struct-in-page-example",
+      "path": "examples/struct-in-page",
+      "kind": "example",
+      "private": true
+    },
+    {
+      "name": "@molstar/struct-less-tabs-example",
+      "path": "examples/struct-less-tabs",
+      "kind": "example",
+      "private": true
+    },
+    {
+      "name": "@molstar/struct-parts-example",
+      "path": "examples/struct-parts",
+      "kind": "example",
+      "private": true
+    },
+    {
+      "name": "@molstar/struct-react-panel-example",
+      "path": "examples/struct-react-panel",
+      "kind": "example",
+      "private": true
+    },
+    {
+      "name": "@molstar/struct-own-look-example",
+      "path": "examples/struct-own-look",
+      "kind": "example",
+      "private": true
+    },
+    {
+      "name": "@molstar/struct-own-words-example",
+      "path": "examples/struct-own-words",
+      "kind": "example",
+      "private": true
+    },
+    {
+      "name": "@molstar/struct-density-example",
+      "path": "examples/struct-density",
+      "kind": "example",
+      "private": true
+    },
+    {
+      "name": "@molstar/struct-mutants-example",
+      "path": "examples/struct-mutants",
+      "kind": "example",
+      "private": true
+    },
+    {
+      "name": "@molstar/struct-notebook-example",
+      "path": "examples/struct-notebook",
+      "kind": "example",
+      "private": true
+    },
+    {
+      "name": "@molstar/struct-panel-example",
+      "path": "examples/struct-panel",
+      "kind": "example",
+      "private": true
+    },
+    {
       "name": "@molstar/examples-standalone",
       "path": "examples/standalone",
       "kind": "tests",
+      "private": true
+    },
+    {
+      "name": "@molstar/parts-in-page-example",
+      "path": "examples/parts-in-page",
+      "kind": "example",
+      "private": true
+    },
+    {
+      "name": "@molstar/script-in-page-example",
+      "path": "examples/script-in-page",
+      "kind": "example",
+      "private": true
+    },
+    {
+      "name": "@molstar/view-in-page-example",
+      "path": "examples/view-in-page",
+      "kind": "example",
       "private": true
     },
     {
@@ -301,6 +391,12 @@
       "private": false
     },
     {
+      "name": "@molstar/parts-extension",
+      "path": "packages/extensions/parts",
+      "kind": "extension",
+      "private": false
+    },
+    {
       "name": "@molstar/model-archive-extension",
       "path": "packages/extensions/model-archive",
       "kind": "extension",
@@ -321,6 +417,12 @@
     {
       "name": "@molstar/mvs",
       "path": "packages/struct/mvs/runtime",
+      "kind": "library",
+      "private": false
+    },
+    {
+      "name": "@molstar/mvs-stories",
+      "path": "packages/struct/mvs/stories",
       "kind": "library",
       "private": false
     },

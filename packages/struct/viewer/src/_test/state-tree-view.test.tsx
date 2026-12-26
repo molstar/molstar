@@ -13,7 +13,7 @@ import type { StructPlugin } from '@molstar/struct-plugin';
 import { until as waitUntil } from '@molstar/test-harness/wait';
 import { afterAll, afterEach, beforeAll, describe, expect, it, vi } from 'vitest';
 import { RootRef, StateTreePageModel } from '../views/state-tree/state-tree-model.js';
-import { StateTreeBody } from '../views/state-tree/state-tree-page.js';
+import { StateTreeBody, StateTreeTools } from '../views/state-tree/state-tree-page.js';
 import { loadStateTreePage } from '../views/state-tree/state-tree-view.js';
 import { defaultPlugin, load1cbs, microtasks, mountViewer } from './fixture.js';
 import { broken, Fragile, failedCell, fakeHost, fragile, Holder } from './state-tree-fixture.js';
@@ -96,7 +96,7 @@ async function openPage(args: object = {}) {
 }
 
 describe('the panel (F-TREE-1)', () => {
-  it('opens by its command at the cell of Scene’s picked row, docked with its rail icon, split as Scene', async () => {
+  it('opens by its command at the cell of Scene’s picked row, in Scene’s place, split as it', async () => {
     await open();
     await m!.viewer.run('view.open', { view: 'scene' });
     await settle();
@@ -106,14 +106,14 @@ describe('the panel (F-TREE-1)', () => {
     await click(row);
     await openPage();
     expect(m!.viewer.shell.page.value).toBeUndefined();
-    expect(viewOpen(m!.viewer.shell.layout.value, 'core.tab.state-tree')).toBe(true);
+    expect(viewOpen(m!.viewer.shell.layout.value, 'core.tab.scene')).toBe(true);
     expect(rowOf(page()!, cartoon.ref)!.getAttribute('aria-selected')).toBe('true');
     // the part below shows that cell, a divider between (ui's ViewSplit)
     const column = page()!.querySelector<HTMLElement>('[data-state-tree-cell]')!;
     expect(column.textContent).toContain(cartoon.label);
     expect(page()!.querySelector('[role="separator"][aria-label="Resize the cell"]')).not.toBeNull();
-    // on the rail; no Add under the root (the root is filled from Home)
-    expect(m!.el.querySelector('nav button[aria-label="State tree"]')).not.toBeNull();
+    // in Scene, not on the rail; no Add under the root (the root is filled from Home)
+    expect(m!.el.querySelector('nav button[aria-label="State tree"]')).toBeNull();
     expect(button(page()!, 'Add under the root')).toBeUndefined();
     // the old page's id still opens it
     expect((await m!.viewer.run('view.open', { view: 'core.page.state-tree' })).ok).toBe(true);
@@ -163,7 +163,7 @@ describe('the panel (F-TREE-1)', () => {
   it('the filter keeps the matches and the cells above them; nothing matching says so with Clear', async () => {
     await open();
     await openPage();
-    const input = page()!.querySelector<HTMLInputElement>('input[aria-label="Filter cells"]')!;
+    const input = m!.el.querySelector<HTMLInputElement>('input[aria-label="Filter cells"]')!;
     input.value = 'cartoon';
     input.dispatchEvent(new Event('input', { bubbles: true }));
     flush();
@@ -183,7 +183,7 @@ describe('the panel (F-TREE-1)', () => {
 });
 
 describe('a row’s async state (ui styles §8.5, ui’s `Pending`)', () => {
-  it('Scene’s eye and the state tree’s, on a deferred command: a spinner in the eye’s place, disabled, aria-busy, until it settles', async () => {
+  it('Scene’s eye and the state tree’s, on a deferred command: one key, both aria-busy at once and pressable (a press turns it back), a spinner in the eye’s place after a wait, until it settles', async () => {
     await open();
     // the visibility commands held until released (deferred), every other run as it is
     const gates: (() => void)[] = [];
@@ -204,13 +204,14 @@ describe('a row’s async state (ui styles §8.5, ui’s `Pending`)', () => {
         row: row.getAttribute('aria-busy'),
         eye: eye.getAttribute('aria-busy'),
         disabled: eye.getAttribute('aria-disabled') === 'true',
-        spinner: !!eye.querySelector('.msui-button-spin'),
+        spinner: !!eye.querySelector('.msui-working-spinner'),
         // the eye's own icon kept, hidden while the spinner is in its place
-        eyeHidden: !!eye.querySelector('span[hidden] svg'),
+        eyeHidden: !!eye.querySelector('[data-spinner="slot"] > svg'),
       };
     };
     const idle = { row: null, eye: null, disabled: false, spinner: false, eyeHidden: false };
-    const busy = { row: 'true', eye: 'true', disabled: true, spinner: true, eyeHidden: true };
+    const pressed = { row: 'true', eye: 'true', disabled: false, spinner: false, eyeHidden: false };
+    const busy = { ...pressed, spinner: true, eyeHidden: true };
     const cartoon = nodeOf('representation');
 
     // one: Scene's row
@@ -223,24 +224,27 @@ describe('a row’s async state (ui styles §8.5, ui’s `Pending`)', () => {
     sceneRow().querySelector<HTMLButtonElement>('button[aria-pressed]')!.click();
     flush();
     await microtasks();
+    expect(state(sceneRow())).toEqual(pressed);
+    await until(() => state(sceneRow()).spinner);
     expect(state(sceneRow())).toEqual(busy);
 
-    // two: the state tree's row, while Scene's still runs
+    // two: the state tree's row, while Scene's still runs: the same edit, at work with no press of its own
     await openPage({ node: cartoon.ref });
     const treeRow = () => rowOf(page()!, cartoon.ref)!;
-    expect(state(treeRow())).toEqual(idle);
-    treeRow().querySelector<HTMLButtonElement>('button[aria-pressed]')!.click();
-    flush();
-    await microtasks();
+    expect(treeRow().querySelector('button[aria-pressed]')!.getAttribute('aria-pressed')).toBe('false');
+    await until(() => state(treeRow()).spinner);
     expect(state(treeRow())).toEqual(busy);
 
     // released: each settles, and the row says so
-    expect(gates).toHaveLength(2);
+    expect(gates).toHaveLength(1);
     for (const go of gates.splice(0)) go();
     await settle();
+    // once shown it stays a while (ui action §5)
+    await until(() => !state(treeRow()).spinner);
     expect(state(treeRow())).toEqual(idle);
-    await m!.viewer.run('view.open', { view: 'scene' });
+    m!.viewer.stateTree.back();
     await settle();
+    await until(() => !state(sceneRow()).spinner);
     expect(state(sceneRow())).toEqual(idle);
   });
 });
@@ -356,7 +360,15 @@ describe('over a fake tree', () => {
     el.style.height = '600px';
     document.body.append(el);
     disposers.push(
-      render(() => <StateTreeBody model={model} />, el),
+      render(
+        () => (
+          <>
+            <StateTreeTools model={model} />
+            <StateTreeBody model={model} />
+          </>
+        ),
+        el,
+      ),
       () => model.dispose(),
       () => el.remove(),
     );

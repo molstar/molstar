@@ -188,6 +188,8 @@ export class ContextMenus<T> {
     const cut = main.length > most ? main.splice(most) : [];
     const rest = [...cut, ...more];
     if (!rest.length) return main;
+    // one row past the cut is itself: More… would take its line
+    if (cut.length === 1 && !more.length) return [...main, cut[0]];
     // More… a submenu with a hairline above it (context-menu §3)
     return [...main, { id: MoreRowId, label: this.labels.more, separated: true, items: rest }];
   }

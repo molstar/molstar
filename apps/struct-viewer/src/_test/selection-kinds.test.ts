@@ -52,7 +52,7 @@ const section = (id: string) => el.querySelector<HTMLElement>(`[data-section="${
 const apply = (id: string) =>
   [...section(id).querySelectorAll<HTMLButtonElement>('button')].find((b) => b.textContent?.trim() === 'Apply');
 async function openPanel() {
-  const { loadSelectionPanel } = await import('@molstar/struct-viewer/views/selection/selection-tab');
+  const { loadSelectionPanel } = await import('@molstar/struct-viewer/testing');
   await loadSelectionPanel();
   await app.viewer.run('view.open', { view: 'selection' });
   await settle();

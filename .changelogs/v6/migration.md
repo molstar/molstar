@@ -1559,8 +1559,9 @@ The `preferWebgl1` option and the `prefer-webgl1` URL parameter of the Viewer an
 
 WebGL1 is asked for by listing only its backend, nothing else: `PluginFeatureDetection.preferWebGl1` (iOS and Safari
 15.1–15.3 no longer default to WebGL1), `PluginConfig.General.PreferWebGl1` (use
-`PluginConfig.General.GraphicsBackends: [WebGLBackend]`), `Canvas3DContext.Attribs.preferWebGl1`, the `preferWebGl1`
-attribute of `getGLContext` and the `preferWebGl1` option of the backend sets' `getDefaultGraphicsBackends` are removed.
+`PluginConfig.General.GraphicsBackends: [WebGLBackend]`; the classic global `molstar` keeps the item, read by its
+Viewer), `Canvas3DContext.Attribs.preferWebGl1`, the `preferWebGl1` attribute of `getGLContext` and the `preferWebGl1`
+option of the backend sets' `getDefaultGraphicsBackends` are removed.
 
 ### `Download`, `ReadFile` and `DownloadBlob` give Response Data
 

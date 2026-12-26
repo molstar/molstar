@@ -6,12 +6,14 @@
  * @author David Sehnal <david.sehnal@gmail.com>
  */
 
-// The bottom row stays down (viewer › Stage, The scale bar; ui stage §2, The bottom row stays down): with the scale bar
-// on at a compact stage, the selection bar and the notice of its clearing show and go, and the corner's toolbar keeps
-// its place; the engine draws the scale bar above what lies over it instead. jsdom lays nothing out: the notice's box is given as laid
-// out over the scale bar, the frames run by hand (where a measure once a frame would run).
+// The bottom row stays down (viewer › Stage, The scale bar; ui stage §2, The bottom row stays down): with the axes and
+// the scale on at a compact stage, the selection bar and the notice of its clearing show and go, and the corner's
+// toolbar keeps its place; the engine draws the axes above what lies over them instead, and never its own scale: the
+// row has the page's. jsdom lays nothing out: the notice's box is given as laid out over the axes, the frames run by
+// hand (where a measure once a frame would run).
 
 import type { StructPlugin } from '@molstar/struct-plugin';
+import { formatLength, niceValue, worldPerPixel } from '@molstar/graphics/canvas3d/helper/scale-line';
 import { standInCanvasHost } from '@molstar/struct-plugin/testing-canvas';
 import { DomHost } from '@molstar/ui/dom';
 import { afterAll, beforeAll, describe, expect, it, vi } from 'vitest';
@@ -42,7 +44,7 @@ function stubSizes() {
   };
 }
 
-describe('the bottom row stays down over the scale bar', () => {
+describe('the bottom row stays down over the axes', () => {
   let plugin: StructPlugin;
   let m: Awaited<ReturnType<typeof mountViewer>>;
   const sizes = stubSizes();
@@ -51,11 +53,11 @@ describe('the bottom row stays down over the scale bar', () => {
     while (frames.length) frames.shift()!();
   };
   let drawn: () => any;
+  const canvas = standInCanvasHost([380, 400]);
   beforeAll(async () => {
     vi.spyOn(DomHost, 'requestAnimationFrame').mockImplementation((fn) => (frames.push(() => fn(0)), 0));
     plugin = await defaultPlugin();
     await load1cbs(plugin);
-    const canvas = standInCanvasHost([380, 400]);
     // what the canvas draws: under the plugin's own props, which never say a raise
     const own = Object.getOwnPropertyDescriptor(canvas.canvas3d, 'props')!.get!;
     drawn = () => own.call(canvas.canvas3d).camera.helper;
@@ -99,26 +101,59 @@ describe('the bottom row stays down over the scale bar', () => {
       s.textContent?.includes('Selection cleared'),
     )!;
     expect(slot).toBeTruthy();
-    // as laid out at 380 px: the notice at the bottom row's centre, over the scale bar's 120 px at the middle
+    // as laid out at 380 px: the notice at the bottom row's centre, over the axes' 60 px at the left
     slot.getBoundingClientRect = () =>
-      ({ left: 60, top: 356, right: 320, bottom: 388, width: 260, height: 32 }) as DOMRect;
+      ({ left: 40, top: 356, right: 340, bottom: 388, width: 300, height: 32 }) as DOMRect;
     stage.setSize(380, 401);
     stage.setSize(380, 400);
     await settle();
-    stays('the notice shown over the scale bar');
-    // both are drawn above the notice, which lies over the axes' corner too; the status stands beside the axes
+    stays('the notice shown over the axes');
+    // the axes are drawn above the notice, which lies over their corner; the status stands beside them
+    const rest = (plugin.models.settings.device.value.cameraHelper as any).axes.params.locationOffsetY;
     const up = () => {
       const helper = drawn();
-      return [helper.axes.params.locationOffsetY, helper.scale.params.locationOffsetY];
+      return [helper.axes.params.locationOffsetY - rest, helper.scale.name];
     };
-    expect(up()).toEqual([0, 0]);
+    expect(up()).toEqual([0, 'off']);
     sizes.resize(root, { width: 380, height: 400 });
     await plugin.settle();
-    expect(up()).toEqual([44, 44]);
-    expect(root.style.getPropertyValue('--msui-stage-drawn-left')).toBe('83px');
+    expect(up()).toEqual([44, 'off']);
+    expect(root.style.getPropertyValue('--msui-stage-drawn-left')).toBe('60px');
     slot.remove();
     sizes.resize(root, { width: 380, height: 400 });
     await plugin.settle();
-    expect(up()).toEqual([0, 0]);
+    expect(up()).toEqual([0, 'off']);
+  });
+
+  it('the scale in the row says the camera’s, the device’s setting on and as it asks', async () => {
+    const scale = () => m.el.querySelector<HTMLElement>('[data-msui-stage] [role="img"][aria-label^="Scale"]');
+    const { canvas3d } = canvas;
+    const drew = () => {
+      (canvas3d.didDraw as unknown as { next(v: number): void }).next(1);
+      return microtasks();
+    };
+    // what the canvas's own line would say
+    await drew();
+    const px = plugin.models.camera.perPixel().value!;
+    expect(px).toBeCloseTo(worldPerPixel(canvas3d.camera, 1), 9);
+    const value = niceValue(120 * px);
+    expect(scale()!.textContent).toBe(formatLength(value));
+    const line = scale()!.lastElementChild as HTMLElement;
+    expect(line.style.inlineSize).toBe(`${Math.round(value / px)}px`);
+    const helper = plugin.models.settings.device.value.cameraHelper as any;
+    const set = (next: unknown) =>
+      plugin.commands.run('settings.set', {
+        area: 'device',
+        values: { cameraHelper: { ...helper, scale: next } },
+      } as never);
+    await set({ name: 'on', params: { ...helper.scale.params, unit: 'nanometer' } });
+    await settle();
+    expect(scale()!.textContent).toBe(formatLength(value, 'nanometer'));
+    await set({ name: 'off', params: {} });
+    await settle();
+    expect(scale()).toBeNull();
+    await set(helper.scale);
+    await settle();
+    expect(scale()!.textContent).toBe(formatLength(value));
   });
 });

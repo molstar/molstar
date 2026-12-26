@@ -58,7 +58,7 @@ describe('facts and Entities at scale', () => {
       const large = repeated(Math.ceil(atoms / base.elementCount));
       expect(large.elementCount).toBeGreaterThanOrEqual(atoms);
       let t0 = performance.now();
-      within(FactsMs, () => surveyStructure(large));
+      within(FactsMs, () => surveyStructure(large, 'auth'));
       const passMs = performance.now() - t0;
       const loaded = await loadedAs(large, 'facts');
       t0 = performance.now();
@@ -83,7 +83,7 @@ describe('facts and Entities at scale', () => {
     async (within) => {
       const chains = isBounded(within) ? 2000 : 200;
       const large = repeated(Math.ceil(chains / base.units.length));
-      const survey = surveyStructure(large);
+      const survey = surveyStructure(large, 'auth');
       expect(survey.chains.length).toBeGreaterThanOrEqual(chains);
       let t0 = performance.now();
       within(Frame, () => entityRows(p.models.scene.get(one.structure)!, survey));

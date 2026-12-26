@@ -2,7 +2,17 @@
   "name": "@molstar/io",
   "version": "6.0.0-dev.1",
   "type": "module",
-  "description": "Mol* io: readers and writers for CIF, BinaryCIF, PDB, CCP4 and other formats, as plain data",
+  "description": "Read and write molecular file formats in JavaScript: mmCIF, BinaryCIF, PDB, SDF, MOL2, CCP4, XTC and more.",
+  "keywords": [
+    "molstar",
+    "cif",
+    "mmcif",
+    "bcif",
+    "pdb",
+    "sdf",
+    "mol2",
+    "parser"
+  ],
   "license": "MIT",
   "repository": {
     "type": "git",

@@ -1,44 +1,30 @@
 /**
- * Copyright (c) 2025 mol* contributors, licensed under MIT, See LICENSE file for more info.
+ * Copyright (c) 2025-2026 mol* contributors, licensed under MIT, See LICENSE file for more info.
  *
  * @author David Sehnal <david.sehnal@gmail.com>
  */
 
+import { toBase64 } from './base64.js';
+
+const FileTypes: { readonly [extension: string]: string } = {
+  jpg: 'image/jpeg',
+  jpeg: 'image/jpeg',
+  png: 'image/png',
+  gif: 'image/gif',
+  webp: 'image/webp',
+  svg: 'image/svg+xml',
+  mp3: 'audio/mpeg',
+  wav: 'audio/wav',
+  ogg: 'audio/ogg',
+};
+
+/** The media type of a picture or a sound by its file name; undefined for any other. */
+export function fileType(name: string): string | undefined {
+  const extension = /\.([^.]+)$/.exec(name)?.[1].toLowerCase();
+  return extension && Object.hasOwn(FileTypes, extension) ? FileTypes[extension] : undefined;
+}
+
 export async function fileToDataUri(file: File): Promise<string> {
-  const filename = file.name.toLowerCase() || 'file';
-  const isImage = ['jpg', 'jpeg', 'png', 'gif', 'webp'].some((ext) => filename.endsWith(`.${ext}`));
-  const isAudio = ['mp3', 'wav', 'ogg'].some((ext) => filename.endsWith(`.${ext}`));
-
-  let type = 'application/octet-stream';
-  if (isImage) {
-    const ext = filename.split('.').pop()?.toLowerCase();
-    switch (ext) {
-      case 'jpg':
-        type = 'image/jpeg';
-        break;
-      default:
-        type = `image/${ext}`;
-        break;
-    }
-  } else if (isAudio) {
-    const ext = filename.split('.').pop()?.toLowerCase();
-    switch (ext) {
-      case 'mp3':
-        type = 'audio/mpeg';
-        break;
-      default:
-        type = `audio/${ext}`;
-        break;
-    }
-  }
-
-  const bytes = await file.arrayBuffer();
-  const reader = new FileReader();
-  reader.readAsDataURL(new Blob([bytes], { type }));
-  const data = await new Promise<string>((resolve, reject) => {
-    reader.onload = () => resolve(reader.result as string);
-    reader.onerror = () => reject(reader.error);
-  });
-
-  return data;
+  const type = fileType(file.name) ?? 'application/octet-stream';
+  return `data:${type};base64,${toBase64(new Uint8Array(await file.arrayBuffer()))}`;
 }

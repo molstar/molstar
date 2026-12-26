@@ -85,7 +85,8 @@ export const RowActions: StoryObj = {
 
 /**
  * A tree over its inspector on one ratio (`ViewSplit`, styles §8.4): fold or open rows (Add rows, Fewer rows) and the
- * divider stays; drag it or use the arrow keys, Home and End; the panel resized keeps the ratio. Light and dark.
+ * divider stays; drag it or use the arrow keys, Home and End; the panel resized keeps the ratio. Alone: the rows have
+ * the room, the inspector is in another place. Light and dark.
  */
 export const FixedSplit: StoryObj = {
   render: () =>
@@ -96,6 +97,7 @@ export const FixedSplit: StoryObj = {
           {() => {
             const count = state(6);
             const size = state<number | undefined>(undefined);
+            const alone = state(false);
             const rows = (
               <div style="overflow: auto; min-height: 0;">
                 <For each={derive(count, (n) => Array.from({ length: n }, (_, i) => i + 1))} by={(i) => i}>
@@ -118,6 +120,9 @@ export const FixedSplit: StoryObj = {
                   <Button size="sm" onClick={() => count.set(Math.max(1, count.value - 6))}>
                     Fewer rows
                   </Button>
+                  <Button size="sm" pressed={alone} onClick={() => alone.set(!alone.value)}>
+                    Alone
+                  </Button>
                 </div>
                 {ViewSplit({
                   top: rows,
@@ -125,6 +130,7 @@ export const FixedSplit: StoryObj = {
                   size,
                   onResize: (share) => size.set(share),
                   label: 'Resize the inspector',
+                  alone,
                 })}
               </div>
             );

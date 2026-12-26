@@ -4,10 +4,10 @@
  * @author David Sehnal <david.sehnal@gmail.com>
  */
 
-import type { StructExtension, StructPlugin } from '@molstar/struct-plugin';
+import type { StructExtension, StructPlugin, AssetManagerProvider } from '@molstar/struct-plugin';
 import { DefaultStructPluginSpec } from '@molstar/struct-plugin/default';
-import type { AssetManagerProvider } from '@molstar/struct-plugin/engine/ports';
 import { recordingAssets, testStructPlugin } from '@molstar/struct-plugin/testing';
+import { until } from '@molstar/test-harness/wait';
 import { afterEach, describe, expect, it } from 'vitest';
 import { Engines } from '../struct/engine.js';
 import { AssemblySymmetry, type AssemblySymmetryModel } from '../struct-plugin.js';
@@ -79,6 +79,27 @@ describe('assembly symmetry: the fetch', () => {
     expect((await b).ok).toBe(true);
     expect(assets.reads.filter((u) => u === RcsbGraphQl)).toHaveLength(1);
     expect(model(p).row(structure).value).toMatchObject({ fetching: false });
+  });
+
+  it('Cancel ends the read at once: each asker leaves alone, the last ends the query, no failure is shown', async () => {
+    const assets = gatedAssets(HemoglobinSymmetry);
+    const { p, structure } = await setup(assets);
+    const ask = (signal: AbortSignal) =>
+      p.commands.run('assembly-symmetry.fetch' as never, { structure } as never, { origin: 'person', signal } as never);
+    const [one, two] = [new AbortController(), new AbortController()];
+    const [a, b] = [ask(one.signal), ask(two.signal)];
+    await assets.reached();
+    one.abort();
+    expect(await a).toMatchObject({ ok: false, code: 'aborted' });
+    expect(model(p).row(structure).value.fetching).toBe(true);
+    // the gate stays shut: only the read's own end lets the second go
+    two.abort();
+    expect(await b).toMatchObject({ ok: false, code: 'aborted' });
+    await until(() => expect(model(p).row(structure).value.fetching).toBe(false));
+    expect(model(p).row(structure).value.error).toBeUndefined();
+    // asked again, it is read again
+    assets.release();
+    expect((await run(p, 'assembly-symmetry.fetch', { structure })).ok).toBe(true);
   });
 
   it('a result landing after its structure was removed is dropped, and leaves no status for it', async () => {

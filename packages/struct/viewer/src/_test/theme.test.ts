@@ -12,8 +12,10 @@ import { styleText } from '@molstar/ui/styles/registry';
 import { Color } from '@molstar/core/util/color';
 import type { StructPlugin } from '@molstar/struct-plugin';
 import { CanvasCardModel } from '../views/looks/canvas-card-model.js';
-import { createStructViewer, DefaultStructViewerSpec, ViewerCss, ViewerRoot } from '../index.js';
+import { createStructViewer, DefaultStructViewerSpec, type StructViewerSpec, ViewerCss, ViewerRoot } from '../index.js';
 import { nextTheme, ThemeNames } from '@molstar/ui/styles/theme';
+import { SettingsViewModel } from '../views/settings/settings-model.js';
+import { pickedTheme, setPageTheme } from '../theme.js';
 import { defaultPlugin, mountViewer } from './fixture.js';
 
 // UI themes and style isolation (F-THEME-1, F-THEME-2; viewer › Themes).
@@ -56,6 +58,27 @@ describe('UI themes', () => {
     await n.close();
   });
 
+  it('a pick is kept, the theme the page shows already too; the page’s taken back shows it', async () => {
+    const m = await mountViewer(plugin, { ...DefaultStructViewerSpec(), theme: 'blue' });
+    const picked: unknown[] = [];
+    const sub = pickedTheme(plugin).subscribe((t) => picked.push(t));
+    setPageTheme(plugin, 'dark');
+    expect(picked.at(-1)).toBeUndefined();
+    await plugin.commands.run('settings.set', { area: 'layout', values: { theme: 'dark' } });
+    expect(picked.at(-1)).toBe('dark');
+    setPageTheme(plugin, 'light');
+    expect([m.viewer.theme.value, picked.at(-1)]).toEqual(['light', 'dark']);
+    setPageTheme(plugin, undefined);
+    expect(m.viewer.theme.value).toBe('dark');
+    await plugin.settle();
+    sub.unsubscribe();
+    await m.close();
+    // the next visit's
+    const n = await mountViewer(plugin, { ...DefaultStructViewerSpec(), theme: 'light' });
+    expect(n.viewer.theme.value).toBe('dark');
+    await n.close();
+  });
+
   it('the theme’s light or dark is the plugin’s `uiTheme` (what the background behavior follows); blue and contrast are dark', async () => {
     const m = await mountViewer(plugin, { ...DefaultStructViewerSpec(), theme: 'light' });
     try {
@@ -93,6 +116,55 @@ describe('UI themes', () => {
       await m.close();
       await fresh.dispose();
     }
+  });
+
+  it('the background set up at the start is no edit: no step, no changed view, nothing kept, no Reset in Settings', async () => {
+    for (const background of [undefined, '#fbf7ef']) {
+      const fresh = await defaultPlugin();
+      const m = await mountViewer(fresh, { ...DefaultStructViewerSpec(), ...(background ? { background } : {}) });
+      const settings = new SettingsViewModel(fresh);
+      const follows = () => fresh.behaviors.list().find((b) => b.id === 'look.behavior.background-follows-ui')!;
+      try {
+        await fresh.settle();
+        expect(follows().enabled).toBe(true);
+        expect(fresh.models.history.steps.value).toEqual([]);
+        expect([...m.viewer.shell.changedViews.changed.value]).toEqual([]);
+        expect(settings.changed(follows())).toBe(false);
+        // the person's own switch is one: Reset goes back to what the page set up
+        await settings.setEnabled(follows().id, false);
+        expect(settings.changed(follows())).toBe(true);
+        await settings.reset(follows().id);
+        expect(follows().enabled).toBe(true);
+        expect(settings.changed(follows())).toBe(false);
+      } finally {
+        settings.dispose();
+        await m.close();
+        await fresh.dispose();
+      }
+    }
+  });
+
+  it('the background given: one color, or one a theme’s light and dark; what is no color, or lets the page through, refused', async () => {
+    const shown = async (background: StructViewerSpec['background'], theme: 'light' | 'dark') => {
+      const fresh = await defaultPlugin();
+      try {
+        const m = await mountViewer(fresh, { theme, background, backgroundFollowsTheme: false });
+        await fresh.settle();
+        const { canvas } = fresh.models;
+        const out = [canvas.shownBackground().value, canvas.look().value.background.color];
+        await m.close();
+        return out;
+      } finally {
+        await fresh.dispose();
+      }
+    };
+    const own = 0x000000;
+    expect(await shown('#fbf7ef', 'dark')).toEqual([0xfbf7ef, own]);
+    const two = { light: 0xfbf7ef, dark: 'rgb(22, 32, 43)' };
+    expect(await shown(two, 'light')).toEqual([0xfbf7ef, own]);
+    expect(await shown(two, 'dark')).toEqual([0x16202b, own]);
+    await expect(shown('transparent', 'light')).rejects.toThrow('not opaque');
+    await expect(shown('nonsense', 'light')).rejects.toThrow('"nonsense" is not a color');
   });
 
   it("Settings' Background row shows the color the canvas shows; Transparent leaves it the theme's", async () => {
@@ -258,7 +330,8 @@ describe('high contrast', () => {
 describe('style isolation', () => {
   it("F-THEME-2: the viewer's styles are in @molstar/ui's layers and every rule is scoped to its root", () => {
     expect(ViewerCss.trim().startsWith('@layer msui.')).toBe(true);
-    const selectors = [...ViewerCss.matchAll(/^\s*([^@{}\n][^{}]*)\{/gm)].map((m) => m[1].trim());
+    // (an at-rule, `@media`, is no selector: the rules in it are)
+    const selectors = [...ViewerCss.matchAll(/^[ \t]*([^@{}\s][^{}]*)\{/gm)].map((m) => m[1].trim());
     expect(selectors.length).toBeGreaterThan(0);
     for (const s of selectors)
       for (const part of s.split(',')) expect(part.trim().startsWith(`[${ViewerRoot}]`)).toBe(true);

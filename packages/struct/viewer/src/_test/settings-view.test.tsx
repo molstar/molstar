@@ -14,7 +14,7 @@ import { DefaultStructPluginSpec } from '@molstar/struct-plugin/default';
 import { testStructPlugin } from '@molstar/struct-plugin/testing';
 import { loadSettingsPanel } from '../views/settings/settings-tab.js';
 import { State } from '@molstar/core/reactive';
-import type { KeptItem } from '../index.js';
+import type { KeptItem } from '../views/settings/settings-model.js';
 import { defaultPlugin, key, microtasks, mountViewer } from './fixture.js';
 
 // The Settings tab in jsdom (viewer › Settings): its sections, the search, Behaviors, Storage.

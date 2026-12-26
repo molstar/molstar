@@ -1,6 +1,9 @@
 # @molstar/engine-headless
 
-Mol* engine in Node: run a plugin without a browser and render screenshots
+Make images of molecules in Node, without a browser.
+
+For a molecule in a web page, start with [`molstar`](https://molstar.org/docs/v6/start/in-a-page/); in an app, with
+[`@molstar/struct-viewer`](https://molstar.org/docs/v6/viewers/embedding-struct/).
 
 Runs a Mol* plugin in Node with a canvas host, for rendering images from scripts and tools. It provides the headless
 plugin context and a screenshot helper; the native GL and canvas modules are supplied by the caller. Used by Node

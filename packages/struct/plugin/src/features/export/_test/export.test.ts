@@ -181,12 +181,14 @@ describe('one image path: export.image and StructView.image', () => {
     const d = await p.plugin.commands.run('export.image', { size: 'hd' }, { dryRun: true });
     expect(d).toMatchObject({ ok: false, code: 'blocked', detail: { code: 'struct.view.none' } });
     expect(p.models.export.resolve({ size: 'hd' })).toMatchObject({ width: 1280, height: 720 });
-    // with a view, the command's dry run answers
-    await p.plugin.attachCanvas(withImagePass(standInCanvasHost(), fakeImagePass()).host);
-    expect(await p.plugin.commands.run('export.image', { size: 'hd' }, { dryRun: true })).toMatchObject({
-      ok: true,
-      value: { width: 1280, height: 720 },
-    });
+    // with a view, the command's dry run answers; while its canvas is made both wait for it, the plan read then
+    const attached = p.plugin.attachCanvas(withImagePass(standInCanvasHost([320, 200]), fakeImagePass()).host);
+    expect(p.plugin.canvas.value.status).toBe('making');
+    const planned = p.plugin.commands.run('export.image', { size: 'hd' }, { dryRun: true });
+    const image = p.plugin.commands.run('export.image', { size: 'viewport' });
+    await attached;
+    expect(await planned).toMatchObject({ ok: true, value: { width: 1280, height: 720 } });
+    expect(await image).toMatchObject({ ok: true, message: '320 × 200' });
   });
 
   it('a crop box is clamped to the frame: 1001 px wide, from the middle, half of it', async () => {
@@ -222,6 +224,20 @@ describe('one image path: export.image and StructView.image', () => {
     // the viewport is the view's size
     const rgba = (await view.image({ size: 'viewport', format: 'rgba' })) as Uint8Array;
     expect(rgba.length).toBe(320 * 200 * 4);
+  });
+
+  it('cancelled while it draws, an image of one tile is none', async () => {
+    const fake = fakeImagePass();
+    await p.plugin.attachCanvas(withImagePass(standInCanvasHost([320, 200]), fake).host);
+    const stop = new AbortController();
+    const pixels = fake.pass.getPixels.bind(fake.pass);
+    fake.pass.getPixels = (async (...args: Parameters<typeof pixels>) => {
+      const r = await pixels(...args);
+      stop.abort();
+      return r;
+    }) as typeof pixels;
+    const r = await p.plugin.commands.run('export.image', { size: 'viewport' }, { signal: stop.signal });
+    expect(r).toMatchObject({ ok: false, code: 'aborted' });
   });
 
   it("the Export view's run: a print size (20 × 10 mm at 254 DPI) cropped to its right half, a PNG of 100 × 100", async () => {

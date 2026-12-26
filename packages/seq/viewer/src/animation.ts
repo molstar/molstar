@@ -26,6 +26,12 @@ interface Running {
   live: boolean;
 }
 
+/**
+ * The most a frame moves a motion on, ms: work that holds the page up (a focus building its geometry) pauses a motion, it
+ * does not run its time out unseen.
+ */
+const FrameMost = 50;
+
 /** The time a request reached, [0, 1]. */
 const timeOf = (r: Running, now: number) => {
   const d = r.options.duration;
@@ -40,9 +46,14 @@ export function frameAnimation(): SeqAnimationPort {
   return (participant: SeqAnimationParticipant): SeqAnimation => {
     const running = new Set<Running>();
     let frame: number | undefined;
+    // the motions' own time: the page's, a long frame counted as `FrameMost`
+    let now = 0;
+    let last = 0;
     const tick = () => {
       frame = undefined;
-      const now = DomHost.now();
+      const page = DomHost.now();
+      now += Math.min(FrameMost, page - last);
+      last = page;
       for (const r of [...running]) {
         if (!r.live) continue;
         const t = timeOf(r, now);
@@ -58,7 +69,9 @@ export function frameAnimation(): SeqAnimationPort {
     };
     return {
       request(plan, options): AnimationRequest {
-        const r: Running = { plan, options, t0: DomHost.now(), live: true };
+        // the first of them starts the clock; one beside another starts at the last frame's time
+        if (!running.size) last = DomHost.now();
+        const r: Running = { plan, options, t0: now, live: true };
         running.add(r);
         frame ??= requestFrameCallback(tick);
         return {

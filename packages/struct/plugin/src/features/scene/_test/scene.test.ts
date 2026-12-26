@@ -71,7 +71,7 @@ describe('scene.describe', () => {
   it('says the scene in words, node by node, and the hidden cells on request (F-SCENE-9)', async () => {
     const text = (await p.run<string>('scene.describe')).data!;
     expect(text.split('\n')).toEqual([
-      `structure '1CBS' (${one.structure})`,
+      `#1 structure '1CBS' (${one.structure})`,
       `  component 'Polymer' (${one.polymer})`,
       `    representation 'Cartoon' (${one.cartoon})`,
     ]);

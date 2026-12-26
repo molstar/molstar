@@ -2,6 +2,10 @@
 
 Mol* graphics: WebGL and WebGPU rendering, geometry, themes, representations and the Canvas3D
 
+A layer under the viewers. For a molecule in a web page, start with
+[`molstar`](https://molstar.org/docs/v6/start/in-a-page/); in an app, with
+[`@molstar/struct-viewer`](https://molstar.org/docs/v6/viewers/embedding-struct/).
+
 The canvas, its passes and effects, and the GL layer under them (WebGL and WebGPU), with geometry, themes and
 representations on top. It is the layer between `@molstar/model` and `@molstar/engine`, for plugin and app authors who
 need the renderer directly. Main entries include `@molstar/graphics/canvas3d/canvas3d` and

@@ -2,6 +2,7 @@
  * Copyright (c) 2026 mol* contributors, licensed under MIT, See LICENSE file for more info.
  *
  * @author Alexander Rose <alexander.rose@weirdbyte.de>
+ * @author David Sehnal <david.sehnal@gmail.com>
  */
 
 import { Task } from '@molstar/core/task';
@@ -311,9 +312,8 @@ export function parseMtz(buffer: Uint8Array, name: string): Task<Result<MtzFile>
       const data = new Float32Array(nValues);
 
       if (littleEndian === SimpleBuffer.IsNativeEndianLittle) {
-        // Fast path: copy directly
-        const src = new Float32Array(buffer.buffer, buffer.byteOffset + dataByteStart, nValues);
-        data.set(src);
+        // copied as bytes: the file may be a view at any offset (one inside an archive)
+        new Uint8Array(data.buffer).set(buffer.subarray(dataByteStart, dataByteEnd));
       } else {
         // Byte-swap each 4-byte float
         for (let i = 0; i < nValues; i++) {

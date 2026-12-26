@@ -4,7 +4,7 @@
  * @author David Sehnal <david.sehnal@gmail.com>
  */
 
-import type { Coverage, FormatRuntime, OpenedSource } from './protocol.js';
+import { type Coverage, type FormatRuntime, type OpenedSource, readWithNow, type RegionRequest } from './protocol.js';
 
 // Internal to the package (the store, the resolver, the context read it; no other package does). Values channels
 // (_spec/store.md "Data", Store, Channels): a `values` node's `field` reads one column of a source
@@ -40,8 +40,17 @@ export function fieldChannel(inner: OpenedSource, field: string): OpenedSource {
   const { nodes: _, ...coverage } = inner.coverage;
   return {
     coverage: coverage as Coverage,
-    read: (request, signal) =>
-      inner.read({ ...request, field }, signal).then((a) => (a.ok && a.nodes ? { ok: true, tables: a.tables } : a)),
+    read: readWithNow(
+      {
+        read: (request, signal) =>
+          inner.read({ ...request, field }, signal).then((a) => (a.ok && a.nodes ? { ok: true, tables: a.tables } : a)),
+      },
+      inner.read.now &&
+        ((request: RegionRequest) => {
+          const a = inner.read.now!({ ...request, field });
+          return a?.ok && a.nodes ? { ok: true as const, tables: a.tables } : a;
+        }),
+    ),
     dispose() {},
   };
 }

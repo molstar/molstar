@@ -12,9 +12,18 @@
 
 import { type ReadonlyState, ReactiveModel, State } from '@molstar/core/reactive';
 import type { Hit as RenderHit } from '@molstar/seq-core/render';
-import { EmptyLocation, isEmptyLocation, type Key, type Location, location } from '@molstar/seq-core/query';
-import { projectRanges, type Path } from '@molstar/seq-core/resolve';
-import { projectOntoView, type RegionProjector } from '@molstar/seq-core/view';
+import {
+  EmptyLocation,
+  isEmptyLocation,
+  type Key,
+  type Location,
+  location,
+  positionLocation,
+  rangesLocation,
+  subtractLocations,
+} from '@molstar/seq-core/query';
+import { projectRanges, type Path, type StaticModel } from '@molstar/seq-core/resolve';
+import { type ProjectOptions, projectOntoView, type RegionProjector } from '@molstar/seq-core/view';
 import { DefaultViewerConfig, type ViewerConfig } from '@molstar/seq-viewer/config';
 import { moleculeOfSystem, type PlaceMolecule } from '@molstar/seq-viewer/describe-molecules';
 import type { ViewModel } from './view.js';
@@ -120,12 +129,16 @@ export class HoverModel extends ReactiveModel {
   /** The version, the view, the model and the runs held (a liftover's) the caches are for. */
   private _cacheKey: [number, unknown, unknown, number] = [-1, undefined, undefined, -1];
   private _location: Location | undefined;
+  /** The position alone, where that is what is lit (`atPosition`). */
+  private _lit: Location | undefined;
   private _closed: Location | undefined;
   private _all: Location | undefined;
   /** The hovered molecule: null for none, undefined until asked. */
   private _molecule: PlaceMolecule | null | undefined;
   private readonly _projected = new Map<string, Location>();
   private readonly _buffer: number[] = [];
+  /** How it is carried onto every section (one record: a hover makes none). */
+  private readonly _everywhere: ProjectOptions;
   private readonly _view: ViewModel;
   readonly config: ViewerConfig;
   /** Moves on every change of the hover: what draws it listens to this. */
@@ -139,9 +152,17 @@ export class HoverModel extends ReactiveModel {
     config: ViewerConfig = DefaultViewerConfig,
     /** What carries the hover through a map read by region (a liftover): the store's runs held now. */
     private readonly regions?: RegionProjector,
+    /** What is lit is the position pointed at, not the item there (a lens's: `SeqViewerOver.lights`). */
+    private readonly positions = false,
   ) {
     super();
     this._view = view;
+    this._everywhere = {
+      own: true,
+      regions,
+      close: config.hover.closeCodons,
+      linked: config.hover.projectLinked,
+    };
     this.config = config;
   }
 
@@ -165,7 +186,7 @@ export class HoverModel extends ReactiveModel {
     const r = this._record;
     const position = hit.position ?? Number.NaN;
     const yPosition = hit.yPosition ?? Number.NaN;
-    const section = hit.section ?? this._sectionOf(hit.layer);
+    const section = hit.section ?? this.sectionOf(hit.layer);
     if (
       r.owner === owner &&
       r.system === hit.system &&
@@ -228,6 +249,33 @@ export class HoverModel extends ReactiveModel {
   }
 
   /**
+   * Cuts the hover to the systems' lengths in a new model, whoever owns it (a selection's address is read again the
+   * same way): a position past the end clears it, an extent keeps what is left. A length not known yet cuts nothing.
+   */
+  cut(model: StaticModel): void {
+    const r = this._record;
+    if (r.owner === undefined) return;
+    const past = (system: string | undefined, position: number) =>
+      system !== undefined && position >= (model.systems.get(system)?.length ?? Number.POSITIVE_INFINITY);
+    let extent = r.extent;
+    for (const part of r.extent?.parts ?? []) {
+      const length = model.systems.get(part.system)?.length;
+      if (length !== undefined && part.ranges[part.ranges.length - 1] > length)
+        extent = subtractLocations(extent!, rangesLocation(part.system, [length, 0x7fffffff]));
+    }
+    if (
+      past(r.system, r.position) ||
+      past(r.ySystem, r.yPosition) ||
+      (extent && extent !== r.extent && isEmptyLocation(extent))
+    )
+      this.clear(r.owner);
+    else if (extent !== r.extent) {
+      r.extent = extent;
+      this._version.set(this._version.value + 1);
+    }
+  }
+
+  /**
    * The hover's own Location: the element's extent, else its position, and its position on a second axis (a grid's
    * cell lights both: the crosshair's two positions on their sections); undefined when nothing is hovered.
    */
@@ -236,6 +284,8 @@ export class HoverModel extends ReactiveModel {
     if (this._location === undefined && this._record.owner !== undefined) {
       const r = this._record;
       if (r.extent) this._location = r.extent;
+      else if (Number.isNaN(r.yPosition) && !Number.isNaN(r.position) && r.system !== undefined)
+        this._location = positionLocation(r.system, Math.floor(r.position));
       else {
         const parts: { system: string; ranges: number[] }[] = [];
         if (!Number.isNaN(r.position) && r.system !== undefined)
@@ -270,7 +320,7 @@ export class HoverModel extends ReactiveModel {
    * section is not linked; undefined when nothing is hovered.
    */
   projected(section: string): Location | undefined {
-    const own = this.location();
+    const own = this._litLocation();
     if (!own) return undefined;
     const hit = this._projected.get(section);
     if (hit) return hit;
@@ -298,21 +348,29 @@ export class HoverModel extends ReactiveModel {
    * nothing is hovered or no view is shown.
    */
   projectedAll(): Location | undefined {
-    const own = this.location();
+    const own = this._litLocation();
     if (!own) return undefined;
     if (this._all) return this._all;
     const view = this._view.resolved.value;
     if (!view) return undefined;
-    this._all = projectOntoView(this._view.model.value, view, own, {
-      own: true,
-      ...(this.regions ? { regions: this.regions } : {}),
-      close: this.config.hover.closeCodons,
-      linked: this.config.hover.projectLinked,
-    });
+    this._all = projectOntoView(this._view.model.value, view, own, this._everywhere);
     return this._all;
   }
 
+  /** Whether the position is what is lit now, not the item there (a viewer that lights positions, a hover that has one). */
+  get atPosition(): boolean {
+    const r = this._record;
+    return this.positions && r.system !== undefined && !Number.isNaN(r.position);
+  }
+
   // ---- internals ----
+
+  /** What is lit: the hover's own Location, or its position alone (`atPosition`). */
+  private _litLocation(): Location | undefined {
+    if (!this.atPosition || this._record.extent === undefined) return this.location();
+    this._fresh();
+    return (this._lit ??= positionLocation(this._record.system!, Math.floor(this._record.position)));
+  }
 
   /** Drops what was computed for an older hover, view or model. */
   private _fresh(): void {
@@ -327,10 +385,11 @@ export class HoverModel extends ReactiveModel {
     k[2] = model;
     k[3] = held;
     this._location = undefined;
+    this._lit = undefined;
     this._closed = undefined;
     this._all = undefined;
     this._molecule = undefined;
-    this._projected.clear();
+    if (this._projected.size) this._projected.clear();
   }
 
   /** The hover closed among the view's systems: once per version. */
@@ -357,7 +416,7 @@ export class HoverModel extends ReactiveModel {
   }
 
   /** The section a layer is in: the view's section whose address starts its address. */
-  private _sectionOf(layer: string | undefined): string | undefined {
+  sectionOf(layer: string | undefined): string | undefined {
     if (layer === undefined) return undefined;
     for (const s of this._view.resolved.value?.sections ?? [])
       if (

@@ -17,10 +17,12 @@ import { LoadOnce } from '@molstar/ui/load-once';
 import type { CommandMenu as CommandMenuView } from './command-menu.js';
 import type { CommandMenuModel } from './menu-model.js';
 
-const menuView = new LoadOnce<typeof CommandMenuView>(() => import('./command-menu.js').then((m) => m.CommandMenu));
-
 /** The menu's view, loaded once (a failed load is tried again at the next open). */
-export const loadCommandMenu = () => menuView.load();
+export const CommandMenuCode = new LoadOnce<typeof CommandMenuView>(() =>
+  import('./command-menu.js').then((m) => m.CommandMenu),
+);
+
+export const loadCommandMenu = () => CommandMenuCode.load();
 
 export function CommandMenuLayer(props: {
   model: CommandMenuModel;
@@ -31,7 +33,12 @@ export function CommandMenuLayer(props: {
 }) {
   const { model } = props;
   return (
-    <LazyMenu opened={model.opened} view={props.view ?? menuView} label="Search commands" onClose={() => model.close()}>
+    <LazyMenu
+      opened={model.opened}
+      view={props.view ?? CommandMenuCode}
+      label="Search commands"
+      onClose={() => model.close()}
+    >
       {(at, View, typed) => (
         // a preset's preview drawn: the menu steps aside (dimmed, `ViewerCss`), the structure under it shows
         <div data-struct-menu-layer="" data-previewing={derive(model.previewing, (p) => (p ? '' : undefined))}>
@@ -39,6 +46,7 @@ export function CommandMenuLayer(props: {
             manager={model.manager}
             onClose={() => model.close()}
             prefixes={model.prefixes}
+            rowsOf={(text) => model.rowsOf(text)}
             forms={model.forms()}
             openIn={(c) => model.placeOf(c)}
             // centred on the stage's own rect, its narrow rule (viewer › Command menu): the scrim fills the stage's

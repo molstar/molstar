@@ -257,6 +257,9 @@ describe('structure.show-unit-cell (F-STRUCT-4)', () => {
     expect((await p.run('structure.show-unit-cell', { structure: one.structure, visible: true })).changed).toBe(true);
     const cell = p.models.scene.roots.value.find((n) => n.kind === 'shape');
     expect(cell?.visible).toBe(true);
+    // shown beside the structure: the camera stays (graphics › Canvas, `addition`)
+    const { repr } = p.engine.state.data.cells.get(cell!.id)!.obj!.data as { repr: { state: object } };
+    expect(repr.state).toMatchObject({ addition: true });
     expect((await p.run('structure.show-unit-cell', { structure: one.structure, visible: true })).changed).toBe(false);
     expect((await p.run('structure.show-unit-cell', { structure: one.structure, visible: false })).changed).toBe(true);
     expect(p.models.scene.get(cell!.id)?.visible).toBe(false);
@@ -292,7 +295,7 @@ describe('structure.show-unit-cell (F-STRUCT-4)', () => {
     expect(shapes()).toHaveLength(1);
     const facts = p.models.scene.facts(one.structure);
     await p.settle();
-    expect(facts.value).toMatchObject({ spaceGroup: expect.any(String) });
+    expect(facts.value).toMatchObject({ spaceGroup: expect.any(String), densityMap: true });
   });
 
   it("its v5 properties by path on the cell's node (opacity, quality, ref, attachment, the advanced ones): one step each; a bad value refused; a node that is no unit cell refused", async () => {

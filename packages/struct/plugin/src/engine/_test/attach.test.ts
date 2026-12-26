@@ -22,6 +22,7 @@ import { load1cbs, MinimalParts } from './fixture.js';
 function standInHost(options?: { failAdd?: boolean }) {
   const added: Representation.Any[] = [];
   const removed: Representation.Any[] = [];
+  const attribs: Record<string, unknown> = {};
   const created: (CanvasHostCreateOptions | undefined)[] = [];
   let disposed = 0;
   const subject = () => new Subject<never>();
@@ -41,6 +42,7 @@ function standInHost(options?: { failAdd?: boolean }) {
       added.push(r);
     },
     remove: (r: Representation.Any) => removed.push(r),
+    setAttribs: (a: object) => Object.assign(attribs, a),
     update: () => {},
     commit: () => {},
     tick: () => {},
@@ -56,7 +58,7 @@ function standInHost(options?: { failAdd?: boolean }) {
       return { canvas3d, context: {} as Canvas3DContext, dispose: () => disposed++ };
     },
   };
-  return { host, canvas3d, added, removed, created, disposed: () => disposed };
+  return { host, canvas3d, added, removed, attribs, created, disposed: () => disposed };
 }
 
 let host: EngineHost;
@@ -83,7 +85,16 @@ describe('views: attach after load, detach', () => {
     expect(standIn.added).toEqual([cartoonRepr()]);
     // the engine's effects and optional passes (its registry's): without them no post-processing, multi-sampling,
     // WBOIT or DPOIT, volume pass, clip ghost or illumination
-    expect(standIn.created).toEqual([{ effects: host.engine.canvas3dEffects, passes: host.engine.canvas3dPasses }]);
+    // and what the images of a background are read by
+    expect(standIn.created).toEqual([
+      {
+        effects: host.engine.canvas3dEffects,
+        passes: host.engine.canvas3dPasses,
+        assets: host.engine.managers.asset,
+      },
+    ]);
+    // a camera somebody placed stays as the picture changes (plugin › Canvas › Camera, A placed camera)
+    expect(standIn.attribs).toMatchObject({ keepPlacedCamera: true });
     expect(host.bridge.liveSubscriptions).toBeGreaterThan(0);
     view.dispose();
   });

@@ -6,6 +6,7 @@
  */
 
 import { deepEqual } from '@molstar/core/util';
+import type { PluginContext } from '@molstar/engine/context';
 import { PluginStateTransform, PluginStateObject as SO } from '@molstar/engine/state/objects';
 import { ParamDefinition as PD } from '@molstar/core/util/param-definition';
 import { Script } from '@molstar/model/script/script';
@@ -43,44 +44,50 @@ const TransparencyStructureRepresentation3DFromScript = PluginStateTransform.Bui
   canAutoUpdate() {
     return true;
   },
-  apply({ a, params }) {
-    const structure = a.data.sourceData;
-    const geometryVersion = a.data.repr.geometryVersion;
-    const transparency = Transparency.ofScript(params.layers, structure);
+  apply({ a, params }, plugin: PluginContext) {
+    return plugin.queryWork.run(function* (turns) {
+      const structure = a.data.sourceData;
+      const geometryVersion = a.data.repr.geometryVersion;
+      const lociOf = yield* Script.lociInParts(params.layers, structure, turns);
+      const transparency = Transparency.ofScript(params.layers, structure, lociOf);
 
-    return new SO.Molecule.Structure.Representation3DState(
-      {
-        state: { transparency },
-        initialState: { transparency: Transparency.Empty },
-        info: { structure, geometryVersion },
-        repr: a.data.repr,
-      },
-      { label: `Transparency (${transparency.layers.length} Layers)` },
-    );
+      return new SO.Molecule.Structure.Representation3DState(
+        {
+          state: { transparency },
+          initialState: { transparency: Transparency.Empty },
+          info: { structure, geometryVersion },
+          repr: a.data.repr,
+        },
+        { label: `Transparency (${transparency.layers.length} Layers)` },
+      );
+    });
   },
-  update({ a, b, newParams, oldParams }) {
-    const info = b.data.info as { structure: Structure; geometryVersion: number };
-    const newStructure = a.data.sourceData;
-    // a trajectory frame: the layers again on the new structure, in place
-    const structureChanged = newStructure !== info.structure;
-    if (a.data.repr !== b.data.repr) return StateTransformer.UpdateResult.Recreate;
+  update({ a, b, newParams, oldParams }, plugin: PluginContext) {
+    return plugin.queryWork.run(function* (turns) {
+      const info = b.data.info as { structure: Structure; geometryVersion: number };
+      const newStructure = a.data.sourceData;
+      // a trajectory frame: the layers again on the new structure, in place
+      const structureChanged = newStructure !== info.structure;
+      if (a.data.repr !== b.data.repr) return StateTransformer.UpdateResult.Recreate;
 
-    const newGeometryVersion = a.data.repr.geometryVersion;
-    // smoothing needs to be re-calculated when geometry changes
-    if (newGeometryVersion !== info.geometryVersion && hasColorSmoothingProp(a.data.repr.props))
-      return StateTransformer.UpdateResult.Recreate;
+      const newGeometryVersion = a.data.repr.geometryVersion;
+      // smoothing needs to be re-calculated when geometry changes
+      if (newGeometryVersion !== info.geometryVersion && hasColorSmoothingProp(a.data.repr.props))
+        return StateTransformer.UpdateResult.Recreate;
 
-    const oldTransparency = b.data.state.transparency!;
-    const newTransparency = Transparency.ofScript(newParams.layers, newStructure);
-    if (!structureChanged && Transparency.areEqual(oldTransparency, newTransparency))
-      return StateTransformer.UpdateResult.Unchanged;
+      const oldTransparency = b.data.state.transparency!;
+      const lociOf = yield* Script.lociInParts(newParams.layers, newStructure, turns);
+      const newTransparency = Transparency.ofScript(newParams.layers, newStructure, lociOf);
+      if (!structureChanged && Transparency.areEqual(oldTransparency, newTransparency))
+        return StateTransformer.UpdateResult.Unchanged;
 
-    info.geometryVersion = newGeometryVersion;
-    info.structure = newStructure;
-    b.data.state.transparency = newTransparency;
-    b.data.repr = a.data.repr;
-    b.label = `Transparency (${newTransparency.layers.length} Layers)`;
-    return StateTransformer.UpdateResult.Updated;
+      info.geometryVersion = newGeometryVersion;
+      info.structure = newStructure;
+      b.data.state.transparency = newTransparency;
+      b.data.repr = a.data.repr;
+      b.label = `Transparency (${newTransparency.layers.length} Layers)`;
+      return StateTransformer.UpdateResult.Updated;
+    });
   },
 });
 

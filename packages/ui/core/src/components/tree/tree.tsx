@@ -75,6 +75,8 @@ export interface TreeRowView {
    * row still an item to pick; its control shows the spinner (`Button`'s `busy`).
    */
   readonly working?: ReadonlyState<boolean>;
+  /** On its way out (its removal sent, not done; commands §4.8): dimmed, and nothing in it pressed until it goes or is back. */
+  readonly removed?: ReadonlyState<boolean>;
 }
 
 export interface TreeProps<R> {

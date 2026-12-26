@@ -13,7 +13,7 @@ import type { StructBehaviors } from './behaviors/types.js';
 import type { StructApi, StructCommandManager } from './commands/table.js';
 import type { CommandRunner } from './commands/runner.js';
 import type { MenuHost } from './commands/menu-host.js';
-import type { StructModels } from './commands/types.js';
+import type { StructCommand, StructModels } from './commands/types.js';
 import type { StructPluginConfig } from './config.js';
 import type { CanvasHost } from '@molstar/engine-headless/canvas-host';
 import type { EngineHost } from './engine/host.js';
@@ -25,6 +25,7 @@ import type {
   StructStorage,
 } from './engine/ports.js';
 import type { SettleOptions, SettleResult } from './engine/settle.js';
+import type { CanvasStatus } from './engine/views.js';
 import type { StructInput } from './events/input.js';
 import type { StructEventStreams } from './events/streams.js';
 import type { StructEvents, StructOn } from './events/types.js';
@@ -33,9 +34,11 @@ import type { CameraState } from './features/camera/model.js';
 import type { CanvasLook } from './features/canvas/look.js';
 import type { ImageRequest, ImageResult } from './features/export/plan.js';
 import type { RunTask, StructTasks } from './models/tasks.js';
+import type { DescribeOptions } from './reporting/describe.js';
 import type { StructIssue, StructLog } from './reporting/log.js';
 import type { TargetReader } from './selection/types.js';
 import type { StructPluginSpec } from './spec.js';
+import type { StructValueFn } from './values/value.js';
 
 /** What one instance is given: its ports, Node-safe by default (plugin › Ports). */
 export interface StructPluginOptions {
@@ -51,6 +54,11 @@ export interface StructPluginOptions {
   persistKey?: string;
   /** What plays a description's audio. Default none: `audio.*` is unsupported (headless). */
   media?: StructMediaPort;
+  /**
+   * Resolves once what shows now is painted: a run a person starts waits for it, so the press is answered before the
+   * work holds the page. Default none: no run waits (headless).
+   */
+  painted?: () => Promise<void> | undefined;
 }
 
 /** A view on a canvas: one in v6 ('main'), the API plural. */
@@ -79,6 +87,11 @@ export interface StructPlugin {
   readonly behaviors: StructBehaviors;
   /** Reactive, read-only from outside. */
   readonly models: StructModels;
+  /**
+   * One value of the scene by the name of what has it: `value('density', 'isovalue')`, `value('ligand', 'color')`
+   * (plugin › Values). Followed as the scene changes; the same as the panel's own row of it.
+   */
+  readonly value: StructValueFn;
   /** Read text into targets, resolve them, print them back (plugin › Targets). */
   readonly targets: TargetReader;
   /** What composition and the current open reported. */
@@ -88,10 +101,21 @@ export interface StructPlugin {
   /** A listener of one kind with a filter (surface, button, modifiers); returns the unlisten. */
   readonly on: StructOn;
   settle(options?: SettleOptions): Promise<SettleResult>;
+  /**
+   * What is on, as text: structures, looks, measurements, the selection, what failed (plugin › Reporting › Describing).
+   * `{ can: true }`: what there is instead, commands and words; `{ can: 'representation' }`: that of it. Its code is
+   * fetched when it is called; never a rejection.
+   */
+  describe(options?: DescribeOptions): Promise<string>;
   /** The attached views; one in v6. */
   readonly views: ReadonlyState<readonly StructView[]>;
+  /**
+   * The canvas now: none asked for, being made, attached, or the last one asked for not made (`error` why). A command
+   * that needs it, run while it is made, waits for it (plugin › Lifetime, The canvas's making).
+   */
+  readonly canvas: ReadonlyState<CanvasStatus>;
   attachCanvas(host: CanvasHost, options?: { id?: string }): Promise<StructView>;
-  /** The view, else every view; the scene stays. */
+  /** The view, else every view; the scene stays. One still being made is abandoned: its attach rejects with `aborted`. */
   detachCanvas(view?: StructView | string): void;
   /**
    * A host's own work as a task (in `models.tasks`, shown and cancelled as a command's; never a history step): a core
@@ -116,6 +140,11 @@ export interface StructPluginInternals extends StructPlugin {
   readonly streams: StructEventStreams;
   /** What the command menu reads (plugin › Commands › Menu): the parts, the formats' slot, the groups. */
   readonly menuHost: MenuHost;
+  /**
+   * Commands registered at once, as an extension's are but with nothing of it loaded: the panels' `view.*` (viewer ›
+   * Hosts › Panels alone). The returned function takes them off.
+   */
+  addCommands(owner: string, commands: readonly StructCommand[]): () => void;
   /** The tasks behind `models.tasks` (the runner's and the bridge's writer). */
   readonly tasks: StructTasks;
 }

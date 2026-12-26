@@ -11,7 +11,8 @@ import type { MenuItem } from '@molstar/ui/components/context-menu/context-menu'
 import type { StructPlugin } from '@molstar/struct-plugin';
 import { remapUpdate } from '@molstar/struct-plugin/features/keys/remap';
 import { afterAll, beforeAll, describe, expect, it, vi } from 'vitest';
-import { DefaultStructViewerSpec, type StructViewer, type ToolbarPart, toolbarGroups } from '../index.js';
+import { DefaultStructViewerSpec, type StructViewer, type ToolbarPart } from '../index.js';
+import { toolbarGroups } from '../testing.js';
 import { actionKeys } from '@molstar/ui/components/action/action';
 import { flush } from '@molstar/ui/dom';
 import { collapsedRows } from '@molstar/ui/stage/toolbar';
@@ -133,13 +134,15 @@ describe('the pill, minimal', () => {
   it('is Clear focus, Interact | Select, Reset camera, Expand, then View options: the view, the panels, the layout', () => {
     const g = groups();
     expect(g.map((x) => [x.id, x.items.map((i) => i.id)])).toEqual([
+      // first: as it comes the pill grows away from its corner
+      ['playing', ['core.toolbar.stop']],
       ['focus', ['core.toolbar.clear-focus']],
       ['mode', ['core.toolbar.interact', 'core.toolbar.mode']],
       ['camera', ['core.toolbar.camera', 'core.toolbar.expand']],
       ['more', ['core.toolbar.more']],
     ]);
     // Expand on the pill: one click, no menu (Fullscreen and the modes are the view menu's Layout group)
-    const expand = g[2].items[1];
+    const expand = g[3].items[1];
     expect(expand.label).toBe('Expand the viewport');
     expect(expand.menu).toBeUndefined();
     // More says what it holds: the view's options, by its icon and its name (its menu has no heading: the button says it)
@@ -156,7 +159,7 @@ describe('the pill, minimal', () => {
       'Measure',
       'Illumination',
       'Canvas settings',
-      'Export image',
+      'Export image…',
       'Sequence',
       'Fullscreen',
       'Hide controls',
@@ -235,7 +238,7 @@ describe('a key edited in Help is right in every tip', () => {
   /** What says each key: the pill's buttons, the status line's Undo, the rail's command menu, the canvas menu. */
   const Keyed: Record<string, () => Element | null | undefined> = {
     'focus.escape': () => viewer.root.querySelector('button[aria-label="Clear focus"]'),
-    'camera.reset': () => viewer.root.querySelector('[data-toolbar-button][aria-label="Reset the camera"]'),
+    'camera.reset': () => viewer.root.querySelector('[data-toolbar-button][aria-label="Reset camera"]'),
     'view.expand': () => viewer.root.querySelector('[data-toolbar-button][aria-label="Expand the viewport"]'),
     'history.undo': () => [...viewer.root.querySelectorAll('[role="status"] ~ * button, button')].find(isUndo),
     'view.open-commands': () => viewer.root.querySelector('nav button[aria-label="Search commands"]'),
@@ -265,7 +268,7 @@ describe('a key edited in Help is right in every tip', () => {
     expect(keys()).toEqual(before);
     // greyed with why while no view draws (no engine here), asked again as views come and go
     expect(Keyed['camera.reset']()!.getAttribute('aria-description')).toBe('No view is attached');
-    for (const id of ['camera.reset', 'camera.orient', 'camera.reset-axes', 'camera.back'])
+    for (const id of ['camera.reset', 'camera.orient', 'camera.reset-axes'])
       expect(plugin.commands.get(id)!.whenChanged?.value, id).toEqual([]);
     await plugin.commands.run('history.undo');
     await settle();

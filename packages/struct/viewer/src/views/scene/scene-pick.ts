@@ -4,22 +4,18 @@
  * @author David Sehnal <david.sehnal@gmail.com>
  */
 
-// What a click on a Scene row picks (viewer › Scene › Picking): the tree's `pick` and the view's wait for a
-// double-click (`unpicks`) read one rule; the picked row, its upkeep while its node is there, the double-click's
+// What a click on a Scene row picks (viewer › Scene › Picking); the picked row, its upkeep while its node is there, the double-click's
 // activation and the family target are `ScenePicking`'s.
 
 import { derive, listen, type ReadonlyState, State } from '@molstar/core/reactive';
 import type { Ref, SceneNode } from '@molstar/struct-plugin';
-import { isPickedGroup, pickedGroup } from '../trajectory/frame-rows.js';
+import { pickedGroup } from '../trajectory/frame-rows.js';
 import { densityOf } from '../volume/volume-words.js';
 import { FocusKey, focusWords, isRecentFocusKey } from './scene-focus.js';
 import { placeOf } from './scene-other.js';
 import { isEntitiesRow } from './scene-labels.js';
-import type { SceneRow } from './scene-row.js';
+import type { SceneRow, SceneSection } from './scene-row.js';
 import type { SceneTreeModel } from './scene-tree.js';
-
-/** How long a click on the picked row waits for a double-click's second click before it unpicks. */
-export const DoubleClickMs = 300;
 
 /** The node a click on a row picks (a list's frame row: its list, the playback in its inspector), none for the rest. */
 export function pickedOf(row: SceneRow): Ref | undefined {
@@ -28,10 +24,16 @@ export function pickedOf(row: SceneRow): Ref | undefined {
   if (row.type === 'focus' && row.focus === 'current') return FocusKey;
   if (row.type === 'focus' && row.recent) return row.key;
   if (row.type === 'density' || row.type === 'place') return row.key;
-  if (row.type === 'group' && isPickedGroup(row.group)) return row.key;
   if (row.type === 'group' && row.group === 'frames') return row.structure;
+  if (row.type === 'group') return row.key;
+  // the Focus section holds the focused row: that one's inspector
+  if (row.type === 'section') return row.section === 'focus' ? FocusKey : row.key;
   return undefined;
 }
+
+/** A picked section's row's key read back. */
+export const sectionOf = (key: string | undefined): SceneSection | undefined =>
+  key?.startsWith('section:') ? (key.slice('section:'.length) as SceneSection) : undefined;
 
 /** The picked row of a Scene tree: the node the inspector shows, unpicked when its node goes (EC-37). */
 export class ScenePicking {
@@ -86,6 +88,15 @@ export class ScenePicking {
       this.#stopPicked = listen(structure, () => void (structure.value || this.pickNode(undefined)));
       return;
     }
+    // a section: picked while it is listed (a search hides it, no more)
+    if (sectionOf(id)) {
+      const { rows, query } = this.tree;
+      const there = () => rows.value.some((r) => r.key === id);
+      if (!there()) return this.#picked.set(undefined);
+      this.#picked.set(id);
+      this.#stopPicked = listen(rows, () => void (query.value.trim() || there() || this.pickNode(undefined)));
+      return;
+    }
     if (id !== undefined && !this.#get(id)) id = undefined;
     this.#picked.set(id);
     if (id === undefined) return;
@@ -128,10 +139,13 @@ export class ScenePicking {
   }
 
   /**
-   * What the command menu's families act on: the picked node's structure, none for all (viewer › Scene › Toolbar).
+   * What the command menu's families act on (viewer › Scene › Toolbar): Styles on the picked component or representation,
+   * Preset on its structure; none for all.
    */
-  familyTarget(): string | undefined {
+  familyTarget(group: string): string | undefined {
     const picked = this.#picked.value;
+    const kind = picked && this.#scene.get(picked)?.kind;
+    if (group === 'styles' && (kind === 'component' || kind === 'representation')) return `@${picked}`;
     const structure = picked ? (pickedGroup(picked)?.structure ?? this.#scene.structureOf(picked)) : undefined;
     return structure ? `@${structure}` : undefined;
   }

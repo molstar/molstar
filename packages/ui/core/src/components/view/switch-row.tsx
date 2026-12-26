@@ -6,39 +6,43 @@
  * @author David Sehnal <david.sehnal@gmail.com>
  */
 
-import type { ReadonlyState } from '@molstar/core/reactive';
+import { derive } from '@molstar/core/reactive';
 import type { Child, ElementProps, MaybeReactive } from '../../dom/index.js';
-import { Switch } from '../switch/switch.js';
+import { held } from '../../state.js';
+import { readAction } from '../action/action.js';
+import { Switch, type SwitchTurns } from '../switch/switch.js';
 import { ViewRow } from './row.js';
 
 /**
  * A row that turns a thing on or off (styles §8.5): a plain `ViewRow`, its label the row's width, a muted description
  * after it, what else trails (an action, a fold's toggle), then the switch at the end, always shown (it says the row's
- * state). One line, never a form's label column: a list of switches (behaviors, extensions) reads as a list.
+ * state). It turns an `action`, or `on` with `onChange`. One line, never a form's label column: a list of switches (behaviors, extensions) reads as a list.
  */
 export function SwitchRow(
   props: {
     label: MaybeReactive<string>;
+    /** What it does or runs on; while its action's last press failed, why in its place (action §5). */
     description?: MaybeReactive<string>;
-    /** Whether it is on: the switch's `aria-checked`. */
-    on: ReadonlyState<boolean>;
-    /** The person turned it: the state it is now asked to be (the element's own `onChange` is not offered). */
-    onChange: (on: boolean) => void;
     /** Before the switch: an action, a fold's toggle. */
     trailing?: Child;
-  } & Omit<ElementProps<HTMLDivElement>, 'class' | 'children' | 'onChange'>,
+  } & SwitchTurns &
+    Omit<ElementProps<HTMLDivElement>, 'class' | 'children' | 'onChange'>,
 ) {
-  const { label, description, on, onChange, trailing, ...rest } = props;
+  const { label, description, on, onChange, busy, action, source, trailing, ...rest } = props;
+  const turns = (action ? { action, source } : { on, onChange, busy }) as SwitchTurns;
+  const reader = action && readAction(action, source);
+  const failed = reader?.sources.length ? derive([...reader.sources], () => reader.now()?.failed) : undefined;
   return (
     <ViewRow
       {...rest}
       plain
       label={label}
-      description={description}
+      description={failed ? derive([failed, held(description, '')], (f, d) => f ?? d) : description}
+      data-failed={failed && derive(failed, (f) => (f ? '' : undefined))}
       trailing={
         <>
           {trailing ?? null}
-          <Switch on={on} onChange={onChange} aria-label={label} rowState />
+          <Switch {...turns} aria-label={label} rowState />
         </>
       }
     />

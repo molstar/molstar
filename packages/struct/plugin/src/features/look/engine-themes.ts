@@ -112,3 +112,16 @@ export const EngineVolumeColorThemes: Readonly<Record<string, Load>> = {
     async () => (await import('@molstar/graphics/theme/color/volume-instance')).VolumeInstanceColorThemeProvider,
   ),
 };
+
+/**
+ * The engine's themes that color by another object of the scene, over a structure: a document names them with the
+ * object. Apart from `EngineColorThemes`: no form lists them, as none has a default that draws.
+ */
+export const ExternalColorThemes: Readonly<Record<string, Load>> = {
+  'external-structure': color(
+    async () => (await import('@molstar/engine/themes/external-structure')).ExternalStructureColorThemeProvider,
+  ),
+  'external-volume': color(
+    async () => (await import('@molstar/engine/themes/external-volume')).ExternalVolumeColorThemeProvider,
+  ),
+};

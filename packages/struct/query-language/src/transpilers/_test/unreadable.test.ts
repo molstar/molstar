@@ -6,6 +6,7 @@
 
 import { describe, expect, it } from 'vitest';
 import { MolScriptBuilder as B } from '../../language/builder.js';
+import { transpiler as jmol } from '../jmol/parser.js';
 import { transpiler as pymol } from '../pymol/parser.js';
 import { transpiler as vmd } from '../vmd/parser.js';
 
@@ -45,6 +46,13 @@ describe('deep groups', () => {
   it('VMD reads 20 closed levels and fails readably on 20 unclosed', () => {
     expect(vmd(deep(20, true))).toBeTruthy();
     failsReadably(vmd, deep(20, false));
+    expect(vmd(`${'('.repeat(20)}x + 1${')'.repeat(20)} * 2 < 5`)).toBeTruthy();
+  });
+
+  it('Jmol reads 20 closed levels and fails readably on 20 unclosed', () => {
+    const groups = (closed: boolean) => `${'('.repeat(20)}LYS${closed ? ')'.repeat(20) : ''}`;
+    expect(jmol(groups(true))).toBeTruthy();
+    failsReadably(jmol, groups(false));
   });
 });
 

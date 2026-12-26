@@ -9,7 +9,7 @@
 // What a view is composed of (styles §8), beside its rows: so a view, an extension's too, never sets its own padding,
 // gaps or type.
 
-import { type Child, onCleanup } from '../../dom/index.js';
+import { type Child, type MaybeReactive, onCleanup } from '../../dom/index.js';
 import { Icon } from '../icon/icon.js';
 import { classes } from './_generated/blocks.module.css.js';
 
@@ -22,13 +22,17 @@ export function ViewStack(props: { children: Child; gap?: 'sections' | 'blocks';
   );
 }
 
-/** A small heading inside a view (a group of rows without a fold): xs, muted, on the text column. */
-export function ViewHeading(props: { children: Child }) {
-  return <h3 class={classes.heading}>{props.children}</h3>;
+/**
+ * A small heading inside a view (a group of rows without a fold): xs, muted, on the text column. `level` 2: in a panel
+ * that no heading is over (a popover on a page).
+ */
+export function ViewHeading(props: { children: Child; level?: 2 | 3 }) {
+  const H = props.level === 2 ? 'h2' : 'h3';
+  return <H class={classes.heading}>{props.children}</H>;
 }
 
 /** A row of tools for the whole view (a search, filters, Add), above its content: a row high, at the inset. */
-export function ViewToolbar(props: { children: Child; label?: string; class?: string }) {
+export function ViewToolbar(props: { children: Child; label?: MaybeReactive<string>; class?: string }) {
   return (
     <div
       class={props.class ? `${classes.toolbar} ${props.class}` : classes.toolbar}
@@ -54,11 +58,27 @@ export function ViewEmpty(props: { children: Child; action?: Child }) {
   );
 }
 
-/** An error in the content (not a toast): a line at the inset, in the danger color, with what to do. */
-export function ViewError(props: { children: Child; action?: Child }) {
+/**
+ * An error in the content (not a toast): a line at the inset, in the danger color, with what to do. `quiet`: said when
+ * the reader is idle (`status`), not at once.
+ */
+export function ViewError(props: { children: Child; action?: Child; quiet?: boolean }) {
   return (
-    <div class={classes.error} role="alert">
+    <div class={classes.error} role={props.quiet ? 'status' : 'alert'}>
       <Icon name="circle-alert" />
+      <span>{props.children}</span>
+      {props.action ?? null}
+    </div>
+  );
+}
+
+/**
+ * What stands in the way of a control's effect, right under it, with the way out ("A part's color lies over it", Clear):
+ * a muted line at the inset, its action after it. Not an error (`ViewError`) nor an empty view (`ViewEmpty`).
+ */
+export function ViewNote(props: { children: Child; action?: Child }) {
+  return (
+    <div class={classes.note} role="status">
       <span>{props.children}</span>
       {props.action ?? null}
     </div>

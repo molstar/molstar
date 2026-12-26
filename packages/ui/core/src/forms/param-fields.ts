@@ -27,6 +27,8 @@ export function paramField(p: PD.Any): Field {
     ...(p.description ? { description: p.description } : {}),
     ...(p.isOptional ? { optional: true as const } : {}),
     ...(p.isHidden ? { hidden: true as const } : {}),
+    ...(p.isRequired ? { required: true as const } : {}),
+    ...(p.hideIf ? { hideIf: p.hideIf } : {}),
     same: (a: unknown, b: unknown) => PD.isParamEqual(p, a, b),
   };
   switch (p.type) {

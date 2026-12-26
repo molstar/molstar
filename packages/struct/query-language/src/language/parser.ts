@@ -1,15 +1,17 @@
 /**
- * Copyright (c) 2018 Mol* contributors, licensed under MIT, See LICENSE file for more info.
+ * Copyright (c) 2018-2026 Mol* contributors, licensed under MIT, See LICENSE file for more info.
  *
  * @author David Sehnal <david.sehnal@gmail.com>
  */
 
 import { MonadicParser as P } from '@molstar/core/util/monadic-parser';
 import { Expression } from './expression.js';
+import { checkQueryText } from './bounds.js';
 import { MolScriptBuilder as B } from './builder.js';
 import { assertUnreachable } from '@molstar/core/util/type-helpers';
 
 export function parseMolScript(input: string) {
+  checkQueryText(input);
   return Language.parse(input);
 }
 
@@ -61,7 +63,7 @@ namespace Language {
     .trim('`')
     .map(ASTNode.str);
   const Symb = P.regexp(/[^()\[\]{};`,\n\r\s]+/).map(ASTNode.symb);
-  const Comment = P.regexp(/\s*;+([^\n\r]*)\n/, 1).map(ASTNode.comment);
+  const Comment = P.regexp(/\s*;([^\n\r]*)\n/, 1).map(ASTNode.comment);
   const Args = Expr.many();
   const List1 = Args.wrap('(', ')').map((args) => ASTNode.list('(', args));
   const List2 = Args.wrap('[', ']').map((args) => ASTNode.list('[', args));

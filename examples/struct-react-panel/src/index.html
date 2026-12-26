@@ -1,0 +1,77 @@
+<!DOCTYPE html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>Struct*: your own panel</title>
+    <style>
+      .page {
+        box-sizing: border-box;
+        min-height: 100vh;
+        padding: 20px 28px 28px;
+        background: #fbf7ef;
+        color: #33291c;
+        font: 17px / 1.5 Georgia, serif;
+      }
+      .page h1 {
+        margin: 0 0 4px;
+        color: #7a2e1d;
+        font-size: 26px;
+        letter-spacing: 0.02em;
+      }
+      .page p {
+        margin: 0 0 12px;
+        max-width: 42em;
+      }
+      .page input {
+        padding: 6px 10px;
+        border: 2px solid #c9b79a;
+        border-radius: 0;
+        background: #fff;
+        color: inherit;
+        font: inherit;
+      }
+
+      .page .both {
+        display: grid;
+        grid-template-columns: minmax(0, 1fr) 210px;
+        gap: 16px;
+        margin-bottom: 24px;
+      }
+      .page .view {
+        height: 320px;
+      }
+      .page aside {
+        display: grid;
+        align-content: start;
+        gap: 6px;
+      }
+      .page button {
+        padding: 6px 10px;
+        border: 2px solid #7a2e1d;
+        background: none;
+        color: #7a2e1d;
+        font: inherit;
+      }
+    </style>
+  </head>
+  <body style="margin: 0">
+    <main class="page">
+      <h1>Crystal club: the bench</h1>
+      <p>The panel is the page’s own: it runs the plugin’s commands and follows its scene.</p>
+      <p><input aria-label="Search" placeholder="Search the club" /></p>
+      <section data-panel="plain">
+        <p>In plain DOM</p>
+        <div class="both">
+          <div class="view" id="view"></div>
+          <aside id="panel"></aside>
+        </div>
+      </section>
+      <section data-panel="react">
+        <p>In React</p>
+        <div class="both" id="react"></div>
+      </section>
+    </main>
+    <script type="module" src="./index.js"></script>
+  </body>
+</html>

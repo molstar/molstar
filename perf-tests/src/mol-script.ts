@@ -1,7 +1,14 @@
+/**
+ * Copyright (c) 2018-2026 mol* contributors, licensed under MIT, See LICENSE file for more info.
+ *
+ * @author David Sehnal <david.sehnal@gmail.com>
+ */
+
 import { MolScriptBuilder } from '@molstar/struct-query-language/language/builder';
 import { compile, QuerySymbolRuntime, DefaultQueryRuntimeTable } from '@molstar/model/script/runtime/query/compiler';
 import { QueryContext, Structure, StructureQuery } from '@molstar/model/model/structure';
 import { readCifFile, getModelsAndStructure } from '@molstar/structure-info-cli/model';
+import type { Expression } from '@molstar/struct-query-language/language/expression';
 import { CustomPropSymbol } from '@molstar/struct-query-language/language/symbol';
 import { Type } from '@molstar/struct-query-language/language/type';
 import { parseMolScript } from '@molstar/struct-query-language/language/parser';
@@ -75,7 +82,7 @@ export async function testQ() {
 
   StructureQualityReportProvider.set(model, { serverUrl: '' }, data);
 
-  let expr = MolScriptBuilder.struct.generator.atomGroups({
+  let expr: Expression = MolScriptBuilder.struct.generator.atomGroups({
     'atom-test': MolScriptBuilder.core.rel.eq([
       MolScriptBuilder.struct.atomProperty.core.elementSymbol(),
       MolScriptBuilder.es('C'),

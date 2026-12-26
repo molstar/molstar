@@ -26,6 +26,7 @@ import { Button } from '../button/button.js';
 import { fieldEdit, rangeEvents } from '../field/field-edit.js';
 import { setValue } from '../field/number-input.js';
 import { Icon } from '../icon/icon.js';
+import { lucideChevronDown } from '../icon/_generated/lucide/chevron-down.js';
 import { Popover } from '../popover/popover.js';
 import { captionName } from '../toolbar/caption-name.js';
 import { classes } from './_generated/bar.module.css.js';
@@ -68,6 +69,10 @@ export interface PlaybackBarProps {
   onExpand?(expanded: boolean): void;
   /** `floating` (default): a pill over a canvas; `inline`: a row in a surface (a card's step row), no surface of its own. */
   variant?: 'floating' | 'inline';
+  /** The buttons' size: `sm` (default), a row's; `lg`, a finger's 44 px (a phone, a page whose one control it is). */
+  size?: MaybeReactive<'sm' | 'lg'>;
+  /** `false`: Previous is off at the first step and Next at the last, with why. Default `true`: they go round. */
+  wrap?: boolean;
   /** The bar's name (default `labels.bar`). */
   label?: string | ReadonlyState<string>;
   labels?: Partial<PlaybackLabels>;
@@ -95,6 +100,7 @@ export function PlaybackBar(props: PlaybackBarProps) {
           aria-label={label}
           data-layout={layout}
           data-variant={props.variant ?? 'floating'}
+          data-size={props.size}
         >
           <Show when={derive(sequence.count, (n) => n > 1)}>{() => <SequenceGroup {...props} labels={labels} />}</Show>
           {props.frames ? (
@@ -105,6 +111,7 @@ export function PlaybackBar(props: PlaybackBarProps) {
                 <ClipGroup
                   clip={clip}
                   title={sequence.title}
+                  beside={derive(sequence.count, (n) => n > 1)}
                   labels={labels}
                   layout={layout}
                   fold={fold}
@@ -155,16 +162,30 @@ function foldOf(props: PlaybackBarProps, sequence: PlaybackSequenceModel): Fold 
   };
 }
 
-/** Previous, play, next, where it is (the step's title in the tooltip). */
+/** Previous, play, next, where it is (the step's title in the tooltip). With the titles, the arrows say where they go. */
 function SequenceGroup(props: PlaybackBarProps & { labels: PlaybackLabels }) {
   const { sequence, labels } = props;
+  const isAt = (end: (index: number, count: number) => boolean, why: string) =>
+    props.wrap === false
+      ? { reason: derive([sequence.index, sequence.count], (i, n) => (end(i, n) ? why : undefined)) }
+      : {};
+  const { titles } = sequence;
+  const to = (by: -1 | 1, plain: string, named: (title: string) => string) =>
+    titles && !props.frames
+      ? derive([titles, sequence.index, sequence.count], (all, i, n) => {
+          const at = i < 0 ? (by > 0 ? 0 : n - 1) : i + by;
+          const title = props.wrap === false ? all[at] : all[(at + n) % n];
+          return title ? named(title) : plain;
+        })
+      : plain;
   return (
     <div class={classes.barGroup} role="group" aria-label={props.frames ? labels.frames : labels.steps}>
       <Button
         variant="ghost"
         icon={<Icon name="chevron-left" />}
-        title={props.frames ? labels.previousFrame : labels.previous}
+        title={props.frames ? labels.previousFrame : to(-1, labels.previous, labels.previousStep)}
         onClick={() => sequence.previous()}
+        {...isAt((i) => i === 0, props.frames ? labels.atFirstFrame : labels.atFirst)}
       />
       <Button
         variant="ghost"
@@ -179,8 +200,9 @@ function SequenceGroup(props: PlaybackBarProps & { labels: PlaybackLabels }) {
       <Button
         variant="ghost"
         icon={<Icon name="chevron-right" />}
-        title={props.frames ? labels.nextFrame : labels.next}
+        title={props.frames ? labels.nextFrame : to(1, labels.next, labels.nextStep)}
         onClick={() => sequence.next()}
+        {...isAt((i, n) => i === n - 1, props.frames ? labels.atLastFrame : labels.atLast)}
       />
       {props.frames ? null : <BarPosition {...props} />}
     </div>
@@ -228,6 +250,9 @@ function BarPosition(props: PlaybackBarProps & { labels: PlaybackLabels }) {
       onClick={() => open.set(!open.value)}
     >
       <span aria-hidden="true">{position}</span>
+      <span class={classes.barOpens} aria-hidden="true">
+        <Icon name={lucideChevronDown} />
+      </span>
     </Button>
   ) as HTMLElement;
   anchor.setAttribute('aria-haspopup', 'dialog');
@@ -306,6 +331,8 @@ function FrameScrubber(props: { sequence: PlaybackSequenceModel; labels: Playbac
 function ClipGroup(props: {
   clip: ClipModel;
   title?: ReadonlyState<string | undefined>;
+  /** The sequence's own ▶ is in the bar too. */
+  beside: ReadonlyState<boolean>;
   labels: PlaybackLabels;
   layout: ReadonlyState<PlaybackBarLayout>;
   fold?: Fold;
@@ -386,9 +413,13 @@ function ClipGroup(props: {
       <Button
         variant="ghost"
         icon={
-          // a replay glyph, never the story's ▶: two plays told apart by their glyphs (playback §4)
-          <Show when={derive(action, (a) => a === 'pause')} fallback={() => <Icon name="rotate-ccw" />}>
-            {() => <Icon name="pause" />}
+          // ▶ to start or go on, the turned arrow at its end only; in a circle beside the story's own ▶ (playback §4)
+          <Show
+            when={derive([action, props.beside], (a, beside) =>
+              a === 'pause' ? 'pause' : a === 'replay' ? 'rotate-ccw' : beside ? 'circle-play' : 'play',
+            )}
+          >
+            {(name) => <Icon name={name} />}
           </Show>
         }
         title={derive(action, (a) =>

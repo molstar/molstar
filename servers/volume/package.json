@@ -3,6 +3,12 @@
   "version": "6.0.0-dev.1",
   "type": "module",
   "description": "Mol* Volume Server: serves X-ray and EM density data over HTTP, with packing tools",
+  "keywords": [
+    "molstar",
+    "server",
+    "density-map",
+    "ccp4"
+  ],
   "license": "MIT",
   "repository": {
     "type": "git",

@@ -17,9 +17,16 @@ export const AnvilId = 'anvil';
 /** The Scene other row's id: the stub's and the loaded entry's (the loaded one takes the stub's place). */
 export const MembraneRowId = 'anvil.row.membrane';
 
+/** The sequence track of the residues in the membrane (plugin › Sequence › Tracks). */
+export const MembraneTrackId = 'anvil.membrane';
+/** Why the track is not offered: it draws the membrane shown. */
+export const ShowMembraneFirst = 'Show the membrane first: the track draws the residues in it';
+
 export const AnvilCommandIds = {
+  compute: 'anvil.compute',
   show: 'anvil.show',
   hide: 'anvil.hide',
+  remove: 'anvil.remove',
   look: 'anvil.look',
   fit: 'anvil.fit',
   info: 'anvil.info',
@@ -39,7 +46,7 @@ export const MembranePropertyName = 'anvil_computed_membrane_orientation';
 /** The shortest protein chain ANVIL places a membrane around (v5's `isApplicable`: shorter peptides fail). */
 export const MinProteinLength = 15;
 
-/** `anvil.show`: places the membrane (computed locally, once) and shows its planes and rims. */
+/** `anvil.show`: places the membrane (computed locally, once) and shows it; one hidden is shown as it was. */
 export interface ShowArgs {
   readonly structure: Ref;
   /** False hides it (the row's eye passes its state); default true. */
@@ -98,15 +105,17 @@ export interface MembraneInfo {
   readonly settings: Required<Omit<FitArgs, 'structure'>>;
 }
 
-/** A structure's row: what the viewer part draws (never computed for it: `show`, `fit` and `info` compute). */
+/** A structure's row: what the viewer part draws (never computed for it: a command computes). */
 export interface MembraneRow {
   /** Atomic protein chains of 15 residues or more: what ANVIL places a membrane around. */
   readonly applies: boolean;
-  /** Its planes and rims are in the scene. */
+  /** It is in the scene, not hidden. */
   readonly shown: boolean;
+  /** Its node, shown or hidden. */
+  readonly node?: Ref;
   /** Once placed: the distance between the planes, in Å (one decimal). */
   readonly thickness?: number;
-  /** How it looks, while shown. */
+  /** How it looks, shown or hidden. */
   readonly look?: {
     readonly planes: boolean;
     readonly rims: boolean;

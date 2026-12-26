@@ -1,0 +1,15 @@
+/**
+ * Copyright (c) 2026 mol* contributors, licensed under MIT, See LICENSE file for more info.
+ *
+ * @author David Sehnal <david.sehnal@gmail.com>
+ */
+
+/* The four parts of the viewer have no background, border or title: those are the page's. */
+.page [data-struct-viewer] {
+  --msui-fg: var(--ink);
+  --msui-accent: var(--accent);
+  --msui-font-sans: var(--font);
+}
+#selection [data-struct-viewer] {
+  --msui-inset: 20px;
+}

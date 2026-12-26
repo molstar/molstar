@@ -42,6 +42,31 @@ function testRootScopes(): { add(scope: { dispose(): void }): void; delete(scope
   return (globalThis as { [TestRootScopes]?: ReturnType<typeof testRootScopes> })[TestRootScopes];
 }
 
+/** The root scopes alive, and what goes with the last of them. */
+let roots = 0;
+const ofRoots = new Set<() => void>();
+
+/**
+ * @internal Runs `fn` once, when no root scope is left (a microtask after the last ends, so one that follows at once
+ * keeps it): what the runtime itself put on the page goes with its last root (dom §1).
+ */
+export function whenNoRoots(fn: () => void): void {
+  ofRoots.add(fn);
+}
+
+/** @internal Whether a root scope is alive. */
+export const hasRoots = () => roots > 0;
+
+function rootEnded(): void {
+  if (--roots > 0 || !ofRoots.size) return;
+  queueMicrotask(() => {
+    if (roots > 0) return;
+    const all = [...ofRoots];
+    ofRoots.clear();
+    for (const fn of all) runCleanup(fn);
+  });
+}
+
 /**
  * What a piece of rendered DOM owns (dom §1): its bindings and watches, the child scopes of its regions, its cleanups.
  * Core's `Scope` (cleanups last added first, every one attempted) plus a parent, a depth (a watch's place in a flush:
@@ -69,7 +94,10 @@ export class ViewScope extends Scope {
     this._parent = parent;
     this.depth = parent ? parent.depth + 1 : 0;
     this._active = parent ? parent._active : true;
-    if (!parent) testRootScopes()?.add(this);
+    if (!parent) {
+      roots++;
+      testRootScopes()?.add(this);
+    }
   }
 
   /** Whether the scope and all its parents are active; bindings update the DOM only while it is. */
@@ -198,7 +226,10 @@ export class ViewScope extends Scope {
   }
 
   protected override _dispose(): void {
-    if (!this._parent) testRootScopes()?.delete(this);
+    if (!this._parent) {
+      testRootScopes()?.delete(this);
+      rootEnded();
+    }
     this._hooks = undefined;
     // Newest first, each child unlinked before it is disposed and the list read again after it (dom §1): this scope's
     // bindings are still live while its children go, so a child's cleanup can make one of its regions dispose another

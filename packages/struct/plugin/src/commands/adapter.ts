@@ -12,15 +12,22 @@ import { type Field, fieldsOf } from '@molstar/ui/commands/fields';
 import type { CommandDefinition } from '@molstar/ui/commands/types';
 import { paramField } from '@molstar/ui/forms/param-fields';
 import { codeMessage } from '../reporting/codes.js';
-import { soleStructure } from './structure-format.js';
+import { readStructures, saysAll, soleStructure } from './structure-format.js';
 import type { CommandRunner } from './runner.js';
 import type { StructCommand, StructCommandContext, StructRunOptions } from './types.js';
 
 const Source = new WeakMap<CommandDefinition<StructCommandContext>, StructCommand>();
+/** What a lazy part's proxy stands for now: its stub, then the loaded command. */
+const StandsFor = new WeakMap<object, () => CommandDefinition<StructCommandContext>>();
+
+/** `proxy` is read as what `now` gives, by `definitionOf` too. */
+export function standsFor(proxy: object, now: () => CommandDefinition<StructCommandContext>): void {
+  StandsFor.set(proxy, now);
+}
 
 /** The Struct* definition a registered ui definition was made from (the conformance suite reads the effect, `safe`). */
 export function definitionOf(def: CommandDefinition<StructCommandContext>): StructCommand | undefined {
-  return Source.get(def);
+  return Source.get(StandsFor.get(def)?.() ?? def);
 }
 
 /** One of what a command's `params` says without a context, as its field; none when it has none or needs a context. */
@@ -33,22 +40,37 @@ function fieldOf(params: NonNullable<StructCommand['params']>, name: string): Fi
   }
 }
 
+/** What a param of each name is, unless its command says otherwise: of which kinds, and the format that reads it. */
+const Conventions: Readonly<Record<string, { readonly kinds: readonly string[]; readonly format: string }>> = {
+  target: { kinds: ['value'], format: 'target' },
+  structure: { kinds: ['text', 'value'], format: 'structure' },
+  reference: { kinds: ['text'], format: 'structure' },
+  ref: { kinds: ['text'], format: 'node' },
+  node: { kinds: ['text'], format: 'node' },
+  volume: { kinds: ['text'], format: 'node' },
+};
+
 /**
  * The params' conventions as formats unless the command says otherwise (plugin › Commands, The adapter): a param named
  * `target` that is a free value (a `TargetInput`) reads as the `target` format, the sentence's field completed and
- * checked by the target reader; one named `structure` that is text (a structure's ref) as the `structure` format, a
- * loaded structure by its name.
+ * checked by the target reader; one named `structure` or `reference` as the `structure` format, a loaded structure by
+ * its name; `ref`, `node`, `volume` as `node`, anything of the scene by what the scene calls it.
  */
-function conventionFields(def: Omit<StructCommand, 'run'>): CommandDefinition<StructCommandContext>['fields'] {
-  if ((def.fields?.target && def.fields?.structure) || !def.params) return def.fields;
-  const target = !def.fields?.target && fieldOf(def.params, 'target')?.kind === 'value';
-  const structure = !def.fields?.structure && fieldOf(def.params, 'structure')?.kind === 'text';
-  if (!target && !structure) return def.fields;
-  return {
-    ...def.fields,
-    ...(target ? { target: { format: 'target' } } : {}),
-    ...(structure ? { structure: { format: 'structure' } } : {}),
-  };
+export function conventionFields(def: Omit<StructCommand, 'run'>): CommandDefinition<StructCommandContext>['fields'] {
+  const { params, fields } = def;
+  if (!params) return fields;
+  let names: string[];
+  try {
+    names = Object.keys(params(undefined as never, {}));
+  } catch {
+    // (one that needs a context has no convention)
+    return fields;
+  }
+  const read = names.flatMap((name) => {
+    const { kinds, format } = (Object.hasOwn(Conventions, name) && !fields?.[name] && Conventions[name]) || {};
+    return format && kinds?.includes(fieldOf(params, name)?.kind ?? '') ? [[name, { format }] as const] : [];
+  });
+  return read.length ? { ...fields, ...Object.fromEntries(read) } : fields;
 }
 
 /** Whether a command's param may be left out; what its `params` cannot say without a context counts as needed. */
@@ -83,12 +105,14 @@ export function whileNothingLoaded(priority: number): (ctx: StructCommandContext
  */
 function structureLoaded(
   when: StructCommand['when'],
-  any = false,
+  any: boolean,
+  isOnItsWay: () => boolean,
 ): NonNullable<CommandDefinition<StructCommandContext>['when']> {
   const code = 'struct.command.nothing-loaded';
   return (ctx, given) => {
     const roots = rootsOf(ctx);
-    if (roots && !roots.some((n) => any || n.kind === 'structure'))
+    // what the first load brings is waited for (plugin › Loading › A load under way)
+    if (roots && !roots.some((n) => any || n.kind === 'structure') && !(!any && isOnItsWay()))
       return { message: roots.length ? 'No structure is loaded.' : codeMessage(code), code };
     return when ? when(ctx, given) : true;
   };
@@ -105,20 +129,42 @@ export function toDefinition(
     dryRun,
     needs,
     safe: _safe,
-    cancellable: _cancellable,
     reshapesScene: _reshapesScene,
     view: _view,
     coalesce: _coalesce,
+    addsUp: _addsUp,
     record: _record,
     queues: _queues,
     replacesData: _replacesData,
-    ...base
+    usesCanvas: _usesCanvas,
+    before: _before,
+    unchanged: _unchanged,
+    loads: _loads,
+    nothing: _nothing,
+    replacesScene: _replacesScene,
+    ...given
   } = def;
+  // while a canvas is made, what refuses for want of a view alone can be pressed: its run waits for it, and asks again
+  // then what cannot be asked before (plugin › Commands › Runner, The canvas's making)
+  const { when, check } = given;
+  const base: typeof given = {
+    ...given,
+    ...(when
+      ? {
+          when: (ctx, args) => {
+            const can = when(ctx, args);
+            return can !== true && runner.awaitsCanvas(def, args ?? {}, ctx) ? true : can;
+          },
+        }
+      : {}),
+    ...(when && check ? { check: (args, ctx) => (when(ctx, args) === true ? check(args, ctx) : undefined) } : {}),
+  };
   const missing = needs?.filter((n) => n !== LoadedStructure && n !== LoadedAnything && !composed(n)) ?? [];
   const code = 'struct.command.needs-missing';
   // read once, when first wanted (an open, a row): building every command's params at registration costs creation
   let fields: CommandDefinition<StructCommandContext>['fields'] | null | undefined;
   const fieldsOf = () => (fields === undefined ? (fields = conventionFields(base) ?? null) : fields) ?? undefined;
+  const run = runner.wrap(def);
   const out: CommandDefinition<StructCommandContext> = {
     ...base,
     ...(missing.length
@@ -130,13 +176,28 @@ export function toDefinition(
           }),
         }
       : needs?.includes(LoadedStructure)
-        ? { when: structureLoaded(base.when) }
+        ? { when: structureLoaded(base.when, false, () => runner.loads.isAny) }
         : needs?.includes(LoadedAnything)
-          ? { when: structureLoaded(base.when, true) }
+          ? { when: structureLoaded(base.when, true, () => false) }
           : {}),
-    run: runner.wrap(def),
+    run: (args, ctx, signal, options) => {
+      // (read before it runs: what it does may take one of them away)
+      const all = saysAll((args as { target?: unknown }).target, ctx);
+      const r = run(readStructures(args as object, ctx), ctx, signal, options as StructRunOptions | undefined);
+      // (no tick of its own where it says nothing: the order of a host's runs)
+      return all ? r.then((told) => (told?.message ? { ...told, message: `${told.message}; ${all}` } : told)) : r;
+    },
     ...(dryRun
-      ? { dryRun: (args, ctx, signal, options) => dryRun(args, ctx, signal, options as StructRunOptions) }
+      ? {
+          dryRun: (args, ctx, signal, options) =>
+            runner.dry(
+              def,
+              readStructures(args as object, ctx),
+              ctx,
+              { ...(options as StructRunOptions), signal },
+              (c, o) => dryRun(args, c, signal, o),
+            ),
+        }
       : {}),
   };
   if (base.params) {

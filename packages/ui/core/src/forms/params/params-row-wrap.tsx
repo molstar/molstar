@@ -8,6 +8,7 @@
 
 import { type Child, onCleanup, setAttr, setText, watch } from '../../dom/index.js';
 import { classes as field } from '../../components/field/_generated/field.module.css.js';
+import { workingLook } from '../../components/working/working.js';
 import { classes } from './_generated/params-form.module.css.js';
 import type { ParamEditor, ParamEditorContext } from './params-editors.js';
 import { describeBy } from '../../components/field/row.js';
@@ -100,6 +101,15 @@ export function withNote(el: HTMLElement, place: Place): HTMLElement {
     setText(text, note.value ?? '');
     setAttr(line, 'hidden', !note.value);
   });
+  return el;
+}
+
+/** A row whose edit is on its way (`ParamsFormModel.sending`, action §5): marked, its control as it is, a spinner after its label. */
+export function withSending(el: HTMLElement, place: Place): HTMLElement {
+  // only where the edits are sent: nothing is made for a form that applies as it is edited
+  if (!place.form.options.transactions) return el;
+  const after = el.querySelector<HTMLElement>(`.${field.label}`) ?? undefined;
+  workingLook(el, { busy: place.form.sending(place.path.slice(1)), ...(after ? { after } : {}) });
   return el;
 }
 

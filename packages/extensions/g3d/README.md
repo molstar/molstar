@@ -2,6 +2,9 @@
 
 Mol* extension that reads the G3D genome 3D model format
 
+For a molecule in a web page, start with [`molstar`](https://molstar.org/docs/v6/start/in-a-page/); in an app, with
+[`@molstar/struct-viewer`](https://molstar.org/docs/v6/viewers/embedding-struct/).
+
 Reads `.g3d` genome-model files and offers an action to load one from a URL, with query symbols for haplotype,
 chromosome and region. It has a Struct* entry, `@molstar/g3d-extension/struct-plugin`.
 

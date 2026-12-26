@@ -2,6 +2,9 @@
 
 Mol* extension that exports the scene's geometry as GLB, OBJ and similar mesh files
 
+For a molecule in a web page, start with [`molstar`](https://molstar.org/docs/v6/start/in-a-page/); in an app, with
+[`@molstar/struct-viewer`](https://molstar.org/docs/v6/viewers/embedding-struct/).
+
 Exports the geometry of the scene's render objects to mesh files; the sources include GLB and OBJ exporters. Entries:
 `@molstar/geo-export-extension` for the classic plugin, `/ui`, and `/struct` for Struct*.
 

@@ -1,6 +1,24 @@
 # @molstar/seq-viewer
 
-Seq*: the sequence viewer with DOM-free models, Canvas2D and SVG backends, and a default UI
+Show sequences, alignments and genome tracks in a web page: features, variants, conservation, trees; zoom from a
+chromosome to a letter.
+
+```js
+import { mountSequence } from '@molstar/seq-viewer/mount-sequence';
+
+const view = mountSequence('app', 'MPNFSGNWKIIRSENFEELLK'); // an element or its id; letters, or a SeqViewSpec
+const { ok, issues } = await view.ready;
+if (!ok) console.warn(issues);
+```
+
+## You need this, use that
+
+| You need                                                | Use                                                                                      |
+| ------------------------------------------------------- | ---------------------------------------------------------------------------------------- |
+| letters, or a view described as a SeqViewSpec           | `mountSequence` of `/mount-sequence`; `view.update(…)` shows another                     |
+| the sequence of a structure in the page, linked with it | `mountSequence('app', view)` of `@molstar/struct-viewer/mount-sequence`, or of `molstar` |
+| a viewer you compose, its commands and models           | `createSeqViewer`                                                                        |
+| a SeqViewSpec written in code, or its picture as SVG    | `createSeqSpec` of `@molstar/seq-core/lang`, `exportSvg` of `@molstar/seq-core/render`   |
 
 The Seq* viewer, composed from an explicit spec of registry entries, behaviours, bindings and ports. Interaction state
 lives in DOM-free models on `@molstar/core/reactive`; it draws `@molstar/seq-core`'s draw lists on a Canvas2D, and its

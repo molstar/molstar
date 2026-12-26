@@ -5,6 +5,7 @@
  * @author David Sehnal <david.sehnal@gmail.com>
  */
 
+import { locationName } from '@molstar/core/util/location-name';
 import { Vec2 } from '@molstar/core/math/linear-algebra';
 import { Volume } from '@molstar/model/model/volume';
 import { createVolumeRepresentationParams } from '@molstar/engine/state/helpers/volume-representation-params';
@@ -69,7 +70,7 @@ export class VolsegVolumeData {
       const data = await this.entryData
         .newUpdate()
         .to(group)
-        .apply(Download, { url, isBinary: true, label: `Volume Data: ${url}` })
+        .apply(Download, { url, isBinary: true, label: `Volume Data: ${locationName(url)}` })
         .commit();
       const parsed = await this.entryData.plugin.dataFormats.get('dscif')!.parse(this.entryData.plugin, data);
       const volumeNode: StateObjectSelector<PluginStateObject.Volume.Data> = parsed.volumes?.[0] ?? parsed.volume;

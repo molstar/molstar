@@ -31,7 +31,8 @@ import {
   ThemeTilesModel,
   tileKey,
 } from '../views/looks/looks-model.js';
-import { cornerLegends, legendsShown, StageLooks, topRightOccupied } from '../views/looks/stage-looks.js';
+import { legendsShown } from '../views/looks/legends-shown.js';
+import { cornerLegends, StageLooks, topRightOccupied } from '../views/looks/stage-looks.js';
 import { loadCommandMenu } from '../views/menu/menu-view.js';
 import { SelectionBarModel } from '../views/selection/selection-bar.js';
 import { legendFold, ThemeHelp, themeHelp } from '../views/looks/theme-help.js';
@@ -182,7 +183,10 @@ describe('the canvas settings card (viewer › Looks › Canvas settings)', () =
       // illumination's section is one row, the engine's group switched by its `enabled`: its items inside
       const params = section === 'illumination' ? group(form.illumination) : form;
       expect(params[key], `${path} → ${section}.${key}`).toBeDefined();
-      if (how === 'same') expect(params[key], path).toBe(param);
+      // the axes' place is the device's own default (viewer › Stage, The axes): the rest the engine's
+      if (path === 'camera.helper')
+        expect({ ...params[key], params: 0, defaultValue: 0 }).toEqual({ ...param, params: 0, defaultValue: 0 });
+      else if (how === 'same') expect(params[key], path).toBe(param);
       if (how === 'relabelled') expect(params[key], path).toEqual({ ...param, label: params[key].label });
       if (how === 'variant') expect(params[key], path).toBe(group(param!).variant);
     }
@@ -623,7 +627,7 @@ describe('legends over the canvas (viewer › Looks)', () => {
       run: (id, args) => plugin.commands.run(id as never, (args ?? {}) as never),
       legends: legendsShown(plugin),
     });
-    const entry = () => bar.canvasMenu().find((i) => i.id === 'legends')!;
+    const entry = () => bar.menus.canvas().find((i) => i.id === 'legends')!;
     const run = vi.spyOn(plugin.commands, 'run');
     expect(entry().label).toBe('Hide legends');
     entry().run?.();

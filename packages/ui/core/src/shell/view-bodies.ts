@@ -6,10 +6,67 @@
 
 import { derive } from '@molstar/core/reactive';
 import { effect, runInScope, type ViewScope } from '../dom/index.js';
+import { onceInserted } from '../dom/watch.js';
 import { findView, type ViewRef } from './layout.js';
 import { type ShellModel, type ShellViewDef, type ViewPlacement } from './shell-model.js';
 import { viewBody, viewContext } from './view-frame.js';
 import { samePlaced } from './view-helpers.js';
+
+/**
+ * Where a body's parts were scrolled to: an element taken out of the document loses its scroll, so it is put back as the
+ * body shows again; a part hidden in it (no box, no scroll) as it gets a box. Kept as they scroll (no walk of the body,
+ * no layout read as it leaves).
+ */
+class Scrolls {
+  readonly #at = new Map<Element, { readonly top: number; readonly left: number }>();
+  #boxes: ResizeObserver | undefined;
+
+  constructor(private readonly el: HTMLElement) {
+    el.addEventListener(
+      'scroll',
+      ({ target }) => {
+        if (!(target instanceof Element) || !target.isConnected) return;
+        const { scrollTop: top, scrollLeft: left } = target;
+        if (top || left) this.#at.set(target, { top, left });
+        else this.#at.delete(target);
+      },
+      { capture: true, passive: true },
+    );
+  }
+
+  /** Back in the document: at once, so what the view then scrolls to (a section it is opened at) stands. */
+  restore(): void {
+    if (!this.el.isConnected) return;
+    for (const [e, { top, left }] of [...this.#at]) {
+      if (!this.el.contains(e)) this.#at.delete(e);
+      else if (!put(e, top, left)) this.#onceBoxed(e);
+    }
+  }
+
+  #onceBoxed(e: Element): void {
+    this.#boxes ??= new ResizeObserver((entries) => {
+      for (const { target, contentRect } of entries) {
+        if (!contentRect.width && !contentRect.height) continue;
+        this.#boxes!.unobserve(target);
+        const at = this.#at.get(target);
+        // scrolled by its view meanwhile: that stands
+        if (at && !target.scrollTop && !target.scrollLeft) put(target, at.top, at.left);
+      }
+    });
+    this.#boxes.observe(e);
+  }
+
+  dispose(): void {
+    this.#boxes?.disconnect();
+  }
+}
+
+/** Scrolls `e` there; whether it is. */
+function put(e: Element, top: number, left: number): boolean {
+  if (e.scrollTop !== top) e.scrollTop = top;
+  if (e.scrollLeft !== left) e.scrollLeft = left;
+  return e.scrollTop === top && e.scrollLeft === left;
+}
 
 // ---------------------------------------------------------------------------------------------------------------------
 // View bodies: kept per view while it moves
@@ -24,6 +81,7 @@ export class ViewBodies {
     ViewRef,
     {
       el: HTMLElement;
+      scrolls: Scrolls;
       scope: ViewScope;
       owner: object | undefined;
       /** What the owner does with the body's activity (its frame's and its fold's). */
@@ -76,7 +134,7 @@ export class ViewBodies {
       const scope = this.owner.child();
       const ctx = viewContext(this.shell, ref, () => this.#placements.get(ref) ?? placement);
       const el = runInScope(scope, () => viewBody(def, ctx));
-      b = { el, scope, owner: undefined, sync: undefined, displaced: new Map(), def };
+      b = { el, scrolls: new Scrolls(el), scope, owner: undefined, sync: undefined, displaced: new Map(), def };
       this.#bodies.set(ref, b);
     }
     // The frame it is taken from stays in the DOM with a mark where the body was.
@@ -93,6 +151,10 @@ export class ViewBodies {
     sync();
     // Whether it shows, told to the marks (shell §3.2): its activity, after the frame's first.
     if (made) b.scope.onActive((active) => this.#shown(ref, active));
+    else {
+      const { scrolls } = b;
+      onceInserted(() => scrolls.restore());
+    }
     return b.el;
   }
 
@@ -119,6 +181,7 @@ export class ViewBodies {
       b.displaced.delete(from);
       if (!d.mark.isConnected) continue;
       d.mark.replaceWith(b.el);
+      b.scrolls.restore();
       b.owner = from;
       b.sync = d.sync;
       d.sync?.();
@@ -141,6 +204,7 @@ export class ViewBodies {
     const b = this.#bodies.get(ref);
     if (!b) return;
     b.scope.dispose();
+    b.scrolls.dispose();
     this.#shown(ref, false);
     b.el.remove();
     for (const d of b.displaced.values()) d.mark.remove();
@@ -162,6 +226,7 @@ export class ViewBodies {
   dispose(): void {
     for (const [ref, b] of this.#bodies) {
       b.scope.dispose();
+      b.scrolls.dispose();
       this.#shown(ref, false);
     }
     this.#bodies.clear();

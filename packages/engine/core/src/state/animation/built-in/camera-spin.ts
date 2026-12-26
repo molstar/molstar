@@ -36,7 +36,7 @@ export const AnimateCameraSpin = PluginStateAnimation.create({
   initialState: (_, ctx) => ({ snapshot: ctx.canvas3d?.camera.getSnapshot()! }) as State,
   getDuration: (p) => ({ kind: 'fixed', durationMs: p.durationInMs }),
   teardown: (_, state: State, ctx) => {
-    ctx.canvas3d?.requestCameraReset({ snapshot: state.snapshot, durationMs: 0 });
+    ctx.canvas3d?.requestCameraReset({ snapshot: state.snapshot, durationMs: 0, runsOn: true });
   },
   async apply(animState: State, t, ctx) {
     if (t.current === 0) {
@@ -73,7 +73,11 @@ export const AnimateCameraSpin = PluginStateAnimation.create({
     Vec3.transformQuat(_dir, _dir, _rot);
     Vec3.transformQuat(_up, snapshot.up, _rot);
     const position = Vec3.add(Vec3(), snapshot.target, _dir);
-    ctx.plugin.canvas3d?.requestCameraReset({ snapshot: { ...snapshot, position, up: _up }, durationMs: 0 });
+    ctx.plugin.canvas3d?.requestCameraReset({
+      snapshot: { ...snapshot, position, up: _up },
+      durationMs: 0,
+      runsOn: true,
+    });
 
     if (phase >= 0.99999) {
       return { kind: 'finished' };

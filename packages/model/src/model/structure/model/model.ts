@@ -36,6 +36,7 @@ import { CustomModelProperty } from '@molstar/model/props/common/custom-model-pr
 import { type Trajectory, ArrayTrajectory } from '../trajectory.js';
 import type { Unit } from '../structure.js';
 import type { SortedArray } from '@molstar/core/data/int/sorted-array';
+import { pdbId } from '@molstar/core/util/pdb-id';
 import { PolymerType, TraceAtoms } from './types.js';
 import { ModelSecondaryStructure } from '@molstar/model/formats/structure/property/secondary-structure';
 
@@ -443,12 +444,7 @@ export namespace Model {
 
   export function hasPdbId(model: Model): boolean {
     if (!MmcifFormat.is(model.sourceData)) return false;
-    return (
-      // 4 character PDB id
-      model.entryId.match(/^[1-9][a-z0-9]{3,3}$/i) !== null ||
-      // long PDB id
-      model.entryId.match(/^pdb_[0-9]{4,4}[1-9][a-z0-9]{3,3}$/i) !== null
-    );
+    return pdbId(model.entryId) !== undefined;
   }
 
   export function hasSecondaryStructure(model: Model): boolean {

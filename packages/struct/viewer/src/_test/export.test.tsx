@@ -14,7 +14,8 @@ import type { StructCommand, StructExtension, StructFile, StructPlugin } from '@
 import { DefaultStructPluginSpec } from '@molstar/struct-plugin/default';
 import { testStructPlugin } from '@molstar/struct-plugin/testing';
 import { afterAll, beforeAll, describe, expect, it, vi } from 'vitest';
-import { resolvePlaces, type StructViewer } from '../index.js';
+import type { StructViewer } from '../index.js';
+import { resolvePlaces } from '../testing.js';
 import { cameraFacts, ExportFilesModel, ExportImageModel, type ExportPorts } from '../views/export/export-model.js';
 import { imageFormats } from '../views/export/export-panel.js';
 import { loadExportPanel } from '../views/export/export-view.js';
@@ -313,7 +314,7 @@ describe('the Export tab (viewer › Export)', () => {
     expect(image.querySelector('[data-export-crop-controls] button')?.textContent).toBe('Auto-crop On');
     const buttons = [...image.querySelectorAll('button')].map((b) => b.textContent?.trim());
     expect(buttons).toContain('Copy');
-    expect(buttons).toContain('Download');
+    expect(buttons).toContain('Export image');
     expect(image.textContent).toMatch(/× \d+ px · PNG/);
     // a drag on the preview with no crop starts a box (jsdom has no layout: a fixed rect)
     preview.getBoundingClientRect = () => ({ left: 0, top: 0, width: 100, height: 100 }) as DOMRect;
@@ -441,7 +442,7 @@ describe('the section ready for Animation: an `export-output` part (viewer › E
       // the frame's rows handed to the output, to draw on its own form's columns
       expect((frameGiven as { values?: { value: object } })?.values?.value).toHaveProperty('resolution');
       expect(frameGiven).not.toHaveProperty('values.value.format');
-      for (const row of ['Format', 'Name', 'Download']) expect(text()).not.toContain(row);
+      for (const row of ['Format', 'Name', 'Export image']) expect(text()).not.toContain(row);
       options()[0].click();
       flush();
       expect(image().querySelector('[data-stub-output]')).toBeNull();

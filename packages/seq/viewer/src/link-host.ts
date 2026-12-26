@@ -8,7 +8,7 @@
 // through two maps the host gives (a Location to its targets and back): the viewer's hover, selection and jumps out as
 // the host's targets, the side's hover, selection and focus in. What it adds over the viewer's events is per link:
 // echoes never sent back, one selection message a frame, a stale hover dropped, a pending target sent again, the
-// clearing at either end. No behavior, no port: a host that never calls it carries none of it.
+// link's own light put out at its end. No behavior, no port: a host that never calls it carries none of it.
 
 import { EmptyKeys, isEmptyLocation, type Location, locationsEqual } from '@molstar/seq-core/query';
 import { DefaultSyncLimits, type SyncLimits } from '@molstar/seq-core/structure';
@@ -28,13 +28,14 @@ export interface ChannelLook {
 export interface HostSide<T> {
   /** Seq\*'s hover, selection and jumps, as the host's targets (`null`: cleared). */
   highlight(target: T | null): void;
+  /** The selection changed in Seq\*; a link that ends tells nothing: what is selected stays the host's. */
   select(target: T | null): void;
   /**
    * A click the side decides (the `select` behavior's `clicks: 'pick'`): what it picks, the modifiers held and the
    * click's count (2: a double-click's second, for the side's double-click), at once; Seq*'s selection unchanged, the
-   * side's own back through `onSelect`.
+   * side's own back through `onSelect`. `null`: a click on nothing (one on what the side has no object for is not told).
    */
-  pick?(target: T, modifiers: PickModifiers, count: 1 | 2): void;
+  pick?(target: T | null, modifiers: PickModifiers, count: 1 | 2): void;
   focus(target: T, options: { readonly durationMs: number }): void;
   /** The host's own events; each returns its unsubscribe. */
   /**
@@ -42,8 +43,16 @@ export interface HostSide<T> {
    * pointer's last own hover is dropped (a late message never takes the hover from the pointer).
    */
   onHover?(fn: (target: T | null, at?: number) => void): () => void;
+  /**
+   * May call `fn` at once, as it subscribes, with what is selected now: a link made over a selection shows it, and the
+   * view stays where it is.
+   */
   onSelect?(fn: (target: T | null) => void): () => void;
-  onFocus?(fn: (target: T) => void): () => void;
+  /**
+   * `null`: the focus was cleared, or moved off what Seq\* shows (`config.focus.cleared`); `lost`: it went with what
+   * it was on (an object removed, a model switched), so the view stays where it is.
+   */
+  onFocus?(fn: (target: T | null, lost?: boolean) => void): () => void;
   /**
    * The host's own lit objects, each on a highlight channel of Seq\*'s by name: drawn in `look.color` when given
    * (spelled as `config.highlight.colors`' values: `#rrggbb`, `token:<name>`), else `config.highlight.colors[channel]`,
@@ -88,8 +97,8 @@ const inward = (d: LinkDirection | undefined) => d === undefined || d === 'both'
 
 /**
  * Links a viewer to a host's side both ways through its map (_spec/commands.md "Host link"); returns the disposer. The
- * disposer, the side's `signal` or the viewer retiring clears both ends once (`highlight(null)`, `select(null)` for the
- * directions sent, the link's hover dropped) and ends the link.
+ * disposer, the side's `signal` or the viewer retiring ends the link once: what it lit goes at both ends (`highlight(null)`
+ * when a hover it sent stands, the side's hover and channels here); the selection and the focus stay as they are.
  */
 export function linkHost<T>(
   viewer: SeqViewer,
@@ -101,7 +110,7 @@ export function linkHost<T>(
   const selectLimits = options.limits?.select ?? DefaultSyncLimits.select;
   const reveal = options.revealOnSelect ?? 'reveal';
   const followJumps = options.followJumps ?? true;
-  /** The owner of the hover the side gives (EC-141): the pointer taking the hover takes it from the link. */
+  /** The link's own: the hover the side gives (EC-141; the pointer taking it takes it from the link), its focus's home. */
   const owner = { link: 'host' };
   const offs: (() => void)[] = [];
   let disposed = false;
@@ -194,6 +203,7 @@ export function linkHost<T>(
     offs.push(
       viewer.selection.picked.listen((p) => {
         if (disposed || !p) return;
+        if (isEmptyLocation(p.shown)) return side.pick!(null, p.modifiers, p.count);
         const t = toHost(p.shown, selectLimits).target;
         if (t !== null) side.pick!(t, p.modifiers, p.count);
       }),
@@ -206,7 +216,10 @@ export function linkHost<T>(
         if (inbound || viewer.view.jumps.value === inboundJump || !j?.location) return;
         if ((j.kind === 'back' || j.kind === 'forward') && !followJumps) return;
         const t = toHost(j.location, selectLimits).target;
-        if (t !== null) side.focus(t, { durationMs: j.durationMs });
+        if (t === null) return;
+        // the host's focus from here on: its clearing returns to the view before it
+        if (j.kind === 'focus') viewer.view.focusSent(owner);
+        side.focus(t, { durationMs: j.durationMs });
       }),
     );
 
@@ -236,7 +249,9 @@ export function linkHost<T>(
       ),
     );
 
-  if (inward(options.select) && side.onSelect)
+  if (inward(options.select) && side.onSelect) {
+    // what is selected as the link is made is shown, not gone to
+    let starting = true;
     offs.push(
       side.onSelect((target) =>
         apply(() => {
@@ -247,21 +262,31 @@ export function linkHost<T>(
             sentSelection = null;
             return;
           }
+          // the same atoms of another frame, or what was selected here, back: nothing to go to
+          const moves = !starting && !locationsEqual(loc, viewer.selection.value.value.shown);
           viewer.selection.set({ elements: EmptyKeys, location: loc, shown: loc });
           fromSide = loc;
           sentSelection = target;
-          if (reveal === 'reveal') viewer.addresses.revealLocation(loc);
-          else if (reveal === 'focus') viewer.addresses.focusLocation(loc);
+          if (!moves) return;
+          // the host's move, no hand's (_spec/models.md "ViewModel", Home)
+          viewer.view.automatic(() => {
+            if (reveal === 'reveal') viewer.addresses.revealLocation(loc);
+            else if (reveal === 'focus') viewer.addresses.focusLocation(loc);
+          });
         }),
       ),
     );
+    starting = false;
+  }
 
   if (inward(options.focus) && side.onFocus)
     offs.push(
-      side.onFocus((target) =>
+      side.onFocus((target, lost) =>
         apply(() => {
           const loc = fromHost(target);
-          if (loc) viewer.addresses.focusLocation(loc);
+          if (loc) viewer.view.hostFocus(() => viewer.addresses.focusLocation(loc), owner);
+          else if (lost) viewer.view.dropHome(owner);
+          else viewer.view.focusCleared(viewer.config.focus.cleared, owner);
         }),
       ),
     );
@@ -289,16 +314,26 @@ export function linkHost<T>(
       }),
     );
 
+  // a pointer resting on the view as the link is made: what it is on is said, as its next move would not (the same
+  // position is no new hover)
+  if (out(options.hover) && viewer.hover.location()) sendHover();
+
   // ---- the end: the disposer, the side going, the viewer retiring ----
 
   const dispose = () => {
     if (disposed) return;
+    // a selection made in this frame is told before the end; a viewer or a side that goes takes it with it
+    if (selectionDue !== undefined) {
+      cancelFrameCallback(selectionDue);
+      if (!viewer.retiredSignal.aborted && !side.signal?.aborted) sendSelection();
+    }
     disposed = true;
     for (const off of offs.splice(0)) off();
-    if (selectionDue !== undefined) cancelFrameCallback(selectionDue);
-    if (out(options.hover)) side.highlight(null);
-    if (out(options.select)) side.select(null);
+    // what it lit goes; the selection and the focus are the host's, and an unlink says nothing about them
+    if (sentHover !== null) side.highlight(null);
     viewer.hover.clear(owner);
+    // a link made again over the same view still clears the focus this one made
+    viewer.view.leaveHome(owner);
     for (const c of channels) viewer.highlight.clear(c);
     channels.clear();
   };

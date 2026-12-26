@@ -124,6 +124,27 @@ describe('the ring’s zoom is a cut', () => {
     expect(include(v)).toEqual(['chr2']);
   });
 
+  it('an opened ring is not fitted: `view.fit` shows every block again, one step of the view’s history', async () => {
+    const v = await make();
+    expect(v.view.fitted(Ring).value).toBe(true);
+    zoom(v, over(v, 2), -100);
+    await rest(v);
+    expect(v.view.fitted(Ring).value).toBe(false);
+    const back = v.view.history.value.back;
+    v.runCommand('view.fit', { section: Ring });
+    await rest(v);
+    expect(include(v)).toBeUndefined();
+    expect(v.view.fitted(Ring).value).toBe(true);
+    expect(v.view.history.value.back).toBe(back + 1);
+    v.view.back();
+    await rest(v);
+    expect(include(v)).toEqual(['chr3']);
+    // an author's filter is no cut
+    v.retire();
+    frames!.restore();
+    expect((await make(false, ['chr*'])).view.fitted(Ring).value).toBe(true);
+  });
+
   /** What a zoom says, once the gesture is over. */
   const saying = (v: SeqViewer) => {
     const said: string[] = [];

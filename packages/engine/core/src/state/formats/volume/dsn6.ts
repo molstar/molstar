@@ -74,6 +74,7 @@ export const Dsn6Provider = DataFormatProvider({
   description: 'DSN6/BRIX',
   category: VolumeFormatCategory,
   binaryExtensions: ['dsn6', 'brix'],
+  transformers: [ParseDsn6, VolumeFromDsn6],
   parse: async (plugin, data, params?: VolumeFormatParams) => {
     const format = plugin
       .build()

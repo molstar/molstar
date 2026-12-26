@@ -15,8 +15,11 @@ import { type ReadonlyState, State } from '@molstar/core/reactive';
 import { getFileNameInfo } from '@molstar/core/util/file-info';
 import type { DataFormatRegistry } from '@molstar/engine/state/formats/registry';
 import { codeMessage } from '../reporting/codes.js';
-import { codedError } from '../reporting/errors.js';
-import type { FormatCategory, RegisteredFormat, StructFormat } from './types.js';
+import { codedError, isCodedError } from '../reporting/errors.js';
+import { FormatCategories, type FormatCategory, type RegisteredFormat, type StructFormat } from './types.js';
+
+/** What `data.load-data` reads when no format is given. */
+export const DefaultDataFormat = 'mmcif';
 
 /** The engine's format categories in the registry's words. */
 const EngineCategories: Readonly<Record<string, FormatCategory>> = {
@@ -26,7 +29,44 @@ const EngineCategories: Readonly<Record<string, FormatCategory>> = {
   Volume: 'volume',
   Shape: 'shape',
   Particles: 'particles',
+  'Periodic boxes': 'other',
 };
+
+/**
+ * Why a format's category leaves a load with nothing to show, or none (plugin › Loading › Formats): a word the registry
+ * does not know, and no `visuals` of the reader's to draw by. Why refused: the load would say it worked.
+ */
+export function categoryProblem(
+  format: RegisteredFormat,
+  reader: { readonly category?: string; readonly visuals?: unknown },
+) {
+  const declared = FormatCategories.includes(format.category);
+  // `other` that its owner declared is meant; the registry's own is a reader's word it does not know
+  const meant = format.category !== 'other' || format.owner !== 'engine';
+  if (declared && (meant || reader.visuals || EngineCategories[reader.category ?? ''])) return;
+  const code = 'struct.data.unknown-category';
+  const category = (declared ? reader.category : format.category) ?? '';
+  const known = declared ? Object.keys(EngineCategories) : FormatCategories;
+  return codedError(
+    code,
+    codeMessage(code, { format: format.label, category, known: known.join(', ') }),
+    undefined,
+    undefined,
+    { format: format.id, category, known },
+  );
+}
+
+/**
+ * A failure of a format no reader here has, with the feature or the extension that brings it (plugin › Reporting ›
+ * Codes): the list of them is fetched for the failure. Any other as it is.
+ */
+export async function withBringer(e: unknown): Promise<unknown> {
+  if (!isCodedError(e) || e.code !== 'struct.data.unknown-format') return e;
+  const { wanted, ...data } = e.data as { wanted?: string };
+  if (!wanted) return e;
+  const brings = (await import('../reporting/brought-by.js')).missingFormat(wanted);
+  return codedError(e.code, brings ? `${e.message}. ${brings}` : e.message, undefined, undefined, data);
+}
 
 const ascii = (head: Uint8Array, n: number) => {
   let s = '';
@@ -193,7 +233,7 @@ export class FormatRegistry {
     const given = input.format && input.format !== 'auto' ? input.format : undefined;
     if (given) {
       const f = this.get(given);
-      if (!f) throw this.unknown(`format "${given}"`);
+      if (!f) throw this.unknown(`format "${given}"`, given);
       return f;
     }
     if (input.name) {
@@ -210,7 +250,7 @@ export class FormatRegistry {
       const f = this.#current().find((x) => x.sniff?.(head));
       if (f) return f;
     }
-    throw this.unknown(input.name ? `"${input.name}"` : 'the data');
+    throw this.unknown(input.name ? `"${input.name}"` : 'the data', input.name && this.extensionOf(input.name));
   }
 
   /**
@@ -256,12 +296,13 @@ export class FormatRegistry {
     return getFileNameInfo(name).ext;
   }
 
-  /** The failure that lists the known formats (EC-52, EC-55). */
-  unknown(what: string) {
+  /** The failure that lists the known formats (EC-52, EC-55); `wanted`: the format's id, or the file's extension. */
+  unknown(what: string, wanted?: string) {
     const code = 'struct.data.unknown-format';
     const formats = this.#list.value.map((f) => f.id);
     return codedError(code, codeMessage(code, { what, formats: formats.join(', ') }), undefined, undefined, {
       formats,
+      ...(wanted ? { wanted } : {}),
     });
   }
 

@@ -84,7 +84,7 @@ export interface CommandRunOptions {
    * caller's only. The command reads it too.
    */
   origin?: string;
-  /** A person's run nobody waits on (a view's preview): not told to `outcomes`. */
+  /** A person's run nobody waits on (a view's preview): not told to `outcomes`, and no part shows it as working. */
   quiet?: boolean;
   /** The gesture the run is part of (a slider drag): a host makes runs with the same gesture one history step. */
   gesture?: string;
@@ -156,6 +156,8 @@ export type RunErrorCode = 'not-found' | 'invalid' | 'blocked' | 'aborted' | 'fa
 export interface CommandRefusal {
   message: string;
   code: string;
+  /** What to do about it. */
+  hint?: string;
   data?: unknown;
   /** The param it is about: a `check`'s outcome (`invalid`) and the invocation's form name it (`field`). */
   field?: string;
@@ -236,6 +238,11 @@ export interface CommandDefinition<Ctx> {
   /** What its `when` reads besides the context: a button that shows the command asks `when` again as it changes. */
   whenChanged?: ReadonlyState<unknown>;
   /**
+   * Whether what these values name is there (a view the app has): false, an action that names the command with them is
+   * none, so nothing is drawn for it (commands §7); asked again with `whenChanged`. None: it always is.
+   */
+  offers?(given: CommandArgs, ctx: Ctx): boolean;
+  /**
    * A toggle's state now, for the values it would run with: the menu checks its row, a button is pressed, a program
    * reads it (commands §2.6). A state where it lives in one (not made at each call), so what shows it follows it; a
    * plain value is read again when the context changes, and only then. Undefined, or none: it has no state.
@@ -297,6 +304,11 @@ export interface CommandDefinition<Ctx> {
   check?(args: CommandArgs, ctx: Ctx): string | undefined | CommandRefusal;
   /** What a run may change, which decides what runs beside it (commands §2.4; default `commit`). */
   effect?: CommandEffect;
+  /**
+   * `false`: once it runs it cannot be stopped, so nothing offers to and `cancel` leaves it (commands §4.7). Default: it
+   * can, by its signal. It can always be before its turn.
+   */
+  cancellable?: boolean;
   /**
    * It waits for the open transactions to end before it queues (commands §4.8): a save or a kept scene never holds a
    * value half dragged. Before the lane, so a transaction's last send is never queued behind it.
@@ -486,6 +498,11 @@ export interface RecentsStore {
 export interface CommandMenuItem extends OwnAction {
   id: string;
   detail?: string;
+  /**
+   * A guess at what the text is (a number that may be an id): listed, highlighted only once the person goes to it, so
+   * Enter alone does not run it.
+   */
+  isGuess?: true;
   /**
    * Does it; return true to keep the menu open (it opened an invocation, or typed another prefix), or `{ text }` to put
    * that text in the menu and keep it open (a completion that edits the line rather than runs it).

@@ -20,6 +20,12 @@ This spec is for the Struct\* code (`src/struct-plugin.ts`, `src/struct/`); code
   shown already: unchanged; `visible: false` is `hide`), `dnatco.hide { structure, kind? }`.
 - **The presets** `ext:dnatco-confal-pyramids` and `ext:dnatco-ntc-tube` (v5's ids their aliases): the automatic look,
   then `dnatco.show` with the view, one step.
+- **The hover line** `dnatco.ntc` (not v5's, once the part is loaded): a nucleotide's step as the track says it, "NtC:
+  BB00 (confal 85)". Why: where the band's letters fit no lens opens, and a class was a color only.
 - **The hover text** is v5's: the steps' loci carry their label (chain, the two residues, NtC, confal score, RMSD).
+- **The NtC track** (`dnatco.ntc`, "NtC class", plugin › Sequence › Tracks; `track.ts`): a nucleotide's step to the next
+  one (its first alternate conformation's), a range a class in the pyramids' colors (the step's first half's), its cell
+  the class and the confal score, the hover text's numbers; the last nucleotide of a chain begins none. For annotated
+  files; not on by itself (as the charge track).
 - **Not yet**: the representations are in the pickers only once the part is loaded (the stub declares themes, not
   representations); the theme's per-class color map editor and its legend of classes (the design's Editor place).

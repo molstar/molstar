@@ -27,5 +27,7 @@ exports its helpers by a structure's cell, `StructConnInspection`). This spec is
   `wwpdb.inspect-connection { structure, id, keepExisting? }` shows its residues and atoms as components (v5's visuals),
   puts the camera on them and hides the carbohydrate symbols (one step; the number of its atoms found);
   `wwpdb.clear-connections { structure }` removes the inspections and shows the symbols again (one step).
+- **No sequence track** (plugin › Sequence › Tracks): a component's dictionary is of a ligand, a connection of two
+  residues; neither is a value a residue.
 - **Not yet**: the design's Scene other row "Connections" (a searchable list with Inspect and Clear) and Home's
   "Chemical component" section: v5 has neither (its functions are a host's API), so the commands are the reach.

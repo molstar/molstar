@@ -22,6 +22,7 @@ import { PropertyWrapper } from '@molstar/model/props/common/wrapper';
 import { CustomProperty } from '@molstar/model/props/common/custom-property';
 import { CustomModelProperty } from '@molstar/model/props/common/custom-model-property';
 import { Asset } from '@molstar/core/util/assets';
+import { shortPdbId } from '@molstar/core/util/pdb-id';
 import { CustomPropertyDescriptor } from '@molstar/model/model/custom-property';
 
 export { StructureQualityReport };
@@ -30,6 +31,8 @@ type StructureQualityReport = PropertyWrapper<
   | {
       issues: IndexedCustomProperty.Residue<string[]>;
       issueTypes: string[];
+      /** The report lists other models of the file and not this one: nothing is known of it, which is not "no issues". */
+      notInReport?: boolean;
     }
   | undefined
 >;
@@ -74,7 +77,7 @@ namespace StructureQualityReport {
   ): Promise<CustomProperty.Data<StructureQualityReport>> {
     const url = Asset.getUrlAsset(ctx.assetManager, getEntryUrl(model.entryId, props.serverUrl));
     const json = await ctx.assetManager.resolve(url, 'json').runInContext(ctx.runtime);
-    const data = json.data[model.entryId.toLowerCase()];
+    const data = json.data[shortPdbId(model.entryId).toLowerCase()];
     if (!data) throw new Error('missing data');
     return { value: fromJson(model, data), assets: [json] };
   }
@@ -107,6 +110,18 @@ namespace StructureQualityReport {
     if (!prop || !prop.data) return _emptyArray;
     const rI = e.unit.residueIndex[e.element];
     return prop.data.issues.has(rI) ? prop.data.issues.get(rI)! : _emptyArray;
+  }
+
+  /** Whether the report says something of a model: read, and not of the file's other models only. */
+  export function isReported(model: Model) {
+    const data = StructureQualityReportProvider.get(model).value?.data;
+    return !!data && !data.notInReport;
+  }
+
+  /** A residue's issues in words: their names, that there are none, or that the report has nothing of its model. */
+  export function issuesText(e: StructureElement.Location) {
+    if (!isReported(e.unit.model)) return 'Not in the report';
+    return getIssues(e).join(', ') || 'No Issues';
   }
 
   export function getIssueTypes(structure?: Structure) {
@@ -176,7 +191,8 @@ export const StructureQualityReportProvider: CustomModelProperty.Provider<
       // TODO: add (hasIssue :: IssueType(extends string) -> boolean) symbol
     },
   }),
-  type: 'static',
+  // the issues are a model's own, so not in what the models of a file share
+  type: 'dynamic',
   defaultParams: StructureQualityReportParams,
   getParams: (data: Model) => StructureQualityReportParams,
   isApplicable: (data: Model) => StructureQualityReport.isApplicable(data),
@@ -248,6 +264,8 @@ function createIssueMapFromJson(modelData: Model, data: any): StructureQualityRe
   if (!data.molecules) return;
 
   const issueTypes: string[] = [];
+  let listed = false;
+  let others = false;
 
   for (const entity of data.molecules) {
     const entity_id = entity.entity_id.toString();
@@ -255,7 +273,11 @@ function createIssueMapFromJson(modelData: Model, data: any): StructureQualityRe
       const asym_id = chain.struct_asym_id.toString();
       for (const model of chain.models) {
         const model_id = model.model_id.toString();
-        if (+model_id !== modelData.modelNum) continue;
+        if (+model_id !== modelData.modelNum) {
+          others = true;
+          continue;
+        }
+        listed = true;
 
         for (const residue of model.residues) {
           const auth_seq_id = residue.author_residue_number,
@@ -274,6 +296,7 @@ function createIssueMapFromJson(modelData: Model, data: any): StructureQualityRe
   return {
     issues: IndexedCustomProperty.fromResidueMap(ret),
     issueTypes,
+    ...(others && !listed ? { notInReport: true } : {}),
   };
 }
 
@@ -294,9 +317,15 @@ function createIssueMapFromCif(
   } = residueData;
 
   const groups = parseIssueTypes(groupData);
+  let listed = false;
+  let others = false;
 
   for (let i = 0; i < _rowCount; i++) {
-    if (pdbx_PDB_model_num.value(i) !== modelData.modelNum) continue;
+    if (pdbx_PDB_model_num.value(i) !== modelData.modelNum) {
+      others = true;
+      continue;
+    }
+    listed = true;
     const idx = modelData.atomicHierarchy.index.findResidue(
       label_entity_id.value(i),
       label_asym_id.value(i),
@@ -316,6 +345,7 @@ function createIssueMapFromCif(
   return {
     issues: IndexedCustomProperty.fromResidueMap(ret),
     issueTypes,
+    ...(others && !listed ? { notInReport: true } : {}),
   };
 }
 

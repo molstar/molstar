@@ -163,3 +163,13 @@ export function describeRows(rows: readonly MVSAnnotationRow[]): string {
   const prefix = sameChain ? `${chain}: ` : '';
   return `${prefix}${rows.length} ${noun}${marker}`;
 }
+
+/** The name of a selection by a MolQL expression, which has no words of its own. */
+export const MolQLSelectionName = 'MolQL Selection';
+
+/** Whether a selection's name was made from its criteria (`describeRows`, MolQL), not given to it: a count, or codes. */
+export const isCriteriaName = (name: string): boolean =>
+  name === MolQLSelectionName ||
+  name === 'Empty Selection' ||
+  name.endsWith(AuthSuffix) ||
+  /^(?:\S+: )?\d+ (?:chains|residues|selections)$/.test(name);

@@ -1,5 +1,6 @@
-import { Canvas, Meta } from '@storybook/addon-docs/blocks';
-import * as Live from './live.stories';
+import inPage from '@molstar/struct-in-page-example/src/embed.ts?raw';
+import { Meta, Source } from '@storybook/addon-docs/blocks';
+import { codeOf } from '../embedding/host-page';
 import { DocsCss } from './docs-style';
 
 <Meta title="Viewer/Docs/Embedding" />
@@ -8,9 +9,30 @@ import { DocsCss } from './docs-style';
 
 # Embedding
 
-A page embeds Struct\* in one of three ways: **one call**, **the custom element**, or **the app's URL**. All three read
-into one contract (`@molstar/struct-viewer/host`), so an option or a load does the same from each, and each speaks v5's
-names: a page that embedded Mol\* v5 finds its options, its loading calls and its URL parameters here.
+## Which way
+
+Each is a small project in the repository's `examples/`, and a story that runs it in a page of somebody else's with its
+code beside it.
+
+<div className="docs-scroll">
+
+| You want                                     | Import                                                                     | Running, with its code                                                                                                             | Project              |
+| -------------------------------------------- | -------------------------------------------------------------------------- | ---------------------------------------------------------------------------------------------------------------------------------- | -------------------- |
+| a structure in the page, no UI               | `createStructCanvas`, `@molstar/struct-viewer/canvas`                      | [Canvas alone](?path=/story/struct-embedding-canvas-alone--canvas-alone)                                                           | `struct-canvas`      |
+| the whole viewer                             | `createStructViewerHost`, `@molstar/struct-viewer/host`                    | [The viewer in a page](?path=/story/struct-embedding-the-viewer-in-a-page--the-viewer-in-a-page)                                   | `struct-in-page`     |
+| the viewer, less of it                       | the same, `viewerSpec`                                                     | [Fewer tabs](?path=/story/struct-embedding-fewer-tabs--fewer-tabs)                                                                 | `struct-less-tabs`   |
+| a small part of the viewer yours             | the same, `viewerSpec.overrides`                                           | [Parts of your own](?path=/story/struct-embedding-parts-of-your-own--parts-of-your-own)                                            | `struct-parts`       |
+| one panel of the viewer in your page         | `createStructUi`, `@molstar/struct-viewer/ui`                              | [Light](?path=/story/struct-embedding-a-panel-in-a-page--light), [Dark](?path=/story/struct-embedding-a-panel-in-a-page--dark)     | `struct-panel`       |
+| your own panel beside the canvas             | `createStructCanvas` and its `plugin`                                      | [Plain DOM](?path=/story/struct-embedding-your-own-panel--plain-dom), [React](?path=/story/struct-embedding-your-own-panel--react) | `struct-react-panel` |
+| the viewer in your colors                    | the viewer, and CSS                                                        | [Light](?path=/story/struct-embedding-your-own-look--light), [Dark](?path=/story/struct-embedding-your-own-look--dark)             | `struct-own-look`    |
+| words of your own in selections and commands | `plugin.targets.addWords`                                                  | [Words of your own](?path=/story/struct-embedding-words-of-your-own--words-of-your-own)                                            | `struct-own-words`   |
+| the viewer by markup or a link               | [the element](#the-custom-element-struct-viewer), [the URL](#the-apps-url) |                                                                                                                                    |                      |
+
+</div>
+
+The whole viewer is embedded by **one call**, **the custom element** or **the app's URL**. All three read into one
+contract (`@molstar/struct-viewer/host`), so an option or a load does the same from each, and each speaks v5's names: a
+page that embedded Mol\* v5 finds its options, its loading calls and its URL parameters here.
 
 ## One call: `createStructViewerHost`
 
@@ -32,19 +54,22 @@ await host.load({ kind: 'url', url: 'https://example.org/model.bcif', format: 'm
 await host.dispose();
 ```
 
-It returns `{ plugin, viewer, options, loaded, load, loadAs, dispose }`. `load` runs as the host (`host`);
-`loadAs('url', …)` runs as what the page's markup or a link names, so the read policy judges it as a URL parameter. A
-creation that fails disposes what it made before it rejects.
+It returns `{ plugin, viewer, options, loaded, load, loadAs, show, shown, setPanel, setTheme, dispose }`.
+`show('selection', { section: 'color' })` opens a tab, `shown` is the one on screen, `setPanel({ panel: 'collapsed' })`
+folds the panel, `setPanel({ width: 320 })` sizes it; `setTheme('dark')` turns the viewer with its page and is not kept.
+A name or a value that is none rejects, with the nearest one. A page that loads only later says `loadsLater: true`, so
+the viewer opens on Scene. `load` runs as the host (`host`); `loadAs('url', …)` runs as what the page's markup or a link
+names, so the read policy judges it as a URL parameter. A creation that fails disposes what it made before it rejects.
 
 The app composes the same call over its own composition, with its extensions: `createViewer(element, init)` in
 `apps/struct-viewer`.
 
-Here it is with `embedded: true` (the rail starts hidden; the star in the corner brings it back) and 1CBS as one of its
-loads:
+With `embedded: true` the rail starts hidden and the star in the corner brings it back:
 
-<Canvas of={Live.Embedded} />
+<Source language="ts" code={codeOf(inPage)} />
 
-The same option on the viewer story: [Viewer › Embedded](?path=/story/struct-viewer-viewer--embedded).
+It takes no focus and no key of the page's until it is used. An element with no height draws nothing: the console names
+it.
 
 ### Options
 
@@ -57,10 +82,14 @@ The same option on the viewer story: [Viewer › Embedded](?path=/story/struct-v
 | layout                  | `embedded`, `panel` (`hidden`, `collapsed`), `controls`, `expanded`, `theme`, `splash`            |
 | data                    | `pdbProvider`, `emdbProvider`, `volumeStreamingServer`, `stateServer`                             |
 | device (for this visit) | `pixelScale`, `pickScale`, `transparency`, `resolutionMode`, `graphicsBackend`, `powerPreference` |
-| canvas                  | `allowMajorPerformanceCaveat`, `illumination`, `backgroundColor`                                  |
+| canvas                  | `allowMajorPerformanceCaveat`, `illumination`, `background`                                       |
 | diagnostics             | `debug`, `timing`                                                                                 |
 
 </div>
+
+`background` is what is behind the picture: a color, or `{ light, dark }` for the two kinds of theme. It is saved in
+nothing, and a background the person or a file sets shows instead. A color of the page's own (`'var(--page)'`,
+`currentcolor`) is followed; after a style sheet is added or edited, `setTheme` reads it again.
 
 **Host settings are overrides, never preferences.** The device options are the host's values for this run: they win over
 what the person kept, the person's own change in the run wins over them, and they are never written into the person's
@@ -103,7 +132,9 @@ Specs: `packages/struct/viewer/_spec/panels.md › Hosts › Embedding`.
 
 - **The attributes are the URL parameters**, by the same names and the same reader. Loads named by attributes run as
   origin `url`, the way a link's parameters do. Changing a load's attribute (`pdb`, `afdb`, `url`, …) loads what is new;
-  `theme`, `hide-controls` and `collapse-left-panel` follow their changes; the rest are read when the viewer is made.
+  `theme`, `view`, `panel-width`, `hide-controls` and `collapse-left-panel` follow their changes (`theme` or
+  `panel-width` taken away: the default again); the rest are read when the viewer is made, and say so in its Log when
+  changed later.
 - **No shadow root**: the viewer mounts straight into the element. Its default look (a block, 320 px high) is written so
   that it never outranks the page: any rule the page writes for `struct-viewer` takes over.
 - **`spec`** (a property: `{ plugin?, viewer? }`) changes the composition and makes the viewer again; **`viewer`** is
@@ -123,16 +154,18 @@ reader does not know, or a value it cannot read, is one warning in the log, neve
 
 <div className="docs-scroll">
 
-| Parameter                                          | Does                                                         |
-| -------------------------------------------------- | ------------------------------------------------------------ |
-| `pdb`, `pdb-ihm`, `afdb`, `model-archive`          | load entries by id (comma or space separated)                |
-| `structure-url`, `url` (`-format`, `-is-binary`)   | load a URL (`url` detects the format)                        |
-| `snapshot-url`, `snapshot-id`                      | open a session                                               |
-| `mvs-url`, `mvs-data`                              | open a MolViewSpec file                                      |
-| `emdb`                                             | a density map                                                |
-| `hide-controls`, `collapse-left-panel`, `embedded` | the layout                                                   |
-| `pixel-scale`, `transparency`, `graphics-backend`  | the device, for this visit                                   |
-| `theme`, `illumination`, `debug-mode`              | the UI theme for this visit, the look, the log's debug lines |
+| Parameter                                          | Does                                                                           |
+| -------------------------------------------------- | ------------------------------------------------------------------------------ |
+| `pdb`, `pdb-ihm`, `afdb`, `model-archive`          | load entries by id (comma or space separated)                                  |
+| `structure-url`, `url` (`-format`, `-is-binary`)   | load a URL (`url` detects the format)                                          |
+| `snapshot-url`, `snapshot-id`                      | open a session                                                                 |
+| `mvs-url`, `mvs-data`                              | open a MolViewSpec file                                                        |
+| `emdb`                                             | a density map                                                                  |
+| `hide-controls`, `collapse-left-panel`, `embedded` | the layout                                                                     |
+| `view`, `panel-width`                              | the tab open at start (Scene where something is loaded); the panel's width, px |
+| `pixel-scale`, `transparency`, `graphics-backend`  | the device, for this visit                                                     |
+| `theme`, `illumination`, `debug-mode`              | the UI theme for this visit, the look, the log's debug lines                   |
+| `background`, `background-dark`                    | what is behind the picture; in the dark themes                                 |
 
 </div>
 
@@ -156,9 +189,11 @@ Specs: `packages/struct/viewer/_spec/panels.md › Hosts › Embedding`,
 
 ## Your own UI
 
-A host may skip the viewer: make the plugin with `createStructPlugin`, attach a canvas (`plugin.attachCanvas`), and draw
-its own UI over `plugin.models` and `plugin.commands`; the command menu's model is the plugin's (`createStructMenu`,
-`@molstar/struct-plugin/commands/menu`), for any UI to draw. Or keep the viewer and change its composition: the order
-lists, the overrides and the places ([Extending](?path=/docs/struct-viewer-docs-extending--docs)).
+A host may skip the viewer: `createStructCanvas` gives the canvas and its `plugin`, and a UI of the page's own runs
+`plugin.commands` and follows `plugin.models` (Your own panel, above). With no canvas, or for a composition of its own,
+`createStructPlugin` makes the plugin and `plugin.attachCanvas` takes a canvas; the command menu's model is the plugin's
+(`createStructMenu`, `@molstar/struct-plugin/commands/menu`), for any UI to draw. Or keep the viewer and change its
+composition: the order lists, the overrides and the places
+([Extending](?path=/docs/struct-viewer-docs-extending--docs)).
 
 Specs: `packages/struct/viewer/_spec/frame.md › Composition`.

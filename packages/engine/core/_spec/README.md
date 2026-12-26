@@ -48,6 +48,12 @@ decisions the code follows; paths without a package prefix are relative to `pack
 - **Fatal check first**: `PluginState.validateSnapshotTransformers` lists every transformer id of the behavior tree, the
   data tree and the transition frames that is not registered, and throws before anything changes (`setSnapshot` before
   `animation.stop()`, `setStateSnapshot` for every entry before `clear()`).
+- **No frame after a snapshot**: `setSnapshot` waits for the frame under way and drops those that wait, a playing
+  animation's (`animation.stop()`) and a scrubbed transition's (`snapshot.dropFrames()`). Why: a frame of the last step
+  applied after the next step made the last one's scene again, over it.
+- **A frame's camera** (`include_camera`) eases over the frame's length from where the frame before it ends: a move
+  under way is completed first. Why: begun again from where the camera is, it never got past its start on a page that
+  draws no oftener than the frames come, and the camera stood still.
 - **Then a warning**: after the behavior tree is applied, `PluginState.reportUnregisteredNames` warns for each
   representation, colour or size name its scope lacks. It cannot be fatal: behaviors the snapshot enables register
   providers, and 5.x snapshots naming themes an app does not ship degrade rather than fail.

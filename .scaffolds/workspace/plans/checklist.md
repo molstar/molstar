@@ -130,6 +130,7 @@ allow the caller to choose timestamps that are reproducible across time zones.
       `docs/docs/plugin/selections.md` (selection queries are split under `@molstar/engine/state/queries/structure/*`).
 - [ ] JSR publication, migration CLI, and downstream migration validation.
 - [ ] Publishing automation, release coordination, and stable-release readiness.
+- [ ] Before `latest` becomes 6: ask the MolViewSpec and Mol\* Stories projects to load `molstar@5` or a fixed version instead of `@latest` (the author).
 - [ ] Write the v6 `CHANGELOG.md` section from the [changelog draft](../../../.changelogs/v6/changes.md).
 - [ ] Before v6 is ready, forward-port every bug fix from the `v5` branch (`git log master..origin/v5`). Most files have
       moved, so apply fixes by hand using `migration-map.json` rather than by merging. Ported through 5.13.1
@@ -169,6 +170,10 @@ These were reported as existing on master, rather than refactor regressions.
 - [ ] Fix Viewer URL parameter parsing: `getParam` in `apps/viewer/src/index.html` matches substrings (the pattern is
       `name=` without a boundary). For example, `structure-url=` is also read as `url=` (and `structure-url-format=` as
       `url-format=`), so the file can be loaded twice. Anchor the pattern to `[?&]` or use `URLSearchParams`.
+- [ ] Struct\* sessions: write a story's transition frames as patches. Each is written as a whole scene now, so a story of
+      many frames ("terms-of-entrapment", 118 MB) is refused with `struct.session.too-large`. A change of the format.
+- [ ] Core state: a dependent that comes before its dependency in the tree keeps the old value
+      (`packages/core/src/state/_spec/dependencies.md` §4, with the fix). It changes the order of evaluation.
 - [x] Fix two GLSL clipping quirks: the clip functions test the bit `1 << i` of `Clipping.Groups.Flag` (was the
       mask `i + 1`, so groups were exempted from the wrong objects from the third clip object on), in GLSL and WGSL;
       `assign-clipping-varying.glsl.ts` reads groupInstance clipping under `dClippingType_groupInstance` (was

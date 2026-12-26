@@ -2,6 +2,7 @@
  * Copyright (c) 2026 mol* contributors, licensed under MIT, See LICENSE file for more info.
  *
  * @author Alexander Rose <alexander.rose@weirdbyte.de>
+ * @author David Sehnal <david.sehnal@gmail.com>
  */
 
 import { Loci } from '@molstar/model/model/loci';
@@ -102,11 +103,16 @@ namespace Wiggle {
   }
 
   export type ScriptLayer = { script: Script; value: number };
-  export function ofScript(scriptLayers: ScriptLayer[], structure: Structure): Wiggle {
+  /** `lociOf`: what a layer's script selects, where it was asked before (`Script.lociInParts`). */
+  export function ofScript(
+    scriptLayers: ScriptLayer[],
+    structure: Structure,
+    lociOf: (script: Script, structure: Structure) => StructureElement.Loci = Script.toLoci,
+  ): Wiggle {
     const layers: Wiggle.Layer[] = [];
     for (let i = 0, il = scriptLayers.length; i < il; ++i) {
       const { script, value } = scriptLayers[i];
-      const loci = Script.toLoci(script, structure);
+      const loci = lociOf(script, structure);
       if (!StructureElement.Loci.isEmpty(loci)) {
         layers.push({ loci, value });
       }

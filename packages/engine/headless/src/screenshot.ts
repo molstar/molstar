@@ -32,7 +32,7 @@ import {
   type WebGPUContext,
   type WebGPUContextOptions,
 } from '@molstar/graphics/gl/contexts/webgpu';
-import { DefaultAssetManager } from '@molstar/core/util/assets';
+import { type AssetManager, DefaultAssetManager } from '@molstar/core/util/assets';
 import { ColorNames } from '@molstar/core/util/color/names';
 import { ParamDefinition } from '@molstar/core/util/param-definition';
 import type { RuntimeContext } from '@molstar/core/task';
@@ -75,6 +75,8 @@ export type HeadlessScreenshotHelperOptions = {
   effects?: EffectList | Iterable<CanvasEffect>;
   /** the context's optional passes (`Canvas3DContext.Attribs.passes`): every one where undefined (`DefaultPasses`) */
   passes?: PassRegistry | PassSet;
+  /** what the images of a background are read by, which the props name by address: one of its own where undefined */
+  assets?: AssetManager;
 };
 
 export type RawImageData = {
@@ -93,7 +95,7 @@ const HeadlessContexts = new WeakMap<Canvas3D, Canvas3DContext>();
 function createHeadlessCanvas3D(graphics: GraphicsContext, options?: HeadlessScreenshotHelperOptions, owned = true) {
   const context = Canvas3DContext.fromGraphicsWithoutCanvas(
     graphics,
-    new DefaultAssetManager(),
+    options?.assets ?? new DefaultAssetManager(),
     {},
     {
       passes: options?.passes ?? DefaultPasses,

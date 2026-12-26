@@ -9,9 +9,9 @@
 // UniProtKB accessions of AlphaFold DB's models, or a URL; v5's examples its defaults) and Load (`sb-ncbr.load-tunnels`,
 // busy while it reads; what it read or why not in the status line). A chunk, loaded when the section first shows.
 
-import { State } from '@molstar/core/reactive';
 import { ParamDefinition as PD } from '@molstar/core/util/param-definition';
 import { ActionFooter } from '@molstar/ui/components/action-footer/action-footer';
+import { Pending } from '@molstar/ui/components/button/pending';
 import { ParamsForm } from '@molstar/ui/forms/params/params-form';
 import { domView } from '@molstar/ui/dom';
 import { ParamsFormModel } from '@molstar/ui/forms/params-form';
@@ -51,20 +51,15 @@ export function loadArgs(v: PD.Values<typeof TunnelSourceParams>) {
 
 export const TunnelsSection = domView<StructViewContext>(({ ctx }) => {
   const form = new ParamsFormModel(TunnelSourceParams);
-  const busy = new State(false);
-  const load = async () => {
-    busy.set(true);
-    try {
-      await ctx.viewer.run(Ids.loadTunnels, loadArgs(form.values.value));
-    } finally {
-      busy.set(false);
-    }
-  };
+  const load = new Pending().action('load', {
+    label: 'Load Tunnels',
+    run: () => ctx.viewer.run(Ids.loadTunnels, loadArgs(form.values.value)),
+  });
   return (
     <ViewStack>
       <div data-sb-ncbr-tunnels="">
         <ParamsForm form={form} />
-        <ActionFooter action={{ label: 'Load Tunnels', run: () => void load() }} busy={busy} />
+        <ActionFooter action={load} />
       </div>
     </ViewStack>
   );

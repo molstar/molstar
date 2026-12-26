@@ -218,6 +218,9 @@ checks it cannot express.
   compare it with the whole check's difference, patch by patch, along a chain of revisions and over seeded random
   patches of ref chains; and in the heavy lane, at 16,000 layers, the first check after a load and a fan-out to every
   node no worse than the whole check, a one-node edit a small part of it.
+- **What an issue says**: as the description's (core `repr` schema.md, Validation): the address, letter, range or count
+  written, and what it was held against (`The range [1, 10) is past its 4 positions`). A reference that names nothing
+  gives the nearest sibling, looked for among 100 at most. Letters with no `alphabet` are the alphabet's issue alone.
 - **Bounds** (`bounds.ts`, `SpecBounds`, `DefaultSpecBounds`; the core's `bounds` item, `SeqCoreConfig.bounds`): a spec
   comes from a URL, a link or an agent, so what it sizes is refused with a coded issue before the work starts.
   `checkSpecBounds` is the first gate of `checkSeqSpec`, before the version and the description: one iterative walk (a

@@ -14,6 +14,7 @@ import type { Changes } from './changes.js';
 import { checker, extensionNode, foreignKey, type ValidateOptions } from './checker.js';
 import type { Language } from './language.js';
 import { writtenRows } from './rows.js';
+import { unknownName } from './type-names.js';
 import { bodyAt } from './validate-defs.js';
 
 /** A node found by address: its step path from the root, and its parent (none for the root). */
@@ -120,7 +121,8 @@ export function validateChanges(
             } else if (!p) {
               if (foreignKey(language.id, k) || extensionNode(language.id, spec, at.node)) continue;
               const names = Object.keys(spec.params ?? {});
-              c.report('repr.schema.param.unknown', 'Not a param it has', names.slice(0, 20).join(', ') || 'none', k);
+              const hint = names.slice(0, 20).join(', ') + (names.length > 20 ? ', …' : '');
+              c.report('repr.schema.param.unknown', unknownName(k, 'a param it has', names), hint || 'none', k);
             } else {
               c.path.push(k);
               const rows = change.rows?.filter((r) => r.key === k);

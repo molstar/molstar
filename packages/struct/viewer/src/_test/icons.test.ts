@@ -9,8 +9,7 @@
 // Struct*'s glyphs drawn (plugin › Commands, Icons): each through ui's `Icon` by name, as its markup, inside the glyph
 // allowlist; every command's icon a name `Icon` knows.
 
-import type { StructPlugin } from '@molstar/struct-plugin';
-import { StructIcons } from '@molstar/struct-plugin/commands/icons';
+import { type StructPlugin, StructIcons } from '@molstar/struct-plugin';
 import { Icon, type IconName } from '@molstar/ui/components/icon/icon';
 import { afterAll, beforeAll, describe, expect, it, vi } from 'vitest';
 import { defaultPlugin } from './fixture.js';

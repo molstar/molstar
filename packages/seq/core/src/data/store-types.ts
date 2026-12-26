@@ -4,6 +4,7 @@
  * @author David Sehnal <david.sehnal@gmail.com>
  */
 
+import type { ReadonlyState } from '@molstar/core/reactive';
 import type { Issue, Node } from '@molstar/core/repr/tree';
 import { DefaultGridTileBins, DefaultTileBins } from './keys.js';
 import type { FailureKind, Tables } from './protocol.js';
@@ -112,6 +113,8 @@ export interface StoreSettings {
   readonly maxBytes: number;
   /** Requests in flight at most (EC-172). */
   readonly maxInFlight: number;
+  /** How long a turn (a frame, all its askings) takes answers from sources in memory, ms (8); the rest: later turns. */
+  readonly nowMs: number;
   /** Bins a side of a 2D (grid) tile: 256. */
   readonly gridTileBins: number;
   /** Tiles one want may cover (a 2D want's x tiles × y tiles); more is an issue and the want is not requested. */
@@ -154,6 +157,7 @@ export const DefaultStoreSettings: StoreSettings = {
   tileBins: DefaultTileBins,
   maxBytes: 64 * 1024 * 1024,
   maxInFlight: 6,
+  nowMs: 8,
   gridTileBins: DefaultGridTileBins,
   maxTilesPerWant: 256,
   maxTilesPerLayer: 1024,
@@ -170,12 +174,25 @@ export const DefaultStoreSettings: StoreSettings = {
   summaries: DefaultSummarySettings,
 };
 
+export interface WanterOptions {
+  /**
+   * Left out of the store's own `settled`: what it alone waits for unsettles nobody else (a lens following a pointer
+   * over data read by region). Its own `settled` says when it is.
+   */
+  readonly ambient?: boolean;
+}
+
 /** A consumer's want set (the live view, an export): merged with the others by best priority. */
 export interface Wanter {
   /** The regions this consumer needs now, all of them. */
   want(wants: readonly Want[]): void;
   /** `true` when none of this consumer's tiles is pending; `false` after `timeoutMs` (if given) without (EC-125). */
   whenSettled(timeoutMs?: number): Promise<boolean>;
+  /**
+   * As a state: none of this consumer's tiles pending, and no source it wants of building its summaries. What a second
+   * view over one store reads for its own (`DataStore.settled` is every consumer's but the ambient ones').
+   */
+  readonly settled: ReadonlyState<boolean>;
   /** The keys of the entries this consumer wants. */
   readonly keys: ReadonlySet<string>;
   /** Withdraws its wants. */

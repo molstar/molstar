@@ -75,12 +75,22 @@ export function projectOntoView(
 ): Location {
   if (!loc.parts.length && !loc.rects.length) return EmptyLocation;
   const index = indexOf(view);
-  const own = new Set(loc.parts.map((p) => p.system));
+  // every part on a section's system, none linked on: as it is (a hovered cell of a plain view)
+  if (options.own && !loc.rects.length && !options.regions?.reads(model)) {
+    const closed = options.close ? model.close(loc, index.systems) : loc;
+    if (staysOn(index, closed, options.linked !== false)) return closed;
+  }
+  return carried(model, index, loc, options);
+}
+
+/** `projectOntoView` where something is carried. */
+function carried(model: StaticModel, index: ViewIndex, loc: Location, options: ProjectOptions): Location {
+  const own = options.own ? undefined : new Set(loc.parts.map((p) => p.system));
   // a rect's sides as positions, carried as the parts are; a side is no own part (its system's section shows it)
   const flat = loc.rects.length ? location({ parts: [...loc.parts, ...loc.rects.flatMap((r) => [r.a, r.b])] }) : loc;
   const src = options.close ? model.close(flat, index.systems) : flat;
   // onto a system holding a part of `loc` only with `own`
-  const takes = (system: string) => !!options.own || !own.has(system);
+  const takes = (system: string) => !own?.has(system);
   // a map read by region carries nothing on a model without one (`RegionProjector.reads`)
   const regions = options.regions?.reads(model) ? options.regions : undefined;
   const parts: { system: string; ranges: ArrayLike<number> }[] = [];
@@ -121,7 +131,17 @@ export function projectOntoView(
       carry(part, system, shown ? undefined : staticPath(model, part.system, system));
     }
   }
-  return parts.length ? location({ parts }) : EmptyLocation;
+  if (!parts.length) return EmptyLocation;
+  return location({ parts });
+}
+
+/** Whether a Location's parts are each on a section's system and, where links are followed, on one with none. */
+function staysOn(index: ViewIndex, loc: Location, linked: boolean): boolean {
+  for (let i = 0; i < loc.parts.length; i++) {
+    const { system } = loc.parts[i];
+    if (!index.shown.has(system) || (linked && index.links.has(system))) return false;
+  }
+  return true;
 }
 
 /** The model's static path between two systems, when it has both. */

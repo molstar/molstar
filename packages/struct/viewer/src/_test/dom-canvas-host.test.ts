@@ -6,6 +6,7 @@
  * @author David Sehnal <david.sehnal@gmail.com>
  */
 
+import { DefaultAssetManager } from '@molstar/core/util/assets';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { Canvas3D, Canvas3DContext } from '@molstar/graphics/canvas3d/canvas3d';
 import { DefaultCanvasEffects } from '@molstar/graphics/canvas3d/effects/default';
@@ -83,8 +84,11 @@ describe('domCanvasHost', () => {
       failIfMajorPerformanceCaveat: true,
     });
     expect(host.kind).toBe('dom');
-    const made = await host.create();
-    const [, , backends, attribs] = create.mock.calls[0];
+    const assets = new DefaultAssetManager();
+    const made = await host.create({ assets });
+    const [, reads, backends, attribs] = create.mock.calls[0];
+    // what a background names is read by the plugin's manager, which judges it
+    expect(reads).toBe(assets);
     // none given by the host nor by a plugin: both backends, lazy; WebGL asked for is WebGL alone
     expect(backends.map((b) => b.id)).toEqual(['webgl', 'webgl2']);
     expect(attribs).toMatchObject({ powerPreference: 'low-power', failIfMajorPerformanceCaveat: true });
@@ -97,6 +101,51 @@ describe('domCanvasHost', () => {
     expect(queries.every((q) => q.listeners.size === 0)).toBe(true);
     expect(c3d.dispose).toHaveBeenCalled();
     expect(context.dispose).toHaveBeenCalled();
+  });
+
+  it('a container with no position gets one while the canvas is there; one with no size is said, the page’s element named', async () => {
+    stubPage();
+    vi.spyOn(Canvas3DContext, 'create').mockImplementation(async () => fakeContext());
+    vi.spyOn(Canvas3D, 'create').mockReturnValue({ dispose: vi.fn(), handleResize: vi.fn(), tick: vi.fn() } as never);
+    const warn = vi.spyOn(console, 'warn').mockImplementation(() => {});
+    const laidOut = vi.spyOn(Element.prototype, 'getClientRects').mockReturnValue([{}] as never);
+    const box = vi
+      .spyOn(Element.prototype, 'getBoundingClientRect')
+      .mockReturnValue({ width: 400, height: 0 } as never);
+    document.body.innerHTML =
+      '<div id="mine" class="view"></div><div id="set" style="position: absolute"></div><div id="host"><div data-struct-viewer><div id="stage"></div></div></div>';
+    const at = (id: string) => document.getElementById(id)!;
+    const warned: string[] = [];
+    const plain = await domCanvasHost(at('mine')).create({ warn: (message) => warned.push(message) });
+    expect(at('mine').style.position).toBe('relative');
+    expect(warn.mock.calls[0][0]).toContain('<div#mine.view> is 400 × 0 px');
+    expect(warn.mock.calls[0][0]).toContain('height: 400px');
+    // the same words to the plugin, for its issues
+    expect(warned).toEqual([(warn.mock.calls[0][0] as string).replace('Struct*: ', '')]);
+    plain.dispose();
+    expect(at('mine').style.position).toBe('');
+    // two in it for a moment (React's strict mode, a canvas replaced): the first gone, the second keeps its place
+    const [first, second] = [await domCanvasHost(at('mine')).create(), await domCanvasHost(at('mine')).create()];
+    first.dispose();
+    expect(at('mine').style.position).toBe('relative');
+    second.dispose();
+    expect(at('mine').style.position).toBe('');
+    warn.mockClear();
+    const own = await domCanvasHost(at('set')).create();
+    expect(at('set').style.position).toBe('absolute');
+    own.dispose();
+    expect(at('set').style.position).toBe('absolute');
+    // the viewer's stage: the page's element is what has no height
+    (await domCanvasHost(at('stage')).create()).dispose();
+    expect(warn.mock.calls.at(-1)?.[0]).toContain('<div#host>');
+    // with a size, and hidden: nothing said
+    warn.mockClear();
+    box.mockReturnValue({ width: 400, height: 300 } as never);
+    (await domCanvasHost(at('mine')).create()).dispose();
+    box.mockReturnValue({ width: 0, height: 0 } as never);
+    laidOut.mockReturnValue([] as never);
+    (await domCanvasHost(at('mine')).create()).dispose();
+    expect(warn).not.toHaveBeenCalled();
   });
 
   it("a host's canvas: v5's default refuses a slow (software) context, its option allows it", async () => {
@@ -255,9 +304,9 @@ describe('domCanvasHost', () => {
         width.set!.call(canvas, v);
       },
     });
-    // the first size (made at create) drew; the same size again touches nothing
+    // the first size (made at create) draws nothing: the plugin has not said what yet; the same size again touches nothing
     expect(c3d.handleResize).toHaveBeenCalledTimes(1);
-    expect(c3d.tick).toHaveBeenCalledTimes(1);
+    expect(c3d.tick).not.toHaveBeenCalled();
     observers[0].fire();
     observers[0].fire();
     expect(widths).toEqual([]);

@@ -4,7 +4,8 @@
  * @author David Sehnal <david.sehnal@gmail.com>
  */
 
-import { dataKey, fitLevel, foldTile, tileRegion, tileSpan } from './keys.js';
+import type { ReadonlyState, State } from '@molstar/core/reactive';
+import { dataKey, fitLevel, foldTile, tileRegion, tileSpan, tileWidth } from './keys.js';
 import { ItemShapes, type OpenedSource, type RegionRequest, type Shape } from './protocol.js';
 import type { StoreSources } from './store-sources.js';
 import { Rank, type StoreSettings, type TileRegion, type Want, type Wanter } from './store-types.js';
@@ -80,6 +81,71 @@ export function wantTiles(w: Want, sources: StoreSources, settings: StoreSetting
   };
   const count = Math.max(0, last - first + 1) * Math.max(0, yLast - yFirst + 1);
   return { system, level, length, first, last, shapes: ['grid'] as Shape[], bins, count, y, order };
+}
+
+/** A 1D want's keys as last listed, by what it reads of a source. */
+interface KeyMemo {
+  readonly coverage: unknown;
+  readonly source: string;
+  readonly system: string;
+  readonly side: Want['side'];
+  readonly items: boolean;
+  readonly level: number;
+  readonly bins: number;
+  /** The tiles' width and the system's length: which tiles a want is over is read from them. */
+  readonly width: number;
+  readonly length: number;
+  readonly first: number;
+  readonly last: number;
+  readonly keys: readonly string[];
+}
+const Memos = new WeakMap<object, KeyMemo[]>();
+/** The last few a source keeps: a view's layers of one source, its margins. */
+const MemoN = 8;
+const NoKeys: readonly string[] = Object.freeze([]);
+
+/**
+ * The keys of a 1D want's tiles, none past `maxTilesPerWant`: the same list while the want moves within its tiles (a
+ * pan of a cell asks each layer's again), never to be written.
+ */
+export function keysOf1D(w: Want, sources: StoreSources, settings: StoreSettings): readonly string[] {
+  const s = sources.get(w.source);
+  if (!s) return NoKeys;
+  const items = w.items === true;
+  const memos = Memos.get(s);
+  if (memos)
+    for (let i = 0; i < memos.length; i++) {
+      const m = memos[i];
+      if (m.system !== w.system || m.level !== w.level || m.source !== w.source || m.items !== items) continue;
+      if (m.side !== w.side || m.coverage !== s.opened.coverage || m.bins !== settings.tileBins) continue;
+      const end = w.end < m.length ? w.end : m.length;
+      if (end <= w.start) continue;
+      if (Math.floor(Math.max(0, w.start) / m.width) === m.first && Math.ceil(end / m.width) - 1 === m.last)
+        return m.keys;
+    }
+  const t = wantTiles(w, sources, settings);
+  if (!t || t.count > settings.maxTilesPerWant) return NoKeys;
+  const parts = w.side !== undefined || items ? { side: w.side, items: w.items } : undefined;
+  const keys: string[] = [];
+  for (let i = t.first; i <= t.last; i++) keys.push(dataKey(w.source, t.system, t.level, i, parts));
+  const list = memos ?? [];
+  if (!memos) Memos.set(s, list);
+  if (list.length >= MemoN) list.shift();
+  list.push({
+    coverage: s.opened.coverage,
+    source: w.source,
+    system: w.system,
+    side: w.side,
+    items,
+    level: w.level,
+    bins: settings.tileBins,
+    width: tileWidth(t.level, t.bins),
+    length: t.length ?? Number.POSITIVE_INFINITY,
+    first: t.first,
+    last: t.last,
+    keys,
+  });
+  return keys;
 }
 
 type Tiles = NonNullable<ReturnType<typeof wantTiles>>;
@@ -289,6 +355,7 @@ export interface WantHost {
   _apply(): void;
   _removeSet(set: WantSet): void;
   _waitFor(check: () => boolean, timeoutMs?: number): Promise<boolean>;
+  _setSettled(set: WantSet): ReadonlyState<boolean>;
   get(key: string): { readonly status: string } | undefined;
 }
 
@@ -298,7 +365,23 @@ export class WantSet implements Wanter {
   wants: readonly Want[] = [];
   private _disposed = false;
 
-  constructor(private readonly _store: WantHost) {}
+  constructor(
+    private readonly _store: WantHost,
+    /** Left out of the store's `settled` (`WanterOptions`). */
+    readonly ambient = false,
+  ) {}
+
+  /** Its own settled state, kept from the first time it is asked for (most consumers never do). */
+  settledState: State<boolean> | undefined;
+  get settled(): ReadonlyState<boolean> {
+    return this.settledState ?? this._store._setSettled(this);
+  }
+
+  /** Whether one of its tiles is pending. */
+  get pending(): boolean {
+    for (const k of this.tiles.keys()) if (this._store.get(k)?.status === 'pending') return true;
+    return false;
+  }
 
   get keys(): ReadonlySet<string> {
     return new Set(this.tiles.keys());
@@ -312,10 +395,7 @@ export class WantSet implements Wanter {
   }
 
   whenSettled(timeoutMs?: number): Promise<boolean> {
-    return this._store._waitFor(() => {
-      for (const k of this.tiles.keys()) if (this._store.get(k)?.status === 'pending') return false;
-      return true;
-    }, timeoutMs);
+    return this._store._waitFor(() => !this.pending, timeoutMs);
   }
 
   dispose(): void {

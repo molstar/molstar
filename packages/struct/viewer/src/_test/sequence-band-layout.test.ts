@@ -29,6 +29,8 @@ beforeAll(async () => {
   await plugin.settle();
   viewer = await plugin.models.sequence.viewer();
   undo = await viewer.extend(BandBrush);
+  // where the gestures lead, not the way there
+  viewer.hostReducedMotion = () => true;
   viewer.resize(1100, 140);
   viewer.draw();
 });

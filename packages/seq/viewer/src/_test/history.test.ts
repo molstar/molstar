@@ -79,8 +79,7 @@ const run = (v: SeqViewer, id: string, ctx: unknown = { section: Protein }) => v
 
 /** Lets a jump's motion end and draws. */
 function settleMotion(v: SeqViewer) {
-  vi.advanceTimersByTime(v.config.view.jumpMs + 1);
-  frames!.flush();
+  frames!.advance(v.config.view.jumpMs + 1);
   v.draw();
 }
 
@@ -250,9 +249,8 @@ describe('a jump’s motion', () => {
     expect(v.moving).toBe(true);
     // the model is there at once
     expect(range(v)).toEqual([20, 30]);
-    vi.advanceTimersByTime(v.config.view.jumpMs / 2);
     // the application's clock (the default adapter: the page's frames) shows the plan at its time, and it is drawn
-    frames!.flush();
+    frames!.advance(v.config.view.jumpMs / 2);
     const mid = v.drawnViewport!;
     expect(mid.start).toBeGreaterThan(0);
     expect(mid.start).toBeLessThan(20);
@@ -365,8 +363,7 @@ describe('input and the page', () => {
     // a small factor, so the zoom out stays inside the axis
     const v = await make([[viewerItem('navigate.doubleClickZoomStep'), 1.25]]);
     run(v, 'view.focus', { section: Protein, focus: { start: 20, end: 30 } });
-    vi.advanceTimersByTime(v.config.view.jumpMs / 2);
-    frames!.flush();
+    frames!.advance(v.config.view.jumpMs / 2);
     const drawn = v.drawnViewport!;
     const width = v.view.get(Protein)!.width;
     const local = width * 0.4;
@@ -377,6 +374,21 @@ describe('input and the page', () => {
     expect(s).toBeGreaterThan(0);
     expect(e - s).toBeCloseTo(1.25 * (drawn.end - drawn.start), 5);
     expect((under - s) / (e - s)).toBeCloseTo(0.4, 5);
+  });
+
+  it('a focus a host makes of a double-click’s second click goes on under its `dblclick`', async () => {
+    const v = await make();
+    v.draw();
+    const y = v.frame!.layout.sections[0].tracks[0].box.y + 2;
+    const at = v.dataX + 200;
+    v.input.click(at, y, { detail: 1 });
+    v.input.click(at, y, { detail: 2 });
+    run(v, 'view.focus', { section: Protein, focus: { start: 20, end: 30 } });
+    v.input.doubleClick(at, y, { altKey: true });
+    expect([v.moving, range(v)]).toEqual([true, [20, 30]]);
+    // one of its own, with no click before it, stops what runs
+    v.input.doubleClick(at, y, { altKey: true });
+    expect(v.moving).toBe(false);
   });
 
   it('Shift+double-click gives back the selection its first click extended', async () => {

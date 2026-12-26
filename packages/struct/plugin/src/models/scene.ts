@@ -10,15 +10,26 @@
 import { transientCells } from '../engine/transient-cells.js';
 import { batch, derive, KeyedState, type ReadonlyState, State } from '@molstar/core/reactive';
 import type { State as EngineState, StateObjectCell, StateTransform } from '@molstar/core/state';
+import { Model } from '@molstar/model/model/structure/model/model';
+import type { StructureElement } from '@molstar/model/model/structure/structure/element';
 import type { Structure } from '@molstar/model/model/structure/structure/structure';
-import type { Transactions, TxSent } from '@molstar/ui/commands/transactions';
+import type { Transaction, Transactions, TxField, TxSent, TxSpec } from '@molstar/ui/commands/transactions';
 import type { EngineDataChange } from '../engine/bridge.js';
 import { parsePath, valueAt } from '@molstar/ui/forms/params-paths';
-import { cellKey, partedAt } from './overlay.js';
+import { cellKey, fieldThrough, partedAt, partOf, through } from './overlay.js';
 import type { PendingWork, SettleSource } from '../engine/settle.js';
+import { oneLine, redactText } from '../security/text.js';
+import { readFrom, type SceneNumbers, type StructureNumber, StructureNumbers } from './scene-numbers.js';
+import type { Numbering } from '../selection/words.js';
 import { DefaultSceneConfig, type SceneConfig } from './scene-config.js';
 import { type CurrentSources, currentStructures } from './scene-current.js';
-import { entitiesRowStructure, entityRows, type StructureSurvey, surveyStructure } from './scene-facts.js';
+import {
+  entitiesRowStructure,
+  entityRows,
+  hiddenLeaves,
+  type StructureSurvey,
+  surveyStructure,
+} from './scene-facts.js';
 import { BuiltInSceneKinds, EngineObjectTypes, EngineTransformers, matchKind } from './scene-kinds.js';
 import type {
   CellView,
@@ -37,10 +48,21 @@ export const InternalTagPrefix = 'struct:';
 /** The contents hidden from a structure's components (`contents.set-visibility`), kept on the structure cell. */
 export const HiddenContentsTag = `${InternalTagPrefix}contents-hidden:`;
 
-/** A hidden content: its row's id when it is one (an entity, a chain) and what it selects. */
-export interface HiddenContent {
+/**
+ * A hidden content: its row's id when it is one (an entity, a chain) and what it selects; for a text whose words may
+ * change, what it said when it was hidden (`was`, a MolQL expression), which is what stays hidden. `less`: what was
+ * turned on again of it.
+ */
+export interface HiddenContent extends NamedContent {
+  readonly less?: readonly NamedContent[];
+}
+
+export interface NamedContent {
   readonly id?: string;
   readonly select: unknown;
+  readonly was?: unknown;
+  /** A copy's row: the operators of all of its chain's copies, where it was pressed. */
+  readonly copies?: readonly string[];
 }
 
 export function hiddenContents(tags: readonly string[] | undefined): readonly HiddenContent[] {
@@ -69,6 +91,8 @@ export interface SceneModelSource {
 
 export interface SceneModelOptions {
   readonly config?: SceneConfig;
+  /** The person's numbering, which the rows name a residue and a chain in (`config.targets.numbering`); `auth`. */
+  readonly numbering?: Numbering;
   /** Kinds tried before the built-ins (the features' and extensions'). */
   readonly kinds?: readonly SceneKind[];
   /** Runs lazy work off the frame (facts, lazy groups); default a macrotask. */
@@ -95,6 +119,8 @@ export class StructSceneModel implements SceneModel {
   private readonly groups = new KeyedState<string, SceneGroupState>(sameGroup);
   private readonly factStates = new KeyedState<Ref, SceneFacts>();
   private readonly surveys = new Map<Ref, Survey>();
+  /** The states given out of each node there is, by what they are of: gone with it. */
+  private readonly given = new Map<Ref, Map<string, ReadonlyState<unknown>>>();
   /** Child indices per parent, for the tree they were read from (sibling order). */
   private orderTree: unknown;
   private readonly childIndices = new Map<Ref, Map<Ref, number>>();
@@ -108,11 +134,17 @@ export class StructSceneModel implements SceneModel {
   private readonly unlisten: () => void;
   private readonly schedule: (work: () => void) => void;
   private readonly config: SceneConfig;
+  private readonly numbering: Numbering;
   private revision: number;
   private version = 0;
   private pendingLazy = 0;
   private readonly lazyListeners = new Set<() => void>();
   private disposed = false;
+
+  /** The structures' numbers (plugin › Scene › Numbers). */
+  readonly #numbers = new StructureNumbers(() => this.source.state);
+  /** Restored while the list was still the tree's before: numbered when next asked, or with the new list. */
+  #toNumber = false;
 
   /** Nodes derived since the model was made: one changed cell is one derivation (plugin › Scene). */
   derivations = 0;
@@ -122,6 +154,18 @@ export class StructSceneModel implements SceneModel {
   #overlaid = new Set<Ref>();
 
   readonly roots: ReadonlyState<readonly SceneNode[]>;
+  /** Whether a structure's row begins with its number: several are open, or a language that names them by it is in use. */
+  readonly numbersShown: ReadonlyState<boolean>;
+  readonly #numbersUsed = new State(0);
+  /** The structures a gone one was made again as (a preset, all models); itself while it is open, none once closed. */
+  readonly madeAgain: ReadonlyState<(ref: Ref) => readonly Ref[]>;
+  readonly #madeAgain = new State<(ref: Ref) => readonly Ref[]>((ref) => [ref]);
+  /** The open structures, each with what it was read from (`readFrom`). */
+  #open: ReadonlyMap<Ref, Ref> = new Map();
+  /** What was made of each gone one. */
+  readonly #successors = new Map<Ref, readonly Ref[]>();
+  /** Gone, and nothing made of the same file yet, by what they were read from. */
+  readonly #awaited = new Map<Ref, readonly Ref[]>();
   readonly current: ReadonlyState<readonly Ref[]>;
   readonly kinds: ReadonlyState<readonly SceneKind[]>;
   /** Which rule chose `current`. */
@@ -143,14 +187,20 @@ export class StructSceneModel implements SceneModel {
     options: SceneModelOptions = {},
   ) {
     this.config = options.config ?? DefaultSceneConfig();
+    this.numbering = options.numbering ?? 'auth';
     this.schedule = options.schedule ?? ((work) => setTimeout(work, 0));
     this.registered.push(...(options.kinds ?? []));
     this._kinds = new State<readonly SceneKind[]>([...this.registered, ...BuiltInSceneKinds]);
     this.kinds = this._kinds.asReadonly;
     this.roots = derive(this.lists.key(Root), orEmpty);
+    this.madeAgain = this.#madeAgain.asReadonly;
+    this.numbersShown = derive(
+      [this.roots, this.#numbersUsed],
+      (roots, used) => used > 0 || roots.filter((n) => n.kind === 'structure').length > 1,
+    );
     this.sources = { focused: new State<Ref | undefined>(undefined), selection: new State<readonly Ref[]>([]) };
     const resolved = derive([this.roots, this.sources.focused, this.sources.selection], (roots, focused, selection) =>
-      currentStructures(this.config.scene.current.rule, roots, { focused, selection }),
+      currentStructures(this.config.scene.current.rule, roots, { focused, selection }, this.#hasCome),
     );
     this.current = derive(resolved, (r) => r.refs, sameRefs);
     this.currentRule = derive(resolved, (r) => r.rule);
@@ -160,7 +210,17 @@ export class StructSceneModel implements SceneModel {
   }
 
   node(id: Ref): ReadonlyState<SceneNode | undefined> {
-    return this.nodes.key(id);
+    return this.one(id, 'node', () => this.nodes.key(id));
+  }
+
+  /** The state `of` a node, one while the node is there (plugin › Scene): a new one for no node, kept by nobody here. */
+  private one<T>(id: Ref, of: string, make: () => ReadonlyState<T>): ReadonlyState<T> {
+    if (!this.nodes.has(id)) return make();
+    let states = this.given.get(id);
+    if (!states) this.given.set(id, (states = new Map()));
+    let state = states.get(of);
+    if (!state) states.set(of, (state = make()));
+    return state as ReadonlyState<T>;
   }
 
   /**
@@ -185,13 +245,23 @@ export class StructSceneModel implements SceneModel {
   edit(id: Ref, path: 'visible', commands: () => { run(id: string, args: object, o: object): Promise<TxSent> }) {
     const transactions = this.#transactions;
     if (!transactions) throw new Error('The scene model has no transactions');
-    return transactions.begin<boolean>({
+    return transactions.begin(this.eyeSpec(id, commands, path));
+  }
+
+  /** What `edit` begins, for an eye that is an action (`transactions.action`). */
+  eyeSpec(
+    id: Ref,
+    commands: () => { run(id: string, args: object, o: object): Promise<TxSent> },
+    path: 'visible' = 'visible',
+  ): TxSpec<boolean> {
+    return {
       key: cellKey(id, path),
       // the cell's flag after each engine write (the node itself shows the optimistic value)
       read: derive(this.source.data, () => !this.source.state.cells.get(id)?.state.isHidden),
       label: 'Show or hide',
-      send: (visible, { gesture }) => commands().run('scene.set-visibility', { node: id, visible }, { gesture }),
-    });
+      send: (visible, { gesture, signal }) =>
+        commands().run('scene.set-visibility', { node: id, visible }, { gesture, signal }),
+    };
   }
 
   /**
@@ -200,37 +270,71 @@ export class StructSceneModel implements SceneModel {
    * section are one value), sent through the kind's update command (`{ ref, path, value }`, the path dotted) with the
    * transaction's gesture: a drag live, one step. Each send names only what changed since the last one (the deepest
    * key where they part; a mapped value whose case changed, whole), as a row of a mapped param sets the param whole.
+   * A row inside the color theme edits the theme through (`partOf`): one key, whoever changes the color.
    */
   editParam(
     id: Ref,
     path: string,
     update: string,
     commands: () => { run(id: string, args: object, o: object): Promise<TxSent> },
-  ) {
+  ): Transaction<unknown> {
     const transactions = this.#transactions;
     if (!transactions) throw new Error('The scene model has no transactions');
+    const part = partOf(path);
+    if (!part) return transactions.begin(this.paramSpec(id, path, update, commands));
+    const tx = transactions.begin(this.paramSpec(id, part.of, update, commands));
+    return through(tx, (v) => part.set(tx.value, v), part.get);
+  }
+
+  /** The same edit as a field begins it (`transactions.field`: a row's color). */
+  paramField(
+    id: Ref,
+    path: string,
+    update: string,
+    commands: () => { run(id: string, args: object, o: object): Promise<TxSent> },
+  ): TxField<unknown> {
+    const transactions = this.#transactions;
+    if (!transactions) throw new Error('The scene model has no transactions');
+    const part = partOf(path);
+    const field = transactions.field(this.paramSpec(id, part?.of ?? path, update, commands));
+    return part ? fieldThrough(field, (v) => part.set(field.value.value, v), part.get) : field;
+  }
+
+  /** What `editParam` begins, for a control that begins its own: a param's, or the color theme's whole. */
+  paramSpec(
+    id: Ref,
+    path: string,
+    update: string,
+    commands: () => { run(id: string, args: object, o: object): Promise<TxSent> },
+  ): TxSpec<unknown> {
     const steps = parsePath(path);
     const dotted = steps.flatMap((s) => (s.case === undefined ? [s.name] : [s.name, 'params'])).join('.');
     const read = derive(this.source.data, () => valueAt(this.source.state.cells.get(id)?.transform.params, steps));
     let last = read.value;
-    return transactions.begin<unknown>({
+    let of: string | undefined;
+    return {
       key: cellKey(id, path),
       // the cell's param after each engine write
       read,
       equals: (a, b) => a === b || JSON.stringify(a) === JSON.stringify(b),
       label: 'Change a representation',
-      send: (value, { gesture }) => {
+      send: (value, { gesture, signal }) => {
+        // an edit begins: what it differs from is the cell's value now, not as the control was made
+        if (of !== gesture) last = read.value;
+        of = gesture;
         const part = partedAt(last, value);
         last = value;
         const at = part ? [dotted, ...part.keys].filter(Boolean).join('.') : dotted;
-        return commands().run(update, { ref: id, path: at, value: part ? part.value : value }, { gesture });
+        return commands().run(update, { ref: id, path: at, value: part ? part.value : value }, { gesture, signal });
       },
-    });
+    };
   }
 
   /** A node's param at a form path as an open transaction has it now (undefined: none open); `revision` tells changes. */
   pendingParam(id: Ref, path: string): unknown {
-    return this.#transactions?.optimistic.get(cellKey(id, path));
+    const part = partOf(path);
+    const pending = this.#transactions?.optimistic.get(cellKey(id, part?.of ?? path));
+    return part && pending !== undefined ? part.get(pending) : pending;
   }
 
   /** The keys of open `visible` transactions changed: those nodes (and those no longer open) derived again. */
@@ -254,17 +358,18 @@ export class StructSceneModel implements SceneModel {
 
   children(id: Ref, group?: string): ReadonlyState<readonly SceneNode[]> {
     if (group === 'entities') this.ensureEntities(id);
-    return derive(this.lists.key(group === undefined ? id : `${id}\0${group}`), orEmpty);
+    const key = group === undefined ? id : `${id}\0${group}`;
+    return this.one(id, `children\0${group ?? ''}`, () => derive(this.lists.key(key), orEmpty));
   }
 
   facts(id: Ref): ReadonlyState<SceneFacts | 'pending'> {
     this.wanted.add(id);
     this.ensureSurvey(id);
-    return derive(this.factStates.key(id), (f) => f ?? 'pending');
+    return this.one(id, 'facts', () => derive(this.factStates.key(id), (f) => f ?? 'pending'));
   }
 
   group(id: Ref, group: string): ReadonlyState<SceneGroupState> {
-    return derive(this.groups.key(`${id}\0${group}`), (g) => g ?? Idle);
+    return this.one(id, `group\0${group}`, () => derive(this.groups.key(`${id}\0${group}`), (g) => g ?? Idle));
   }
 
   /** Registers a kind, tried before the built-ins and the kinds registered before it; the scene is derived again. */
@@ -308,12 +413,19 @@ export class StructSceneModel implements SceneModel {
 
   /** The structures a target with `named` structures resolves in, and the rule that chose them (F-STRUCT-8). */
   resolveStructures(named?: readonly Ref[]): { refs: readonly Ref[]; rule: CurrentRule } {
-    return currentStructures(this.config.scene.current.rule, this.roots.value, {
-      named,
-      focused: this.sources.focused.value,
-      selection: this.sources.selection.value,
-    });
+    return currentStructures(
+      this.config.scene.current.rule,
+      this.roots.value,
+      {
+        named,
+        focused: this.sources.focused.value,
+        selection: this.sources.selection.value,
+      },
+      this.#hasCome,
+    );
   }
+
+  readonly #hasCome = (id: Ref) => !!this.structureData(id);
 
   /** The structure node `id` belongs to (itself, a component's, a representation's, an Entities row's), if any. */
   structureOf(id: Ref): Ref | undefined {
@@ -326,6 +438,94 @@ export class StructSceneModel implements SceneModel {
     while (node && node.kind !== 'structure')
       node = node.parent === undefined ? undefined : this.nodes.get(node.parent);
     return node?.id;
+  }
+
+  #hidden: ((structure: Ref) => StructureElement.Loci | undefined) | undefined;
+
+  /** The atoms hidden of a structure (`contents.set-visibility`), as its Entities rows' eyes say them: the reader's. */
+  readHidden(read: (structure: Ref) => StructureElement.Loci | undefined) {
+    this.#hidden = read;
+  }
+
+  /**
+   * A structure's number (ChimeraX's `#1`): from 1 in the order loaded, its own while it is there. `2.1`: its file was
+   * opened as several structures, one for each of its models, and it is the first.
+   */
+  numberOf(id: Ref): string | undefined {
+    const at = this.numberedAs(id);
+    return at && (at.sub === undefined ? `${at.number}` : `${at.number}.${at.sub}`);
+  }
+
+  /** Texts that name structures by their numbers are in use (ChimeraX's), until the function it gives is called. */
+  useNumbers(): () => void {
+    this.#numbersUsed.set(this.#numbersUsed.value + 1);
+    let used = true;
+    return () => {
+      if (used) this.#numbersUsed.set(this.#numbersUsed.value - 1);
+      used = false;
+    };
+  }
+
+  /**
+   * A structure's number, and what is under it (`#2.1`): the places of those of its file, or, of one structure, its
+   * file's models by theirs; and how many models the file has.
+   */
+  modelsOf(id: Ref): (StructureNumber & { readonly models: ReadonlySet<number>; readonly of: number }) | undefined {
+    const at = this.numberedAs(id);
+    if (!at) return undefined;
+    const all = this.structureData(id)?.models ?? [];
+    const models = new Set(at.sub === undefined ? all.map((m) => m.modelNum) : [at.sub]);
+    return { ...at, models, of: all[0] ? Model.TrajectoryInfo.get(all[0]).size : 1 };
+  }
+
+  private numberedAs(id: Ref): StructureNumber | undefined {
+    if (this.nodes.get(id)?.kind !== 'structure') return undefined;
+    if (this.#toNumber) this.numberRoots();
+    return this.#numbers.get(id);
+  }
+
+  private structures() {
+    return (this.lists.get(Root) ?? []).filter((n) => n.kind === 'structure');
+  }
+
+  /** What is made of `ref`'s file until the function it gives is called is in its place, and has its number. */
+  makeAgain = (ref: Ref): (() => void) => this.#numbers.makeAgain(ref);
+
+  /** The numbers as a checkpoint keeps them, and back; `next` alone may be missing (a session's). */
+  numbers(): SceneNumbers {
+    if (this.#toNumber) this.numberRoots();
+    return this.#numbers.save();
+  }
+  restoreNumbers(saved: SceneNumbers) {
+    this.#numbers.restore(saved);
+    this.#toNumber = true;
+  }
+  /** Those of what is open, as a saved view keeps them. */
+  numbersNow(): SceneNumbers['of'] {
+    if (this.#toNumber) this.numberRoots();
+    return this.#numbers.of(this.structures().map((n) => n.id));
+  }
+  /**
+   * What comes until the function it gives is called is a saved view's: its numbers as they were there. (The scene
+   * follows the engine at the run's end: what came is derived as the function is called.)
+   */
+  bringBack = (saved: SceneNumbers['of']): (() => void) => {
+    const came = this.#numbers.bringBack(saved);
+    return () => {
+      const { cells } = this.source.state;
+      this.deriveNow(Object.keys(saved).filter((ref) => cells.has(ref)));
+      came();
+    };
+  };
+  /** Those of what is open, as a session keeps them: none where an open gives the same. */
+  openNumbers(): SceneNumbers['of'] {
+    if (this.#toNumber) this.numberRoots();
+    return this.#numbers.ofOpen(this.structures().map((n) => n.id));
+  }
+
+  private numberRoots() {
+    this.#toNumber = false;
+    this.#numbers.follow(this.structures().map((n) => n.id));
   }
 
   /** The engine's structure of a structure-kind node (internal: features only). */
@@ -355,6 +555,7 @@ export class StructSceneModel implements SceneModel {
     this.#stopTransactions?.();
     this.unlisten();
     this.lazyListeners.clear();
+    this.given.clear();
   }
 
   // --- derivation ---------------------------------------------------------------------------------------------------
@@ -445,13 +646,16 @@ export class StructSceneModel implements SceneModel {
     const status = cell.status;
     const state = status === 'ok' ? 'ok' : status === 'error' ? 'error' : 'pending';
     const opens = kind.opens?.(view);
+    const modelNumber = kind.kind === 'structure' ? modelNumberOf(cell) : undefined;
     return {
       id: cell.transform.ref,
       kind: kind.kind,
       parent,
       group: kind.group,
-      label: kind.label(view),
+      // (a file's, a document's or a person's: cleaned here, for every message and row has it from here)
+      label: oneLine(redactText(kind.label(view))),
       ...(kind.model && cell.transform.parent ? { model: cell.transform.parent } : {}),
+      ...(modelNumber ? { modelNumber } : {}),
       ...(kind.owned ? { owned: true as const } : {}),
       tags: tags ? tags.filter((t) => !t.startsWith(InternalTagPrefix)) : Empty_,
       visible: this.#visibleOf(cell),
@@ -461,7 +665,7 @@ export class StructSceneModel implements SceneModel {
           ? {
               code: 'struct.engine.cell-failed',
               severity: 'error',
-              message: cell.errorText ?? 'The cell failed',
+              message: redactText(cell.errorText ?? 'The cell failed'),
               source: cell.transform.ref,
             }
           : undefined,
@@ -545,6 +749,7 @@ export class StructSceneModel implements SceneModel {
     if (!node) return;
     this.leave(node, dirty);
     this.nodes.delete(ref);
+    this.given.delete(ref);
     this.stamps.delete(ref);
     this.invalidateLazy(ref);
     // a node gone while its cell stays (no kind matches it now): its children sit elsewhere
@@ -577,6 +782,36 @@ export class StructSceneModel implements SceneModel {
       if (list.length > 1) this.inTreeOrder(list);
       this.lists.set(key, list);
     }
+    if (!dirty.has(Root)) return;
+    this.numberRoots();
+    this.followMade();
+  }
+
+  /** Which structures went, and which were made instead: of the same file, whatever preset or type made them. */
+  private followMade() {
+    const before = this.#open;
+    const { cells } = this.source.state;
+    // (a node may be there a little longer than its cell)
+    const open = this.structures().filter((n) => cells.has(n.id));
+    const now = new Map(open.map((n) => [n.id, readFrom(this.source.state, n.id)]));
+    if (now.size === before.size && [...now.keys()].every((ref) => before.has(ref))) return;
+    this.#open = now;
+    for (const [ref, by] of before) {
+      if (now.has(ref) || !cells.has(by)) continue;
+      this.#awaited.set(by, [...(this.#awaited.get(by) ?? []), ref]);
+    }
+    const made = new Map<Ref, Ref[]>();
+    for (const [ref, by] of now) {
+      this.#successors.delete(ref);
+      if (!before.has(ref)) made.set(by, [...(made.get(by) ?? []), ref]);
+    }
+    for (const [by, refs] of made) {
+      for (const gone of this.#awaited.get(by) ?? []) if (!now.has(gone)) this.#successors.set(gone, refs);
+      this.#awaited.delete(by);
+    }
+    const nowAs = (ref: Ref): readonly Ref[] =>
+      now.has(ref) ? [ref] : [...new Set((this.#successors.get(ref) ?? []).flatMap(nowAs))];
+    this.#madeAgain.set(nowAs);
   }
 
   /**
@@ -663,7 +898,7 @@ export class StructSceneModel implements SceneModel {
       if (!data) return;
       let entry = this.surveys.get(id);
       if (!entry || entry.version !== now.version) {
-        entry = { version: now.version, survey: surveyStructure(data) };
+        entry = { version: now.version, survey: surveyStructure(data, this.numbering) };
         this.surveys.set(id, entry);
         this.factStates.set(id, entry.survey.facts);
       }
@@ -677,8 +912,7 @@ export class StructSceneModel implements SceneModel {
     if (this.nodes.get(id)?.kind !== 'structure') return;
     this.groups.set(key, Pending);
     this.ensureSurvey(id, (survey, node) => {
-      const hidden = hiddenContentsOf(this.source.state.cells.get(id));
-      const rows = entityRows(node, survey, new Set(hidden.flatMap((h) => (h.id ? [h.id] : []))));
+      const rows = entityRows(node, survey, hiddenLeaves(this.#hidden?.(id)));
       batch(() => {
         this.lists.set(key, rows.entities);
         for (const [entity, chains] of rows.chains) this.lists.set(entity, chains);
@@ -692,8 +926,7 @@ export class StructSceneModel implements SceneModel {
     const key = `${node.id}\0entities`;
     const survey = this.surveys.get(node.id);
     if (this.groups.get(key)?.state !== 'ready' || !survey || survey.version !== node.version) return;
-    const hidden = hiddenContentsOf(this.source.state.cells.get(node.id));
-    const rows = entityRows(node, survey.survey, new Set(hidden.flatMap((h) => (h.id ? [h.id] : []))));
+    const rows = entityRows(node, survey.survey, hiddenLeaves(this.#hidden?.(node.id)));
     this.lists.set(key, rows.entities);
     for (const [entity, chains] of rows.chains) this.lists.set(entity, chains);
   }
@@ -740,12 +973,21 @@ function byDepth(refs: readonly Ref[], cells: EngineState['cells']): readonly Re
   return [...refs].sort((a, b) => depth.get(a)! - depth.get(b)!);
 }
 
+/** Which model of its file a structure shows, from 1; none: all of them, or the file has one. */
+function modelNumberOf(cell: StateObjectCell): number | undefined {
+  const all = cell.obj?.type.name === EngineObjectTypes.structure ? (cell.obj.data as Structure).models : undefined;
+  if (all?.length !== 1) return undefined;
+  const { size, index } = Model.TrajectoryInfo.get(all[0]);
+  return size > 1 ? index + 1 : undefined;
+}
+
 function sameNodeContent(a: SceneNode, b: SceneNode) {
   return (
     a.kind === b.kind &&
     a.parent === b.parent &&
     a.group === b.group &&
     a.label === b.label &&
+    a.modelNumber === b.modelNumber &&
     a.visible === b.visible &&
     a.state === b.state &&
     a.error?.message === b.error?.message &&

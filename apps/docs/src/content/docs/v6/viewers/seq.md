@@ -8,7 +8,7 @@ state in models that work without a DOM.
 
 <!-- prettier-ignore-start -->
 :::caution[Under way]
-Seq\* is under way. 6.0.0-dev.1 is its first publish, and its API will change.
+Seq\* is under way. It is not on npm yet, and its API will change.
 :::
 <!-- prettier-ignore-end -->
 
@@ -24,6 +24,25 @@ every system it maps to.
 
 ```sh
 npm install @molstar/seq-viewer@dev
+```
+
+In a page, in one call: letters, or a SeqViewSpec. With the `molstar` package it also takes a mounted structure, and the
+two are linked: hover, selection and focus.
+
+```ts
+import { mount, mountSequence, structure } from 'molstar';
+
+const view = mount('app', structure('1cbs'));
+mountSequence('letters', view);
+mountSequence('own', 'MPNFSGNWKIIRSENFEELLK');
+```
+
+A sequence can have numberings of its own (`numbering('author', { method: 'segments', … })`); a page has the rulers
+count by one without changing the spec, and back:
+
+```ts
+viewer.setRulerNumbering('author');
+viewer.setRulerNumbering(undefined);
 ```
 
 Seq\*'s documentation (the language, its building blocks, sources, rendering, syncing with a structure viewer) and live

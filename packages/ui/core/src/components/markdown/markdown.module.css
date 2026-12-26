@@ -4,8 +4,8 @@
  * @author David Sehnal <david.sehnal@gmail.com>
  */
 
-/* Two sizes on the type scale (styles §2): the UI's 12/16 (`sm`) and reading text at 14/20 (`md`); headings a step up
-   and strong, code a step down. Blocks stack on the 4px grid (styles §3). */
+/* Three sizes on the type scale (styles §2): the UI's 12/16 (`sm`), reading text at 14/20 (`md`) and a page's at 16/24
+   (`lg`); headings a step up and strong, code a step down. Blocks stack on the 4px grid (styles §3). */
 .markdown {
   --md-text: var(--msui-text-sm);
   --md-leading: var(--msui-leading-sm);
@@ -29,6 +29,15 @@
     --md-gap: var(--msui-space-3);
   }
 
+  &[data-size="lg"] {
+    --md-text: var(--msui-text-lg);
+    --md-leading: var(--msui-leading-lg);
+    --md-heading: var(--msui-text-xl);
+    --md-heading-leading: var(--msui-leading-xl);
+    --md-code: var(--msui-text-md);
+    --md-gap: var(--msui-space-3);
+  }
+
   & h3,
   & h4,
   & h5,
@@ -42,6 +51,12 @@
   /* `#` and `##`: a step up. */
   & h3,
   & h4 {
+    font-size: var(--md-heading);
+    line-height: var(--md-heading-leading);
+  }
+
+  /* A page's text has its sections under `###` as often: that one too. */
+  &[data-size="lg"] h5 {
     font-size: var(--md-heading);
     line-height: var(--md-heading-leading);
   }
@@ -105,9 +120,20 @@
   }
 
   /* Bounded (`maxImageHeight`): at most that high at its aspect, its whole size a click away. */
+  /* One being read, or waiting to come near the view: a place of its own, so that not all of them are near at once. */
+  & img[data-pending] {
+    display: inline-block;
+    width: min(100%, 12em);
+    height: 4em;
+    background: var(--msui-surface-well);
+  }
   & img[data-bounded] {
     max-height: var(--md-image-max);
     cursor: zoom-in;
+
+    &[data-bounded="link"] {
+      cursor: inherit;
+    }
 
     &[aria-expanded="true"] {
       max-height: none;
@@ -131,6 +157,16 @@
       border-radius: var(--msui-radius-sm);
       outline: 2px solid var(--msui-focus);
     }
+  }
+}
+
+/* A page's text is read, not scanned: its links are told by more than their color. */
+.markdown[data-size="lg"] a:not(.button, .muted) {
+  text-decoration: underline color-mix(in oklab, currentColor, transparent 50%);
+  text-underline-offset: 3px;
+
+  &:hover {
+    text-decoration-color: currentColor;
   }
 }
 

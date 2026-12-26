@@ -13,6 +13,7 @@ import { OrderedSet } from '@molstar/core/data/int/ordered-set';
 import { Mat4, Vec3 } from '@molstar/core/math/linear-algebra';
 import { type ReadonlyState, State } from '@molstar/core/reactive';
 import { lociLabel } from '@molstar/model/model/label';
+import { oneLine } from '../security/text.js';
 import { isEmptyLoci, Loci } from '@molstar/model/model/loci';
 import { StructureElement } from '@molstar/model/model/structure/structure/element';
 import { Bond } from '@molstar/model/model/structure/structure/unit/bonds';
@@ -34,6 +35,7 @@ import {
   writeBondKey,
   writePickKey,
 } from '../selection/pick.js';
+import { type PickedPlace, placeOf } from '../selection/place.js';
 import { countsOf, type StructTargetReader } from '../selection/reader.js';
 import type { Counts, Granularity, ResolvedTarget, Target } from '../selection/types.js';
 import { type LabelContext, type LabelLine, type LabelRegistry, lineText } from './hover-labels.js';
@@ -239,6 +241,7 @@ function otherLines(loci: Loci, position: Vec3 | undefined): LabelLine[] {
   const lines: LabelLine[] = text
     .split(' | ')
     .filter((t) => t)
+    .map((t) => oneLine(t))
     .map((t, i) => (i === 0 ? { text: t } : { text: t, tone: 'muted' as const }));
   const volume = valuedVolume(loci);
   if (volume && position) {
@@ -264,7 +267,7 @@ class HoverEventObject implements HoverEvent, Source {
   constructor(
     readonly options: HoverModelOptions,
     private readonly slot: HoverSlot,
-    private readonly at: number,
+    private readonly version: number,
     readonly surface: InteractionSurface,
     readonly pick: StructureElement.Loci | undefined,
     readonly level: Granularity,
@@ -277,14 +280,14 @@ class HoverEventObject implements HoverEvent, Source {
   ) {}
 
   get target(): Target | undefined {
-    if (this.#target === null) this.#target = this.slot.version === this.at ? this.slot.target : targetOf(this);
+    if (this.#target === null) this.#target = this.slot.version === this.version ? this.slot.target : targetOf(this);
     return this.#target;
   }
 
   get label(): string {
     if (this.#label === undefined)
       this.#label =
-        this.slot.version === this.at
+        this.slot.version === this.version
           ? this.slot.label
           : linesOf(this, this.target, this.surface).map(lineText).join('\n');
     return this.#label;
@@ -292,6 +295,11 @@ class HoverEventObject implements HoverEvent, Source {
 
   loci(): StructureElement.Loci | undefined {
     return lociOf(this, this.target);
+  }
+
+  place(): PickedPlace | undefined {
+    const loci = this.pick ?? this.loci();
+    return loci && placeOf(this.options.engine, loci);
   }
 }
 
@@ -342,18 +350,23 @@ export class HoverModel implements StructHoverModel {
 
   /**
    * The structures changed (one went, an undo): a hover of atoms no longer in the scene leaves. A pick is of its
-   * structure object; a given target of its refs.
+   * structure object; a given target of its refs, its exact atoms on theirs now (`move`).
    */
-  sync(has: (ref: string) => boolean): void {
+  sync(has: (ref: string) => boolean, move: (target: Target) => Target | undefined): void {
     for (const slot of this.#slots.values()) {
       if (!slot.hovered) continue;
-      const gone = slot.pick
-        ? structureRef(this.#o.engine, slot.pick.structure) === undefined
-        : Array.isArray(slot.given?.structures) && (slot.given.structures as readonly string[]).some((r) => !has(r));
-      if (!gone) continue;
+      const { given } = slot;
+      let now: Target | undefined;
+      if (slot.pick) {
+        if (structureRef(this.#o.engine, slot.pick.structure) !== undefined) continue;
+      } else {
+        const refs = Array.isArray(given?.structures) ? (given.structures as readonly string[]) : undefined;
+        if (!given || !refs?.some((r) => !has(r))) now = given && move(given);
+        if (now === given) continue;
+      }
       writePickKey(slot.key, undefined, 'element');
       slot.pick = undefined;
-      slot.given = undefined;
+      slot.given = now;
       this.#publish(slot);
     }
   }

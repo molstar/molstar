@@ -10,7 +10,9 @@
 
 import type { Node, Params } from '@molstar/core/repr/tree';
 import type { StateTransformer } from '@molstar/core/state';
+import type { NotRestored } from '../commands/checkpoint.js';
 import type { StructIssue } from '../reporting/log.js';
+import type { StructFeatureContext } from '../spec.js';
 
 /** The session's levels by name; `camera` is the `view` level's cameras. */
 export type SessionLevel = 'data' | 'scene' | 'behaviors' | 'sequences' | 'selections' | 'camera';
@@ -58,12 +60,35 @@ export interface V5Translator {
   to(cell: V5Cell, ctx: V5TranslatorContext): SessionNode | undefined;
 }
 
+/**
+ * A feature's transformers that come with a chunk. Its kinds are listed nowhere before: a session naming a kind that
+ * nothing here makes asks each such feature, so none can be forgotten (plugin › Session › Data).
+ */
+export interface LateTransformers {
+  /** Whether a kind (or a v5 transformer id) looks like its own: asked first. Only an order: a guess never needed. */
+  likely?(kind: string): boolean;
+  /** Loads the chunk and registers what it brings with the engine, once; a failed load is tried again by the next. */
+  load(ctx: StructFeatureContext): Promise<void>;
+  /** What it brought to this plugin; none before it loaded. */
+  loaded(ctx: StructFeatureContext): readonly StateTransformer[] | undefined;
+}
+
 /** What a feature brings to the session (`StructFeature.session`). */
 export interface FeatureSession {
-  /** The engine transformers it builds cells through: each a kind of the `data` level. */
+  /**
+   * The engine transformers it builds cells through: each a kind of the `data` level. A format's are not repeated
+   * here: they are its provider's (`DataFormatProvider.transformers`).
+   */
   readonly transformers?: readonly StateTransformer[];
   readonly kinds?: readonly SessionKind[];
   readonly translate?: readonly V5Translator[];
+  /** Transformers in a chunk of the feature's (plugin › Session › Data): a file with a cell nothing here makes loads it. */
+  readonly late?: LateTransformers;
+  /**
+   * Whether an opened session keeps this cell when it failed to build, with what is below it, instead of a placeholder:
+   * one its feature tries again.
+   */
+  keepsFailed?(ref: string): boolean;
 }
 
 /** `session.open`: exactly one source. */
@@ -97,11 +122,20 @@ export interface SavedFile {
 }
 
 /** What an open made and what it could not. */
+/** A part of a session that could not be made; `isRead`: a read failed, so opening it again may do. */
+export interface MissingPart extends NotRestored {
+  readonly isRead?: boolean;
+}
+
 export interface SessionOpenReport {
   readonly opened: boolean;
   readonly cells: number;
   readonly placeholders: number;
+  /** What could not be made and is there as failed: an app's document tries it again. */
+  readonly failed?: number;
   readonly issues: readonly StructIssue[];
+  /** What of it is not there, each named with why. */
+  readonly missing?: readonly MissingPart[];
   /** The session asks its story to play (v5's play on load): `session.open` plays it. */
   readonly playOnLoad?: boolean;
 }

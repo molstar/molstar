@@ -46,6 +46,55 @@ describe('the reader’s qualified forms', () => {
   });
 });
 
+describe('a node, by its row’s name', () => {
+  const polymer = () => p.models.stateTree.nodes.find((n) => p.models.scene.get(n.ref)?.label === 'Polymer')!.ref;
+
+  it('in every command’s field and in the text typed; the ref is what is sent', async () => {
+    const ref = polymer();
+    const menu = createStructMenu(p);
+    for (const id of ['representation.wiggle', 'representation.color-by', 'representation.set']) {
+      const o = menu.commands.open(id, { values: { target: `@${ref}` } });
+      if (o.kind !== 'form') throw new Error(`${id}: ${o.kind}`);
+      const target = () => o.invocation.sentence.value.find((f) => f.id === 'target')!;
+      expect(target(), id).toMatchObject({ value: `@${ref}`, display: 'Polymer' });
+      expect(o.invocation.args().target).toBe(`@${ref}`);
+      o.invocation.focus('target');
+      o.invocation.type(`@${ref}`);
+      expect(o.invocation.choices.value!.items[0]).toMatchObject({ value: `@${ref}`, label: 'Polymer' });
+      menu.commands.close();
+    }
+    expect(TargetFormat.label!(`@${ref}: ligand`, ctx())).toBe('ligand of Polymer');
+    expect(TargetFormat.label!('chain A', ctx())).toBeUndefined();
+  });
+
+  it('beside its step in History', async () => {
+    const r = await p.commands.run('representation.wiggle', { target: `@${polymer()}`, mode: 'uncertainty' });
+    expect(r).toMatchObject({ ok: true });
+    await p.settle();
+    expect(p.models.history.steps.value).toContainEqual(
+      expect.objectContaining({ label: 'Wiggle: Uncertainty', target: 'Polymer' }),
+    );
+    await p.commands.run('history.undo');
+  });
+});
+
+describe('Amplitude, which only Uncertainty reads', () => {
+  it('shows with it, goes with another mode; the caret goes to it as it shows', () => {
+    const menu = createStructMenu(p);
+    const o = menu.commands.open('representation.wiggle', {});
+    if (o.kind !== 'form') throw new Error(o.kind);
+    const ids = () => o.invocation.sentence.value.map((f) => f.id);
+    expect(ids()).toEqual(['target', 'mode']);
+    o.invocation.set('mode', 'uncertainty');
+    expect(ids()).toEqual(['target', 'mode', 'scale']);
+    o.invocation.focus('scale');
+    o.invocation.set('mode', 'dynamics');
+    expect(ids()).toEqual(['target', 'mode']);
+    expect(ids()).toContain(o.invocation.state.value.field);
+    menu.commands.close();
+  });
+});
+
 describe('the target format', () => {
   it('EC-5: the language control only while the text is a query', () => {
     expect(TargetFormat.control!('ligand', ctx())).toBeUndefined();

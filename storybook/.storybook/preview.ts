@@ -19,6 +19,7 @@ const preview: Preview = {
         order: [
           // the Mol* introduction opens the Storybook
           'Introduction',
+          'Guides',
           // Struct*: the viewer's docs pages first (in reading order), then the design pages and the stories
           'Struct*',
           [
@@ -28,6 +29,9 @@ const preview: Preview = {
               ['Introduction', 'Principles', 'Features', 'Concepts', 'Extending', 'Embedding', 'Performance'],
               'Design',
             ],
+            // the ways to embed, the smallest first
+            'Embedding',
+            ['Canvas alone', 'The viewer in a page', 'Fewer tabs', 'Your own panel', 'Your own look'],
           ],
           // Seq*: the docs pages first (in reading order), then the design pages
           'Seq*',

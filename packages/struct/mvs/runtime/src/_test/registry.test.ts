@@ -275,6 +275,26 @@ describe('MolViewSpec behavior entry', () => {
     expect(entry.actions?.length).toBe(1);
   });
 
+  it('the data of each layer of a multilayer theme is attached, once for the same params, and detached', async () => {
+    const plugin = await createPlugin([MVSRuntimeRegistry]);
+    const registry = plugin.representation.structure.themes.colorThemeRegistry;
+    const seen: string[] = [];
+    const uniform = registry.get('uniform');
+    registry.add({
+      ...uniform,
+      name: 'test-read',
+      ensureCustomProperties: {
+        attach: async (_ctx, _data, props) => void seen.push(`+${props?.value}`),
+        detach: (_data, props) => void seen.push(`-${props?.value}`),
+      },
+    } as never);
+    const layers = [1, 2, 1].map((value) => ({ theme: { name: 'test-read', params: { value } }, selection: 'all' }));
+    const { ensureCustomProperties } = registry.get('mvs-multilayer');
+    await ensureCustomProperties!.attach({} as never, {}, { layers } as never);
+    ensureCustomProperties!.detach({}, { layers } as never);
+    expect(seen).toEqual(['+1', '+2', '-1', '-2']);
+  });
+
   it('registers the entry when the behavior is on and removes exactly it when the behavior is turned off', async () => {
     const plugin = await createPlugin([]);
     expect(state(plugin)).toEqual({

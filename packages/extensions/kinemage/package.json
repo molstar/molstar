@@ -3,6 +3,10 @@
   "version": "6.0.0-dev.1",
   "type": "module",
   "description": "Mol* extension that reads and draws the kinemage (.kin) format",
+  "keywords": [
+    "molstar",
+    "kinemage"
+  ],
   "license": "MIT",
   "repository": {
     "type": "git",

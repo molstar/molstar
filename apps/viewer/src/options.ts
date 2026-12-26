@@ -34,9 +34,13 @@ export const DefaultViewerOptions = {
   disableAntialiasing: PluginConfig.General.DisableAntialiasing.defaultValue,
   pixelScale: PluginConfig.General.PixelScale.defaultValue,
   pickScale: PluginConfig.General.PickScale.defaultValue,
+  /** the canvas's `pickPadding`, its own default when not given */
+  pickPadding: undefined as number | undefined,
   transparency: PluginConfig.General.Transparency.defaultValue,
   /** see `GraphicsBackendChoice` */
   graphicsBackend: 'auto' as GraphicsBackendChoice,
+  /** 5.x's option: `graphicsBackend: 'webgl1'`, which it gives way to */
+  preferWebgl1: undefined as boolean | undefined,
   allowMajorPerformanceCaveat: PluginConfig.General.AllowMajorPerformanceCaveat.defaultValue,
   powerPreference: PluginConfig.General.PowerPreference.defaultValue,
   resolutionMode: PluginConfig.General.ResolutionMode.defaultValue,

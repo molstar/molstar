@@ -28,8 +28,9 @@ import { SwitchRow } from '@molstar/ui/components/view/switch-row';
 import { ViewEmpty, ViewHeading, ViewStack, ViewToolbar } from '@molstar/ui/components/view/blocks';
 import { ViewRow } from '@molstar/ui/components/view/row';
 import type { ParamsFormModel } from '@molstar/ui/forms/params-form';
+import { focusedIn } from '../../root.js';
 import type { StoredRow } from '@molstar/struct-plugin/persistence/stores';
-import type { StructViewContext } from '../../spec.js';
+import type { BuiltInViewContext as StructViewContext } from '../../spec.js';
 import { CanvasSections, canvasShown } from '../looks/canvas-card.js';
 import { CanvasCardLayout, CanvasCardModel, readLookFocus } from '../looks/canvas-card-model.js';
 import {
@@ -225,7 +226,7 @@ function Storage(props: { model: SettingsViewModel; say(t: string): void }) {
   const forgot = (from: HTMLElement, index: number, text: string) => {
     props.say(text);
     flush();
-    const active = document.activeElement;
+    const active = section && focusedIn(section);
     if (from.isConnected || (active && active !== document.body && !section?.contains(active))) return;
     const forgets = [...(section?.querySelectorAll<HTMLElement>('[data-settings-forget]') ?? [])];
     const next =
@@ -401,7 +402,11 @@ export const SettingsPanel = domView<StructViewContext>(({ ctx }) => {
         <PartHeading
           id="preferences"
           title="Preferences"
-          note="Yours: kept between visits, never in a snapshot or a session."
+          note={
+            ctx.plugin.models.settings.keepsAll
+              ? 'Yours: kept between visits, never in a snapshot or a session.'
+              : 'Yours: never in a snapshot or a session.'
+          }
           shown={prefsShown}
         />
         {/* by the group itself: a device group is made again when what the canvas draws changes its rows */}

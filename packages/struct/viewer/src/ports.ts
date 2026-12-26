@@ -5,10 +5,11 @@
  */
 
 // The plugin's ports for a browser page (viewer › Ports; plugin › Ports): a clock on animation
-// frames and the media port on `HTMLAudioElement`. `domPorts()` gives them as `createStructPlugin`'s options; a host
+// frames, the media port on `HTMLAudioElement` and the page's paint. `domPorts()` gives them as `createStructPlugin`'s options; a host
 // adds its own storage and persistence key (the app's `browserStorage()`).
 
 import type { StructMediaPort, StructPluginOptions } from '@molstar/struct-plugin';
+import { pagePainted } from '@molstar/ui/dom/painted';
 
 /** A clock on animation frames (the DOM clock port). */
 export function frameClock(): NonNullable<StructPluginOptions['clock']> {
@@ -76,7 +77,7 @@ export function domMediaPort(): StructMediaPort {
   };
 }
 
-/** The ports a browser page gives the plugin: the frame clock and the DOM's media. */
-export function domPorts(): Pick<StructPluginOptions, 'clock' | 'media'> {
-  return { clock: frameClock(), media: domMediaPort() };
+/** The ports a browser page gives the plugin: the frame clock, the DOM's media, and when what shows is painted. */
+export function domPorts(): Pick<StructPluginOptions, 'clock' | 'media' | 'painted'> {
+  return { clock: frameClock(), media: domMediaPort(), painted: pagePainted };
 }

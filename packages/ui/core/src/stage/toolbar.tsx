@@ -70,8 +70,10 @@ export interface StageToolbarProps {
   collapsed?: 'auto' | boolean | ReadonlyState<boolean>;
   /** The stage it sits on (`collapsed: 'auto'`). */
   stage?: StageModel;
-  /** The folded button's icon (default `wrench`). */
-  foldedIcon?: IconName;
+  /** The folded button's icon (default `wrench`), or a state of it: what is on in the toolbar it holds. */
+  foldedIcon?: IconName | ReadonlyState<IconName>;
+  /** The folded button's name and tip as they are now (default `labels.folded`): what its icon tells, in words. */
+  foldedLabel?: ReadonlyState<string>;
   labels?: Partial<StageToolbarLabels>;
 }
 
@@ -122,7 +124,12 @@ export function StageToolbar(props: StageToolbarProps) {
   let foldedButton: HTMLElement | undefined;
   const anchor = () => foldedButton ?? root;
   const refresh = () => rows.set(collapsedRows(groups.value, lead === undefined ? [] : valueOf(lead), anchor));
-  const folded: ToolbarItem = { id: FoldedId, icon: props.foldedIcon ?? 'wrench', label: labels.folded, menu: rows };
+  const folded: ToolbarItem = {
+    id: FoldedId,
+    icon: props.foldedIcon ?? 'wrench',
+    label: props.foldedLabel ?? labels.folded,
+    menu: rows,
+  };
 
   const bar = activity(
     derive(collapsed, (f) => !f),

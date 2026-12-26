@@ -92,6 +92,28 @@ export function includesOf(sections: ReadonlyMap<string, SectionState>, root: No
   return out;
 }
 
+/**
+ * What a section's `include` is: `list` (blocks chosen by name: an opened ring), `filter` (a pattern or a
+ * `{ min_length }`, the author's), `none` (every block).
+ */
+export function chosenBlocks(root: Node, section: string): 'none' | 'list' | 'filter' {
+  const inc = resolveAddress(root, section.split('/').filter(Boolean))?.params?.include;
+  if (inc === undefined) return 'none';
+  return Array.isArray(inc) && inc.every((n) => typeof n === 'string' && !/[*?[\]{}]/.test(n)) ? 'list' : 'filter';
+}
+
+/**
+ * The view before a focus (_spec/models.md "ViewModel", Home), with the count of hands' moves and of steps pushed then:
+ * what says whether a hand moved the view since, and which steps go with the return.
+ */
+export interface Home {
+  readonly view: Snapshot;
+  readonly hands: number;
+  readonly pushed: number;
+  /** Whose focus it is, of several links on one view. */
+  readonly by?: object;
+}
+
 /** Whether two steps (the second's `includes` read now) show other blocks on a section both keep. */
 export function includesDiffer(a: Snapshot, b: Snapshot): boolean {
   if (!a.includes || !b.includes) return false;
@@ -393,6 +415,8 @@ export class JumpSteps {
     { back: 0, forward: 0 },
     (a, b) => a.back === b.back && a.forward === b.forward,
   );
+  /** The steps ever pushed (a bound list's length says nothing of what came since). */
+  pushed = 0;
   /** How many steps back and forward there are. */
   readonly history: ReadonlyState<ViewHistory> = this._history.asReadonly;
 
@@ -407,6 +431,7 @@ export class JumpSteps {
   /** Pushes a step back, at most `limit` kept, the forward steps dropped. */
   push(kept: Snapshot, limit: number): void {
     this._back.push(kept);
+    this.pushed++;
     const max = Math.max(0, limit);
     if (this._back.length > max) this._back.splice(0, this._back.length - max);
     this._forward.length = 0;
@@ -415,6 +440,7 @@ export class JumpSteps {
 
   /** Takes the last `n` steps back away (a gesture's own steps, replaced by its last one). */
   drop(n: number): void {
+    if (n <= 0) return;
     this._back.length = Math.max(0, this._back.length - n);
     this._tell();
   }

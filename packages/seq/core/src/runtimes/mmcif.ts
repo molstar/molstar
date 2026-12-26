@@ -11,6 +11,7 @@ import {
   abortError,
   type Coverage,
   type FormatRuntime,
+  inMemory,
   isAbortError,
   type OpenContext,
   type OpenedSource,
@@ -167,8 +168,7 @@ export async function openMmcif(
     issue: issueOf(SourceIssues, 'seq.source.not_served', why, { address }),
   });
 
-  async function read(request: RegionRequest, signal: AbortSignal): Promise<RegionAnswer> {
-    if (signal.aborted) throw abortError();
+  const answer = (request: RegionRequest): RegionAnswer => {
     const length = lengths.get(request.system);
     if (length === undefined) return notServed(`The mmCIF source has no unit ${request.system}`);
     if (request.level !== 1) return notServed(`The mmCIF source serves level 1 only, not ${request.level}`);
@@ -179,9 +179,9 @@ export async function openMmcif(
     const start = Math.max(0, Math.min(length, request.start));
     const end = Math.max(start, Math.min(length, request.end));
     return { ok: true, tables: { values: { form: 'positions', start, value: values.slice(start, end) } } };
-  }
+  };
 
-  return { coverage, issues, read, dispose() {} };
+  return { coverage, issues, ...inMemory(answer), dispose() {} };
 }
 
 async function open(source: SourceEntry, ctx: OpenContext, options: MmcifOptions): Promise<OpenedSource> {

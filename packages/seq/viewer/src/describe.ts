@@ -7,6 +7,7 @@
 import type { RangesList } from '@molstar/seq-core/data';
 import type { Key, Location } from '@molstar/seq-core/query';
 import { DefaultNumbering, findNumbering, numberingIds } from '@molstar/seq-core/query';
+import type { StaticModel } from '@molstar/seq-core/resolve';
 import { extentText, systemName } from '@molstar/seq-core/render/accessibility';
 import {
   type GridLay,
@@ -16,8 +17,8 @@ import {
   LettersType,
   type RowsLay,
   type SectionLayout,
-  shownLetters,
   gridSummary,
+  type TrackLayout,
   type ItemTitle,
   type ValuesLay,
   type ViewLayout,
@@ -33,6 +34,7 @@ import {
   composeCardProviders,
 } from './card-provider.js';
 import {
+  blockUnder,
   BuiltInCardProviders,
   CardProviderNames,
   NotNumbered,
@@ -43,17 +45,28 @@ import {
 import { liftedStrand, liftPlaces } from './describe-lift.js';
 import type { HoverCard, HoverCardRow } from './hover-card.js';
 import { ViewerIssues } from './issues.js';
+import { letterNow, type ValueCell } from './track-reading.js';
 
 // What a place is, in words (_spec/behaviors.md "Input", Announcements; "Hover card"): one description that the live
 // region says and the hover card shows. A place (the hover's record, the keyboard cursor's cell) goes through the
 // card's providers in order (_spec/composition.md "Hover card", Providers: the registry's `card-provider` entries, the
 // built-ins `BuiltInCardProviders`); each adds its part: rows of the card (a label and a value) and its words in the
 // sentence. The card's `text` is the sentence the announcer says, so a reader of the canvas and a reader of the live
-// region are told the same things. One describer a viewer (`describerFor`, by its spec model): the announcer and the
+// region are told the same things. One describer a viewer (`describerFor`, by its view): the announcer and the
 // card share it, and its items read once a frame.
 
 /** The built-in providers composed: what a describer runs until its viewer sets its registry's. */
 const DefaultProviders = composeCardProviders(BuiltInCardProviders);
+
+/** Whether a system has letters: not a molecule, its unit or its atoms, nor a sequence of `X` alone (a ligand written as one). */
+function hasLetters(model: StaticModel, system: string): boolean {
+  const { units, molecules } = model.molecular;
+  const of = units.get(system)?.of ?? system;
+  if (model.systems.get(system)?.kind === 'atoms' || molecules.get(of)?.residues) return false;
+  const letters = model.systems.get(of)?.letters;
+  return letters === undefined || NotX.test(letters);
+}
+const NotX = /[^Xx]/;
 
 /** What the words read: the models a behavior is given, and the last frame's layout. */
 export interface DescribeSource {
@@ -145,6 +158,10 @@ class Words implements CardReads {
   /** The header words (the `headers` behavior's), when it is listed. */
   headers: ((place: Place) => { readonly title: string; readonly text: string } | undefined) | undefined = undefined;
 
+  /** What the application says of a track at a position (a lens's `values`); undefined: nothing of its own. */
+  cell: ((section: SectionLayout, track: TrackLayout, position: number) => ValueCell | undefined) | undefined =
+    undefined;
+
   /** The description of a place in the last frame; undefined when it is in none of its sections. */
   describe(place: Place): HoverCard | undefined {
     // a header's part: its entry's words alone (the card a title alone; _spec/behaviors.md "Behaviors", Headers)
@@ -187,11 +204,30 @@ class Words implements CardReads {
     const run = t === 'run' || place.count !== undefined;
     for (const p of this.providers) if (!run || p.name === CardProviderNames.block) this._run(p, at, out);
     if (!out.words.length) return undefined;
+    if (this.cell && !run && !Number.isNaN(at.position)) this._cells(at, out);
     // a folded group's summary mark names its member ("R248Q, in ClinVar"): the summary layer's member track
     const member = layer?.layer.address?.endsWith('#summary') ? memberOf(section, layer.layer.address) : undefined;
     if (member) out.words.splice(1, 0, `in ${member}`);
     const card = { title: out.title || out.words[0], rows: out.rows, text: out.words.join(', ') };
     return out.moreCount ? { ...card, moreCount: out.moreCount } : card;
+  }
+
+  /**
+   * The application's words for a track (_spec/composition.md "Hover card", A track's value) in its row of the card, and in
+   * one of its own for the track pointed at.
+   */
+  private _cells(at: CardAt, out: Parts): void {
+    for (const t of at.section.tracks) {
+      const label = t.track.label;
+      const own = t.layers.some((l) => l === at.layer);
+      const i = label ? out.rows.findIndex((r) => r.label === label) : -1;
+      if (i < 0 && !own) continue;
+      const cell = this.cell!(at.section, t, at.position);
+      if (!cell) continue;
+      const value = cell.note ? `${cell.text}, ${cell.note}` : cell.text;
+      if (i >= 0) out.rows[i] = { label, value };
+      else out.row(label || trackNameOf(t.track.address), value);
+    }
   }
 
   /** One provider's part: a throw drops what it added (its rows, words and title), said once a provider. */
@@ -423,27 +459,38 @@ class Words implements CardReads {
         );
   }
 
-  /** The letter a letters layer of the section shows at a position (none while it is not loaded). */
-  letterAt(section: SectionLayout, position: number): string {
+  /** `CardReads.letterAt`: what the letters layer drawn on the system shows there, taken in when it is in memory. */
+  letterAt(section: SectionLayout, system: string, position: number, block?: number): string {
     const model = this._src.view.model.value;
-    for (const t of section.tracks)
-      for (const l of t.layers) {
-        if (l.type.name !== 'letters') continue;
-        const r = shownLetters(LettersType.prepare(l.layer, model), section.section.axis.dir, this._src.store.store, [
+    if (!hasLetters(model, system)) return '';
+    const { blocks, axis, tracks } = section.section;
+    const on = blocks ? blocks[block ?? blockUnder(blocks, system, position)] : undefined;
+    // (a merged copy's place is on the block that stands for it)
+    if (blocks ? !on || (on.axis.system !== system && !on.systems.includes(system)) : axis.system !== system) return '';
+    for (let i = 0; i < tracks.length; i++)
+      for (const l of on ? (on.layers[i] ?? []) : tracks[i].layers) {
+        if (l.type !== 'letters') continue;
+        const letter = letterNow(
+          this._src.store.store,
+          LettersType.prepare(l, model),
+          (on?.axis ?? axis).dir,
           position,
-        ]);
-        if (r.text.trim()) return r.text.trim();
+        );
+        if (letter) return letter;
       }
     return '';
   }
 
-  /** A system's letter at a position: inline, else in a loaded tile of its source ('' while none holds it). */
+  /** A system's letter at a position: inline, else in a tile of its source, taken in when it is in memory ('' while none holds it). */
   letterOn(system: string, position: number): string {
     const s = this._src.view.model.value.systems.get(system);
     if (s?.letters !== undefined) return s.letters[position] ?? '';
     if (!s?.source) return '';
     const store = this._src.store.store;
-    for (const k of store.keysOf({ source: s.source, system: s.name, start: position, end: position + 1, level: 1 })) {
+    const want = { source: s.source, system: s.name, start: position, end: position + 1, level: 1 };
+    const keys = store.keysOf(want);
+    if (keys.some((k) => !store.get(k))) store.bring([want]);
+    for (const k of keys) {
       const e = store.get(k);
       const t = e?.status === 'loaded' ? e.tables.letters : undefined;
       if (!t || position < t.start || position >= t.start + t.letters.length) continue;
@@ -561,11 +608,21 @@ export class Describer {
     this._words.headers = fn;
   }
 
+  /** What an application says of a track at a position, in the track's row (`createLenses`' `values`). */
+  get cell(): Words['cell'] {
+    return this._words.cell;
+  }
+  set cell(fn: Words['cell']) {
+    this._words.cell = fn;
+  }
+
   /** The text of a place ('' when there is none). */
   text(place: Place | RectPlace | CursorPlace): string {
     return this.describe(place)?.text ?? '';
   }
 }
+
+const trackNameOf = (address: string) => address.slice(address.lastIndexOf('/') + 1);
 
 /** The label of the track a summary layer (`<layer>#summary`) stands for. */
 function memberOf(section: SectionLayout, summary: string): string | undefined {
@@ -574,12 +631,12 @@ function memberOf(section: SectionLayout, summary: string): string | undefined {
   return section.section.tracks.find((t) => t.address === track)?.label;
 }
 
-const Describers = new WeakMap<SpecModel, Describer>();
+const Describers = new WeakMap<ViewModel, Describer>();
 
-/** The viewer's one describer (by its spec model): the announcer's and the hover card's. */
+/** The viewer's one describer (by its view: another viewer over the same spec has its own): the announcer's and the card's. */
 export function describerFor(src: DescribeSource): Describer {
-  let d = Describers.get(src.spec);
-  if (!d) Describers.set(src.spec, (d = new Describer(src)));
+  let d = Describers.get(src.view);
+  if (!d) Describers.set(src.view, (d = new Describer(src)));
   return d;
 }
 

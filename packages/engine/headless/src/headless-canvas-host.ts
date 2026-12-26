@@ -45,6 +45,7 @@ export function headlessCanvasHost(options?: HeadlessCanvasHostOptions): CanvasH
         {
           backend: options?.backend ?? 'webgl',
           ...(createOptions?.effects ? { effects: createOptions.effects } : {}),
+          ...(createOptions?.assets ? { assets: createOptions.assets } : {}),
           ...(createOptions?.passes ? { passes: createOptions.passes } : {}),
         },
       );

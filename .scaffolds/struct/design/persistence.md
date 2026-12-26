@@ -55,6 +55,9 @@ interface StructStorage {
 
 ### The stores
 
+Which of them are kept is `config.persist.keep` (the plugin's `_spec/security.md`, Stores): the settings and the layout by
+default; a saved look then lasts the visit, and `core.behavior.keep-light` is composed with `keep.restore` only.
+
 | Store | What | Written | Budget (configured) | Eviction |
 |---|---|---|---|---|
 | `settings` | the settings that differ from defaults; each behavior's on/off and params that differ from the composition's (`behaviors.<id>`) | on change, debounced | 64 KB | none (fails with a code past it) |
@@ -112,9 +115,9 @@ With no store passed it says "This viewer keeps nothing between visits". **Mock*
 |---|---|---|---|
 | `options.storage` | in memory for the run | a library keeps nothing unless asked | `browserStorage()` (`@molstar/struct-viewer`), a host's store |
 | `options.persistKey` | none; the app's `struct-viewer` | namespaces every key; one plugin per key | a host's |
-| `config.persist.sessions.enabled` | on in the app (with a store) | keeping a session without a download is small on top of the store | off |
+| `config.persist.keep` | the settings and the layout | a viewer opens on what it is asked for, not on the last visit's | a switch a store; `settings` also by area |
 | `config.persist.crossTab` | `reread` (last write wins per key, the other tab re-reads) | two tabs agree without locks | `off` (each tab keeps its own until reload) |
-| `core.behavior.keep-light` | off (the app switches it on with `?restore`, and then runs `session.restore-light` once at start); its on/off is the only switch of the light restore, no config item beside it (BEHAVIORS-CODE's review, 2026-11-25) | keeping the scene is a choice | on |
+| `core.behavior.keep-light` | composed, and on, with `config.persist.keep.restore` only | keeping the scene is the host's choice | off by the person |
 | `config.persist.settings.maxBytes` | 64 KB | settings are small; growth means a bug | a host's |
 | `config.persist.keymap.maxBytes`, `.layout.maxBytes` | 16 KB each | as above | a host's |
 | `config.persist.presets.max`, `.maxBytes` | 100, 2 MB | looks are small trees | a host's |

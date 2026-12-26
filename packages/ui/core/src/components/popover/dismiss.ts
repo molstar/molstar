@@ -4,7 +4,16 @@
  * @author David Sehnal <david.sehnal@gmail.com>
  */
 
-import { deepActiveElement, eventTarget, isEditable, isInside, on, onActive, onCleanup } from '../../dom/index.js';
+import {
+  deepActiveElement,
+  DomHost,
+  eventTarget,
+  isEditable,
+  isInside,
+  on,
+  onActive,
+  onCleanup,
+} from '../../dom/index.js';
 
 // How an overlay (a popover, a select's options, a menu, a toolbar's menu, a context menu, a card) closes: one rule for
 // all (shell §4, Escape), so layers opened from one another (a select in a popover, a submenu) agree on whose a press
@@ -250,10 +259,42 @@ export function dismissable(options: DismissOptions): void {
     if (isInside(e, options.layer()) || isInside(e, anchorOf(self))) return;
     if (inLaterLayer(e, self)) return;
     options.close('outside');
+    if (options.tab) spend();
   };
 
   on(document, 'keydown', onKey, { capture: true });
   on(document, 'pointerdown', onDown, { capture: true });
+}
+
+/** The press down now, or let go a moment ago, closed a menu: its end. */
+let closing: AbortController | undefined;
+
+/** How long after its release a press's click may come (ms): a touch's comes in a later task. */
+const ClickMs = 500;
+
+/** Remembers that the press now closed a menu, until its click has come or could not. */
+function spend(): void {
+  if (closing) return;
+  const off = new AbortController();
+  closing = off;
+  const end = () => {
+    off.abort();
+    if (closing === off) closing = undefined;
+  };
+  const hear = (type: string, fn: () => void) =>
+    window.addEventListener(type, fn, { capture: true, signal: off.signal });
+  // this press is past the window by now: the next one is another
+  hear('pointerdown', end);
+  hear('pointercancel', end);
+  hear('pointerup', () => DomHost.setTimeout(end, ClickMs));
+}
+
+/**
+ * Whether the click now is of a press that closed a menu or a list (popover §4): a surface that draws what it is clicked
+ * on (a canvas) asks before its click does anything.
+ */
+export function pressClosedMenu(): boolean {
+  return closing !== undefined;
 }
 
 /** What opened a layer takes the focus back, when it can (an element that is still in the document). */

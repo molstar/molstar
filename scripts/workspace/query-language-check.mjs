@@ -41,10 +41,10 @@ for (const entry of [
     `${entry} loads text parsers/transpilers`,
   );
 }
-for (const language of ['pymol', 'vmd', 'jmol']) {
+for (const language of ['pymol', 'vmd', 'jmol', 'chimerax']) {
   const inputs = await graph(`packages/struct/query-language/src/transpilers/${language}/parser.ts`);
   const unrelated = inputs.filter((path) =>
-    ['pymol', 'vmd', 'jmol'].some((other) => other !== language && path.includes(`/transpilers/${other}/`)),
+    ['pymol', 'vmd', 'jmol', 'chimerax'].some((other) => other !== language && path.includes(`/transpilers/${other}/`)),
   );
   assert.deepEqual(unrelated, [], `${language} loads another text language`);
 }

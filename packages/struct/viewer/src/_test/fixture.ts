@@ -20,10 +20,11 @@ import { loadPaneChrome } from '../panes.js';
 import { needFramesViews } from '../views/trajectory/frames-bar.js';
 import { loadSelectionPanel } from '../views/selection/selection-tab.js';
 import { loadSceneOther } from '../views/scene/scene-other.js';
+import type { MenuItem } from '@molstar/ui/components/context-menu/context-menu';
 import { loadFocusView } from '../views/scene/scene-inspector-view.js';
 import { setImmediate } from 'node:timers/promises';
 import { afterAll, beforeAll } from 'vitest';
-import { loadSequenceBand } from '../views/sequence/sequence-band.js';
+import { loadGroupInspectors, loadSequenceBand } from '../views/sequence/sequence-band.js';
 import { createStructViewer, type StructViewer, type StructViewerOptions, type StructViewerSpec } from '../index.js';
 
 export const defaultPlugin = () => testStructPlugin({ features: DefaultStructPluginSpec().features, replace: true });
@@ -53,7 +54,12 @@ export const viewerChunks = () =>
     loadSceneOther(),
     loadFocusView(),
     loadSequenceBand(),
+    loadGroupInspectors(),
   ]));
+
+/** A menu row's submenu as it is when it opens. */
+export const submenu = (i: MenuItem | undefined) =>
+  (typeof i?.items === 'function' ? i.items() : i?.items) as readonly MenuItem[];
 
 /**
  * Keeps the UI's styles in the document for the whole file, called at its top: they go with their last user, so jsdom
@@ -72,6 +78,8 @@ export async function mountViewer(
   options?: StructViewerOptions,
 ): Promise<{ viewer: StructViewer; el: HTMLElement; close(): Promise<void> }> {
   await viewerChunks();
+  // jsdom paints nothing: a press's work starts at once (ui's `pagePainted`), within the test's own settle
+  Object.defineProperty(document, 'hidden', { configurable: true, value: true });
   const el = document.createElement('div');
   document.body.append(el);
   const viewer = await createStructViewer(plugin, el, spec, options);

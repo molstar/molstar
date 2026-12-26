@@ -1,0 +1,79 @@
+---
+title: Structure query languages
+description: 'MolQL and @molstar/struct-query-language: the builder, the MolScript parser, and the PyMOL, VMD, ChimeraX and Jmol transpilers.'
+---
+
+import ExampleCode from '../../../../components/ExampleCode.astro';
+import lesson from '@molstar/parts-in-page-example/src/lesson.ts?raw';
+
+export const inMolQL = lesson.slice(lesson.indexOf('const { generator'), lesson.indexOf('/** What of the protein'));
+
+`@molstar/struct-query-language` holds the structure query languages: MolQL, Mol\*'s query language as data (the
+builder, the symbol tables, the MolScript parser), and the PyMOL, VMD, ChimeraX and Jmol transpilers into it. Sequences
+have their own, SeqQL, in [Seq\*](/docs/v6/viewers/seq/).
+
+It lives with Struct\*, the structure module, but it is a library, not part of the beta: it depends only on
+`@molstar/core`, and `@molstar/model` runs its queries over structures. So it can check and translate queries on its
+own, and [MolViewSpec's builder](/docs/v6/molviewspec/) uses it without the rest of Mol\*.
+
+A word a language does not have [can be added](/docs/v6/selections/adding-words/) in Struct\*; `compileScript` takes an
+application's own as its option `words`.
+
+| Module                                                         | What                                                                               |
+| -------------------------------------------------------------- | ---------------------------------------------------------------------------------- |
+| `@molstar/struct-query-language/language/builder`              | `MolScriptBuilder`, for writing expressions in code                                |
+| `@molstar/struct-query-language/compile`                       | `compileScript(language, text)`: text to a checked expression                      |
+| `@molstar/struct-query-language/language/validation`           | `expressionValidationIssues`, checking an expression's names, argument types       |
+| `@molstar/struct-query-language/transpilers/<lang>/parser`     | one language's transpiler, without the others                                      |
+| `@molstar/struct-query-language/transpilers/<lang>`, `.../all` | enables PyMOL, VMD or Jmol in the engine's scripts (an import for its side effect) |
+
+```ts
+import { compileScript } from '@molstar/struct-query-language/compile';
+
+const expression = compileScript('vmd', 'within 5 of name FE');
+```
+
+Running a query against a structure is the model's job. `Script` from `@molstar/model/script/script` turns a script into
+a query, and `Script.getStructureSelection` evaluates an expression on a structure:
+
+```ts
+import '@molstar/struct-query-language/transpilers/pymol';
+import { Script } from '@molstar/model/script/script';
+import { StructureSelection } from '@molstar/model/model/structure';
+
+const selection = Script.getStructureSelection(
+  (Q) => Q.struct.generator.atomGroups({ 'chain-test': Q.core.rel.eq([Q.ammp('label_asym_id'), 'A']) }),
+  structure,
+);
+const loci = StructureSelection.toLociWithSourceUnits(selection);
+
+const pymolLoci = Script.toLoci(Script('chain A and resn HEM', 'pymol'), structure);
+```
+
+In a plugin, MolScript is always available, and the other languages are available after their transpiler module is
+imported. The default specs and the Viewer import `@molstar/struct-query-language/transpilers/all`; a custom spec
+imports the languages it wants, and `Script.getAvailableLanguages()` lists them.
+
+## In parts
+
+A place in [a picture in parts](/docs/v6/viewers/embedding-struct/#a-picture-in-parts) is a text in any of the
+languages: PyMOL's as it is, another's with its name before it. All of these are the same residue:
+
+| Language  | In `show('sticks', …)`                                    |
+| --------- | --------------------------------------------------------- |
+| PyMOL     | `'resn REA'`                                              |
+| VMD       | `'vmd: resname REA'`                                      |
+| ChimeraX  | `'chimerax: :REA'`                                        |
+| Jmol      | `'jmol: [REA]'`                                           |
+| MolScript | `'molscript: (sel.atom.res (= atom.resname REA))'`        |
+| MolQL     | what `MolScriptBuilder` gives: the expression, not a text |
+
+MolQL is for what no text says, and for a query your code puts together. An expression goes wherever a place does: in
+`show`, `color`, `label`, `focus` and the measurements, in a list beside texts, as what `{ around, radius }` is around,
+as the `select` of a word, in `superpose`. `MolScriptBuilder` comes with `mount`, from `@molstar/parts-extension` and
+from `molstar`. The nucleotides that a protein reads, by the rings of their bases:
+
+<ExampleCode source={inMolQL} name="lesson.ts" />
+
+Then `show('sticks', read)`. An unknown symbol, a misspelled argument, one left out or a value that selects nothing is
+an issue of the part (`const { issues } = await view.ready`) that names it.

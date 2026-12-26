@@ -35,9 +35,11 @@ import {
   actionName,
   actionTip,
   isCommandAction,
+  isInert,
   type Live,
   readAction,
 } from '../action/action.js';
+import { actionWorking } from '../working/working.js';
 import { captionName } from './caption-name.js';
 import { classes } from './_generated/toolbar.module.css.js';
 import { writeCutText } from '../cut-text/cut.js';
@@ -136,10 +138,16 @@ const runs = (item: ToolbarItem) => isCommandAction(item) || !!item.run;
 export function itemAction(item: ToolbarItem, anchor: () => HTMLElement): Action {
   const { label, icon } = item;
   if (isCommandAction(item)) {
-    const { command, values } = item;
-    return { command, ...(values ? { values } : {}), ...(label ? { label } : {}), ...(icon ? { icon } : {}) };
+    const { command, values, about } = item;
+    return {
+      command,
+      ...(values ? { values } : {}),
+      ...(about ? { about } : {}),
+      ...(label ? { label } : {}),
+      ...(icon ? { icon } : {}),
+    };
   }
-  const { keys, reason, on, danger, run } = item;
+  const { keys, reason, on, danger, busy, progress, again, failed, run } = item;
   return {
     label: label!,
     ...(icon ? { icon } : {}),
@@ -147,6 +155,10 @@ export function itemAction(item: ToolbarItem, anchor: () => HTMLElement): Action
     ...(reason ? { reason } : {}),
     ...(on === undefined ? {} : { on }),
     ...(danger ? { danger } : {}),
+    ...(busy ? { busy } : {}),
+    ...(progress === undefined ? {} : { progress }),
+    ...(again ? { again } : {}),
+    ...(failed ? { failed } : {}),
     ...(run ? { run: () => item.run!(anchor()) } : {}),
   };
 }
@@ -384,6 +396,7 @@ function ToolbarButton(props: { item: ToolbarItem; ctx: ButtonContext }) {
   // The icon, replaced when its name changes.
   const slot = (<span class={classes.glyph} />) as HTMLElement;
   let shownIcon: IconRef | undefined;
+  let icon: Element | undefined;
   // A press held on a button with an action and a menu opens the menu; the click that ends it then does not run.
   let held = false;
   const hold =
@@ -504,7 +517,9 @@ function ToolbarButton(props: { item: ToolbarItem; ctx: ButtonContext }) {
     if (!now) return;
     if (now.icon !== shownIcon) {
       shownIcon = now.icon;
-      slot.replaceChildren(...(now.icon ? [Icon({ name: now.icon })] : []));
+      icon?.remove();
+      icon = now.icon ? (Icon({ name: now.icon }) as Element) : undefined;
+      if (icon) slot.prepend(icon);
     }
     const { reason } = now;
     const name = actionName(now);
@@ -533,13 +548,15 @@ function ToolbarButton(props: { item: ToolbarItem; ctx: ButtonContext }) {
     // A button with a menu shows the menu instead of a tooltip (both would open in the same spot); disabled, its reason.
     // Its caption, cut, still shows whole (`data-tip-overflow`, its own text while a part is cut), on the side away
     // from its menu (styles §10, cut text).
-    const tip = reason ? `${name}: ${reason}` : hasMenu ? undefined : actionTip(now);
+    const why = reason ?? now.failed;
+    const tip = why ? `${name}: ${why}` : hasMenu ? undefined : actionTip(now);
     setAttr(button, 'data-tip', tip);
     setAttr(button, 'data-tip-overflow', tip === undefined && item.caption && !item.captionWhole ? '' : undefined);
     setAttr(button, 'data-tip-side', tip === undefined ? ctx.awaySide : ctx.tipSide);
-    setAttr(button, 'aria-disabled', reason ? 'true' : undefined);
+    setAttr(button, 'aria-disabled', isInert(now) ? 'true' : undefined);
     // The reason, for assistive technology too (the tooltip is only seen).
-    setAttr(button, 'aria-description', reason);
+    setAttr(button, 'aria-description', why);
+    setAttr(button, 'data-failed', !!now.failed);
     setAttr(button, 'aria-pressed', now.on === undefined ? undefined : String(now.on));
     if (expanded) setAttr(button, 'aria-expanded', String(expanded.value));
     if (badgeSlot) {
@@ -561,6 +578,7 @@ function ToolbarButton(props: { item: ToolbarItem; ctx: ButtonContext }) {
   if (isState(badge)) sources.push(badge as ReadonlyState<IconRef | undefined>);
   if (sources.length) watch(sources, render);
   else render();
+  actionWorking(button, reader, { slot });
   return button;
 }
 

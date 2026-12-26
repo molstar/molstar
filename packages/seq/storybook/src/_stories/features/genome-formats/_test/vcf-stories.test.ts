@@ -15,7 +15,7 @@ import {
 } from '@molstar/seq-examples/genomes/vcf';
 import { PackageFolder } from '@molstar/seq-examples/node-assets';
 import type { SeqRegistryEntry } from '@molstar/seq-core/context';
-import type { FormatRuntime, OpenedSource, RegionRequest } from '@molstar/seq-core/data';
+import { type FormatRuntime, type OpenedSource, readWithNow, type RegionRequest } from '@molstar/seq-core/data';
 import type { MatrixLay, RangesLay } from '@molstar/seq-core/render';
 import { DarkTokens, LightTokens, matrixCellHover, recordDrawLists, viewLegends } from '@molstar/seq-core/render';
 import { DefaultSeqViewerSpec } from '@molstar/seq-viewer/default-spec';
@@ -84,14 +84,25 @@ function watched(entries: readonly SeqRegistryEntry[], opens: Promise<unknown>[]
             open: (source, ctx) => {
               const p = e.runtime.open(source, ctx).then((o) =>
                 Object.assign(Object.create(o) as OpenedSource, {
-                  read: (request: RegionRequest, signal: AbortSignal) => {
-                    const r = o.read(request, signal);
-                    began.n++;
-                    inflight.add(r);
-                    const done = () => void inflight.delete(r);
-                    r.then(done, done);
-                    return r;
-                  },
+                  read: readWithNow(
+                    {
+                      read(request: RegionRequest, signal: AbortSignal) {
+                        const r = o.read(request, signal);
+                        began.n++;
+                        inflight.add(r);
+                        const done = () => void inflight.delete(r);
+                        r.then(done, done);
+                        return r;
+                      },
+                    },
+                    // what is in memory is answered at once, as on the page: a read all the same, none in flight
+                    o.read.now &&
+                      ((request: RegionRequest) => {
+                        const a = o.read.now!(request);
+                        if (a) began.n++;
+                        return a;
+                      }),
+                  ),
                 }),
               );
               opens.push(p);

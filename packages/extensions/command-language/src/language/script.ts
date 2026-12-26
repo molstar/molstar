@@ -4,11 +4,21 @@
  * @author David Sehnal <david.sehnal@gmail.com>
  */
 
-import type { DialectImpl } from './dialect.js';
+import { DialectFacts, type DialectImpl } from './dialect.js';
 import { type Diagnostic, error, positionOf, ScriptError, type Span } from './diagnostics.js';
-import { type AtomSelectHandle, CompileState, createScriptSession, type ScriptEnv, type ScriptSession } from './env.js';
+import {
+  type AtomSelectHandle,
+  baseName,
+  CompileState,
+  createScriptSession,
+  type ScriptEnv,
+  type ScriptSession,
+} from './env.js';
+import type { Unit } from './dialect.js';
 import type { Command, Dialect } from './ir.js';
-import { DialectNames } from './ir.js';
+import { type CommandWord, readArgs, wordParams, wordText } from './words.js';
+import { ChimeraXDialect } from './chimerax/dialect.js';
+import { DialectNames, Dialects } from './ir.js';
 import { PymolDialect } from './pymol/dialect.js';
 import { VmdDialect } from './vmd/dialect.js';
 
@@ -16,7 +26,11 @@ import { VmdDialect } from './vmd/dialect.js';
 // command's names visible to the next), and run nothing if anything did not read; then run the commands in order on
 // the host, stopping at the first failure. The host runs them as one step, so a failure is all or nothing (_spec §6).
 
-export const DialectImpls: Readonly<Record<Dialect, DialectImpl>> = { pymol: PymolDialect, vmd: VmdDialect };
+export const DialectImpls: Readonly<Record<Dialect, DialectImpl>> = {
+  pymol: PymolDialect,
+  vmd: VmdDialect,
+  chimerax: ChimeraXDialect,
+};
 
 /** What the host does with one command (`ScriptHost.execute`). */
 export type ExecResult =
@@ -27,6 +41,8 @@ export type ExecResult =
       /** What a read printed. */
       readonly output?: string;
       readonly warnings?: readonly string[];
+      /** False: it changed nothing (an added function that only says something); a read or a print never does. */
+      readonly changed?: boolean;
     }
   | { readonly ok: false; readonly message: string; readonly hint?: string };
 
@@ -34,6 +50,8 @@ export type ExecResult =
 export interface ScriptHost {
   /** What names mean now (read once a submission). */
   env(): ScriptEnv;
+  /** All the commands, before the first. */
+  begin?(commands: readonly Command[]): void;
   execute(command: Command, signal?: AbortSignal): Promise<ExecResult>;
 }
 
@@ -59,11 +77,18 @@ export interface ScriptResult {
   readonly diagnostics: readonly Diagnostic[];
   /** The commands that ran (all of them when `ok`). */
   readonly ran: number;
+  /** Whether any of them changed something (no undo step otherwise). */
+  readonly changed: boolean;
   readonly commands: readonly Command[];
 }
 
-function cloneSession(s: ScriptSession): ScriptSession {
-  return { vars: new Map(s.vars), handles: new Map<string, AtomSelectHandle>(s.handles), nextHandle: s.nextHandle };
+export function cloneSession(s: ScriptSession): ScriptSession {
+  return {
+    vars: new Map(s.vars),
+    handles: new Map<string, AtomSelectHandle>(s.handles),
+    nextHandle: s.nextHandle,
+    said: new Set(s.said),
+  };
 }
 
 /** A name another dialect has: the hint that says which prefix runs it. */
@@ -86,13 +111,26 @@ export function compileScript(
   const impl = DialectImpls[dialect];
   const working = cloneSession(session);
   const state = new CompileState(env, working);
+  state.hasCommand = (d, name) => DialectImpls[d].has(name);
   const diagnostics: Diagnostic[] = [];
   const commands: Command[] = [];
   compileText(impl, text, state, commands, diagnostics, undefined, []);
+  // a move under way is not where the next one, or an image, starts from
+  let last = true;
+  for (let i = commands.length - 1; i >= 0; i--) {
+    const cmd = commands[i];
+    if (cmd.kind === 'camera' && cmd.animate && !last) commands[i] = { ...cmd, animate: false };
+    if (cmd.kind === 'export.image' || cmd.kind.startsWith('camera')) last = false;
+  }
   const history = commands.filter((c) => c.kind === 'history');
   if (history.length && commands.length > 1) {
     diagnostics.push(
-      error('syntax', `${history[0].source} runs alone: it would undo this script’s own steps.`, history[0].at),
+      error(
+        'syntax',
+        `${history[0].source} runs alone: it would undo this script’s own steps.`,
+        history[0].at,
+        `Type ${history[0].source} on its own.`,
+      ),
     );
   }
   return { dialect, commands, diagnostics, session: working };
@@ -143,7 +181,9 @@ function compileText(
               'no-name',
               `There is no script '${include.name}' with this one.`,
               include.at,
-              'Open the scripts together (drop them all, with the files they load).',
+              state.folder === undefined
+                ? 'Open the scripts together (drop them all, with the files they load).'
+                : state.noFile(include.name)[1],
             ),
           );
         }
@@ -159,6 +199,11 @@ function compileText(
           ...stack,
           found.name,
         ]);
+        continue;
+      }
+      const word = impl.has(unit.name) ? undefined : state.words?.command(impl.id, unit.name);
+      if (word) {
+        compileWord(impl, unit, word, state, commands, diagnostics, including, stack);
         continue;
       }
       const bodies = impl.compile(unit, {
@@ -187,6 +232,49 @@ function compileText(
   }
 }
 
+/**
+ * An added command (_spec §4.5): its text compiled in its place, as an included script's, in its own language and
+ * against a copy of the names that has its arguments; a function's is one command the host calls.
+ */
+function compileWord(
+  impl: DialectImpl,
+  unit: Unit,
+  word: CommandWord,
+  state: CompileState,
+  commands: Command[],
+  diagnostics: Diagnostic[],
+  including: Including | undefined,
+  stack: readonly string[],
+): void {
+  const at = including?.at ?? unit.at;
+  const c = {
+    dialect: impl.id,
+    state,
+    at: unit.at,
+    source: unit.source,
+    report: (d: Diagnostic) => diagnostics.push({ ...d, at }),
+  };
+  const values = readArgs(word, impl.args(unit, wordParams(word), c), impl, state, unit.at);
+  if (typeof word.run === 'function') {
+    commands.push({ kind: 'call', name: word.name, run: word.run, args: values, at, source: unit.source });
+    return;
+  }
+  const key = `word ${word.name}`;
+  if (stack.includes(key)) throw new ScriptError(error('syntax', `${word.name} runs itself.`, unit.at));
+  if (stack.length >= MaxIncludeDepth)
+    throw new ScriptError(error('syntax', `Commands run commands at most ${MaxIncludeDepth} deep.`, unit.at));
+  const { text, bound } = wordText(word, values, unit.at);
+  const made: Command[] = [];
+  const own = { at, name: word.name, text };
+  compileText(DialectImpls[word.language], text, state.within(bound), made, diagnostics, own, [...stack, key]);
+  for (const cmd of made) {
+    // its text as it was typed, not the names its arguments have in the word's
+    const shown = { ...cmd, source: unit.source };
+    state.apply(shown);
+    commands.push(shown);
+  }
+}
+
 export const hasErrors = (ds: readonly Diagnostic[]) => ds.some((d) => d.severity === 'error');
 
 /**
@@ -197,7 +285,12 @@ export async function runScript(
   host: ScriptHost,
   text: string,
   dialect: Dialect,
-  options: { readonly session?: ScriptSession; readonly signal?: AbortSignal } = {},
+  options: {
+    readonly session?: ScriptSession;
+    readonly signal?: AbortSignal;
+    /** After each command that ran, before the next. */
+    readonly after?: (command: Command, next: Command | undefined, outputs: readonly ScriptOutput[]) => void;
+  } = {},
 ): Promise<ScriptResult> {
   const session = options.session ?? createScriptSession();
   const compiled = compileScript(text, dialect, host.env(), session);
@@ -210,12 +303,15 @@ export async function runScript(
       kind: d.severity as 'warning' | 'note',
       text: d.message,
     }));
-  if (hasErrors(diagnostics)) return { ok: false, outputs, diagnostics, ran: 0, commands: compiled.commands };
+  if (hasErrors(diagnostics))
+    return { ok: false, outputs, diagnostics, ran: 0, changed: false, commands: compiled.commands };
+  host.begin?.(compiled.commands);
   let ran = 0;
-  for (const cmd of compiled.commands) {
+  let changed = false;
+  for (const [i, cmd] of compiled.commands.entries()) {
     if (options.signal?.aborted) {
       diagnostics.push(error('runtime', 'Stopped.', cmd.at));
-      return { ok: false, outputs, diagnostics, ran, commands: compiled.commands };
+      return { ok: false, outputs, diagnostics, ran, changed, commands: compiled.commands };
     }
     const r =
       cmd.kind === 'print' ? ({ ok: true, output: cmd.text } as const) : await host.execute(cmd, options.signal);
@@ -223,19 +319,22 @@ export async function runScript(
       // In an included script: its file and line, as its compile errors say them.
       const where = cmd.file ? `${cmd.file.name} line ${cmd.file.line}: ` : '';
       diagnostics.push(error('runtime', `${where}${r.message}`, cmd.at, r.hint));
-      return { ok: false, outputs, diagnostics, ran, commands: compiled.commands };
+      return { ok: false, outputs, diagnostics, ran, changed, commands: compiled.commands };
     }
     ran++;
+    if (cmd.kind !== 'read' && cmd.kind !== 'print' && !('changed' in r && r.changed === false)) changed = true;
     if (r.did) outputs.push({ at: cmd.at, source: cmd.source, kind: 'did', text: r.did });
     if (r.output) outputs.push({ at: cmd.at, source: cmd.source, kind: 'value', text: r.output });
     for (const w of r.warnings ?? []) outputs.push({ at: cmd.at, source: cmd.source, kind: 'warning', text: w });
+    options.after?.(cmd, compiled.commands[i + 1], outputs);
   }
   session.vars.clear();
   for (const [k, v] of compiled.session.vars) session.vars.set(k, v);
   session.handles.clear();
   for (const [k, v] of compiled.session.handles) session.handles.set(k, v);
   session.nextHandle = compiled.session.nextHandle;
-  return { ok: true, outputs, diagnostics, ran, commands: compiled.commands };
+  for (const s of compiled.session.said) session.said.add(s);
+  return { ok: true, outputs, diagnostics, ran, changed, commands: compiled.commands };
 }
 
 /**
@@ -251,26 +350,26 @@ export function rootScripts(scripts: ReadonlyMap<string, string>): string[] {
     for (const unit of impl.split(text).units) {
       const inc = impl.includeOf?.(unit);
       if (!inc) continue;
-      const base = inc.name.split(/[\\/]/).pop();
-      for (const k of scripts.keys()) if (k === inc.name || k.split(/[\\/]/).pop() === base) included.add(k);
+      const base = baseName(inc.name);
+      for (const k of scripts.keys()) if (k === inc.name || baseName(k) === base) included.add(k);
     }
   }
   return [...scripts.keys()].filter((k) => !included.has(k));
 }
 
+const Prefix = new RegExp(`^\\s*(${Dialects.join('|')})(\\s+|$)`, 'i');
+
 /** The dialect a line names by its first word (`pymol show …`, `vmd mol …`), and the rest. */
 export function dialectPrefix(
   text: string,
 ): { readonly dialect: Dialect; readonly rest: string; readonly offset: number } | undefined {
-  const m = text.match(/^\s*(pymol|vmd)(\s+|$)/i);
+  const m = text.match(Prefix);
   if (!m) return undefined;
   return { dialect: m[1].toLowerCase() as Dialect, rest: text.slice(m[0].length), offset: m[0].length };
 }
 
 /** The dialect a script file is in, by its extension. */
 export function dialectOfFile(name: string): Dialect | undefined {
-  const ext = name.toLowerCase().split('.').pop();
-  if (ext === 'pml') return 'pymol';
-  if (ext === 'tcl' || ext === 'vmd') return 'vmd';
-  return undefined;
+  const ext = name.toLowerCase().split('.').pop()!;
+  return Dialects.find((d) => DialectFacts[d].fileExtensions.includes(ext));
 }

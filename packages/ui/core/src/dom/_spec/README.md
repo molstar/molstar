@@ -8,13 +8,14 @@ its sections (`dom §2.2`). The code is the truth for how.
 | ---------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------ |
 | `scope.ts`                                                       | `ViewScope`, `getScope`, `requireScope`, `runInScope`, `onCleanup`, `createRoot`, `onActive`, `MaybeReactive` (§1) |
 | `watch.ts`                                                       | `watch`, `bind`, `follow`, `effect`, `flush`, `frameState` (§2)                                                    |
-| `frame.ts`, `host.ts`                                            | the frame lane, `FrameState`, frame callbacks; `DomHost` (§3)                                                      |
+| `frame.ts`, `host.ts`, `painted.ts`                              | the frame lane, `FrameState`, frame callbacks; `DomHost`; `pagePainted` (§3)                                       |
 | `jsx-runtime.ts`, `jsx-types.ts`, `render.ts`, `writes.ts`       | JSX, props, regions, event delegation, `render`; the writes (§4)                                                   |
 | `control-flow.ts`, `motion.ts`                                   | `Show`, `Switch`/`Match`, `Dynamic`, `For`, `activity`, time slicing; `Motion` (§5)                                |
 | `kept.ts`                                                        | `Kept` (§1)                                                                                                        |
 | `scoped.ts`                                                      | `on`, observers, `frame`, `frames`, `timeout`, `restartable`, `drag` (§6)                                          |
 | `drag-escape.ts`                                                 | `dragEscape` (§6)                                                                                                  |
 | `drop-target.ts`                                                 | `dropTarget`, `dragHasFiles` (§6)                                                                                  |
+| `rest-place.ts`                                                  | `restPlace` (§6)                                                                                                   |
 | `long-press.ts`                                                  | `longPress` (§6)                                                                                                   |
 | `element.ts`, `view.ts`, `focus.ts`, `tree-keys.ts`, `events.ts` | `ViewElement`, the view contract, focus and keyboard helpers (§7)                                                  |
 | `probe.ts`                                                       | `DomProbe`, `DomCounts` (§8)                                                                                       |
@@ -37,6 +38,11 @@ its sections (`dom §2.2`). The code is the truth for how.
   that pause are kept apart from the cleanups, so a pause visits only them. Resuming starts the scope's own bindings,
   then its `onActive` hooks, then the children; pausing runs the hooks first. A child made while paused starts paused.
   Why: hidden UI that stays mounted does no work.
+- `heard(sources, fn)` is `listen` that pauses with the scope (`fn` once as it resumes): for what is written at once as
+  a state changes, without a render (a button's busy marks). A bare `listen` in a component is a hidden part at work.
+- `onAsked(state, fn)` is `effect` for a request (a section to show, a step to bring into view): each once. Why: a
+  binding writes again at every resume, and a view shown again would leave the person's scroll for an old request. Once
+  a reader, so it is for a part that is kept; for one made again, whoever asked takes the request away once done.
 - `onActive(fn)` is for what bindings cannot pause (observers, frame loops, timers); `scope.follow(state)` makes a scope
   active while a state is true (its own subscription never pauses).
 - **A kept part** (`Kept({ when, children, returnFocus? })`): `children` built the first time `when` holds, in a scope
@@ -45,6 +51,10 @@ its sections (`dom §2.2`). The code is the truth for how.
   the build lets it finish, then hides. Hidden with the focus inside, the focus goes to `returnFocus()`, else its
   nearest focusable ancestor (§7). Why: a part hidden and shown again (a folded group's body, a tab's panel) keeps its
   state and costs nothing while hidden, and one never shown is never built. `Show` is for what goes when hidden.
+
+- **What the runtime itself puts on the page goes with the last root** (`whenNoRoots`, a microtask after it ends): the
+  document's delegated listeners, the announcer's regions; the next root brings them again. Why: a part of somebody's
+  page, taken out, leaves the page as it was.
 
 ## 2. Updates
 
@@ -97,6 +107,9 @@ its sections (`dom §2.2`). The code is the truth for how.
   `flushFrame()` runs the tick's publish and renders now; `flush()` never publishes.
 - **`DomHost`**: the microtask, frame, timer and clock APIs are read through one object, whose defaults read the globals
   at each call (fake timers drive them). A test or a host without a browser replaces them.
+- **`pagePainted()`** (`@molstar/ui/dom/painted`): ends once what is set now is on the screen: the next frame, which
+  renders it, then a task, as a frame's callbacks run before its paint. Given up after 100 ms, and nothing (`undefined`)
+  without a page or in a hidden tab. Why: no frame comes there, and what waits (the lane, commands §4.7) would hang.
 
 ## 4. JSX and rendering
 
@@ -184,6 +197,12 @@ its sections (`dom §2.2`). The code is the truth for how.
   within 350 ms of the release, or a key: the next click is its own). Why: iOS sends no `contextmenu`, so a view's menu
   on touch is this one gesture, never each view's own timer.
 
+- **`restPlace(el, ms?)`** (`rest-place.ts`): once `el` is seen gone (from the paint without it: a long frame takes none
+  of the time), its place takes no press for `ms` (400), by the pointer where it was, by Enter and Space when it had the
+  focus; a press begun within the time, or a key held, is swallowed to its end (its click, a `pointercancel`, a
+  `pointerup` with no click after it, or the next press: never one begun later). For a control that goes by itself (a
+  load's ✕, a task pill's). Why: a press aimed at it and come a moment late opened what had landed there.
+
 ## 7. Elements, views, focus
 
 - **`ViewElement<M>`**: renders a view of its `model` into its light DOM when connected with a model; a disconnect
@@ -208,34 +227,34 @@ its sections (`dom §2.2`). The code is the truth for how.
 - **One announcer; a part never makes its own region.** What a part says to assistive tech and does not show (a moved
   row's place, a drop's result, a search's count, a range's count, the status's message) goes through
   `announce(text, { politeness?, scope?, from? })`: `polite` by default (a `role="status"`), `assertive` by name (a
-  `role="alert"`). **Where a region lives**: one a politeness per container, made at the call (never two), visually
-  hidden by its own style (no sheet: the body may hold none of the package's; the package has no shared visually-hidden
-  rule), gone with its container. The container is the topmost live modal of the caller's document, whether or not the
-  caller is in it, else the document's body: a `showModal` dialog (the top layer, `:modal`) over any other, else the
-  last `[aria-modal="true"]` in tree order (the one opened last); a `show()` dialog is no modal, and where the platform
-  has no `:modal` an open `dialog` counts only with `aria-modal`. A modal counts only while shown and live: not
-  `hidden`, not `display: none`, not `inert` nor in an inert part (a closing one: `Show`'s fade keeps it inert while it
-  goes). `from` picks the document and the shadow roots it is in (searched innermost first), not the container. Why:
-  VoiceOver prunes what is outside an open `aria-modal`, and a `showModal` dialog makes the rest of the page inert: a
-  region at the body's end said nothing while a modal was open, and the person is in the modal (the status line's words
-  while the busy overlay is up are heard in it). **When it changes**: only in the announcer's frame work (the frame
-  lane, §3; asked once a frame, never cancelled and asked again a call), which decides again where each message goes (a
-  modal closed since the call: the next live one, else the body; words asked just before a modal closes are never
-  dropped); the frame's regions are emptied, then given their words, each a node of its own, an addition, so the same
-  words again are said again. The region is made at the call, before its words (one made with its words is not read);
-  one the frame work has to make waits a frame with its words. Words asked for after the work in the same tick (a
-  frame-lane effect) wait for the next frame, never wiping what was just written. **Repeats**: the same words of the
-  same politeness (trimmed: a model's trailing no-break space, its way of saying a repeat again, is the same words)
-  asked for again before the frame are one message, its owners each kept once (a hidden tab, whose frames do not run,
-  keeps one entry and one owner however often it is asked), said if any owner is alive (`scope`: a view's, by default
-  the current one, or any `{ disposed }`, a mount's life), where the latest caller's words go: two viewers' same words
-  in one frame are said once; an assertive and a polite of the same words are both said, each in its region. Nothing is
-  said for empty words, without a document, or once every caller's scope is disposed. A part that follows a state says
-  its changes, not its value when made (`follow`, not the first). `flushAnnouncements()` runs the frame work now, a
-  deferred one too (a test); `testing/announcer.ts` reads a region. Visible words that are themselves a status stay
-  where they are shown (a tool's hint, a window's adjust hint, a playback position, a skeleton's loading line, a load
-  failure with Retry). Why: each part made its own hidden region (seven of them), a region inside a hidden or inert
-  panel says nothing, and a repeat was handled three ways.
+  `role="alert"`). **Where a region lives**: one a politeness per container, made at the call (never two), `fixed` (one
+  in the flow's end makes a page of the screen's height scroll) and visually hidden by its own style (no sheet: the body
+  may hold none of the package's; the package has no shared visually-hidden rule), gone with its container. The
+  container is the topmost live modal of the caller's document, whether or not the caller is in it, else the document's
+  body: a `showModal` dialog (the top layer, `:modal`) over any other, else the last `[aria-modal="true"]` in tree order
+  (the one opened last); a `show()` dialog is no modal, and where the platform has no `:modal` an open `dialog` counts
+  only with `aria-modal`. A modal counts only while shown and live: not `hidden`, not `display: none`, not `inert` nor
+  in an inert part (a closing one: `Show`'s fade keeps it inert while it goes). `from` picks the document and the shadow
+  roots it is in (searched innermost first), not the container. Why: VoiceOver prunes what is outside an open
+  `aria-modal`, and a `showModal` dialog makes the rest of the page inert: a region at the body's end said nothing while
+  a modal was open, and the person is in the modal (the status line's words while the busy overlay is up are heard in
+  it). **When it changes**: only in the announcer's frame work (the frame lane, §3; asked once a frame, never cancelled
+  and asked again a call), which decides again where each message goes (a modal closed since the call: the next live
+  one, else the body; words asked just before a modal closes are never dropped); the frame's regions are emptied, then
+  given their words, each a node of its own, an addition, so the same words again are said again. The region is made at
+  the call, before its words (one made with its words is not read); one the frame work has to make waits a frame with
+  its words. Words asked for after the work in the same tick (a frame-lane effect) wait for the next frame, never wiping
+  what was just written. **Repeats**: the same words of the same politeness (trimmed: a model's trailing no-break space,
+  its way of saying a repeat again, is the same words) asked for again before the frame are one message, its owners each
+  kept once (a hidden tab, whose frames do not run, keeps one entry and one owner however often it is asked), said if
+  any owner is alive (`scope`: a view's, by default the current one, or any `{ disposed }`, a mount's life), where the
+  latest caller's words go: two viewers' same words in one frame are said once; an assertive and a polite of the same
+  words are both said, each in its region. Nothing is said for empty words, without a document, or once every caller's
+  scope is disposed. A part that follows a state says its changes, not its value when made (`follow`, not the first).
+  `flushAnnouncements()` runs the frame work now, a deferred one too (a test); `testing/announcer.ts` reads a region.
+  Visible words that are themselves a status stay where they are shown (a tool's hint, a window's adjust hint, a
+  playback position, a skeleton's loading line, a load failure with Retry). Why: each part made its own hidden region
+  (seven of them), a region inside a hidden or inert panel says nothing, and a repeat was handled three ways.
 - **Focus and keys**: `trapTab`, `rememberFocus`, `menuKeys`, `rovingFocus` (one Tab stop, arrows on an axis; `dir=rtl`
   swaps ← and →; a modified arrow left to the item; the stop written as the `tabindex` attribute, so an item that is no
   control is focusable; `resetOnLeave` makes a `preferred` stop (the rail's selected view) the stop again once the focus

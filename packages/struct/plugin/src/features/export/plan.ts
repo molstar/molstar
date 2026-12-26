@@ -331,6 +331,12 @@ function pastFormat(req: ImageRequest, w: number, h: number, expand: number): Co
   );
 }
 
+/** Why a format cannot be written here: JPEG and WebP are the platform's to encode (a browser's, not Node's). */
+export function noEncoder(format: ImageRequest['format'] = 'png'): string | undefined {
+  if (format === 'png' || format === 'rgba' || 'OffscreenCanvas' in globalThis) return undefined;
+  return `No ${format.toUpperCase()} encoder here: use png or rgba`;
+}
+
 /** The request resolved, or why not (an `invalid` run's refusal with the bound). */
 export function resolvePlan(req: ImageRequest, env: PlanEnv): ExportPlan | CommandRefusal {
   const { maxPixels, sizes } = env.config.export.image;

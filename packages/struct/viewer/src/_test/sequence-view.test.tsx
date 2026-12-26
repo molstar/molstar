@@ -17,11 +17,11 @@ import type { StructPlugin } from '@molstar/struct-plugin';
 import { readFileSync } from 'node:fs';
 import { resolve } from 'node:path';
 import { inkProperties, LegendRowPx } from '../views/sequence/band-view.js';
-import { loadSequenceBand, loadGroupInspectors, mountSequenceBand } from '../views/sequence/sequence-band.js';
+import { loadGroupInspectors, loadSequenceBand, mountSequenceBand } from '../views/sequence/sequence-band.js';
 import { sequenceMenu } from '../views/sequence/sequence-menu.js';
 import { DefaultStructPluginSpec } from '@molstar/struct-plugin/default';
 import { testStructPlugin } from '@molstar/struct-plugin/testing';
-import { crowdedCif, defaultPlugin, holdStyles, load1cbs, microtasks, mountViewer } from './fixture.js';
+import { crowdedCif, defaultPlugin, holdStyles, key, load1cbs, microtasks, mountViewer } from './fixture.js';
 
 // The sequence band and the Sequence node's inspector in the viewer (viewer › Sequence): the band a pane of the split
 // stage above the canvas (no header), Seq*'s canvas in it, gone with no band to show (EC-124); the Sequence row's
@@ -51,7 +51,8 @@ const stubCanvas = () => {
   );
   // the band's canvases only: the rest keep jsdom's none (the glass mark draws nothing then)
   vi.spyOn(HTMLCanvasElement.prototype, 'getContext').mockImplementation(function (this: HTMLCanvasElement) {
-    return (this.closest('[data-struct-sequence-band]') ? ctx : null) as never;
+    // (a lens's are made before they are put there)
+    return (this.closest('[data-struct-sequence-band], .seq-lens-view') ? ctx : null) as never;
   });
 };
 
@@ -75,6 +76,111 @@ const scene = () => m!.el.querySelector('[data-msui-view="core.tab.scene"]') as 
 const sequenceRow = () =>
   [...scene().querySelectorAll<HTMLElement>('[role="treeitem"]')].find((r) => r.textContent?.startsWith('Sequence'))!;
 const inspector = () => scene().querySelector('[data-scene-inspector]') as HTMLElement;
+
+describe('the band’s menus', () => {
+  const rowsOf = () => [...document.querySelectorAll('[role="menu"] [data-menu-row]')];
+  const labels = () => rowsOf().map((r) => r.firstElementChild?.nextElementSibling?.textContent || r.textContent);
+  const close = () =>
+    document
+      .querySelector('[role="menu"]')
+      ?.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', bubbles: true }));
+  const canvas = () => band()!.querySelector<HTMLElement>('[role="application"]')!;
+  const open = async () => {
+    stubCanvas();
+    await load1cbs(plugin);
+    m = await mountViewer(plugin, {
+      add: [{ place: 'sequence-menu', id: 'my.row', label: 'Mine', run() {} }],
+    } as never);
+    await settle();
+    await settle();
+  };
+  const right = () =>
+    canvas().dispatchEvent(new MouseEvent('contextmenu', { bubbles: true, cancelable: true, clientX: 9, clientY: 7 }));
+
+  it('off a letter: the whole sequence, its Scene row’s actions, a host’s; on one, the residue’s', async () => {
+    await open();
+    const at = vi.spyOn(plugin.models.sequence, 'targetAt').mockReturnValue(undefined);
+    expect(right()).toBe(false);
+    expect(at).toHaveBeenCalledWith(9, 7);
+    expect(document.querySelector('[role="menu"]')?.getAttribute('aria-label')).toBe('Sequence');
+    expect(labels().join()).toMatch(/Show the whole sequence.*Add track.*Style/);
+    close();
+    at.mockReturnValue({ target: { select: { address: 'A:12' } }, label: 'SER 12 | A' });
+    right();
+    expect(document.querySelector('[role="menu"]')?.getAttribute('aria-label')).toBe('SER 12 · Chain A');
+    expect(labels().join()).toMatch(/Focus.*Show surroundings.*Select/);
+    expect(labels().join()).not.toContain('Show the whole sequence');
+    expect(labels().join()).toContain('Mine');
+    close();
+    // zoomed in, the way back is on a letter too
+    vi.spyOn(plugin.models.sequence, 'zoomed', 'get').mockReturnValue(true);
+    right();
+    const rows = rowsOf();
+    const more = rows.at(-1) as HTMLElement;
+    if (more.getAttribute('aria-haspopup')) more.click();
+    expect(labels().join()).toContain('Show the whole sequence');
+    close();
+  });
+
+  it('a press on it that closes a menu does nothing else', async () => {
+    await open();
+    await plugin.commands.run('selection.set-mode', { mode: 'select' });
+    await plugin.commands.run('selection.set', { target: 'A:12' });
+    const at = { bubbles: true, cancelable: true, clientX: 9, clientY: 7, button: 0, detail: 1 };
+    const click = async () => {
+      canvas().dispatchEvent(new PointerEvent('pointerdown', at));
+      canvas().dispatchEvent(new PointerEvent('pointerup', at));
+      canvas().dispatchEvent(new MouseEvent('click', at));
+      await settle();
+    };
+    right();
+    expect(rowsOf().length).toBeGreaterThan(0);
+    await click();
+    expect(rowsOf()).toHaveLength(0);
+    expect(plugin.models.selection.summary.value.empty).toBe(false);
+    await click();
+    expect(plugin.models.selection.summary.value.empty).toBe(true);
+    await plugin.commands.run('selection.set-mode', { mode: 'interact' });
+  });
+
+  it('the menu key with something selected: the selection’s', async () => {
+    await open();
+    await plugin.commands.run('selection.set', { target: 'A:12-14' });
+    canvas().dispatchEvent(
+      new KeyboardEvent('keydown', { key: 'F10', shiftKey: true, bubbles: true, cancelable: true }),
+    );
+    expect(document.querySelector('[role="menu"]')?.getAttribute('aria-label')).toBe(
+      plugin.models.selection.summary.value.label,
+    );
+    close();
+    await plugin.commands.run('selection.clear');
+  });
+
+  it('the menu key; a finger held, unless the lens has it', async () => {
+    await open();
+    vi.spyOn(plugin.models.sequence, 'targetAt').mockReturnValue(undefined);
+    canvas().dispatchEvent(
+      new KeyboardEvent('keydown', { key: 'F10', shiftKey: true, bubbles: true, cancelable: true }),
+    );
+    expect(rowsOf().length).toBeGreaterThan(3);
+    close();
+    const hold = () => {
+      vi.useFakeTimers({ toFake: ['setTimeout', 'clearTimeout'] });
+      const e = { clientX: 5, clientY: 5, pointerType: 'touch', isPrimary: true, bubbles: true };
+      canvas().dispatchEvent(new PointerEvent('pointerdown', e));
+      vi.advanceTimersByTime(600);
+      canvas().dispatchEvent(new PointerEvent('pointerup', e));
+      vi.useRealTimers();
+      const opened = rowsOf().length > 0;
+      close();
+      return opened;
+    };
+    await plugin.commands.run('sequence.set-lens', { on: false });
+    expect(hold()).toBe(true);
+    await plugin.commands.run('sequence.set-lens', { on: true });
+    expect(hold()).toBe(false);
+  });
+});
 
 describe('the band', () => {
   it("a pane of the split stage above the canvas, Seq*'s canvas in it, no header; gone with chains none", async () => {
@@ -129,6 +235,20 @@ describe('the band', () => {
     await m.viewer.run('sequence.set-legend', { visible: false });
     await settle();
     expect(legend().childElementCount).toBe(0);
+    // the lens's row under them, only while the lens is on and placed there
+    const lens = () => el.querySelector<HTMLElement>('[data-struct-sequence-lens]')!;
+    expect([lens().hidden, seq.commands.some((c) => c.id === 'lens.pin')]).toEqual([true, true]);
+    await m.viewer.run('sequence.set-lens', { place: 'under' });
+    await settle();
+    expect(lens().hidden).toBe(false);
+    // lines of text are read as they are
+    await m.viewer.run('sequence.set-style', { style: 'text' });
+    expect(lens().hidden).toBe(true);
+    await m.viewer.run('sequence.set-style', { style: 'tracks' });
+    expect(lens().hidden).toBe(false);
+    await m.viewer.run('sequence.set-lens', { place: 'pointer' });
+    await settle();
+    expect(lens().hidden).toBe(true);
     await m.viewer.run('sequence.set-chains', { chains: [] });
     await settle();
     expect(findView(m.viewer.shell.layout.value, 'core.top.sequence')).toBeUndefined();
@@ -281,6 +401,13 @@ describe('the band', () => {
     const content = seq.height;
     expect(content).toBeGreaterThanOrEqual(Math.ceil(s.y + s.height));
     // the legend off (the default): the tracks' height
+    expect(drawn()).toBe(content);
+    // the lens's row under them is the band's height too
+    await m.viewer.run('sequence.set-lens', { place: 'under' });
+    await settle();
+    expect(drawn()).toBeGreaterThan(content);
+    await m.viewer.run('sequence.set-lens', { place: 'pointer' });
+    await settle();
     expect(drawn()).toBe(content);
     // another measure told to the shell (its band's own observer, a page's layout): the part's height wins
     m.viewer.shell.bands.setContent('core.top.sequence', 500);
@@ -479,10 +606,50 @@ describe('the band', () => {
     const part = mountSequenceBand(plugin, el);
     await plugin.settle();
     await microtasks();
-    expect(el.querySelector('[role="application"]')).not.toBeNull();
+    const app = el.querySelector<HTMLElement>('[role="application"]')!;
+    expect(app).not.toBeNull();
+    // Escape on it is the plugin's; with nothing to clear, the page's
+    await plugin.api.selection.set({ target: 'A:10-17' });
+    expect(key(app, 'Escape').defaultPrevented).toBe(true);
+    await plugin.settle();
+    expect(plugin.models.selection.summary.value.empty).toBe(true);
+    expect(key(app, 'Escape').defaultPrevented).toBe(false);
+    // its menus in a UI root, which the page has none of
+    key(app, 'ContextMenu');
+    const root = document.querySelector('[role="menu"]')!.closest('.msui-root')!;
+    expect(root.getAttribute('data-msui-theme')).toBeTruthy();
     part.dispose();
+    expect(root.isConnected).toBe(false);
     expect(el.children).toHaveLength(0);
     el.remove();
+  });
+
+  it('Escape in the band: the tool, then the focus, then the selection, one a press', async () => {
+    stubCanvas();
+    m = await mountViewer(plugin);
+    await load1cbs(plugin);
+    await settle();
+    await settle();
+    await plugin.api.selection.set({ target: 'A:10-17' });
+    await plugin.commands.run('focus.set', { target: 'A:30' });
+    await plugin.api.tool.set({ tool: 'measure' });
+    await settle();
+    const app = band()!.querySelector<HTMLElement>('[role="application"]')!;
+    const state = () => [
+      !!plugin.models.tool.value,
+      !!plugin.models.focus.current.value,
+      !plugin.models.selection.summary.value.empty,
+    ];
+    expect(state()).toEqual([true, true, true]);
+    for (const after of [
+      [false, true, true],
+      [false, false, true],
+      [false, false, false],
+    ]) {
+      expect(key(app, 'Escape').defaultPrevented).toBe(true);
+      await settle();
+      expect(state()).toEqual(after);
+    }
   });
 });
 

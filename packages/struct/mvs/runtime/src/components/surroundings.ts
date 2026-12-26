@@ -6,7 +6,8 @@
  */
 
 import { StructureElement } from '@molstar/model/model/structure';
-import { createStructureComponent } from '@molstar/engine/state/helpers/structure-component';
+import type { PluginContext } from '@molstar/engine/context';
+import { createStructureComponentInParts } from '@molstar/engine/state/helpers/structure-component';
 import { PluginStateTransform, PluginStateObject as SO } from '@molstar/engine/state/objects';
 import { MolScriptBuilder } from '@molstar/struct-query-language/language/builder';
 import { ParamDefinition as PD } from '@molstar/core/util/param-definition';
@@ -28,7 +29,7 @@ export const StructureSurroundings = PluginStateTransform.BuiltIn({
   to: SO.Molecule.Structure,
   params: StructureSurroundingsParams,
 })({
-  apply({ a, params, cache }) {
+  apply({ a, params, cache }, plugin: PluginContext) {
     const struct = a.data;
     const rootStruct = struct.parent ?? struct;
     const targetBundle = StructureElement.Bundle.fromSubStructure(rootStruct, struct);
@@ -44,15 +45,12 @@ export const StructureSurroundings = PluginStateTransform.BuiltIn({
         by: targetExpr,
       });
     }
-    return createStructureComponent(
-      rootStruct,
-      {
-        label: `Surroundings (${params.radius} Å)`,
-        type: { name: 'expression', params: surroundingsExpr },
-        nullIfEmpty: params.nullIfEmpty,
-      },
-      cache as any,
-    );
+    const component = {
+      label: `Surroundings (${params.radius} Å)`,
+      type: { name: 'expression' as const, params: surroundingsExpr },
+      nullIfEmpty: params.nullIfEmpty,
+    };
+    return plugin.queryWork.run((turns) => createStructureComponentInParts(rootStruct, component, cache as any, turns));
   },
   dispose({ b }) {
     b?.data.customPropertyDescriptors.dispose();

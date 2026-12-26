@@ -8,13 +8,13 @@ import type { FieldColumn } from './protocol.js';
 import { categoryColumn, type Issue, issueOf } from '@molstar/core/repr/tree';
 import { SourceIssues } from './issues.js';
 import {
-  abortError,
   type Coverage,
   type FormatRuntime,
   type OpenedSource,
   type RangesField,
   type RegionAnswer,
   type SourceEntry,
+  inMemory,
 } from './protocol.js';
 import { SourceOpenError } from './seq-runtime.js';
 
@@ -156,18 +156,17 @@ export function cellsSource(
   };
   return {
     coverage,
-    read(request, signal): Promise<RegionAnswer> {
-      if (signal.aborted) return Promise.reject(abortError());
+    ...inMemory((request): RegionAnswer => {
       if (request.system !== AlignmentSystems.rows || request.level !== 1 || !request.shapes.includes('cells'))
-        return Promise.resolve({
+        return {
           ok: false,
           kind: 'not-served',
           issue: issueOf(SourceIssues, 'seq.source.not_served', 'An alignment serves its rows’ cells at level 1'),
-        });
+        };
       const start = Math.max(0, Math.min(request.start, rows));
       const end = Math.max(start, Math.min(request.end, rows));
       const r = rowsOf(start, end);
-      return Promise.resolve({
+      return {
         ok: true,
         tables: {
           cells: {
@@ -180,8 +179,8 @@ export function cellsSource(
             ...(r.fields ? { fields: r.fields } : {}),
           },
         },
-      });
-    },
+      };
+    }),
     dispose() {},
   };
 }

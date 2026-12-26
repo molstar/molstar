@@ -13,13 +13,14 @@ import { angleLabel, dihedralLabel, distanceLabel } from '@molstar/model/model/l
 import type { Loci } from '@molstar/model/model/loci';
 import type { StructureElement } from '@molstar/model/model/structure/structure/element';
 import type { PluginContext } from '@molstar/engine/context';
-import { MultiStructureSelectionFromBundle } from '@molstar/engine/state/transforms/structure/selection';
 import { printPartName } from '../../selection/names.js';
+import type { Numbering } from '../../selection/words.js';
 import { bundleTarget, structureRef } from '../../selection/pick.js';
 import type { Ref, Target } from '../../selection/types.js';
+import { isMeasured, madeOnAnother, measuredPoints } from './made-on.js';
 import type { MeasureKind } from './tool.js';
 
-/** A measurement's point: the structure it is in, its name ("CA · ARG 108 [auth 111] · A"), its exact atoms. */
+/** A measurement's point: the structure it is in, its name ("CA · ARG 111 [108 sequence] · A"), its exact atoms. */
 export interface MeasurePoint {
   readonly structure: Ref;
   readonly name: string;
@@ -72,7 +73,12 @@ export interface MeasurementInfo {
   readonly kind: MeasureKind | 'measurement';
   /** "3.42 Å", "109.47°"; none for a label, an orientation, a plane. */
   readonly value?: string;
+  /** None while `madeOn`. */
   readonly points: readonly MeasurePoint[];
+  /** The entry it was made on ('1CBS') while its atoms are not all in its structure's place: it measures nothing there. */
+  readonly madeOn?: string;
+  /** With `madeOn`: "made on 1CBS", or in the same entry what of it is not there ("ALA 12 · A is not in the structure"). */
+  readonly why?: string;
   readonly visible: boolean;
   /** Its options as they are now and their definitions (the engine's, relabelled), in `MeasureStyleKeys`' order. */
   readonly style: { readonly values: MeasureStyle; readonly params: PD.Params };
@@ -82,17 +88,15 @@ export const kindOf = (transformerId: string) =>
   /structure-selections-(\w+)-3d$/.exec(transformerId)?.[1] as MeasureKind | undefined;
 
 /** A measurement node read (its cell, its atoms' selection cell above it). */
-export function readMeasurement(engine: PluginContext, ref: Ref, label: string): MeasurementInfo {
+export function readMeasurement(engine: PluginContext, ref: Ref, label: string, numbering: Numbering): MeasurementInfo {
   const cell = engine.state.data.cells.get(ref);
   const kind = kindOf(cell?.transform.transformer.id ?? '') ?? 'measurement';
   const parent = cell && engine.state.data.cells.get(cell.transform.parent);
-  const entries =
-    parent?.transform.transformer === MultiStructureSelectionFromBundle
-      ? ((parent.obj?.data as readonly { structureRef: string; loci: StructureElement.Loci }[] | undefined) ?? [])
-      : [];
+  const nowhere = isMeasured(parent) ? madeOnAnother(engine, parent, numbering) : undefined;
+  const entries = (isMeasured(parent) && measuredPoints(engine, parent)) || [];
   const points = entries.map((e): MeasurePoint => {
     const structure = structureRef(engine, e.loci.structure) ?? e.structureRef;
-    return { structure, name: printPartName(e.loci), target: bundleTarget(structure, e.loci) };
+    return { structure, name: printPartName(e.loci, numbering), target: bundleTarget(structure, e.loci) };
   });
   const params = (cell?.transform.params ?? {}) as Record<string, unknown>;
   const definition = (cell?.params?.definition ?? {}) as PD.Params;
@@ -111,6 +115,7 @@ export function readMeasurement(engine: PluginContext, ref: Ref, label: string):
     kind,
     value: valueOf(kind, entries, params),
     points,
+    ...nowhere,
     visible: !cell?.state.isHidden,
     style: { values: values as MeasureStyle, params: defs },
   };

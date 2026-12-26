@@ -50,6 +50,10 @@
     padding-inline: var(--msui-inner);
   }
 
+  &[data-values="end"] > .row > .control {
+    justify-content: flex-end;
+  }
+
   /* A part of the group (`FormGroupSection`: a named section, its own rows and forms): on the group's columns too. */
   & > .part {
     display: grid;
@@ -340,6 +344,36 @@
     outline: 2px solid var(--msui-focus);
     outline-offset: 2px;
     border-radius: var(--msui-radius-sm);
+  }
+}
+
+/* Forced colors drop a gradient (the track's): kept out of them, in the system's colors. */
+@media (forced-colors: active) {
+  .range {
+    &::-webkit-slider-runnable-track {
+      forced-color-adjust: none;
+      background: linear-gradient(
+        to right,
+        Highlight var(--msui-range-progress, 0%),
+        GrayText var(--msui-range-progress, 0%)
+      );
+    }
+
+    &::-webkit-slider-thumb {
+      background: ButtonText;
+    }
+
+    &::-moz-range-track {
+      background: GrayText;
+    }
+
+    &::-moz-range-progress {
+      background: Highlight;
+    }
+
+    &::-moz-range-thumb {
+      background: ButtonText;
+    }
   }
 }
 

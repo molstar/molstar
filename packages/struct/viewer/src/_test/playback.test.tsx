@@ -62,7 +62,7 @@ describe('the playback bar', () => {
       expect(bar.textContent).toContain('1 / 2');
       const seen: string[] = [];
       const sub = plugin.events.command.subscribe((e) => seen.push(e.id));
-      bar.querySelector<HTMLButtonElement>('button[aria-label="Next"]')!.click();
+      bar.querySelector<HTMLButtonElement>('button[aria-label^="Next"]')!.click();
       await plugin.settle();
       expect(seen).toContain('snapshot.next');
       // the position opens the steps' titles: a pick applies that step

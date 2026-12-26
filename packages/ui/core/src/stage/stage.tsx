@@ -34,14 +34,15 @@ import { classes } from './_generated/stage.module.css.js';
 import { inkIn, type InkTheme, themeForColor } from './canvas-ink.js';
 import { type EmptyMark, EmptyStage } from './empty-stage.js';
 import { HoverLabel } from '../components/hover-label/hover-label.js';
+import type { HoverAt, HoverLabelModel } from '../components/hover-label/hover-label-model.js';
 import { idleChrome } from './stage-idle.js';
 import { type DrawnRaise, NoRaise, raiseDrawn, type RowBox, type StageDrawn } from './stage-drawn.js';
 import type { StageModel } from './stage-model.js';
 import type { StageTools } from './stage-tools.js';
 
 /**
- * What covers the stage (px, stage §2): its four edges (the content's rectangle inside it), and the bottom edge from its
- * two corners (shared chrome over a pane); each 0 when not given.
+ * What covers the stage (px, stage §2): its four edges (the content's rectangle inside it), the bottom edge from its two
+ * corners and the top edge from the right one (shared chrome over a pane); each 0 when not given.
  */
 export interface StageInsets {
   readonly top?: number;
@@ -52,6 +53,8 @@ export interface StageInsets {
   readonly bottomLeft?: number;
   /** The bottom edge covered from the bottom-right corner (px wide): the bottom row ends before it. */
   readonly bottomRight?: number;
+  /** The top edge covered from the top-right corner (px wide): the toolbar line and the lead's line end before it. */
+  readonly topRight?: number;
 }
 
 /**
@@ -73,6 +76,7 @@ const InsetProps = [
   ['left', '--msui-stage-inset-left'],
   ['bottomLeft', '--msui-stage-cover-left'],
   ['bottomRight', '--msui-stage-cover-right'],
+  ['topRight', '--msui-stage-cover-top-right'],
 ] as const;
 
 export interface StageProps {
@@ -123,13 +127,14 @@ export interface StageProps {
   /**
    * What of the stage something over it covers (px, stage §2): its edges (`top`, `right`, `bottom`, `left`: docked
    * parts over it, the content's rectangle), and of its bottom edge from each corner (`bottomLeft`, `bottomRight`: a
-   * shell's shared chrome over this pane, shell §2.1). Every slot keeps clear. The stage does not know what covers it.
+   * shell's shared chrome over this pane, shell §2.1), of its top from the right one (`topRight`). Every slot keeps clear. The stage does not know what covers it.
    */
   insets?: MaybeReactive<StageInsets>;
   /**
-   * The width of the bottom centre kept clear (px, stage §2; default none): the status and the corner share the rest, so
-   * the status never reaches what the canvas draws at the middle of its bottom edge (a scale line). Not while the status
-   * has a row of its own (compact, or no room for it beside this and the corner).
+   * The width of the bottom centre kept (px, stage §2; default none), for what `chips` always shows there (a `ScaleBar`)
+   * or for what the canvas draws: the status and the corner share the rest, so no message moves the middle. While the
+   * status has a row of its own (compact, a bar in the row, no room beside this and the corner) a part in `chips` that
+   * is no list of chips stays at the row's middle, or as near it as the corner leaves.
    */
   reserve?: MaybeReactive<number>;
   /**
@@ -150,6 +155,11 @@ export interface StageProps {
    * What shows on the empty stage (stage §4), the app's; none by default (the mark's wait and `quiet` still run).
    */
   emptyMark?: EmptyMark;
+  /**
+   * The hover label in place of the stage's own, given what it shows (stage §2); it stands where the model places it, a
+   * label at the pointer in the bottom right (following the pointer is the stage's own). `null`: none.
+   */
+  hoverLabel?: ((model: HoverLabelModel) => Child) | null;
   /** The tools that work by presses and drags (`stageTools`, stage §3.4): offered each press before the canvas. */
   tools?: StageTools;
   /** What the pointer must be over for the hover label: the canvas and `data-msui-hover-source` (the band) by default. */
@@ -240,6 +250,20 @@ function resolveInk(el: Element): InkTheme | undefined {
  */
 export function Stage(props: StageProps) {
   const { model } = props;
+  const hoverOver = props.hoverOver ?? overCanvas;
+  /** The hover label at one of its places: the stage's own, or the app's (`hoverLabel`). */
+  const hover = (at: HoverAt) => {
+    const app = props.hoverLabel;
+    if (app === null) return null;
+    const here = derive(model.hoverAt, (p) => (app && p === 'cursor' ? 'corner' : p) === at);
+    return (
+      <Show when={here}>
+        {() =>
+          app ? app(model.hover) : <HoverLabel model={model.hover} area={() => root} over={hoverOver} placement={at} />
+        }
+      </Show>
+    );
+  };
   const canvasBox = (
     <div class={classes.canvas} data-msui-stage-canvas="">
       {props.canvas}
@@ -256,9 +280,7 @@ export function Stage(props: StageProps) {
         {props.chips}
       </div>
       <div class={`${classes.slot} ${classes.corner}`} data-stage-chrome="">
-        <Show when={derive(model.hoverAt, (p) => p === 'corner')}>
-          {() => <HoverLabel model={model.hover} area={() => root} over={props.hoverOver ?? overCanvas} />}
-        </Show>
+        {hover('corner')}
         {props.row === undefined ? null : (
           <div class={`${classes.line} ${classes.row}`} data-msui-stage-row="" ref={(el: HTMLElement) => (bars = el)}>
             <For each={model.row} by={(id) => id}>
@@ -312,11 +334,7 @@ export function Stage(props: StageProps) {
       {band}
       {toolbarSlot ?? null}
       <EmptyStage model={model} mark={props.emptyMark} />
-      <Show when={derive(model.hoverAt, (p) => p === 'cursor')}>
-        {() => (
-          <HoverLabel model={model.hover} area={() => root} over={props.hoverOver ?? overCanvas} placement="cursor" />
-        )}
-      </Show>
+      {hover('cursor')}
       {/* the lead's line (stage §2): the lead yields to the top-right column, which never cuts (it scrolls) */}
       <div class={classes.upper}>
         {props.lead === undefined ? null : (
@@ -331,16 +349,7 @@ export function Stage(props: StageProps) {
           data-msui-stage-top-right=""
           data-stage-chrome=""
         >
-          <Show when={derive(model.hoverAt, (p) => p === 'top-right')}>
-            {() => (
-              <HoverLabel
-                model={model.hover}
-                area={() => root}
-                over={props.hoverOver ?? overCanvas}
-                placement="top-right"
-              />
-            )}
-          </Show>
+          {hover('top-right')}
           {props.topRight}
         </ScrollArea>
       </div>

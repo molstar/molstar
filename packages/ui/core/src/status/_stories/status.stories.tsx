@@ -172,8 +172,8 @@ export const MessageOffer: StoryObj = {
 };
 
 /**
- * A message with two actions in a narrow line (status §2, It wraps): onto two lines beside their words; narrower, the
- * actions with an icon drop theirs (their label their tip); widen the box and the words come back.
+ * A message with two actions in a narrow line (status §2, One line): the actions with an icon drop their words first
+ * (their label their tip), then the message is cut; widen the box and the words come back.
  */
 export const PillActionsNarrow: StoryObj = {
   render: () =>
@@ -191,7 +191,7 @@ export const PillActionsNarrow: StoryObj = {
             onDismiss={() => {}}
           />
         </div>
-        <Note>Drag the box's corner: the message takes a second line, then the actions' words go.</Note>
+        <Note>Drag the box's corner: the actions' words go first, then the message is cut.</Note>
       </div>
     )),
 };
@@ -287,8 +287,8 @@ export const TaskPills: StoryObj = {
 };
 
 /**
- * A task in a narrow line (status §2): its label cut to its first word, then its words ending in an ellipsis; nothing
- * cut mid-glyph by the line's clip. Its whole text is the tip's.
+ * A task's two lines (status §2): its label, under it what it does now. A long label is cut in its middle, whole in its
+ * tip; nothing is cut mid-glyph by the line's clip.
  */
 export const TaskPillsNarrow: StoryObj = {
   render: () =>
@@ -300,7 +300,13 @@ export const TaskPillsNarrow: StoryObj = {
           id: 'download',
           label: 'Loading the archive of notes',
           progress: 0.4,
-          detail: '1.2 of 3.4 MB',
+          detail: 'Downloading 1.2 of 3.4 MB',
+          abort() {},
+        },
+        {
+          id: 'long',
+          label: 'Loading the_notes_of_the_second_expedition_2026_final.txt',
+          detail: 'Building',
           abort() {},
         },
         { id: 'save', label: 'Saving the summary', progress: 0.25 },
@@ -312,7 +318,7 @@ export const TaskPillsNarrow: StoryObj = {
               <Stage>{(box) => <Line status={status} returnFocus={box} />}</Stage>
             </div>
           ))}
-          <Note>Three widths: the label cuts first, to its first word; then the words shrink to an ellipsis.</Note>
+          <Note>Three widths: a long label is cut in its middle; what it does, under it, ends in an ellipsis.</Note>
         </div>
       );
     }),
@@ -351,8 +357,8 @@ export const TaskWait: StoryObj = {
 };
 
 /**
- * A message in a narrow line (status §2, It wraps): on as many lines as it needs, three at most where a press opens it
- * whole in the log; on one line (`lines`) it is cut, and its tip says it whole.
+ * A message in a narrow line (status §2, One line): cut after a whole word, whole in its tip and in the log. The last
+ * is what a server may answer: line breaks, a long address, thousands of characters; still one line.
  */
 export const MessageNarrow: StoryObj = {
   render: () =>
@@ -362,18 +368,26 @@ export const MessageNarrow: StoryObj = {
       status.post('The archive has no entry under this name', 'error', {
         detail: 'Try its older id, or search by title',
       });
+      const broken = new StatusModel();
+      onCleanup(() => broken.retire());
+      broken.post(
+        `Could not read the answer:\n<html>\n<body>\n${'at https://example.org/a/b?c=d\n'.repeat(300)}`,
+        'error',
+        {
+          actions: [{ label: 'Retry', icon: 'refresh-cw', run: () => {} }],
+        },
+      );
       return (
         <div style={page}>
-          {[560, 280, 281].map((width, i) => (
+          {[560, 280].map((width) => (
             <div style={`width: ${width}px;`}>
-              <Stage>
-                {(box) => (
-                  <Line status={status} onOpenLog={() => {}} returnFocus={box} lines={i === 2 ? 1 : undefined} />
-                )}
-              </Stage>
+              <Stage>{(box) => <Line status={status} onOpenLog={() => {}} returnFocus={box} />}</Stage>
             </div>
           ))}
-          <Note>Whole on one line, whole on two, and kept to one line (hover the message).</Note>
+          <div style="width: 560px;">
+            <Stage>{(box) => <Line status={broken} onOpenLog={() => {}} returnFocus={box} />}</Stage>
+          </div>
+          <Note>Whole, cut, and a server's broken answer: one line each (hover them).</Note>
         </div>
       );
     }),

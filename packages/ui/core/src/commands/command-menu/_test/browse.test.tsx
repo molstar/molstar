@@ -137,6 +137,21 @@ describe('browsing from the top', () => {
     t.dispose();
   });
 
+  it('inside a group a category is one heading, however its commands are listed', async () => {
+    const m = manager([
+      { id: 'a', title: 'Alpha', category: 'Look', group: 'g', run: () => ({}) },
+      { id: 'b', title: 'Beta', category: 'View', group: 'g', run: () => ({}) },
+      { id: 'c', title: 'Gamma', category: 'Look', group: 'g', run: () => ({}) },
+    ]);
+    m.registerGroups([{ id: 'g', title: 'Group' }]);
+    const t = mount({ manager: m });
+    t.key('ArrowRight');
+    const captions = [...t.container.querySelectorAll('[role=presentation]')].map((c) => c.textContent);
+    expect(captions).toEqual(['Look', 'View']);
+    expect(t.rows().map((r) => r.slice(0, 5))).toEqual(['Alpha', 'Gamma', 'Beta']);
+    t.dispose();
+  });
+
   it('lists Recent, the groups, then the ungrouped commands by category', async () => {
     const m = manager([
       { id: 'a', title: 'Alpha', category: 'View', run: () => ({}) },

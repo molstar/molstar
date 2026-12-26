@@ -7,7 +7,7 @@
 import { reportUnhandledError } from '@molstar/core/reactive/config';
 import type { Observable } from '@molstar/core/reactive/observable';
 import type { Child, Component } from './jsx-types.js';
-import { runInScope, requireScope, toStream, ViewScope } from './scope.js';
+import { hasRoots, runInScope, requireScope, toStream, ViewScope, whenNoRoots } from './scope.js';
 import { bind, flush } from './watch.js';
 
 const SVG_NS = 'http://www.w3.org/2000/svg';
@@ -390,6 +390,15 @@ export function delegateEvents(root: Node): void {
   }
 }
 
+/** Undoes `delegateEvents`. */
+function undelegateEvents(root: Node): void {
+  if (!delegating.delete(root)) return;
+  for (const type of DelegatedEvents) {
+    root.removeEventListener(type, dispatchDelegated);
+    root.removeEventListener(type, dispatchToTarget, true);
+  }
+}
+
 function dispatchToTarget(e: Event) {
   if (e.bubbles || (e as any)[Walked]) return;
   (e as any)[Walked] = e.currentTarget;
@@ -443,7 +452,10 @@ function setHandler(el: Element, type: string, handler: (e: Event) => void) {
   }
   ((el as any)[Handlers] ??= {})[type] = handler;
   // Anything rendered outside a root is still covered (the document continues where the roots stopped).
-  if (typeof document !== 'undefined') delegateEvents(document);
+  if (typeof document === 'undefined' || delegating.has(document)) return;
+  delegateEvents(document);
+  // (an element made with no root at all has nobody to end it: its document's stay)
+  if (hasRoots()) whenNoRoots(() => undelegateEvents(document));
 }
 
 /** A value that is never a stream: written once, no binding (the common case, and the cheap one). */

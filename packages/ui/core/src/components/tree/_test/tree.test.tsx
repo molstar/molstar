@@ -529,3 +529,31 @@ describe('a row made again for a new value (tree §1)', () => {
     container.remove();
   });
 });
+
+describe('a row on its way out (tree §2)', () => {
+  it('takes no key and no pick until it is back; the arrows still pass over it', async () => {
+    const removed = state(true);
+    const activated: string[] = [];
+    const t = mount({
+      extra: {
+        onActivate: (r) => void activated.push(r.id),
+        render: (r) => ({ label: r.id, ...(r.id === 'b' ? { removed } : {}) }),
+      },
+    });
+    const key = (id: string, k: string) =>
+      t.item(id)!.dispatchEvent(new KeyboardEvent('keydown', { key: k, bubbles: true, cancelable: true }));
+    t.item('b')!.focus();
+    for (const k of ['Enter', ' ', 'Delete', 'ArrowRight']) key('b', k);
+    t.item('b')!.click();
+    flush();
+    expect([t.picked.value, activated, t.toggled]).toEqual([undefined, [], []]);
+    key('b', 'ArrowDown');
+    await new Promise((r) => requestAnimationFrame(() => setTimeout(r)));
+    expect(document.activeElement).toBe(t.item('c'));
+    removed.set(false);
+    flush();
+    key('b', 'Enter');
+    expect(activated).toEqual(['b']);
+    t.dispose();
+  });
+});

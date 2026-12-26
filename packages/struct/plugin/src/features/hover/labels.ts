@@ -15,7 +15,8 @@ import { StructureProperties as P } from '@molstar/model/model/structure/structu
 import { Unit } from '@molstar/model/model/structure/structure/unit';
 import type { PluginContext } from '@molstar/engine/context';
 import { escapeHtml as e, type LabelContext, type LabelProvider } from '../../models/hover-labels.js';
-import { lociWords } from '../../selection/words.js';
+import { nameInWords, oneLine } from '../../security/text.js';
+import { chainNames, lociWords, residueWords } from '../../selection/words.js';
 
 /** The target's first atom (a residue's, a chain's): where a line reads its names. */
 function first(ctx: LabelContext): StructureElement.Location | undefined {
@@ -37,7 +38,7 @@ export const ElementLabel: LabelProvider = {
     if (!l || !Unit.isAtomic(l.unit)) return undefined;
     const alt = P.atom.label_alt_id(l);
     return {
-      text: `<b>${e(P.atom.label_atom_id(l))}</b>${alt ? ` <small>alt ${e(alt)}</small>` : ''} <small>${e(P.atom.type_symbol(l))}</small>`,
+      text: `<b>${e(nameInWords(P.atom.label_atom_id(l)))}</b>${alt ? ` <small>alt ${e(nameInWords(alt))}</small>` : ''} <small>${e(P.atom.type_symbol(l))}</small>`,
       format: 'html',
     };
   },
@@ -61,12 +62,8 @@ export const ResidueLabel: LabelProvider = {
       const b = P.coarse.seq_id_end(l);
       return { text: `<b>${a === b ? a : `${a}-${b}`}</b>`, format: 'html' };
     }
-    const auth = P.residue.auth_seq_id(l);
-    const label = P.residue.label_seq_id(l);
-    const ins = P.residue.pdbx_PDB_ins_code(l);
-    const [shown, other, otherName] = ctx.numbering === 'auth' ? [auth, label, 'label'] : [label, auth, 'auth'];
-    const beside = other !== shown && other !== 0 ? ` <small>${otherName} ${other}</small>` : '';
-    return { text: `<b>${e(P.atom.label_comp_id(l))} ${shown}${e(ins)}</b>${beside}`, format: 'html' };
+    const { name, number, note } = residueWords(l, ctx.numbering);
+    return { text: `<b>${e(name)} ${e(number)}</b>${note ? ` <small>${e(note)}</small>` : ''}`, format: 'html' };
   },
 };
 
@@ -81,10 +78,10 @@ export const ChainLabel: LabelProvider = {
     const atomic = Unit.isAtomic(l.unit);
     const auth = atomic ? P.chain.auth_asym_id(l) : P.coarse.asym_id(l);
     const label = atomic ? P.chain.label_asym_id(l) : auth;
-    const [shown, other, otherName] = ctx.numbering === 'auth' ? [auth, label, 'label'] : [label, auth, 'auth'];
-    const description = P.entity.pdbx_description(l).join(', ');
+    const { text: id, other } = chainNames(label, auth, ctx.numbering);
+    const description = oneLine(P.entity.pdbx_description(l).join(', '));
     return {
-      text: `Chain <b>${e(shown)}</b>${other !== shown ? ` <small>${otherName} ${e(other)}</small>` : ''}${description ? ` <small>${e(description)}</small>` : ''}`,
+      text: `Chain <b>${e(id)}</b>${other ? ` <small>· ${e(other)}</small>` : ''}${description ? ` <small>${e(description)}</small>` : ''}`,
       format: 'html',
     };
   },
@@ -100,7 +97,7 @@ export const StructureLabel: LabelProvider = {
     const op = l.unit.conformation.operator;
     const instance = op.isIdentity ? '' : ` · ${op.instanceId}`;
     return {
-      text: `<small>${e(l.unit.model.entryId)} · Model ${l.unit.model.modelNum}${e(instance)}</small>`,
+      text: `<small>${e(oneLine(l.unit.model.entryId, 80))} · Model ${l.unit.model.modelNum}${e(instance)}</small>`,
       format: 'html',
       tone: 'muted',
     };
@@ -128,7 +125,7 @@ export function engineLabels(engine: PluginContext): LabelProvider {
       const parts: string[] = [];
       for (const p of providers) {
         const label = p.label(loci);
-        if (label) parts.push(label.replace(EngineTags, ' ').replace(/\s+/g, ' ').trim());
+        if (label) parts.push(oneLine(label.replace(EngineTags, ' ')).replace(/\s+/g, ' ').trim());
       }
       return parts.length ? { text: parts.join(' · ') } : undefined;
     },

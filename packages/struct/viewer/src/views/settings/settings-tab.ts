@@ -9,7 +9,7 @@
 
 import type { ViewRenderer } from '@molstar/ui/dom';
 import type { StructViewContext } from '../../spec.js';
-import { lazyView } from '@molstar/ui/shell/view-frame';
+import { lazyView } from '@molstar/ui/shell/view-host';
 
 /** Loads the panel's chunk (once; a test or a host may load it ahead). */
 export const loadSettingsPanel = () => import('./settings-view.js');

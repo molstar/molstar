@@ -6,22 +6,24 @@
 
 // The Sequence node's inspector as data (viewer › Sequence, Inspector), headless: up top the style, the letters' colors
 // and the chains (all, none, or a checklist searched by chain id: a structure of 1,000 chains is usable), the band's
-// non-polymer kinds (ligands, ions, water, sugars), then follow and the legend, then the tracks in the composition's
+// non-polymer kinds (ligands, ions, water, sugars), then follow, the legend and the lens, then the tracks in the composition's
 // order with "N hidden". Every edit a command: the chains one `sequence.set-chains { structure, chains, apart }`, the
 // kinds `sequence.set-kinds`, the tracks `sequence.add-track` / `remove-track`, the colors `sequence.set-colors`
-// (each a step of the one stack), the style, legend and follow the view's.
+// (each a step of the one stack), the style, legend, lens and follow the view's.
 
 import { derive, type ReadonlyState, State } from '@molstar/core/reactive';
 import type { Ref, StructPlugin, StructResult } from '@molstar/struct-plugin';
 import {
+  type Numbering,
   type BandKind,
   bandKinds,
   type SequenceBand,
   type SequenceChain,
+  type SequenceLens,
   type SequenceStyle,
   type StructSequenceModel,
-} from '@molstar/struct-plugin/features/sequence/index';
-import { bandTrackList, followsState, sequenceFacts, showsEverything, toggledKinds } from './sequence-menu.js';
+} from '@molstar/struct-plugin/features/sequence';
+import { followsState, sequenceFacts, showsEverything, toggledKinds } from './sequence-menu.js';
 
 export interface SequenceInspectorHost {
   readonly plugin: StructPlugin;
@@ -45,6 +47,8 @@ export class SequenceInspectorModel {
   readonly band: ReadonlyState<SequenceBand>;
   readonly style: ReadonlyState<SequenceStyle>;
   readonly legend: ReadonlyState<boolean>;
+  readonly lens: ReadonlyState<SequenceLens>;
+  readonly numbering: ReadonlyState<Numbering>;
   readonly follows: ReadonlyState<boolean>;
   /** The header's facts ("3 tracks · auto"). */
   readonly facts: ReadonlyState<string>;
@@ -80,6 +84,8 @@ export class SequenceInspectorModel {
     this.band = derive(seq.bands, () => seq.band(structure));
     this.style = seq.style;
     this.legend = seq.legend;
+    this.lens = seq.lens;
+    this.numbering = seq.numbering;
     this.follows = followsState(host.plugin);
     this.facts = sequenceFacts(host.plugin, seq, structure);
     this.wholeChains = derive([seq.wholeChains, seq.structure], (w, s) => w && s === structure);
@@ -101,8 +107,8 @@ export class SequenceInspectorModel {
       if (!t) return chains;
       return chains.filter((c) => c.id.toLowerCase().includes(t) || c.auth.toLowerCase().includes(t));
     });
-    this.tracks = derive(this.band, (b) =>
-      bandTrackList(seq).map(({ id, label }) => ({ id, label, shown: b.tracks.includes(id) })),
+    this.tracks = derive([this.band, seq.tracksOf(structure)], (b, tracks) =>
+      tracks.map(({ id, label }) => ({ id, label, shown: b.tracks.includes(id) })),
     );
     this.hidden = derive(this.tracks, (t) => t.filter((r) => !r.shown).length);
   }
@@ -118,6 +124,14 @@ export class SequenceInspectorModel {
   /** Text's option: its compact lines on or off (a style of Text only). */
   setCompact(on: boolean) {
     return this.setStyle(on ? 'compact' : 'text');
+  }
+
+  setLens(change: Partial<SequenceLens>) {
+    return this.#run('sequence.set-lens', change);
+  }
+
+  setNumbering(numbering: Numbering) {
+    return this.#run('sequence.set-numbering', { numbering });
   }
 
   setColors(theme: string) {

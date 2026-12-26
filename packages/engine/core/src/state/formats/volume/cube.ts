@@ -115,6 +115,7 @@ export const CubeProvider = DataFormatProvider({
   description: 'Cube',
   category: VolumeFormatCategory,
   stringExtensions: ['cub', 'cube'],
+  transformers: [ParseCube, VolumeFromCube, TrajectoryFromCube],
   parse: async (plugin, data, params?: VolumeFormatParams) => {
     const format = plugin
       .build()

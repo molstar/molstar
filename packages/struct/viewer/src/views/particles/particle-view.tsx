@@ -26,12 +26,7 @@ import { ViewRow } from '@molstar/ui/components/view/row';
 import type { ParticleTargetInfo } from '@molstar/struct-plugin/default';
 import type { RunCommand } from '../trajectory/frames.js';
 import { ParticleFrameWord, particleTimeline } from './particle-frames.js';
-import {
-  ParticleCellInspector,
-  type ParticleInspectorHost,
-  ParticleListInspector,
-  targetLineText,
-} from './particle-inspector.js';
+import { ParticleCellInspector, type ParticleInspectorHost, ParticleListInspector } from './particle-inspector.js';
 
 /** A target's mark: a spinner while it loads, the warning when it failed, else its kind. */
 function targetIcon(t: ParticleTargetInfo): IconName {
@@ -85,7 +80,7 @@ export function Targets(props: { i: ParticleListInspector }) {
     <ViewRow
       icon={targetIcon(t)}
       label={t.name}
-      description={targetLineText(t)}
+      description={i.targetLine(t)}
       role="option"
       aria-selected={derive(i.picked, (p) => String(p?.id === t.id))}
       data-tip={t.error?.message}

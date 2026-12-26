@@ -133,6 +133,16 @@
     opacity: 0.4;
   }
 
+  /* At work (action §5): pressed still, in the next frame. */
+  &[aria-busy="true"] {
+    background: var(--msui-control-active);
+    opacity: 1;
+  }
+
+  &[data-failed] {
+    color: var(--msui-danger);
+  }
+
   /* Inside the button: a ring outside it would cross its neighbor. */
   &:focus-visible {
     outline: 2px solid var(--msui-focus);

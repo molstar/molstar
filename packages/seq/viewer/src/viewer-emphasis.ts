@@ -92,7 +92,9 @@ export class ViewerEmphasis {
     this.updateHighlights();
     e.projected = p;
     p.hover = viewer.hover.projectedAll();
-    p.hoverSection = viewer.hover.current.section;
+    // lit at the position alone (`SeqViewerOver.lights`): the position's box on every section, no layer's own mark
+    const at = viewer.hover.atPosition;
+    p.hoverSection = at ? undefined : viewer.hover.current.section;
     // a window's part under the pointer (a rail's, a ring's) lights it; a window being dragged grows its rail
     e.drag = viewer.input?.dragHit;
     const wh = viewer.input?.windowHit;
@@ -104,7 +106,7 @@ export class ViewerEmphasis {
     const v = viewer.hover.version.value;
     if (v === this._hoverVersion) return;
     this._hoverVersion = v;
-    e.hover = this.hoverHit();
+    e.hover = at ? undefined : this.hoverHit();
   }
 
   /** The hover model's hit as the emphasis (and the hits) read it, in the reused record; undefined with no hover. */

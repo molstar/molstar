@@ -8,28 +8,30 @@
 // event that says so (`loaded`, plugin › Behaviors › Events). Shared by every load, a session's open too.
 
 import type { StateObjectCell } from '@molstar/core/state';
+import { GoneModuleError, loadModule, PerhapsGoneModuleError } from '@molstar/core/util/load-module';
 import type { PluginContext } from '@molstar/engine/context';
-import type { StructOrigin } from '../commands/types.js';
 import { EngineObjectTypes, EngineTransformers, isParticlesNodeCell, isVolumeNodeCell } from '../models/scene-kinds.js';
 import type { Ref } from '../models/scene-types.js';
 import type { StructIssue } from '../reporting/log.js';
 import { codeMessage } from '../reporting/codes.js';
 import { codedError } from '../reporting/errors.js';
 import type { LoadEvent, LoadResult } from './types.js';
+import { redactText } from '../security/text.js';
 
 /** The engine cells now, by ref: what a load made is what is new after it. */
 export function cellRefs(engine: PluginContext): Set<Ref> {
   return new Set(engine.state.data.cells.keys());
 }
 
-/** The scene was empty: a load into it is the first (`LoadEvent.first`). */
+/** The scene was empty: a load into it is the first (`LoadEvent.first`). A document's record is nothing in it. */
 export function sceneEmpty(engine: PluginContext): boolean {
-  const state = engine.state.data;
-  return (state.tree.children.get(state.tree.root.ref)?.size ?? 0) === 0;
+  const { tree } = engine.state.data;
+  const top = tree.children.get(tree.root.ref)?.toArray() ?? [];
+  return top.every((ref) => tree.transforms.get(ref).state.isGhost && !tree.children.get(ref)?.size);
 }
 
 /** A cell's scene kind as a load reports it; plumbing (data, parse, model) is none. */
-function kindOf(cell: StateObjectCell): string | undefined {
+export function kindOf(cell: StateObjectCell): string | undefined {
   const t = cell.transform.transformer.id;
   if (t === EngineTransformers.structureFromModel || t === EngineTransformers.structureFromTrajectory)
     return 'structure';
@@ -51,7 +53,12 @@ export function madeSince(engine: PluginContext, before: ReadonlySet<Ref>): Pick
   for (const [ref, cell] of engine.state.data.cells) {
     if (before.has(ref)) continue;
     const kind = kindOf(cell);
-    if (kind) made.push({ ref, kind, label: cell.obj?.label ?? cell.transform.transformer.definition.display.name });
+    if (kind)
+      made.push({
+        ref,
+        kind,
+        label: redactText(cell.obj?.label ?? cell.transform.transformer.definition.display.name),
+      });
   }
   return { made, structures: made.filter((m) => m.kind === 'structure').map((m) => m.ref) };
 }
@@ -59,7 +66,7 @@ export function madeSince(engine: PluginContext, before: ReadonlySet<Ref>): Pick
 /** The `loaded` event of a load's result. */
 export function loadEvent(
   result: Pick<LoadResult, 'made' | 'structures' | 'skipped'> & { readonly issues: readonly StructIssue[] },
-  o: { readonly origin: StructOrigin; readonly first: boolean; readonly camera: boolean },
+  o: Pick<LoadEvent, 'origin' | 'first' | 'camera' | 'outOfView'>,
 ): LoadEvent {
   return {
     ...o,
@@ -70,6 +77,14 @@ export function loadEvent(
   };
 }
 
+/** What a chunk's failure tells a program: `isGone`, only a reload of the page brings it, or perhaps (core's `loadModule`). */
+export const goneData = (e: unknown): { readonly isGone: true | 'perhaps' } | undefined =>
+  e instanceof GoneModuleError
+    ? { isGone: true }
+    : e instanceof PerhapsGoneModuleError
+      ? { isGone: 'perhaps' }
+      : undefined;
+
 /**
  * A lazy chunk: loaded at its first use and kept; a failed load is `struct.data.chunk-failed` and is not kept, so the
  * next use fetches it again.
@@ -77,11 +92,11 @@ export function loadEvent(
 export function lazyChunk<T>(load: () => Promise<T>): () => Promise<T> {
   let loaded: Promise<T> | undefined;
   return () =>
-    (loaded ??= load().catch((e: unknown) => {
+    (loaded ??= loadModule(load).catch((e: unknown) => {
       loaded = undefined;
       const code = 'struct.data.chunk-failed';
       const message = e instanceof Error ? e.message : String(e);
-      throw codedError(code, codeMessage(code, { message }), undefined, e);
+      throw codedError(code, codeMessage(code, { message }), undefined, e, goneData(e));
     }));
 }
 

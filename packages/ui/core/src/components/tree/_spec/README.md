@@ -134,6 +134,8 @@ Code comments cite its sections (`tree §3`).
   Without `expanded` the slot is kept, dimmed and inert, pointing right. Why: a reader hears a group (a folder with
   nothing in it), and a missing chevron would shift the label off the column.
 - `muted` dims a row (a hidden object), `busy` marks a line that is not an item (Loading…: no pick).
+- **`removed`** (a `ViewRow`'s too): its removal is sent and not done: dimmed, nothing in it pressed or keyed, the focus
+  left in it; it goes, or is back when the removal is refused. Its key says so (`cell:<ref>/removed`, commands §4.8).
 - **A link** (`link`): a row that acts on the tree's own rows, never on data (a pager: "Show all (N)", "Show fewer"),
   drawn in the action's color (`--msui-accent`, styles §1) with a pointer, underlined on hover and on a key's focus (as
   an `ActionFooter`'s action), with no eye and no menu (the host draws none); a click is the host's pick, as any row's.

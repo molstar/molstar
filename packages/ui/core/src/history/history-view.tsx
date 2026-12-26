@@ -13,7 +13,7 @@ import type { Live } from '../components/action/action.js';
 import { Button } from '../components/button/button.js';
 import { Icon, type IconName } from '../components/icon/icon.js';
 import { VirtualList, type VirtualListHandle } from '../components/virtual-list/virtual-list.js';
-import { effect, frames, Show } from '../dom/index.js';
+import { frames, onAsked, Show } from '../dom/index.js';
 import { ViewEmpty, ViewToolbar } from '../components/view/blocks.js';
 import { ViewRow } from '../components/view/row.js';
 import { classes } from './_generated/history-view.module.css.js';
@@ -392,7 +392,7 @@ export function HistoryView(props: HistoryViewProps) {
     const i = rows.value.findIndex((r) => (r.kind === 'start' || r.kind === 'step') && r.current);
     if (i >= 0) handle?.scrollToIndex(i);
   });
-  effect(history.lastMove, () => toCurrent.request());
+  onAsked(history.lastMove, () => toCurrent.request());
 
   const row = (r: HistoryRow) => {
     if (r.kind === 'start') {

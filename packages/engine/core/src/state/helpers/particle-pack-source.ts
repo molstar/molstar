@@ -2,9 +2,11 @@
  * Copyright (c) 2026 mol* contributors, licensed under MIT, See LICENSE file for more info.
  *
  * @author Alexander Rose <alexander.rose@weirdbyte.de>
+ * @author David Sehnal <david.sehnal@gmail.com>
  */
 
-import { Asset, type AssetManager } from '@molstar/core/util/assets';
+import { Asset, type AssetAnswer, type AssetManager, type AssetRequests } from '@molstar/core/util/assets';
+import { locationName } from '@molstar/core/util/location-name';
 import {
   ParticlePackHeaderBytes,
   parseParticlePackDocument,
@@ -13,7 +15,9 @@ import {
 import { ParticlePackSource } from '@molstar/model/formats/particles/pack-stream';
 
 // Where a particle pack is read by range (`ParticlePackSource`): a file by `Blob.slice`, a URL by HTTP range requests.
-// A URL whose server ignores ranges (a whole body for a range) none: read whole, as other data.
+// A URL whose server ignores ranges (a whole body for a range) none: read whole, as other data. Every request goes
+// through the asset manager (`openRequests`), which may refuse the address: a pack's address may be a stranger's (a
+// session's), so nothing here fetches by itself.
 
 /**
  * a pack's source of `asset`: a file's (the file held: the asset's, or `assets`' where it holds it), a URL's where its
@@ -21,12 +25,12 @@ import { ParticlePackSource } from '@molstar/model/formats/particles/pack-stream
  */
 export async function getParticlePackSource(
   asset: Asset,
-  assets?: AssetManager,
+  assets: AssetManager,
   /** told why a URL is not read by range (read whole then) */
   warn?: (message: string) => void,
 ): Promise<ParticlePackSource | undefined> {
   if (Asset.isUrl(asset)) {
-    const source = await getUrlRangeSource(asset.url, asset.headers, warn);
+    const source = await getUrlRangeSource(assets, asset, warn);
     // a few requests at a time, ranges side by side merged (a view's targets: thousands of small ranges)
     return source && ParticlePackSource.batched(source);
   }
@@ -97,7 +101,7 @@ export async function getHeldParticlePackSource(
     throw new Error(`The particle pack file '${asset.name}' is not held here: open the file again.`);
   }
   const read = asset ? await getParticlePackSource(asset, assets, warn) : undefined;
-  if (!read) throw new Error('particle pack not read by range (a server ignoring ranges)');
+  if (!read) throw new Error('particle pack not read by range (its server, or this asset manager, gives none)');
   return read;
 }
 
@@ -107,11 +111,11 @@ function getRangeTotal(header: string | null) {
   return total ? Number(total) : undefined;
 }
 
-/** the size of `url` by a HEAD request (`Content-Length`, CORS-safelisted: read on another origin too), none unknown */
-async function getHeadLength(url: string, headers?: Record<string, string>) {
+/** the size of a URL by a HEAD request (`Content-Length`, CORS-safelisted: read on another origin too), none unknown */
+async function getHeadLength(request: AssetRequests) {
   try {
-    const head = await fetch(url, { method: 'HEAD', headers });
-    const length = head.ok ? Number(head.headers.get('content-length')) : Number.NaN;
+    const { status, headers } = await request({});
+    const length = status >= 200 && status < 300 ? Number(headers.get('content-length')) : Number.NaN;
     return Number.isFinite(length) && length > 0 ? length : undefined;
   } catch {
     return undefined;
@@ -147,26 +151,26 @@ async function getPackLength(
  * `Content-Range`; on another origin that header is read only where the server exposes it
  * (`Access-Control-Expose-Headers: Content-Range`), else by a HEAD request's `Content-Length`, else from the pack
  * itself (its header and document: a presigned URL, signed for GET alone, its bucket exposing no headers). Where none
- * gives it (or the server ignores ranges) none, `warn` told why: the pack then read whole
+ * gives it (or the server ignores ranges) none, `warn` told why: the pack then read whole. A manager without
+ * `openRequests` none too; an address it refuses throws
  */
 export async function getUrlRangeSource(
-  url: string,
-  headers?: Record<string, string>,
+  assets: AssetManager,
+  asset: Asset.Url,
   warn?: (message: string) => void,
 ): Promise<ParticlePackSource | undefined> {
-  const probe = new AbortController();
-  let response: Response;
+  const { url } = asset;
+  const request = assets.openRequests?.(asset);
+  if (!request) return undefined;
+  let probe: AssetAnswer;
   try {
-    response = await fetch(url, {
-      headers: { ...headers, Range: `bytes=0-${ParticlePackHeaderBytes - 1}` },
-      signal: probe.signal,
-    });
+    probe = await request({ range: { offset: 0, length: ParticlePackHeaderBytes } });
   } catch {
     return undefined;
   }
-  if (response.status !== 206) {
-    probe.abort();
-    if (response.ok) warn?.(`'${url}' answers no range requests (status ${response.status}): read whole`);
+  if (probe.status !== 206) {
+    if (probe.status >= 200 && probe.status < 300)
+      warn?.(`'${locationName(url)}' answers no range requests (status ${probe.status}): read whole`);
     return undefined;
   }
 
@@ -174,25 +178,21 @@ export async function getUrlRangeSource(
     // none asked (an empty block): no request, `bytes=X-(X-1)` a range a server refuses (416)
     if (length <= 0) return new Uint8Array(0);
     // aborted: the request dropped (a tile no longer wanted)
-    const r = await fetch(url, {
-      headers: { ...headers, Range: `bytes=${offset}-${offset + length - 1}` },
-      signal,
-    });
-    if (r.status !== 206) throw new Error(`particle pack range of '${url}' not answered (${r.status})`);
-    const bytes = new Uint8Array(await r.arrayBuffer());
-    if (bytes.byteLength !== length) throw new Error(`particle pack range of '${url}' answered short`);
+    const { status, bytes } = await request({ range: { offset, length }, ...(signal ? { signal } : {}) });
+    if (status !== 206) throw new Error(`particle pack range of '${locationName(url)}' not answered (${status})`);
+    if (bytes.byteLength !== length) throw new Error(`particle pack range of '${locationName(url)}' answered short`);
     return bytes;
   };
 
-  const head = new Uint8Array(await response.arrayBuffer());
-  let total = getRangeTotal(response.headers.get('content-range')) ?? (await getHeadLength(url, headers));
+  const head = probe.bytes;
+  let total = getRangeTotal(probe.headers.get('content-range')) ?? (await getHeadLength(request));
   /** the document's bytes where read for the size: the reader's first read of them answered with them */
   let kept: { offset: number; bytes: Uint8Array } | undefined;
   if (total === undefined) {
     const known = await getPackLength(head, readRange);
     if (!known) {
       warn?.(
-        `'${url}' answers range requests but its size is unknown: its server exposes no 'Content-Range' ` +
+        `'${locationName(url)}' answers range requests but its size is unknown: its server exposes no 'Content-Range' ` +
           "('Access-Control-Expose-Headers: Content-Range' on another origin) nor a HEAD 'Content-Length', and its " +
           'start is no particle pack: read whole',
       );

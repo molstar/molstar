@@ -63,12 +63,12 @@ describe("the Entities group's leaves", () => {
     const labels = (name: string) => leaves.get(name)!.map((n) => [n.kind, n.label]);
     expect(labels('Cytochrome P450 3A4')).toEqual([['chain', 'A']]);
     expect(labels('PROTOPORPHYRIN IX CONTAINING FE')).toEqual([
-      ['residue', 'HEM 508 | B [auth A]'],
-      ['residue', 'HEM 509 | F [auth B]'],
+      ['residue', 'HEM 508 | A [B in the file]'],
+      ['residue', 'HEM 509 | B [F in the file]'],
     ]);
     expect(labels('water')).toEqual([
-      ['chain', 'C [auth A]'],
-      ['chain', 'G [auth B]'],
+      ['chain', 'A [C in the file]'],
+      ['chain', 'B [G in the file]'],
     ]);
     const hem = leaves.get('PROTOPORPHYRIN IX CONTAINING FE')![0];
     expect(hem.id).toBe(`${s}/entities/2/B/508`);
@@ -80,7 +80,7 @@ describe("the Entities group's leaves", () => {
     await p.settle();
     const { list, leaves } = await entities(one.structure);
     const rea = list.find((e) => leaves.get(e.label)![0]?.kind === 'residue')!;
-    expect(leaves.get(rea.label)!.map((n) => n.label)).toEqual(['REA 200 | B [auth A]']);
+    expect(leaves.get(rea.label)!.map((n) => n.label)).toEqual(['REA 200 | A [B in the file]']);
   });
 });
 
@@ -91,11 +91,11 @@ describe('branched entities: their saccharides with SNFG symbols', () => {
     expect(list.map((e) => e.label)).toContain('Man3GlcNAc2');
     const glycan = leaves.get('Man3GlcNAc2')!;
     expect(glycan.map((n) => n.label)).toEqual([
-      'NAG 701 | D [auth A]',
-      'NAG 702 | D [auth A]',
-      'BMA 703 | D [auth A]',
-      'MAN 704 | D [auth A]',
-      'MAN 705 | D [auth A]',
+      'NAG 701 | A [D in the file]',
+      'NAG 702 | A [D in the file]',
+      'BMA 703 | A [D in the file]',
+      'MAN 704 | A [D in the file]',
+      'MAN 705 | A [D in the file]',
     ]);
     const hex = (c: Color) => Color.toHexStyle(c);
     for (const n of glycan) {
@@ -204,8 +204,8 @@ describe("an older session's hidden chains", () => {
     await p.settle();
     const { leaves } = await entities(s);
     expect(leaves.get('water')!.map((n) => [n.label, n.visible])).toEqual([
-      ['C [auth A]', false],
-      ['G [auth B]', true],
+      ['A [C in the file]', false],
+      ['B [G in the file]', true],
     ]);
     const water = leaves.get('water')![0];
     await p.run('contents.set-visibility', { structure: s, target: `@${water.id}`, visible: true });

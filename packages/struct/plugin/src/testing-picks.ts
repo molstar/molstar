@@ -61,3 +61,54 @@ export function framesSimularium(n: number, frames: number): string {
     spatialData: { version: 1, msgType: 1, bundleStart: 0, bundleSize: frames, bundleData },
   });
 }
+
+/** An assembly CellPack wrote (mmCIF): its data block's name says so; an entity of two atoms placed twice. */
+export const cellPackCif = (): string => `data_cellpack_test
+loop_
+_entity.id
+_entity.type
+_entity.pdbx_description
+1 polymer interior.a
+#
+loop_
+_atom_site.group_PDB
+_atom_site.id
+_atom_site.type_symbol
+_atom_site.label_atom_id
+_atom_site.label_comp_id
+_atom_site.label_asym_id
+_atom_site.label_entity_id
+_atom_site.label_seq_id
+_atom_site.Cartn_x
+_atom_site.Cartn_y
+_atom_site.Cartn_z
+_atom_site.auth_seq_id
+_atom_site.auth_asym_id
+_atom_site.pdbx_PDB_model_num
+ATOM 1 C CA ALA A 1 1 0.0 0.0 0.0 1 A 1
+ATOM 2 C CA ALA A 1 2 3.8 0.0 0.0 2 A 1
+#
+loop_
+_pdbx_struct_assembly_gen.assembly_id
+_pdbx_struct_assembly_gen.oper_expression
+_pdbx_struct_assembly_gen.asym_id_list
+1 1,2 A
+#
+loop_
+_pdbx_struct_oper_list.id
+_pdbx_struct_oper_list.matrix[1][1]
+_pdbx_struct_oper_list.matrix[1][2]
+_pdbx_struct_oper_list.matrix[1][3]
+_pdbx_struct_oper_list.vector[1]
+_pdbx_struct_oper_list.matrix[2][1]
+_pdbx_struct_oper_list.matrix[2][2]
+_pdbx_struct_oper_list.matrix[2][3]
+_pdbx_struct_oper_list.vector[2]
+_pdbx_struct_oper_list.matrix[3][1]
+_pdbx_struct_oper_list.matrix[3][2]
+_pdbx_struct_oper_list.matrix[3][3]
+_pdbx_struct_oper_list.vector[3]
+1 1 0 0 0 0 1 0 0 0 0 1 0
+2 1 0 0 50 0 1 0 0 0 0 1 0
+#
+`;

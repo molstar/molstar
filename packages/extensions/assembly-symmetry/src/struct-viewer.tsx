@@ -11,9 +11,15 @@
 // never offered), what only running tells (the service's answer) its `unavailable` (ui tree spec §4).
 
 import { derive, type ReadonlyState } from '@molstar/core/reactive';
-import type { SceneFacts } from '@molstar/struct-plugin/models/scene-types';
-import type { LazyStructViewerExtension, SceneOtherRowOn } from '@molstar/struct-viewer';
-import { AssemblySymmetryId, SymmetryRowId } from './struct/types.js';
+import type { SceneFacts } from '@molstar/struct-plugin/extension';
+import type { LazyStructViewerExtension, SceneOtherRowOn, SceneOtherRowStub } from '@molstar/struct-viewer';
+import {
+  AssemblySymmetryCommandIds,
+  AssemblySymmetryId,
+  type AssemblySymmetryModel,
+  type SymmetryRow,
+  SymmetryRowId,
+} from './struct/types.js';
 
 export { SymmetryRowId };
 
@@ -45,13 +51,45 @@ export function coarseWhen(on: SceneOtherRowOn): ReadonlyState<boolean> {
   return s;
 }
 
+/** The structure's row as the plugin part has it; none before that is loaded. */
+export const symmetryRow = (on: SceneOtherRowOn): ReadonlyState<SymmetryRow> | undefined =>
+  (on.plugin.models.ext[AssemblySymmetryId] as { symmetry?: AssemblySymmetryModel } | undefined)?.symmetry?.row(
+    on.structure,
+  );
+
+/** Whether the service lists a symmetry with axes (past C1). */
+export const hasAxes = (r: SymmetryRow | undefined): boolean => !!r?.symmetries?.some((s) => s.symbol !== 'C1');
+
+/**
+ * What the stub and the loaded row share: one press of its eye fetches the symmetries, then shows the axes. The service
+ * is the engine's config, named once the plugin part is in.
+ */
+export const SymmetryRowDecl = {
+  place: 'scene-other-row',
+  id: SymmetryRowId,
+  label: 'Assembly symmetry',
+  icon: 'axis-3d',
+  when: coarseWhen,
+  about: (on: SceneOtherRowOn) => {
+    const service = symmetryRow(on)?.value.service;
+    return service ? `From ${service}` : 'Fetched when shown';
+  },
+  eye: {
+    command: AssemblySymmetryCommandIds.show,
+    working: (on: SceneOtherRowOn) => {
+      const service = symmetryRow(on)?.value.service;
+      return service ? `Fetching from ${service}…` : 'Fetching…';
+    },
+    first: {
+      command: AssemblySymmetryCommandIds.fetch,
+      ready: (on: SceneOtherRowOn) => hasAxes(symmetryRow(on)?.value),
+    },
+  },
+} as const satisfies SceneOtherRowStub;
+
 /** Assembly symmetry's viewer part, lazy: compose it in the viewer spec's `extensions`. */
 export const AssemblySymmetryViews: LazyStructViewerExtension = {
   id: AssemblySymmetryId,
-  stub: {
-    places: [
-      { place: 'scene-other-row', id: SymmetryRowId, label: 'Assembly symmetry', icon: 'axis-3d', when: coarseWhen },
-    ],
-  },
+  stub: { places: [SymmetryRowDecl] },
   load: () => import('./struct/viewer.js').then((m) => m.AssemblySymmetryViewsLoaded),
 };

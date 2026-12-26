@@ -109,7 +109,7 @@ describe('ScrollArea', () => {
     const css = readFileSync(path.resolve(import.meta.dirname, '../_generated/scroll-area.module.css.ts'), 'utf8');
     expect(css).toMatch(/\[data-gutter\]\[data-overflow-y\][^{]*\{\s*padding-inline-end: 8px/);
     expect(css).toMatch(/\[data-gutter\]\[data-overflow-x\][^{]*\{\s*padding-block-end: 8px/);
-    expect(css).toMatch(/\[data-gutter\][^{]*"vertical"\] \{\s*width: 8px;\s*inset-inline-end: 0/);
+    expect(css).toMatch(/\[data-orientation="vertical"\] \{[^}]*width: 8px;\s*inset-inline-end: 0/);
     expect(css).not.toMatch(/"vertical"\] \{[^}]*\bright:/);
     const container = document.createElement('div');
     render(() => <ScrollArea gutter>x</ScrollArea>, container);

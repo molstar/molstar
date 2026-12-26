@@ -18,14 +18,38 @@
 //   (`engine-default.ts`): gzipped, against the size measured with room (794.1 and 1,239.9 kB). Graphics
 //   is most of it: every pass and its shaders in both languages, the particles' levels of detail (54 of the default);
 // - the plugin's minimal and default entries (`plugin-minimal.ts`, `plugin-default.ts`): the growth over the engine's
-//   matching row, gzipped (+218.8 and +270.6 kB measured; the default plugin has both graphics backends in its start,
-//   the engine fetches its own). The minimal composition names two canvas parts, antialiasing and
-//   multi-sampling (50 kB); the minimal engine none;
-// - every feature with the canvas's parts as lazy loaders (`plugin-lazy.ts`): 111.0 kB under the default engine, which has
-//   them all in its start.
+//   matching row, gzipped (+302.4 and +453.3 kB measured; the default plugin has both graphics backends in its start,
+//   the engine fetches its own). The minimal's bound is 2% over it. Of its last 12 kB the
+//   largest answer in the call itself, so they cannot come later: a target given as data and its words (2.2), the types
+//   in a MolQL expression (1.4), the loads under way and what waits for them (2.1); the rest is small changes.
+//   What creation needs is in it, not in chunks it would await (plugin › Lifecycle,
+//   Nothing queued): 31 kB of the minimal's (the message texts, PDB and GRO, the hierarchy presets), about 110 of the
+//   default's (with them the volumes' engine part, the trajectories' readers, the transpilers), which the default engine
+//   has not. The particles' engine part is a chunk (plugin › Particles): one static import of it brings 212 kB back. The minimal composition names two canvas parts, antialiasing and multi-sampling (50 kB); the
+//   minimal engine none;
+// - every feature with the canvas's parts as lazy loaders (`plugin-lazy.ts`): +70.8 kB over the default engine, which has
+//   the canvas's parts all in its start. MolViewSpec's schemas (io-ts, 8 kB) are not in it: they load with a document;
+// - the canvas alone (`viewer-canvas.ts`, `@molstar/struct-viewer/canvas`): the minimal plugin with the page's canvas and
+//   ports, gzipped, against an absolute bound (1,106.8 kB measured, the bound 2% over it for the minimal plugin's reasons; 2.5 of it the check of what a page passes and the
+//   page's color followed). Why: a line of the viewer's UI imported by it costs 100 kB and more;
+// - a scene in a page (`viewer-mount.ts`, `@molstar/struct-viewer/mount`): 83 kB more than the canvas alone
+//   (1,155.2 kB measured). Why bounded: one import of the default entry brought 70 kB;
+// - a story in a page (`viewer-story.ts`, `@molstar/struct-viewer/story`): the canvas alone with MolViewSpec, sound, the
+//   text and the steps' bar. Why bounded: the root entry's bar brought the whole viewer, 245 kB;
+// - a panel over that canvas (`viewer-ui.ts`, `@molstar/struct-viewer/ui`): 88 kB more before its own code loads
+//   (1,183.7 kB measured). Why bounded: one import of the viewer's list of parts brought 112 kB, twice; the shell's view
+//   frame for a lazy view brought the menus and the card, 11 kB;
+// - the parts with no `mount` (`parts-alone.ts`, `@molstar/parts-extension/parts`): the values and their checks. Why
+//   bounded: one value imported from the plugin's index brought the plugin, 817 kB;
+// - a script in a page (`script-mount.ts`, `@molstar/command-language-extension/mount`): 6 kB more than a scene in a page
+//   (1,202.4 kB measured, the bound 2% over it), 1 of it the scripts' own: the rest is what the languages' chunk uses of
+//   modules in the start. One import of `@molstar/struct-plugin/extension` in the start put 6 kB there, `describe()`'s;
+//   It names each feature by its own path: `@molstar/struct-plugin/default` put 18 kB more in the start (a bundler makes
+//   an entry of every `import()` it reads, of features nobody uses too, and shares their modules with the start);
+// - the scripts with no `mount` (`scripts-alone.ts`, `@molstar/command-language-extension/scripts`): 0.5 kB.
 //
 // The entries sit outside any package, so `@molstar/*` is resolved from a package that depends on the engine
-// (`packages/engine/headless`), `@molstar/struct-plugin` from its own package (its exports, by name), then from the
+// (`packages/engine/headless`), `@molstar/struct-plugin` and `@molstar/struct-viewer` from their own package (its exports, by name), then from the
 // importer's own folder.
 
 import { build } from 'esbuild';
@@ -38,6 +62,9 @@ const here = dirname(fileURLToPath(import.meta.url));
 const root = join(here, '../../..');
 const resolveFrom = join(root, 'packages/engine/headless');
 const pluginDir = join(root, 'packages/struct/plugin');
+const viewerDir = join(root, 'packages/struct/viewer');
+const partsDir = join(root, 'packages/extensions/parts');
+const commandsDir = join(root, 'packages/extensions/command-language');
 const args = process.argv.slice(2);
 const top = Number(args[args.indexOf('--top') + 1]) || 12;
 const only = args.includes('--only') ? args[args.indexOf('--only') + 1] : undefined;
@@ -54,12 +81,23 @@ const Engine = [
 
 /** The plugin's rows: a bound on the gzipped growth over the engine's row `over` (bytes). */
 const Plugin = [
-  { name: 'plugin, minimal', entry: 'plugin-minimal.ts', over: 'engine-minimal.ts', growth: 235_000 },
-  { name: 'plugin, lazy parts', entry: 'plugin-lazy.ts', over: 'engine-default.ts', growth: -95_000 },
-  { name: 'plugin, default', entry: 'plugin-default.ts', over: 'engine-default.ts', growth: 290_000 },
+  { name: 'plugin, minimal', entry: 'plugin-minimal.ts', over: 'engine-minimal.ts', growth: 308_000 },
+  { name: 'plugin, lazy parts', entry: 'plugin-lazy.ts', over: 'engine-default.ts', growth: 80_000 },
+  { name: 'plugin, default', entry: 'plugin-default.ts', over: 'engine-default.ts', growth: 460_000 },
 ];
 
-const all = [...Engine, ...Plugin];
+/** The viewer's rows: a bound on the gzipped size (bytes). */
+const Viewer = [
+  { name: 'canvas alone', entry: 'viewer-canvas.ts', bound: 1_129_000 },
+  { name: 'a scene in a page', entry: 'viewer-mount.ts', bound: 1_222_000 },
+  { name: 'a story in a page', entry: 'viewer-story.ts', bound: 1_250_000 },
+  { name: 'a panel alone', entry: 'viewer-ui.ts', bound: 1_200_000 },
+  { name: 'parts alone', entry: 'parts-alone.ts', bound: 12_000 },
+  { name: 'a script in a page', entry: 'script-mount.ts', bound: 1_226_000 },
+  { name: 'scripts alone', entry: 'scripts-alone.ts', bound: 3_000 },
+];
+
+const all = [...Engine, ...Plugin, ...Viewer];
 if (only && !all.some((c) => c.entry === only))
   throw new Error(`--only ${only}: no such entry (${all.map((c) => c.entry).join(', ')})`);
 
@@ -69,7 +107,15 @@ const resolveWorkspace = {
     b.onResolve({ filter: /^@molstar\// }, async (a) => {
       if (a.pluginData?.skip) return;
       const from =
-        a.path === '@molstar/struct-plugin' || a.path.startsWith('@molstar/struct-plugin/') ? pluginDir : resolveFrom;
+        a.path === '@molstar/struct-plugin' || a.path.startsWith('@molstar/struct-plugin/')
+          ? pluginDir
+          : a.path.startsWith('@molstar/struct-viewer/') || a.path.startsWith('@molstar/ui/')
+            ? viewerDir
+            : a.path.startsWith('@molstar/parts-extension/')
+              ? partsDir
+              : a.path.startsWith('@molstar/command-language-extension/')
+                ? commandsDir
+                : resolveFrom;
       const r = await b.resolve(a.path, { resolveDir: from, kind: a.kind, pluginData: { skip: true } });
       return r.errors.length
         ? b.resolve(a.path, { resolveDir: a.resolveDir, kind: a.kind, pluginData: { skip: true } })

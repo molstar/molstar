@@ -392,13 +392,15 @@ async function expectSwitched() {
     };
 
     const { center, radius } = (structure.data as Structure).boundary.sphere;
-    /** the image from one place (the camera is reset to what an update draws) */
+    /** the image from one place, as deep (the camera is reset to what an update draws, and keeps the widest's depth) */
     const look = async () => {
       await settle();
       canvas.camera.setState({
         target: center,
         position: Vec3.add(Vec3(), center, Vec3.create(0, 0, 1.3 * radius)),
         up: Vec3.create(0, 1, 0),
+        // (short of the whole scene: a depth of one's own, which no commit follows)
+        radius: 0.9 * radius,
       });
       return image();
     };

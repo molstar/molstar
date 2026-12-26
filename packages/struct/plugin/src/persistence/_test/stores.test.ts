@@ -9,7 +9,13 @@ import { afterEach, describe, expect, it } from 'vitest';
 import { createSettings, type SettingsPart } from '../../features/settings/index.js';
 import type { StructCommand } from '../../commands/types.js';
 import { MemoryStorageArea, memoryStorage, StorageError, type StructStorage } from '../storage.js';
-import { DefaultPersistConfig, type PersistConfig, type StorageIssue, StructStores } from '../stores.js';
+import {
+  DefaultPersistConfig,
+  type PersistConfig,
+  type PersistKeep,
+  type StorageIssue,
+  StructStores,
+} from '../stores.js';
 
 // The stores on memory storage (F-STORE-1…3, 5…7; EC-243, EC-290…EC-295) and the settings commands (F-SET-1…3,
 // EC-246). The debounce runs on a timer the test holds; nothing reaches the network.
@@ -55,6 +61,11 @@ function part(options: Parameters<typeof createSettings>[0] = {}) {
 }
 
 const cmd = (p: SettingsPart, id: string) => p.commands.find((c) => c.id === id) as StructCommand<any, any>;
+/** `config.persist` with `keep` over the default. */
+const keeping = (keep: Partial<PersistKeep>): PersistConfig => ({
+  ...DefaultPersistConfig,
+  keep: { ...DefaultPersistConfig.keep, ...keep },
+});
 const signal = new AbortController().signal;
 const msg = (c: StructCommand<any, any>, args: object) => {
   const r = c.check?.(args as never, {} as never);
@@ -167,7 +178,7 @@ describe('each store round-trips', () => {
     const p = part({
       storage: memoryStorage(),
       persistKey: 'rt-2',
-      config: { ...DefaultPersistConfig, sessions: { ...DefaultPersistConfig.sessions, enabled: true } },
+      config: keeping({ sessions: true, presets: true }),
     });
     await p.stores.writeItem('sessions', 's1', { tree: [1, 2, 3] });
     await p.stores.writeItem('presets', 'p1', { look: 'mine' });
@@ -182,11 +193,100 @@ describe('each store round-trips', () => {
   it('F-SESS-9: the light restore is kept and replaced when on', async () => {
     const p = part({
       storage: memoryStorage(),
-      config: { ...DefaultPersistConfig, restore: { maxBytes: 100 } },
+      config: {
+        ...DefaultPersistConfig,
+        keep: { ...DefaultPersistConfig.keep, restore: true },
+        restore: { maxBytes: 100 },
+      },
     });
     expect(await p.stores.writeRestore({ scene: 1 })).toBe(true);
     expect(await p.stores.writeRestore({ scene: 2 })).toBe(true);
     expect(await p.stores.read('restore')).toEqual({ scene: 2 });
+  });
+});
+
+describe('what is kept (config.persist.keep)', () => {
+  const keys = async (storage: StructStorage, p: SettingsPart) => {
+    await p.stores.flush();
+    return (await storage.keys('')).sort();
+  };
+
+  it('by default the settings and the layout only: a saved look is the visit’s, the scene is not written', async () => {
+    const storage = memoryStorage();
+    const p = part({ storage });
+    await run(p, 'settings.set', { area: 'viewer', values: { theme: 'dark' } });
+    await run(p, 'settings.set', { area: 'layout', values: { left: 1 } });
+    await p.stores.writeItem('presets', 'mine', { look: 1 });
+    expect(await p.stores.writeRestore({ scene: 1 })).toBe(false);
+    await expect(p.stores.writeItem('sessions', 's', {})).rejects.toMatchObject({
+      code: 'struct.storage.unavailable',
+    });
+    expect(await keys(storage, p)).toEqual(['layout/v1', 'settings/v1']);
+    // it works for the visit, and is not listed as kept
+    expect(await p.stores.readItem('presets', 'mine')).toEqual({ look: 1 });
+    expect(Object.keys(await p.stores.items('presets'))).toEqual(['mine']);
+    expect((await p.stores.list()).map((r) => r.store)).toEqual(['settings', 'layout']);
+    await p.stores.removeItem('presets', 'mine');
+    expect(await p.stores.items('presets')).toEqual({});
+  });
+
+  it('an item of the visit and a kept one of its id: removing one leaves the other', async () => {
+    const storage = memoryStorage();
+    await part({ storage, config: keeping({ presets: true }) }).stores.writeItem('presets', 'mine', { kept: 1 });
+    const p = part({ storage });
+    await p.stores.writeItem('presets', 'mine', { visit: 1 });
+    await p.stores.removeItem('presets', 'mine');
+    expect((await p.stores.list()).map((r) => r.id)).toEqual(['mine']);
+    await p.stores.writeItem('presets', 'mine', { visit: 1 });
+    await run(p, 'storage.forget', { store: 'presets', id: 'mine' });
+    expect(await p.stores.list()).toEqual([]);
+    expect(await p.stores.readItem('presets', 'mine')).toEqual({ visit: 1 });
+  });
+
+  it('nothing: what is set holds for the visit, what was kept before is neither read nor written, and can be forgotten', async () => {
+    const storage: StructStorage = { ...memoryStorage(), keepsBetweenVisits: true };
+    const before = { version: 1, time: 5, value: { viewer: { historyLimit: 20 } } };
+    await storage.set('settings/v1', before);
+    const p = part({ storage, config: keeping({ settings: false, layout: false }) });
+    await p.load();
+    expect(p.settings.get('viewer').historyLimit).toBe(10);
+    await run(p, 'settings.set', { area: 'viewer', values: { theme: 'dark' } });
+    await run(p, 'settings.set', { area: 'layout', values: { left: 1 } });
+    expect(p.settings.get('viewer').theme).toBe('dark');
+    expect(await keys(storage, p)).toEqual(['settings/v1']);
+    expect(await storage.get('settings/v1')).toEqual(before);
+    expect((await p.stores.list()).map((r) => r.store)).toEqual(['settings']);
+    expect((await run(p, 'storage.list')).message).toBe('1 kept');
+    await run(p, 'storage.forget', { store: 'settings' });
+    expect(await keys(storage, p)).toEqual([]);
+    // the visit's own stays
+    expect(p.settings.get('viewer').theme).toBe('dark');
+    expect((await run(p, 'storage.list')).message).toBe('This viewer keeps nothing between visits');
+  });
+
+  it('some areas: only theirs is written and read; another tab’s write leaves the others as they are', async () => {
+    const area = new MemoryStorageArea();
+    const areas = [ViewerArea, { id: 'device', params: { scale: PD.Numeric(1) } }];
+    const of = (settings: readonly string[]) =>
+      part({ areas, storage: memoryStorage({ area }), config: keeping({ settings }) });
+    const a = of(['device']);
+    const b = of(['device', 'viewer']);
+    await a.load();
+    await b.load();
+    await run(a, 'settings.set', { area: 'viewer', values: { theme: 'dark' } });
+    await run(a, 'settings.set', { area: 'device', values: { scale: 2 } });
+    await a.stores.flush();
+    expect(await a.stores.read('settings')).toEqual({ device: { scale: 2 } });
+    await run(b, 'settings.set', { area: 'viewer', values: { historyLimit: 50 } });
+    await run(b, 'settings.set', { area: 'device', values: { scale: 3 } });
+    await b.stores.flush();
+    await new Promise((r) => setTimeout(r, 0));
+    expect(a.settings.get('device').scale).toBe(3);
+    expect(a.settings.get('viewer')).toMatchObject({ theme: 'dark', historyLimit: 10 });
+    // and what it does not keep stays in the storage as the other tab left it
+    await run(a, 'settings.set', { area: 'device', values: { scale: 4 } });
+    await a.stores.flush();
+    expect(await b.stores.read('settings')).toEqual({ device: { scale: 4 }, viewer: { historyLimit: 50 } });
   });
 });
 
@@ -229,6 +329,7 @@ describe('versions', () => {
     const s = new StructStores({
       storage,
       versions: { settings: 1, keymap: 1, layout: 1, presets: 2, sessions: 1, restore: 1 },
+      config: keeping({ presets: true }),
       migrations: { presets: { 1: (v) => ({ look: v }) } },
     });
     opened.push(s);
@@ -283,7 +384,7 @@ describe('failures', () => {
     storage.fail.keys = new Error('SecurityError: blocked');
     const p = part({
       storage,
-      config: { ...DefaultPersistConfig, sessions: { ...DefaultPersistConfig.sessions, enabled: true } },
+      config: { ...DefaultPersistConfig, keep: { ...DefaultPersistConfig.keep, sessions: true } },
     });
     await p.load();
     const r = await run(p, 'settings.set', { area: 'viewer', values: { theme: 'dark' } });
@@ -299,7 +400,8 @@ describe('failures', () => {
   it('EC-291: a session past its budget fails full, naming what is taken and the budget, with the hint', async () => {
     const config: PersistConfig = {
       ...DefaultPersistConfig,
-      sessions: { enabled: true, max: 2, maxBytes: 40 },
+      keep: { ...DefaultPersistConfig.keep, sessions: true },
+      sessions: { max: 2, maxBytes: 40 },
       presets: { max: 1, maxBytes: 1000 },
     };
     const p = part({ storage: memoryStorage(), config });
@@ -320,7 +422,7 @@ describe('failures', () => {
     const storage = memoryStorage({ quotaBytes: 120 });
     const p = part({
       storage,
-      config: { ...DefaultPersistConfig, sessions: { ...DefaultPersistConfig.sessions, enabled: true } },
+      config: { ...DefaultPersistConfig, keep: { ...DefaultPersistConfig.keep, sessions: true } },
     });
     await expect(p.stores.writeItem('sessions', 'big', 'x'.repeat(200))).rejects.toMatchObject({
       code: 'struct.storage.full',
@@ -345,7 +447,14 @@ describe('failures', () => {
 
   it('EC-295: the light restore past its budget is not kept, said once, and the previous one removed', async () => {
     const storage = memoryStorage();
-    const p = part({ storage, config: { ...DefaultPersistConfig, restore: { maxBytes: 20 } } });
+    const p = part({
+      storage,
+      config: {
+        ...DefaultPersistConfig,
+        keep: { ...DefaultPersistConfig.keep, restore: true },
+        restore: { maxBytes: 20 },
+      },
+    });
     await p.stores.writeRestore({ a: 1 });
     expect(await p.stores.writeRestore({ a: 'x'.repeat(30) })).toBe(false);
     expect(await p.stores.writeRestore({ a: 'x'.repeat(30) })).toBe(false);
@@ -357,8 +466,9 @@ describe('failures', () => {
 describe('F-STORE-7: two tabs', () => {
   it('two tabs saving different items at once keep both (the index never orphans one)', async () => {
     const area = new MemoryStorageArea();
-    const a = part({ storage: memoryStorage({ area }) });
-    const b = part({ storage: memoryStorage({ area }) });
+    const config = keeping({ presets: true });
+    const a = part({ storage: memoryStorage({ area }), config });
+    const b = part({ storage: memoryStorage({ area }), config });
     await Promise.all([
       a.stores.writeItem('presets', 'from-a', { a: 1 }),
       b.stores.writeItem('presets', 'from-b', { b: 1 }),
@@ -401,7 +511,7 @@ describe('F-STORE-7: two tabs', () => {
 
 describe('privacy: forget and clear', () => {
   it('F-STORE-6: forgetting one item says what went; the rest stays', async () => {
-    const p = part({ storage: memoryStorage() });
+    const p = part({ config: keeping({ presets: true }), storage: memoryStorage() });
     await p.stores.writeItem('presets', 'a', 1);
     await p.stores.writeItem('presets', 'b', 2);
     expect((await run(p, 'storage.forget', { store: 'presets', id: 'a' })).message).toBe('Forgot presets a');
@@ -443,7 +553,7 @@ describe('privacy: forget and clear', () => {
   });
 
   it('an empty id forgets the whole store, as no id does', async () => {
-    const p = part({ storage: memoryStorage() });
+    const p = part({ config: keeping({ presets: true }), storage: memoryStorage() });
     await p.stores.writeItem('presets', 'a', 1);
     expect((await run(p, 'storage.forget', { store: 'presets', id: '' })).message).toBe('Forgot presets');
     expect(await p.stores.items('presets')).toEqual({});

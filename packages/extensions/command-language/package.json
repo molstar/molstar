@@ -2,7 +2,13 @@
   "name": "@molstar/command-language-extension",
   "version": "6.0.0-dev.1",
   "type": "module",
-  "description": "Mol* extension that runs PyMOL and VMD commands in Struct*",
+  "description": "Run PyMOL, VMD and ChimeraX commands on structures in a web page.",
+  "keywords": [
+    "molstar",
+    "pymol",
+    "vmd",
+    "chimerax"
+  ],
   "license": "MIT",
   "repository": {
     "type": "git",
@@ -28,6 +34,16 @@
       "types": "./lib/struct-viewer.d.ts",
       "import": "./lib/struct-viewer.js"
     },
+    "./scripts": {
+      "molstar-src": "./src/struct/scripts.ts",
+      "types": "./lib/struct/scripts.d.ts",
+      "import": "./lib/struct/scripts.js"
+    },
+    "./mount": {
+      "molstar-src": "./src/struct/mount.ts",
+      "types": "./lib/struct/mount.d.ts",
+      "import": "./lib/struct/mount.js"
+    },
     "./_test/*": null,
     "./struct/console-view": null,
     "./language/_test/*": null
@@ -40,7 +56,8 @@
   ],
   "scripts": {
     "build": "tsc -b",
-    "typecheck": "tsc -b"
+    "typecheck": "tsc -b",
+    "test:browser": "node src/_test/camera.browser.mjs"
   },
   "dependencies": {
     "tslib": "catalog:"
@@ -75,16 +92,5 @@
   "publishConfig": {
     "access": "public",
     "tag": "dev"
-  },
-  "peerDependenciesMeta": {
-    "@molstar/struct-plugin": {
-      "optional": true
-    },
-    "@molstar/struct-viewer": {
-      "optional": true
-    },
-    "@molstar/ui": {
-      "optional": true
-    }
   }
 }

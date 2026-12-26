@@ -164,6 +164,11 @@ export class CommandInvocation<Ctx> extends InvocationModel<Ctx> {
       this.patch({ status: 'editing', error: problem });
       return undefined;
     }
+    if (this.init.handOver?.()) {
+      this.#run = undefined;
+      this.close();
+      return undefined;
+    }
     let result: CommandResult | undefined;
     let failure: unknown;
     let failed = false;

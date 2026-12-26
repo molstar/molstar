@@ -21,7 +21,15 @@ import { installTooltips } from '../../components/tooltip/tooltip.js';
 import { type Child, domView, For, onCleanup } from '../../dom/index.js';
 import { ParamsFormModel } from '../../forms/params-form.js';
 import { ShellModel, type ShellViewDef, type ViewPlacement } from '../shell-model.js';
-import { ViewEmpty, ViewError, ViewFooter, ViewHeading, ViewStack, ViewToolbar } from '../../components/view/blocks.js';
+import {
+  ViewEmpty,
+  ViewError,
+  ViewFooter,
+  ViewHeading,
+  ViewNote,
+  ViewStack,
+  ViewToolbar,
+} from '../../components/view/blocks.js';
 import { ViewFrame } from '../view-frame.js';
 import { ViewRow } from '../../components/view/row.js';
 import { viewMenu } from '../view-menu.js';
@@ -161,6 +169,7 @@ function ErrorView() {
   return (
     <ViewStack>
       <ViewError action={<Button size="xs">Retry</Button>}>Could not load the layers.</ViewError>
+      <ViewNote action={<Button size="xs">Clear</Button>}>A part’s color lies over it.</ViewNote>
       <ViewHeading>Kept from before</ViewHeading>
       <div>
         {items.slice(0, 3).map((name) => (

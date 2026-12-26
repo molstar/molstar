@@ -10,8 +10,7 @@
 
 import type { ReadonlyState } from '@molstar/core/reactive';
 import type { ParamDefinition as PD } from '@molstar/core/util/param-definition';
-import type { StructFile } from '@molstar/struct-plugin';
-import type { ImageRequest } from '@molstar/struct-plugin/features/export/plan';
+import type { StructFile, ImageRequest } from '@molstar/struct-plugin';
 import type { VideoCodec, VideoFormat, VideoQuality } from '../settings.js';
 
 export type { VideoCodec, VideoFormat, VideoQuality } from '../settings.js';

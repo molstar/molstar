@@ -8,11 +8,11 @@ The runner and workspace packer use `cross-spawn` to launch npm/pnpm on macOS, L
 `.cmd` shims and paths containing spaces. The CLI smoke uses the installed `.cmd` wrappers on Windows. `tar` must be
 available on `PATH` (included with current Windows versions and macOS).
 
-`node smoke/run.mjs <node|types|browser|struct|source|slim|frames|cli|headless|all>` exercises package artifacts as an
-external consumer. `all` runs Node, declarations, source bundling, the slim plugin, the frames entry, the packed MVS
-validation command, and browser checks. `--prepare` invokes the repository's `build:workspace` and `pack:workspace`
-scripts before running checks. Focused runs require a current `scripts/workspace/inventory.json` and report missing
-artifacts as failures.
+`node smoke/run.mjs <node|types|browser|pages|struct|source|slim|frames|cli|headless|all>` exercises package artifacts
+as an external consumer. `all` runs Node, declarations, source bundling, the slim plugin, the frames entry, the packed
+MVS validation command, browser checks and the pages of 5.x (`pages/`). `--prepare` invokes the repository's
+`build:workspace` and `pack:workspace` scripts before running checks. Focused runs require a current
+`scripts/workspace/inventory.json` and report missing artifacts as failures.
 
 The harness packs each requested public package and its internal dependency closure into temporary tarballs. Consumer
 projects live in the OS temporary directory and install those tarballs through local file references, so internal

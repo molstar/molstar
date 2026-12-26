@@ -206,9 +206,9 @@ under the point as the hit's `state`. It reads every row (a logo of the rows sho
   out again: its placement and lays are drawn again into the frame's lists (one list a pass for the frame: a backend and
   every reader stay as they are; drawing kept lays is a draw, not a layout).
 - The check compares the parts as they are (and the reads as arrays), building nothing: a hover allocates nothing. The
-  key's text (`Frame.key`, `DrawLists.key`) is made when the lists are rebuilt; an emphasis redraw returns one kept
-  `Frame` record, its fields set again. So a frame is valid until the next `frame` call (the lists are reused too): a
-  caller copies what it keeps.
+  key's text (`Frame.key`, `DrawLists.key`) is made when it is first read, of the lists as they are then: a caller that
+  compares keys reads each before the next `frame` call. An emphasis redraw returns one kept `Frame` record, its fields
+  set again. So a frame is valid until the next `frame` call (the lists are reused too): a caller copies what it keeps.
 
 ### Tooltips
 

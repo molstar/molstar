@@ -90,3 +90,11 @@ it("the README's palette reads in the theme it is given with", () => {
   for (const ink of ['--msui-text', '--msui-text-muted', '--msui-accent', '--msui-danger', '--msui-warning'])
     expect(under(ink, ['--msui-bg', '--msui-surface'], t)).toEqual([]);
 });
+
+it('the color scheme is a themed element’s, never the page’s that holds it (styles §1)', () => {
+  const rules = [...text('../foundations.css').matchAll(/([^{};]+)\{([^{}]*)\}/g)];
+  const schemes = rules.filter(([, , body]) => /^\s*color-scheme:/m.test(body)).map(([, selector]) => selector.trim());
+  expect(schemes.length).toBeGreaterThan(4);
+  for (const s of schemes.flatMap((x) => x.split(',')))
+    expect(s.replace(/\/\*[\s\S]*?\*\//g, '').trim()).toMatch(/^\[data-msui-theme="\w+"\]$/);
+});

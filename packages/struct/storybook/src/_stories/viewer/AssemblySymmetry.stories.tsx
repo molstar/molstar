@@ -179,7 +179,7 @@ async function walk(plugin: StructPlugin, host: HTMLElement, step: Options['step
   await tick();
   if (step === 'fetched') return;
   await plugin.settle();
-  row()?.querySelector<HTMLButtonElement>('button[aria-label="Show Assembly symmetry"]')?.click();
+  row()?.querySelector<HTMLButtonElement>('button[aria-label="Visibility of Assembly symmetry"]')?.click();
   await plugin.settle();
   const color = () => body()?.querySelector<HTMLButtonElement>('[role="switch"][aria-label="Color by cluster"]');
   for (let i = 0; i < 60 && !color(); i++) await frame();
@@ -234,22 +234,22 @@ function story(options: Options, notes: readonly string[]): StoryObj {
 }
 
 const row = [
-  'check: Other, opened: "Assembly symmetry" with the axes\' icon, its line muted on the same line, the eye at the end once loaded.',
+  'check: Other, opened: "Assembly symmetry" with the axes\' icon, its line muted on the same line, the eye at the end.',
 ];
 
-/** The stub's row before anything loads: its label and "Loads when opened". */
-export const Row = story({ step: 'row' }, [...row, 'check: the line reads "Loads when opened"; no eye yet.']);
+/** The stub's row before anything loads: its label, what it does, its eye off. */
+export const Row = story({ step: 'row' }, [...row, 'check: the line reads "Fetched when shown"; the eye off.']);
 
 /** Picked: both parts loaded, the hint before the fetch (nothing fetched for the row itself). */
 export const Hint = story({ step: 'picked' }, [
   ...row,
-  'check: the line "From RCSB PDB"; the inspector\'s fold: "The symmetries come from RCSB PDB: show the axes, or fetch them now." with Fetch.',
+  'check: the line "From RCSB PDB"; the inspector: "From RCSB PDB." and Show.',
 ]);
 
 /** Fetching: the service never answers here. */
 export const Fetching = story({ step: 'fetched', service: 'never' }, [
   ...row,
-  'check: the line "Fetching from RCSB PDB…" and the body "Fetching the symmetries from RCSB PDB…".',
+  'check: the line "Fetching from RCSB PDB…" in the row and the inspector, the eye on.',
 ]);
 
 /** Fetched: the select (C1 left out) and Color by cluster. */
@@ -268,13 +268,13 @@ export const Shown = story({ step: 'shown' }, [
 /** Only C1: the empty answer. */
 export const OnlyC1Answer = story({ step: 'fetched', service: 'c1' }, [
   ...row,
-  'check: the line "C1 only"; the body "RCSB PDB lists no symmetry but C1".',
+  'check: the line "C1 only"; the inspector "RCSB PDB lists no symmetry for this assembly but C1".',
 ]);
 
 /** The service failing: the error naming it, with Retry (EC-223). */
 export const Failed = story({ step: 'fetched', service: 'fails' }, [
   ...row,
-  'check: the line "RCSB PDB failed"; the body in the danger color: "Could not get the symmetry of "4HHB" from RCSB PDB: …" with Retry.',
+  'check: the row and the inspector: "Could not get the symmetry of "4HHB" from RCSB PDB: …" with Retry.',
 ]);
 
 /** Narrow: the sheet. */

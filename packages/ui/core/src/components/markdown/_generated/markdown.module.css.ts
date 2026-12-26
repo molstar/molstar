@@ -40,6 +40,15 @@ defineStyles('components/markdown/markdown.module.css', `@layer msui.components 
     --md-gap: var(--msui-space-3);
   }
 
+  &[data-size="lg"] {
+    --md-text: var(--msui-text-lg);
+    --md-leading: var(--msui-leading-lg);
+    --md-heading: var(--msui-text-xl);
+    --md-heading-leading: var(--msui-leading-xl);
+    --md-code: var(--msui-text-md);
+    --md-gap: var(--msui-space-3);
+  }
+
   & h3, & h4, & h5, & h6 {
     font-size: var(--md-text);
     line-height: var(--md-leading);
@@ -47,7 +56,7 @@ defineStyles('components/markdown/markdown.module.css', `@layer msui.components 
     margin: 0;
   }
 
-  & h3, & h4 {
+  & h3, & h4, &[data-size="lg"] h5 {
     font-size: var(--md-heading);
     line-height: var(--md-heading-leading);
   }
@@ -107,9 +116,20 @@ defineStyles('components/markdown/markdown.module.css', `@layer msui.components 
     max-width: 100%;
   }
 
+  & img[data-pending] {
+    background: var(--msui-surface-well);
+    width: min(100%, 12em);
+    height: 4em;
+    display: inline-block;
+  }
+
   & img[data-bounded] {
     max-height: var(--md-image-max);
     cursor: zoom-in;
+
+    &[data-bounded="link"] {
+      cursor: inherit;
+    }
 
     &[aria-expanded="true"] {
       cursor: zoom-out;
@@ -133,6 +153,15 @@ defineStyles('components/markdown/markdown.module.css', `@layer msui.components 
       border-radius: var(--msui-radius-sm);
       outline: 2px solid var(--msui-focus);
     }
+  }
+}
+
+.msui-markdown-markdown[data-size="lg"] a:not(.msui-markdown-button, .msui-markdown-muted) {
+  text-decoration: underline color-mix(in oklab, currentColor, transparent 50%);
+  text-underline-offset: 3px;
+
+  &:hover {
+    text-decoration-color: currentColor;
   }
 }
 

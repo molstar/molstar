@@ -10,7 +10,7 @@
 // engine's value, for what must never hold a value half dragged.
 
 import { derive, type ReadonlyState, State } from '@molstar/core/reactive';
-import type { Transaction, Transactions } from '@molstar/ui/commands/transactions';
+import type { Transaction, Transactions, TxSent, TxSpec } from '@molstar/ui/commands/transactions';
 import { keepSame } from '@molstar/ui/forms/params-form';
 import type { StructCommandManager } from '../../commands/table.js';
 import { overlay } from '../../models/overlay.js';
@@ -147,20 +147,30 @@ export class DensityStreams {
    * release (`live: false`); the rest live.
    */
   edit(structure: Ref, channel: string, field: DensityField): Transaction<unknown> {
+    return this.transactions.begin(this.editSpec(structure, channel, field));
+  }
+
+  /** What `edit` begins, for a control that begins its own (`transactions.field`: a row's color). */
+  editSpec(
+    structure: Ref,
+    channel: string,
+    field: DensityField,
+    commands: () => { run(id: string, args: object, o: object): Promise<TxSent> } = this.commands as never,
+  ): TxSpec<unknown> {
     const fieldOf = (s: StreamingState | undefined) =>
       (s?.channels.find((c) => c.name === channel) as unknown as Record<string, unknown> | undefined)?.[field];
-    return this.transactions.begin<unknown>({
+    return {
       key: densityKey(structure, channel, field),
       read: derive(this.#committed, (m) => fieldOf(m.get(structure))),
       live: field !== 'level',
       label: 'Density streaming',
-      send: (value, { gesture }) => {
+      send: (value, { gesture, signal }) => {
         // a channel's args carry its eye (`on`): the latest intent (an eye unticked a moment ago, still being sent, is
         // off), never the committed one; the field sent over it (the eye itself, for `on`)
         const on = this.state.value.get(structure)?.channels.find((c) => c.name === channel)?.on ?? true;
         const channels = { [channel]: { on, [field]: value } };
-        return this.commands().run('volume.set-streaming', { structure, channels } as never, { gesture });
+        return commands().run('volume.set-streaming', { structure, channels }, { gesture, signal });
       },
-    });
+    };
   }
 }

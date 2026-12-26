@@ -1,0 +1,49 @@
+<!DOCTYPE html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>Struct*: fewer tabs</title>
+    <style>
+      .page {
+        box-sizing: border-box;
+        min-height: 100vh;
+        padding: 20px 28px 28px;
+        background: #fbf7ef;
+        color: #33291c;
+        font: 17px / 1.5 Georgia, serif;
+      }
+      .page h1 {
+        margin: 0 0 4px;
+        color: #7a2e1d;
+        font-size: 26px;
+        letter-spacing: 0.02em;
+      }
+      .page p {
+        margin: 0 0 12px;
+        max-width: 42em;
+      }
+      .page > p input {
+        padding: 6px 10px;
+        border: 2px solid #c9b79a;
+        border-radius: 0;
+        background: #fff;
+        color: inherit;
+        font: inherit;
+      }
+
+      .page #viewer {
+        height: 560px;
+      }
+    </style>
+  </head>
+  <body style="margin: 0">
+    <main class="page">
+      <h1>Crystal club: the reading room</h1>
+      <p>Click a residue and write what you see: each has its own note.</p>
+      <p><input aria-label="Search" placeholder="Search the club" /></p>
+      <div id="viewer"></div>
+    </main>
+    <script type="module" src="./index.js"></script>
+  </body>
+</html>

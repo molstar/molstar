@@ -9,9 +9,13 @@
 // what it declared (a command, behavior, format, prefix or session kind it did not declare fails the load; a declared
 // command missing does too).
 
+import type { StateTransformer } from '@molstar/core/state';
+import type { DataFormatProvider } from '@molstar/engine/state/formats/provider';
 import type { CommandDefinition } from '@molstar/ui/commands/types';
+import { standsFor } from '../commands/adapter.js';
 import type { StructCommand, StructCommandContext } from '../commands/types.js';
 import { kindOfTransformer } from '../session/kinds.js';
+import { builtInTransformers } from '../session/transformers.js';
 import type { LazyStructExtension, StructExtension } from '../spec.js';
 
 type Def = CommandDefinition<StructCommandContext>;
@@ -69,6 +73,28 @@ export function stubProblem(stub: LazyStructExtension, ext: StructExtension): st
   );
 }
 
+/**
+ * The cells its formats' readers make, which its stub does not name among its session kinds: a session holding one would
+ * open without loading the part. Read from the readers it registered (`DataFormatProvider.transformers`); the engine's
+ * own transformers are known without it.
+ */
+export function formatKindsProblem(
+  stub: LazyStructExtension,
+  ext: StructExtension,
+  registered: readonly { readonly name: string; readonly provider: Pick<DataFormatProvider, 'transformers'> }[],
+): string | undefined {
+  const own = new Set((ext.formats ?? []).map((f) => f.id));
+  const made = (mine: boolean) =>
+    registered
+      .filter((f) => own.has(f.name) === mine)
+      .flatMap((f): readonly StateTransformer[] => f.provider.transformers ?? []);
+  const known = new Set([...builtInTransformers(), ...made(false)]);
+  const kinds = made(true)
+    .filter((t) => !known.has(t))
+    .map((t) => kindOfTransformer(t.id) ?? t.id.replace('.', ':'));
+  return undeclared('session kinds (its formats’ cells)', kinds, stub.stub.session?.kinds);
+}
+
 /** Its commands against the stub's: one it did not declare, or one declared it does not bring. */
 export function commandProblem(stub: LazyStructExtension, commands: readonly StructCommand[]): string | undefined {
   const ids = commands.map((c) => c.id);
@@ -116,6 +142,7 @@ export function stubCommand(stub: Def): StubCommand {
       return d ? { ...d, configurable: true } : undefined;
     },
   });
+  standsFor(definition, () => loaded ?? stub);
   return {
     id: stub.id,
     definition,

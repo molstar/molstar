@@ -10,8 +10,8 @@ built on a headless plugin) and Seq\* (a sequence viewer).
 
 <!-- prettier-ignore-start -->
 :::caution[Work in progress]
-v6 is in development. 6.0.0-dev.1 is a pre-release, published to npm under the `dev` tag: APIs can still change between
-pre-releases. For production, use 5.x and the [v5 documentation](/docs/v5/).
+v6 is in development. Nothing of it is on npm yet ([how to check](/docs/v6/start/installation/#which-version-to-write)); pre-releases
+will come under the `dev` tag, and APIs can change between them. For production, use 5.x and the [v5 documentation](/docs/v5/).
 :::
 <!-- prettier-ignore-end -->
 
@@ -37,8 +37,8 @@ pre-releases. For production, use 5.x and the [v5 documentation](/docs/v5/).
   the shared `@molstar/ui` package. The classic plugin UI and Viewer stay available (`@molstar/plugin-ui-v5`,
   `@molstar/viewer-v5`). See [Struct\*](/docs/v6/viewers/struct/).
 - **MolViewSpec and the query languages stand alone.** `@molstar/mvs-builder` writes and validates MolViewSpec files
-  without the Mol\* runtime, and `@molstar/struct-query-language` holds MolScript and the PyMOL, VMD and Jmol
-  transpilers. See [MolViewSpec and the query language](/docs/v6/library/molviewspec/).
+  without the Mol\* runtime, and `@molstar/struct-query-language` holds MolScript and the PyMOL, VMD, ChimeraX and Jmol
+  transpilers. See [MolViewSpec](/docs/v6/molviewspec/) and the [query languages](/docs/v6/selections/query-language/).
 
 ## Where to start
 
@@ -48,11 +48,15 @@ pre-releases. For production, use 5.x and the [v5 documentation](/docs/v5/).
 - **Viewers**: [Struct\*](/docs/v6/viewers/struct/), the new structure viewer, and [Seq\*](/docs/v6/viewers/seq/), the
   sequence viewer; their full documentation and live examples are in the
   [UI Storybook](https://molstar.org/ui-storybook/).
-- **Library**: [plugin composition](/docs/v6/library/plugin-composition/), [MolViewSpec](/docs/v6/library/molviewspec/),
-  the [query language](/docs/v6/library/query-language/) and [headless rendering](/docs/v6/library/headless/).
+- **[Selections and commands](/docs/v6/selections/)**: which atoms you mean, in PyMOL's, VMD's or ChimeraX's words, in
+  words of your own, or in code.
+- **MolViewSpec**: [writing and loading](/docs/v6/molviewspec/) scenes, and
+  [a story in a web page](/docs/v6/molviewspec/story-in-a-page/).
+- **Library**: [plugin composition](/docs/v6/library/plugin-composition/),
+  [headless rendering](/docs/v6/library/headless/) and [video export](/docs/v6/library/video-export/).
 - **Graphics**: code that draws next to Mol\* or into its frames, [driving the canvas](/docs/v6/graphics/host-sync/)
   from a host's loop and [composition](/docs/v6/graphics/composition/) with a renderer of the host's own; screen
-  effects, colour and light, video export, and the [representations](/docs/v6/representations/blob-surface/).
+  effects, colour and light, and the [blob surface](/docs/v6/graphics/blob-surface/).
 - **Tools and servers**: the [command-line tools](/docs/v6/tools/command-line/) and the
   [servers](/docs/v6/tools/servers/).
 - **Contributing**: [the workspace](/docs/v6/contributing/workspace/), tests, apps and releases.

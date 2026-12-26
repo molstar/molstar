@@ -213,10 +213,11 @@ prolly not show it at all for things that don't have the animation".
   scrubber is for the few who rewatch, and a corner over the canvas should cover little (`viewerSpec.playback.expanded`
   sets the default).
 - **Two plays, told apart by place and glyph**: the step controls' Play (▶) plays the story (a step shows for its
-  duration, its animation plays on show when it autoplays); the animation's button (`rotate-ccw`, a replay glyph) plays
+  duration, its animation plays on show when it autoplays); the animation's button (▶ in a circle) plays
   the step's animation from the scrubber's place ("Play the animation from here"), from the start at its end ("Replay
-  the animation"), Pause while it plays. Pause on either stops all that plays (`snapshot.stop`). Why a replay glyph:
-  the same ▶ twice read as one button (the author: "we should use a different icon, like 'rewind' or something").
+  the animation"), Pause while it plays. Pause on either stops all that plays (`snapshot.stop`). Why the circle:
+  the same ▶ twice read as one button (the author: "we should use a different icon, like 'rewind' or something"). The turned arrow is its sign at the end only: on an
+  animation not played yet it said "again".
 - **States**: none (one step and no animation, one frame: no bar, EC-110); idle (Play); playing (Pause: the stop always
   in view, ux-principles.md 10); at the end (Replay); looping (the loop mark, the scrubber wraps); **a step with no
   animation: nothing of the animation's** (no control, no scrubber; `viewerSpec.playback.keepClip` off), the step

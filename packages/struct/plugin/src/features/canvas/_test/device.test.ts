@@ -76,8 +76,11 @@ function leaves(side: 'look' | 'device') {
   return out;
 }
 
-/** The device's defaults that are not the engine's: the checkers behind a transparent background, on. */
-const OwnDefaults: Readonly<Record<string, unknown>> = { checkeredTransparentBackground: true };
+/** The device's defaults that are not the engine's: the checkers behind a transparent background, on; the axes' place. */
+const OwnDefaults: Readonly<Record<string, unknown>> = {
+  checkeredTransparentBackground: true,
+  'camera.helper': DeviceDefaults.cameraHelper,
+};
 
 const at = (props: Any, path: string) => path.split('.').reduce((o, k) => o?.[k], props);
 const over = (key: string, item: string, v: unknown) => ({ [key]: { ...DeviceDefaults[key], [item]: v } });

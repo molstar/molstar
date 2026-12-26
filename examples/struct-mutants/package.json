@@ -1,0 +1,47 @@
+{
+  "name": "@molstar/struct-mutants-example",
+  "version": "6.0.0-dev.0",
+  "private": true,
+  "type": "module",
+  "description": "Struct*: picking residues in your own page with the viewer's Selection panel, its text field and its bar",
+  "license": "MIT",
+  "engines": {
+    "node": ">=22.13.0"
+  },
+  "exports": {
+    "./start": {
+      "molstar-src": "./src/start.ts",
+      "types": "./lib/start.d.ts",
+      "import": "./lib/start.js"
+    },
+    "./src/*": "./src/*",
+    "./src/_test/*": null
+  },
+  "files": [
+    "lib",
+    "src",
+    "!**/_test/**"
+  ],
+  "scripts": {
+    "build": "node ../../scripts/esbuild/app.mjs examples/struct-mutants --prd",
+    "typecheck": "tsc -b",
+    "dev": "node ../../scripts/esbuild/app.mjs examples/struct-mutants --dev"
+  },
+  "dependencies": {
+    "@molstar/model": "workspace:^",
+    "@molstar/struct-plugin": "workspace:^",
+    "@molstar/struct-viewer": "workspace:^",
+    "tslib": "catalog:"
+  },
+  "devDependencies": {
+    "@types/node": "catalog:",
+    "@types/webxr": "catalog:",
+    "typescript": "catalog:",
+    "vitest": "catalog:"
+  },
+  "molstar": {
+    "entry": "src/index.ts",
+    "format": "esm",
+    "filename": "index.js"
+  }
+}

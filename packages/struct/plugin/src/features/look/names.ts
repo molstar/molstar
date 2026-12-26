@@ -10,7 +10,7 @@
 // loaded by the first loader that hands names.
 
 import type { PluginContext } from '@molstar/engine/context';
-import { EngineColorThemes, EngineSizeThemes, EngineVolumeColorThemes } from './engine-themes.js';
+import { EngineColorThemes, EngineSizeThemes, EngineVolumeColorThemes, ExternalColorThemes } from './engine-themes.js';
 import type { LookNames, LookRegistry } from './lazy.js';
 
 /** Registers what it can of `names` through `registry`; returns the names still missing, in order. */
@@ -23,7 +23,7 @@ export async function resolveNames(registry: LookRegistry, engine: PluginContext
       names.colorThemes,
       async (name) => {
         if (await registry.theme(name)) return true;
-        const load = EngineColorThemes[name];
+        const load = EngineColorThemes[name] ?? ExternalColorThemes[name];
         if (load) await registry.ensure(`theme:${name}`, load);
         return s.themes.colorThemeRegistry.has(name);
       },

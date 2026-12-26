@@ -3,6 +3,9 @@
   "version": "6.0.0-dev.1",
   "type": "module",
   "description": "Mol* plugin engine: PluginContext, the state tree, transforms, formats, builders and behaviors; Struct* and the classic UI run on it",
+  "keywords": [
+    "molstar"
+  ],
   "license": "MIT",
   "repository": {
     "type": "git",

@@ -1,7 +1,8 @@
 /**
- * Copyright (c) 2019 mol* contributors, licensed under MIT, See LICENSE file for more info.
+ * Copyright (c) 2019-2026 mol* contributors, licensed under MIT, See LICENSE file for more info.
  *
  * @author Alexander Rose <alexander.rose@weirdbyte.de>
+ * @author David Sehnal <david.sehnal@gmail.com>
  */
 
 import { Task, type RuntimeContext } from '@molstar/core/task';
@@ -85,8 +86,14 @@ export async function parseDsn6Values(
   littleEndian: boolean,
 ) {
   if (!littleEndian) {
-    // even though the values are one byte they need to be swapped like they are 2
-    SimpleBuffer.flipByteOrderInPlace2(source.buffer);
+    // even though the values are one byte they need to be swapped like they are 2; in a copy: `source` may be a view of
+    // the file's bytes, which stay as they are (they are saved, and may be read again)
+    const swapped = new Uint8Array(source.length);
+    for (let i = 0, n = source.length - 1; i < n; i += 2) {
+      swapped[i] = source[i + 1];
+      swapped[i + 1] = source[i];
+    }
+    source = swapped;
   }
 
   const { divisor, summand, xExtent, yExtent, zExtent } = header;

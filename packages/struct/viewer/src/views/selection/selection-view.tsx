@@ -10,7 +10,10 @@
 // then the action sections in order, each with its form and one Apply on the selection, greyed with the reason; the
 // extensions' sections after. All state is `SelectionPanelModel`'s; this only draws it, and every action is a command.
 
+import type { Pieces } from '../../pieces.js';
 import { derive, type ReadonlyState, State } from '@molstar/core/reactive';
+import { LazyPart } from '@molstar/ui/components/content/lazy-part';
+import { LoadOnce } from '@molstar/ui/load-once';
 import { ActionFooter } from '@molstar/ui/components/action-footer/action-footer';
 import type { Action } from '@molstar/ui/components/action/action';
 import { ActionToolbar, Button, type ActionToolbarItem } from '@molstar/ui/components/button/button';
@@ -28,14 +31,13 @@ import { SectionList } from '@molstar/ui/shell/section-list';
 import { ViewEmpty, ViewStack, ViewToolbar } from '@molstar/ui/components/view/blocks';
 import { ViewRow } from '@molstar/ui/components/view/row';
 import type { StructResult } from '@molstar/struct-plugin';
-import type { StructViewContext } from '../../spec.js';
+import type { PanelContext } from '../../panels/panel.js';
 import { RepresentationsWords } from './clipping-model.js';
 import { ClippingBody } from './clipping-view.js';
 import { ChoiceRow } from '@molstar/ui/components/field/choice-row';
 import { Row } from '@molstar/ui/components/field/row';
-import type { MoveBody as MoveBodyFn } from './move-view.js';
 import { MeasureBody } from './measure-view.js';
-import type { SuperposeBody as SuperposeBodyFn } from './superpose-view.js';
+import { Picking } from './pick-view.js';
 import {
   LayerColors,
   type LayerKind,
@@ -99,15 +101,16 @@ function SummaryActions(props: { model: SelectionPanelModel }) {
     if (now?.items && at) openMenuBy(at, [...(typeof now.items === 'function' ? now.items() : now.items)]);
     else now?.run?.(at);
   };
+  const focus: ActionToolbarItem = {
+    id: 'focus',
+    label: 'Focus',
+    icon: 'focus',
+    reason: needs,
+    tip: 'Frame the selection',
+    run: () => void model.focus(),
+  };
   const actions: ActionToolbarItem[] = [
-    {
-      id: 'focus',
-      label: 'Focus',
-      icon: 'focus',
-      reason: needs,
-      tip: 'Frame the selection',
-      run: () => void model.focus(),
-    },
+    ...(model.canFocus ? [focus] : []),
     {
       id: 'clear',
       label: 'Clear',
@@ -135,6 +138,7 @@ function SummaryActions(props: { model: SelectionPanelModel }) {
 /** The summary block: the count, a line per structure, Focus, Clear and the menu (…); empty, the hint by mode. */
 function Summary(props: { model: SelectionPanelModel }) {
   const { model } = props;
+  const save = model.pending.action('save', { label: 'Save', run: () => model.saveAs() });
   const menuButton = () =>
     menuTrigger(
       <Button
@@ -188,11 +192,9 @@ function Summary(props: { model: SelectionPanelModel }) {
               value={name}
               aria-label="Name"
               onInput={(v) => model.saving.set(v)}
-              onSubmit={() => void model.saveAs()}
+              onSubmit={() => save.run?.()}
             />
-            <Button variant="primary" size="sm" onClick={() => void model.saveAs()}>
-              Save
-            </Button>
+            <Button variant="primary" size="sm" action={save} labelled />
             <Button variant="ghost" size="sm" onClick={() => model.saving.set(undefined)}>
               Cancel
             </Button>
@@ -234,7 +236,11 @@ function Section(props: {
             footer: () => {
               const footer = () => (
                 <ActionFooter
-                  action={{ label: props.label ?? 'Apply', reason, run: () => void props.apply?.() }}
+                  action={model.pending.action(id, {
+                    label: props.label ?? 'Apply',
+                    reason,
+                    run: () => props.apply?.(),
+                  })}
                   {...(props.secondary ? { secondary: props.secondary } : {})}
                 />
               );
@@ -276,13 +282,13 @@ function ColorSection(props: { model: SelectionPanelModel }) {
       label="Apply"
       apply={() => model.applyLayer()}
       // no Reset (it added an entry): each entry its own ✕, Clear all at the footer's start (the author, 2026-11-30)
-      secondary={{
+      secondary={model.pending.action('color:clear', {
         label: 'Clear all',
-        run: () => void model.clearLayers(),
+        run: () => model.clearLayers(),
         reason: derive(model.layers, (l) =>
           l.length ? undefined : 'Nothing to clear: no color, transparency or glow here',
         ),
-      }}
+      })}
       trailing={count(model.layers)}
     >
       {() => (
@@ -334,14 +340,17 @@ function ColorSection(props: { model: SelectionPanelModel }) {
             actions={[
               {
                 id: 'erase',
-                label: derive(
-                  model.layerKind,
-                  (k) => `Clear ${LayerKinds.find(([v]) => v === k)?.[1].toLowerCase() ?? k} on the selection`,
-                ),
-                icon: 'squares-subtract',
+                ...model.pending.action('color:erase', {
+                  label: derive(
+                    model.layerKind,
+                    (k) => `Clear ${LayerKinds.find(([v]) => v === k)?.[1].toLowerCase() ?? k} on the selection`,
+                  ),
+                  icon: 'squares-subtract',
+                  run: () => model.resetLayer(),
+                }),
+                short: undefined,
                 labelled: true,
                 tip: 'Erase this kind on the selected atoms: an entry that clears what the ones above put there',
-                run: () => void model.resetLayer(),
               },
             ]}
           />
@@ -352,38 +361,17 @@ function ColorSection(props: { model: SelectionPanelModel }) {
   );
 }
 
-/** Move's body, its model and view loaded the first time the section opens (their own chunk). */
-function LazyMove(props: { model: SelectionPanelModel }) {
-  type Loaded = { model: Awaited<ReturnType<SelectionPanelModel['moveSection']>>; Body: typeof MoveBodyFn };
-  const loaded = new State<Loaded | undefined>(undefined);
-  void Promise.all([props.model.moveSection(), import('./move-view.js')]).then(([model, { MoveBody }]) =>
-    loaded.set({ model, Body: MoveBody }),
-  );
-  // made in the region's scope once loaded (an element made after an await has no scope)
-  return <Show when={loaded}>{(l) => <l.Body model={l.model} />}</Show>;
-}
-
-/** Superpose's body, its model and view loaded the first time the section opens (their own chunk). */
-function LazySuperpose(props: { model: SelectionPanelModel; ready: State<boolean> }) {
-  type Loaded = { model: Awaited<ReturnType<SelectionPanelModel['superposeSection']>>; Body: typeof SuperposeBodyFn };
-  const loaded = new State<Loaded | undefined>(undefined);
-  void Promise.all([props.model.superposeSection(), import('./superpose-view.js')]).then(
-    ([model, { SuperposeBody }]) => {
-      loaded.set({ model, Body: SuperposeBody });
-      props.ready.set(true);
-    },
-  );
-  return <Show when={loaded}>{(l) => <l.Body model={l.model} />}</Show>;
-}
-
 /** The panel's sections in order: each its form and Apply. */
-function Sections(props: { model: SelectionPanelModel }) {
+function Sections(props: { model: SelectionPanelModel; pieces: Pieces }) {
   const { model } = props;
-  // Superpose's body is loaded the first time it opens: its footer waits for it
-  const superposeReady = new State(false);
-  return (
-    <ExpandableList>
-      <ColorSection model={model} />
+  // Move's and Superpose's bodies, each its model and its view, are chunks loaded as their section first opens; the
+  // footer of Superpose waits for its body
+  const move = new LoadOnce(() => Promise.all([model.moveSection(), import('./move-view.js')]));
+  const superpose = new LoadOnce(() => Promise.all([model.superposeSection(), import('./superpose-view.js')]));
+  // no Focus card (decided): the header's Focus is the way in, Scene's Focus row the place to keep it
+  const sections: { readonly [K in SelectionSectionId]: () => Child } = {
+    color: () => <ColorSection model={model} />,
+    'show-as': () => (
       <Section
         model={model}
         id="show-as"
@@ -426,46 +414,81 @@ function Sections(props: { model: SelectionPanelModel }) {
               </Show>
             </FormGroup>
             {/* a removal is Scene's: its row's ⋯ (mocks › Show as) */}
-            <p class="msui-muted msui-block" data-show-as-hint="">
-              A representation is removed from its row in Scene.
-            </p>
-            <ActionToolbar
-              label="Show as actions"
-              actions={[
-                { id: 'scene', label: 'Open Scene', icon: 'layers', labelled: true, run: () => void model.openScene() },
-              ]}
-            />
+            {model.hasScene ? (
+              <>
+                <p class="msui-muted msui-block" data-show-as-hint="">
+                  A representation is removed from its row in Scene.
+                </p>
+                <ActionToolbar
+                  label="Show as actions"
+                  actions={[
+                    {
+                      id: 'scene',
+                      label: 'Open Scene',
+                      icon: 'layers',
+                      labelled: true,
+                      run: () => void model.openScene(),
+                    },
+                  ]}
+                />
+              </>
+            ) : null}
           </>
         )}
       </Section>
+    ),
+    measure: () => (
       <Section model={model} id="measure" trailing={count(model.measure.added)}>
         {() => <MeasureBody model={model.measure} />}
       </Section>
-      {/* no Apply: its kinds are its actions (Measure's shape) */}
-      <Section model={model} id="clipping" trailing={count(model.clipping.cuts)}>
-        {() => <ClippingBody model={model.clipping} selected={derive(model.summary, (s) => !s.empty)} />}
-      </Section>
+    ),
+    clipping: () => {
+      const { clipping } = model;
+      if (!clipping) return null;
+      return (
+        <Section model={model} id="clipping" trailing={count(clipping.cuts)}>
+          {() => <ClippingBody model={clipping} selected={derive(model.summary, (s) => !s.empty)} />}
+        </Section>
+      );
+    },
+    move: () => (
       <Section model={model} id="move">
-        {() => <LazyMove model={model} />}
+        {() => (
+          <LazyPart code={move} what="Move">
+            {([m, { MoveBody }]) => <MoveBody model={m} />}
+          </LazyPart>
+        )}
       </Section>
+    ),
+    superpose: () => (
       <Section
         model={model}
         id="superpose"
         label="Superpose"
         apply={() => model.superpose()}
         trailing={count(model.superposed)}
-        ready={superposeReady}
+        ready={derive(superpose.state, (s) => s === 'loaded')}
       >
-        {() => <LazySuperpose model={model} ready={superposeReady} />}
+        {() => (
+          <LazyPart code={superpose} what="Superpose">
+            {([m, { SuperposeBody }]) => <SuperposeBody model={m} />}
+          </LazyPart>
+        )}
       </Section>
-      {/* no Focus card (decided): the header's Focus is the way in, Scene's Focus row the place to keep it */}
-    </ExpandableList>
-  );
+    ),
+  };
+  // those a host leaves, in its order (viewer › Composition, Pieces)
+  const ids = props.pieces.sections('selection', Object.keys(sections) as SelectionSectionId[]);
+  return <ExpandableList>{ids.map((id) => sections[id]())}</ExpandableList>;
 }
 
 /** The default Selection (a `rail-tab` part's view). */
-export const SelectionView = domView<StructViewContext>(({ ctx }) => {
-  const model = new Model({ plugin: ctx.plugin, run: ctx.viewer.run }, ctx.viewer.spec.selection);
+export const SelectionView = domView<PanelContext>(({ ctx }) => {
+  const { shared, apart } = ctx.viewer;
+  const model = new Model({ plugin: ctx.plugin, run: ctx.viewer.run }, ctx.viewer.spec.selection, {
+    open: shared.of('selection.open', () => new State<readonly SelectionSectionId[]>(['color'])),
+    alone: !!apart,
+  });
   onCleanup(() => void model.dispose());
   // the bar's Color, "Measure…", "Clip…" open their section here (`view.show-section`)
   const focus = ctx.focus.subscribe((s) => model.show(s));
@@ -474,8 +497,9 @@ export const SelectionView = domView<StructViewContext>(({ ctx }) => {
   void model.readTypes();
   return (
     <ViewStack gap="sections">
+      {apart ? <Picking host={ctx.viewer} apart={apart} /> : null}
       <Summary model={model} />
-      <Sections model={model} />
+      <Sections model={model} pieces={ctx.viewer.places.pieces} />
       <SectionList shell={ctx.shell} slot="selection-section" ctx={ctx} collapsed />
     </ViewStack>
   );

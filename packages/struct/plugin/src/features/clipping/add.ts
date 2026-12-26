@@ -91,6 +91,7 @@ export function addCommand(ctx: StructFeatureContext, keep: KeepWhole) {
           !(args.params as CutParams | undefined)?.representations))
         ? 'Around keeps what is around a target: name a target or a node, not everything'
         : targetRefusal(targets, args.target as TargetInput | undefined),
+    usesCanvas: (args) => !!args.drawn,
     async run(args) {
       const p = args.params ?? {};
       // an unknown place is refused by its params' check (`invalid`)

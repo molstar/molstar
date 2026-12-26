@@ -11,7 +11,7 @@
 
 import { Model } from '@molstar/model/model/structure/model';
 import type { LazyStructExtension } from '@molstar/struct-plugin';
-import { PDBeCommandIds as Ids, PDBeId, QualityLabelId, QualityThemeName } from './struct/types.js';
+import { PDBeCommandIds as Ids, PDBeId, QualityLabelId, QualityThemeName, QualityTrackId } from './struct/types.js';
 
 export {
   type DomainRow,
@@ -21,6 +21,7 @@ export {
   type PreferredAssembly,
   QualityLabelId,
   QualityThemeName,
+  QualityTrackId,
   type StructureArgs,
 } from './struct/types.js';
 
@@ -45,6 +46,14 @@ export const PDBe: LazyStructExtension = {
       },
     ],
     labels: [{ id: QualityLabelId, priority: 5 }],
+    // added by the person: its report is PDBe's, asked for the entry (or the file's own)
+    sequenceTracks: [
+      {
+        id: QualityTrackId,
+        label: 'Quality issues',
+        applies: ({ data }) => !!data?.models.some((m) => Model.hasPdbId(m)) || 'For an entry of the PDB',
+      },
+    ],
   },
   load: () => import('./struct/plugin.js').then((m) => m.PDBeLoaded),
 };

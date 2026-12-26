@@ -100,6 +100,7 @@ export const DscifProvider = DataFormatProvider({
   isApplicable: (info, data) => {
     return guessCifVariant(info, data) === 'dscif' ? true : false;
   },
+  transformers: [ParseCif, VolumeFromDensityServerCif],
   parse: async (plugin, data, params?: DsCifParams) => {
     const cifCell = await plugin.build().to(data).apply(ParseCif).commit();
     const b = plugin.build().to(cifCell);

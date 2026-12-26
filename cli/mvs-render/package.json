@@ -3,6 +3,12 @@
   "version": "6.0.0-dev.1",
   "type": "module",
   "description": "Command-line tool that renders images from MolViewSpec files (`mvs-render`)",
+  "keywords": [
+    "molstar",
+    "cli",
+    "molviewspec",
+    "render"
+  ],
   "license": "MIT",
   "repository": {
     "type": "git",

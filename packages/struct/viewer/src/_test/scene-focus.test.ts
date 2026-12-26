@@ -13,7 +13,7 @@ import { type SceneRow, SceneTreeModel } from '../views/scene/scene-tree.js';
 import { defaultPlugin, ligandsCif, load1cbs } from './fixture.js';
 
 // Scene's Focus group (viewer › Scene › Focus), headless: a real plugin. The group holds what is focused (its name,
-// Keep this view, Unfocus; picked, its options in the inspector) and a folded Recent of distinct names, nothing else;
+// Keep this view, Clear focus; picked, its options in the inspector) and a folded Recent of distinct names, nothing else;
 // what is focused is picked in Entities (a row's Focus, a double-click; Add to the focus) or on the canvas.
 
 let plugin: StructPlugin;
@@ -101,9 +101,9 @@ describe("Scene's Focus group", () => {
     await loadCif(entitiesCif(), 'entities');
     await tick();
     const row = await entities(m);
-    const hem = row('HEM 508 | B [auth A]');
+    const hem = row('HEM 508 | A [B in the file]');
     expect(hem.kind).toBe('residue');
-    menuItem(m, hem, 'focus')!.run();
+    menuItem(m, hem, 'core.node.focus')!.run();
     await tick();
     expect(ran.at(-1)).toMatchObject({ id: 'focus.set', args: { target: `@${hem.id}` } });
     expect(plugin.models.focus.current.value).toBeDefined();
@@ -111,9 +111,9 @@ describe("Scene's Focus group", () => {
     const rows = focusRows(m);
     expect(rows.map((r) => r.focus)).toEqual(['current']);
     expect(rows[0].key).toBe(FocusKey);
-    expect(text(m, rows[0])).toBe('HEM 508 | B [auth A]');
+    expect(text(m, rows[0])).toBe('HEM 508 | A [B in the file]');
     expect(m.facts(rows[0]).value).toMatch(/^\d+ Å around$/);
-    expect(m.menu(rows[0]).map((i) => i.id)).toEqual(['frame', 'keep', 'unfocus']);
+    expect(m.menu(rows[0]).map((i) => i.id)).toEqual(['core.focus.frame', 'core.focus.keep', 'core.focus.clear']);
   });
 
   it('a double-click (activate) on an entity or chain row focuses it, named by its words', async () => {
@@ -125,9 +125,9 @@ describe("Scene's Focus group", () => {
     await tick();
     expect(text(m, focusRows(m)[0])).toBe('Cytochrome P450 3A4');
     expect(plugin.targets.resolve(plugin.models.focus.current.value!.target).count.residues).toBe(3);
-    m.activate(row('G [auth B]'));
+    m.activate(row('B [G in the file]'));
     await tick();
-    expect(text(m, focusRows(m)[0])).toBe('G [auth B] · water');
+    expect(text(m, focusRows(m)[0])).toBe('B [G in the file] · water');
   });
 
   it('Add to the focus (Entities, while something is focused): one union in the structure', async () => {
@@ -135,10 +135,10 @@ describe("Scene's Focus group", () => {
     await loadCif(entitiesCif(), 'entities');
     await tick();
     const row = await entities(m);
-    expect(menuItem(m, row('HEM 508 | B [auth A]'), 'add-focus')).toBeUndefined();
-    menuItem(m, row('HEM 508 | B [auth A]'), 'focus')!.run();
+    expect(menuItem(m, row('HEM 508 | A [B in the file]'), 'core.node.add-focus')).toBeUndefined();
+    menuItem(m, row('HEM 508 | A [B in the file]'), 'core.node.focus')!.run();
     await tick();
-    menuItem(m, row('HEM 509 | F [auth B]'), 'add-focus')!.run();
+    menuItem(m, row('HEM 509 | B [F in the file]'), 'core.node.add-focus')!.run();
     await tick();
     expect(ran.at(-1)).toMatchObject({ id: 'focus.set', args: { add: true } });
     expect(plugin.models.focus.current.value?.target.select).toMatchObject({ combine: 'union' });
@@ -149,7 +149,7 @@ describe("Scene's Focus group", () => {
     await loadCif(entitiesCif(), 'entities');
     await tick();
     const row = await entities(m);
-    const names = ['HEM 508 | B [auth A]', 'HEM 509 | F [auth B]', 'Man3GlcNAc2', 'xylosylated glycan'];
+    const names = ['HEM 508 | A [B in the file]', 'HEM 509 | B [F in the file]', 'Man3GlcNAc2', 'xylosylated glycan'];
     for (const n of [...names, 'Cytochrome P450 3A4', 'water', names[0]]) {
       m.activate(row(n));
       await tick();
@@ -174,12 +174,11 @@ describe("Scene's Focus group", () => {
     await tick();
     expect(m.picked.value).toBe(water.key);
     expect(ran.slice(before)).toEqual([]);
-    // a second click unpicks, as on every row; a third picks again
+    // a second click keeps it, as on every row
     m.pick(water);
-    expect(m.picked.value).toBeUndefined();
-    m.pick(water);
+    expect(m.picked.value).toBe(water.key);
     // Focus again: its menu, a double-click (activate); the focused row then picked in its place
-    expect(menuItem(m, water, 'again')).toBeTruthy();
+    expect(menuItem(m, water, 'core.focus.again')).toBeTruthy();
     m.activate(water);
     await tick();
     expect(ran.at(-1)).toMatchObject({ id: 'focus.again' });
@@ -202,7 +201,7 @@ describe("Scene's Focus group", () => {
     m.pick(water);
     m.activate(row('xylosylated glycan'));
     await tick();
-    menuItem(m, water, 'again')!.run();
+    menuItem(m, water, 'core.focus.again')!.run();
     await tick();
     // the target focused is water's own (not the entry now at its old index), and named by it
     const norm = (t: object) => JSON.stringify(plugin.targets.normalize(t as never));
@@ -223,7 +222,7 @@ describe("Scene's Focus group", () => {
     const water = recent(m)[0];
     m.pick(water);
     expect(m.picked.value).toBe(water.key);
-    menuItem(m, water, 'again')!.run();
+    menuItem(m, water, 'core.focus.again')!.run();
     await tick();
     expect(ran.at(-1)).toMatchObject({ id: 'focus.again' });
     expect(m.picked.value).toBe(FocusKey);
@@ -237,8 +236,8 @@ describe("Scene's Focus group", () => {
     await loadCif(entitiesCif(), 'entities');
     await tick();
     const row = await entities(m);
-    await m.focus!.focus(`@${row('HEM 508 | B [auth A]').id}`, 'heme');
-    await m.focus!.focus(`@${row('HEM 509 | F [auth B]').id}`, 'heme');
+    await m.focus!.focus(`@${row('HEM 508 | A [B in the file]').id}`, 'heme');
+    await m.focus!.focus(`@${row('HEM 509 | B [F in the file]').id}`, 'heme');
     m.activate(row('Cytochrome P450 3A4'));
     await tick();
     m.pick(fold(m)!);
@@ -251,7 +250,7 @@ describe("Scene's Focus group", () => {
     expect(plugin.models.focus.current.value!.label).toMatch(/HEM 508/);
   });
 
-  it('the focused row picked: its options in the inspector, the camera stays; Frame again by its menu or a double-click; Unfocus ends both', async () => {
+  it('the focused row picked: its options in the inspector, the camera stays; Frame again by its menu or a double-click; Clear focus ends both', async () => {
     const m = make();
     await load1cbs(plugin);
     await plugin.commands.run('focus.set', { target: 'ligand' });
@@ -261,13 +260,13 @@ describe("Scene's Focus group", () => {
     expect(m.picked.value).toBe(FocusKey);
     // a click picks only: no frame
     expect(ran.slice(before)).toEqual([]);
-    menuItem(m, focusRows(m)[0], 'frame')!.run();
+    menuItem(m, focusRows(m)[0], 'core.focus.frame')!.run();
     expect(ran.at(-1)).toMatchObject({ id: 'camera.frame' });
     ran = [];
     m.activate(focusRows(m)[0]);
     expect(ran.at(-1)).toMatchObject({ id: 'camera.frame' });
     m.menu(focusRows(m)[0])
-      .find((i) => i.id === 'unfocus')!
+      .find((i) => i.id === 'core.focus.clear')!
       .run();
     await tick();
     expect(ran.at(-1)).toMatchObject({ id: 'focus.clear' });
@@ -276,7 +275,7 @@ describe("Scene's Focus group", () => {
     expect(m.picked.value).toBeUndefined();
   });
 
-  it('Clear focus (Esc, the pill, Unfocus): the group goes with the focus, never "nothing focused"', async () => {
+  it('Clear focus (Esc, the pill, the row): the group goes with the focus, never "nothing focused"', async () => {
     const m = make();
     await load1cbs(plugin);
     await plugin.commands.run('focus.set', { target: 'ligand' });
@@ -291,7 +290,7 @@ describe("Scene's Focus group", () => {
     expect(focusRows(m)).toEqual([]);
   });
 
-  it("v5's Reset with a view: Unfocus and reset the camera", async () => {
+  it("v5's Reset with a view: Clear focus and reset camera", async () => {
     const m = make();
     await load1cbs(plugin);
     await plugin.commands.run('focus.set', { target: 'ligand' });
@@ -302,7 +301,7 @@ describe("Scene's Focus group", () => {
       .mockImplementation((id: string) =>
         id === 'camera.reset' ? { ...describe(id), available: true } : describe(id),
       );
-    const reset = m.menu(focusRows(m)[0]).find((i) => i.id === 'reset')!;
+    const reset = m.menu(focusRows(m)[0]).find((i) => i.id === 'core.focus.reset')!;
     spy.mockRestore();
     reset.run();
     await tick();
@@ -316,7 +315,7 @@ describe("Scene's Focus group", () => {
     await plugin.commands.run('focus.set', { target: 'ligand' });
     await tick();
     m.menu(focusRows(m)[0])
-      .find((i) => i.id === 'keep')!
+      .find((i) => i.id === 'core.focus.keep')!
       .run();
     await tick();
     expect(ran.at(-1)).toMatchObject({ id: 'focus.keep' });
@@ -359,12 +358,12 @@ describe("Scene's Focus group's words", () => {
     await loadCif(entitiesCif(), 'entities');
     await tick();
     const row = await entities(m);
-    m.activate(row('HEM 508 | B [auth A]'));
+    m.activate(row('HEM 508 | A [B in the file]'));
     await tick();
     const c = plugin.models.focus.current.value!;
     await plugin.commands.run('focus.set', { target: c.target, surroundings: 8 });
     await tick();
-    expect(text(m, focusRows(m)[0])).toBe('HEM 508 | B [auth A]');
+    expect(text(m, focusRows(m)[0])).toBe('HEM 508 | A [B in the file]');
   });
 
   it('the focused structure removed: no throw, the group gone; undone, the recent one reads again', async () => {
@@ -423,7 +422,7 @@ describe('Entities at scale', () => {
 });
 
 describe("Scene's Focus inspector: the surroundings", () => {
-  it('on: its switch and v5’s params as a form (behavior.update); off: said, Turn on through behavior.set-enabled', async () => {
+  it('on: its switch and v5’s params as a form (behavior.update); off and on again through behavior.set-enabled', async () => {
     await load1cbs(plugin);
     await plugin.commands.run('focus.set', { target: 'ligand' });
     await tick();
@@ -437,11 +436,15 @@ describe("Scene's Focus inspector: the surroundings", () => {
     expect(plugin.behaviors.list().find((b) => b.id === SurroundingsBehavior)?.params).toMatchObject({
       ignoreLight: true,
     });
-    await s.set(false);
+    s.switch.setAt('on', false);
+    expect(s.on.value).toBe(false);
+    await plugin.commands.transactions.idle();
     await tick();
     expect(ran.at(-1)).toMatchObject({ id: 'behavior.set-enabled', args: { on: false } });
     expect(s.on.value).toBe(false);
-    await s.set(true);
+    s.switch.setAt('on', true);
+    expect(s.on.value).toBe(true);
+    await plugin.commands.transactions.idle();
     await tick();
     expect(s.on.value).toBe(true);
     await plugin.commands.run('behavior.reset', { id: SurroundingsBehavior });

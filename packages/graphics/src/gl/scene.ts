@@ -13,6 +13,7 @@ import {
   transferTextures,
 } from './render-object.js';
 import { Object3D } from './object3d.js';
+import { Vec3 } from '@molstar/core/math/linear-algebra';
 import type { Frustum3D } from '@molstar/core/math/geometry/primitives/frustum3d';
 import type { Plane3D } from '@molstar/core/math/geometry/primitives/plane3d';
 import { Sphere3D } from '@molstar/core/math/geometry/primitives/sphere3d';
@@ -29,34 +30,57 @@ import { getDrawnBoundingSphere } from './renderable/util.js';
 
 const boundaryHelper = new BoundaryHelper('98');
 
-function calculateBoundingSphere(
-  renderables: GraphicsRenderable[],
+/** Whether `r` counts in the scene's bounds (its bounds as drawn, which are not empty) */
+function isBounded(r: GraphicsRenderable, onlyVisible: boolean) {
+  if (onlyVisible && !r.state.visible) return false;
+  return !!r.values.drawCount.ref.value && !!getDrawnBoundingSphere(r.values).radius;
+}
+
+/**
+ * The scene's bounds: of its content, then as far about its center as what is beside it reaches
+ * (`Representation.State.addition`). Not one boundary of all: that is an approximation, which an object can make
+ * smaller, and a camera whose radius is the scene's would be clipped by what it does not follow.
+ */
+export function calculateBoundingSphere(
+  renderables: readonly GraphicsRenderable[],
   boundingSphere: Sphere3D,
   onlyVisible: boolean,
 ): Sphere3D {
-  boundaryHelper.reset();
-
+  let content = false,
+    additions = false;
   for (let i = 0, il = renderables.length; i < il; ++i) {
-    if (onlyVisible && !renderables[i].state.visible) continue;
-    if (!renderables[i].values.drawCount.ref.value) continue;
+    if (!isBounded(renderables[i], onlyVisible)) continue;
+    if (renderables[i].state.addition) additions = true;
+    else content = true;
+  }
+  // additions alone are the content
+  const beside = content && additions;
 
-    const boundingSphere = getDrawnBoundingSphere(renderables[i].values);
-    if (!boundingSphere.radius) continue;
-
-    boundaryHelper.includeSphere(boundingSphere);
+  boundaryHelper.reset();
+  for (let i = 0, il = renderables.length; i < il; ++i) {
+    const r = renderables[i];
+    if (!isBounded(r, onlyVisible) || (beside && r.state.addition)) continue;
+    boundaryHelper.includeSphere(getDrawnBoundingSphere(r.values));
   }
   boundaryHelper.finishedIncludeStep();
   for (let i = 0, il = renderables.length; i < il; ++i) {
-    if (onlyVisible && !renderables[i].state.visible) continue;
-    if (!renderables[i].values.drawCount.ref.value) continue;
-
-    const boundingSphere = getDrawnBoundingSphere(renderables[i].values);
-    if (!boundingSphere.radius) continue;
-
-    boundaryHelper.radiusSphere(boundingSphere);
+    const r = renderables[i];
+    if (!isBounded(r, onlyVisible) || (beside && r.state.addition)) continue;
+    boundaryHelper.radiusSphere(getDrawnBoundingSphere(r.values));
   }
+  boundaryHelper.getSphere(boundingSphere);
 
-  return boundaryHelper.getSphere(boundingSphere);
+  if (beside) {
+    let { radius } = boundingSphere;
+    for (let i = 0, il = renderables.length; i < il; ++i) {
+      const r = renderables[i];
+      if (!r.state.addition || !isBounded(r, onlyVisible)) continue;
+      const b = getDrawnBoundingSphere(r.values);
+      radius = Math.max(radius, Vec3.distance(boundingSphere.center, b.center) + b.radius);
+    }
+    boundingSphere.radius = radius;
+  }
+  return boundingSphere;
 }
 
 function renderableSort(a: GraphicsRenderable, b: GraphicsRenderable) {

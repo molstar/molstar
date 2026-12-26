@@ -11,6 +11,7 @@
 
 import { type ReadonlyState, State } from '@molstar/core/reactive';
 import { type LogEntry, type LogInput, type LogKind, LogModel } from '@molstar/ui/log/log-model';
+import { redactText } from '../security/text.js';
 import type { StructCode } from './errors.js';
 
 /** Which run or which open an entry belongs to. */
@@ -48,6 +49,8 @@ export interface StructIssue {
   readonly hint?: string;
   /** The node, cell or file it is about. */
   readonly source?: string;
+  /** What to do about it, in the Log ("Retry"). */
+  readonly action?: LogAction;
 }
 
 export interface StructLogOptions {
@@ -104,7 +107,9 @@ export class StructLog {
   }
 
   /** Writes an entry, or raises the count of the same one in the same run or open. */
-  write(input: StructLogInput): StructLogEntry | undefined {
+  write(given: StructLogInput): StructLogEntry | undefined {
+    const detail = given.detail === undefined ? undefined : redactText(given.detail);
+    const input = { ...given, text: redactText(given.text), ...(detail === undefined ? {} : { detail }) };
     if (input.kind === 'debug' && !this.#options.debug) return undefined;
     const key = this.#repeatKey(input);
     const repeated = key !== undefined ? this.#repeats.get(key) : undefined;
@@ -120,7 +125,9 @@ export class StructLog {
   }
 
   /** An issue: a log entry in the current open (and the current run, if given), listed in `issues`. */
-  report(issue: StructIssue, context: LogContext = {}): StructLogEntry | undefined {
+  report(given: StructIssue, context: LogContext = {}): StructLogEntry | undefined {
+    // (whatever it was made from: an address in it has no password and no query)
+    const issue = { ...given, message: redactText(given.message) };
     const ctx: LogContext = { ...context, open: context.open ?? this.#open };
     const entry = this.write({
       text: issue.message,
@@ -129,6 +136,7 @@ export class StructLog {
       context: ctx,
       ...(issue.source !== undefined ? { source: issue.source } : {}),
       ...(issue.hint !== undefined ? { detail: issue.hint } : {}),
+      ...(issue.action ? { action: issue.action } : {}),
     });
     if (ctx.open === this.#open && entry && (entry.count ?? 1) === 1) this.#issues.set([...this.#issues.value, issue]);
     this.observer?.issue(issue);

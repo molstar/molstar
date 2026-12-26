@@ -19,12 +19,12 @@ This file continues "Render", which begins in [render.md](render.md).
   (`RulerNameFont`, `bold 10px sans`: one line of names and numbers, the name the stronger; the label font's larger caps
   stood above the numbers), in the text's ink, and the ruler's numbers clear it (`Placement.rulerLabels`, seeded into
   the ruler's fit; a chip's label is in its pill where its letters drew one, never on the line too, else (no letters
-  track, no letter, a pending tile) on the line in the middle of its slot, over its one tick with no number under it:
-  one test, what the laid strip says, `BlockPlacement.pill`), each fitted to the room it is drawn in, the stride's rule
-  unchanged; the runs' labels go on that line too, the groups' brackets and the closing run stay in the foot. Why an
-  option: a band (a structure's chains over a canvas) wants one compact row; a figure of blocks keeps names and numbers
-  apart. Lays are kept by the block and its first unit, so a pan keeps them (by the block too: a stack's blocks all
-  start at 0).
+  track, no letter, a pending tile) on the line in the middle of its slot, no tick and no number under it (a part of one
+  position is counted by nobody): one test, what the laid strip says, `BlockPlacement.pill`), each fitted to the room it
+  is drawn in, the stride's rule unchanged; the runs' labels go on that line too, the groups' brackets and the closing
+  run stay in the foot. Why an option: a band (a structure's chains over a canvas) wants one compact row; a figure of
+  blocks keeps names and numbers apart. Lays are kept by the block and its first unit, so a pan keeps them (by the block
+  too: a stack's blocks all start at 0).
 - **A chip** (`isChip`): a block of form `whole` (a molecule's default: its every residue in one slot) or of one
   position. A chip is **one unit** of its section however many residues it stands for (`blockUnits`): its strip shows
   its first position's cell, its pill and its hit stand for every position (the hit's `extent`), and a pair's end on it
@@ -129,8 +129,8 @@ This file continues "Render", which begins in [render.md](render.md).
   lines), `tracks-draw.ts`, `tracks-emphasis.ts` (Emphasis) and `tracks-hit.ts`; the header line's own modules are
   `headers.ts` (its parts and geometry) and `headers-draw.ts` (drawn and hit).
 - **A cyclic axis's window past its total** (a linear view panned across its origin, `wraps`): the transform takes the
-  whole system twice, so the window's units go on over the origin (two runs, no break between); a follower of it wraps
-  as of a ring's window.
+  whole system twice, so the window's units go on over the origin (two runs, no break between; a position drawn, read
+  and hovered in the turn that is in view); a follower of it wraps as of a ring's window.
 - **On the interface** (`layout/tracks.ts`): one strip a section (a block in view with blocks: Blocks), translated by
   nothing (its frame the page), its bands the tracks stacked with `trackGap`; its chrome the label column (each track's
   label and header line, the section's header line, the direction mark: Track headers). Its draw lists are the same

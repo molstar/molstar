@@ -40,7 +40,22 @@ const colors = (repr: string) =>
   );
 
 describe('a layer of the live selection', () => {
-  it('the status names what was styled: the selection’s words, else the structures', async () => {
+  it('a list of places in two structures is told as itself, whatever is selected', async () => {
+    const [a, b] = [await load1cbs(p.engine), await load1cbs(p.engine)];
+    await p.settle();
+    const target = [
+      { chain: 'A', residue: 111, structure: a.structure },
+      { chain: 'A', residue: 120, structure: b.structure },
+    ];
+    const color = async () => (await p.run('representation.color', { target, color: 0xff0000 })).message;
+    const said = await color();
+    expect(said).toMatch(/^Colored .*111.*120.*atoms/);
+    await p.run('selection.set', { target: { structures: [a.structure], select: { address: 'A:45' } } });
+    await p.run('representation.clear-layers', { target });
+    expect(await color()).toBe(said);
+  });
+
+  it('the status names what was styled: the selection’s words, else what the target came to', async () => {
     const one = await load1cbs(p.engine);
     await p.settle();
     await p.run('selection.set', { target: { structures: [one.structure], select: { address: 'A:10' } } });
@@ -66,7 +81,7 @@ describe('a layer of the live selection', () => {
     );
     await p.run('selection.set-granularity', { level: 'residue' });
     await p.run('selection.set-mode', { mode: 'interact' });
-    // a target that is not the selection: its structures
+    // a target that is not the selection: what it came to
     expect(
       (
         await p.run('representation.color', {
@@ -74,7 +89,7 @@ describe('a layer of the live selection', () => {
           color: 0xff0000,
         })
       ).message,
-    ).toBe('Colored 1 structure');
+    ).toBe('Colored all, 1213 atoms, in 1CBS');
   });
 
   it('EC-274: scattered atoms past maxRanges color (their atoms as an expression), never refused', async () => {
@@ -107,5 +122,54 @@ describe('a layer of the live selection', () => {
     expect(p.models.history.steps.value.length).toBe(steps + 1);
     const own = (s: string) => p.models.looks.layers(s).value.at(-1)!.target;
     expect(own(a.structure)).not.toEqual(own(b.structure));
+  });
+});
+
+describe('a layer of a text only the target reader reads', () => {
+  it.each([
+    ['chain A and resi 45-60', 129],
+    ['A:45-60', 129],
+    ['resn LYS', 117],
+    ['1cbs and resi 45', 9],
+    ['organic around 5', 76],
+    ['backbone', 549],
+    // read from what is computed: attached first, also by the first command after a load
+    ['helix', 169],
+    ['sheet', 624],
+    ['ss H', 169],
+    ['(sel.atom.atom-groups :residue-test (= atom.auth_seq_id 45))', 9],
+  ])('%s: colored, held compiled, colored again after an update, cleared by the same text', async (target, atoms) => {
+    const one = await load1cbs(p.engine);
+    await p.settle();
+    const layer = () => p.models.looks.layers(one.structure).value;
+    expect((await p.run('representation.color', { target, color: 0xff0000 })).changed).toBe(true);
+    expect(layer().map((l) => l.matches)).toEqual(['some']);
+    const select = layer()[0].target.select;
+    expect(p.plugin.targets.resolve({ select } as never).count.atoms).toBe(atoms);
+    expect('address' in select).toBe(false);
+    // compiled again without the reader, beside another layer
+    await p.run('representation.color', { target: 'polymer', color: 0x00ff00, types: ['cartoon'] });
+    await p.settle();
+    expect(layer().length).toBe(2);
+    // the same place again replaces
+    expect((await p.run('representation.color', { target, color: 0x0000ff })).changed).toBe(true);
+    expect(layer().length).toBe(2);
+    await p.run('representation.clear-layers', { target });
+    expect(layer().length).toBe(1);
+  });
+
+  it('a component made from such text: colored by its node, its theme set by the text and by a keyword', async () => {
+    const one = await load1cbs(p.engine);
+    await p.settle();
+    await p.run('representation.set', { target: 'resi 45-60', type: 'ball-and-stick' });
+    await p.settle();
+    const made = p.models.scene.children(one.structure, 'components').value.at(-1)!;
+    expect(
+      (await p.run('representation.color', { target: { select: { node: made.id } }, color: 0xff0000 })).changed,
+    ).toBe(true);
+    expect(p.models.looks.layers(one.structure).value.map((l) => l.matches)).toEqual(['some']);
+    for (const target of ['resi 45-60', 'polymer']) {
+      expect((await p.run('representation.color-by', { target, theme: 'sequence-id' })).changed).toBe(true);
+    }
   });
 });

@@ -6,7 +6,8 @@
     "declarationMap": false,
     "noEmit": true,
     "rootDir": "..",
-    "types": ["node"]
+    "types": ["node", "webxr", "vite/client"],
+    "jsxImportSource": "@molstar/ui/dom"
   },
-  "include": ["*.ts", ".storybook/**/*"]
+  "include": ["*.ts", ".storybook/**/*", "src/**/*"]
 }

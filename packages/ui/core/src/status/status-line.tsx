@@ -10,6 +10,7 @@ import { derive, isState, listen, type ReadonlyState } from '@molstar/core/react
 import { type Action, type ActionSource, isCommandAction, readAction } from '../components/action/action.js';
 import { Button } from '../components/button/button.js';
 import { wholeWords } from '../components/cut-text/cut-lines.js';
+import { CutMiddle } from '../components/cut-text/cut-middle.js';
 import { writeCutText } from '../components/cut-text/cut.js';
 import { Glyph } from '../components/icon/glyph.js';
 import { lucideLoaderCircle } from '../components/icon/_generated/lucide/loader-circle.js';
@@ -26,12 +27,14 @@ import {
   onCleanup,
   requireScope,
   restartable,
+  restPlace,
   Show,
   setAttr,
   setShown,
   setStyle,
   watch,
 } from '../dom/index.js';
+import { oneLine } from '@molstar/core/util/line-of-words';
 import { inputRest } from '../input/rest.js';
 import { LogAll, LogProblems } from '../log/log-model.js';
 import { LogKindIcons } from '../log/log-icons.js';
@@ -39,7 +42,7 @@ import { held as held2, state } from '../state.js';
 import { classes } from './_generated/status-line.module.css.js';
 import { focusBack, keepFocus } from './focus.js';
 import { DefaultStatusLabels, type StatusLabels } from './status-labels.js';
-import { fitCompact, isCut } from './fit-compact.js';
+import { fitCompact, isCut } from '../components/action-bar/fit-compact.js';
 import type { StatusKind, StatusMessage, StatusModel, StatusTask } from './status-model.js';
 
 // The status views' text lives in a module of its own (no styles): a part that needs only the words does not load the
@@ -60,8 +63,6 @@ export interface StatusLineProps {
    * row the focus, and the pill again on Escape (`StatusModel.showTask`, asked here). Without it a pill is not a button.
    */
   onTask?(id: string, at: HTMLElement): void;
-  /** The most lines a message's words take where a press opens them whole (`StatusPill`'s `lines`). */
-  lines?: number;
   /** Under the tasks (an agent's turn as a `StatusPill`). */
   after?: Child;
   /**
@@ -109,7 +110,7 @@ export function StatusLine(props: StatusLineProps) {
   // said by the announcer (dom §7): each change, not what was said before the line was made
   if (home) {
     const owner = requireScope('StatusLine');
-    follow(status.spoken, (text, first) => !first && announce(text, { scope: owner, from: line }));
+    follow(status.spoken, (text, first) => !first && announce(short(text), { scope: owner, from: line }));
   }
   let line: HTMLElement | undefined;
   const next = () => (line ? (props.returnFocus?.(line) ?? focusables(line)[0]) : undefined);
@@ -137,7 +138,6 @@ export function StatusLine(props: StatusLineProps) {
               onHold={(held) => status.hold(m.id, held)}
               tip={openLog ? (m.kind === 'error' ? labels.showProblems : labels.showLog) : undefined}
               onClick={openLog ? (at) => openLog(m, at) : undefined}
-              lines={props.lines}
               // An error stays until its ✕ (the others fade, the model's timer); a message that offers an action (Undo,
               // Restore, Retry) has its ✕ too, after the actions, so it goes on a press there only (status §1)
               onDismiss={m.kind === 'error' || m.actions?.length ? () => status.dismiss(m.id) : undefined}
@@ -195,11 +195,6 @@ export interface StatusPillProps {
   /** The clickable body's accessible name, when its text is not. */
   label?: string;
   onClick?(at: HTMLElement): void;
-  /**
-   * The most lines its words take while a press opens them whole (`onClick`; status §2, It wraps), then "…"; default 3.
-   * With no press they wrap onto as many as they need: there is nowhere else to read them.
-   */
-  lines?: number;
   onDismiss?(): void;
   /** Its text (`dismiss`: the ✕'s name and tooltip). */
   labels?: Partial<StatusLabels>;
@@ -268,18 +263,16 @@ export function StatusPill(props: StatusPillProps) {
   }
   // the time left, drawn as a ring around the first action (none without one: the time still runs)
   const countdown = derive([ring, held2(props.countdown, undefined)], (r, b) => r ?? b);
+  // one line, whatever the text holds (status §2)
+  const given = props.text;
+  const text = typeof given === 'string' ? short(given) : derive(held2(given, ''), short);
+  const detail = props.detail && short(props.detail);
   const words = (
-    <span
-      class={classes.message}
-      data-tip-part=""
-      style={props.onClick ? { '--msui-status-lines': String(props.lines ?? 3) } : undefined}
-    >
-      {props.onClick ? wholeWords(props.text) : props.text}
+    <span class={classes.message} data-tip-part="">
+      {wholeWords(text)}
       {/* A space between them: one sentence for a reader (the body's name), the margin for the eye. */}
-      {props.detail ? ' ' : null}
-      {props.detail ? (
-        <span class={classes.detail}>{props.onClick ? wholeWords(props.detail) : props.detail}</span>
-      ) : null}
+      {detail ? ' ' : null}
+      {detail ? <span class={classes.detail}>{wholeWords(detail)}</span> : null}
     </span>
   ) as HTMLElement;
   const body = (
@@ -289,9 +282,9 @@ export function StatusPill(props: StatusPillProps) {
       {props.after ?? null}
     </>
   );
-  // It wraps (status §2): its words onto two lines beside its actions' words; past that the actions with an icon drop
-  // theirs (icon only, `data-compact`: the label still their name and tip). Measured as the selection's summary
-  // (`fitCompact`).
+  // One line (status §2): where its words do not fit beside its actions' words, the actions with an icon drop theirs
+  // first (icon only, `data-compact`: the label still their name and tip); then its own are cut. Measured as the
+  // selection's summary (`fitCompact`).
   const compact = state(false);
   const action = (a: Action, first: boolean) => {
     const read = readAction(a, props.source);
@@ -334,9 +327,9 @@ export function StatusPill(props: StatusPillProps) {
   };
   const sayCut = () => {
     const main = words.parentElement;
-    if (!props.onClick || !main) return;
-    const cut = words.scrollHeight > words.clientHeight + 1;
-    setAttr(main, 'data-tip', cut ? [words.textContent, props.tip].filter((x) => !!x).join(' · ') : props.tip);
+    if (!main) return;
+    const tip = isCutBelow(words) ? [words.textContent, props.tip].filter((x) => !!x).join(' · ') : props.tip;
+    setAttr(main, 'data-tip', tip);
   };
   const el = (
     <span
@@ -346,7 +339,7 @@ export function StatusPill(props: StatusPillProps) {
       data-msui-stage-awake={props.actions?.length ? '' : undefined}
       ref={(el: HTMLElement) => (pill = el)}
       // a message that came under a resting pointer keeps its time until the pointer moves (input §1)
-      // cut after its last line, its tip has the words whole (the tip layer reads it after this, and cuts across only)
+      // cut, its tip has the words whole (the tip layer reads it after this, and by itself sees cuts across only)
       onPointerOver={sayCut}
       onPointerEnter={(e) => rest.over(e.currentTarget as Element, () => hold(true))}
       onPointerLeave={() => hold(false)}
@@ -389,16 +382,28 @@ export function StatusPill(props: StatusPillProps) {
     </span>
   ) as HTMLElement;
   if (props.actions?.some((a) => a.icon || isCommandAction(a))) {
-    const refit = fitCompact(el, () => !isCut(el) && !isCut(words) && !(lines(words) > 2.5), compact);
+    const refit = fitCompact(el, () => !isCut(el) && !isCut(words) && !isCutBelow(words), compact);
     refit();
     // again when its words change (and when its room does: `fitCompact`); a listener, not a render of the line's
+    if (isState(props.text)) onCleanup(listen(props.text, refit));
+  }
+  // nothing to press opens the whole of it: while cut, the keyboard stops at it, and its tip has the words (status §2)
+  if (!props.onClick) {
+    const main = words.parentElement!;
+    const stop = () => setAttr(main, 'tabindex', isCutBelow(words) ? '0' : false);
+    const refit = fitCompact(words, () => (stop(), true), state(false));
+    refit();
     if (isState(props.text)) onCleanup(listen(props.text, refit));
   }
   return el;
 }
 
-/** How many lines it is on. */
-const lines = (el: HTMLElement) => el.offsetHeight / Number.parseFloat(getComputedStyle(el).lineHeight);
+/** The words past its one line are below it, out of sight (`-webkit-line-clamp`). */
+const isCutBelow = (el: HTMLElement) => el.scrollHeight > el.clientHeight + 1;
+
+/** The most characters of a message its line, its tip and the announcer give: a server's whole answer is the log's. */
+const LongestSaid = 400;
+const short = (text: string) => oneLine(text, LongestSaid);
 
 /**
  * The status line's tasks, a pill each following its task by id: a task's record is replaced on every progress event,
@@ -418,26 +423,55 @@ export function TaskPills(props: {
         props.onTask?.(id, at);
       }
     : undefined;
+  const places = state<readonly string[]>([]);
+  watch([status.taskIds], () => places.set(placesOf(places.value, status.taskIds.value)));
   return (
-    <For each={status.taskIds}>
-      {(id) => (
-        <TaskPill
-          task={status.task(id)}
-          parts={status.parts(id)}
-          part={(p) => status.task(p)}
-          labels={props.labels}
-          onTask={onTask}
-          next={props.next}
-        />
-      )}
+    <For each={places}>
+      {(id) =>
+        id.startsWith(Gap) ? (
+          <span class={classes.gap} aria-hidden="true" />
+        ) : (
+          <TaskPill
+            task={status.task(id)}
+            parts={status.parts(id)}
+            part={(p) => status.task(p)}
+            labels={props.labels}
+            onTask={onTask}
+            next={props.next}
+          />
+        )
+      }
     </For>
   );
 }
 
+/** The place a task left under another's (a task's id has no such start). */
+const Gap = '\0gap:';
+
 /**
- * One task: made once; one render writes its label, its progress and whether it can be cancelled (its Cancel named
- * after it: `StatusLabels.cancel`); its parts (status §2: a load's download, parse) after its label, each its label and
- * progress, one made per id.
+ * The tasks' places, top to bottom (status §2): each stays where it is until it ends. A new one takes a place left empty,
+ * the lowest first, else goes on top (the line grows upward from its foot); one that ended leaves its place empty while
+ * another is above it.
+ */
+function placesOf(before: readonly string[], ids: readonly string[]): readonly string[] {
+  const now = new Set(ids);
+  const out = before.map((id) => (id.startsWith(Gap) || now.has(id) ? id : `${Gap}${id}`));
+  const placed = new Set(out);
+  for (const id of ids) {
+    if (placed.has(id)) continue;
+    let free = out.length - 1;
+    while (free >= 0 && !out[free].startsWith(Gap)) free--;
+    if (free < 0) out.unshift(id);
+    else out[free] = id;
+  }
+  const first = out.findIndex((id) => !id.startsWith(Gap));
+  return first < 0 ? [] : out.slice(first);
+}
+
+/**
+ * One task, two lines: its label (a long one cut in its middle, whole in its tip), under it what it does now, its
+ * progress and its parts (status §2: a load's download, parse), one made per id. Made once; one render writes it and
+ * whether it can be cancelled (its Cancel named after it: `StatusLabels.cancel`).
  */
 export function TaskPill(props: {
   task: ReadonlyState<StatusTask | undefined>;
@@ -477,8 +511,9 @@ export function TaskPill(props: {
       {fill}
     </span>
   ) as HTMLElement;
-  // Hidden by its attribute, not removed: whether a task can be cancelled may change as it runs. The click reads the
-  // task's latest `abort`.
+  // Hidden by its attribute, not removed: whether a task can be cancelled may change as it runs. Once it could, its ✕
+  // stays where it is, with its focus and its name, inert while it can not. The click reads the task's latest `abort`.
+  let isCancellable = false;
   const cancel = (
     <button type="button" class={classes.button} onClick={() => task.value?.abort?.()}>
       <Glyph glyph={lucideX} />
@@ -489,8 +524,15 @@ export function TaskPill(props: {
   const { onTask } = props;
   const tip = props.labels?.showTasks ?? DefaultStatusLabels.showTasks;
   const open = onTask ? ((<button type="button" class={classes.open} data-tip={tip} />) as HTMLElement) : undefined;
+  // (its verb whole: "Loading a-long-…-name.cif")
   const label = (
-    <span class={classes.text} data-tip-part="" aria-hidden={onTask ? 'true' : undefined} />
+    <CutMiddle
+      text={derive(task, (t) => t?.label ?? '')}
+      keep={12}
+      part
+      class={classes.text}
+      aria-hidden={onTask ? 'true' : undefined}
+    />
   ) as HTMLElement;
   const root = (
     <span class={classes.pill} data-task={derive(task, (t) => t?.id ?? '')}>
@@ -504,20 +546,22 @@ export function TaskPill(props: {
         {open ?? null}
         <Glyph glyph={lucideLoaderCircle} class={classes.spin} />
         {label}
-        {wordsEl}
-        {parts}
-        {bar}
+        <span class={classes.phase}>
+          {wordsEl}
+          {parts}
+          {bar}
+        </span>
       </span>
       {cancel}
     </span>
   ) as HTMLElement;
   keepFocus(root, () => props.next?.());
+  restPlace(cancel);
   watch([task], () => {
     // Gone (the list drops its pill in the same flush): what it showed last stays.
     const t = task.value;
     if (!t) return;
     const percent = Math.round((t.progress ?? 0) * 100);
-    writeCutText(label, t.label);
     if (open) setAttr(open, 'aria-label', t.label);
     const said = t.detail ?? (t.progress === undefined ? '' : progressText(percent));
     writeCutText(wordsEl, said);
@@ -526,7 +570,10 @@ export function TaskPill(props: {
     setStyle(fill, 'width', `${percent}%`);
     setAttr(bar, 'aria-valuenow', t.progress === undefined ? undefined : String(percent));
     setAttr(bar, 'aria-label', t.label);
-    setAttr(cancel, 'hidden', !t.abort);
+    isCancellable ||= !!t.abort;
+    setAttr(cancel, 'hidden', !isCancellable);
+    setAttr(cancel, 'aria-disabled', isCancellable && !t.abort ? 'true' : undefined);
+    if (!t.abort) return;
     const name = cancelLabel(t.label);
     setAttr(cancel, 'aria-label', name);
     setAttr(cancel, 'data-tip', name);

@@ -6,7 +6,7 @@
 
 // ANVIL's Struct* plugin part, loaded (the package's `_spec`, Plugin part): the engine hook registers the property and
 // its query symbol and the membrane's representation (plugin › Extensions › Engine hook); the model is the row's
-// state; the commands place, show, hide, fit and style the membrane (each a step), describe it (a read) and select the
+// state; the commands place, show, hide, remove, fit and style the membrane (each a step), compute and describe it (reads) and select the
 // residues in it (v5's "Residues Embedded in Membrane"). Computed locally: nothing is fetched. Imported only by the
 // stub's `load`.
 
@@ -22,9 +22,9 @@ import {
   type StructCommand,
   type StructExtension,
   type StructExtensionContext,
+  type SceneKind,
 } from '@molstar/struct-plugin';
-import { currentDefinition, setParamPath, updateCellParams } from '@molstar/struct-plugin/models/scene-edit';
-import type { SceneKind } from '@molstar/struct-plugin/models/scene-types';
+import { currentDefinition, setCellVisible, setParamPath, updateCellParams } from '@molstar/struct-plugin/extension';
 import { isTransmembrane, MembraneOrientation3D } from '../behavior.js';
 // the settings from `prop.ts`, never `algorithm.ts` first: the two import each other, the property's first
 import {
@@ -39,6 +39,7 @@ import {
   compute,
   type EnginePart,
   Engines,
+  isShown,
   lookOf,
   membraneRef,
   PropName,
@@ -50,6 +51,7 @@ import {
   thicknessOf,
 } from './engine.js';
 import { AnvilParams as Params } from './params.js';
+import { MembraneTrack } from './track.js';
 import {
   AnvilCommandIds as Ids,
   AnvilId,
@@ -137,14 +139,14 @@ function commands(ctx: StructExtensionContext): StructCommand[] {
     );
 
   /** Places and shows the membrane (with new settings when given): fails, changing nothing, when ANVIL cannot. */
-  const placeAndShow = async (ref: Ref, settings: ANVILProps | undefined) => {
+  const placeAndShow = async (ref: Ref, settings: ANVILProps | undefined, signal: AbortSignal) => {
     const { s, name, engine } = structureOf(ref);
     try {
       await place(engine, ref, s, settings);
     } catch {
       throw cannotPlace(name);
     }
-    const m = await compute(engine, s);
+    const m = await compute(engine, s, signal);
     if (!m) {
       await removeMembrane(engine, ref);
       throw cannotPlace(name);
@@ -160,9 +162,39 @@ function commands(ctx: StructExtensionContext): StructCommand[] {
     params: Params.structure,
     async run(args) {
       const { name, engine } = structureOf(args.structure);
-      if (!(await removeMembrane(engine, args.structure)))
+      const node = membraneRef(engine, args.structure);
+      if (!node || !setCellVisible(engine, node, false))
         return { changed: false, message: `"${name}" shows no membrane` };
       return { changed: true, message: `Hid the membrane of "${name}"` };
+    },
+  };
+
+  const remove: StructCommand<StructureArgs> = {
+    id: Ids.remove,
+    title: 'Remove the membrane',
+    category,
+    effect: 'commit',
+    params: Params.structure,
+    async run(args) {
+      const { name, engine } = structureOf(args.structure);
+      if (!(await removeMembrane(engine, args.structure)))
+        return { changed: false, message: `"${name}" has no membrane drawn` };
+      return { changed: true, message: `Removed the membrane of "${name}"` };
+    },
+  };
+
+  // what takes long of a show, beside the lane: the show after it is a short edit (viewer › Scene › Other rows)
+  const computed: StructCommand<StructureArgs> = {
+    id: Ids.compute,
+    title: 'Compute the membrane',
+    category,
+    effect: 'read',
+    params: Params.structure,
+    async run(args, _run, signal) {
+      const { name, engine, s } = structureOf(args.structure);
+      const m = await compute(engine, s, signal);
+      if (!m) throw cannotPlace(name);
+      return { changed: false, message: `The membrane of "${name}" is ${round(thicknessOf(m))} Å thick` };
     },
   };
 
@@ -174,10 +206,15 @@ function commands(ctx: StructExtensionContext): StructCommand[] {
     params: Params.show,
     async run(args, run, signal, options) {
       if (args.visible === false) return hide.run({ structure: args.structure }, run, signal, options);
-      const { name, engine } = structureOf(args.structure);
-      if (membraneRef(engine, args.structure))
-        return { changed: false, message: `"${name}" already shows its membrane` };
-      const r = await placeAndShow(args.structure, undefined);
+      const { name, engine, s } = structureOf(args.structure);
+      const node = membraneRef(engine, args.structure);
+      if (node)
+        return setCellVisible(engine, node, true)
+          ? { changed: true, message: `Showed the membrane of "${name}"` }
+          : { changed: false, message: `"${name}" already shows its membrane` };
+      // computed before anything is written: stopped, it leaves nothing
+      if (!(await compute(engine, s, signal))) throw cannotPlace(name);
+      const r = await placeAndShow(args.structure, undefined, signal);
       return { changed: true, message: `Showed the membrane of "${name}", ${r.thickness} Å thick` };
     },
   };
@@ -188,18 +225,18 @@ function commands(ctx: StructExtensionContext): StructCommand[] {
     category,
     effect: 'commit',
     params: Params.fit,
-    async run(args) {
+    async run(args, _run, signal) {
       const { structure, ...given } = args;
       const { name, engine, s } = structureOf(structure);
       const settings = { ...PD.getDefaultValues(ANVILParams), ...given } as ANVILProps;
       const now = settingsOf(engine, structure);
       if (
-        membraneRef(engine, structure) &&
+        isShown(engine, membraneRef(engine, structure)) &&
         MembraneOrientationProvider.get(s.root).value &&
         PD.areEqual(ANVILParams, now, settings)
       )
         return { changed: false, message: `The membrane of "${name}" is already fitted with these settings` };
-      const r = await placeAndShow(structure, settings);
+      const r = await placeAndShow(structure, settings, signal);
       return { changed: true, message: `Fitted the membrane of "${name}", ${r.thickness} Å thick` };
     },
   };
@@ -215,7 +252,7 @@ function commands(ctx: StructExtensionContext): StructCommand[] {
       const { name, engine } = structureOf(args.structure);
       const ref = membraneRef(engine, args.structure);
       const old = lookOf(engine, ref);
-      if (!ref || !old) throw codedError('struct.properties.failed', `"${name}" shows no membrane: show it first`);
+      if (!ref || !old) throw codedError('struct.properties.failed', `"${name}" has no membrane drawn: show it first`);
       const visuals = new Set(old.visuals);
       if (args.planes !== undefined) visuals[args.planes ? 'add' : 'delete']('bilayer-planes');
       if (args.rims !== undefined) visuals[args.rims ? 'add' : 'delete']('bilayer-rims');
@@ -241,9 +278,9 @@ function commands(ctx: StructExtensionContext): StructCommand[] {
     category,
     effect: 'read',
     params: Params.structure,
-    async run(args) {
+    async run(args, _run, signal) {
       const { name, engine, s } = structureOf(args.structure);
-      const m = await compute(engine, s);
+      const m = await compute(engine, s, signal);
       if (!m) throw cannotPlace(name);
       const selection = await engine.runTask(
         Task.create('Membrane residues', (runtime) => isTransmembrane.getSelection(engine, runtime, s)),
@@ -277,7 +314,7 @@ function commands(ctx: StructExtensionContext): StructCommand[] {
     async run(args, _run, signal, options) {
       const { name, engine, s } = structureOf(args.structure);
       // the symbol reads the computed membrane: computed first (local)
-      if (!(await compute(engine, s))) throw cannotPlace(name);
+      if (!(await compute(engine, s, signal))) throw cannotPlace(name);
       const r = await ctx.commands.run(
         'selection.set',
         { target: { structures: [args.structure], select: { expression: isTransmembrane.expression } } },
@@ -316,7 +353,7 @@ function commands(ctx: StructExtensionContext): StructCommand[] {
     },
   };
 
-  return [show, hide, look, fit, info, selectEmbedded, set] as StructCommand[];
+  return [computed, show, hide, remove, look, fit, info, selectEmbedded, set] as StructCommand[];
 }
 
 /**
@@ -348,7 +385,10 @@ export const AnvilLoaded: StructExtension = {
       Models.get(models)?.prune();
       bump(part);
     });
+    // hidden or shown is no change of the tree
+    const eye = engine.state.data.events.cell.stateUpdated.subscribe(() => bump(part));
     registrar.add(() => {
+      eye.unsubscribe();
       sub.unsubscribe();
       Engines.delete(models);
       Models.delete(models);
@@ -362,6 +402,7 @@ export const AnvilLoaded: StructExtension = {
     return { membrane: model };
   },
   commands,
+  sequenceTracks: [MembraneTrack],
   init: (ctx) => ctx.models.scene.registerKind(MembraneSceneKind),
   session: { transformers: [MembraneOrientation3D as never] },
 };

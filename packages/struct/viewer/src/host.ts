@@ -12,10 +12,12 @@
 // from them; the custom element (`element.ts`) and the app's URL (`apps/struct-viewer`) read their options into the same
 // shapes. Its own entry (`@molstar/struct-viewer/host`): it composes the default plugin, which the root never imports.
 
+import { batch, derive, type ReadonlyState } from '@molstar/core/reactive';
+import { railGroup, type ShellLayout } from '@molstar/ui/shell/layout';
 import { isDebugMode, isTimingMode, setDebugMode, setTimingMode } from '@molstar/core/util/debug';
 import { getStatsDisplayOn } from '@molstar/graphics/canvas3d/helper/stats-display';
 import {
-  type CanvasHost,
+  codedError,
   createStructPlugin,
   type StructPlugin,
   type StructPluginOptions,
@@ -24,14 +26,29 @@ import {
 } from '@molstar/struct-plugin';
 import type {} from '@molstar/struct-plugin/default';
 import type { ControlsDisplay, PanelState } from './commands.js';
-import { type DomCanvasOptions, domCanvasHost } from './dom-canvas-host.js';
+import { type CanvasHostMaker, type DomCanvasOptions, domCanvasHost } from './dom-canvas-host.js';
+import { runHostLoads, type StructHostLoad } from './host-loads.js';
+import type { ViewerBackground } from './page-background.js';
 import { domPorts } from './ports.js';
+import { setPageTheme } from './theme.js';
+import { InitShape, LoadsShape, OriginShape, type ShowOptions, ShowShape } from './host-shapes.js';
+import { checkShape } from './shape.js';
+import { markElement } from '@molstar/seq-viewer/sequence-call';
+import { sectionWhy } from './panels/panel.js';
+import { panelOf } from './panels/viewer-panels.js';
+import { type PanelChange, PanelChangeShape } from './values.js';
 import type { ThemeName } from '@molstar/ui/styles/theme';
 import { DefaultStructViewerSpec, type StructViewerSpec } from './spec.js';
 import { createStructViewer, type StructViewer } from './viewer.js';
 
-/** v5's default state server (`PluginConfig.State.DefaultServer`): where `snapshot-id` reads a saved state. */
-export const DefaultStateServer = 'https://webchem.ncbr.muni.cz/molstar-state';
+export {
+  DefaultStateServer,
+  hostLoadCommand,
+  runHostLoads,
+  type StructHostLoad,
+  type StructHostLoadOptions,
+} from './host-loads.js';
+export type { ViewerBackground } from './page-background.js';
 
 /** v5's density servers by `map-provider` (`volumeStreamingServer`). */
 export const MapProviders: Readonly<Record<string, string>> = {
@@ -48,6 +65,13 @@ export interface StructHostOptions {
   readonly embedded?: boolean;
   /** v5's `layoutShowControls: false` (`hidden`), `collapseLeftPanel` (`collapsed`): `view.set-layout { panel }`. */
   readonly panel?: PanelState;
+  /**
+   * The tab open at start, by its part's id or that id's last word (`scene`, `selection`): `layout.start`. Default: Home,
+   * or Scene where the page loads something itself.
+   */
+  readonly view?: string;
+  /** The panel's width, px (the person may still drag it): `view.set-layout { width }`. */
+  readonly panelWidth?: number;
   /** v5's `layoutControlsDisplay` (`reactive`: `auto`, `portrait`: `compact`, `landscape`: `desktop`). */
   readonly controls?: ControlsDisplay;
   /** v5's `layoutIsExpanded`: the canvas takes the viewer (`view.expand`). */
@@ -56,9 +80,9 @@ export interface StructHostOptions {
   /** The empty stage's mark (default on). */
   readonly splash?: boolean;
   /** v5's `pdbProvider`: `pdbe` (default), `rcsb`, `pdbj` (`config.data.providers.pdb`). */
-  readonly pdbProvider?: string;
+  readonly pdbProvider?: 'pdbe' | 'rcsb' | 'pdbj';
   /** v5's `emdbProvider`: the EMDB maps' density server, `pdbe` (default) or `rcsb` (an `emdb` load's `provider`). */
-  readonly emdbProvider?: string;
+  readonly emdbProvider?: 'pdbe' | 'rcsb';
   /** v5's `volumeStreamingServer` (`map-provider`'s URL); `null`: streaming refused. */
   readonly volumeStreamingServer?: string | null;
   /** v5's `pluginStateServer`: where `snapshot-id` reads (default v5's). */
@@ -78,8 +102,11 @@ export interface StructHostOptions {
   readonly stats?: boolean;
   /** v5's `illumination`: the look's illumination on in a new view (`config.canvas.lookDefaults`). */
   readonly illumination?: boolean;
-  /** v5's `viewportBackgroundColor` (a number or `#rrggbb`): the look's background in a new view; not the theme's. */
-  readonly backgroundColor?: number | string;
+  /**
+   * What is behind the picture (v5's `viewportBackgroundColor`), saved in nothing: a color, one of the page's own
+   * followed (`var(--…)`), or one for the light themes and one for the dark ones.
+   */
+  readonly background?: ViewerBackground;
   /**
    * v5's `debug-mode` (the core's debug mode, the log's debug lines) and `timing-mode` (the core's timings). The core's
    * modes are the process's, every viewer's on the page: held while a host that set them lives, put back after the last.
@@ -87,32 +114,6 @@ export interface StructHostOptions {
   readonly debug?: boolean;
   readonly timing?: boolean;
 }
-
-/** A structure load's modifiers (the URL's `assembly`, `all-models`). */
-export interface StructHostLoadOptions {
-  readonly assembly?: string;
-  readonly hierarchy?: 'default' | 'model' | 'all-models';
-}
-
-/** One of v5's loading calls, as data (viewer › Hosts › Loads): what a URL, an attribute or a host's call loads. */
-export type StructHostLoad =
-  /** v5's `loadSnapshotFromUrl` (any of its types: the bytes tell), `setRemoteSnapshot` (`id` on the state server). */
-  | { readonly kind: 'snapshot'; readonly url: string }
-  | { readonly kind: 'snapshot-id'; readonly id: string }
-  /** v5's `loadStructureFromUrl` and `loadUrl`: `data.load-url` (no format: detected). */
-  | ({
-      readonly kind: 'url';
-      readonly url: string;
-      readonly format?: string;
-      readonly binary?: boolean;
-    } & StructHostLoadOptions)
-  /** v5's `loadMvsFromUrl`, `loadMvsData` (`.mvsx` data as bytes, or base64 text after `base64,`). */
-  | { readonly kind: 'mvs'; readonly url: string; readonly format?: 'mvsj' | 'mvsx' }
-  | { readonly kind: 'mvs-data'; readonly data: string | Uint8Array; readonly format?: 'mvsj' | 'mvsx' }
-  /** v5's `loadPdb`, `loadPdbIhm`, `loadAlphaFoldDb`, `loadModelArchive`: `data.load-entry`. */
-  | ({ readonly kind: 'entry'; readonly source: string; readonly ids: readonly string[] } & StructHostLoadOptions)
-  /** v5's `loadEmdb` (the EMD density server, `emdbProvider`'s): `data.load-volume`. */
-  | { readonly kind: 'emdb'; readonly id: string; readonly detail?: number };
 
 /** `spec` with the options' configuration over it (providers, the look a view starts with, the device, debug). */
 export function hostPluginSpec(spec: StructPluginSpec, o: StructHostOptions): StructPluginSpec {
@@ -125,7 +126,6 @@ export function hostPluginSpec(spec: StructPluginSpec, o: StructHostOptions): St
     };
   const look: Record<string, any> = {};
   if (o.illumination !== undefined) look.illumination = { on: o.illumination };
-  if (o.backgroundColor !== undefined) look.background = { color: o.backgroundColor };
   if (Object.keys(look).length) {
     const before = config.canvas?.lookDefaults;
     config.canvas = {
@@ -162,28 +162,39 @@ export function hostPluginSpec(spec: StructPluginSpec, o: StructHostOptions): St
   return { ...spec, config };
 }
 
-/** `spec` with the options' layout, theme and splash over it. */
+/**
+ * `spec` with the options' layout and splash over it. Not their theme: it is the plugin's settings' (`hostPluginSpec`),
+ * over the spec's, which shows again once the page takes its own back.
+ */
 export function hostViewerSpec(spec: StructViewerSpec, o: StructHostOptions): StructViewerSpec {
   return {
     ...spec,
-    ...(o.embedded ? { layout: { ...spec.layout, mode: 'embedded' } } : {}),
-    ...(o.theme ? { theme: o.theme } : {}),
+    ...(o.embedded || o.view
+      ? {
+          layout: {
+            ...spec.layout,
+            ...(o.embedded ? { mode: 'embedded' as const } : {}),
+            ...(o.view ? { start: o.view } : {}),
+          },
+        }
+      : {}),
     ...(o.splash !== undefined ? { splash: o.splash } : {}),
-    // a host's background is the look's: the theme no longer picks the canvas's
-    ...(o.backgroundColor !== undefined ? { backgroundFollowsTheme: false } : {}),
+    ...(o.background !== undefined ? { background: o.background } : {}),
   };
 }
 
 /** The page's canvas host with the options' backend and caveat (the device settings' at attach otherwise). */
-export function hostCanvasHost(o: StructHostOptions): (element: HTMLElement, device: DomCanvasOptions) => CanvasHost {
-  return (element, device) =>
-    domCanvasHost(element, {
-      ...device,
-      // v5's `webgl` (WebGL2, then WebGL1) is not a device choice: the option's own
-      ...(o.graphicsBackend === 'webgl' ? { backend: 'webgl' } : {}),
-      // v5's default: off, a slow (software) context refused
-      failIfMajorPerformanceCaveat: !(o.allowMajorPerformanceCaveat ?? false),
-    });
+export function hostCanvasHost(o: StructHostOptions): CanvasHostMaker {
+  const made = (device: DomCanvasOptions): DomCanvasOptions => ({
+    ...device,
+    // v5's `webgl` (WebGL2, then WebGL1) is not a device choice: the option's own
+    ...(o.graphicsBackend === 'webgl' ? { backend: 'webgl' } : {}),
+    // v5's default: off, a slow (software) context refused
+    failIfMajorPerformanceCaveat: !(o.allowMajorPerformanceCaveat ?? false),
+  });
+  const host: CanvasHostMaker = (element, device) => domCanvasHost(element, made(device));
+  host.request = (backends, device) => domCanvasHost.request(backends, made(device));
+  return host;
 }
 
 /**
@@ -222,100 +233,20 @@ export async function applyHostOptions(viewer: StructViewer, o: StructHostOption
   const run = viewer.plugin.commands as unknown as UntypedRun;
   // embedded is the host's: its controls stay as embedded puts them
   const controls = o.controls !== undefined && !o.embedded ? o.controls : undefined;
-  if (o.panel !== undefined || controls !== undefined)
-    await run.run(
-      'view.set-layout',
-      { ...(o.panel !== undefined ? { panel: o.panel } : {}), ...(controls ? { controls } : {}) },
-      Host,
+  if (o.panel !== undefined || controls !== undefined || o.panelWidth !== undefined)
+    told(
+      await run.run(
+        'view.set-layout',
+        {
+          ...(o.panel !== undefined ? { panel: o.panel } : {}),
+          ...(controls ? { controls } : {}),
+          ...(o.panelWidth !== undefined ? { width: o.panelWidth } : {}),
+        },
+        Host,
+      ),
     );
   if (o.expanded) await run.run('view.expand', { on: true }, Host);
   return release;
-}
-
-const modifiers = (l: StructHostLoadOptions) => ({
-  ...(l.assembly ? { assembly: l.assembly } : {}),
-  ...(l.hierarchy ? { hierarchy: l.hierarchy } : {}),
-});
-
-/** `mvsx` data given as text: base64 after `base64,` (v5's `loadMvsData`). */
-function mvsData(data: string | Uint8Array, format: 'mvsj' | 'mvsx' | undefined): string | Uint8Array {
-  if (typeof data !== 'string' || format !== 'mvsx') return data;
-  const b64 = data.startsWith('base64,') ? data.slice(7) : data;
-  let bytes: string;
-  try {
-    bytes = atob(b64);
-  } catch {
-    throw new Error('mvs-data is not base64 (an .mvsx as text is base64 after "base64,")');
-  }
-  return Uint8Array.from(bytes, (c) => c.charCodeAt(0));
-}
-
-/** The command and args of one load (exported for the URL's table test). */
-export function hostLoadCommand(
-  load: StructHostLoad,
-  o: Pick<StructHostOptions, 'emdbProvider' | 'stateServer'> = {},
-): { readonly command: string; readonly args: object } {
-  switch (load.kind) {
-    case 'snapshot':
-      return { command: 'session.open', args: { url: load.url } };
-    case 'snapshot-id':
-      return {
-        command: 'session.open',
-        args: { url: `${o.stateServer ?? DefaultStateServer}/get/${encodeURIComponent(load.id)}` },
-      };
-    case 'url':
-      return {
-        command: 'data.load-url',
-        args: {
-          url: load.url,
-          ...(load.format ? { format: load.format } : {}),
-          ...(load.binary !== undefined ? { binary: load.binary } : {}),
-          ...modifiers(load),
-        },
-      };
-    case 'mvs':
-      return { command: 'data.load-mvs', args: { url: load.url } };
-    case 'mvs-data':
-      return { command: 'data.load-mvs', args: { data: mvsData(load.data, load.format) } };
-    case 'entry':
-      return { command: 'data.load-entry', args: { source: load.source, ids: load.ids, ...modifiers(load) } };
-    case 'emdb':
-      return {
-        command: 'data.load-volume',
-        args: {
-          source: 'pdb-emd-ds',
-          id: load.id,
-          ...(o.emdbProvider ? { provider: o.emdbProvider } : {}),
-          ...(load.detail !== undefined ? { detail: load.detail } : {}),
-        },
-      };
-  }
-}
-
-/**
- * Runs the loads in their order (F-URL-1), each as `origin` (`url` from the URL, `host` from a host's call), one after
- * the other; a failure is the status line's and the next still runs. The results, in order.
- */
-export async function runHostLoads(
-  plugin: StructPlugin,
-  loads: readonly StructHostLoad[],
-  options: Pick<StructHostOptions, 'emdbProvider' | 'stateServer'> & { readonly origin?: 'url' | 'host' } = {},
-): Promise<StructResult[]> {
-  const results: StructResult[] = [];
-  for (const load of loads) {
-    // one load's error is its own (bad base64, a run that throws): said in the log, the next still runs, never a reject
-    try {
-      const { command, args } = hostLoadCommand(load, options);
-      results.push(
-        await (plugin.commands as unknown as UntypedRun).run(command, args, { origin: options.origin ?? 'host' }),
-      );
-    } catch (e) {
-      const message = `Could not load ${load.kind}: ${e instanceof Error ? e.message : String(e)}`;
-      plugin.models.log.write({ text: message, kind: 'error', source: options.origin ?? 'host' });
-      results.push({ ok: false, code: 'invalid', message });
-    }
-  }
-  return results;
 }
 
 /** What `createStructViewerHost` takes beside the element. */
@@ -329,8 +260,10 @@ export interface StructViewerHostInit {
   readonly options?: StructHostOptions;
   /** Loaded after the viewer is up, in order, as the host's. */
   readonly loads?: readonly StructHostLoad[];
+  /** The page loads something itself once the viewer is there (`load`): it opens as with `loads`, on Scene. */
+  readonly loadsLater?: boolean;
   /** Default the page's (`domCanvasHost` with the options'); `null` none (a test in jsdom). */
-  readonly canvasHost?: ((element: HTMLElement, device: DomCanvasOptions) => CanvasHost) | null;
+  readonly canvasHost?: CanvasHostMaker | null;
 }
 
 /** A viewer in a host's element (v5's `Viewer`): the plugin, the viewer, its loads, its disposal. */
@@ -340,13 +273,31 @@ export interface StructViewerHost {
   readonly options: StructHostOptions;
   /** The init's loads, run after creation (resolved when they ran). */
   readonly loaded: Promise<readonly StructResult[]>;
-  /** v5's loading calls: loads in order, as the host's. */
+  /** v5's loading calls: loads in order, as the host's. Rejects on what is no load, and once the viewer is disposed. */
   load(...loads: StructHostLoad[]): Promise<readonly StructResult[]>;
   /**
    * Loads in order as `origin`: `url` for what a page's markup or a link names (the custom element's attributes, the
    * URL), read under that origin's policy (an embedding's hosts list, no private network); `host` for the host's code.
    */
   loadAs(origin: 'url' | 'host', ...loads: StructHostLoad[]): Promise<readonly StructResult[]>;
+  /**
+   * Shows a tab or a panel, as the page's doing: "now show this". `view` is a part's id or its last word (`selection`),
+   * `section` one of its sections (`color`); a panel that was hidden or folded opens. Rejects with what is there when it
+   * names none.
+   */
+  show(view: string, options?: ShowOptions): Promise<void>;
+  /** The tab on screen beside the canvas, by its part's id; none while the panel is folded or hidden. */
+  readonly shown: ReadonlyState<string | undefined>;
+  /**
+   * The panel from now on: `panel` `full`, `collapsed` to its tabs or `hidden`, `width` px; one left out stays as it is.
+   * Rejects with what is allowed on a value that is none.
+   */
+  setPanel(change: PanelChange): Promise<void>;
+  /**
+   * The UI's theme from now on (a page that turned dark), as `options.theme` at creation: the page's, kept nowhere; what
+   * the person picks later in the viewer's own menu is over it. A `background` of the page's own is read again too.
+   */
+  setTheme(theme: ThemeName): Promise<void>;
   /** The viewer, then the plugin: nothing of either is left on the page. Twice is once. */
   dispose(): Promise<void>;
 }
@@ -362,6 +313,7 @@ export async function createStructViewerHost(
 ): Promise<StructViewerHost> {
   const element = typeof target === 'string' ? document.getElementById(target) : target;
   if (!element) throw new Error(`No element with the id "${target}"`);
+  checkShape('createStructViewerHost', InitShape, init);
   const o = init.options ?? {};
   // loaded only where none is given: a host with its own composition never carries the default's code
   const spec = init.pluginSpec ?? (await import('@molstar/struct-plugin/default')).DefaultStructPluginSpec();
@@ -373,7 +325,11 @@ export async function createStructViewerHost(
       plugin,
       element,
       hostViewerSpec(init.viewerSpec ?? DefaultStructViewerSpec(), o),
-      canvasHost ? { canvasHost } : {},
+      {
+        ...(canvasHost ? { canvasHost } : {}),
+        loadsLater: !!init.loads?.length || !!init.loadsLater,
+        load: (...loads) => load(...loads),
+      },
     );
   } catch (e) {
     await plugin.dispose();
@@ -388,17 +344,67 @@ export async function createStructViewerHost(
     throw e;
   }
   let disposed: Promise<void> | undefined;
-  const loadAs = (origin: 'url' | 'host', ...loads: StructHostLoad[]) => runHostLoads(plugin, loads, { ...o, origin });
+  const alive = () => {
+    if (disposed) throw codedError('struct.viewer.disposed', 'The viewer was disposed: make another');
+  };
+  // Home as the viewer opened it, nobody having moved since: the page's first load leaves it for what it brings
+  const { shell } = viewer;
+  const shown = derive(shell.layout, panelView);
+  const asked = o.view ?? init.viewerSpec?.layout?.start;
+  const start = shell.layout.value;
+  let atHome = asked === undefined && !init.loads?.length && !init.loadsLater;
+  const loadAs = async (origin: 'url' | 'host', ...loads: StructHostLoad[]) => {
+    alive();
+    checkShape('loadAs', OriginShape, origin);
+    checkShape('load', LoadsShape, loads);
+    if (atHome && loads.length) {
+      atHome = false;
+      const { value } = shell.layout;
+      const [now, first] = [panelView({ ...value, rail: true }), panelView({ ...start, rail: true })];
+      const scene = plugin.commands.offers('view.open', { view: 'core.tab.scene' });
+      if (now === 'core.tab.home' && first === now && scene && value.rail === start.rail)
+        batch(() => {
+          shell.show('core.tab.scene');
+          if (!value.rail) shell.toggleRail(false);
+        });
+    }
+    return runHostLoads(plugin, loads, { ...o, origin });
+  };
+  const layoutRun = plugin.commands as unknown as UntypedRun;
   const load = (...loads: StructHostLoad[]) => loadAs('host', ...loads);
-  return {
+  const made: StructViewerHost = {
     plugin,
     viewer,
     options: o,
     loaded: load(...(init.loads ?? [])),
     load,
     loadAs,
+    async show(view, options = {}) {
+      alive();
+      checkShape('show', ShowShape, options);
+      const { section, context } = options;
+      const args = { view, ...(section ? { section } : {}), ...(context ? { context } : {}) };
+      told(await layoutRun.run('view.open', args, Host));
+      const why = section ? sectionWhy(panelOf(shown.value), section, viewer.places) : undefined;
+      if (why) plugin.models.log.write({ text: why, kind: 'warning', code: 'struct.viewer.unknown-section' });
+    },
+    shown,
+    async setPanel(change) {
+      alive();
+      checkShape('setPanel', PanelChangeShape, change);
+      const { panel, width } = change;
+      if (panel === undefined && width === undefined)
+        throw invalid('setPanel was given no panel and no width', 'panel');
+      const args = { ...(panel === undefined ? {} : { panel }), ...(width === undefined ? {} : { width }) };
+      told(await layoutRun.run('view.set-layout', args, Host));
+    },
+    async setTheme(theme) {
+      alive();
+      setPageTheme(plugin, theme);
+    },
     dispose() {
       disposed ??= (async () => {
+        unmark();
         await viewer.dispose();
         await plugin.dispose();
         releaseModes();
@@ -406,6 +412,26 @@ export async function createStructViewerHost(
       return disposed;
     },
   };
+  const unmark = markElement(
+    element,
+    () => made,
+    (o) => plugin.describe(o),
+  );
+  return made;
+}
+
+const invalid = (message: string, field: string) =>
+  codedError('struct.viewer.invalid-value', message, undefined, undefined, { field });
+
+/** A run the page made by a method: refused, it throws, with the specific code. */
+function told(r: StructResult): void {
+  if (!r.ok) throw codedError(r.detail?.code ?? r.code, r.message, r.hint, undefined, r.detail?.data);
+}
+
+/** The tab the panel shows: none while it is folded or hidden. */
+function panelView(l: ShellLayout): string | undefined {
+  const g = l.rail ? railGroup(l) : undefined;
+  return g && !g.fold ? g.active : undefined;
 }
 
 const Host = { origin: 'host' } as const;

@@ -5,7 +5,7 @@
  */
 
 import { until as waitUntil } from '@molstar/test-harness/wait';
-import { afterEach, beforeAll, describe, expect, it } from 'vitest';
+import { afterEach, beforeAll, describe, expect, it, vi } from 'vitest';
 import type { StructPlugin } from '../../plugin.js';
 import type { StructExtension } from '../../spec.js';
 import { testStructPlugin } from '../../testing.js';
@@ -142,15 +142,20 @@ describe('lazy extensions', () => {
     expect(stateOf(plugin)).toBe('loaded');
   });
 
-  it('EC-220: a chunk gone after a deploy says to reload', async () => {
+  it('EC-220: a chunk gone after a deploy says to reload, one the network did not bring does not', async () => {
+    vi.stubGlobal('fetch', async () => new Response(null, { status: 404 }));
     plugin = await testStructPlugin({
       extensions: [
-        standStub(() => Promise.reject(new TypeError('Failed to fetch dynamically imported module: /chunk-x.js'))),
+        standStub(() =>
+          Promise.reject(new TypeError('Failed to fetch dynamically imported module: https://example.org/chunk-x.js')),
+        ),
       ],
     });
     const r = await plugin.extensions.load('stand');
     expect(r).toMatchObject({ ok: false, code: 'struct.extension.stale' });
     if (!r.ok) expect(r.message).toBe('A newer version is available: reload ("stand" could not load)');
+    vi.stubGlobal('fetch', () => Promise.reject(new TypeError('Failed to fetch')));
+    expect(await plugin.extensions.load('stand')).toMatchObject({ ok: false, code: 'struct.extension.failed' });
   });
 
   it('EC-220: what it brings is checked against its stub: an undeclared command fails the load, nothing kept', async () => {

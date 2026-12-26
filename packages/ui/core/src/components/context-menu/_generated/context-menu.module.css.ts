@@ -23,6 +23,7 @@ export const classes = {
 defineStyles('components/context-menu/context-menu.module.css', `@layer msui.components {
 .msui-context-menu-menu {
   --msui-icon-size: var(--msui-icon-sm);
+  --msui-icon-slack: calc((var(--msui-icon-slot) - var(--msui-icon-size)) / 2);
   z-index: var(--msui-z-overlay);
   min-width: 180px;
   max-width: min(320px, var(--msui-float-width, 320px));
@@ -73,6 +74,7 @@ defineStyles('components/context-menu/context-menu.module.css', `@layer msui.com
 
   [data-icons] & {
     grid-template-columns: var(--msui-icon-slot) auto 1fr;
+    padding-inline-start: calc(var(--msui-inner) - var(--msui-icon-slack));
   }
 
   & > :last-child {
@@ -121,7 +123,7 @@ defineStyles('components/context-menu/context-menu.module.css', `@layer msui.com
   min-width: 0;
 }
 
-.msui-context-menu-row[aria-disabled="true"][aria-description]:after {
+.msui-context-menu-row:is([aria-disabled="true"], [data-failed])[aria-description]:after {
   content: attr(aria-description);
   content: attr(aria-description) / "";
   max-width: 240px;
@@ -132,7 +134,7 @@ defineStyles('components/context-menu/context-menu.module.css', `@layer msui.com
   grid-area: 2 / 1 / auto / -1;
 }
 
-[data-icons] .msui-context-menu-row[aria-disabled="true"][aria-description]:after {
+[data-icons] .msui-context-menu-row:is([aria-disabled="true"], [data-failed])[aria-description]:after {
   grid-column: 2 / -1;
 }
 
@@ -155,6 +157,10 @@ defineStyles('components/context-menu/context-menu.module.css', `@layer msui.com
   &:is(kbd) {
     white-space: nowrap;
     justify-self: end;
+
+    @media (hover: none) and (pointer: coarse) {
+      display: none;
+    }
   }
 }
 
@@ -179,7 +185,7 @@ defineStyles('components/context-menu/context-menu.module.css', `@layer msui.com
   line-height: var(--msui-leading-xs);
 
   [data-icons] & {
-    padding-inline-start: calc(var(--msui-inner) + var(--msui-indent));
+    padding-inline-start: calc(var(--msui-inner) - var(--msui-icon-slack) + var(--msui-indent));
   }
 
   &[data-first] {

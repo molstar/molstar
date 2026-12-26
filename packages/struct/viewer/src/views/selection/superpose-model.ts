@@ -13,10 +13,11 @@ import { OrderedSet } from '@molstar/core/data/int/ordered-set';
 import { derive, type ReadonlyState, State } from '@molstar/core/reactive';
 import type { Ref, StructPlugin, StructResult, Target } from '@molstar/struct-plugin';
 import { latestWins } from '@molstar/ui/commands/transactions';
+import type { EditRunOptions } from '../run-options.js';
 
 export interface SuperposeHost {
   readonly plugin: StructPlugin;
-  run(id: string, args?: object, options?: { gesture?: string }): Promise<StructResult>;
+  run(id: string, args?: object, options?: EditRunOptions): Promise<StructResult>;
   /** A structure's label ("1CBS", "1CBS (2)"). */
   label(ref: Ref): string;
 }
@@ -71,7 +72,13 @@ export type SuperposeMethod = (typeof SuperposeMethods)[number][0];
 /** Superposition results as `superposition.list` answers. */
 export interface Superposed {
   readonly structure: Ref;
+  readonly reference?: Ref;
   readonly rmsd: number;
+  /** Its pairs, and the fit without the far ones; an older session's has none. */
+  readonly paired?: number;
+  readonly pruned?: { readonly rmsd: number; readonly paired: number };
+  /** It still lies on the reference as it was put. */
+  readonly fits: boolean;
 }
 
 /** What a structure's Entities rows offer: its polymer chains and its ligand residues, each as the row names it. */
@@ -105,6 +112,8 @@ export class SuperposeSectionModel {
   /** The reference structure picked; none: the first taking part (`viewerSpec.selection.superposeReference`). */
   readonly reference = new State<Ref | undefined>(undefined);
   readonly superposed = new State<readonly Superposed[]>([]);
+  /** What the last run here passed over or left out, until the next step. */
+  readonly warnings = new State<readonly string[]>([]);
   /** Every current structure's row, the reference first (EC-93). */
   readonly rows: ReadonlyState<readonly SuperposeRow[]>;
   /** The structures that take part, the leading one first: the reference's pick. */
@@ -215,7 +224,7 @@ export class SuperposeSectionModel {
       3;
     this.methods = derive([loaded, this.#candidates, this.#watching], (current, cands, watching) =>
       SuperposeMethods.map(([value, label]): SuperposeMethodRow => {
-        if (!has(`superposition.${value}`)) return { value, label, disabled: 'Superposing is not part of this viewer' };
+        if (!has(`superposition.${value}`)) return { value, label, disabled: 'Superposing is not available here' };
         if (current.length < 2)
           return { value, label, disabled: `Superposing needs 2 structures, ${current.length} loaded` };
         if (value === 'by-ligands' && watching && current.every((r) => cands.has(r))) {
@@ -243,7 +252,12 @@ export class SuperposeSectionModel {
         : undefined;
     });
     // the superpositions are read by `superposition.list`: again after each step (an undo too)
-    this.#off.push(plugin.on('history', () => void this.refresh()));
+    this.#off.push(
+      plugin.on('history', () => {
+        this.warnings.set([]);
+        void this.refresh();
+      }),
+    );
     // the structures' chains and ligands are read only while the section is open (a survey of each structure)
     // a pick of a structure that left is gone with it (one back under the same ref, an undo, starts again)
     const prune = () => {
@@ -369,6 +383,8 @@ export class SuperposeSectionModel {
   async superpose(): Promise<StructResult> {
     const { id, args } = this.args();
     const r = await this.#host.run(id, args);
+    if (!this.#disposed)
+      this.warnings.set((r.ok && (r.value as { warnings?: readonly string[] } | undefined)?.warnings) || []);
     await this.refresh();
     return r;
   }

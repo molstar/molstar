@@ -5,6 +5,7 @@
  */
 
 import { afterAll, beforeAll, beforeEach, describe, expect, it } from 'vitest';
+import { MolScriptBuilder as MS } from '@molstar/struct-query-language/language/builder';
 import { SyncRuntimeContext } from '@molstar/core/task/execution/synchronous';
 import { DefaultAssetManager } from '@molstar/core/util/assets';
 import { QueryContext, StructureSelection } from '@molstar/model/model/structure/query';
@@ -172,6 +173,22 @@ describe("v5's selection queries are keywords", () => {
     expect(liveAtoms({ structures: [crn], select: { keyword: 'helix' } }).get(crn)).toBe(r.data!.count);
   });
 
+  it('coloring is as the first command: by the keyword, by an expression that reads what it reads', async () => {
+    const helices = MS.struct.generator.atomGroups({
+      'residue-test': MS.core.flags.hasAny([
+        MS.ammp('secondaryStructureFlags'),
+        MS.struct.type.secondaryStructureFlags(['helix']),
+      ]),
+    });
+    for (const target of ['helix', { select: { expression: helices } }]) {
+      const crn = await loadBare('1crn', exampleCif('1crn.cif'));
+      expect(liveAtoms({ structures: [crn], select: { keyword: 'helix' } }).get(crn)).toBe(0);
+      await p.run('representation.color', { target, color: 0xff0000 });
+      expect(p.models.looks.layers(crn).value.map((l) => l.matches)).toEqual(['some']);
+      await clearScene(p.engine);
+    }
+  });
+
   it('a query of the selection over two structures: each structure stored over its own selection, as live', async () => {
     const a = await loadBare('1cbs', exampleCif('1cbs_updated.cif'));
     const b = await loadBare('1cbs-2', exampleCif('1cbs_updated.cif'));
@@ -191,10 +208,11 @@ describe("v5's selection queries are keywords", () => {
     );
     expect(components).toContain(r.data!.ref);
     expect(components.map(atomsOf)).toEqual([live.get(a), live.get(b)]);
-    // a stored target naming none, its selection in two structures: ambiguous, never one with both's atoms
-    expect(() => reader().snapshot({ select: { keyword: 'whole-residues' } })).toThrow(
-      expect.objectContaining({ code: 'struct.target.ambiguous' }),
-    );
+    // a stored target naming none, its selection in two structures: each one's own, never both's atoms in one
+    const { structures, select } = reader().snapshot({ select: { keyword: 'whole-residues' } });
+    expect([...(structures as string[])].sort()).toEqual([a, b].sort());
+    expect(Object.keys((select as { per: object }).per).sort()).toEqual([a, b].sort());
+    expect([...liveAtoms({ structures, select })]).toEqual([...live]);
   });
 
   it('read as words (any case and number, words apart); a query of the selection stored as the selection then', async () => {

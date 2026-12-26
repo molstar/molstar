@@ -13,6 +13,7 @@ import type { Observable } from '@molstar/core/reactive';
 import type { StructureElement } from '@molstar/model/model/structure/structure/element';
 import type { EventOf, ModifierKeys, StructEventKind } from '../behaviors/types.js';
 import type { StructIssue, StructLogEntry } from '../reporting/log.js';
+import type { PickedPlace } from '../selection/place.js';
 import type { Target } from '../selection/types.js';
 
 /** A surface: 'canvas', 'scene', 'sequence', 'selection', 'command', or an extension's by its id ('pae'). */
@@ -22,7 +23,10 @@ export interface HoverEvent {
   readonly surface: InteractionSurface;
   /** Serializable: the structure's ref and an address (made when read). */
   readonly target: Target | undefined;
-  /** The hover label's text: the label lines as plain text, one a line (made when read). */
+  /**
+   * The hover label's text: the label lines as plain text, one a line (made when read). Empty where the composition has
+   * no hover feature, which makes the labels (`MinimalStructPluginSpec`): `target` and `loci()` still say what it is.
+   */
   readonly label: string;
   /** The view a canvas event came from ('main' in v6). */
   readonly viewId?: string;
@@ -33,6 +37,11 @@ export interface HoverEvent {
   readonly page?: readonly [x: number, y: number];
   /** The engine's Loci of the target, made on request (not stored); empty with no target. */
   loci(): StructureElement.Loci | undefined;
+  /**
+   * Where it is as plain data, in the author's numbers and in the file's (plugin › Targets › Places): down to the atom
+   * under the pointer, whatever level is picked. Made on request; none on nothing. `plugin.targets.place` reads it back.
+   */
+  place(): PickedPlace | undefined;
 }
 
 export interface ClickEvent extends HoverEvent {
@@ -40,6 +49,8 @@ export interface ClickEvent extends HoverEvent {
   readonly count: 1 | 2;
   /** The command its binding ran, if any (the first, if several behaviors took it). */
   readonly command: string | undefined;
+  /** Nothing was there: no atoms, nor a volume or a shape (those have no `target` either). */
+  readonly onNothing: boolean;
 }
 
 export interface DragEvent extends HoverEvent {

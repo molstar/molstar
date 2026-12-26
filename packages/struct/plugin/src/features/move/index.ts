@@ -14,8 +14,9 @@ import { derive, type ReadonlyState, State } from '@molstar/core/reactive';
 import type { Transaction, Transactions, TxSent } from '@molstar/ui/commands/transactions';
 import { EngineRead, overlay } from '../../models/overlay.js';
 import { ParamDefinition as PD } from '@molstar/core/util/param-definition';
+import { LatestShow } from '../../commands/latest-show.js';
 import type { Cmd } from '../../commands/table.js';
-import type { StructCommand } from '../../commands/types.js';
+import { PluginsOwn, type StructCommand } from '../../commands/types.js';
 import { Unchanged } from '../../models/scene-edit.js';
 import type { Ref } from '../../models/scene-types.js';
 import type { StructFeature, StructFeatureContext } from '../../spec.js';
@@ -93,15 +94,19 @@ export class MoveModel {
       read: derive(this.read.value, (list) => list.find((m) => m.ref === ref)?.pose),
       equals: (a, b) => a === b || JSON.stringify(a) === JSON.stringify(b),
       label: 'Move',
-      send: (pose, { gesture }) =>
+      send: (pose, { gesture, signal }) =>
         pose
-          ? ports.commands().run('move.set', { ref, position: pose.position, rotation: pose.rotation }, { gesture })
+          ? ports
+              .commands()
+              .run('move.set', { ref, position: pose.position, rotation: pose.rotation }, { gesture, signal })
           : Promise.resolve({ ok: true }),
     });
   }
 
   readonly #active = new State<MoveTarget | undefined>(undefined);
   readonly active: ReadonlyState<MoveTarget | undefined> = this.#active.asReadonly;
+  /** @internal: `move.start` and `move.end`, the last asked wins (plugin › Loading › Lazy shows). */
+  readonly shows = new LatestShow<Ref | undefined>(derive(this.#active, (t) => t?.ref));
   /** A handle is being dragged (Escape cancels the drag first, the tool stays on). */
   readonly dragging = new State(false);
   /** @internal: the handles' cancel (set by the feature's init). */
@@ -142,10 +147,16 @@ export function moveCommands(ctx: StructFeatureContext): StructCommand[] {
     params: () => ({ ref: PD.Text('') }),
     async run(args) {
       // what can be moved (its command composed, not a streamed volume, a shape drawn): else refused, said why
-      const { node, kind } = (await import('./area-run.js')).placementOfIn(ctx, args.ref);
-      if (model().active.value?.ref === args.ref) return Unchanged(`The handles are already on '${node.label}'`);
-      model().set({ ref: args.ref, kind, ...MoveCommands[kind] });
-      return { changed: true, message: `Moving '${node.label}'` };
+      let label = args.ref;
+      const shown = await model().shows.show(args.ref, async (last) => {
+        const { node, kind } = (await import('./area-run.js')).placementOfIn(ctx, args.ref);
+        label = node.label;
+        if (last()) model().set({ ref: args.ref, kind, ...MoveCommands[kind] });
+      });
+      if (shown) return { changed: true, message: `Moving '${label}'` };
+      label = ctx.models.scene.get(args.ref)?.label ?? label;
+      const on = model().shows.asked.value === args.ref;
+      return Unchanged(on ? `The handles are already on '${label}'` : `Moving '${label}' was ended before it began`);
     },
   };
 
@@ -155,8 +166,9 @@ export function moveCommands(ctx: StructFeatureContext): StructCommand[] {
     category: 'Move',
     effect: 'view',
     async run() {
-      if (!model().active.value) return Unchanged('Nothing is being moved');
-      model().set(undefined);
+      // a start whose chunk is on its way is ended too
+      if (!(await model().shows.show(undefined, () => model().set(undefined))))
+        return Unchanged('Nothing is being moved');
       return { changed: true, message: 'Stopped moving' };
     },
   };
@@ -220,7 +232,7 @@ export const Move: StructFeature = {
     };
     // a release is one `move.set` (one step); an unchanged one is not taken (the controller puts it back)
     model.commit = async (ref, matrix) => {
-      const r = await ctx.commands.run('move.set', { ref, matrix: Array.from(matrix) });
+      const r = await ctx.commands.run('move.set', { ref, matrix: Array.from(matrix) }, { pressed: true });
       return r.ok && r.result.changed !== false;
     };
     // the handles' code (the gizmo's transform handles) loads the first time a model is active with a canvas: the
@@ -250,7 +262,7 @@ export const Move: StructFeature = {
         const active = model.active.value;
         if (active && change.removed.includes(active.ref)) {
           model.set(undefined);
-          if (ctx.models.tool?.value?.id === 'move') void ctx.commands.run('tool.clear', {});
+          if (ctx.models.tool?.value?.id === 'move') void ctx.commands.run('tool.clear', {}, PluginsOwn);
         } else handles?.changed();
       }),
     ];

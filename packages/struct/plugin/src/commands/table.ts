@@ -11,24 +11,23 @@
 
 import type { CommandManager } from '@molstar/ui/commands/manager';
 import type { CommandGroupHooks } from '@molstar/ui/commands/types';
-import type {
-  RunScope,
-  SceneDiff,
-  StructCommandContext,
-  StructOrigin,
-  StructResult,
-  StructRunOptions,
-} from './types.js';
+import type { SceneDiff, StructCommandContext, StructOrigin, StructResult, StructRunOptions } from './types.js';
 
 export type Cmd<A, R = void> = { args: A; result: R };
 export type NoArgs = Record<never, never>;
 
+/** What an undo, a redo and a move answer: the step, and what could not be made again, by name (a file not read). */
+export interface HistoryMoved {
+  readonly step: number;
+  readonly notRestored?: readonly string[];
+}
+
 /** Every built-in command id with its args and result; the areas add theirs. */
 export interface StructCommandTable {
-  'history.undo': Cmd<NoArgs, { step: number }>;
-  'history.redo': Cmd<NoArgs, { step: number }>;
+  'history.undo': Cmd<NoArgs, HistoryMoved>;
+  'history.redo': Cmd<NoArgs, HistoryMoved>;
   /** History's Undo to and Redo to: the position after `step`. */
-  'history.go': Cmd<{ step: number }, { step: number }>;
+  'history.go': Cmd<{ step: number }, HistoryMoved>;
 }
 
 /** A dry run's value per id: the areas whose dry run answers more than a `SceneDiff` add theirs (an export's plan). */
@@ -77,7 +76,7 @@ export type StructCommandManager = Omit<CommandManager<StructCommandContext>, 'r
     label: string,
     fn: (scope: StructGroupScope) => Promise<R>,
     hooks?: CommandGroupHooks,
-    options?: { signal?: AbortSignal; origin?: StructOrigin; scope?: RunScope },
+    options?: Pick<StructRunOptions, 'signal' | 'origin' | 'scope'>,
   ): Promise<StructResult<R>>;
 };
 

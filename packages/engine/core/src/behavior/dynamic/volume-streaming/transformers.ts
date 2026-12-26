@@ -21,6 +21,7 @@ import { RuntimeContext, Task } from '@molstar/core/task';
 import { Theme } from '@molstar/graphics/theme/theme';
 import { deepEqual } from '@molstar/core/util';
 import { ParamDefinition as PD } from '@molstar/core/util/param-definition';
+import { shortPdbId } from '@molstar/core/util/pdb-id';
 import { PluginConfig } from '@molstar/engine/config';
 import { VolumeStreaming } from './behavior.js';
 import { VolumeServerHeader, VolumeServerInfo } from './model.js';
@@ -47,7 +48,7 @@ async function createEntries(
   const out: InfoEntryProps[] = [];
 
   for (const id of emdbOrPdbIds) {
-    const dataId = id.toLowerCase();
+    const dataId = shortPdbId(id).toLowerCase();
 
     if (method === 'em') {
       // if pdb ids are given for method 'em', get corresponding emd ids:
@@ -75,6 +76,41 @@ async function createEntries(
   }
   return out;
 }
+
+/** What a stream is made from, read before its nodes are: its entries, and their headers by URL. */
+export interface VolumeStreamingSource {
+  readonly entries: InfoEntryProps[];
+  readonly headers: ReadonlyMap<string, VolumeServerHeader>;
+}
+
+/**
+ * Reads what `InitVolumeStreaming` with these params would, changing nothing: given as its `options.source`, the action
+ * waits for no server. `plugin`: what reads (its `fetch`).
+ */
+export async function readVolumeStreamingSource(
+  plugin: Pick<PluginContext, 'fetch' | 'config'>,
+  params: StateAction.Params<typeof InitVolumeStreaming>,
+  taskCtx: RuntimeContext,
+): Promise<VolumeStreamingSource> {
+  const { serverUrl, emContourProvider } = params.options;
+  const ids = params.entries.map((e) => e.id);
+  const entries = await createEntries(ids, params.method, emContourProvider, plugin as PluginContext, taskCtx);
+  const headers = new Map<string, VolumeServerHeader>();
+  for (const e of entries) {
+    const url = getVolumeServerHeaderUrl({ serverUrl, source: e.source.name, id: e.dataId });
+    headers.set(url, (await plugin.fetch({ url, type: 'json' }).runInContext(taskCtx)) as VolumeServerHeader);
+  }
+  return { entries, headers };
+}
+
+/** The headers read already, while the info node of their stream is made. */
+const ReadHeaders = new WeakMap<PluginContext, ReadonlyMap<string, VolumeServerHeader>>();
+/** The same by the info's params: the node back (a redo) asks no server, whose silence would hold the state. */
+const HeadersOf = new WeakMap<object, ReadonlyMap<string, VolumeServerHeader>>();
+/** The infos whose streams read beside the state (`VolumeStreaming.Behavior.readsBeside`). */
+const Beside = new WeakSet<object>();
+/** Of those, the ones whose maker is to `start` them. */
+const Held = new WeakSet<object>();
 
 export const InitVolumeStreaming = StateAction.build({
   display: { name: 'Volume Streaming' },
@@ -106,6 +142,10 @@ export const InitVolumeStreaming = StateAction.build({
           { isHidden: true },
         ),
         channelParams: PD.Value<VolumeStreaming.DefaultChannelParams>({}, { isHidden: true }),
+        /** What the stream is made from, when read already. */
+        source: PD.Value<VolumeStreamingSource | undefined>(undefined, { isHidden: true }),
+        /** The behavior is made at once and reads beside the state from its `start()` on. */
+        beside: PD.Boolean(false, { isHidden: true }),
       }),
     };
   },
@@ -116,20 +156,28 @@ export const InitVolumeStreaming = StateAction.build({
   },
 })(({ ref, state, params }, plugin: PluginContext) =>
   Task.create('Volume Streaming', async (taskCtx) => {
-    const entries: InfoEntryProps[] = await createEntries(
-      params.entries.map((e) => e.id),
-      params.method,
-      params.options.emContourProvider,
-      plugin,
-      taskCtx,
-    );
+    const { source } = params.options;
+    const entries: InfoEntryProps[] =
+      source?.entries ??
+      (await createEntries(
+        params.entries.map((e) => e.id),
+        params.method,
+        params.options.emContourProvider,
+        plugin,
+        taskCtx,
+      ));
 
     const infoTree = state.build().to(ref).applyOrUpdateTagged(VolumeStreaming.RootTag, CreateVolumeStreamingInfo, {
       serverUrl: params.options.serverUrl,
       entries,
     });
 
-    await infoTree.commit();
+    if (source) ReadHeaders.set(plugin, source.headers);
+    try {
+      await infoTree.commit();
+    } finally {
+      ReadHeaders.delete(plugin);
+    }
 
     const info = infoTree.selector;
     if (!info.isOk) return;
@@ -139,6 +187,11 @@ export const InitVolumeStreaming = StateAction.build({
     if (children?.size > 0) await plugin.managers.structure.hierarchy.remove(children?.toArray());
 
     const infoObj = info.cell!.obj!;
+    if (source) HeadersOf.set(info.cell!.transform.params as object, source.headers);
+    if (params.options.beside) {
+      Beside.add(infoObj.data);
+      Held.add(infoObj.data);
+    }
 
     const behTree = state
       .build()
@@ -251,12 +304,10 @@ const CreateVolumeStreamingInfo = PluginStateTransform.BuiltIn({
         const dataId = e.dataId;
         const emDefaultContourLevel = e.source.name === 'em' ? e.source.params.isoValue : Volume.IsoValue.relative(1);
         await taskCtx.update('Getting server header...');
-        const header = (await plugin
-          .fetch({
-            url: getVolumeServerHeaderUrl({ serverUrl: params.serverUrl, source: e.source.name, id: dataId }),
-            type: 'json',
-          })
-          .runInContext(taskCtx)) as VolumeServerHeader;
+        const url = getVolumeServerHeaderUrl({ serverUrl: params.serverUrl, source: e.source.name, id: dataId });
+        const header =
+          (ReadHeaders.get(plugin) ?? HeadersOf.get(params))?.get(url) ??
+          ((await plugin.fetch({ url, type: 'json' }).runInContext(taskCtx)) as VolumeServerHeader);
         entries.push({
           dataId,
           kind: e.source.name,
@@ -309,6 +360,8 @@ const CreateVolumeStreamingBehavior = PluginStateTransform.BuiltIn({
   apply: ({ a, params }, plugin: PluginContext) =>
     Task.create('Volume streaming', async (_) => {
       const behavior = new VolumeStreaming.Behavior(plugin, a.data);
+      // (held once: made again of the same info, nobody starts it)
+      if (Beside.has(a.data) || VolumeStreaming.readBeside(params)) behavior.readsBeside({ held: Held.delete(a.data) });
       await behavior.update(params);
       return new VolumeStreaming(behavior, { label: 'Volume Streaming', description: behavior.getDescription() });
     }),
@@ -361,7 +414,7 @@ const VolumeStreamingVisual = PluginStateTransform.BuiltIn({
       const structure = spine.getAncestorOfType(SO.Molecule.Structure)?.data;
       const transform = structure?.models.length === 0 ? void 0 : GlobalModelTransformInfo.get(structure?.models[0]!);
       await repr.createOrUpdate(props, channel.data).runInContext(ctx);
-      if (transform) repr.setState({ transform });
+      repr.setState({ addition: true, ...(transform ? { transform } : {}) });
       return new SO.Volume.Representation3D(
         { repr, sourceData: channel.data },
         { label: `${Math.round(channel.isoValue.relativeValue * 100) / 100} σ [${srcParams.channel}]` },

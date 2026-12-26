@@ -124,13 +124,17 @@ describe('the rows (F-TREE-1)', () => {
   });
 });
 
-describe('a cell’s eye at work (ui’s `Pending`)', () => {
-  it('a gone cell’s entry is released: asked again, a new one', async () => {
-    const { holder, fragile: f } = await fragileTree();
-    const busy = model.pending.busy(f);
-    expect(model.pending.busy(f)).toBe(busy);
-    await run('state.remove', { ref: holder });
-    expect(model.pending.busy(f)).not.toBe(busy);
+describe('a cell’s eye', () => {
+  it('edits the key Scene’s eye of the cell edits: at what was asked at once', async () => {
+    const { fragile: f } = await fragileTree();
+    const eye = model.eye(f);
+    const shown = () => (eye.on as { value: boolean }).value;
+    expect(shown()).toBe(true);
+    eye.run();
+    expect(shown()).toBe(false);
+    expect(plugin.commands.transactions.has(`cell:${f}/visible`)).toBe(true);
+    await plugin.commands.transactions.idle();
+    expect(plugin.models.stateTree.get(f)!.hidden).toBe(true);
   });
 });
 
@@ -278,7 +282,8 @@ describe('the cell’s draft (F-TREE-1)', () => {
       run: (_id: string, args: { ref: string }) => new Promise((resolve) => pending.push({ args, resolve })),
     };
     const node = new Reactive<StateNode | undefined>(host.plugin.models.stateTree.get('c1'));
-    const draft = new CellDraft(host, 'c1', node);
+    const draft = new CellDraft(host, 'c1');
+    draft.follow(node);
     const def = { n: PD.Numeric(0) };
     const answer = (n: number) => ({ ok: true, value: { definition: def, values: { n } }, result: {} });
     pending[0].resolve(answer(1));

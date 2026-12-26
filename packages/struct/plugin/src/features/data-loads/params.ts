@@ -100,13 +100,19 @@ export function structureTypeParam(bonds?: PD.Any) {
   );
 }
 
+const HierarchyNames: Readonly<Record<(typeof HierarchyPresets)[number], string>> = {
+  default: 'First assembly',
+  model: 'First model',
+  'all-models': 'All models',
+};
+
 /** The hierarchy presets a load takes: the built-in ones, then the catalog's extension ones (a `command`), by title. */
 function hierarchyOptions(ctx: StructCommandContext): [string, string][] {
   type Info = { id: string; kind: string; title: string; command?: string };
   const presets = (ctx.models as { presets?: { catalog: { value: readonly Info[] } } }).presets;
   const own = (presets?.catalog.value ?? []).filter((p) => p.kind === 'hierarchy' && p.command);
   return [
-    ...HierarchyPresets.map((id): [string, string] => [id, id]),
+    ...HierarchyPresets.map((id): [string, string] => [id, HierarchyNames[id]]),
     ...own.map((p): [string, string] => [p.id, p.title]),
   ];
 }
@@ -138,11 +144,8 @@ export function structureParams(
     type: optional(structureTypeParam(bonds)),
     preset: optional(
       presets.length && typeof v.preset !== 'object'
-        ? choice(
-            v.preset,
-            PD.Select(preset, presets, { label: 'Representation', description: 'Which representation preset to use.' }),
-          )
-        : PD.Value<string | { id: string; params?: object }>(defaultPreset, { label: 'Representation' }),
+        ? choice(v.preset, PD.Select(preset, presets, { label: 'Preset', description: 'How it is drawn once loaded.' }))
+        : PD.Value<string | { id: string; params?: object }>(defaultPreset, { label: 'Preset' }),
     ),
     hierarchy: optional(
       typeof v.hierarchy === 'object'
@@ -150,9 +153,8 @@ export function structureParams(
         : choice(
             v.hierarchy,
             PD.Select('default', hierarchyOptions(ctx), {
-              label: 'Hierarchy',
-              description:
-                "The first assembly (else the model), the first model, every model, or an extension's (Chemical Component).",
+              label: 'Build as',
+              description: 'The first assembly (the model where the file has none), the first model, or every model.',
             }),
           ),
     ),
@@ -235,8 +237,8 @@ export function entryParams(ctx: StructCommandContext, config: EntryConfig, v: V
   const fallback = serverOf(servers, undefined, config.data.providers.pdb);
   const id = source.id ?? { label: 'Id(s)', description: 'One or more comma/space separated ids.' };
   const idParam = Array.isArray(v.ids)
-    ? PD.Value<string | readonly string[]>([], { label: id.label, description: id.description })
-    : PD.Text(id.example ?? '', { label: id.label, description: id.description });
+    ? PD.Value<string | readonly string[]>([], { label: id.label, description: id.description, isRequired: true })
+    : PD.Text(id.example ?? '', { label: id.label, description: id.description, isRequired: true });
   const choiceOf = server?.choice;
   return {
     source: optional(
@@ -296,7 +298,7 @@ function trajectoryPart(
   categories: readonly string[],
   label: string,
   binary: boolean,
-  description?: string,
+  info: PD.Info = {},
 ) {
   const options = formatOptions(formats, categories);
   const params: PD.Params = {
@@ -306,16 +308,18 @@ function trajectoryPart(
     format: optional(PD.Select(options[0]?.[0] ?? 'auto', [...options, ['auto', 'Auto']], { label: 'Format' })),
   };
   if (binary) params.binary = optional(PD.Boolean(false, { label: 'Is Binary' }));
-  return PD.Group(params, { label, ...(description ? { description } : {}) });
+  return PD.Group(params, { label, ...info });
 }
 
 /** `data.load-trajectory`'s params: v5's `LoadTrajectory`'s parts, then the plugin's own (a box, a label, a preset). */
 export function trajectoryParams(formats: FormatRegistry): PD.Params {
   return {
-    model: trajectoryPart(formats, ['structure', 'trajectory-topology'], 'Model', true),
-    coordinates: trajectoryPart(formats, ['coordinates'], 'Coordinates', false),
+    model: trajectoryPart(formats, ['structure', 'trajectory-topology'], 'Model', true, { isRequired: true }),
+    coordinates: trajectoryPart(formats, ['coordinates'], 'Coordinates', false, { isRequired: true }),
     box: optional(
-      trajectoryPart(formats, ['coordinates', 'other'], 'Periodic box', false, 'A periodic boxes file (NAMD .xsc).'),
+      trajectoryPart(formats, ['coordinates', 'other'], 'Periodic box', false, {
+        description: 'A periodic boxes file (NAMD .xsc).',
+      }),
     ),
     label: optional(PD.Text('', { label: 'Label' })),
     preset: optional(PD.Value<string | { id: string; params?: object }>('auto')),
@@ -335,6 +339,8 @@ export function downloadParams() {
   return {
     url: PD.Url('https://www.ebi.ac.uk/pdbe/static/entry/1cbs_updated.cif', {
       description: 'Resource URL. Must be the same domain or support CORS.',
+      // v5's example is where a form starts, never what a run without a URL loads
+      isRequired: true,
     }),
     label: optional(PD.Text('')),
     isBinary: optional(

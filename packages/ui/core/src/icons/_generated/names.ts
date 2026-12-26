@@ -29,6 +29,8 @@ export type LucideName =
   | 'circle-alert'
   | 'circle-check'
   | 'circle-help'
+  | 'circle-play'
+  | 'circle-stop'
   | 'clapperboard'
   | 'clipboard'
   | 'clock'

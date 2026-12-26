@@ -9,12 +9,22 @@
 // step's editor (a key checked as it is typed, EC-181), the last removal's Restore for `viewerSpec.restoreMs`, the
 // rows' menu, and the session's Save, Open and share link. Every action runs its command as the person's.
 
+import { leadsTo } from '../leads.js';
 import { derive, type ReadonlyState, State } from '@molstar/core/reactive';
+import type { Transaction, TxSpec } from '@molstar/ui/commands/transactions';
+import type { OwnAction } from '@molstar/ui/components/action/action';
+import { Pending } from '@molstar/ui/components/button/pending';
 import type { MenuItem } from '@molstar/ui/components/context-menu/context-menu';
 import type { SessionLevel, StructPlugin, StructResult } from '@molstar/struct-plugin';
 import type { SnapshotStep } from '@molstar/struct-plugin/default';
 import { refToId } from '@molstar/struct-plugin/session/ref-id';
 import { viewThumbnail } from '../export/thumbnail.js';
+import type { EditRunOptions } from '../run-options.js';
+
+/** Seconds as whole milliseconds. */
+const ms = (seconds: number) => Math.round(seconds * 1000);
+
+const sameJson = (a: unknown, b: unknown) => a === b || JSON.stringify(a) === JSON.stringify(b);
 
 /** The list's two views (viewer › Snapshots): one line a snapshot, or the pictures. */
 export type ListView = 'compact' | 'expanded';
@@ -70,7 +80,7 @@ export interface SnapshotsHost {
   readonly plugin: StructPlugin;
   /** The view as a PNG data URL, for a step's picture (default the view through `export.image`; none without a view). */
   thumbnail?(): Promise<string | undefined>;
-  run(id: string, args?: object): Promise<StructResult>;
+  run(id: string, args?: object, options?: EditRunOptions): Promise<StructResult>;
   /** How long Restore stays after a removal (ms; `viewerSpec.restoreMs`, 8,000). */
   readonly restoreMs?: number;
   /** A file the plugin made, to the person (the page's download). */
@@ -102,10 +112,18 @@ interface Kept {
 /** The session files Open takes (v5's and v6's, archive and tree). */
 const Accept = '.molx,.molj,.molsx,.molsj';
 
+/** One save or open at a time, whatever asks: two would write or replace the session under each other. */
+const SessionBusy: StructResult = {
+  ok: false,
+  code: 'blocked',
+  message: 'The session is being saved or opened.',
+};
+
 export class SnapshotsPanelModel {
   readonly #host: SnapshotsHost;
   readonly #removed = new State<Removed | undefined>(undefined);
-  readonly #busy = new State<string | undefined>(undefined);
+  /** What a press started, by what it is (`add`, `session`, `retake:<key>`, `apply:<key>`): its control shows it. */
+  readonly #pending = new Pending();
   #timer: unknown;
   readonly #stopPicked: () => void;
   readonly #timers: NonNullable<SnapshotsHost['timers']>;
@@ -130,8 +148,16 @@ export class SnapshotsPanelModel {
   readonly transition: ReadonlyState<TransitionValues | undefined>;
   /** "Removed … · Restore" while it can be restored (`viewerSpec.restoreMs`). */
   readonly removed: ReadonlyState<Removed | undefined> = this.#removed.asReadonly;
-  /** What runs now (a save, an open): its words. */
-  readonly busy: ReadonlyState<string | undefined> = this.#busy.asReadonly;
+  /** Add, at work until the new step is shown. */
+  readonly adding: OwnAction = this.#pending.action('add', { label: 'Add', icon: 'plus', run: () => this.add() });
+  /** A frame of the picked step's transition from the scene. */
+  readonly addingFrame: OwnAction = this.#pending.action('frame', {
+    label: 'Add a frame',
+    icon: 'plus',
+    run: () => this.addFrame(),
+  });
+  /** The session is saved or opened now: one of them at a time. */
+  readonly busy: ReadonlyState<boolean> = this.#pending.busy('session');
   /** The files Open takes. */
   readonly accept = Accept;
 
@@ -177,9 +203,28 @@ export class SnapshotsPanelModel {
     this.playable = derive(this.count, (n) => n > 1);
     const layout = host.plugin.models.settings.group('layout');
     const kept = derive(layout, (v) => (v.snapshots ?? {}) as Kept);
-    this.listView = derive(kept, (k) => (k.view === 'expanded' ? 'expanded' : 'compact'));
     const fallback = host.plugin.config.snapshot.include;
-    this.include = derive(kept, (k) => k.include ?? fallback);
+    this.#viewEdit = this.#keptEdit(
+      'view',
+      derive(kept, (k): ListView => (k.view === 'expanded' ? 'expanded' : 'compact')),
+    );
+    const include = this.#keptEdit(
+      'include',
+      derive(kept, (k) => k.include ?? fallback),
+    );
+    this.includeEdit = {
+      ...include,
+      live: false,
+      validate: (l) => (l.length ? undefined : 'A snapshot includes something of the scene'),
+      send: (l, o) =>
+        include.send(
+          IncludeLevels.map(([x]) => x).filter((x) => l.includes(x)),
+          o,
+        ),
+    };
+    const { transactions } = host.plugin.commands;
+    this.listView = transactions.field(this.#viewEdit).value;
+    this.include = transactions.field(this.includeEdit).value;
     // the picked step renamed (`snapshot.set-key`, here or elsewhere: the same place, the only key new to the list)
     // keeps its pick under its new key; gone (removed, the list replaced), nothing is picked
     let keys = snaps.steps.value.map((x) => x.key);
@@ -224,21 +269,40 @@ export class SnapshotsPanelModel {
     return this.#host.run(id, args);
   }
 
-  #keep(patch: Kept) {
-    const layout = this.#host.plugin.models.settings.group('layout').value;
-    const kept = (layout.snapshots ?? {}) as Kept;
-    return this.#run('settings.set', { area: 'layout', values: { snapshots: { ...kept, ...patch } } });
+  readonly #viewEdit: TxSpec<ListView>;
+  /** What Add includes, as its form edits it: in the levels' order, never none. */
+  readonly includeEdit: TxSpec<readonly SessionLevel[]>;
+
+  /** An edit begun for a form's row (its `transactions`); each row of the forms here names one. */
+  begin<T>(spec: TxSpec<T> | undefined): Transaction<T> {
+    if (!spec) throw new Error('No step is picked');
+    return this.#host.plugin.commands.transactions.begin(spec);
+  }
+
+  /** A part of what the `layout` store keeps of the tab, as the key it edits (ui commands §4.8). */
+  #keptEdit<K extends keyof Kept>(name: K, read: ReadonlyState<NonNullable<Kept[K]>>): TxSpec<NonNullable<Kept[K]>> {
+    return {
+      key: `setting:layout/snapshots.${name}`,
+      read,
+      equals: sameJson,
+      label: 'Settings',
+      send: (value, o) => {
+        // the rest as it is kept now: the other part may have been set meanwhile
+        const kept = (this.#host.plugin.models.settings.group('layout').value.snapshots ?? {}) as Kept;
+        return this.#host.run('settings.set', { area: 'layout', values: { snapshots: { ...kept, [name]: value } } }, o);
+      },
+    };
   }
 
   setListView(view: ListView) {
-    return this.#keep({ view });
+    return this.#host.plugin.commands.transactions.edit(this.#viewEdit, view);
   }
 
   /** What Add includes from now on (a standing choice, kept per viewer); at least one level. */
   setInclude(levels: readonly SessionLevel[]) {
     const ordered = IncludeLevels.map(([l]) => l).filter((l) => levels.includes(l));
     if (!ordered.length) return Promise.resolve(undefined);
-    return this.#keep({ include: ordered });
+    return this.#host.plugin.commands.transactions.edit(this.includeEdit, ordered);
   }
 
   toggleInclude(level: SessionLevel) {
@@ -313,7 +377,7 @@ export class SnapshotsPanelModel {
     return this.#host.plugin.models.snapshots.image(key);
   }
 
-  apply = (key: string) => this.#run('snapshot.apply', { key });
+  apply = (key: string) => this.#pending.run(`apply:${key}`, () => this.#run('snapshot.apply', { key }));
 
   /** A click on a row: picks it and shows it (`snapshot.apply`); on the picked one, unpicks it (the scene stays). */
   pick(key: string) {
@@ -329,6 +393,21 @@ export class SnapshotsPanelModel {
     if (r.ok) this.#capture(key);
     return r;
   }
+
+  /** A row's Retake (its button, its menu's), at work until the step is taken again. */
+  retaking(key: string): OwnAction {
+    return this.#pending.action(`retake:${key}`, {
+      label: 'Retake snapshot',
+      icon: 'camera',
+      run: () => this.retake(key),
+    });
+  }
+
+  /** Whether a row's step is on its way to the canvas (its data may load again). */
+  applying(key: string): ReadonlyState<boolean> {
+    return this.#pending.busy(`apply:${key}`);
+  }
+
   move = (key: string, to: number) => this.#run('snapshot.move', { key, to });
 
   /** A step up (-1) or down (1); at an end, nothing. */
@@ -370,6 +449,11 @@ export class SnapshotsPanelModel {
     this.#removed.set(undefined);
   }
 
+  /** Whether the page has the Story card. */
+  get hasStory() {
+    return leadsTo(this.#host.plugin, 'core.card.story');
+  }
+
   /** The Story card (viewer › Story). */
   openStory() {
     return this.#run('view.open', { view: 'core.card.story' });
@@ -384,7 +468,7 @@ export class SnapshotsPanelModel {
     const i = this.steps.value.findIndex((s) => s.key === key);
     const last = this.steps.value.length - 1;
     return [
-      { id: 'retake', label: 'Retake snapshot', icon: 'camera', run: () => void this.retake(key) },
+      { id: 'retake', ...this.retaking(key) },
       {
         id: 'up',
         label: 'Move up',
@@ -421,44 +505,112 @@ export class SnapshotsPanelModel {
     return undefined;
   }
 
-  rename(title: string) {
-    const key = this.picked.value;
-    return key === undefined ? undefined : this.#run('snapshot.rename', { key, title });
+  /**
+   * A value of the picked step as the key it edits (ui commands §4.8), by the step's id: a rename of its key meanwhile
+   * is no other step. `write`: its command's args for a value, the step as it is then.
+   */
+  #stepEdit<T>(
+    name: string,
+    command: string,
+    read: (step: SnapshotStep) => T,
+    write: (value: T, step: SnapshotStep) => object,
+    validate?: (value: T) => string | undefined,
+  ): TxSpec<T> | undefined {
+    const { steps } = this;
+    const step = steps.value.find((s) => s.key === this.picked.value);
+    if (!step) return undefined;
+    const { id } = step;
+    let last = step;
+    // (gone meanwhile: its last value; the command says it is gone)
+    const now = () => (last = steps.value.find((s) => s.id === id) ?? last);
+    return {
+      key: `snapshot:${id}/${name}`,
+      read: derive(steps, () => read(now()), sameJson),
+      equals: sameJson,
+      label: 'Snapshot',
+      // one that may be refused is judged first, at its commit
+      ...(validate ? { validate, live: false } : {}),
+      send: (value, o) => {
+        const s = now();
+        return this.#host.run(command, { key: s.key, ...write(value, s) }, o);
+      },
+    };
   }
 
-  /** A new key, its `#key` links in every description renamed in the same edit; refused when `keyProblem` says so. */
-  async setKey(to: string) {
-    const key = this.picked.value;
-    if (key === undefined || this.keyProblem(to) || to.trim() === key) return undefined;
-    // the pick follows the rename (the list's subscription above)
-    return this.#run('snapshot.set-key', { key, to: to.trim() });
+  /**
+   * The edit of a row of the picked step's editor, by its param's name: the form's `transactions`, so what is set shows
+   * at once and goes back when refused; none for a name that is no row or with no step picked.
+   */
+  editorEdit(name: string): TxSpec<any> | undefined {
+    const delay = this.#host.plugin.config.snapshot.playDelayMs;
+    switch (name) {
+      case 'name':
+        return this.#stepEdit(
+          name,
+          'snapshot.rename',
+          (s) => s.title,
+          (title) => ({ title }),
+        );
+      case 'key':
+        // its `#key` links in every description renamed in the same edit; the pick follows (the list's subscription)
+        return this.#stepEdit(
+          name,
+          'snapshot.set-key',
+          (s) => s.key,
+          (to) => ({ to: to.trim() }),
+          (to) => this.keyProblem(to),
+        );
+      case 'description':
+        return this.#stepEdit(
+          name,
+          'snapshot.set-description',
+          (s) => s.description,
+          (description) => ({ description }),
+        );
+      case 'showFor':
+        // the list's own time is none of the step's (`null`)
+        return this.#stepEdit(
+          name,
+          'snapshot.set-duration',
+          (s) => (s.durationMs ?? delay) / 1000,
+          (seconds) => ({ ms: ms(seconds) === delay ? null : ms(seconds) }),
+        );
+      case 'camera':
+        return this.#stepEdit(
+          name,
+          'snapshot.set-camera-transition',
+          (s) => (s.cameraMs ?? 0) / 1000,
+          (seconds) => ({ ms: ms(seconds) }),
+        );
+      case 'cameraEasing':
+        return this.#stepEdit<string>(
+          name,
+          'snapshot.set-camera-transition',
+          (s) => s.cameraEasing ?? 'linear',
+          (easing, s) => ({ ms: s.cameraMs ?? 0, easing }),
+        );
+      default:
+        return undefined;
+    }
   }
 
-  setDescription(description: string) {
-    const key = this.picked.value;
-    return key === undefined ? undefined : this.#run('snapshot.set-description', { key, description });
-  }
-
-  /** Seconds it shows while the story plays; the list's (`null`) when it equals it. */
-  setShowFor(seconds: number) {
-    const key = this.picked.value;
-    if (key === undefined || !Number.isFinite(seconds) || seconds < 0) return undefined;
-    const ms = Math.round(seconds * 1000);
-    return this.#run('snapshot.set-duration', {
-      key,
-      ms: ms === this.#host.plugin.config.snapshot.playDelayMs ? null : ms,
-    });
-  }
-
-  /** Seconds the camera eases into the picked step and how (`snapshot.set-camera-transition`; 0: it jumps). */
-  setCamera(seconds: number, easing?: string) {
-    const key = this.picked.value;
-    if (key === undefined || !Number.isFinite(seconds) || seconds < 0) return undefined;
-    return this.#run('snapshot.set-camera-transition', {
-      key,
-      ms: Math.round(seconds * 1000),
-      ...(easing ? { easing } : {}),
-    });
+  /** The edit of a row of the transition's form (`autoplay`, `loop`, `frame<i>`: its seconds), as `editorEdit`. */
+  transitionEdit(name: string): TxSpec<any> | undefined {
+    if (name === 'autoplay' || name === 'loop')
+      return this.#stepEdit(
+        name,
+        'snapshot.edit-transition',
+        (s) => !!s[name],
+        (on) => ({ [name]: on }),
+      );
+    const i = /^frame(\d+)$/.exec(name)?.[1];
+    if (i === undefined) return undefined;
+    return this.#stepEdit(
+      name,
+      'snapshot.edit-transition',
+      (s) => (s.frames?.[+i] ?? 1000) / 1000,
+      (seconds, s) => ({ durations: (s.frames ?? []).map((f, j) => (j === +i ? Math.max(1, ms(seconds)) : f)) }),
+    );
   }
 
   /** The scene as a frame of the picked step's transition (`snapshot.add-frame`; the first makes the transition). */
@@ -469,16 +621,11 @@ export class SnapshotsPanelModel {
       : this.#run('snapshot.add-frame', { key, durationMs: Math.round(seconds * 1000) });
   }
 
-  /** The picked step's transition edited: its autoplay, its loop, each frame's seconds, a frame removed. */
-  editTransition(patch: { autoplay?: boolean; loop?: boolean; seconds?: readonly number[]; remove?: number }) {
+  /** The last frame of the picked step's transition removed. */
+  removeFrame() {
     const key = this.picked.value;
-    if (key === undefined) return undefined;
-    const { seconds, ...rest } = patch;
-    return this.#run('snapshot.edit-transition', {
-      key,
-      ...rest,
-      ...(seconds ? { durations: seconds.map((s) => Math.max(1, Math.round(s * 1000))) } : {}),
-    });
+    const n = this.transition.value?.frames.length ?? 0;
+    return key === undefined || !n ? undefined : this.#run('snapshot.edit-transition', { key, remove: n - 1 });
   }
 
   /** The picked step's transition taken away. */
@@ -489,30 +636,28 @@ export class SnapshotsPanelModel {
 
   // --- The session: Save, Open, share ---
 
-  async #busyWith<T>(what: string, fn: () => Promise<T>): Promise<T> {
-    this.#busy.set(what);
-    try {
-      return await fn();
-    } finally {
-      this.#busy.set(undefined);
-    }
-  }
-
   /**
    * The session with its snapshots: an archive with its data (`archive`, v5's Session) or the tree (`tree`, v5's
    * State), to the page's download.
    */
-  save(form: 'archive' | 'tree') {
-    return this.#busyWith('Saving…', async () => {
+  async save(form: 'archive' | 'tree'): Promise<StructResult> {
+    if (this.busy.value) return SessionBusy;
+    return this.#pending.run('session', async () => {
       const r = await this.#run('session.save', { form });
       if (r.ok) await this.#host.save?.(r.value as { name: string; bytes: Uint8Array });
       return r;
     });
   }
 
-  /** A session file, its snapshots with it (`session.open`: one undo step). */
-  open(file: { readonly name: string; readonly bytes: Uint8Array }) {
-    return this.#busyWith('Opening…', () => this.#run('session.open', { file }));
+  /** A session file, its snapshots with it (`session.open`: one undo step); `read` gives its bytes. */
+  async open(
+    read: () => Promise<{ readonly name: string; readonly bytes: Uint8Array } | undefined>,
+  ): Promise<StructResult | undefined> {
+    if (this.busy.value) return SessionBusy;
+    return this.#pending.run('session', async () => {
+      const file = await read();
+      return file ? this.#run('session.open', { file }) : undefined;
+    });
   }
 
   dispose() {

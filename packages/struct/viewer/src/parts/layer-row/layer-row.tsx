@@ -118,7 +118,7 @@ export function LayerRow(props: { model: LayerListModel; layer: string }) {
   return (
     <ViewRow
       data-id={ref}
-      icon={icon as never}
+      icon={icon}
       label={derive(item, (i) => i.where)}
       description={derive(item, (i) => layerWords(i.kind, i.value))}
       trailing={

@@ -29,12 +29,15 @@ import {
   StructSelectionModel,
 } from '../../selection/model.js';
 import { LevelWords } from '../../selection/kind-words.js';
+import { byNumbers } from '../../selection/numbers-read.js';
+import { clickRuns } from '../../events/bindings.js';
 import { sceneDisplayLabels } from '../../models/scene-labels.js';
 import { nodeData, nodeOfPick } from '../../selection/node-parts.js';
 import { SelectionGenerated, selectionGenerated } from '../../commands/menu-selection.js';
 import { currentFollowsSelection, selectionFollowsStructures, selectionMarks } from '../../selection/reactions.js';
 import type { CanvasModel } from '../canvas/model.js';
 import type { LociResolution, StructTargetReader } from '../../selection/reader.js';
+import { findNamed, fromSaved, type SavedNamed, toSaved } from '../../selection/named.js';
 import type {
   Granularity,
   NodeKind,
@@ -83,11 +86,15 @@ declare module '../../commands/table.js' {
     'selection.invert': Cmd<Record<never, never>, { count: number }>;
     'selection.around': Cmd<{ radius?: number; wholeResidues?: boolean }, { count: number }>;
     'selection.expand': Cmd<{ by?: Granularity }, { count: number }>;
-    'selection.set-mode': Cmd<{ mode: 'interact' | 'select' }>;
+    /** What a click on the canvas does; the other mode when none is given (its key's). */
+    'selection.set-mode': Cmd<{ mode?: 'interact' | 'select' }>;
     /** A kind's level (default structures'): one kept per kind. */
     'selection.set-granularity': Cmd<{ gesture?: 'select'; kind?: SelectionKind; level: Granularity | NodeLevel }>;
-    /** An existing name is replaced (undoable). */
-    'selection.save-named': Cmd<{ name: string; target?: TargetInput }, { name: string }>;
+    /** An existing name is replaced (undoable), or as `onExisting` says (default `config.selection.saveNamed`'s). */
+    'selection.save-named': Cmd<
+      { name: string; target?: TargetInput; onExisting?: 'replace' | 'suffix' },
+      { name: string }
+    >;
     'selection.apply-named': Cmd<{ name: string }, { count: number }>;
     'selection.remove-named': Cmd<{ name: string }>;
   }
@@ -114,6 +121,7 @@ const Levels: readonly Granularity[] = [
 const FieldCodes = new Set([
   'struct.target.unreadable',
   'struct.target.invalid-query',
+  'struct.target.invalid-place',
   'struct.target.unknown-language',
   'struct.target.unknown-keyword',
   'struct.target.ambiguous',
@@ -136,7 +144,15 @@ export function targetRefusal(
     return undefined;
   } catch (e) {
     if (!isCodedError(e) || !FieldCodes.has(e.code)) return undefined;
-    return { message: e.message, code: e.code, field: options?.field ?? 'target', ...(e.data ? { data: e.data } : {}) };
+    // a word nothing has: how to add it, where the message named a near one instead
+    const add = (e.data as { add?: string } | undefined)?.add;
+    return {
+      message: e.message,
+      code: e.code,
+      ...(add ? { hint: add } : {}),
+      field: options?.field ?? 'target',
+      ...(e.data ? { data: e.data } : {}),
+    };
   }
 }
 
@@ -145,7 +161,7 @@ export function notFound(targets: StructTargetReader, r: LociResolution): never 
   const text = targets.print(r.target);
   throw codedError(
     'struct.target.not-found',
-    `${text ? `'${text}'` : 'The target'} selects nothing in ${r.loci.size === 1 ? 'the structure' : `${r.loci.size} structures`}`,
+    `${text ? `'${text}'` : 'The target'} selects nothing in ${r.loci.size === 1 ? 'the structure' : `${r.loci.size} structures`}${byNumbers(targets.numbersRead(r))}`,
     undefined,
     undefined,
     { structures: [...r.loci.keys()] },
@@ -240,7 +256,8 @@ export function selectionCommands(ctx: StructFeatureContext): StructCommand[] {
     // the model's own count and identity: a toggle costs its residue's units, never the selection's atoms
     const { atoms, changed } = model().apply(kind, r, g);
     const data = { count: atoms, target: r.target };
-    return { changed, message: `${atoms} atom${atoms === 1 ? '' : 's'} selected`, data };
+    const by = byNumbers(targets.numbersRead(r));
+    return { changed, message: `${atoms} atom${atoms === 1 ? '' : 's'} selected${by}`, data };
   };
 
   const set: StructCommand<PickArgs & { op?: 'set' | 'add' | 'remove' | 'intersect' }, Picked> = {
@@ -516,17 +533,27 @@ export function selectionCommands(ctx: StructFeatureContext): StructCommand[] {
     return derive(model().levels, (l) => l[kind as SelectionKind] === level);
   });
 
-  const setMode: StructCommand<{ mode: 'interact' | 'select' }> = {
+  const setMode: StructCommand<{ mode?: 'interact' | 'select' }> = {
     id: 'selection.set-mode',
     title: 'Set click mode',
     category: 'Selection',
     effect: 'view',
     safe: true,
-    params: () => ({ mode: PD.Select('interact', PD.arrayToOptions(['interact', 'select'] as const)) }),
+    shortcut: { key: 'v' },
+    scope: 'canvas',
+    params: () => ({ mode: optional(PD.Select('interact', PD.arrayToOptions(['interact', 'select'] as const))) }),
     on: (_c, given) => (typeof given?.mode === 'string' ? inMode(given.mode) : undefined),
     async run(args) {
-      if (!model().setMode(args.mode)) return Unchanged(`Already in ${args.mode} mode`);
-      return { changed: true, message: args.mode === 'select' ? 'Select mode' : 'Interact mode' };
+      const mode = args.mode ?? (model().mode.value === 'select' ? 'interact' : 'select');
+      if (!model().setMode(mode)) return Unchanged(`Already in ${mode} mode`);
+      return {
+        changed: true,
+        // what a click does there, where it is what the mode is for (a page's bindings, a plugin with no focus)
+        message:
+          mode === 'select'
+            ? `Select mode${clickRuns(ctx, mode) === 'selection.toggle' ? ': a click adds or removes' : ''}`
+            : `Interact mode${/^focus\.(set|toggle)$/.test(clickRuns(ctx, mode) ?? '') ? ': a click focuses' : ''}`,
+      };
     },
   };
 
@@ -565,14 +592,29 @@ export function selectionCommands(ctx: StructFeatureContext): StructCommand[] {
     },
   };
 
-  const saveNamed: StructCommand<{ name: string; target?: TargetInput }, { name: string }> = {
+  type OnExisting = 'replace' | 'suffix';
+  const saveNamed: StructCommand<{ name: string; target?: TargetInput; onExisting?: OnExisting }, { name: string }> = {
     id: 'selection.save-named',
     needs: ['loaded-structure'],
     title: 'Save selection as…',
     category: 'Selection',
     effect: 'commit',
-    params: () => ({ name: PD.Text(''), target: optional(PD.Value<TargetInput>('selection')) }),
+    params: () => ({
+      name: PD.Text(''),
+      target: optional(PD.Value<TargetInput>('selection')),
+      onExisting: optional(
+        PD.Select<OnExisting>(ctx.config.selection.saveNamed.onExisting, [
+          ['replace', 'Replace'],
+          ['suffix', 'Keep both'],
+        ]),
+      ),
+    }),
     check: (args) => {
+      const word = targets.word(args.name as string);
+      if (word) {
+        const message = `'${(args.name as string).trim()}' is a word that '${word.owner}' adds: ${word.word.about}. Take another name`;
+        return { message, code: 'struct.compose.duplicate-word', field: 'name' };
+      }
       if (args.target === undefined && !model().hasAtoms) {
         // a named selection is atoms: over other kinds only it says so
         const message = model().noAtoms() ?? 'Select something first';
@@ -584,19 +626,27 @@ export function selectionCommands(ctx: StructFeatureContext): StructCommand[] {
       const name = args.name.trim();
       if (!name) throw codedError('struct.target.unreadable', 'A named selection needs a name');
       // the live parts read now: a named selection never stores a live reference (EC-279)
-      const target = targets.snapshot(targets.readInput(args.target ?? 'selection'));
+      const read = targets.readInput(args.target ?? 'selection');
+      const r = targets.resolveLoci(read);
+      // the atoms it is now, in the structures there are: one loaded later is not in it. Nothing now is kept as it was
+      // written, for these structures (EC-271)
+      const target = model().fixed(r) ?? targets.snapshot({ ...read, structures: [...r.loci.keys()] });
       const list = model().named.value;
       let saved = name;
-      if (ctx.config.selection.saveNamed.onExisting === 'suffix') {
-        for (let i = 2; list.some((n) => n.name === saved); i++) saved = `${name} (${i})`;
+      if ((args.onExisting ?? ctx.config.selection.saveNamed.onExisting) === 'suffix') {
+        for (let i = 2; findNamed(list, saved); i++) saved = `${name} (${i})`;
       }
-      const at = list.findIndex((n) => n.name === saved);
-      if (at >= 0 && targets.key(list[at].target) === targets.key(target)) {
+      // languages read a name in any case: two that differ in it alone would be one of them, hidden
+      const same = findNamed(list, saved);
+      const at = same ? list.indexOf(same) : -1;
+      if (same?.name === saved && targets.key(list[at].target) === targets.key(target)) {
         return { ...Unchanged(`'${saved}' is already this selection`), data: { name: saved } };
       }
       const entry: NamedSelection = { name: saved, target };
       model().setNamed(at >= 0 ? list.map((n, i) => (i === at ? entry : n)) : [...list, entry]);
-      return { changed: true, undoable: true, message: `Saved '${saved}'`, data: { name: saved } };
+      const { atoms } = targets.resolve(target).count;
+      const message = `Saved '${saved}' as ${atoms === 1 ? 'this atom' : `these ${atoms.toLocaleString('en-US')} atoms`}`;
+      return { changed: true, undoable: true, message, data: { name: saved } };
     },
   };
 
@@ -638,8 +688,11 @@ export function selectionCommands(ctx: StructFeatureContext): StructCommand[] {
     params: () => ({ name: PD.Text('') }),
     async run(args) {
       named(args.name);
-      model().setNamed(model().named.value.filter((n) => n.name !== args.name));
-      return { changed: true, undoable: true, message: `Removed '${args.name}'` };
+      // in the case it was saved in, else any, as it is read
+      const list = model().named.value;
+      const saved = findNamed(list, args.name)!.name;
+      model().setNamed(list.filter((n) => n.name !== saved));
+      return { changed: true, undoable: true, message: `Removed '${saved}'` };
     },
   };
 
@@ -686,6 +739,8 @@ export const Selection: StructFeature = {
       targets: ctx.targets,
       structure: (ref) => ctx.models.scene.structureData(ref),
       maxRanges: () => ctx.config.component.fromSelection.maxRanges,
+      madeAgain: ctx.models.scene.madeAgain,
+      maxSteps: ctx.config.history.limit,
       nodeData: (ref, kind) => (ctx.models.scene.get(ref) ? nodeData(ctx.engine, ref, kind) : undefined),
       nodeOfPick: (loci) => nodeOfPick(ctx.engine, loci, (ref, kind) => ctx.models.scene.get(ref)?.kind === kind),
       // several structures selected: each named in the words as the scene tells them apart ("1CBS", "1CBS (2)")
@@ -705,7 +760,7 @@ export const Selection: StructFeature = {
         selectionTarget: () => selection.asTarget(),
         // a structure reader on a selection of other kinds only says what it reads (plugin › Selection, Consumers)
         selectionNoAtoms: () => selection.noAtoms(),
-        named: (name) => selection.namedTarget(name),
+        named: (name, exact) => selection.namedTarget(name, exact),
       }),
       ctx.checkpoint.add({
         id: 'selections',
@@ -713,6 +768,25 @@ export const Selection: StructFeature = {
         checkpoint: () => selection.named.value,
         restore: (saved) => selection.setNamed(saved as readonly NamedSelection[]),
         hold: () => selection.hold(),
+        session: {
+          kind: 'selections',
+          item: 'named-selection',
+          param: 'selection',
+          include: 'selections',
+          items: (saved) =>
+            (saved as readonly NamedSelection[]).map((n, i) => ({ id: `named-${i + 1}`, value: toSaved(n) })),
+          value: (items) => items.map((i) => fromSaved(i.value as SavedNamed)),
+          absent: () => [],
+        },
+      }),
+      ctx.checkpoint.add({
+        id: 'selecting-steps',
+        revision: () => 0,
+        checkpoint: () => selection.steps,
+        restore: (saved) => selection.setSteps(saved as typeof selection.steps),
+        reset: () => {
+          selection.steps = [];
+        },
       }),
       selectionFollowsStructures(selection, ctx.engineData),
       selectionMarks(ctx.engine, selection, ctx.settle, ctx.engineRepresentations, ctx.views),

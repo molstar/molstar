@@ -868,7 +868,6 @@ async function parseInternal(data: ReadonlyUint8Array, runtimeCtx: RuntimeContex
       }
       // Out of options
     } else {
-      console.log(tokenizer.tokenType, getTokenString(tokenizer).slice(0, 80));
       return error(tokenizer.lineNumber, 'Unexpected token. Expected data_, loop_, or data name.');
     }
   }

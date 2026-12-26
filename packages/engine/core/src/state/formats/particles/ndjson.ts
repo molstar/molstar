@@ -13,7 +13,7 @@ import { parseCryoEtDataPortalNdjson } from '@molstar/io/reader/cryoet/ndjson';
 import { ParamDefinition as PD } from '@molstar/core/util/param-definition';
 import { createParticleListFromCryoEtDataPortalNdjson } from '@molstar/model/formats/particles/ndjson';
 import { DataFormatProvider } from '@molstar/engine/state/formats/provider';
-import { ParticlesFormatCategory } from './category.js';
+import { CryoEtDataPortalNdjsonParticlesDeclaration } from './declarations.js';
 import { simpleVisuals, SimpleParticleVisuals } from './provider.js';
 import type { PluginRegistryEntry } from '@molstar/engine/spec';
 
@@ -77,11 +77,8 @@ const ParticleListFromCryoEtDataPortalNdjson = PluginStateTransform.BuiltIn({
 });
 
 export const CryoEtDataPortalNdjsonParticlesProvider = DataFormatProvider({
-  name: 'cryoet_ndjson_particles',
-  label: 'CryoET NDJSON Particles',
-  description: 'CryoET NDJSON Particles',
-  category: ParticlesFormatCategory,
-  stringExtensions: ['ndjson'],
+  ...CryoEtDataPortalNdjsonParticlesDeclaration,
+  transformers: [ParseCryoEtDataPortalNdjson, ParticleListFromCryoEtDataPortalNdjson],
   parse: async (plugin, data, params?: { label?: string; type?: string }) => {
     const format = plugin.state.data
       .build()

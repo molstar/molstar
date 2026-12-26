@@ -11,6 +11,7 @@
 
 import { codeMessage } from './reporting/codes.js';
 import { codedError } from './reporting/errors.js';
+import { importWords } from './reporting/import-words.js';
 import type { StructIssue } from './reporting/log.js';
 import type { BehaviorLayer } from './behaviors/registry.js';
 import type { StructBehavior } from './behaviors/types.js';
@@ -43,10 +44,28 @@ function fail(code: Parameters<typeof codeMessage>[0], values: Record<string, un
   throw codedError(code, codeMessage(code, values), undefined, undefined, data);
 }
 
+/** The features others need, as `@molstar/struct-plugin/default` exports them (their ids' words together). */
+const Needed =
+  /^(?:canvas|component|data|data-loads|export|focus|look|representation|scene|security|selection|session|shape|snapshots|structure|tools|camera|volume)$/;
+
+/** What to write for dependencies that are not there; nothing for those that are not this package's. */
+export function howToCompose(...ids: readonly string[]): string {
+  const names = ids
+    .filter((id) => Needed.test(id))
+    .map((id) => id.replace(/(?:^|-)([a-z])/g, (_, c: string) => c.toUpperCase()));
+  if (!names.length) return '';
+  const line = importWords(names.join(', '), '@molstar/struct-plugin/default');
+  return `: ${line} and add ${names.length > 1 ? 'them' : 'it'} to the spec's features`;
+}
+
 export function compose(spec: StructPluginSpec): Composition {
   const overrides = (spec.overrides ?? {}) as Readonly<Record<string, null | object | undefined>>;
   const listed: Part[] = [...spec.features, ...(spec.extensions ?? [])];
   const extensions = new Set((spec.extensions ?? []).map((e) => e.id));
+
+  const limit: unknown = spec.config?.history?.limit;
+  if (limit !== undefined && !(Number.isInteger(limit) && (limit as number) >= 0))
+    fail('struct.compose.invalid-config', { path: 'history.limit', needed: 'a whole number, 0 (no undo) or more' });
 
   const seen = new Set<string>();
   for (const p of listed) {
@@ -89,10 +108,15 @@ export function compose(spec: StructPluginSpec): Composition {
   // Dependencies: present, then each part after what it needs (a stable order, the list's otherwise).
   const byId = new Map(parts.map((p) => [p.id, p]));
   const dependsOf = (p: Part) => (isLazy(p) ? [] : (p.depends ?? []));
-  for (const p of parts) {
-    for (const d of dependsOf(p)) {
-      if (!byId.has(d)) fail('struct.compose.missing-dependency', { id: p.id, dependency: d }, { id: p.id, needs: d });
-    }
+  // (all that is missing at once: one an error would be a try each)
+  const missing = [...new Set(parts.flatMap((p) => dependsOf(p).filter((d) => !byId.has(d))))];
+  if (missing.length) {
+    const { id } = parts.find((p) => dependsOf(p).includes(missing[0]))!;
+    fail(
+      'struct.compose.missing-dependency',
+      { id, dependency: missing[0], add: howToCompose(...missing) },
+      { id, needs: missing[0] },
+    );
   }
   const issues: StructIssue[] = [];
   const ordered: Part[] = [];

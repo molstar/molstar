@@ -11,6 +11,7 @@ import {
   StructureElement,
   StructureProperties as P,
   StructureSelection,
+  Unit,
 } from '@molstar/model/model/structure';
 import { Script } from '@molstar/model/script/script';
 import { MolScriptBuilder as B } from '@molstar/struct-query-language/language/builder';
@@ -25,12 +26,17 @@ import { isEmptyPart, selectionOn } from '../language/selection.js';
 
 type Loci = StructureElement.Loci;
 
+/** The atoms an expression selects on a structure. */
+export function lociOfExpression(expression: Expression, structure: Structure): Loci {
+  const selection = Script.getStructureSelection(expression, structure);
+  return StructureElement.Loci.remap(StructureSelection.toLociWithSourceUnits(selection), structure);
+}
+
 /** The atoms of a selection on a structure (its part for that object). */
 export function lociOf(sel: Sel, object: string, structure: Structure): Loci {
   const molql = selectionOn(sel, object);
   if (isEmptyPart(molql)) return StructureElement.Loci.none(structure);
-  const selection = Script.getStructureSelection(molql, structure);
-  return StructureElement.Loci.remap(StructureSelection.toLociWithSourceUnits(selection), structure);
+  return lociOfExpression(molql, structure);
 }
 
 const PolymerQuery = B.struct.generator.atomGroups({
@@ -88,6 +94,10 @@ export function atomProperty(loc: StructureElement.Location, property: string): 
       return String(P.atom.B_iso_or_equiv(loc));
     case 'occupancy':
       return String(P.atom.occupancy(loc));
+    case 'id':
+    case 'serial':
+      return String(P.atom.id(loc));
+    // VMD's, from 0: what its selections and labels read (`index 5`, `0/5`)
     case 'index':
       return String(P.atom.sourceIndex(loc));
     case 'x':
@@ -111,6 +121,7 @@ export const ReadableProperties = [
   'beta',
   'occupancy',
   'index',
+  'serial',
   'x',
   'y',
   'z',
@@ -135,6 +146,51 @@ export function eachAtom(l: Loci, max: number): { location: StructureElement.Loc
     }
   }
   return out;
+}
+
+/** Each residue's atoms of a set, up to `max`, and its first atom's location; `total`: how many there are. */
+export function eachResidue(
+  l: Loci,
+  max: number,
+): { residues: { location: StructureElement.Location; loci: Loci }[]; total: number } {
+  const residues: { location: StructureElement.Location; loci: Loci }[] = [];
+  let total = 0;
+  for (const e of l.elements) {
+    const byResidue = new Map<number, StructureElement.UnitIndex[]>();
+    const { unit } = e;
+    OrderedSet.forEach(e.indices, (i) => {
+      // a coarse element is one of its own
+      const residue = Unit.isAtomic(unit) ? unit.residueIndex[unit.elements[i]] : i;
+      const own = byResidue.get(residue);
+      if (own) own.push(i);
+      else byResidue.set(residue, [i]);
+    });
+    total += byResidue.size;
+    for (const indices of byResidue.values()) {
+      if (residues.length >= max) break;
+      residues.push({
+        location: StructureElement.Location.create(l.structure, unit, unit.elements[indices[0]]),
+        loci: StructureElement.Loci(l.structure, [{ unit, indices: OrderedSet.ofSortedArray(indices) }]),
+      });
+    }
+  }
+  return { residues, total };
+}
+
+/** The lowest and the highest B-factor or occupancy of the sets. */
+export function rangeOf(sets: readonly Loci[], property: 'uncertainty' | 'occupancy'): [number, number] | undefined {
+  const read = property === 'occupancy' ? P.atom.occupancy : P.atom.B_iso_or_equiv;
+  let min = Infinity;
+  let max = -Infinity;
+  for (const l of sets) {
+    StructureElement.Loci.forEachLocation(l, (loc) => {
+      if (!Unit.isAtomic(loc.unit)) return;
+      const v = read(loc);
+      if (v < min) min = v;
+      if (v > max) max = v;
+    });
+  }
+  return min <= max ? [min, max] : undefined;
 }
 
 /** The position of the first atom of a set. */

@@ -7,9 +7,9 @@
 import { issueOf } from '@molstar/core/repr/tree';
 import { SourceIssues } from './issues.js';
 import {
-  abortError,
   type Coverage,
   type FormatRuntime,
+  inMemory,
   isAbortError,
   type OpenContext,
   type OpenedSource,
@@ -197,22 +197,21 @@ export function openFasta(fasta: string, index?: string, source: SourceEntry = {
   };
   const opened: OpenedSource = {
     coverage,
-    read(request, signal): Promise<RegionAnswer> {
-      if (signal.aborted) return Promise.reject(abortError());
+    ...inMemory((request): RegionAnswer => {
       const all = letters.get(request.system);
       if (all === undefined || request.level !== 1 || !request.shapes.includes('letters'))
-        return Promise.resolve({
+        return {
           ok: false,
           kind: 'not-served',
           issue: issueOf(SourceIssues, 'seq.source.not_served', 'The FASTA source serves the letters of its records'),
-        });
+        };
       const start = Math.min(request.start, all.length);
       const end = Math.min(request.end, all.length);
-      return Promise.resolve({
+      return {
         ok: true,
         tables: { letters: { form: 'letters', start, letters: all.slice(start, end) } },
-      });
-    },
+      };
+    }),
     dispose() {},
   };
   return opened;

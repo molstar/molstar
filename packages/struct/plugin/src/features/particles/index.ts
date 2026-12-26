@@ -7,16 +7,24 @@
 // The `particles` feature (plugin › Particles): particle lists as one lazy area. A list loads through `data.load-*`
 // (its source form as the load's `params`); its representations, its read params again (`set-source`), its frames
 // and their playback, its cell, its tiles, the camera on it or one particle, its transform, its eye; `plugin.models.
-// particles` with each list's facts. Here only the declarations and their checks: the engine's particles registry comes
-// from a chunk registered by `init`, the runs from another loaded at the first run. Out of the minimal composition.
+// particles` with each list's facts. Here only the declarations and their checks: the formats are listed by name, how
+// they are read and drawn (the engine's particles registry) and the runs are chunks, loaded at the first use: a
+// particle file, a run, a session with particles in it. Out of the minimal composition.
 
 import type { ReadonlyState } from '@molstar/core/reactive';
+import type { StateTransformer } from '@molstar/core/state';
 import { ParamDefinition as PD } from '@molstar/core/util/param-definition';
+import type { PluginContext } from '@molstar/engine/context';
+import { ParticleFormatDeclarations } from '@molstar/engine/state/formats/particles/declarations';
+import { lazyDataFormat } from '@molstar/engine/state/formats/provider';
 import type { Cmd, NoArgs } from '../../commands/table.js';
 import type { StructCommand, StructRunOptions } from '../../commands/types.js';
+import type { LazyEnginePart } from '../../extensions/lazy-part.js';
 import { lazyChunk } from '../../load/made.js';
 import { optional } from '../../models/scene-edit.js';
 import type { Ref } from '../../models/scene-types.js';
+import { codeMessage } from '../../reporting/codes.js';
+import { codedError } from '../../reporting/errors.js';
 import type { StructFeature, StructFeatureContext } from '../../spec.js';
 import { formatsOf } from '../data-loads/index.js';
 import type { PlaybackMode } from '../trajectory/index.js';
@@ -122,13 +130,46 @@ declare module '../../commands/table.js' {
 const runs = lazyChunk(() => import('./run.js'));
 export type ParticleRuns = Awaited<ReturnType<typeof runs>>;
 
+/** How the engine part is fetched (a test holds it, fails it or counts it). */
+export const ParticlesChunk = { load: () => import('./engine.js') };
+
+/** The engine's particles, registered with one plugin at the first use (plugin › Particles › Loaded at first use). */
+class ParticlesEngine {
+  readonly #engine: PluginContext;
+  readonly #chunk = lazyChunk(() => ParticlesChunk.load());
+  #part?: LazyEnginePart;
+  #disposed = false;
+  /** What its cells are made with; none before it is there. */
+  transformers?: readonly StateTransformer[];
+
+  constructor(engine: PluginContext) {
+    this.#engine = engine;
+  }
+
+  /** There once it resolves; a failed load is `struct.data.chunk-failed`, and the next use loads it again. */
+  async ensure() {
+    const m = await this.#chunk();
+    if (this.#disposed) throw codedError('struct.plugin.disposed', codeMessage('struct.plugin.disposed'));
+    this.#part ??= m.particlesPart(this.#engine);
+    await this.#part.ensure();
+    this.transformers = m.ParticleTransformers;
+    return m;
+  }
+
+  /** What it registered goes; a load under way registers nothing. */
+  async dispose() {
+    this.#disposed = true;
+    await this.#part?.undo();
+  }
+}
+
 /** What the runs share with the feature: its context and its playback. */
 export interface ParticlesHost {
   readonly ctx: StructFeatureContext;
   readonly playback: ParticlePlayback;
 }
 
-const Parts = new WeakMap<object, { model: ParticlesModel; playback: ParticlePlayback }>();
+const Parts = new WeakMap<object, { model: ParticlesModel; playback: ParticlePlayback; engine: ParticlesEngine }>();
 
 /** A command whose run is the chunk's. */
 function lazily<A extends object, R>(
@@ -140,7 +181,12 @@ function lazily<A extends object, R>(
 ): StructCommand<A, R> {
   return {
     ...def,
-    run: async (args, _c, signal, options) => (await pick(await runs())(h(), args, signal, options)) as never,
+    async run(args, _c, signal, options) {
+      const [m] = await Promise.all([runs(), Parts.get(h().ctx.config)!.engine.ensure()]);
+      // stopped while they loaded: nothing changes
+      signal.throwIfAborted();
+      return (await pick(m)(h(), args, signal, options)) as never;
+    },
   };
 }
 
@@ -228,7 +274,10 @@ export function particleCommands(ctx: StructFeatureContext): StructCommand[] {
         title: 'Set particle frame',
         // it rebuilds the frame's list: one transaction, the redo list dropped (plugin › Commands › Effects)
         replacesData: true,
-        params: () => ({ ...refParam(), frame: PD.Numeric(0, { min: 0, step: 1 }) }),
+        params: () => ({
+          ...refParam(),
+          frame: PD.Numeric(0, { min: 0, step: 1 }, { description: 'Counted from 0: the first is 0' }),
+        }),
       },
       (m) => m.setFrame,
     ),
@@ -298,6 +347,7 @@ export function particleCommands(ctx: StructFeatureContext): StructCommand[] {
         effect: 'transient',
         record: false,
         id: 'particles.stream-tiles',
+        usesCanvas: () => true,
         title: 'Stream particle tiles',
         params: () => ({ view: optional(PD.Text('')) }),
       },
@@ -378,27 +428,46 @@ export const Particles: StructFeature = {
       pdbTemplate(ctx.config),
       (i) => ctx.report(i),
     );
-    Parts.set(ctx.config, { model, playback });
+    Parts.set(ctx.config, { model, playback, engine: new ParticlesEngine(ctx.engine) });
     return { particles: model.state };
   },
   commands: particleCommands,
   behaviors: [TilesFollowCamera],
-  async init(ctx) {
-    const { model, playback } = Parts.get(ctx.config)!;
-    // the engine's particles registry from its own chunk; the format list read again
-    const { ParticlesEngineEntries } = await import('./engine.js');
-    const unregister = ParticlesEngineEntries.map((entry) => ctx.engine.register(entry));
+  session: {
+    late: {
+      likely: (kind) => kind.includes('particle'),
+      load: async (ctx) => void (await Parts.get(ctx.config)!.engine.ensure()),
+      loaded: (ctx) => Parts.get(ctx.config)?.engine.transformers,
+    },
+  },
+  init(ctx) {
+    const { model, playback, engine } = Parts.get(ctx.config)!;
+    // the formats by name, told from the first bytes with no reader here (a CellPack mmCIF from any other); the format
+    // list read again; a reader the engine was made with stays
+    const missing = ParticleFormatDeclarations.filter(
+      (d) => !ctx.engine.dataFormats.options.some(([name]) => name === d.name),
+    );
+    const unregister = ctx.engine.register({
+      formats: missing.map((d) => lazyDataFormat(d, async () => (await engine.ensure()).particleReader(d.name))),
+    });
     formatsOf(ctx.config)?.refresh();
+    // a snapshot set through the engine is a use too (plugin › Particles › Loaded at first use)
+    const { snapshotParts } = ctx.engine.state;
+    const needed = (ids: ReadonlySet<string>) =>
+      !engine.transformers && [...ids].some((id) => id.includes('particle')) ? engine.ensure() : undefined;
+    snapshotParts.add(needed);
     const off = ctx.settle.add(playback.settleSource);
     const sub = ctx.engineData.subscribe((change) => model.update(change));
     // the playing list is a row's fact
     const playing = playback.state.subscribe(() => model.refresh());
-    return () => {
+    return async () => {
       playing.unsubscribe();
       sub.unsubscribe();
       off();
       playback.dispose();
-      for (const u of unregister) u();
+      snapshotParts.delete(needed);
+      unregister();
+      await engine.dispose();
       formatsOf(ctx.config)?.refresh();
       model.dispose();
       Parts.delete(ctx.config);

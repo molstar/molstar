@@ -1,14 +1,15 @@
 /**
- * Copyright (c) 2020-2021 mol* contributors, licensed under MIT, See LICENSE file for more info.
+ * Copyright (c) 2020-2026 mol* contributors, licensed under MIT, See LICENSE file for more info.
  *
  * @author Alexander Rose <alexander.rose@weirdbyte.de>
  * @author Panagiotis Tourlas <panangiot_tourlov@hotmail.com>
  * @author Koya Sakuma <koya.sakuma.work@gmail.com>
+ * @author David Sehnal <david.sehnal@gmail.com>
  */
 
 import { expect, it } from 'vitest';
 import { Transpiler } from '../transpiler.js';
-import { KeywordDict, PropertyDict, OperatorList } from '../types.js';
+import { KeywordDict, PropertyEntries, OperatorList } from '../types.js';
 
 export function testKeywords(keywords: KeywordDict, transpiler: Transpiler) {
   for (const name in keywords) {
@@ -26,7 +27,7 @@ export function testKeywords(keywords: KeywordDict, transpiler: Transpiler) {
   }
 }
 
-export function testProperties(properties: PropertyDict, transpiler: Transpiler) {
+export function testProperties(properties: PropertyEntries, transpiler: Transpiler) {
   for (const name in properties) {
     const p = properties[name];
     p['@examples'].forEach((example) => {

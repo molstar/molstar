@@ -17,6 +17,56 @@ export const SceneCodes = {
     message: 'No {what} "{ref}"',
     when: 'a scene command names a node that is not there, or not of its kind',
   },
+  'struct.scene.ambiguous': {
+    class: 'invalid',
+    message: '{count} {what} are called "{name}"',
+    when: 'a `structure`, a `node` or a list of structures by a name that several have: the choices are its hint',
+  },
+  'struct.value.unknown': {
+    class: 'error',
+    message: '{problem}',
+    when: '`plugin.value` of a word there is not, of no name, or with an option that is none of its own (thrown)',
+  },
+  'struct.value.nothing': {
+    class: 'not-found',
+    message: "Nothing is loaded yet: '{name}' is followed as it comes",
+    when: "a value's name while the scene is empty",
+  },
+  'struct.value.no-name': {
+    class: 'not-found',
+    message: "Nothing there is called '{name}'. {has}",
+    when: "a value's name that nothing in the scene has",
+  },
+  'struct.value.none': {
+    class: 'not-found',
+    message: "'{name}' has no {word}. {has}",
+    when: 'what the name means has no such value; the words it has',
+  },
+  'struct.value.none-yet': {
+    class: 'not-found',
+    message: 'Nothing there has {title} yet',
+    when: 'a word for the only one there is ("density") while there is none',
+  },
+  'struct.value.several': {
+    class: 'not-found',
+    message: "'{name}' is {count} things there: {names}. Name one",
+    when: "a value's name that means more than one",
+  },
+  'struct.value.refused': {
+    class: 'invalid',
+    message: '{problem}',
+    when: 'a value is set to what it cannot be (no number, no color)',
+  },
+  'struct.value.failed': {
+    class: 'error',
+    message: '{message}',
+    when: "a value's edit was refused or failed: as the panel's row says it",
+  },
+  'struct.value.cancelled': {
+    class: 'aborted',
+    message: '{message}',
+    when: "a value's edit was taken back before it was done (Undo, another edit of it)",
+  },
   'struct.target.unreadable': {
     class: 'invalid',
     message: '"{text}" is not a keyword, a node or a MolScript query',
@@ -41,6 +91,11 @@ export const SceneCodes = {
     class: 'not-found',
     message: 'The target selects nothing',
     when: 'a target that selects nothing where atoms are needed: a selection, a focus, a camera move (F-SEL-4)',
+  },
+  'struct.component.older-word': {
+    class: 'issue',
+    message: 'Components drawn before {names} changed keep their atoms: draw again to follow the word',
+    when: '`targets.addWords` of a word its owner had, while components made by it show other atoms than it now says',
   },
   'struct.component.no-target': {
     class: 'invalid',
@@ -223,12 +278,12 @@ export const LookCodes = {
   },
   'struct.layer.not-found': {
     class: 'not-found',
-    message: 'No style layer "{ref}"',
+    message: 'No part’s style "{ref}"',
     when: 'a layer command naming a layer that is not there',
   },
   'struct.layer.many': {
     class: 'issue',
-    message: '{count} style layers on "{label}": many layers slow updates',
+    message: '{count} parts of "{label}" have a style of their own: so many slow its updates',
     when: 'past `config.themes.layers.maxPerStructure` (a warning, never a refusal)',
   },
   'struct.look.bad-value': {
@@ -283,7 +338,7 @@ export const SessionCodes = {
   'struct.session.too-large': {
     class: 'failed',
     message: 'The held files are {bytes} bytes, more than {max}',
-    when: 'save: an archive past `config.session.maxHeldBytes`, naming the largest files',
+    when: "save: an archive past `config.session.maxHeldBytes`, naming the largest files; or a story's animation frames, or the whole tree, past `config.security.bounds.sessionBytes`",
   },
   'struct.session.confirm-required': {
     class: 'invalid',
@@ -294,6 +349,16 @@ export const SessionCodes = {
     class: 'issue',
     message: '"{kind}" is not in this composition: kept as a placeholder',
     when: 'open: a kind the composition lacks (its subtree kept, saved back unchanged); save: a transformer id that is no kind',
+  },
+  'struct.session.unlisted-kind': {
+    class: 'issue',
+    message: '"{kind}" is saved, but no part here lists it for sessions: it opens as a placeholder',
+    when: 'save: a cell whose transformer no format (`DataFormatProvider.transformers`), feature or extension (`session.transformers`) of the composition lists',
+  },
+  'struct.session.late-failed': {
+    class: 'issue',
+    message: '{title} could not be loaded: {why}. The rest of the session is open; open it again to try again',
+    when: "open: a feature's chunk its cells need (`FeatureSession.late`) failed to load; the cells are placeholders",
   },
   'struct.session.missing-asset': {
     class: 'issue',
@@ -315,10 +380,35 @@ export const SessionCodes = {
     message: 'The step "{key}" no longer applies to its base: retake it',
     when: 'open: a step whose patch does not apply to its base',
   },
+  'struct.session.step-part': {
+    class: 'issue',
+    message: "The '{part}' of the step '{step}' cannot be read: left out",
+    when: "open: a step's animation, camera, settings or custom state of another shape than theirs",
+  },
   'struct.session.not-held': {
     class: 'issue',
     message: 'Held files are not in a tree',
     when: 'save: the tree form with held files (they reopen only from an archive)',
+  },
+  'struct.session.not-read-again': {
+    class: 'issue',
+    message: 'The session, once opened, does not read {names}: only you may (the private network)',
+    when: 'save: an address the person gave that a file may not read (it opens as a placeholder; load it again)',
+  },
+  'struct.session.access-key': {
+    class: 'issue',
+    message: 'The session holds an address with an access key ({keys}): whoever has the file can use it',
+    when: 'save: an address whose query or path has a parameter that looks like a key or a token (it is read by it)',
+  },
+  'struct.session.password-left-out': {
+    class: 'issue',
+    message: 'The password of an address was left out: what needs it cannot be read when the session is opened',
+    when: 'save: an address with a `user:password@`, in the scene, a step or a text (the open scene keeps its own)',
+  },
+  'struct.session.password-kept': {
+    class: 'issue',
+    message: 'An address in the session may hold a password: whoever has the file can read it',
+    when: 'save: an address with `a:b@host` in it that nothing says is a user and a password (it is kept as it is)',
   },
   'struct.session.unsaved-input': {
     class: 'issue',
@@ -424,6 +514,12 @@ export const SessionCodes = {
     class: 'issue',
     message: 'The step "{key}" could not be shown: {message}',
     when: 'playback: a step failed to show; playback stops',
+  },
+  'struct.snapshot.too-heavy': {
+    class: 'issue',
+    message:
+      'The animation of "{key}" stands still: its frames ask and compare more in a second than the page has time for',
+    when: 'an animation played: the queries of its frames in a second are past their bound',
   },
   'struct.audio.unsupported': {
     class: 'blocked',

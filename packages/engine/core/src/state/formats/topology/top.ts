@@ -56,6 +56,7 @@ const TopProvider = DataFormatProvider({
   description: 'TOP',
   category: TopologyFormatCategory,
   stringExtensions: ['top'],
+  transformers: [ParseTop, TopologyFromTop],
   parse: async (plugin, data) => {
     const format = plugin.state.data
       .build()

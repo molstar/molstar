@@ -1,0 +1,72 @@
+---
+title: A structure in a web page
+description: 'A protein, a ligand or an AlphaFold model in one HTML file, nothing to install: the code, how to check it, your own file, what goes wrong.'
+---
+
+import ReadmeCode from '../../../../components/ReadmeCode.astro';
+import lesson from '@molstar/parts-in-page-example/src/lesson.ts?raw';
+import start from '@molstar/parts-in-page-example/src/start.ts?raw';
+import ExampleCode from '../../../../components/ExampleCode.astro';
+
+For a picture of a structure inside your own page: an article, a lesson, a lab's site, a result next to a table. For the
+whole viewer with its panels, see [Embedding Struct\*](/docs/v6/viewers/embedding-struct/).
+
+**First [which version to write](/docs/v6/start/installation/#which-version-to-write)**: the address below answers once
+Mol\* 6 is on npm.
+
+## The page
+
+Whole, to copy as it is. No CSS file, no build:
+
+<ReadmeCode of="molstar" language="html" has="molstar-view.js" />
+
+What, then where: `'polymer'`, `'ligand'`, `'chain A and resi 45-60'` ([PyMOL's words](/docs/v6/selections/pymol/)), or
+a place in numbers, `{ chain: 'A', residue: 45 }`.
+
+In a page with no modules (a notebook, a file opened from a disk), one script:
+
+<ReadmeCode of="molstar" language="html" has="molstar-view.global.js" />
+
+With npm it is the same module: `import { mount, structure, show } from 'molstar'`.
+
+## Is it right?
+
+- `const { ok, issues } = await view.ready` says what was not shown, and what to write instead.
+- `await view.describe()` says in words what is in the picture, for who cannot see it;
+  `await view.describe({ can: true })` what there is besides: commands, words of a place, formats, and
+  `{ can: 'representation' }` one of them with its arguments. A page you did not write answers the same by
+  `document.querySelector('[data-molstar]').molstar.describe()`.
+- A wrong name is found before a browser opens, by the types beside the module:
+  [check a page](https://github.com/molstar/molstar/tree/master/distributions/molstar#check-a-page).
+
+## Your own data
+
+- **An entry**: `structure('1cbs')` is of the PDB, `structure('AF-P04637-F1')` of the AlphaFold DB, colored by its
+  confidence.
+- **A file**: `structure({ url: './model.cif' })`, from your page's own server; `structure({ data, format: 'pdb' })`,
+  its text in the page.
+- **What leaves the page**: an entry's id goes to the public server that has it. A file you give stays in the page.
+
+## A page that changes
+
+The page says the whole picture again, and only what differs changes: `view.update(…)`. A lesson, a list of parts a
+step:
+
+<ExampleCode source={lesson} name="lesson.ts" />
+
+<ExampleCode source={start} name="start.ts" />
+
+## What goes wrong
+
+- **Nothing is seen**: the element has no height. Give it one in CSS; the console names the element.
+- **A file is not read**: its server allows no other site (CORS). Put the file beside your page.
+- **Two pictures after a framework ran an effect twice**: end with `view.dispose()` what the effect began.
+- **On a server** there is no picture: call `mount` in the browser alone. A picture made in Node is
+  [headless rendering](/docs/v6/library/headless/).
+- **Files of two releases**: write one exact version in every address, not `@latest`.
+
+## What else there is
+
+[What to use for what](https://github.com/molstar/molstar/tree/master/distributions/molstar#what-to-use-for-what): from
+measuring, superposing and density to sequences and video, and what Mol\* does not do. Every part, word and command is
+in `molstar-view.md`, beside the module. In work you publish, [cite Mol\*](https://doi.org/10.1093/nar/gkab314).

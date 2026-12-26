@@ -56,6 +56,7 @@ const PsfProvider = DataFormatProvider({
   description: 'PSF',
   category: TopologyFormatCategory,
   stringExtensions: ['psf'],
+  transformers: [ParsePsf, TopologyFromPsf],
   parse: async (plugin, data) => {
     const format = plugin.state.data
       .build()

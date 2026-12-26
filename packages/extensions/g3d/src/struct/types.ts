@@ -6,10 +6,13 @@
 
 // G3D's Struct* shapes (the package's `_spec`): ids the stub and the loaded part share; no engine code.
 
-import type { StructFormat } from '@molstar/struct-plugin/load/types';
+import type { StructFormat } from '@molstar/struct-plugin';
 
 export const G3dId = 'g3d';
 export const G3dLabelId = 'g3d.position';
+
+/** The kinds of its cells in a session: the stub declares them, so a session holding one loads the part first. */
+export const G3dSessionKinds = ['g3d-header-from-file', 'g3d-header-from-url', 'g3d-trajecotry'];
 
 /**
  * The format as Struct* lists it: the engine reader's id, name and extension (v5's `G3dProvider`), read by the reader's

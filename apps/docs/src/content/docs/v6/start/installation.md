@@ -1,16 +1,60 @@
 ---
 title: Installation
-description: 'Install Mol* v6 from npm: Struct*, the new viewer; the classic plugin and Viewer from v5; or the library layers. What each package is and how they fit.'
+description: 'Which version to write, 5 or 6, and what to install from npm: Struct*, the classic plugin and Viewer, or the library layers.'
 ---
 
-The v6 packages are on npm under the `@molstar` scope, with the `dev` tag. Always ask for `@dev` or an exact version
-(`6.0.0-dev.1`): the `@molstar` packages have no stable release yet, and `molstar` without a tag is still 5.x. Every
-package has the same version; install the ones you use at one version, and pin it when you want builds that do not move.
+The v6 packages are **not on npm yet**. They will be there under the `@molstar` scope, first with the `dev` tag, and the
+commands in these docs are written for that; until then, build them from
+[the repository](https://github.com/molstar/molstar), or use 5.x and the [v5 docs](/docs/v5/). Every package has the
+same version; install the ones you use at one version.
 
 The packages are ES modules with TypeScript declarations; there is no CommonJS build. Node 22.13 or later for Node use
 and for tooling.
 
+## Which version to write
+
+The numbers in these docs are examples, and may be older than what there is. Before you copy one, ask npm:
+
+```sh
+npm view molstar dist-tags
+npm view @molstar/struct-viewer dist-tags
+```
+
+| npm says                                      | Write                                                           |
+| --------------------------------------------- | --------------------------------------------------------------- |
+| `latest` is 5.x and there is no `dev`, or 404 | v6 is not published: `molstar@5`, with the [v5 docs](/docs/v5/) |
+| `dev` is 6.0.0-dev.x                          | that exact version, for `molstar` and every `@molstar` package  |
+| `latest` is 6.x                               | that exact version; these docs apply                            |
+
+- Without a terminal, `https://registry.npmjs.org/-/package/molstar/dist-tags` says the same.
+- **In a page, from a CDN**: the exact version in every address, the same in all of them. Not `@latest`: it moves the
+  page to the next major version when there is one.
+- **In a project** that has Mol\* already, keep its major version and use the docs for that: `npm ls molstar` shows it
+  for 5.x, `npm ls @molstar/core` for 6.x.
+
 ## Choose a starting point
+
+### Molecules in a page, in a few lines
+
+The `molstar` package: a structure in an element of your page, from a CDN with nothing to install or build, or from npm.
+No CSS file.
+
+```html
+<div id="app" style="height: 400px"></div>
+<script type="module">
+  import { mount, structure, show } from 'https://cdn.jsdelivr.net/npm/molstar@6.0.0-dev.1/build/view/molstar-view.js';
+
+  mount('app', structure('1cbs', show('cartoon', 'polymer'), show('sticks', 'ligand')));
+</script>
+```
+
+A page without modules loads `build/view/molstar-view.global.js` and has the same names in the global `molstar`. The
+[package's readme](https://github.com/molstar/molstar/tree/master/distributions/molstar) has a whole page, updates and a
+file of your own. `await features()` has the plugin's features to add to a `mount` of your own, `await panels()` the
+viewer's panels (the module only).
+
+Beside the module are its types, `build/view/molstar-view.d.ts`, one file to read or to check a page with, and
+`build/view/molstar-view.md`, every part, word and command. The readme says how, and what to use for what.
 
 ### Struct\*, the v6 viewer
 
@@ -92,15 +136,15 @@ folder is Struct\*'s, but it is a library, not part of Struct\*'s beta.
 
 **Viewers**
 
-| Package                  | What                                                                                            |
-| ------------------------ | ----------------------------------------------------------------------------------------------- |
-| `@molstar/struct-viewer` | Struct\*: the v6 structure viewer, its default UI ([Struct\*](/docs/v6/viewers/struct/))        |
-| `@molstar/struct-plugin` | Struct\*: the headless structure plugin, every action a command with undo                       |
-| `@molstar/seq-viewer`    | Seq\*: the sequence viewer ([Seq\*](/docs/v6/viewers/seq/))                                     |
-| `@molstar/seq-core`      | Seq\*: the sequence view language and its model                                                 |
-| `@molstar/ui`            | the shared UI of Struct\* and Seq\*: a small DOM runtime, the shell, components                 |
-| `@molstar/viewer-v5`     | the classic Viewer app from v5 and its `Viewer` API                                             |
-| `molstar`                | the browser distribution: the classic Viewer and MVS Stories as script-tag and ES module builds |
+| Package                  | What                                                                                                                        |
+| ------------------------ | --------------------------------------------------------------------------------------------------------------------------- |
+| `@molstar/struct-viewer` | Struct\*: the v6 structure viewer, its default UI ([Struct\*](/docs/v6/viewers/struct/))                                    |
+| `@molstar/struct-plugin` | Struct\*: the headless structure plugin, every action a command with undo                                                   |
+| `@molstar/seq-viewer`    | Seq\*: the sequence viewer ([Seq\*](/docs/v6/viewers/seq/))                                                                 |
+| `@molstar/seq-core`      | Seq\*: the sequence view language and its model                                                                             |
+| `@molstar/ui`            | the shared UI of Struct\* and Seq\*: a small DOM runtime, the shell, components                                             |
+| `@molstar/viewer-v5`     | the classic Viewer app from v5 and its `Viewer` API                                                                         |
+| `molstar`                | `mount` and the parts of a scene for a page, as a module and a script; the classic Viewer and MVS Stories as browser builds |
 
 **The engine and the classic plugin**
 
@@ -113,14 +157,14 @@ folder is Struct\*'s, but it is a library, not part of Struct\*'s beta.
 
 **The library**
 
-| Package                                | What                                                                                                                               |
-| -------------------------------------- | ---------------------------------------------------------------------------------------------------------------------------------- |
-| `@molstar/core`                        | utilities, data structures, maths, tasks, the state tree, colours                                                                  |
-| `@molstar/io`                          | readers and writers (CIF, BinaryCIF, PDB, CCP4 and others)                                                                         |
-| `@molstar/model`                       | structures, volumes, shapes, formats, properties, queries                                                                          |
-| `@molstar/graphics`                    | WebGL and WebGPU, geometry, themes, representations, `Canvas3D`                                                                    |
-| `@molstar/mvs-builder`, `@molstar/mvs` | MolViewSpec: the standalone builder, and the runtime that loads it into a plugin                                                   |
-| `@molstar/struct-query-language`       | the structure query languages: MolQL, MolScript and the PyMOL, VMD and Jmol transpilers ([page](/docs/v6/library/query-language/)) |
+| Package                                | What                                                                                                                                  |
+| -------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------- |
+| `@molstar/core`                        | utilities, data structures, maths, tasks, the state tree, colours                                                                     |
+| `@molstar/io`                          | readers and writers (CIF, BinaryCIF, PDB, CCP4 and others)                                                                            |
+| `@molstar/model`                       | structures, volumes, shapes, formats, properties, queries                                                                             |
+| `@molstar/graphics`                    | WebGL and WebGPU, geometry, themes, representations, `Canvas3D`                                                                       |
+| `@molstar/mvs-builder`, `@molstar/mvs` | MolViewSpec: the standalone builder, and the runtime that loads it into a plugin                                                      |
+| `@molstar/struct-query-language`       | the structure query languages: MolQL, MolScript and the PyMOL, VMD and Jmol transpilers ([page](/docs/v6/selections/query-language/)) |
 
 **Tools**: the command-line tools (`@molstar/<name>-cli`, [CLIs](/docs/v6/tools/command-line/)) and the servers
 (`@molstar/<name>-server`, [servers](/docs/v6/tools/servers/)), each installed on its own and run with `npx`.
@@ -140,3 +184,5 @@ npm install @molstar/struct-viewer@dev @molstar/pdbe-extension@dev
 
 Import from a package's subpaths, which follow its source folders: `@molstar/core/util/color`,
 `@molstar/engine/state/transforms/structure/representation`. There are no barrel modules that re-export a whole layer.
+Struct\*'s packages name their entries instead: the root first, then the subpaths their `package.json` lists
+(`@molstar/struct-plugin/default`, `@molstar/struct-viewer/host`).

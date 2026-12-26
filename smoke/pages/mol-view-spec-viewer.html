@@ -1,0 +1,21 @@
+<!DOCTYPE html>
+<html lang="en">
+    <head>
+        <script src="https://cdn.jsdelivr.net/npm/molstar@{{version}}/build/viewer/molstar.js"></script>
+        <link rel="stylesheet" type="text/css" href="https://cdn.jsdelivr.net/npm/molstar@{{version}}/build/viewer/molstar.css" />
+    </head>
+    <body>
+        <div id="viewer1"></div>
+        <script>
+            var mvsData = {{state}};
+            molstar.Viewer
+                .create('viewer1', { 
+                    layoutIsExpanded: false,
+                    layoutShowControls: false,
+                    viewportShowToggleFullscreen: true,
+                    viewportShowExpand: false
+                })
+                .then(viewer => viewer.loadMvsData(mvsData, '{{format}}'));
+        </script>
+    </body>
+</html>

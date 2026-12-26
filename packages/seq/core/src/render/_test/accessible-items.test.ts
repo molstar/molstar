@@ -65,6 +65,27 @@ const pairTitles = (t: string[]) =>
     .map((x) => x.split(',')[0])
     .sort();
 
+it('a layer’s item at a position is the one `items` names there', async () => {
+  const b = createSeqSpec();
+  const seq = b.data.sequence('p', { alphabet: 'protein', letters: 'A'.repeat(60) });
+  const data = b.data.ranges('r', {
+    target: seq,
+    rows: { start: [2, 20, 40], end: [10, 25, 45], id: ['a', 'b', 'a'], category: ['helix', 'strand', 'helix'] },
+  });
+  b.views.view('v', (v) => v.section('s', { of: seq }, (s) => s.track('t').layer('l', { type: 'secondary', data })));
+  const f = await (await settle(b.build())).frame({ size: { width: 600, height: 300 }, settled: true });
+  const l = f.layout.sections[0].lays.flat().find((x) => x.type.name === 'secondary')!;
+  const items = l.type.items!(l.lay);
+  for (const p of [5, 22, 42]) {
+    const at = l.type.itemAt!(l.lay, p)!;
+    const named = items.find((i) => i.key === at.key)!;
+    expect([at.label, at.start, at.end]).toEqual([named.label, named.start, named.end]);
+  }
+  expect(l.type.itemAt!(l.lay, 22)!.kind).toBe('strand');
+  // between two pieces of one item is not on it
+  expect(l.type.itemAt!(l.lay, 30)).toBeUndefined();
+});
+
 describe('the rows layer’s items', () => {
   it('names each row in view by its label, in the order, one item a row across the band', async () => {
     const s = await settle(rowsSpec());

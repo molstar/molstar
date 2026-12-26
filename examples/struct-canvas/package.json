@@ -1,0 +1,45 @@
+{
+  "name": "@molstar/struct-canvas-example",
+  "version": "6.0.0-dev.0",
+  "private": true,
+  "type": "module",
+  "description": "Struct*: the canvas alone in a page, one call",
+  "license": "MIT",
+  "engines": {
+    "node": ">=22.13.0"
+  },
+  "exports": {
+    "./start": {
+      "molstar-src": "./src/start.ts",
+      "types": "./lib/start.d.ts",
+      "import": "./lib/start.js"
+    },
+    "./src/*": "./src/*",
+    "./src/_test/*": null
+  },
+  "files": [
+    "lib",
+    "src",
+    "!**/_test/**"
+  ],
+  "scripts": {
+    "build": "node ../../scripts/esbuild/app.mjs examples/struct-canvas --prd",
+    "typecheck": "tsc -b",
+    "dev": "node ../../scripts/esbuild/app.mjs examples/struct-canvas --dev"
+  },
+  "dependencies": {
+    "@molstar/struct-viewer": "workspace:^",
+    "tslib": "catalog:"
+  },
+  "devDependencies": {
+    "@types/node": "catalog:",
+    "@types/webxr": "catalog:",
+    "typescript": "catalog:",
+    "vitest": "catalog:"
+  },
+  "molstar": {
+    "entry": "src/index.ts",
+    "format": "esm",
+    "filename": "index.js"
+  }
+}

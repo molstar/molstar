@@ -73,10 +73,11 @@ export type ChannelContext = Pick<LayoutContext, 'tokens' | 'theme' | 'key' | 'r
 
 type Block = NonNullable<LayoutContext['section']['blocks']>[number];
 
-/** The block a layout's strip shows, when its section has blocks. */
+/** The block a layout's strip shows, when its section has blocks; the one the section stands for (a lens's). */
 function blockOf(ctx: ChannelContext): Block | undefined {
   const blocks = ctx.section?.blocks;
-  if (!blocks || ctx.strip === undefined || !ctx.place) return undefined;
+  if (!blocks) return ctx.section?.stands;
+  if (ctx.strip === undefined || !ctx.place) return undefined;
   return blocks[ctx.place.strips.block[ctx.strip]];
 }
 
@@ -200,8 +201,8 @@ function sameDomains(channel: Channel, held: Float64Array, theme: ThemeContext):
     const lo = d ? d[0] : Number.NaN;
     const hi = d ? d[1] : Number.NaN;
     // NaN (no domain) equals NaN
-    if (!(lo === held[2 * i] || (lo !== lo && held[2 * i] !== held[2 * i]))) return false;
-    if (!(hi === held[2 * i + 1] || (hi !== hi && held[2 * i + 1] !== held[2 * i + 1]))) return false;
+    if (!Object.is(lo, held[2 * i])) return false;
+    if (!Object.is(hi, held[2 * i + 1])) return false;
   }
   return true;
 }

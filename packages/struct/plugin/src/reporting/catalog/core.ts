@@ -24,7 +24,7 @@ export const ComposeCodes = {
   },
   'struct.compose.missing-dependency': {
     class: 'error',
-    message: '"{id}" needs "{dependency}", which is not composed',
+    message: '"{id}" needs "{dependency}", which is not composed{add}',
     when: 'creation: a dependency absent (EC-12)',
   },
   'struct.compose.cycle': {
@@ -62,6 +62,11 @@ export const ComposeCodes = {
     message: '"{id}" options: {problem}',
     when: "`Feature.with(options)`: options its params refuse; a behavior's override with params its params refuse",
   },
+  'struct.compose.invalid-config': {
+    class: 'error',
+    message: '`config.{path}` must be {needed}',
+    when: 'creation: a `config.history.limit` that is no whole number, or below 0',
+  },
   'struct.compose.duplicate-settings-area': {
     class: 'error',
     message: 'Two features give the settings area "{area}"',
@@ -76,6 +81,16 @@ export const ComposeCodes = {
     class: 'error',
     message: 'The command area "{area}" is declared by "{a}" and "{b}"',
     when: "creation: two extensions' command areas (an id, a stub's `areas`) are one",
+  },
+  'struct.compose.duplicate-word': {
+    class: 'error',
+    message: 'A word is taken: {problem}',
+    when: "creation, a mount or `targets.addWords`: a word that a language, Mol*'s keywords or another part has",
+  },
+  'struct.compose.invalid-word': {
+    class: 'error',
+    message: 'A word that cannot be added: {problem}',
+    when: 'creation, a mount or `targets.addWords`: a word of no known form, or whose own text does not read',
   },
   'struct.compose.duplicate-command': {
     class: 'error',
@@ -108,7 +123,7 @@ export const EngineCodes = {
   },
   'struct.engine.error': {
     class: 'issue',
-    message: 'The engine reported an error',
+    message: 'The engine reported an error: {error}',
     when: 'an engine error log line (its message as detail)',
   },
   'struct.engine.cell-failed': {
@@ -125,6 +140,11 @@ export const EngineCodes = {
     class: 'error',
     message: 'The canvas could not be made',
     when: '`attachCanvas`: the host’s canvas threw',
+  },
+  'struct.view.nothing-drawn': {
+    class: 'issue',
+    message: '<{element}> is {size} px, so nothing is drawn: give it a {side}',
+    when: 'the canvas’s element has no width or height as it is made (the host’s words, `CanvasHostCreateOptions.warn`)',
   },
   'struct.view.attach-failed': {
     class: 'error',
@@ -169,6 +189,12 @@ export const CommandCodes = {
     message: 'A run reading as "{from}" cannot read as "{to}"',
     when: "`runs.narrow` to a scope that reads more than the lane run's, or outside a lane run",
   },
+  'struct.command.outer-run': {
+    class: 'blocked',
+    message:
+      '"{id}" would wait for the command this function is of, which waits for the function: use the `plugin` it is given',
+    when: "the page's own plugin run or grouped inside an added function, before its first `await`",
+  },
   'struct.command.needs-missing': {
     class: 'blocked',
     message: '"{id}" needs {needs}',
@@ -178,6 +204,11 @@ export const CommandCodes = {
     class: 'blocked',
     message: 'Nothing is loaded.',
     when: "a command needing a loaded structure (`needs: ['loaded-structure']`) while none is (EC-6)",
+  },
+  'struct.load.missed': {
+    class: 'blocked',
+    message: '{label} could not be loaded, so {nothing}. Name a structure to change another.',
+    when: 'a run that names no structure waited for a load that failed or was stopped (`data`: `{ load }`)',
   },
 } as const satisfies Record<StructCode, CodeEntry>;
 
@@ -218,6 +249,16 @@ export const HistoryCodes = {
     message: 'Undo keeps the last {kept} steps: the scene is large',
     when: 'the checkpoints past `config.history.maxCheckpointBytes`, said once (EC-132)',
   },
+  'struct.history.not-restored': {
+    class: 'issue',
+    message: 'Not brought back: {what}',
+    when: 'an undo, a redo or the rollback of a failed run whose cells were not all made again (a file not read)',
+  },
+  'struct.history.archive-dropped': {
+    class: 'issue',
+    message: 'Undo no longer holds the files of an opened archive: they are too large',
+    when: 'the archives only undo holds past `config.history.maxCheckpointBytes`: the oldest goes',
+  },
   'struct.history.slow-step': {
     class: 'issue',
     message: 'Undoing "{label}" took {ms} ms',
@@ -245,7 +286,7 @@ export const SecurityCodes = {
   'struct.security.link-refused': {
     class: 'failed',
     message: 'runs `{id}`: not allowed from a description',
-    when: 'a `link` run of a command not flagged safe, or past `config.security.linkCommands` (EC-284)',
+    when: 'a `link` run of a command not flagged safe, or past `config.security.linkCommands` (EC-284); a `url`, `file` or `link` run of an output',
   },
   'struct.security.redirect-refused': {
     class: 'issue',

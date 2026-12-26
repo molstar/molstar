@@ -2,6 +2,9 @@
 
 SB NCBR extension for Mol*: partial charges and tunnels
 
+For a molecule in a web page, start with [`molstar`](https://molstar.org/docs/v6/start/in-a-page/); in an app, with
+[`@molstar/struct-viewer`](https://molstar.org/docs/v6/viewers/embedding-struct/).
+
 Shows the partial charges a file carries, with a colour theme and preset, and tunnels. Entries:
 `@molstar/sb-ncbr-extension` for the classic plugin, `/struct-plugin` and `/struct-viewer` for Struct*.
 

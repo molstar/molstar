@@ -3,6 +3,10 @@
   "version": "6.0.0-dev.1",
   "type": "module",
   "description": "Shared helpers for the Mol* servers: file access, id normalisation, cloud storage and Swagger UI",
+  "keywords": [
+    "molstar",
+    "server"
+  ],
   "license": "MIT",
   "repository": {
     "type": "git",

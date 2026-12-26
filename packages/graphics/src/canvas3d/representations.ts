@@ -2,6 +2,7 @@
  * Copyright (c) 2018-2026 mol* contributors, licensed under MIT, See LICENSE file for more info.
  *
  * @author Alexander Rose <alexander.rose@weirdbyte.de>
+ * @author David Sehnal <david.sehnal@gmail.com>
  */
 
 // A canvas's representations: the render objects each has in the scene of its layer (the scene, the overlay, a screen
@@ -27,6 +28,8 @@ export interface Canvas3DRepresentationsHost {
   busy: () => void;
   /** frames wait for the pipelines of renderables updated in place (`Canvas3D.holdFramesUntilPrepared`) */
   holdFramesUntilPrepared: (inFlight: boolean) => void;
+  /** before `repr` is added, or removed (`isGone`) (`Canvas3DCameraReset.changing`) */
+  changing: (repr: Representation.Any, isGone: boolean) => void;
   /** `owner`'s objects were added or removed (`Canvas3DPreparer.markPreparedObjectsAdded`) */
   markPreparedObjectsAdded: (owner: object) => void;
   /**
@@ -58,6 +61,8 @@ export interface Canvas3DRepresentations {
   has: (repr: Representation.Any) => boolean;
   /** the representations added */
   keys: () => IterableIterator<Representation.Any>;
+  /** those of the scene layer that are no additions (`Representation.State.addition`) */
+  content: () => Iterable<Representation.Any>;
   /** the scene of the layer `repr`'s render objects are in, undefined where not added */
   sceneOf: (repr: Representation.Any) => Scene | undefined;
   /** the representations of the scene layer: what the scene shows (gizmos and widgets of the other layers not) */
@@ -130,15 +135,16 @@ export function createCanvas3DRepresentations(host: Canvas3DRepresentationsHost)
 
   /**
    * The representation's state that its render objects' values carry (`Representation.State.occludedAlpha`,
-   * `pickAtAnyAlpha`): on what it was made with, again after a `setState` (`update`) or a rebuild (`add`)
+   * `pickAtAnyAlpha`; `addition` on their state): on what it was made with, again after a `setState` (`update`) or a rebuild (`add`)
    */
   function applyStateValues(repr: Representation.Any) {
-    const { occludedAlpha, pickAtAnyAlpha } = repr.state;
+    const { occludedAlpha, pickAtAnyAlpha, addition } = repr.state;
     const occluded = Math.min(Math.max(occludedAlpha, 0), 1);
     const pickAlphaMin = pickAtAnyAlpha ? 1 : 0;
     const { renderObjects } = repr;
     for (let i = 0, il = renderObjects.length; i < il; ++i) {
-      const { values } = renderObjects[i];
+      const { values, state } = renderObjects[i];
+      state.addition = addition;
       ValueCell.updateIfChanged(values.uOccludedAlpha, occluded);
       ValueCell.updateIfChanged(values.uPickingAlphaMin, pickAlphaMin);
     }
@@ -152,6 +158,7 @@ export function createCanvas3DRepresentations(host: Canvas3DRepresentationsHost)
   }
 
   function add(repr: Representation.Any, alone = false) {
+    if (!reprRenderObjects.has(repr)) host.changing(repr, false);
     registerAutoUpdate(repr);
     // its objects changed outside an update (geometry made as a view wants it): synced as an update's, while the
     // canvas holds it (not one removed since, its work of then finishing later)
@@ -242,6 +249,7 @@ export function createCanvas3DRepresentations(host: Canvas3DRepresentationsHost)
   }
 
   function remove(repr: Representation.Any) {
+    if (reprRenderObjects.has(repr)) host.changing(repr, true);
     unregisterAutoUpdate(repr);
     changedAlone.delete(repr);
     taken.delete(repr);
@@ -296,6 +304,7 @@ export function createCanvas3DRepresentations(host: Canvas3DRepresentationsHost)
 
   function clear() {
     const { scene, helper } = parts;
+    for (const repr of reprRenderObjects.keys()) host.changing(repr, true);
     changedAlone.clear();
     taken.clear();
     replacing.clear();
@@ -341,6 +350,9 @@ export function createCanvas3DRepresentations(host: Canvas3DRepresentationsHost)
     clear,
     has: (repr) => reprRenderObjects.has(repr),
     keys: () => reprRenderObjects.keys(),
+    content: function* () {
+      for (const [repr, s] of reprScenes) if (s === parts.scene && !repr.state.addition) yield repr;
+    },
     sceneOf: (repr) => reprScenes.get(repr),
     getSceneCount: () => {
       let count = 0;

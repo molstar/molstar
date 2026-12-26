@@ -7,7 +7,7 @@
 import type { StructPlugin } from '@molstar/struct-plugin';
 import { DefaultStructPluginSpec } from '@molstar/struct-plugin/default';
 import { recordingAssets, testStructPlugin } from '@molstar/struct-plugin/testing';
-import { afterEach, describe, expect, it } from 'vitest';
+import { afterEach, describe, expect, it, vi } from 'vitest';
 import { loadArgs, TunnelSourceParams } from '../struct/section.js';
 import { ChannelsDbUrl, SbNcbr } from '../struct-plugin.js';
 import { channelsDbAnswer, chargesCif, noTunnels } from './struct-fixtures.js';
@@ -24,8 +24,7 @@ afterEach(async () => {
 
 const Pdb = (id: string) => `${ChannelsDbUrl}/channels/pdb/${id}`;
 
-async function setup(serve: Record<string, string>) {
-  const assets = recordingAssets((url) => serve[url]);
+async function setup(serve: Record<string, string>, assets = recordingAssets((url) => serve[url])) {
   plugin = await testStructPlugin({
     features: DefaultStructPluginSpec().features,
     replace: true,
@@ -63,6 +62,24 @@ describe('SB NCBR tunnels (Struct*)', () => {
     expect(shapes(p)).toHaveLength(0);
   });
 
+  it('ChannelsDB is asked before the lane: another edit runs meanwhile; asked once, a failure too', async () => {
+    let answer!: () => void;
+    const answered = new Promise<void>((r) => (answer = r));
+    const assets = recordingAssets(
+      (url) => (url === Pdb('1tqn') ? channelsDbAnswer() : undefined),
+      () => answered,
+    );
+    const { p } = await setup({}, assets);
+    const r = run(p, 'sb-ncbr.load-tunnels', { id: '1tqn' });
+    await vi.waitUntil(() => assets.reads.length === 1);
+    expect(p.commands.running.value).toBeUndefined();
+    expect((await p.commands.group('Edit', async () => {})).ok).toBe(true);
+    answer();
+    expect(await r).toMatchObject({ ok: true });
+    expect((await run(p, 'sb-ncbr.load-tunnels', { id: '9xyz' })).ok).toBe(false);
+    expect(assets.reads).toEqual([Pdb('1tqn'), Pdb('9xyz')]);
+  });
+
   it('is idempotent a source: loaded again, nothing read or added; undone, read again', async () => {
     const { p, assets } = await setup({ [Pdb('1tqn')]: channelsDbAnswer() });
     expect((await run(p, 'sb-ncbr.load-tunnels', { id: '1tqn' })).ok).toBe(true);
@@ -94,6 +111,17 @@ describe('SB NCBR tunnels (Struct*)', () => {
     expect(r.detail?.code).toMatch(/^struct\.security\./);
     expect(r.message).not.toMatch(/has no tunnels/);
     expect(assets.reads).toEqual([]);
+  });
+
+  it('an extended PDB id, typed or the structure’s, is asked by its last four (ChannelsDB refuses the long form)', async () => {
+    const { p, assets } = await setup({ [Pdb('1abc')]: channelsDbAnswer(), [Pdb('1tqn')]: channelsDbAnswer() });
+    expect((await run(p, 'sb-ncbr.load-tunnels', { id: 'pdb_00001tqn' })).ok).toBe(true);
+    const cif = chargesCif().replace('data_CHRG\n_entry.id CHRG', 'data_1ABC\n_entry.id pdb_00001abc');
+    expect((await p.api.data.loadData({ data: cif, format: 'mmcif' }, { origin: 'host' })).ok).toBe(true);
+    await p.settle();
+    const structure = p.models.scene.roots.value.find((n) => n.kind === 'structure')!.id;
+    expect((await run(p, 'sb-ncbr.load-tunnels', { structure })).ok).toBe(true);
+    expect(assets.reads).toEqual([Pdb('1tqn'), Pdb('1abc')]);
   });
 
   it('a structure with a source, an id or a URL beside it: an argument error, nothing read', async () => {

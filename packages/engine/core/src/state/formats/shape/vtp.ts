@@ -69,6 +69,7 @@ export const VtpProvider = DataFormatProvider({
   description: 'VTK PolyData (VTP)',
   category: ShapeFormatCategory,
   binaryExtensions: ['vtp'],
+  transformers: [ParseVtp, ShapeFromVtp, ShapeRepresentation3D],
   parse: async (plugin, data) => {
     const format = plugin.state.data
       .build()

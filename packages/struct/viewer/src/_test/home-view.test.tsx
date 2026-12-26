@@ -6,10 +6,11 @@
  * @author David Sehnal <david.sehnal@gmail.com>
  */
 
+import { standInCanvasHost } from '@molstar/struct-plugin/testing-canvas';
 import { remapUpdate } from '@molstar/struct-plugin/features/keys/remap';
 import { readFileSync } from 'node:fs';
 import { resolve } from 'node:path';
-import { afterAll, afterEach, beforeAll, describe, expect, it } from 'vitest';
+import { afterAll, afterEach, beforeAll, describe, expect, it, vi } from 'vitest';
 import { Task } from '@molstar/core/task';
 import { Asset, DefaultAssetManager } from '@molstar/core/util/assets';
 import type { DataType } from '@molstar/core/util/data-source';
@@ -18,6 +19,7 @@ import { findView } from '@molstar/ui/shell/layout';
 import { createStructPlugin, type StructPlugin } from '@molstar/struct-plugin';
 import { DefaultStructPluginSpec } from '@molstar/struct-plugin/default';
 import { manualClock } from '@molstar/struct-plugin/testing';
+import { until } from '@molstar/test-harness/wait';
 import { DefaultStructViewerSpec } from '../index.js';
 import { domView } from '@molstar/ui/dom';
 import { styleText } from '@molstar/ui/styles/registry';
@@ -94,6 +96,11 @@ const home = () => m.el.querySelector('[data-msui-view="core.tab.home"]') as HTM
 const well = (command: string) => home().querySelector(`[data-well="${command}"]`) as HTMLElement;
 const button = (root: Element, text: string) =>
   [...root.querySelectorAll('button')].find((b) => b.textContent?.trim() === text) as HTMLButtonElement;
+/** The footer's button: its words, then its key. */
+const every = () =>
+  [...home().querySelectorAll('button')].find((b) =>
+    b.textContent?.trim().startsWith('Search every command'),
+  ) as HTMLButtonElement;
 const status = () => m.viewer.status.current.value;
 async function type(input: HTMLInputElement, text: string) {
   input.value = text;
@@ -103,7 +110,7 @@ async function type(input: HTMLInputElement, text: string) {
 const idsField = () => well('data.load-entry').querySelector('input') as HTMLInputElement;
 async function download(ids: string) {
   await type(idsField(), ids);
-  button(well('data.load-entry'), 'Download').click();
+  button(well('data.load-entry'), 'Load').click();
   await plugin.settle();
   await microtasks();
 }
@@ -119,14 +126,18 @@ function dragEvent(type: string, files: File[]) {
 const file = (name: string, content: BlobPart = cif) => new File([content], name);
 
 describe('the session line (F-HOME-1)', () => {
-  it('is there only while something is loaded, with Clear beside it (L3: a row state); Clear asks nothing and Undo brings it back', async () => {
+  it('always there, so the form under it never moves; loaded, with Clear beside it (L3), which asks nothing and Undo brings it back', async () => {
     await open();
-    expect(home().querySelector('[data-home-session]')).toBeNull();
+    const empty = home().querySelector('[data-home-session]')!;
+    expect(empty.textContent).toContain('Nothing loaded');
+    // the first step said
+    expect(empty.textContent).toContain('Load an entry, or drop a file here');
     expect(button(home(), 'Clear')).toBeUndefined();
     await download('1cbs');
     await plugin.commands.run('view.open', { view: 'home' });
     await microtasks();
     const line = home().querySelector('[data-home-session]')!;
+    expect(line.textContent).not.toContain('Nothing loaded');
     expect(line.textContent).toMatch(/1CBS · [\d,]+ atoms/);
     // L3: Clear shows whenever it exists (a row state, never hover-only)
     expect(button(home(), 'Clear').hasAttribute('data-row-state')).toBe(true);
@@ -134,7 +145,7 @@ describe('the session line (F-HOME-1)', () => {
     await plugin.settle();
     await microtasks();
     expect(structures()).toBe(0);
-    expect(home().querySelector('[data-home-session]')).toBeNull();
+    expect(home().querySelector('[data-home-session]')!.textContent).toContain('Nothing loaded');
     // no confirm dialog: the status line says it, with Undo
     expect(m.el.querySelector('[role="dialog"], [role="alertdialog"]')).toBeNull();
     expect(labelsOf(plugin, status()?.actions)).toEqual(['Undo']);
@@ -142,13 +153,13 @@ describe('the session line (F-HOME-1)', () => {
     await plugin.settle();
     await microtasks();
     expect(structures()).toBe(1);
-    expect(home().querySelector('[data-home-session]')).not.toBeNull();
+    expect(home().querySelector('[data-home-session]')!.textContent).toMatch(/1CBS · /);
   });
 });
 
 describe('the wells (F-LOAD-9, F-HOME-2)', () => {
   it("one per load action of the registry, titled, its description the header's tooltip and a line inside when open; the first open; the entry field focused", async () => {
-    await open();
+    await open({ ...DefaultStructViewerSpec(), autofocus: true });
     // the entry field has the focus on an empty viewer: opening an entry is two steps
     await microtasks();
     expect(document.activeElement).toBe(idsField());
@@ -171,13 +182,13 @@ describe('the wells (F-LOAD-9, F-HOME-2)', () => {
     expect(findView(m.viewer.shell.layout.value, 'core.tab.home')?.group.active).toBe('core.tab.home');
   });
 
-  it('Download structure keeps its other params as the form’s own groups, its action in the well’s footer', async () => {
+  it('Load structure keeps its other params as the form’s own groups, its action in the well’s footer', async () => {
     await open();
     const w = well('data.load-entry');
     const groups = [...w.querySelectorAll('button[aria-expanded]')].map((b) => b.textContent?.trim());
     expect(groups).toEqual(expect.arrayContaining(['Provider', 'Options']));
     expect(w.querySelector('input')).not.toBeNull();
-    expect(button(w, 'Download')).toBeDefined();
+    expect(button(w, 'Load')).toBeDefined();
     // Open files: a picker (the form’s file field) and a drop target, no footer button
     well('data.load-files').querySelector<HTMLButtonElement>('[role="heading"] button')!.click();
     await microtasks();
@@ -221,14 +232,14 @@ describe('the wells (F-LOAD-9, F-HOME-2)', () => {
   it('the footer opens the command menu (its rail item), and is not there without one', async () => {
     const spec = DefaultStructViewerSpec();
     await open({ ...spec, overrides: { 'core.rail.commands': null } });
-    expect(button(home(), 'Search every command')).toBeUndefined();
+    expect(every()).toBeUndefined();
     await m.close();
     await open();
-    expect(button(home(), 'Search every command').getAttribute('aria-keyshortcuts')).toMatch(/^(Meta|Control)\+K$/);
-    button(home(), 'Search every command').click();
+    expect(every().getAttribute('aria-keyshortcuts')).toMatch(/^(Meta|Control)\+K$/);
+    every().click();
     await microtasks();
     expect(m.viewer.menu.opened.value).toBeTruthy();
-    expect(home().textContent).toMatch(/[⌘K]|Ctrl/);
+    expect(every().querySelector('[data-key-hint]')!.getAttribute('data-key-hint')).toMatch(/⌘K|Ctrl/);
     m.viewer.menu.close();
   });
 
@@ -237,8 +248,11 @@ describe('the wells (F-LOAD-9, F-HOME-2)', () => {
     const remap = async (to: readonly string[] | null | undefined) => {
       await plugin.commands.run('behavior.update', remapUpdate({ 'view.open-commands': to }));
       await microtasks();
-      const at = button(home(), 'Search every command');
-      return [at.getAttribute('aria-keyshortcuts'), at.nextElementSibling?.textContent ?? ''];
+      const at = every();
+      return [
+        at.getAttribute('aria-keyshortcuts'),
+        at.querySelector('[data-key-hint]')?.getAttribute('data-key-hint') ?? '',
+      ];
     };
     try {
       expect(await remap(['mod+j'])).toEqual([
@@ -307,7 +321,7 @@ describe('a load from Home (F-LOAD-1, F-HOME-3, EC-50, EC-51)', () => {
     await plugin.commands.run('view.open', { view: 'home' });
     await microtasks();
     const before = steps();
-    button(well('data.load-entry'), 'Download').click();
+    button(well('data.load-entry'), 'Load').click();
     await plugin.settle();
     await microtasks();
     expect(steps()).toBe(before);
@@ -317,6 +331,24 @@ describe('a load from Home (F-LOAD-1, F-HOME-3, EC-50, EC-51)', () => {
     await plugin.settle();
     await microtasks();
     expect(structures()).toBe(2);
+  });
+
+  it('a load left out of view says so, with Frame beside Undo', async () => {
+    await open();
+    const { host, canvas3d } = standInCanvasHost();
+    await plugin.attachCanvas(host);
+    await plugin.behaviors.setEnabled('camera.behavior.frame-on-load', false);
+    await download('1cbs');
+    await plugin.commands.run('camera.set', { camera: { position: [300, 0, 100], target: [300, 0, 0] } });
+    Object.assign(canvas3d, { isCameraPlaced: true });
+    await plugin.commands.run('view.open', { view: 'home' });
+    await microtasks();
+    await download('1grm');
+    expect(status()?.text).toMatch(/out of view$/);
+    expect(labelsOf(plugin, status()?.actions)).toEqual(['Undo', 'Frame']);
+    // (the file's plugin is one)
+    await plugin.behaviors.setEnabled('camera.behavior.frame-on-load', true);
+    await plugin.detachCanvas();
   });
 
   it('with other ids committed, Load a copy is still offered for the skipped ones, beside Undo (EC-50)', async () => {
@@ -338,7 +370,7 @@ describe('a load from Home (F-LOAD-1, F-HOME-3, EC-50, EC-51)', () => {
     const before = steps();
     // the field holds v5's example id: emptied first
     await type(idsField(), '');
-    button(well('data.load-entry'), 'Download').click();
+    button(well('data.load-entry'), 'Load').click();
     await microtasks();
     expect(idsField().getAttribute('aria-invalid')).toBe('true');
     expect(well('data.load-entry').textContent).toContain('Enter an entry id');
@@ -360,7 +392,9 @@ describe('a load from Home (F-LOAD-1, F-HOME-3, EC-50, EC-51)', () => {
     // the well is the same element, its class unchanged (its height is the pane's look, not jsdom's)
     expect(well('data.load-entry')).toBe(w);
     expect(w.className).toBe(cls);
-    expect(w.querySelector('[aria-invalid="true"]')).toBeNull();
+    // said at the ids field too, which outlasts the status line
+    expect(idsField().getAttribute('aria-invalid')).toBe('true');
+    expect(w.textContent).toContain('9xyz (updated cif): ');
     // Retry runs it again, with the same ids
     const retry = status()!.actions!.find((a) => a.label === 'Retry')!;
     retry.run();
@@ -420,9 +454,9 @@ describe('Open files: the picker and a drop target (F-LOAD-3, F-LOAD-4, EC-52)',
     const e = dropOn(w, [file('1cbs.cif')]);
     expect(e.defaultPrevented).toBe(true);
     expect(w.hasAttribute('data-dragging')).toBe(false);
+    await until(() => structures() === 1);
     await plugin.settle();
     await microtasks();
-    expect(structures()).toBe(1);
     expect(steps()).toBe(before + 1);
   });
 
@@ -434,13 +468,72 @@ describe('Open files: the picker and a drop target (F-LOAD-3, F-LOAD-4, EC-52)',
     const input = well('data.load-files').querySelector('input[type="file"]') as HTMLInputElement;
     Object.defineProperty(input, 'files', { value: [file('a.cif'), file('b.cif')], configurable: true });
     input.dispatchEvent(new Event('change', { bubbles: true }));
+    // at work from the choice on, the reading of the files too
+    flush();
+    expect(well('data.load-files').textContent).toContain('Opening 2 files…');
+    await until(() => structures() === 2);
     await plugin.settle();
     await microtasks();
     expect(steps()).toBe(before + 1);
-    expect(structures()).toBe(2);
     await plugin.commands.run('view.open', { view: 'home' });
     await microtasks();
     expect(well('data.load-files').textContent).toContain('Select files');
+  });
+
+  it('files dropped while others open queue: each shown at once, in the order they came; one unreadable, one stopped, the next goes on', async () => {
+    await open();
+    const w = well('data.load-files');
+    // the first is slow to read: what comes after it, read already, still opens after it
+    const slow = file('a.cif');
+    let read = () => {};
+    const bytes = slow.arrayBuffer.bind(slow);
+    Object.defineProperty(slow, 'arrayBuffer', {
+      value: () => new Promise<void>((r) => (read = r)).then(bytes),
+    });
+    const gone = file('gone.cif');
+    Object.defineProperty(gone, 'arrayBuffer', { value: () => Promise.reject(new Error('NotReadableError')) });
+    const lines = () =>
+      [...w.querySelectorAll('[data-content="loading"]')].map((e) => e.querySelector('span[aria-hidden]')?.textContent);
+    const opened: string[] = [];
+    const run = plugin.commands.run.bind(plugin.commands) as (id: string, a: any, ...rest: unknown[]) => unknown;
+    const spy = vi.spyOn(plugin.commands, 'run').mockImplementation(((id: string, a: any, ...rest: unknown[]) => {
+      if (id === 'data.load-files') opened.push(a.files.map((f: { name: string }) => f.name).join());
+      return run(id, a, ...rest);
+    }) as never);
+    try {
+      dropOn(w, [slow]);
+      dropOn(w, [gone]);
+      dropOn(w, [file('c.cif')]);
+      dropOn(w, [file('d.cif'), file('e.cif')]);
+      flush();
+      // (the well opened to say it)
+      expect(lines()).toEqual(['Opening a.cif…', 'Waiting: gone.cif', 'Waiting: c.cif', 'Waiting: 2 files']);
+      await until(() => lines().length === 3);
+      expect(status()?.text).toBe('gone.cif could not be read');
+      expect(opened).toEqual([]);
+      // c's own Cancel: c alone goes
+      [...w.querySelectorAll('[data-content="loading"]')][1].querySelector('button')!.click();
+      await until(() => lines().length === 2);
+      read();
+      await until(() => structures() === 3);
+      await plugin.settle();
+      await microtasks();
+      expect(opened).toEqual(['a.cif', 'd.cif,e.cif']);
+    } finally {
+      read();
+      spy.mockRestore();
+    }
+  });
+
+  it('a file that cannot be read says so in the status line; nothing loads', async () => {
+    await open();
+    const gone = file('gone.cif');
+    Object.defineProperty(gone, 'arrayBuffer', { value: () => Promise.reject(new Error('NotReadableError')) });
+    dropOn(well('data.load-files'), [gone]);
+    await until(() => status()?.text === 'gone.cif could not be read');
+    await microtasks();
+    expect(structures()).toBe(0);
+    expect(well('data.load-files').querySelector('[aria-busy="true"]')).toBeNull();
   });
 
   it('a drop on the field inside the open well loads once: one step, one structure', async () => {

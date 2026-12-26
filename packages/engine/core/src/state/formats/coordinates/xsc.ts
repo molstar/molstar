@@ -77,6 +77,7 @@ const XscProvider = DataFormatProvider({
   description: 'NAMD extended system file (periodic boxes)',
   category: PeriodicBoxesFormatCategory,
   stringExtensions: ['xsc', 'xst'],
+  transformers: [ParseXsc, CoordinatesWithBoxes],
   parse: async (plugin, data) => ({ boxes: await plugin.state.data.build().to(data).apply(ParseXsc).commit() }),
   visuals: async (plugin, parsed: { boxes: { ref: string } }) => {
     await attachPeriodicBoxes(plugin, parsed.boxes.ref as StateTransform.Ref);

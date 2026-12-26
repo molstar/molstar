@@ -78,8 +78,27 @@ const Palettes: Readonly<Record<string, readonly number[]>> = {
   red_blue: [0xff0000, 0x0000ff],
 };
 
-/** A theme as `representation.update` takes it: its name and params. */
-export function colorTheme(c: Extract<ColorSpec, { theme: string }>): {
+type Stop = number | readonly [number, number];
+
+/** A palette's colors, each at its part of the way: the uncertainty theme reverses a list without them. */
+function listOf(palette: unknown): { kind: 'interpolate'; colors: (Color | [Color, number])[] } | undefined {
+  const stops = typeof palette === 'string' ? Palettes[palette] : (palette as readonly Stop[] | undefined);
+  if (!stops) return undefined;
+  const colors = stops.map((x, i): [Color, number] =>
+    typeof x === 'number' ? [Color(x), i / Math.max(1, stops.length - 1)] : [Color(x[0]), x[1]],
+  );
+  return { kind: 'interpolate', colors };
+}
+
+/** Whether a theme's values are the atoms' own numbers, which a `domain` bounds. */
+export const isScaled = (theme: string): theme is 'uncertainty' | 'occupancy' =>
+  theme === 'uncertainty' || theme === 'occupancy';
+
+/** A theme as `representation.update` takes it: its name and params; `range`: the values of the atoms it colors. */
+export function colorTheme(
+  c: Extract<ColorSpec, { theme: string }>,
+  range?: readonly [number, number],
+): {
   name: string;
   params: Record<string, unknown>;
 } {
@@ -103,11 +122,7 @@ export function colorTheme(c: Extract<ColorSpec, { theme: string }>): {
     }
     return { name: c.theme, params };
   }
-  if (typeof p.palette === 'string' && Palettes[p.palette]) {
-    return {
-      name: c.theme,
-      params: { list: { kind: 'interpolate', colors: Palettes[p.palette].map((x) => Color(x)) } },
-    };
-  }
-  return { name: c.theme, params: {} };
+  const list = listOf(p.palette);
+  const domain = p.domain === 'full' ? range : (p.domain as readonly [number, number] | undefined);
+  return { name: c.theme, params: { ...(list ? { list } : {}), ...(domain ? { domain: [...domain] } : {}) } };
 }

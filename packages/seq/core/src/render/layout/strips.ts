@@ -59,10 +59,11 @@ export class Strips {
   padT = new Float64Array(8);
   padB = new Float64Array(8);
 
-  /** Clears the strips for a placement with `bands` bands a strip. */
-  reset(bands: number): void {
+  /** Clears the strips for a placement with `bands` bands a strip; `one`: a strip is added at once (its slot kept). */
+  reset(bands: number, one = false): void {
     this.n = 0;
     this.bands = bands;
+    if (one && this.axes.length === 1) return;
     this.axes.length = 0;
     this.ys.length = 0;
   }

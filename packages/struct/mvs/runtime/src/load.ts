@@ -7,6 +7,11 @@
  * @author Marek Eibel <108737044+kerrambit@users.noreply.github.com>
  */
 
+import type { Color } from '@molstar/core/util/color';
+import type { Canvas3DProps } from '@molstar/graphics/canvas3d/canvas3d';
+import { decodeColor } from '@molstar/mvs/helpers/utils';
+import { withoutPassword } from '@molstar/core/util/url-credentials';
+import { resolveUri, windowUrl } from '@molstar/mvs-builder/tree/generic/tree-utils';
 import { PluginStateSnapshotManager } from '@molstar/engine/state/manager/snapshots';
 import { PluginStateObject } from '@molstar/engine/state/objects';
 import { Download } from '@molstar/engine/state/transforms/data/fetch';
@@ -62,7 +67,11 @@ import { Clip } from '@molstar/core/util/clip';
 import { ScratchMemory } from '@molstar/core/util/int-buffer';
 import { SchemaSelectionScratch } from '@molstar/model/model/structure/structure/element/schema-selection/scratch';
 import { MVS_BEHAVIOR_ID } from './behavior-id.js';
-import { createPluginStateSnapshotCamera, modifyCanvasProps, resetCanvasProps } from '@molstar/mvs/camera';
+import {
+  createPluginStateSnapshotCamera,
+  createPluginStateSnapshotCanvasProps,
+  resetCanvasProps,
+} from '@molstar/mvs/camera';
 import { MVSAnnotationsProvider } from '@molstar/mvs/components/annotation-prop';
 import { MVSAnnotationStructureComponent } from '@molstar/mvs/components/annotation-structure-component';
 import { MVSAnnotationTooltipsProvider } from '@molstar/mvs/components/annotation-tooltips-prop';
@@ -134,6 +143,9 @@ import {
 } from '@molstar/mvs/tree/molstar/molstar-tree';
 import { MVSTreeSchema } from '@molstar/mvs-builder/tree/mvs/mvs-tree';
 import { validateMolQLTree } from '@molstar/mvs/runtime-validation';
+import { trustPatterns } from '@molstar/struct-query-language/language/regex';
+import { QueryWork } from '@molstar/model/model/structure';
+import { checkSelectors, type SelectorIssue, selectorIssueText } from '@molstar/mvs/selectors';
 import { precompileSnapshots } from '@molstar/engine/state/precompile';
 
 export interface MVSLoadOptions {
@@ -153,6 +165,16 @@ export interface MVSLoadOptions {
   defaultSnapshotIndex?: number;
 
   doNotReportErrors?: boolean;
+  /** The background of a snapshot that names none. Default: white. */
+  defaultBackground?: Color;
+  /** The canvas's props a snapshot's are made over; default the canvas's own. */
+  canvasProps?: Canvas3DProps;
+  /** A cell of the snapshot shown that fails stays in error, the rest there: a transaction around is not reverted for it. */
+  keepErrors?: boolean;
+  /** Told of a selector with a field that there is not, which selects nothing. Default: the plugin's log. */
+  onSelectorIssue?: (issue: SelectorIssue) => void;
+  /** The page's own document: its patterns are run as code's are (`selectors.ts`). */
+  isOwn?: boolean;
 }
 
 export function loadMVS(plugin: PluginContext, data: MVSData, options: MVSLoadOptions = {}) {
@@ -163,6 +185,8 @@ export function loadMVS(plugin: PluginContext, data: MVSData, options: MVSLoadOp
 /** Load a MolViewSpec (MVS) state(s) into the Mol* plugin as plugin state snapshots. */
 async function _loadMVS(ctx: RuntimeContext, plugin: PluginContext, data: MVSData, options: MVSLoadOptions = {}) {
   plugin.errorContext.clear('mvs');
+  // (that of checking its queries; running those of the snapshot shown is that of the change it is)
+  const work = QueryWork.ofCheck();
   try {
     const mvsExtensionLoaded = plugin.state.hasBehavior(MVS_BEHAVIOR_ID);
     if (!mvsExtensionLoaded) throw new Error('MolViewSpec extension is not loaded.');
@@ -176,16 +200,24 @@ async function _loadMVS(ctx: RuntimeContext, plugin: PluginContext, data: MVSDat
     // console.log(`MVS tree:\n${MVSData.toPrettyString(data)}`)
     const multiData: MVSData_States = data.kind === 'multiple' ? data : MVSData.stateToStates(data);
     const entries: PluginStateSnapshotManager.Entry[] = [];
+    const from = options.sourceUrl && withoutPassword(resolveUri(options.sourceUrl, windowUrl()) ?? options.sourceUrl);
     // (refs are the same in every snapshot and frame: their hashes are computed once per load, `load.md §2`)
     const loadOptions: MolstarTreeLoadOptions = { ...options, refHashCache: new Map(), jsonHashCache: new WeakMap() };
     for (let i = 0; i < multiData.snapshots.length; i++) {
-      const snapshot = multiData.snapshots[i];
+      const said = multiData.snapshots[i];
       const previousSnapshot = i > 0 ? multiData.snapshots[i - 1] : multiData.snapshots[multiData.snapshots.length - 1];
-      validateTree(MVSTreeSchema, snapshot.root, 'MVS', plugin);
-      validateMolQLTree(snapshot.root, 'MVS', plugin);
+      validateTree(MVSTreeSchema, said.root, 'MVS', plugin);
+      const { root, issues } = checkSelectors(said.root, options.isOwn, work);
+      const snapshot: Snapshot = root === said.root ? said : { ...said, root };
+      for (const issue of issues) {
+        if (options.onSelectorIssue) options.onSelectorIssue(issue);
+        else plugin.log.warn(selectorIssueText(issue));
+      }
+      validateMolQLTree(snapshot.root, 'MVS', plugin, work);
       if (snapshot.animation) {
+        if (options.isOwn) trustPatterns(snapshot.animation);
         validateTree(MVSAnimationSchema, snapshot.animation, 'Animation', plugin);
-        validateMolQLTree(snapshot.animation, 'Animation', plugin);
+        validateMolQLTree(snapshot.animation, 'Animation', plugin, work);
       }
       if (options.sanityChecks) mvsSanityCheck(snapshot.root);
       // (an animated snapshot is converted and loaded through the memos of its frames, so its frames share its
@@ -212,7 +244,8 @@ async function _loadMVS(ctx: RuntimeContext, plugin: PluginContext, data: MVSDat
       }
       entries.push({
         ...entry,
-        _transientData: { sourceMvsSnapshot: snapshot },
+        ...(from ? { sourceUrl: from } : {}),
+        _transientData: { sourceMvsSnapshot: said },
       });
 
       if (ctx.shouldUpdate) {
@@ -236,7 +269,11 @@ async function _loadMVS(ctx: RuntimeContext, plugin: PluginContext, data: MVSDat
       if (indexToApply < 0 || indexToApply >= entries.length) {
         indexToApply = 0;
       }
-      await PluginCommands.State.Snapshots.Apply(plugin, { id: entries[indexToApply].snapshot.id });
+      await PluginCommands.State.Snapshots.Apply(plugin, {
+        id: entries[indexToApply].snapshot.id,
+        isPublished: true,
+        ...(options.keepErrors ? { keepErrors: true } : {}),
+      });
     }
   } catch (err) {
     plugin.log.error(`${err}`);
@@ -415,7 +452,14 @@ function molstarTreeToEntry(
     resetContext: MolstarLoadingContext.reset,
   });
   snapshot.canvas3d = {
-    props: plugin.canvas3d ? modifyCanvasProps(plugin.canvas3d.props, context.canvas, animation) : undefined,
+    props: createPluginStateSnapshotCanvasProps(
+      plugin,
+      context.canvas,
+      animation,
+      options.defaultBackground,
+      options.canvasProps,
+    ),
+    ownBackground: decodeColor(context.canvas?.params?.background_color) !== undefined,
   };
   const snapshotDurationMs =
     metadata.duration_ms ?? metadata.linger_duration_ms ?? SnapshotMetadata.Defaults.duration_ms;
@@ -508,7 +552,7 @@ function parseCoordinates(updateParent: UpdateTarget, format: string): UpdateTar
   }
 }
 
-const MolstarLoadingActions: LoadingActions<MolstarTree, MolstarLoadingContext> = {
+export const MolstarLoadingActions: LoadingActions<MolstarTree, MolstarLoadingContext> = {
   root(updateParent: UpdateTarget, node: MolstarNode<'root'>, context: MolstarLoadingContext): UpdateTarget {
     // (walks the whole tree: only when a label needs it, `load.md §5`)
     let map: Map<MolstarNode, MolstarNode<'representation'>> | undefined;

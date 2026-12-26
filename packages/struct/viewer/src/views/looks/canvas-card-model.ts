@@ -17,6 +17,7 @@
 // disabled with why; made again as that changes. The effects' order is one row (Effect order) over its own model
 // (`EffectOrderModel`: the list it opens, a move a step), its form only the row searched and drawn.
 
+import type { BackgroundStyle } from '@molstar/struct-plugin/extension';
 import { type ReadonlyState, State } from '@molstar/core/reactive';
 import { Color } from '@molstar/core/util/color';
 import type { Transaction } from '@molstar/ui/commands/transactions';
@@ -25,7 +26,7 @@ import { deviceEdit, deviceValues, through, topName } from '../edit-through.js';
 import { ParamDefinition as PD } from '@molstar/core/util/param-definition';
 import { ParamsFormModel } from '@molstar/ui/forms/params-form';
 import type { StructPlugin } from '@molstar/struct-plugin';
-import type { BackgroundStyle, CanvasDrawn } from '@molstar/struct-plugin/features/canvas/model';
+import type { CanvasDrawn } from '@molstar/struct-plugin/features/canvas/model';
 import { DeviceParams } from '@molstar/struct-plugin/features/canvas/device';
 import {
   type CanvasLook,

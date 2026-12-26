@@ -21,7 +21,7 @@ import type { Legend as ThemeLegend } from '@molstar/struct-plugin/features/look
 import { Show } from '@molstar/ui/dom';
 import type { Ref, StructPlugin } from '@molstar/struct-plugin';
 import { legendView } from './looks-model.js';
-import { legendsShown, type StructViewerLegendsSpec } from './stage-looks.js';
+import { legendsShown, type StructViewerLegendsSpec } from './legends-shown.js';
 
 /** What the help reads: the themes, the settings and the commands. */
 type LooksPlugin = Pick<StructPlugin, 'commands' | 'models'>;
@@ -96,7 +96,7 @@ export function ThemeHelp(props: {
             <Button
               variant="ghost"
               size="xs"
-              onClick={() => void plugin.commands.run('view.legends', { show: !shown.value })}
+              onClick={() => void plugin.commands.run('view.legends', { show: !shown.value }, { origin: 'person' })}
             >
               {derive(shown, (s) => (s ? 'Hide on canvas' : 'Show on canvas'))}
             </Button>
@@ -121,19 +121,21 @@ function molLegend(l: ThemeLegend): MolLegend {
 type Run = (id: string, args?: object) => Promise<unknown>;
 
 /**
- * A representation's legend shown or hidden on the canvas (`representation.set-legend`); shown while the person hid
- * every legend (`view.legends`), the corner shown too: what the press asks to see.
+ * A representation's legend shown or hidden on the canvas (`representation.set-legend`), by itself: the others stay as
+ * they are, off while `view.legends` is off.
  */
-export async function showRepresentationLegend(plugin: LooksPlugin, run: Run, ref: Ref, show: boolean): Promise<void> {
+export async function showRepresentationLegend(run: Run, ref: Ref, show: boolean): Promise<void> {
   await run('representation.set-legend', { ref, show });
-  if (show && plugin.commands.get('view.legends') && !legendsShown(plugin).value)
-    await run('view.legends', { show: true });
 }
 
-/** Whether a representation's legend shows on the canvas: every legend shown, and its own not hidden. */
+/** Whether a representation's legend shows on the canvas: by itself, or with every legend and not hidden. */
 export function representationLegendShown(plugin: LooksPlugin, ref: Ref): ReadonlyState<boolean> {
-  const hidden = plugin.models.lookMenu?.hiddenLegends;
-  return derive([legendsShown(plugin), ...(hidden ? [hidden] : [])], (all, h) => all && !h?.has(ref));
+  const menu = plugin.models.lookMenu;
+  if (!menu) return legendsShown(plugin);
+  return derive(
+    [legendsShown(plugin), menu.hiddenLegends, menu.shownLegends],
+    (all, hidden, own) => own.has(ref) || (all && !hidden.has(ref)),
+  );
 }
 
 /**
@@ -145,11 +147,12 @@ export function representationLegendShown(plugin: LooksPlugin, ref: Ref): Readon
  */
 export function representationThemeHelp(plugin: LooksPlugin, ref: Ref, run: Run): HostHelp {
   const shown = representationLegendShown(plugin, ref);
-  const canToggle = plugin.commands.get('representation.set-legend') !== undefined;
+  // none where the page shows no legends (its frame's piece left out)
+  const canToggle = ['representation.set-legend', 'view.legends'].every((id) => plugin.commands.get(id) !== undefined);
   // one toggle for the row's life: the help's equality keeps it
   const more = () => (
     <div data-struct-legend-toggle="">
-      <Button variant="ghost" size="xs" onClick={() => void showRepresentationLegend(plugin, run, ref, !shown.value)}>
+      <Button variant="ghost" size="xs" onClick={() => void showRepresentationLegend(run, ref, !shown.value)}>
         {derive(shown, (s) => (s ? 'Hide on canvas' : 'Show on canvas'))}
       </Button>
     </div>

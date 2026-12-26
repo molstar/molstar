@@ -156,6 +156,12 @@ export function lookOfProps(props: Partial<Canvas3DProps>): CanvasLook {
   return lookOf(applyProps(PD.getDefaultValues(Canvas3DParams), props as PartialCanvas3DProps));
 }
 
+/** `look` with an engine snapshot's canvas props over it, where no canvas takes them. */
+export function lookWithProps(look: CanvasLook, props: Partial<Canvas3DProps>): CanvasLook {
+  const defaults = PD.getDefaultValues(Canvas3DParams);
+  return lookOf(applyProps(applyProps(defaults, propsOfLook(look, defaults)), props as PartialCanvas3DProps));
+}
+
 /**
  * What of the device's settings the engine takes, applied to a view's canvas and its context. `text` false (a headless
  * view in Node, `HostedCanvas.text`): the scale bar off, its label needing a 2D canvas there is none of.
@@ -214,7 +220,7 @@ export function applyDevice(canvas3d: Canvas3D, context: Canvas3DContext | undef
   });
 }
 
-export { raiseHelper } from './helper-raise.js';
+export { placeHelper } from './helper-raise.js';
 
 /**
  * What a view's canvas draws (plugin › Canvas › Look and device): its own effects and its context's passes (the

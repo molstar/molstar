@@ -2,6 +2,9 @@
 
 Server that stores and serves Mol* plugin states for the Viewer's state sharing
 
+For a molecule in a web page, start with [`molstar`](https://molstar.org/docs/v6/start/in-a-page/); in an app, with
+[`@molstar/struct-viewer`](https://molstar.org/docs/v6/viewers/embedding-struct/).
+
 A small Express server that stores and serves plugin states, used for the Viewer's state sharing. Start it with the
 `plugin-state` command, e.g. `plugin-state --working-folder ./states --port 1339`.
 

@@ -5,39 +5,50 @@
  */
 
 // Addresses (plugin › Targets › Resolution): `A`, `A:12-40`, `A:12-40.CA`, `A:12A` (an insertion code), `2` (an
-// entity), a list (`A:12, B:30-35`), read permissively (`A/120`, `A 120-130`, a trailing comma); author numbering
+// entity; after a chain's residues, `A:12, 15`, that chain's residue), one copy of an assembly's chain (`A (ASM-2):12`, as the words say it), a list (`A:12, B:30-35`), read permissively (`A/120`, `A 120-130`, a trailing
+// comma, the long dash the rows show: `A 120–130`), a residue's bare name where one is looked up (`HEM`); author numbering
 // unless `label:` or `numbering: 'label'`. Compiled to a MolScript expression; a selection printed back in the same
 // numbering.
 
 import { MolScriptBuilder as MS } from '@molstar/struct-query-language/language/builder';
 import type { Expression } from '@molstar/struct-query-language/language/expression';
+import { residueRangeTest, type ResidueNumber } from '@molstar/struct-query-language/language/residue-range';
 import { StructureElement } from '@molstar/model/model/structure/structure/element';
 import { StructureProperties as P } from '@molstar/model/model/structure/structure/properties';
 import { Unit } from '@molstar/model/model/structure/structure/unit';
 import { OrderedSet } from '@molstar/core/data/int/ordered-set';
 import type { ScriptExpression } from './types.js';
+import { isCopy } from './words.js';
 
 type Numbering = 'auth' | 'label';
-
-interface Residue {
-  readonly seq: number;
-  readonly ins: string;
-}
 
 /** One item of an address list. */
 export type AddressItem =
   | { readonly entity: string }
-  | { readonly chain: string; readonly from?: Residue; readonly to?: Residue; readonly atom?: string };
+  /** Every residue of a name (`HEM`). */
+  | { readonly residueName: string }
+  | {
+      readonly chain: string;
+      /** The copy, by its operator (`ASM-2`); none: every copy. */
+      readonly copy?: string;
+      readonly from?: ResidueNumber;
+      readonly to?: ResidueNumber;
+      readonly atom?: string;
+    };
 
 export interface ParsedAddress {
   readonly numbering: Numbering;
   readonly items: readonly AddressItem[];
+  /** Each item as text that reads alone: `B:120, 248` is `B:120` and `B:248`. */
+  readonly texts: readonly string[];
 }
 
 const Entity = /^\d+$/;
-// a chain, then residues after `:`, `/` or a space, then an atom after `.`
+/** A residue or a range, and an atom, with no chain: one's of the chain whose residues come before it in the list. */
+const Residues = /^-?\d+[A-Za-z]?(?:\s*[-–—]\s*-?\d+[A-Za-z]?)?(?:\.[A-Za-z0-9_'"*]+)?$/;
+// a chain, its copy in parentheses, then residues after `:`, `/` or a space, then an atom after `.`
 const Item =
-  /^([A-Za-z0-9_]+)(?:(\s*[:/]\s*|\s+)(-?\d+)([A-Za-z]?)(?:\s*-\s*(-?\d+)([A-Za-z]?))?)?(?:\.([A-Za-z0-9_'"*]+))?$/;
+  /^([A-Za-z0-9_]+)(?:\s*\(([^()\s]+)\))?(?:(\s*[:/]\s*|\s+)(-?\d+)([A-Za-z]?)(?:\s*[-–—]\s*(-?\d+)([A-Za-z]?))?)?(?:\.([A-Za-z0-9_'"*]+))?$/;
 /** A chain before a space or an atom: capitals and digits (`A`, `AA`, `B1`); a lowercase word is a query's. */
 const BareChain = /^[A-Z0-9]{1,4}$/;
 /** A chain alone: one capital (`HOH`, `REA`, `CA`, `1CBS` are names a query reads, never chains). */
@@ -96,8 +107,20 @@ const Reserved = new Set([
   'formal_charge',
 ]);
 
-/** The address text parsed, or undefined when it does not read as an address (a query's text). */
-export function parseAddress(text: string, numbering: Numbering = 'auth'): ParsedAddress | undefined {
+/** A residue's name alone, as an address stores it. */
+const ResidueName = /^[A-Za-z0-9]{1,5}$/;
+/** Any residue's name: a stored address, whose names were looked up when it was typed. */
+export const AnyResidueName = (name: string): string | undefined => name;
+
+/**
+ * The address text parsed, or undefined when it does not read as an address (a query's text). `residueName` gives a
+ * bare residue name as the structures write it, undefined for one they have not; without it a name is a query's.
+ */
+export function parseAddress(
+  text: string,
+  numbering: Numbering = 'auth',
+  residueName?: (name: string) => string | undefined,
+): ParsedAddress | undefined {
   let body = text.trim();
   const prefix = /^label\s*:/i.exec(body);
   if (prefix) {
@@ -105,25 +128,36 @@ export function parseAddress(text: string, numbering: Numbering = 'auth'): Parse
     body = body.slice(prefix[0].length);
   }
   const items: AddressItem[] = [];
+  const texts: string[] = [];
   for (const raw of body.split(',')) {
-    const part = raw.trim();
+    let part = raw.trim();
     if (!part) continue;
+    const before = items.at(-1);
+    if (before && 'from' in before && Residues.test(part))
+      part = `${before.chain}${before.copy ? ` (${before.copy})` : ''}:${part}`;
+    texts.push(part);
     if (Entity.test(part)) {
       items.push({ entity: part });
       continue;
     }
+    const named = !LoneChain.test(part) && ResidueName.test(part) ? residueName?.(part) : undefined;
+    if (named !== undefined) {
+      items.push({ residueName: named });
+      texts[texts.length - 1] = named;
+      continue;
+    }
     const m = Item.exec(part);
     if (!m) return undefined;
-    const [, chain, separator, fromSeq, fromIns, toSeq, toIns, atom] = m;
+    const [, chain, copy, separator, fromSeq, fromIns, toSeq, toIns, atom] = m;
     if (Reserved.has(chain.toLowerCase()) && !BareChain.test(chain)) return undefined;
-    if (fromSeq === undefined && atom === undefined && !LoneChain.test(chain)) return undefined;
+    if (fromSeq === undefined && atom === undefined && !(copy ? BareChain : LoneChain).test(chain)) return undefined;
     // a space or an atom only after a chain-shaped word: `resi 12`, `b 50`, `index 10` are queries
     if ((fromSeq === undefined || !/[:/]/.test(separator ?? '')) && !BareChain.test(chain)) return undefined;
     const from = fromSeq === undefined ? undefined : { seq: +fromSeq, ins: fromIns ?? '' };
     const to = toSeq === undefined ? from : { seq: +toSeq, ins: toIns ?? '' };
-    items.push({ chain, ...(from ? { from, to } : {}), ...(atom ? { atom } : {}) });
+    items.push({ chain, ...(copy ? { copy } : {}), ...(from ? { from, to } : {}), ...(atom ? { atom } : {}) });
   }
-  return items.length ? { numbering, items } : undefined;
+  return items.length ? { numbering, items, texts } : undefined;
 }
 
 /** The parsed address as a MolScript expression: the union of its items. */
@@ -135,54 +169,46 @@ export function compileParsedAddress(parsed: ParsedAddress): ScriptExpression {
         'entity-test': MS.core.rel.eq([MS.ammp('label_entity_id'), item.entity]),
       });
     }
+    if ('residueName' in item) {
+      return MS.struct.generator.atomGroups({
+        'residue-test': MS.core.rel.eq([MS.ammp('label_comp_id'), item.residueName]),
+      });
+    }
+    const chain = MS.core.rel.eq([MS.ammp(auth ? 'auth_asym_id' : 'label_asym_id'), item.chain]);
     const args: Record<string, Expression> = {
-      'chain-test': MS.core.rel.eq([MS.ammp(auth ? 'auth_asym_id' : 'label_asym_id'), item.chain]),
+      'chain-test': item.copy ? MS.core.logic.and([chain, MS.core.rel.eq([MS.acp('instanceId'), item.copy])]) : chain,
     };
-    if (item.from && item.to) args['residue-test'] = residueTest(item.from, item.to, auth);
+    if (item.from && item.to) args['residue-test'] = residueRangeTest(item.from, item.to, auth);
     if (item.atom) args['atom-test'] = MS.core.rel.eq([MS.ammp(auth ? 'auth_atom_id' : 'label_atom_id'), item.atom]);
     return MS.struct.generator.atomGroups(args);
   });
   return (groups.length === 1 ? groups[0] : MS.struct.combinator.merge(groups)) as ScriptExpression;
 }
 
-/**
- * Residues from `a` to `b` (author numbering: with insertion codes, which sort after the plain number). Two residues
- * sharing a number both match unless the code is given (EC-270).
- */
-function residueTest(a: Residue, b: Residue, auth: boolean): Expression {
-  const seq = MS.ammp(auth ? 'auth_seq_id' : 'label_seq_id');
-  const ins = MS.ammp('pdbx_PDB_ins_code');
-  if (a.seq === b.seq && a.ins === b.ins) {
-    const eq = MS.core.rel.eq([seq, a.seq]);
-    return auth && a.ins ? MS.core.logic.and([eq, MS.core.rel.eq([ins, a.ins])]) : eq;
-  }
-  if (!auth || (!a.ins && !b.ins)) return MS.core.rel.inRange([seq, a.seq, b.seq]);
-  const start = a.ins
-    ? MS.core.logic.or([
-        MS.core.rel.gr([seq, a.seq]),
-        MS.core.logic.and([MS.core.rel.eq([seq, a.seq]), MS.core.rel.gre([ins, a.ins])]),
-      ])
-    : MS.core.rel.gre([seq, a.seq]);
-  const end = b.ins
-    ? MS.core.logic.or([
-        MS.core.rel.lt([seq, b.seq]),
-        MS.core.logic.and([MS.core.rel.eq([seq, b.seq]), MS.core.rel.lte([ins, b.ins])]),
-      ])
-    : MS.core.rel.lte([seq, b.seq]);
-  return MS.core.logic.and([start, end]);
+export interface PrintAddressOptions {
+  /** Whose chains and numbers (default the author's); the sequence's has none for a residue of no polymer. */
+  readonly numbering?: Numbering;
+  /** An assembly's or a symmetry's copy names its operator (`A (ASM-2):12`). */
+  readonly copies?: boolean;
 }
 
 /**
- * A structure's atoms printed as an address list in author numbering: whole residues as ranges, partial ones by atom
- * name. Undefined past `maxRanges` items or for coarse units (the caller writes a bundle then); the caller checks the
+ * A structure's atoms printed as an address list, in author numbering by default: whole residues as ranges, partial
+ * ones by atom name. Undefined past `maxRanges` items or for coarse units (the caller writes a bundle then); the caller checks the
  * round trip (a chain id in two units, a number shared with a hetero residue).
  */
-export function printAddress(loci: StructureElement.Loci, maxRanges: number): string | undefined {
+export function printAddress(
+  loci: StructureElement.Loci,
+  maxRanges: number,
+  { numbering = 'auth', copies = false }: PrintAddressOptions = {},
+): string | undefined {
+  const label = numbering === 'label';
   const items: string[] = [];
   const l = StructureElement.Location.create(loci.structure);
   for (const { unit, indices } of loci.elements) {
     if (!Unit.isAtomic(unit)) return undefined;
     l.unit = unit;
+    const copy = copies && isCopy(loci.structure, unit) ? ` (${unit.conformation.operator.instanceId})` : '';
     const { offsets } = unit.model.atomicHierarchy.residueAtomSegments;
     const { residueIndex } = unit;
     let run: { chain: string; from: string; to: string; last: number } | undefined;
@@ -198,9 +224,10 @@ export function printAddress(loci: StructureElement.Loci, maxRanges: number): st
       let j = i + 1;
       while (j < n && residueIndex[unit.elements[OrderedSet.getAt(indices, j)]] === ri) j++;
       l.element = element;
-      const chain = P.chain.auth_asym_id(l);
-      const ins = P.residue.pdbx_PDB_ins_code(l);
-      const number = `${P.residue.auth_seq_id(l)}${ins}`;
+      const chain = `${(label ? P.chain.label_asym_id : P.chain.auth_asym_id)(l)}${copy}`;
+      const place = label ? P.residue.label_seq_id(l) : P.residue.auth_seq_id(l);
+      if (label && !place) return undefined;
+      const number = `${place}${label ? '' : P.residue.pdbx_PDB_ins_code(l)}`;
       if (j - i === offsets[ri + 1] - offsets[ri]) {
         if (run && run.chain === chain && run.last === ri - 1) {
           run.to = number;
@@ -213,7 +240,7 @@ export function printAddress(loci: StructureElement.Loci, maxRanges: number): st
         flush();
         for (let k = i; k < j; k++) {
           l.element = unit.elements[OrderedSet.getAt(indices, k)];
-          items.push(`${chain}:${number}.${P.atom.auth_atom_id(l)}`);
+          items.push(`${chain}:${number}.${(label ? P.atom.label_atom_id : P.atom.auth_atom_id)(l)}`);
         }
       }
       if (items.length > maxRanges) return undefined;

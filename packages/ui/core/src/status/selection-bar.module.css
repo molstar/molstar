@@ -28,18 +28,18 @@
   --msui-button-height: var(--msui-summary-button);
 }
 
-/* The selection bar (status §2): the summary in a raised surface as a chip's, one line a header high, its buttons a
-   row high. */
+/* The selection bar (status §2): the summary in a raised surface as a chip's, one line a header high (its host may say another,
+   `--msui-selection-bar-height`: a stage's row its line's), its buttons a row high. */
 .bar {
   --msui-button-height: var(--msui-row);
 
   flex-wrap: nowrap;
-  height: var(--msui-header);
-  padding-inline: var(--msui-space-1);
+  height: var(--msui-selection-bar-height, var(--msui-header));
+  padding-inline: var(--msui-space-2);
   overflow: clip;
   border-radius: var(--msui-radius-lg);
   background: var(--msui-surface-raised);
-  box-shadow: var(--msui-shadow-float);
+  box-shadow: var(--msui-float);
 }
 
 /* The words and a Narrow to: the host's button height, quiet until hovered. */

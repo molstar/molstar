@@ -1,6 +1,6 @@
 ---
 title: Driving the canvas from a host
-description: 'Tick and draw a Mol* canvas from your own loop, follow its frames with frameStarted and frameDrawn, place HTML over it, and hide what the molecule covers with queryDepth.'
+description: 'Draw a Mol* canvas from your own loop, follow its frames, place HTML over it, and hide what the molecule covers.'
 ---
 
 A page that draws next to Mol\*, such as HTML labels, annotations or its own WebGL or WebGPU content, needs to know when

@@ -7,9 +7,10 @@
 // A step's words (plugin › History, Step labels): what was done to what, "Color all by secondary structure", made by the
 // command that knows both (its run's `label`); the one module for them (reporting › Language).
 
-import { ColorNames } from '@molstar/core/util/color/names';
+import { colorWords as nameOrHex } from '@molstar/core/util/color/names';
 import { nameToLabel } from '@molstar/ui/text/labels';
-import type { Address, TargetInput } from '../selection/types.js';
+
+export { type NodeWords, nodeWords, targetWords } from './target-words.js';
 
 /**
  * A title's words as they read inside a sentence, in the forms' casing (ui's `nameToLabel`): a capitalized word lower
@@ -23,63 +24,11 @@ export function inSentence(title: string): string {
   });
 }
 
-/** A scene node as a step says it: its label, else its kind ("a component"); never its ref. */
-export type NodeWords = (ref: string) => string;
-
-/** A scene's nodes in words (`NodeWords`); an unknown ref is "a node". */
-export const nodeWords =
-  (scene: { get(ref: string): { readonly label?: string; readonly kind?: string } | undefined }): NodeWords =>
-  (ref) => {
-    const n = scene.get(ref);
-    if (n?.label) return n.label;
-    return n?.kind ? `a ${n.kind}` : 'a node';
-  };
-
-/** A target's text naming a node (`@ref`, `@ref: chain A`): the node said by `node`, the rest after it. */
-const NodeText = /^@([^\s:]+)(?:\s*:\s*(.+))?$/;
-
-/**
- * A target as a step says it: its text as typed ("all", "chain A", "ligand"), a node it names by its words
- * ("1cbs", "chain A of 1cbs"); else its address's words (a keyword, an address or a query as written, a node by its
- * words, "the query" for a compiled one, "the combined selection", "the picked atoms", "the selection").
- */
-export function targetWords(target: TargetInput | undefined, node: NodeWords): string {
-  if (typeof target === 'string') {
-    const t = target.trim();
-    const at = NodeText.exec(t);
-    if (at) return at[2] ? `${at[2]} of ${node(at[1])}` : node(at[1]);
-    return t || 'all';
-  }
-  if (target?.label) return target.label;
-  return target ? addressWords(target.select, node) : 'all';
-}
-
-function addressWords(a: Address, node: NodeWords): string {
-  if ('all' in a) return 'all';
-  if ('keyword' in a) return a.keyword;
-  if ('address' in a) return a.address;
-  if ('query' in a) return a.query;
-  if ('node' in a) return node(a.node);
-  if ('live' in a) return a.live === 'focus' ? 'the focus' : 'the selection';
-  if ('around' in a) return `around ${addressWords(a.around, node)}`;
-  if ('expression' in a) return 'the query';
-  if ('combine' in a) return 'the combined selection';
-  if ('bundle' in a) return 'the picked atoms';
-  return 'the selection';
-}
-
-/** A color's name by its value (the first name a value has: Mol*'s CSS names), made at the first step that asks. */
-let NameOf: Map<number, string> | undefined;
-
-/** A color as a step says it: its name when it has one ("red", from `#ff0000` or `0xff0000` too), else as hex. */
+/** A color as a step says it (core's `colorWords`), from `#ff0000` or `0xff0000` too. */
 export function colorWords(color: unknown): string {
   const hex = typeof color === 'string' && /^#[0-9a-f]{6}$/i.test(color) ? Number.parseInt(color.slice(1), 16) : color;
   if (typeof hex !== 'number') return typeof color === 'string' ? color : 'a color';
-  if (!NameOf) {
-    NameOf = new Map();
-    for (const [name, value] of Object.entries(ColorNames)) if (!NameOf.has(value)) NameOf.set(value, name);
-  }
-  return NameOf.get(hex) ?? `#${hex.toString(16).padStart(6, '0')}`;
+  return nameOrHex(hex);
 }
 
 /** The steps' sentences: each names what was done and to what. No article before a kind: it reads for every kind. */

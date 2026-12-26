@@ -8,10 +8,15 @@
 // command's throw reaches its caller as `failed` with the error's `code` and `data` as the outcome's `detail` (ui's
 // `run`), so a host reads a code, never the words.
 
+import { redactText } from '../security/text.js';
+
 /** A specific code, `struct.<area>.<what>`, cataloged in the plugin's spec (plugin › Codes). */
 export type StructCode = `struct.${string}`;
 
-/** A coded error: `code` the specific code, `detail` what an engine or a lower layer said, `data` for a program. */
+/**
+ * A coded error: `code` the specific code, `detail` what an engine or a lower layer said, `data` for a program. Its
+ * message has no password or query of an address, whatever it was made from (plugin › Security › Redaction).
+ */
 export interface CodedError extends Error {
   readonly code: string;
   readonly detail?: string;
@@ -27,7 +32,7 @@ class StructCodedError extends Error implements CodedError {
     readonly data?: unknown,
     options?: { cause?: unknown },
   ) {
-    super(message, options);
+    super(redactText(message), options);
   }
 }
 

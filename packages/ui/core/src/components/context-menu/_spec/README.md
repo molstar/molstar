@@ -21,7 +21,8 @@ it is (`hint`), a group's heading in place of its separator (`heading`), a reaso
 (`disabled: true`), and a check that follows a state while open (`on` as a state). Why: two implementations drifted, and
 the toolbar's had no menu aim (its flyouts closed under a diagonal move). **Its width** is its longest label's, up to
 320 px: past that a row's quiet text (a value, `hint`) wraps first, at its end, then its label; a key (`kbd`) never
-does. A row grows with its lines. Why: a value of a sentence made a menu as wide as the window.
+does. An icon, smaller than its slot, is as far from the menu's side as a key from the other (`--msui-icon-slack` taken
+off the row's side). A row grows with its lines. Why: a value of a sentence made a menu as wide as the window.
 
 **A row is an action** (action §1) and where it goes (`id`, `separated`, `hint`, `items`): what it says of itself is the
 action's, read as the menu opens and followed where it is a state. One that names a command nobody registered is left
@@ -115,10 +116,10 @@ touch had none), and stood over the canvas beside the menu.
   (`contribute(kind, { rows, after? })`: after the row `after`, else at the end; merged in registration order). A row is
   an action (action §1: its own, or `{ command }` read through the menus' `source`) or a choice (`items`). At most
   `MenuMostRows` (9) rows show; the rest, and the route's `more` always, go under More… (a submenu, a hairline above
-  it). Where the target is in the selection the app reports (`inSelection`) and `selectionKind` has a route, the menu is
-  the selection's, so a row acts on the set. `packages/ui/core` names no kind, level or word of an app; its own words
-  are `ContextMenuLabels`. Why: each surface built its own menu, and the same thing got two; past nine rows a menu is
-  searched, and the command menu is for that.
+  it); a single row past the cut stays itself (More… would take its line). Where the target is in the selection the app
+  reports (`inSelection`) and `selectionKind` has a route, the menu is the selection's, so a row acts on the set.
+  `packages/ui/core` names no kind, level or word of an app; its own words are `ContextMenuLabels`. Why: each surface
+  built its own menu, and the same thing got two; past nine rows a menu is searched, and the command menu is for that.
 - **The routes** (`installMenuRoutes(el, menus, find, { hold, holdMs })`, one delegated listener a container): `find`
   maps an event's target to `{ target, anchor }`; `contextmenu` opens at the pointer; the menu key and Shift+F10 under
   the anchor (`{ below }`; the menu takes the focus, so the `contextmenu` the browser sends after the key is the menu's

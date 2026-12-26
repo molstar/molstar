@@ -5,6 +5,7 @@
  */
 
 import { batch, type ReadonlyState, State } from '@molstar/core/reactive';
+import { sameShallow } from '@molstar/core/util/object';
 
 // One undo for everything (history §1): every undoable step, a person's call or an agent's whole turn, is one entry
 // with a checkpoint taken before it; Undo restores the latest. Generic and DOM-free (history §1): the app gives the
@@ -30,6 +31,8 @@ export interface HistoryOrigin {
   readonly kind: string;
   /** An agent's turn: its calls join one entry. */
   readonly turn?: string;
+  /** A person's own press made it (an app tells its own runs from theirs: `forgetOldest`). */
+  readonly pressed?: true;
 }
 
 export interface HistoryPort<C> {
@@ -158,7 +161,7 @@ export interface HistoryMove {
 
 /** What the history keeps (history §5); past a limit the oldest go, their checkpoints released. */
 export interface HistoryLimits {
-  /** Undo steps kept (100); the oldest go first. */
+  /** Undo steps kept (100); the oldest go first. 0: no undo (what fails is still taken back). */
   readonly capacity: number;
   /** The latest steps that keep their checkpoint (10, at most `capacity`); older ones stay listed, unsafe ("too old"). */
   readonly checkpoints: number;
@@ -318,12 +321,17 @@ const SlowCheckpointsToTurnOff = 3;
 export const OverHardLimitPauseMs = 30_000;
 
 function limitsOf(l: Partial<HistoryLimits>, base: HistoryLimits): HistoryLimits {
-  const capacity = Math.max(1, Math.floor(l.capacity ?? base.capacity));
+  /** One left out, or no number (`NaN`), stays as it was. */
+  const of = (key: keyof HistoryLimits) => {
+    const n = Math.floor(l[key] ?? base[key]);
+    return Number.isNaN(n) ? base[key] : n;
+  };
+  const capacity = Math.max(0, of('capacity'));
   return {
     capacity,
-    checkpoints: Math.max(1, Math.min(Math.floor(l.checkpoints ?? base.checkpoints), capacity)),
-    maxRedo: Math.max(0, Math.floor(l.maxRedo ?? base.maxRedo)),
-    maxRuns: Math.max(1, Math.floor(l.maxRuns ?? base.maxRuns)),
+    checkpoints: Math.min(Math.max(1, of('checkpoints')), capacity),
+    maxRedo: Math.max(0, of('maxRedo')),
+    maxRuns: Math.max(1, of('maxRuns')),
   };
 }
 
@@ -331,7 +339,7 @@ function limitsOf(l: Partial<HistoryLimits>, base: HistoryLimits): HistoryLimits
  * Undo and redo over an app's checkpoints (history §1). States: `steps` (newest first), `redoable`, `undoBlocked` (why
  * not, undefined: Undo can run), `canRedo`, `running`, `checkpointing`, `recording`, `lastMove`, `checkpointsOff`.
  * Methods: `run`, `group`, `beginGroup` (returns its end), `undo`, `redo`, `undoTo`, `redoTo`, `moveTo`, `undoTurn`,
- * `invalidate`, `clear`, `setCheckpointing`, `setRecording`, `setLimits`.
+ * `invalidate`, `clear`, `forgetOldest`, `setCheckpointing`, `setRecording`, `setLimits`.
  */
 export class HistoryModel<C = unknown> {
   readonly #port: HistoryPort<C>;
@@ -443,6 +451,12 @@ export class HistoryModel<C = unknown> {
     return this.#limits;
   }
 
+  /** The checkpoints it holds, the oldest step's first, those Redo restores after them (what an app bounds by size). */
+  get checkpoints(): { readonly undo: readonly C[]; readonly redo: readonly C[] } {
+    const undo = this.#entries.flatMap((e) => (e.checkpoint === undefined ? [] : [e.checkpoint])).reverse();
+    return { undo, redo: this.#redo.map((r) => r.after) };
+  }
+
   /** Whether the history is changing the state itself (a run or a restore): an app's change detector ignores it. */
   get applying(): boolean {
     return this.#active.size > 0 || this.#restoring.value;
@@ -476,10 +490,13 @@ export class HistoryModel<C = unknown> {
 
   /**
    * Changes what the history keeps (history §5), at once: past a lowered limit the oldest steps, checkpoints, redo
-   * steps and runs go, their checkpoints released.
+   * steps and runs go, their checkpoints released. Limits that are its own already change nothing and tell nothing, so
+   * one set as the steps change settles.
    */
   setLimits(limits: Partial<HistoryLimits>): void {
-    this.#limits = limitsOf(limits, this.#limits);
+    const next = limitsOf(limits, this.#limits);
+    if (sameShallow(next, this.#limits)) return;
+    this.#limits = next;
     batch(() => {
       for (const e of this.#entries) this.#republish(e, true);
       for (const r of this.#redo) this.#republish(r.entry, true);
@@ -818,6 +835,18 @@ export class HistoryModel<C = unknown> {
     });
   }
 
+  /**
+   * Forgets the oldest steps while `of` takes them, up to the first it does not: Undo ends at the state after them (what
+   * a page made before its person's first step). The later steps, Redo and a run in flight stay as they are.
+   */
+  forgetOldest(of: (step: HistoryStep) => boolean): void {
+    let kept = this.#entries.length;
+    while (kept && of(this.#entries[kept - 1].step)) kept--;
+    if (kept === this.#entries.length) return;
+    this.#entries = this.#entries.slice(0, kept);
+    batch(() => this.#publish());
+  }
+
   dispose(): void {
     this.#entries = [];
     this.#redo = [];
@@ -978,7 +1007,7 @@ export class HistoryModel<C = unknown> {
     key: string | undefined,
     target?: string,
   ): HistoryStep | undefined {
-    if (checkpoint.epoch < this.#clearedAt) return undefined;
+    if (checkpoint.epoch < this.#clearedAt || !this.#limits.capacity) return undefined;
     if (checkpoint.epoch !== this.#epoch) checkpoint = { value: undefined, unsafe: this.#invalid, epoch: this.#epoch };
     const top = this.#entries[0];
     const group = key ? this.#open.get(key) : undefined;

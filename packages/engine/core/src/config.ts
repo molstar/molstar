@@ -120,6 +120,16 @@ export const PluginConfig = {
   },
 };
 
+let isWarned = false;
+/** An item this version does not have is `undefined` as a key: a page's own code is seldom type checked. */
+function warnOfNoItem(value: unknown) {
+  if (isWarned) return;
+  isWarned = true;
+  console.warn(
+    `[molstar] A PluginConfig item in \`config\` does not exist (its value: ${String(value)}), so nothing came of it. What changed since 5.x: https://molstar.org/docs/v6/start/migrating-from-v5/`,
+  );
+}
+
 export class PluginConfigManager {
   private _config = new Map<PluginConfigItem<any>, unknown>();
 
@@ -138,6 +148,9 @@ export class PluginConfigManager {
 
   constructor(initial?: [PluginConfigItem, unknown][]) {
     if (!initial) return;
-    initial.forEach(([k, v]) => this._config.set(k, v));
+    for (const [k, v] of initial) {
+      if (k) this._config.set(k, v);
+      else warnOfNoItem(v);
+    }
   }
 }

@@ -19,7 +19,7 @@ import {
   type StructExtension,
   type StructExtensionContext,
 } from '@molstar/struct-plugin';
-import { optional } from '@molstar/struct-plugin/models/scene-edit';
+import { optional } from '@molstar/struct-plugin/extension';
 import {
   KINFormatProvider,
   KinemageShapeLinesProvider,
@@ -131,6 +131,8 @@ function commands(ctx: StructExtensionContext): StructCommand[] {
   const goToView: StructCommand<GoToViewArgs> = {
     ...listing(Ids.goToView),
     when,
+    // how far the scene is clipped is read off the canvas
+    usesCanvas: () => true,
     params: () => ({
       view: PD.Text('', { description: 'A view by its name or number (from 1)' }),
       kinemage: kinemageParam(),

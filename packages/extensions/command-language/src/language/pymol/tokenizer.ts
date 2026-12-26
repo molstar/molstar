@@ -28,6 +28,8 @@ export interface PymolCall {
   readonly at: Span;
   /** Its text, as written. */
   readonly source: string;
+  /** What its line's `#` cut off, where that is no comment by its look (`#1/A`): ChimeraX's, written without quotes. */
+  readonly cut?: string;
   /** A trailing comma or space after the last argument: completion offers the next one. */
   readonly open: boolean;
 }
@@ -184,6 +186,14 @@ export function splitPymol(source: string): PymolSplit {
       at: { from, to: end },
       source: text.slice(from, end),
       open: open || (args.length === 0 && to > nameAt.to),
+      ...(/^#[#*!\d]/.test(text.slice(to, to + 2))
+        ? {
+            cut: text
+              .slice(end)
+              .split(/\n|\s#\s/, 1)[0]
+              .trimEnd(),
+          }
+        : {}),
     });
   }
   return { calls, diagnostics };

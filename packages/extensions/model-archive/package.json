@@ -3,6 +3,13 @@
   "version": "6.0.0-dev.1",
   "type": "module",
   "description": "Mol* extension for Model Archive quality: pLDDT and QMEAN themes and predicted aligned error",
+  "keywords": [
+    "molstar",
+    "plddt",
+    "pae",
+    "modelcif",
+    "alphafold"
+  ],
   "license": "MIT",
   "repository": {
     "type": "git",
@@ -84,6 +91,9 @@
     "react": ">=16.14.0"
   },
   "peerDependenciesMeta": {
+    "@molstar/plugin-ui-v5": {
+      "optional": true
+    },
     "@molstar/struct-plugin": {
       "optional": true
     },
@@ -91,6 +101,9 @@
       "optional": true
     },
     "@molstar/ui": {
+      "optional": true
+    },
+    "react": {
       "optional": true
     }
   },

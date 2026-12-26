@@ -15,6 +15,7 @@ import type { Structure } from '@molstar/model/model/structure/structure/structu
 import { Unit } from '@molstar/model/model/structure/structure/unit';
 import type { UnitIndex } from '@molstar/model/model/structure/structure/element/util';
 import { applyGranularity } from './pick.js';
+import { ofResidues } from './places.js';
 import { countsOf } from './reader.js';
 import type { Counts, Granularity, Ref } from './types.js';
 import { isCopy, type Numbering, type ResidueRun, unitRuns } from './words.js';
@@ -27,6 +28,8 @@ export type Parts = ReadonlyMap<Ref, StructureElement.Loci>;
  */
 export class Sel {
   #loci?: StructureElement.Loci;
+  /** Selected as residues, all of it (`ofResidues`): said once, as it is made. */
+  residues = false;
   /** Residues and chains per unit, computed when read and kept for the units an edit did not touch. */
   readonly #unitCounts: Map<number, { residues: number; chains: number }>;
   /** Each unit's residue runs (the words', `words.ts`) in one numbering, kept as the counts are. */
@@ -61,10 +64,11 @@ export class Sel {
     if (this.#loci) return this.#loci;
     const s = this.structure;
     const ids = [...this.units.keys()].sort((a, b) => s.unitIndexMap.get(a) - s.unitIndexMap.get(b));
-    return (this.#loci = StructureElement.Loci(
+    const loci = StructureElement.Loci(
       s,
       ids.map((id) => ({ unit: s.unitMap.get(id), indices: this.units.get(id)! })),
-    ));
+    );
+    return (this.#loci = ofResidues(loci, this.residues));
   }
 
   /** Atoms, residues and chains: each unit counted once and kept (a toggle counts only the units it touched). */
@@ -194,15 +198,6 @@ export class Sel {
       ? new Sel(this.structure, units, atoms, counts, { runs: runs!, numbering: this.#runsNumbering })
       : this;
   }
-}
-
-/** Every unit of `loci` is in `s` with the same model and invariant id (a new version of the same units). */
-export function sameUnits(loci: StructureElement.Loci, s: Structure): boolean {
-  for (const e of loci.elements) {
-    const u = s.unitMap.has(e.unit.id) ? s.unitMap.get(e.unit.id) : undefined;
-    if (!u || u.model !== e.unit.model || u.invariantId !== e.unit.invariantId) return false;
-  }
-  return true;
 }
 
 /**

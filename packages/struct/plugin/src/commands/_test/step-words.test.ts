@@ -42,6 +42,10 @@ describe('the words', () => {
     expect(targetWords({ select: { node: 'c2' } }, node)).toBe('a component');
     expect(targetWords({ select: { expression: 'x' } }, node)).toBe('the query');
     expect(targetWords({ select: { combine: 'union', of: [{ all: true }] } }, node)).toBe('the combined selection');
+    // two of one name as their rows are named
+    const one = { id: 's1', label: '1cbs' };
+    const two = nodeWords({ get: () => one, roots: { value: [one, { ...one, id: 's2' }] as never } });
+    expect([targetWords('@s1', two), targetWords('@s2', two)]).toEqual(['1cbs', '1cbs (2)']);
     // a script's compiled selection reads as the person wrote it
     expect(targetWords({ select: { expression: 'x' }, label: 'resn REA' }, node)).toBe('resn REA');
     expect(targetWords({ select: { node: 'c2' }, label: 'chain A' }, node)).toBe('chain A');

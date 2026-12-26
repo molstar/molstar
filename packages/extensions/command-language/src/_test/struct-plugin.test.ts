@@ -6,8 +6,10 @@
 
 import { readFileSync } from 'node:fs';
 import { clearFontAtlasCache, setCanvasModule } from '@molstar/graphics/geo/geometry/text/font-atlas';
+import { DefaultAssetManager } from '@molstar/core/util/assets';
 import type { StructPlugin } from '@molstar/struct-plugin';
 import { DefaultStructPluginSpec } from '@molstar/struct-plugin/default';
+import { testSecurityDefaults } from '@molstar/struct-plugin/security/policy';
 import { recordingAssets, testStructPlugin } from '@molstar/struct-plugin/testing';
 import { afterAll, afterEach, beforeAll, describe, expect, it, vi } from 'vitest';
 import { type ExampleScript, ExampleScripts } from '../examples.js';
@@ -42,6 +44,7 @@ afterAll(() => {
 
 const plugins: StructPlugin[] = [];
 afterEach(async () => {
+  vi.unstubAllGlobals();
   for (const p of plugins.splice(0)) await p.dispose();
 });
 
@@ -104,6 +107,7 @@ function sceneOf(p: StructPlugin): string[] {
 const NeedsCanvas = {
   pymol: /^\s*(orient|zoom|center|turn|move|reset)\b/,
   vmd: /^\s*(display|axes|rotate|translate|scale)\b/,
+  chimerax: /^\s*(view|turn|zoom|camera|set bgColor)\b/,
 };
 
 async function replay(example: ExampleScript) {
@@ -158,6 +162,7 @@ describe('the command language on Struct*: a submission', () => {
     expect(p.models.formats.value.filter((f) => f.owner === 'command-language').map((f) => [f.id, f.state])).toEqual([
       ['pymol-script', 'lazy'],
       ['vmd-script', 'lazy'],
+      ['chimerax-script', 'lazy'],
     ]);
     // the stub declares no params (the app's start carries no shape); the loaded command brings them
     expect(CommandLanguage.stub.commands?.find((c) => c.id === 'script.run')?.params).toBeUndefined();
@@ -165,11 +170,102 @@ describe('the command language on Struct*: a submission', () => {
     expect(r.ok, r.message).toBe(true);
     expect(p.extensions.list.value.find((e) => e.id === 'command-language')?.state).toBe('loaded');
     const params = (p.commands.get('script.run') as { params?: () => object }).params?.();
-    expect(Object.keys(params ?? {})).toEqual(['dialect', 'source', 'files']);
+    expect(Object.keys(params ?? {})).toEqual(['dialect', 'source', 'files', 'folder', 'download']);
     expect(r.message).toMatch(/^Colored \d+ atoms #ff0000\.$/);
     // no alias the menu's `pymol ` prefix would shadow
     const alias = (p.commands.get('script.run') as { alias?: string[] }).alias ?? [];
     expect(alias.filter((a) => /^(pymol|vmd) /.test(a))).toEqual([]);
+  });
+
+  it('PyMOL: align moves a structure from where a MolViewSpec document placed it; Undo puts it back there', async () => {
+    const p = await testStructPlugin({
+      features: DefaultStructPluginSpec().features,
+      replace: true,
+      extensions: [CommandLanguage],
+      assets: recordingAssets((url) => fixture(url.split('/').pop()!)),
+      config: { security: { test: { file: { hosts: ['lab.example'] } } } } as never,
+    });
+    plugins.push(p);
+    const structure = (ref: string, url: string, ...children: object[]) => ({
+      kind: 'download',
+      params: { url },
+      children: [
+        {
+          kind: 'parse',
+          params: { format: url.endsWith('bcif') ? 'bcif' : 'mmcif' },
+          children: [{ kind: 'structure', ref, params: { type: 'model' }, children }],
+        },
+      ],
+    });
+    const away = { kind: 'transform', params: { rotation: [1, 0, 0, 0, 1, 0, 0, 0, 1], translation: [40, 0, 0] } };
+    const metadata = { version: '1', timestamp: '2026-01-01T00:00:00Z' };
+    const children = [
+      structure('a', 'https://lab.example/1cbs_full.bcif'),
+      structure('b', 'https://lab.example/1crn.cif', away),
+    ];
+    const data = JSON.stringify({ metadata, root: { kind: 'root', children } });
+    const loadedOne = await p.commands.run('data.load-mvs', { data } as never, { origin: 'host' });
+    expect(loadedOne.ok, loadedOne.message).toBe(true);
+    await p.settle();
+    const [, moved] = p.models.scene.roots.value.filter((n) => n.kind === 'structure');
+    const matrix = async () => {
+      const r = await p.commands.run('move.pose', { ref: moved.id });
+      if (!r.ok) throw new Error(r.message);
+      return (r.value?.matrix ?? []).map((v) => Math.round(v * 1e4) / 1e4 + 0);
+    };
+    const align = async () => {
+      const r = await run(p, 'pymol', 'align 1crn, 1cbs');
+      expect(r.ok, r.message).toBe(true);
+      await p.settle();
+      return matrix();
+    };
+    const placed = await matrix();
+    expect(placed.slice(12, 15)).toEqual([40, 0, 0]);
+    const aligned = await align();
+    expect(aligned).not.toEqual(placed);
+    await p.commands.run('history.undo', {});
+    await p.settle();
+    expect(await matrix()).toEqual(placed);
+    // where it lands is not of where it was
+    await p.commands.run('move.nudge', { ref: moved.id, by: [0, 9, 0], turn: { axis: [0, 1, 0], angle: 50 } } as never);
+    await p.settle();
+    expect(await align()).toEqual(aligned);
+  });
+
+  it('what a command warned of is a line of its own in the Console, said once', async () => {
+    const p = await plugin();
+    const files = ['1cbs_updated.cif', '1crn.cif'].map((name) => ({ name, bytes: fixture(name) }));
+    expect((await p.commands.run('data.load-files', { files }, { origin: 'host' })).ok).toBe(true);
+    await p.settle();
+    const console = commandLanguageModels((await loaded(p)).models)!.console;
+    // (the languages name every target, so a superposition of theirs has nothing to warn of yet: one is put in)
+    const warnings = ['The first was passed over', 'The second too'];
+    const { group } = p.commands;
+    const spy = vi.spyOn(p.commands, 'group').mockImplementation(((label: string, body: never, ...rest: never[]) =>
+      (group as (...args: unknown[]) => unknown).call(
+        p.commands,
+        label,
+        (scope: { run(id: string, ...args: unknown[]): Promise<object> }) =>
+          (body as (scope: object) => unknown)({
+            ...scope,
+            run: async (id: string, ...args: unknown[]) => {
+              const r = (await scope.run(id, ...args)) as { message?: string; value?: object };
+              if (!id.startsWith('superposition.')) return r;
+              return {
+                ...r,
+                message: `${r.message}. ${warnings[0]} (and 1 more)`,
+                value: { ...r.value, warnings },
+              };
+            },
+          }),
+        ...rest,
+      )) as never);
+    await console.submit('align 1crn, 1cbs');
+    spy.mockRestore();
+    const lines = console.entries.value.at(-1)!.lines;
+    expect(lines.filter((l) => l.kind === 'warning').map((l) => l.text)).toEqual(warnings);
+    expect(lines.filter((l) => l.text.includes(warnings[0]))).toHaveLength(1);
+    expect(lines.some((l) => l.kind === 'did' && l.text.startsWith('Superposed onto'))).toBe(true);
   });
 
   it('PyMOL: one step, which Undo takes back whole', async () => {
@@ -206,6 +302,20 @@ describe('the command language on Struct*: a submission', () => {
     expect(await said('set cartoon_transparency, 1, chain A')).toMatch(/atoms 100% transparent/);
     expect(await said('set stick_transparency, 0.5, resn REA')).toMatch(/atoms 50% transparent/);
     expect(await said('set sphere_transparency, 0, resn REA')).toMatch(/atoms 0% transparent/);
+  });
+
+  it('with nothing loaded: a selection says how to load, a count that there is nothing', async () => {
+    const p = await plugin();
+    for (const text of ['select chain A', 'select x, resi 5', 'color red, sele'])
+      expect(await run(p, 'pymol', text), text).toMatchObject({
+        ok: false,
+        message: expect.stringMatching(/nothing is loaded\.$/),
+        hint: 'Load a structure first: fetch 1cbs.',
+      });
+    for (const text of ['count_atoms sele', 'count_atoms'])
+      expect(
+        ((await run(p, 'pymol', text)) as never as { value: { outputs: { text: string }[] } }).value.outputs[0].text,
+      ).toBe('0: nothing is loaded');
   });
 
   it("PyMOL's transparency 1 is the person's look, not a hide: Show keeps it, Hide hides on top", async () => {
@@ -296,6 +406,23 @@ describe('the command language on Struct*: a submission', () => {
     expect(sceneOf(p)).toEqual(['all: Line']);
   });
 
+  it('an index of VMD is one atom wherever it is written: printed, selected, measured', async () => {
+    const p = await with1cbs();
+    const said = async (source: string) => {
+      const r = await run(p, 'vmd', source);
+      expect(r.ok, r.message).toBe(true);
+      return r.message!;
+    };
+    // the file's rows: 1 is the first residue's CA, 4 its CB
+    expect(await said('set a [atomselect top "resid 1 and name CA"]\n$a get index')).toMatch(/\b1\b/);
+    expect(await said('set b [atomselect top "index 1"]\n$b get {name resid index serial}')).toContain('{CA 1 1 2}');
+    expect(await said('set c [atomselect top "index 0"]\n$c get {name index serial}')).toContain('{N 0 1}');
+    expect(Number(/[\d.]+/.exec(await said('measure bond {0 1}'))![0])).toBeCloseTo(1.5, 1);
+    expect(Number(/[\d.]+/.exec(await said('measure bond {0 4}'))![0])).toBeCloseTo(2.5, 0);
+    // a label's reads it as PyMOL's selections do, from 1
+    expect(await said('set d [atomselect top "serial 1"]\n$d get index')).toMatch(/\b0\b/);
+  });
+
   it('a script file opened goes to the Console composer and runs nothing (EC-289)', async () => {
     const p = await with1cbs();
     const before = sceneOf(p);
@@ -322,14 +449,19 @@ const runWith = (p: StructPlugin, source: string, options: object, files: Script
     options,
   );
 const namesOf = (p: StructPlugin) => commandLanguageModels(p.models)!.names.value;
+/** The names saved, which are the viewer's own. */
+const saved = (p: StructPlugin) => p.models.selection.named.value.map((n) => n.name);
 const atomsSelected = (p: StructPlugin) => p.models.selection.summary.value.count.atoms;
-const camera = async (p: StructPlugin) => JSON.stringify((await p.commands.run('camera.snapshot', {})).value);
+const camera = async (p: StructPlugin) => {
+  const r = await p.commands.run('camera.snapshot', {});
+  return JSON.stringify(r.ok ? r.value : undefined);
+};
 
 describe('the command language on Struct*: one step, all or nothing (_spec §11.1)', () => {
   it('the names, rep defaults and display are part of the step: Undo takes a name back, so it no longer resolves', async () => {
     const p = await with1cbs();
     expect((await run(p, 'pymol', 'select site, resn REA\nas sticks, site')).ok).toBe(true);
-    expect(Object.keys(namesOf(p).names)).toEqual(['site']);
+    expect(saved(p)).toEqual(['site']);
     const style = namesOf(p).repDefaults.style;
     expect((await run(p, 'vmd', 'mol representation Licorice')).ok).toBe(true);
     expect(namesOf(p).repDefaults.style).not.toBe(style);
@@ -337,25 +469,42 @@ describe('the command language on Struct*: one step, all or nothing (_spec §11.
     expect(namesOf(p).repDefaults.style).toBe(style);
     expect((await p.commands.run('history.undo')).ok).toBe(true);
     await p.settle();
-    expect(namesOf(p).names).toEqual({});
+    expect(saved(p)).toEqual([]);
     const r = await run(p, 'pymol', 'show sticks, site');
     expect(r.ok).toBe(false);
     expect(r.code).toBe('invalid');
     expect(r.message).toMatch(/site/);
     // and Redo brings it back
     expect((await p.commands.run('history.redo')).ok).toBe(true);
-    expect(Object.keys(namesOf(p).names)).toEqual(['site']);
+    expect(saved(p)).toEqual(['site']);
   });
 
-  it('an image is saved once the step is made, so it shows the scene the commands leave; one before other commands is refused', async () => {
+  it('the names are the viewer’s saved ones: read, replaced and removed on either side', async () => {
+    const p = await with1cbs();
+    const atoms = (text: string) => p.targets.resolve(text).count.atoms;
+    const r = await run(p, 'pymol', 'select site, resn REA');
+    expect((r.value as { outputs: { text: string }[] }).outputs[0].text).toBe("Named 'resn REA' site (22 atoms).");
+    expect(['site', 'vmd: site', 'jmol: site', 'chimerax: site'].map(atoms)).toEqual([22, 22, 22, 22]);
+    await p.commands.run('selection.save-named', { name: 'Mine', target: 'resi 45' });
+    const said = async (dialect: 'pymol' | 'vmd', source: string) => {
+      const { ok, message, value } = await run(p, dialect, source);
+      return ok ? (value as { outputs: { text: string }[] }).outputs.map((o) => o.text).join(' ') : message;
+    };
+    expect(await said('pymol', 'count_atoms mine')).toBe(`${atoms('resi 45')}`);
+    expect(await said('vmd', 'set s [atomselect top "Mine or site"]\n$s num')).toBe(`${atoms('resi 45') + 22}`);
+    expect(await said('pymol', 'get_names')).toMatch(/ site Mine$/);
+    expect((await run(p, 'pymol', 'delete mine')).ok).toBe(true);
+    expect(saved(p)).toEqual(['site']);
+    // one written over keeps its name, whatever the viewer does with its own
+    await run(p, 'pymol', 'select site, resi 45');
+    expect([saved(p), atoms('site')]).toEqual([['site'], atoms('resi 45')]);
+    expect((await run(p, 'pymol', 'delete all')).ok).toBe(true);
+    expect(saved(p)).toEqual([]);
+  });
+
+  it('an image not made is said: the step is made without it', async () => {
     const p = await with1cbs();
     const steps = p.models.history.steps.value.length;
-    const refused = await run(p, 'pymol', 'png out.png\ncolor red, chain A');
-    expect(refused.ok).toBe(false);
-    expect(refused.code).toBe('invalid');
-    expect(refused.message).toMatch(/put png out\.png last/);
-    expect(p.models.history.steps.value.length).toBe(steps);
-    // last, it runs after the step: headless it cannot render, which the run says without undoing the step
     const r = await run(p, 'pymol', 'color red, chain A\npng out.png');
     expect(r.ok, r.message).toBe(true);
     expect(p.models.history.steps.value.length).toBe(steps + 1);
@@ -384,7 +533,8 @@ describe('the command language on Struct*: one step, all or nothing (_spec §11.
     const scope = { origin: 'file' as const };
     const refused = await runWith(p, source, { origin: 'url', scope });
     const step = group.mock.calls.find((c) => String(c[0]).startsWith('PyMOL: '));
-    expect(step?.[3]).toMatchObject({ origin: 'url', scope });
+    // both say the scope: it is what the guards, the reads and the step's words go by (plugin › Commands › Runner)
+    expect(step?.[3]).toMatchObject({ origin: 'file', scope });
     group.mockRestore();
     expect(refused.ok).toBe(false);
     // refused by the file's hosts before it was read
@@ -415,7 +565,7 @@ describe('the command language on Struct*: one step, all or nothing (_spec §11.
       expect(r.code).toBe('failed');
       await p.settle();
       expect(atomsSelected(p)).toBe(0);
-      expect(namesOf(p).names).toEqual({});
+      expect(saved(p)).toEqual([]);
     });
 
     it('the camera', async () => {
@@ -427,14 +577,32 @@ describe('the command language on Struct*: one step, all or nothing (_spec §11.
       expect(await camera(p)).toBe(before);
     });
 
+    it('the camera of an aborted run', async () => {
+      const p = await with1cbs();
+      const before = await camera(p);
+      const at = JSON.stringify(p.models.camera.view().value);
+      const abort = new AbortController();
+      let moved = false;
+      const sub = p.models.camera.view().subscribe(() => {
+        if (moved) return;
+        moved = JSON.stringify(p.models.camera.view().value) !== at;
+        if (moved) abort.abort();
+      });
+      const r = await runWith(p, 'zoom resn REA, 5\ncolor red, chain A', { origin: 'person', signal: abort.signal });
+      sub.unsubscribe();
+      expect({ ok: r.ok, moved }).toEqual({ ok: false, moved: true });
+      await p.settle();
+      expect(await camera(p)).toBe(before);
+    });
+
     it('an aborted run', async () => {
       const p = await with1cbs();
       const before = sceneOf(p);
       const steps = p.models.history.steps.value.length;
       const abort = new AbortController();
       // aborted once its first line named the selection
-      const sub = commandLanguageModels((await loaded(p)).models)!.names.state.subscribe((n) => {
-        if (n.names.site) abort.abort();
+      const sub = (await loaded(p)).models.selection.named.subscribe((n) => {
+        if (n.length) abort.abort();
       });
       const r = await runWith(p, 'select site, resn REA\nshow sticks, resn REA\ncolor red, chain A', {
         origin: 'person',
@@ -444,7 +612,7 @@ describe('the command language on Struct*: one step, all or nothing (_spec §11.
       expect(r.ok).toBe(false);
       await p.settle();
       expect(sceneOf(p)).toEqual(before);
-      expect(namesOf(p).names).toEqual({});
+      expect(saved(p)).toEqual([]);
       expect(atomsSelected(p)).toBe(0);
       expect(p.models.history.steps.value.length).toBe(steps);
     });
@@ -457,8 +625,57 @@ describe('the command language on Struct*: one step, all or nothing (_spec §11.
       expect(r.code).toBe('failed');
       await p.settle();
       expect(sceneOf(p)).toEqual(before);
-      expect(namesOf(p).names).toEqual({});
+      expect(saved(p)).toEqual([]);
       expect(p.models.history.steps.value.length).toBe(steps);
     });
+  });
+});
+
+describe('right after a load', () => {
+  const start = async () => {
+    let answer!: () => void;
+    const asked = new Promise<void>((go) => {
+      vi.stubGlobal('fetch', async () => {
+        go();
+        await new Promise<void>((r) => (answer = r));
+        return new Response(fixture('1cbs_updated.cif') as BodyInit);
+      });
+    });
+    const p = await testStructPlugin({
+      features: DefaultStructPluginSpec().features,
+      replace: true,
+      extensions: [CommandLanguage],
+      assets: () => ({ manager: new DefaultAssetManager() }),
+      config: { security: { test: testSecurityDefaults({ hosts: ['a.test'] }) } } as never,
+    });
+    plugins.push(p);
+    return { p, asked, answer: () => answer() };
+  };
+  const load = (p: StructPlugin, o: object = {}) =>
+    p.commands.run('data.load-url', { url: 'https://a.test/1cbs.cif', format: 'mmcif' }, o as never);
+  const script = (p: StructPlugin, source: string, o: object = {}) =>
+    p.commands.run('script.run', { dialect: 'pymol', source }, o as never);
+
+  it.each(['color red, chain A', 'color red, 1cbs'])('by code waits for it: %s', async (source) => {
+    const { p, asked, answer } = await start();
+    const loaded = load(p);
+    const ran = script(p, source);
+    await asked;
+    answer();
+    expect(await loaded).toMatchObject({ ok: true });
+    expect(await ran).toMatchObject({ ok: true });
+  });
+
+  it('a press waits for what its text names, not for another', async () => {
+    const { p, asked, answer } = await start();
+    const o = { origin: 'person' };
+    const loaded = load(p, o);
+    await asked;
+    expect(await script(p, 'color red, chain A', o)).toMatchObject({ ok: false });
+    const ran = script(p, 'color red, 1cbs', o);
+    await new Promise((r) => setTimeout(r, 20));
+    answer();
+    await loaded;
+    expect(await ran).toMatchObject({ ok: true });
   });
 });

@@ -7,7 +7,8 @@
 import type { StructPlugin } from '@molstar/struct-plugin';
 import { DefaultStructPluginSpec } from '@molstar/struct-plugin/default';
 import { recordingAssets, testStructPlugin } from '@molstar/struct-plugin/testing';
-import { afterEach, describe, expect, it } from 'vitest';
+import { afterEach, describe, expect, it, vi } from 'vitest';
+import { Engines } from '../struct/engine.js';
 import { AssemblySymmetry, type AssemblySymmetryModel, AxesKind, type SymmetryRow } from '../struct-plugin.js';
 import {
   assemblyCif,
@@ -29,8 +30,8 @@ afterEach(async () => {
 });
 
 /** A plugin whose RCSB PDB answers `answer` (none: the read fails), with `cif` loaded; its structure's ref. */
-async function setup(cif: string, answer?: readonly object[]) {
-  const assets = recordingAssets((url) => (url === RcsbGraphQl && answer ? rcsbAnswer(answer) : undefined));
+async function setup(cif: string, answer?: readonly object[], answers?: () => Promise<void>) {
+  const assets = recordingAssets((url) => (url === RcsbGraphQl && answer ? rcsbAnswer(answer) : undefined), answers);
   plugin = await testStructPlugin({
     features: DefaultStructPluginSpec().features,
     replace: true,
@@ -108,6 +109,22 @@ describe('assembly symmetry (Struct* plugin part)', () => {
     expect(assets.reads.filter((u) => u === RcsbGraphQl)).toHaveLength(1);
   });
 
+  it.each([
+    ['assembly-symmetry.show', {}],
+    ['assembly-symmetry.set', { colorByCluster: true }],
+  ])('%s asks the service before the lane: another edit runs meanwhile', async (id, args) => {
+    let answer!: () => void;
+    const answered = new Promise<void>((r) => (answer = r));
+    const { plugin: p, structure, assets } = await setup(hemoglobinCif(), HemoglobinSymmetry, () => answered);
+    const r = run(p, id, { structure, ...args });
+    await vi.waitUntil(() => assets.reads.includes(RcsbGraphQl));
+    expect(p.commands.running.value).toBeUndefined();
+    expect((await p.commands.group('Edit', async () => {})).ok).toBe(true);
+    answer();
+    expect(await r).toMatchObject({ ok: true, result: { changed: true } });
+    expect(assets.reads.filter((u) => u === RcsbGraphQl)).toHaveLength(1);
+  });
+
   it('reads through the read policy (EC-344): a URL parameter may not send the query, a person may', async () => {
     const { plugin: p, structure, assets } = await setup(hemoglobinCif(), HemoglobinSymmetry);
     const r = await p.commands.run(
@@ -143,10 +160,23 @@ describe('assembly symmetry (Struct* plugin part)', () => {
     expect((await run(p, 'assembly-symmetry.set', { structure, colorByCluster: false })).ok).toBe(true);
     await p.settle();
     expect(row(p, structure).colorByCluster).toBe(false);
+    // shown beside the structure: the camera stays (graphics canvas.md, `addition`)
+    const node = row(p, structure).node!;
+    const { repr } = Engines.get(p.models)!.engine.state.data.cells.get(node)!.obj!.data as never as {
+      repr: { state: object };
+    };
+    expect(repr.state).toMatchObject({ addition: true });
     expect((await run(p, 'assembly-symmetry.hide', { structure })).ok).toBe(true);
     await p.settle();
-    expect(row(p, structure).shown).toBe(false);
+    // hidden, kept with its choice
+    expect(row(p, structure)).toMatchObject({ shown: false, node, chosen: 1 });
     expect(steps(p)).toBe(before + 3);
+    expect((await run(p, 'assembly-symmetry.show', { structure })).ok).toBe(true);
+    expect(row(p, structure)).toMatchObject({ shown: true, node, chosen: 1 });
+    expect((await run(p, 'assembly-symmetry.remove', { structure })).ok).toBe(true);
+    await p.settle();
+    expect(row(p, structure)).toMatchObject({ shown: false });
+    expect(row(p, structure).node).toBeUndefined();
     // C1 has no axes: refused, naming the numbers that have
     const c1 = await run(p, 'assembly-symmetry.show', { structure, symmetry: 3 });
     expect(c1).toMatchObject({ ok: false, detail: { code: 'struct.structure.no-symmetry' } });

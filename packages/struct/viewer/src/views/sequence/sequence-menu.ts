@@ -17,23 +17,17 @@ import {
   BandKindLabels,
   BandKindList,
   bandKinds,
+  type Numbering,
   type SequenceBand,
+  type SequenceLens,
   type SequenceStyle,
   type StructSequenceModel,
-} from '@molstar/struct-plugin/features/sequence/index';
+} from '@molstar/struct-plugin/features/sequence';
 
 /** Runs a command as the person's. */
 export type SequenceRun = (id: string, args?: object) => Promise<StructResult>;
 
 export const FollowBehavior = 'sequence.behavior.follow';
-
-/**
- * The tracks the band can show, in the composition's order (the built-ins, then the extensions': plugin › Sequence ›
- * Tracks), each with its name (viewer › Places, Sequence track).
- */
-export function bandTrackList(seq: StructSequenceModel): readonly { readonly id: string; readonly label: string }[] {
-  return seq.tracks;
-}
 
 const plural = (n: number, word: string) => `${n} ${word}${n === 1 ? '' : 's'}`;
 
@@ -118,9 +112,9 @@ export function hasSequenceNode(
   return !!seq && facts !== 'pending' && facts.entities.some((e) => e.kind === 'polymer');
 }
 
-/** Whether the band shows this structure (and some style): the Sequence node's eye. */
+/** Whether the band shows this structure, or is about to (and some style): the Sequence node's eye. */
 export function bandShownFor(seq: StructSequenceModel, structure: Ref): ReadonlyState<boolean> {
-  return derive([seq.structure, seq.style], (s, style) => s === structure && style !== 'none');
+  return derive([seq.asked, seq.style], (s, style) => s === structure && style !== 'none');
 }
 
 /** The eye: the band hidden (`sequence.show` none), or shown for this structure (from style `none`, tracks first). */
@@ -130,20 +124,39 @@ export function toggleBand(seq: StructSequenceModel, run: SequenceRun, structure
   return run('sequence.show', { structure });
 }
 
+/** The lens's places and its sizes in residues, as offered. */
+export const LensPlaces: readonly (readonly [SequenceLens['place'], string])[] = [
+  ['pointer', 'At the pointer'],
+  ['under', 'Under the tracks'],
+];
+export const LensSizes: readonly (readonly [SequenceLens['positions'], string])[] = [
+  ['auto', 'Automatic'],
+  [15, '15 residues'],
+  [31, '31 residues'],
+  [61, '61 residues'],
+];
+
+/** The numbers the band's ruler counts by, as offered: the words a residue's two numbers are told apart by. */
+export const NumberOptions: readonly (readonly [Numbering, string])[] = [
+  ['label', 'Sequence'],
+  ['auth', 'Author'],
+];
+
 /**
  * The Sequence row's "…" (F-SEQ-3; viewer › Sequence): Add track, Style, Letter colors, Chains (with Every chain
- * apart), Ligands and water (the kinds, then Everything), Follow automatically, Legend; each its command, on this
+ * apart), Ligands and water (the kinds, then Everything), Follow automatically, Legend, Numbers, Lens; each its command, on this
  * structure.
  */
 export function sequenceMenu(plugin: StructPlugin, run_: SequenceRun, structure: Ref): MenuItem[] {
   const seq = plugin.models.sequence;
   const band = seq.band(structure);
   const run = (id: string, args: object) => () => void run_(id, args);
-  const hidden = bandTrackList(seq).filter((t) => !band.tracks.includes(t.id));
+  const hidden = seq.tracksOf(structure).value.filter((t) => !band.tracks.includes(t.id));
   const style = seq.style.value;
   const colors = band.colors?.theme ?? 'default';
   const chains = band.chains;
   const kinds = bandKinds(band);
+  const lens = seq.lens.value;
   return [
     {
       id: 'add-track',
@@ -263,6 +276,50 @@ export function sequenceMenu(plugin: StructPlugin, run_: SequenceRun, structure:
       icon: 'list',
       on: seq.legend.value,
       run: run('sequence.set-legend', { visible: !seq.legend.value }),
+    },
+    {
+      id: 'numbers',
+      label: 'Numbers',
+      icon: 'ruler',
+      run: () => {},
+      items: NumberOptions.map(([numbering, label]) => ({
+        id: `numbers:${numbering}`,
+        label,
+        choice: true,
+        on: seq.numbering.value === numbering,
+        run: run('sequence.set-numbering', { numbering }),
+      })),
+    },
+    {
+      id: 'lens',
+      label: 'Lens',
+      icon: 'zoom-in',
+      run: () => {},
+      items: [
+        { id: 'lens:on', label: 'Show', on: lens.on, run: run('sequence.set-lens', { on: !lens.on }) },
+        {
+          id: 'lens:values',
+          label: 'Values',
+          on: lens.values,
+          run: run('sequence.set-lens', { values: !lens.values }),
+        },
+        ...LensSizes.map(([positions, label], i) => ({
+          id: `lens:${positions}`,
+          label,
+          choice: true,
+          separated: i === 0,
+          on: lens.positions === positions,
+          run: run('sequence.set-lens', { positions }),
+        })),
+        ...LensPlaces.map(([place, label], i) => ({
+          id: `lens:${place}`,
+          label,
+          choice: true,
+          separated: i === 0,
+          on: lens.place === place,
+          run: run('sequence.set-lens', { place }),
+        })),
+      ],
     },
   ];
 }

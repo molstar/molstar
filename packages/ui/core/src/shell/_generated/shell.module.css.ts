@@ -523,8 +523,8 @@ defineStyles('shell/shell.module.css', `@layer msui.components {
 }
 
 .msui-shell-corner {
-  top: calc(var(--msui-shell-free-top) + var(--msui-surface-pad));
-  right: calc(var(--msui-shell-free-right) + var(--msui-surface-pad));
+  top: calc(var(--msui-shell-corner-top, 0px) + var(--msui-surface-pad));
+  right: calc(var(--msui-shell-corner-right, 0px) + var(--msui-surface-pad));
   z-index: 1;
   gap: var(--msui-space-1);
   display: flex;
@@ -561,6 +561,12 @@ defineStyles('shell/shell.module.css', `@layer msui.components {
     border-radius: 50%;
     position: absolute;
   }
+}
+
+.msui-shell-shell button[data-changed][data-icon-only]:before {
+  top: calc(-.25 * var(--msui-unit));
+  right: calc(-.25 * var(--msui-unit));
+  width: calc(1.25 * var(--msui-unit));
 }
 
 @media (forced-colors: active) {

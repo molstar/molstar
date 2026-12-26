@@ -1,5 +1,5 @@
 /**
- * Copyright (c) 2018 mol* contributors, licensed under MIT, See LICENSE file for more info.
+ * Copyright (c) 2018-2026 mol* contributors, licensed under MIT, See LICENSE file for more info.
  *
  * @author David Sehnal <david.sehnal@gmail.com>
  * @author Koya Sakuma <koya.sakuma.work@gmail.com>
@@ -328,14 +328,21 @@ export namespace MonadicParser {
       return fail('zero alternates');
     }
     return new MonadicParser((input, i) => {
-      let result: MonadicParser.Result<any> | undefined;
+      // (what each expected is put together once, where none fits: a grammar's words are a hundred alternatives)
+      let furthest = -1;
+      let failed: MonadicParser.Failure[] = [];
       for (let j = 0; j < parsers.length; j++) {
-        result = mergeReplies(parsers[j]._(input, i), result);
-        if (result.status) {
-          return result;
-        }
+        const result = parsers[j]._(input, i);
+        if (result.status) return result;
+        if (result.furthest < furthest) continue;
+        if (result.furthest > furthest) failed = [];
+        furthest = result.furthest;
+        failed.push(result);
       }
-      return result!;
+      if (failed.length === 1) return failed[0];
+      const expected = new Set<string>();
+      for (const f of failed) for (const e of f.expected) expected.add(e);
+      return { status: false, furthest, expected: [...expected].sort() };
     });
   }
 

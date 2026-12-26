@@ -110,6 +110,7 @@ export const MtzProvider = DataFormatProvider({
     if (!(data instanceof Uint8Array) || data.length < 4) return false;
     return data[0] === 0x4d && data[1] === 0x54 && data[2] === 0x5a;
   },
+  transformers: [ParseMtz, VolumeFromMtz],
   parse: async (plugin, data, params?: MtzParams) => {
     const mtzCell = await plugin.build().to(data).apply(ParseMtz).commit();
     const b = plugin.build().to(mtzCell);

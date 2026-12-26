@@ -1,0 +1,23 @@
+/**
+ * Copyright (c) 2026 mol* contributors, licensed under MIT, See LICENSE file for more info.
+ *
+ * @author David Sehnal <david.sehnal@gmail.com>
+ */
+
+/* The viewer's root carries its theme, so its colors are set there; every other shade is mixed from them. */
+#viewer [data-struct-viewer] {
+  --msui-font-sans: Georgia, serif;
+  --msui-radius-lg: 0;
+  --msui-radius-md: 0;
+  --msui-radius-sm: 0;
+}
+#viewer [data-msui-theme="light"] {
+  --msui-bg: #fbf7ef;
+  --msui-fg: #33291c;
+  --msui-accent: #7a2e1d;
+}
+#viewer [data-msui-theme="dark"] {
+  --msui-bg: #16202b;
+  --msui-fg: #d6dee6;
+  --msui-accent: #8fc7ff;
+}

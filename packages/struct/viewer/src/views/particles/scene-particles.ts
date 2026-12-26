@@ -9,15 +9,18 @@
 // answered by the chunk (undefined: not a particle row, or not loaded yet; the rows are drawn again when it arrives).
 
 import { derive, type ReadonlyState } from '@molstar/core/reactive';
-import type { MenuItem } from '@molstar/ui/components/context-menu/context-menu';
+import { LoadOnce } from '@molstar/ui/load-once';
+import type { TxField } from '@molstar/ui/commands/transactions';
 import type { Ref, SceneNode, StructPlugin, StructResult } from '@molstar/struct-plugin';
 import type { ParticleListInfo } from '@molstar/struct-plugin/default';
+import type { SceneCode } from '../scene/scene-code.js';
 import type { SceneRow } from '../scene/scene-tree.js';
 import type { ParticleRows } from './particle-rows.js';
+import type { EditRunOptions } from '../run-options.js';
 
 export interface SceneParticlesHost {
   readonly plugin: StructPlugin;
-  run(id: string, args?: object, options?: { gesture?: string }): Promise<StructResult>;
+  run(id: string, args?: object, options?: EditRunOptions): Promise<StructResult>;
 }
 
 const Kinds = new Set(['particles', 'particles-representation', 'particles-cell']);
@@ -32,6 +35,9 @@ export function playingList(plugin: StructPlugin): ReadonlyState<Ref | undefined
   return lists ? derive(lists, (ls) => ls.find((l) => l.frames?.playing)?.ref) : undefined;
 }
 
+/** Loaded once for Scene and for the canvas's menu. */
+export const ParticleRowsCode = new LoadOnce(() => import('./particle-rows.js'));
+
 export class SceneParticles {
   /** The rows (at the first list). */
   rows: ParticleRows | undefined;
@@ -43,6 +49,7 @@ export class SceneParticles {
 
   constructor(
     private readonly host: SceneParticlesHost,
+    private readonly code: SceneCode,
     /** The chunk arrived: every row drawn anew. */
     private readonly arrived: () => void,
   ) {}
@@ -51,9 +58,10 @@ export class SceneParticles {
   need(roots: readonly SceneNode[]) {
     if (this.#asked || !particlesOf(this.host.plugin) || !roots.some((n) => n.kind === 'particles')) return;
     this.#asked = true;
-    this.loaded = import('./particle-rows.js').then((m) => {
+    this.loaded = this.code.need(ParticleRowsCode, 'The particles’ rows', (m) => {
+      if (this.#disposed) return;
       this.rows = new m.ParticleRows(this.host);
-      if (!this.#disposed) this.arrived();
+      this.arrived();
     });
   }
 
@@ -92,6 +100,10 @@ export class SceneParticles {
     return this.#mine(row)?.color(row.id!, row.kind!);
   }
 
+  colorField(row: SceneRow): TxField<number> | undefined {
+    return row.kind === 'particles-representation' ? this.#mine(row)?.colorField(row.id!) : undefined;
+  }
+
   icon(row: SceneRow): ReadonlyState<string> | undefined {
     return this.#mine(row)?.icon(row.id!, row.kind!);
   }
@@ -99,11 +111,6 @@ export class SceneParticles {
   /** The warning mark's why (a failed target, EC-373) on a list's row and its Target representation's. */
   warning(row: SceneRow): ReadonlyState<string | undefined> | undefined {
     return this.#mine(row)?.warning(row.id!, row.kind!);
-  }
-
-  /** A list's "…" (Add representation ›, Focus) or a representation's; Move and Remove are the tree's. */
-  menu(row: SceneRow): MenuItem[] {
-    return this.#mine(row)?.menu(row.id!, row.kind!) ?? [];
   }
 
   dispose() {

@@ -11,7 +11,7 @@ import { State } from '@molstar/core/reactive';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { KeyPlatform } from '../../keys/keys.js';
 import { CommandManager } from '../../commands/manager.js';
-import { flush, render } from '../../dom/index.js';
+import { flush, Kept, render } from '../../dom/index.js';
 import { shownInOrder } from '../../testing/virtual-list.js';
 import { axeViolations } from '../../testing/axe.js';
 import { historyCommands } from '../history-commands.js';
@@ -426,5 +426,36 @@ describe('HistoryView', () => {
     button(el, 'Undo').click();
     await settle();
     expect(await axeViolations(el)).toBe('');
+  });
+});
+
+describe('shown again (history §4)', () => {
+  it('keeps the person’s scroll; a move made meanwhile brings the position into view', async () => {
+    KeyPlatform.mac = false;
+    const s = store();
+    const history = new HistoryModel(s.port);
+    for (let i = 1; i <= 100; i++) await history.run(`Set a to ${i}`, person, async () => void s.set(i));
+    const el = document.createElement('div');
+    document.body.append(el);
+    const shown = new State(true);
+    dispose = render(() => <Kept when={shown}>{() => <HistoryView history={history} />}</Kept>, el);
+    const frames = async () => {
+      flush();
+      for (let i = 0; i < 3; i++) await new Promise((r) => requestAnimationFrame(r));
+    };
+    await frames();
+    const list = [...el.querySelectorAll('*')].find((x) => x.scrollTop > 0)!;
+    list.scrollTop = 24;
+    list.dispatchEvent(new Event('scroll'));
+    await frames();
+    shown.set(false);
+    shown.set(true);
+    await frames();
+    expect(list.scrollTop).toBe(24);
+    shown.set(false);
+    await history.undo();
+    shown.set(true);
+    await frames();
+    expect(list.scrollTop).toBeGreaterThan(24);
   });
 });

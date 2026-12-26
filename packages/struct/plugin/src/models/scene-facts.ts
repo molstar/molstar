@@ -22,9 +22,13 @@ import {
 } from '@molstar/model/model/structure/structure/carbohydrates/constants';
 import { MmcifFormat } from '@molstar/model/formats/structure/mmcif';
 import { Model } from '@molstar/model/model/structure/model/model';
+import type { StructureElement } from '@molstar/model/model/structure/structure/element';
 import type { Structure } from '@molstar/model/model/structure/structure/structure';
 import { Unit } from '@molstar/model/model/structure/structure/unit';
+import { oneLine } from '../security/text.js';
 import type { Address } from '../selection/types.js';
+import { OrderedSet } from '@molstar/core/data/int';
+import { chainNames, inRow, type Numbering, residueNames } from '../selection/words.js';
 import { categoriesOf, polymerLengths } from './look-facts.js';
 import type { SceneFacts, SceneNode, SceneSaccharide, SnfgShape } from './scene-types.js';
 
@@ -46,8 +50,7 @@ export interface EntityLeaf {
   readonly kind: 'chain' | 'residue';
   readonly label: string;
   readonly saccharide?: SceneSaccharide;
-  /** Its chain's id segment before the label ids (`<auth_asym_id>[ <operator>]`): a session's older hidden rows. */
-  readonly legacy: string;
+  atoms: number;
 }
 
 /** What one pass over a structure's units collects: the facts, the chains' counts, the Entities group's leaves. */
@@ -57,15 +60,8 @@ export interface StructureSurvey {
   readonly leaves: readonly EntityLeaf[];
 }
 
-/** v5's chain words: the label id, the author's after it where they differ (`B [auth A]`). */
-export const chainWords = (label: string, auth: string) => (label === auth ? label : `${label} [auth ${auth}]`);
-
-/** v5's residue words (`HEM 508`, `ALA 5 [auth 25]`, the insertion code after). */
-const residueWords = (comp: string, seq: number, auth: number, ins: string) =>
-  `${comp} ${seq}${seq !== auth ? ` [auth ${auth}]` : ''}${ins}`;
-
 /** Counts, chains, entities, ligands and the Entities group's leaves of `structure`, in one pass over its atomic units. */
-export function surveyStructure(structure: Structure): StructureSurvey {
+export function surveyStructure(structure: Structure, numbering: Numbering): StructureSurvey {
   let residues = 0;
   const chains = new Map<string, ChainFact>();
   const ligands = new Map<string, number>();
@@ -75,6 +71,8 @@ export function surveyStructure(structure: Structure): StructureSurvey {
   const composition = new Map<string, Map<string, number> | null>();
   /** The instance (model, chain, operator) a branched entity's composition is counted in: one, not every copy. */
   const counted = new Map<string, string>();
+
+  const copies = hasCopies(structure);
 
   for (const unit of structure.units) {
     const model = unit.model;
@@ -90,7 +88,8 @@ export function surveyStructure(structure: Structure): StructureSurvey {
     const elements = unit.elements;
     if (elements.length === 0) continue;
     const op = unit.conformation.operator;
-    const opText = op.isIdentity ? '' : ` | ${op.name}`;
+    // the one in place is named too beside other copies
+    const opText = copies ? ` | ${op.name}` : '';
     const sugarMap = model.properties.saccharideComponentMap;
 
     // a unit may hold several chains (the engine joins waters and ions): each its own
@@ -115,19 +114,24 @@ export function surveyStructure(structure: Structure): StructureSurvey {
       const entityKey = `${model.id}|${entityId}`;
       if (!entityKeys.has(entityKey)) {
         const description = entityIndex >= 0 ? entities.data.pdbx_description.value(entityIndex).join(', ') : '';
-        entityKeys.set(entityKey, { id: entityId, label: description || `Entity ${entityId}`, kind: entityKind });
+        entityKeys.set(entityKey, {
+          id: entityId,
+          label: oneLine(description || `Entity ${entityId}`),
+          kind: entityKind,
+        });
         if (!description && entityKind === 'branched' && !composition.has(entityId))
           composition.set(entityId, new Map());
       }
 
       // the leaves: a chain instance, but a ligand's or a saccharide's residues (one per instance)
-      const chainKey = entitiesChainKey(labelAsym, op.isIdentity ? undefined : op.name);
-      const chainText = chainWords(labelAsym, chainId);
+      const chainKey = entitiesChainKey(labelAsym, copies ? op.name : undefined);
+      const chainText = inRow(chainNames(labelAsym, chainId, numbering));
       const perResidue = entityKind === 'non-polymer' || entityKind === 'branched';
       if (!perResidue) {
         const id = `${entityId}/${chainKey}`;
         if (!leaves.has(id))
-          leaves.set(id, { entity: entityId, key: chainKey, kind: 'chain', label: chainText + opText, legacy: label });
+          leaves.set(id, { entity: entityId, key: chainKey, kind: 'chain', label: chainText + opText, atoms: 0 });
+        leaves.get(id)!.atoms += chainSegment.end - chainSegment.start;
       }
 
       const residueIt = Segmentation.transientSegments(residueAtomSegments, elements, chainSegment);
@@ -143,11 +147,15 @@ export function surveyStructure(structure: Structure): StructureSurvey {
         const r = segment.index;
         const auth = residueTable.auth_seq_id.value(r);
         const hasSeq = residueTable.label_seq_id.valueKind(r) === Column.ValueKinds.Present;
-        const seq = hasSeq ? residueTable.label_seq_id.value(r) : auth;
+        const seq = hasSeq ? residueTable.label_seq_id.value(r) : undefined;
         const ins = residueTable.pdbx_PDB_ins_code.value(r);
-        const leafKey = `${chainKey}/${auth}${encodeURIComponent(ins)}`;
+        const leafKey = `${chainKey}${residueKey(auth, ins)}`;
         const id = `${entityId}/${leafKey}`;
-        if (leaves.has(id)) continue;
+        const had = leaves.get(id);
+        if (had) {
+          had.atoms += segment.end - segment.start;
+          continue;
+        }
         const component = sugars ? (sugars.get(name) ?? UnknownSaccharideComponent) : undefined;
         const names = composition.get(entityId);
         const instance = `${model.id}|${chainKey}`;
@@ -162,8 +170,8 @@ export function surveyStructure(structure: Structure): StructureSurvey {
           entity: entityId,
           key: leafKey,
           kind: 'residue',
-          legacy: label,
-          label: `${residueWords(name, seq, auth, ins)} | ${chainText}${opText}`,
+          atoms: segment.end - segment.start,
+          label: `${inRow(residueNames(name, seq, auth, ins, numbering))} | ${chainText}${opText}`,
           ...(component ? { saccharide: saccharideSymbol(component, name, chemName) } : {}),
         });
       }
@@ -187,6 +195,9 @@ export function surveyStructure(structure: Structure): StructureSurvey {
       ligands: [...ligands].map(([name, count]) => ({ name, label: name, count })),
       ...crystal(structure),
       ...(structure.models.length === 1 && Model.hasPdbId(structure.models[0]) ? { pdbEntry: true as const } : {}),
+      ...(structure.models.length === 1 && Model.probablyHasDensityMap(structure.models[0])
+        ? { densityMap: true as const }
+        : {}),
       ...(listsAssemblies(structure) ? { assemblies: true as const } : {}),
       ...withPolymers(structure),
       ...withCategories(structure),
@@ -264,18 +275,41 @@ export function saccharideSymbol(component: SaccharideComponent, compId: string,
   return { shape, colors, abbr: component.abbr, name: `${name} (${compId})` };
 }
 
-/**
- * The ids an Entities row may be hidden under: its own, and for a chain or a residue its chain's older author form
- * (`<structure>/entities/<entity>/<auth_asym_id>[ <operator>]`, a session saved before the label ids).
- */
-export function hiddenIdsOf(structure: string, survey: StructureSurvey, id: string): string[] {
-  const prefix = `${structure}/entities/`;
-  if (!id.startsWith(prefix)) return [id];
-  const [entity, chain] = id.slice(prefix.length).split('/');
-  if (!chain) return [id];
-  const leaf = survey.leaves.find((l) => encodeURIComponent(l.entity) === entity && l.key.split('/')[0] === chain);
-  return leaf ? [id, `${prefix}${entity}/${leaf.legacy}`] : [id];
+/** Whether the structure has moved copies: its chains' rows are then each a copy's, the one in place too. */
+export const hasCopies = (structure: Structure) => structure.units.some((u) => !u.conformation.operator.isIdentity);
+
+/** The atoms hidden of each leaf (`<entity>/<key>`), of the atoms hidden of the structure. */
+export function hiddenLeaves(hidden: StructureElement.Loci | undefined): ReadonlyMap<string, number> {
+  const out = new Map<string, number>();
+  if (!hidden) return out;
+  const copies = hasCopies(hidden.structure);
+  for (const { unit, indices } of hidden.elements) {
+    if (!Unit.isAtomic(unit)) continue;
+    const { chainAtomSegments, residueAtomSegments, chains, residues } = unit.model.atomicHierarchy;
+    const { entities } = unit.model;
+    let residue = -1;
+    let id = '';
+    for (let i = 0, n = OrderedSet.size(indices); i < n; i++) {
+      const e = unit.elements[OrderedSet.getAt(indices, i)];
+      const r = residueAtomSegments.index[e];
+      if (r !== residue) {
+        residue = r;
+        const c = chainAtomSegments.index[e];
+        const entity = chains.label_entity_id.value(c);
+        const at = entities.getEntityIndex(entity);
+        const kind = at >= 0 ? entities.data.type.value(at) : 'unknown';
+        id = `${entity}/${entitiesChainKey(chains.label_asym_id.value(c), copies ? unit.conformation.operator.name : undefined)}`;
+        if (kind === 'non-polymer' || kind === 'branched')
+          id += residueKey(residues.auth_seq_id.value(r), residues.pdbx_PDB_ins_code.value(r));
+      }
+      out.set(id, (out.get(id) ?? 0) + 1);
+    }
+  }
+  return out;
 }
+
+/** A residue's segment in an Entities row's id. */
+const residueKey = (auth: number, ins: string) => `/${auth}${encodeURIComponent(ins)}`;
 
 /**
  * A chain's id segment in an Entities row's id: its label id and operator, each URI-encoded so neither a `/` nor a
@@ -290,6 +324,42 @@ export function entitiesChainKey(labelAsym: string, operator?: string): string {
 export function entitiesRowStructure(id: string): string | undefined {
   const at = id.indexOf('/entities/');
   return at > 0 ? id.slice(0, at) : undefined;
+}
+
+/** A copy's row (`…/<entity>/<chain> <operator>[/<residue>]`) in parts; undefined for a row of every copy. */
+export function entitiesRowCopy(id: string): { chain: string; operator: string; everyCopy: string } | undefined {
+  const m = /^(.*\/entities\/[^/]+\/[^/ ]+) ([^/ ]+)(\/[^/]+)?$/.exec(id);
+  return m ? { chain: m[1], operator: decodeURIComponent(m[2]), everyCopy: m[1] + (m[3] ?? '') } : undefined;
+}
+
+/** The operators of the copies of a chain (its row's id without an operator) in the structure. */
+export function copiesOf(structure: Structure, chain: string): string[] {
+  const [entity, asym] = chain.slice(chain.indexOf('/entities/') + '/entities/'.length).split('/');
+  const out = new Set<string>();
+  for (const u of structure.units) {
+    if (!Unit.isAtomic(u) || out.has(u.conformation.operator.name)) continue;
+    const { chainAtomSegments, chains } = u.model.atomicHierarchy;
+    for (let i = 0, prev = -1; i < u.elements.length; i++) {
+      const c = chainAtomSegments.index[u.elements[i]];
+      if (c === prev) continue;
+      prev = c;
+      if (
+        encodeURIComponent(chains.label_entity_id.value(c)) !== entity ||
+        encodeURIComponent(chains.label_asym_id.value(c)) !== asym
+      )
+        continue;
+      out.add(u.conformation.operator.name);
+      break;
+    }
+  }
+  return [...out];
+}
+
+/** Whether a row holds all of another (its entity, its chain, its chain's every copy), whatever the structure shows. */
+export function entitiesRowCovers(id: string, other: string): boolean {
+  if (id === other) return true;
+  const every = entitiesRowCopy(other)?.everyCopy;
+  return other.startsWith(`${id}/`) || id === every || !!every?.startsWith(`${id}/`);
 }
 
 /**
@@ -332,47 +402,55 @@ export function entitiesRowSelect(id: string): Address | undefined {
 
 /**
  * The Entities group's rows of a structure node (F-SCENE-7): an `entity` row per entity, its leaves under it
- * (`children(<entity row>)`): a polymer's or water's chains (`<label> [auth <auth>]` where they differ), a ligand's or a
- * branched entity's residues, one per instance (`HEM 508 | B [auth A]`; a saccharide with its SNFG symbol). Ids are
+ * (`children(<entity row>)`): a polymer's or water's chains (`A [B in the file]` where its ids differ), a ligand's or a
+ * branched entity's residues, one per instance (`HEM 508 | A [B in the file]`; a saccharide with its SNFG symbol). Ids are
  * `<structure>/entities/<entity>`, `…/<label_asym_id>[ <operator>]` and `…/<auth_seq_id><ins>`, each part URI-encoded
  * (`entitiesChainKey`).
  */
 export function entityRows(
   structure: SceneNode,
   survey: StructureSurvey,
-  hidden: ReadonlySet<string> = new Set(),
+  hidden: ReadonlyMap<string, number> = new Map(),
 ): { entities: SceneNode[]; chains: Map<string, SceneNode[]> } {
   const entities: SceneNode[] = [];
   const chains = new Map<string, SceneNode[]>();
+  // an entity's eye is its leaves': their atoms and those hidden
+  const sums = new Map<string, { atoms: number; hidden: number }>();
+  for (const leaf of survey.leaves) {
+    const s = sums.get(leaf.entity) ?? { atoms: 0, hidden: 0 };
+    s.atoms += leaf.atoms;
+    s.hidden += hidden.get(`${leaf.entity}/${leaf.key}`) ?? 0;
+    sums.set(leaf.entity, s);
+  }
   for (const e of survey.facts.entities) {
     const id = `${structure.id}/entities/${encodeURIComponent(e.id)}`;
     if (chains.has(id)) continue;
-    entities.push(row(id, 'entity', structure, structure.id, e.label, !hidden.has(id)));
+    const s = sums.get(e.id);
+    entities.push(row(id, 'entity', structure, structure.id, e.label, s?.atoms ?? 0, s?.hidden ?? 0));
     chains.set(id, []);
   }
   for (const leaf of survey.leaves) {
     const parent = `${structure.id}/entities/${encodeURIComponent(leaf.entity)}`;
     const list = chains.get(parent);
     if (!list) continue;
-    const id = `${parent}/${leaf.key}`;
-    const chainId = leaf.kind === 'residue' ? id.slice(0, id.lastIndexOf('/')) : id;
-    // a session saved before the label ids hid a chain as `<entity>/<auth_asym_id>[ <operator>]`: read as its chain
-    const shown =
-      !hidden.has(id) && !hidden.has(chainId) && !hidden.has(parent) && !hidden.has(`${parent}/${leaf.legacy}`);
-    const node = row(id, leaf.kind, structure, parent, leaf.label, shown);
+    const off = hidden.get(`${leaf.entity}/${leaf.key}`) ?? 0;
+    const node = row(`${parent}/${leaf.key}`, leaf.kind, structure, parent, leaf.label, leaf.atoms, off);
     list.push(leaf.saccharide ? { ...node, saccharide: leaf.saccharide } : node);
   }
   return { entities, chains };
 }
 
-/** A row's `visible`: its contents not hidden (`contents.set-visibility`); the structure's eye is the structure's. */
+/** A row's eye says its atoms: `visible` with none hidden (`contents.set-visibility`), `partly` with some. */
 function row(
   id: string,
   kind: 'entity' | 'chain' | 'residue',
   structure: SceneNode,
   parent: string,
   label: string,
-  visible: boolean,
+  atoms: number,
+  hidden: number,
 ): SceneNode {
-  return { id, kind, parent, group: 'entities', label, tags: [], visible, state: 'ok', version: structure.version };
+  const partly = hidden > 0 && hidden < atoms ? { partly: { shown: atoms - hidden, atoms } } : {};
+  const { version } = structure;
+  return { id, kind, parent, group: 'entities', label, tags: [], visible: !hidden, ...partly, state: 'ok', version };
 }

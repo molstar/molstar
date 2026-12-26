@@ -11,6 +11,7 @@
 // `particles.set-targets`, the source form `particles.set-source`, each one step.
 
 import { derive, listen, type ReadonlyState, State } from '@molstar/core/reactive';
+import { locationName } from '@molstar/core/util/location-name';
 import { ParamDefinition as PD } from '@molstar/core/util/param-definition';
 import { ParamsFormModel } from '@molstar/ui/forms/params-form';
 import type { Ref, StructPlugin, StructResult } from '@molstar/struct-plugin';
@@ -18,10 +19,11 @@ import type { ParticleListForms, ParticleListInfo, ParticleTargetInfo } from '@m
 import { ModeOptions } from '../trajectory/frames.js';
 import { particlesOf } from './scene-particles.js';
 import { topName } from '../edit-through.js';
+import type { EditRunOptions } from '../run-options.js';
 
 export interface ParticleInspectorHost {
   readonly plugin: StructPlugin;
-  run(id: string, args?: object, options?: { gesture?: string }): Promise<StructResult>;
+  run(id: string, args?: object, options?: EditRunOptions): Promise<StructResult>;
   /** The first targets shown before Show all (default 8, EC-35). */
   readonly showAllAfter?: number;
 }
@@ -34,14 +36,14 @@ function rowEdit(
   host: ParticleInspectorHost,
   key: string,
   read: ReadonlyState<unknown>,
-  send: (value: unknown, gesture: string) => Promise<StructResult>,
+  send: (value: unknown, options: EditRunOptions) => Promise<StructResult>,
 ) {
   return host.plugin.commands.transactions.begin<unknown>({
     key,
     read,
     equals: (a, b) => a === b || JSON.stringify(a) === JSON.stringify(b),
     label: 'Particles',
-    send: (value, { gesture }) => send(value, gesture),
+    send,
   });
 }
 
@@ -77,13 +79,15 @@ export function listFactRows(l: ParticleListInfo): { label: string; value: strin
   ];
 }
 
-/** A target's source in a row's words: "from the file", "4V4Q · PDB", the file's name, the URL. */
+/** A target's source in a row's words: "from the file", "4V4Q · PDB", the file's name, the address's. */
 export function targetSourceText(t: ParticleTargetInfo): string {
   switch (t.source.kind) {
     case 'format':
       return 'from the file';
     case 'pdb':
       return `${t.source.label} · PDB`;
+    case 'url':
+      return locationName(t.source.label);
     default:
       return t.source.label;
   }
@@ -183,7 +187,7 @@ export class ParticleListInspector {
     const text = this.text.value.trim();
     if (!t || !text) return undefined;
     const source = isPdbId(text) ? { pdb: text.toUpperCase() } : { url: text };
-    return this.host.run('particles.set-targets', { ref: this.ref, targets: [{ target: t.id, source }] });
+    return this.#setTarget(t, text, source);
   }
 
   /** The picked target from a file (Open file…). */
@@ -191,17 +195,48 @@ export class ParticleListInspector {
     const t = this.picked.value;
     if (!t) return undefined;
     const bytes = new Uint8Array(await file.arrayBuffer());
-    return this.host.run('particles.set-targets', {
-      ref: this.ref,
-      targets: [{ target: t.id, source: { file: { name: file.name, bytes } } }],
-    });
+    return this.#setTarget(t, file.name, { file: { name: file.name, bytes } });
   }
 
   /** The picked target back to the format's own. */
   reset(): Promise<StructResult> | undefined {
     const t = this.picked.value;
     if (!t || t.source.kind === 'format') return undefined;
-    return this.host.run('particles.set-targets', { ref: this.ref, targets: [{ target: t.id, source: null }] });
+    return this.#setTarget(t, 'the file', null);
+  }
+
+  /** The key a target's source is edited by, its value the source's words. */
+  #targetKey = (id: number) => `particles:${this.ref}/target/${id}`;
+
+  /** A target's source: said on its row from the press (`targetLine`), read in the background, one step. */
+  async #setTarget(t: ParticleTargetInfo, words: string, source: object | null): Promise<StructResult> {
+    let sent: StructResult | undefined;
+    const r = await this.host.plugin.commands.transactions.edit<{ readonly words: string }>(
+      {
+        key: this.#targetKey(t.id),
+        read: derive(this.targets, (ts) => {
+          const now = ts.find((x) => x.id === t.id);
+          return { words: now ? targetSourceText(now) : '' };
+        }),
+        label: 'Target',
+        send: async (_, o) =>
+          (sent = await this.host.run(
+            'particles.set-targets',
+            { ref: this.ref, targets: [{ target: t.id, source }] },
+            o,
+          )),
+      },
+      // an object of its own: the same words can be another file's
+      { words },
+    );
+    return sent ?? ({ ok: r.ok, ...(r.ok ? {} : { message: r.reason }) } as StructResult);
+  }
+
+  /** A target's line: what is being read for it, else its source. */
+  targetLine(t: ParticleTargetInfo): ReadonlyState<string> {
+    return derive(this.host.plugin.commands.transactions.value(this.#targetKey(t.id)), (asked) =>
+      asked === undefined ? targetLineText(t) : `Reading ${(asked as { words: string }).words}…`,
+    );
   }
 
   /** The forms' values again (`particles.read-list`): a new definition, a new source form. */
@@ -221,7 +256,7 @@ export class ParticleListInspector {
     const edit = (
       form: 'source' | 'tiles' | 'playback',
       path: string,
-      send: (k: string, v: unknown, g: string) => Promise<StructResult>,
+      send: (k: string, v: unknown, o: EditRunOptions) => Promise<StructResult>,
     ) => {
       const k = topName(path);
       const read = derive(this.#read, (f) =>
@@ -229,7 +264,7 @@ export class ParticleListInspector {
           ? (f?.source?.params as Record<string, unknown> | undefined)?.[k]
           : (f?.[form] as Record<string, unknown> | undefined)?.[k],
       );
-      return rowEdit(host, `particles:${ref}/${form}/${k}`, read, (v, g) => send(k, v, g));
+      return rowEdit(host, `particles:${ref}/${form}/${k}`, read, (v, o) => send(k, v, o));
     };
     const src = forms.source;
     // made again only for another shape of params (a definition read anew is a new object: the form is made once)
@@ -239,9 +274,7 @@ export class ParticleListInspector {
         new ParamsFormModel(src.definition, src.params as never, {
           transactions: {
             begin: (path) =>
-              edit('source', path, (k, v, gesture) =>
-                host.run('particles.set-source', { ref, params: { [k]: v } }, { gesture }),
-              ),
+              edit('source', path, (k, v, o) => host.run('particles.set-source', { ref, params: { [k]: v } }, o)),
           },
         }),
       );
@@ -251,8 +284,7 @@ export class ParticleListInspector {
         this.tiles.set(
           new ParamsFormModel(tilesParams, forms.tiles, {
             transactions: {
-              begin: (path) =>
-                edit('tiles', path, (k, v, gesture) => host.run('particles.set-tiles', { ref, [k]: v }, { gesture })),
+              begin: (path) => edit('tiles', path, (k, v, o) => host.run('particles.set-tiles', { ref, [k]: v }, o)),
             },
           }),
         );
@@ -264,9 +296,7 @@ export class ParticleListInspector {
           new ParamsFormModel(playbackParams, forms.playback, {
             transactions: {
               begin: (path) =>
-                edit('playback', path, (k, v, gesture) =>
-                  host.run('particles.set-options', { ref, [k]: v }, { gesture }),
-                ),
+                edit('playback', path, (k, v, o) => host.run('particles.set-options', { ref, [k]: v }, o)),
             },
           }),
         );
@@ -309,11 +339,11 @@ export class ParticleCellInspector {
               host,
               `particles:${list}/cell/${opacity ? 'opacity' : 'color'}`,
               derive(this.#values, (c) => (opacity ? Math.round(c.opacity * 100) : c.color)),
-              (v, gesture) =>
+              (v, o) =>
                 host.run(
                   'particles.set-unit-cell',
                   opacity ? { ref: list, opacity: (v as number) / 100 } : { ref: list, color: v as number },
-                  { gesture },
+                  o,
                 ),
             );
           },

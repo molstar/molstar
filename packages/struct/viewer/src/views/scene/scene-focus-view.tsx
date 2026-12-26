@@ -11,19 +11,23 @@
 // and a recent row's (its facts; Focus again its action).
 
 import { derive, listen, type ReadonlyState, State } from '@molstar/core/reactive';
-import type { ParamDefinition as PD } from '@molstar/core/util/param-definition';
+import { ParamDefinition as PD } from '@molstar/core/util/param-definition';
 import { LegendView } from '@molstar/ui/components/legend/color-legend';
-import { ActionFooter } from '@molstar/ui/components/action-footer/action-footer';
-import { Button } from '@molstar/ui/components/button/button';
-import { FormGroup, FormGroupSection } from '@molstar/ui/components/field/row';
+import type { TxSent } from '@molstar/ui/commands/transactions';
+import { Expandable } from '@molstar/ui/components/expandable/expandable';
+import { FormGroup } from '@molstar/ui/components/field/row';
 import { ParamsForm } from '@molstar/ui/forms/params/params-form';
-import { onCleanup, Show } from '@molstar/ui/dom';
+import { deepActiveElement, onCleanup, Show } from '@molstar/ui/dom';
 import { ParamsFormModel } from '@molstar/ui/forms/params-form';
 import { PinnedHeader } from '@molstar/ui/components/view/pinned-header';
 import { ViewEmpty } from '@molstar/ui/components/view/blocks';
 import { ViewRow } from '@molstar/ui/components/view/row';
-import type { StructViewContext } from '../../spec.js';
-import type { RecentFocus, SceneFocusHost } from './scene-focus.js';
+import type { StructPanelContext } from '../../spec.js';
+import { topName } from '../edit-through.js';
+import type { EditRunOptions } from '../run-options.js';
+import { FocusKey, type RecentFocus, type SceneFocusHost } from './scene-focus.js';
+import { RowHeader } from './scene-header.js';
+import type { SceneRow } from './scene-row.js';
 import type { SceneTreeModel } from './scene-tree.js';
 
 /** The options of `focus.set` the inspector's form edits (its other params name the target). */
@@ -42,9 +46,26 @@ export class FocusOptionsModel {
     const all = (def.params?.({} as never, {} as never) ?? {}) as PD.Params;
     const params: PD.Params = {};
     for (const k of Options) if (all[k]) params[k] = unwrap(all[k]);
+    // beside the surroundings' own switch and drawing, what this number is (viewer › Scene › Focus)
+    if (params.surroundings)
+      params.surroundings = {
+        ...params.surroundings,
+        label: 'Radius',
+        description: 'What is this near to the focused atoms is their surroundings.',
+      };
     const focus = host.plugin.models.focus;
     this.form = new ParamsFormModel(params, (focus.current.value?.options ?? {}) as never, {
-      onChange: (next, changed) => this.#set(changed, (next as Record<string, unknown>)[changed]),
+      transactions: {
+        begin: (path) => {
+          const key = topName(path);
+          return host.plugin.commands.transactions.begin<unknown>({
+            key: `focus/${key}`,
+            read: derive(focus.current, (c) => (c?.options as Record<string, unknown> | undefined)?.[key]),
+            label: 'Focus',
+            send: (value, o) => this.#send(key, value, o),
+          });
+        },
+      },
     });
     this.#stop = listen(focus.current, () => {
       const c = focus.current.value;
@@ -52,10 +73,11 @@ export class FocusOptionsModel {
     });
   }
 
-  #set(key: string, value: unknown) {
+  /** The focus as it is when the send goes: its target and its other options kept. */
+  #send(key: string, value: unknown, options: EditRunOptions): Promise<TxSent> {
     const c = this.host.plugin.models.focus.current.value;
-    if (!c) return;
-    void this.host.run('focus.set', { target: c.target, ...c.options, [key]: value });
+    if (!c) return Promise.resolve({ ok: false, message: 'Nothing is focused' });
+    return this.host.run('focus.set', { target: c.target, ...c.options, [key]: value }, options);
   }
 
   dispose() {
@@ -69,44 +91,68 @@ export const SurroundingsBehavior = 'focus.behavior.surroundings';
 /**
  * The surroundings' drawing in the Focus inspector, through the generic behavior commands Settings uses: on or off
  * (`behavior.set-enabled`), its params a form over their definitions (`behavior.params`), a change `behavior.update`.
- * `on` undefined: the composition has no such behavior.
+ * `on` undefined: the composition has no such behavior. The keys are Settings' own (`behavior:<id>/…`): one value.
  */
 export class FocusSurroundingsModel {
   readonly on: ReadonlyState<boolean | undefined>;
+  /** On or off, as Settings switches it (the person's layer, kept): a row of the options' form. */
+  readonly switch: ParamsFormModel<any>;
   /** The form once the params' definitions are read (`behavior.params`: from the engine at the first ask). */
   readonly form: ReadonlyState<ParamsFormModel | undefined>;
   readonly #form = new State<ParamsFormModel | undefined>(undefined);
   readonly #stop: () => void;
   #gone = false;
 
-  constructor(private readonly host: SceneFocusHost) {
+  constructor(host: SceneFocusHost) {
     const { plugin } = host;
     const info = derive(plugin.models.behaviors, (list) => list.find((b) => b.id === SurroundingsBehavior));
-    this.on = derive(info, (i) => (i ? i.state === 'on' : undefined));
+    const { transactions } = plugin.commands;
+    const key = `behavior:${SurroundingsBehavior}`;
+    this.on = derive([info, transactions.value(`${key}/on`)], (i, asked) =>
+      i ? ((asked as boolean | undefined) ?? i.state === 'on') : undefined,
+    );
+    const shown = PD.Boolean(this.on.value === true, {
+      label: 'Show surroundings',
+      description: 'Draws what is around the focused atoms, and their interactions.',
+    });
+    this.switch = new ParamsFormModel({ on: shown }, { on: this.on.value === true } as never, {
+      transactions: {
+        begin: () =>
+          transactions.begin<unknown>({
+            key: `${key}/on`,
+            read: derive(info, (i) => i?.state === 'on'),
+            label: 'Behaviors',
+            send: (on, o) => host.run('behavior.set-enabled', { id: SurroundingsBehavior, on }, o),
+          }),
+      },
+    });
     this.form = this.#form.asReadonly;
     void host.run('behavior.params', { id: SurroundingsBehavior }).then((r) => {
       const defs = r.ok ? (r.value as PD.Params | undefined) : undefined;
       const i = info.value;
       if (this.#gone || !defs || !i) return;
       const form = new ParamsFormModel(defs, i.params as never, {
-        onChange: (next, changed) =>
-          void host.run('behavior.update', {
-            id: SurroundingsBehavior,
-            params: { [changed]: (next as Record<string, unknown>)[changed] },
-          }),
+        transactions: {
+          begin: (path) => {
+            const name = topName(path);
+            return transactions.begin<unknown>({
+              key: `${key}/params/${name}`,
+              read: derive(info, (b) => (b?.params as Record<string, unknown> | undefined)?.[name]),
+              equals: sameParam,
+              label: 'Behaviors',
+              send: (v, o) => host.run('behavior.update', { id: SurroundingsBehavior, params: { [name]: v } }, o),
+            });
+          },
+        },
       });
       this.#form.set(form);
     });
     this.#stop = listen(info, () => {
       const i = info.value;
-      const form = this.#form.value;
-      if (i && form) form.load(i.params as never);
+      if (!i) return;
+      this.switch.load({ on: i.state === 'on' } as never);
+      this.#form.value?.load(i.params as never);
     });
-  }
-
-  /** On or off, as Settings switches it (the person's layer, kept). */
-  set(on: boolean) {
-    return this.host.run('behavior.set-enabled', { id: SurroundingsBehavior, on });
   }
 
   dispose() {
@@ -115,44 +161,30 @@ export class FocusSurroundingsModel {
   }
 }
 
+const sameParam = (a: unknown, b: unknown) => a === b || JSON.stringify(a) === JSON.stringify(b);
+
 /** A command's optional param as the form's: a value always there (the form fills its default). */
 const unwrap = (p: PD.Any): PD.Any => ({ ...p, isOptional: false }) as PD.Any;
 
 /**
- * The Focus row's inspector (viewer › Scene › Focus): what is focused, Keep this view and Unfocus in the header, the
- * focus's options as the one form (each change a `focus.set` of the same target).
+ * The Focus row's inspector (viewer › Scene › Focus): what is focused, its actions in the header, the focus's
+ * options as the one form (each change a `focus.set` of the same target).
  */
-export function FocusView(props: { tree: SceneTreeModel; ctx: StructViewContext; run: SceneFocusHost['run'] }) {
+export function FocusView(props: { tree: SceneTreeModel; ctx: StructPanelContext; run: SceneFocusHost['run'] }) {
   const options = new FocusOptionsModel({ plugin: props.ctx.plugin, run: props.run });
   onCleanup(() => options.dispose());
-  const label = derive(props.tree.focus!.current, (c) => c?.label ?? '');
+  const row: SceneRow = { type: 'focus', key: FocusKey, level: 1, expandable: false, focus: 'current' };
   // made by a keyboard's Focus again in a recent row's inspector: the focus to this header's first action (dom §7)
-  const claim = takesFocus.has(props.tree);
-  takesFocus.delete(props.tree);
+  const claim = !!deepActiveElement()?.closest('[data-scene-recent-focus]');
   return (
     <PinnedHeader
       header={
         <div
           ref={(el: HTMLElement) => {
-            if (claim) queueMicrotask(() => el.querySelector<HTMLElement>('button')?.focus());
+            if (claim) queueMicrotask(() => el.querySelector<HTMLElement>('[data-scene-actions] button')?.focus());
           }}
         >
-          <ViewRow
-            icon="focus"
-            label={label}
-            description="Focus"
-            trailing={
-              <>
-                {/* Frame again is the footer's action, the rest trail the header as they trail the tree's row */}
-                {props.tree
-                  .focus!.actions()
-                  .filter((a) => a.id !== 'frame')
-                  .map((a) => (
-                    <Button variant="ghost" size="xs" action={a} />
-                  ))}
-              </>
-            }
-          />
+          <RowHeader tree={props.tree} row={row} />
         </div>
       }
     >
@@ -161,20 +193,12 @@ export function FocusView(props: { tree: SceneTreeModel; ctx: StructViewContext;
         <ParamsForm form={options.form} units={{ surroundings: 'Å' }} />
         <FocusSurroundings ctx={props.ctx} run={props.run} />
       </FormGroup>
-      {/* its own block: Enter in the options' fields refocuses with them and never runs Frame again (the footer's Enter
-          applies from its block only: ui action-footer) */}
-      <div>
-        <ActionFooter action={{ label: 'Frame again', run: () => void props.tree.focus!.frame() }} />
-      </div>
     </PinnedHeader>
   );
 }
 
-/** The trees whose next focused row's inspector takes the keyboard's focus (a Focus again from a recent inspector). */
-const takesFocus = new WeakSet<SceneTreeModel>();
-
 /** A target's size in words ("1 residue · 22 atoms"); none for one that resolves to nothing now. */
-function sizeOf(plugin: StructViewContext['plugin'], target: RecentFocus['target']): string {
+function sizeOf(plugin: StructPanelContext['plugin'], target: RecentFocus['target']): string {
   try {
     const n = plugin.targets.resolve(target).count;
     const many = (k: number, one: string) => `${k.toLocaleString('en-US')} ${one}${k === 1 ? '' : 's'}`;
@@ -191,62 +215,44 @@ function sizeOf(plugin: StructViewContext['plugin'], target: RecentFocus['target
  * row never runs. Pressed while the focus is in the inspector, the focus goes to the focused row's inspector's first
  * action once drawn (dom §7).
  */
-export function RecentFocusView(props: { tree: SceneTreeModel; ctx: StructViewContext; recentKey: string }) {
+export function RecentFocusView(props: { tree: SceneTreeModel; ctx: StructPanelContext; recentKey: string }) {
   const focus = props.tree.focus!;
   const r = focus.recentOf(props.recentKey);
   if (!r) return <ViewEmpty>No longer recent.</ViewEmpty>;
   const { plugin } = props.ctx;
-  const name = derive(
-    [focus.current, plugin.models.focus.history],
-    () => focus.recentOf(props.recentKey)?.label ?? r.label,
-  );
-  let root!: HTMLElement;
-  const again = () => {
-    if (root.contains(root.ownerDocument.activeElement)) takesFocus.add(props.tree);
-    // a claim not taken (nothing focused again) is dropped once the inspector had its turn
-    void Promise.resolve(focus.again(props.recentKey)).then(() => setTimeout(() => takesFocus.delete(props.tree), 0));
-  };
+  const row: SceneRow = { type: 'focus', key: r.key, level: 2, expandable: false, focus: 'recent', recent: r };
   return (
-    <div ref={(el: HTMLElement) => (root = el)} style="display: contents;">
-      <PinnedHeader
-        header={
-          <div>
-            <ViewRow icon="history" label={name} description="Recent focus" />
-          </div>
-        }
-      >
+    <div data-scene-recent-focus="" style="display: contents;">
+      <PinnedHeader header={<RowHeader tree={props.tree} row={row} description="Recent focus" />}>
         <div data-scene-recent-facts="">
           <ViewRow label={plugin.targets.print(r.target) || r.label} description={sizeOf(plugin, r.target)} />
         </div>
-        <ActionFooter action={{ label: 'Focus again', run: again }} />
       </PinnedHeader>
     </div>
   );
 }
 
 /**
- * The surroundings' drawing (viewer › Scene › Focus): on, its switch and v5's params; off, said, with Turn on. Both
- * through the generic behavior commands Settings uses.
+ * The surroundings' drawing (viewer › Scene › Focus): its switch, a row of the options above; while on, v5's params in
+ * one fold. Both through the generic behavior commands Settings uses.
  */
-function FocusSurroundings(props: { ctx: StructViewContext; run: SceneFocusHost['run'] }) {
+function FocusSurroundings(props: { ctx: StructPanelContext; run: SceneFocusHost['run'] }) {
   const model = new FocusSurroundingsModel({ plugin: props.ctx.plugin, run: props.run });
   onCleanup(() => model.dispose());
   return (
-    <FormGroupSection label="Surroundings">
-      {/* the switch first, on or off: always at the top of the section */}
-      <ViewRow
-        icon="focus"
-        label="Surroundings"
-        description={derive(model.on, (on) => (on ? 'drawn' : 'off: not drawn'))}
-        trailing={
-          <Button variant="ghost" size="xs" onClick={() => void model.set(!model.on.value)}>
-            {derive(model.on, (on) => (on ? 'Turn off' : 'Turn on'))}
-          </Button>
-        }
-      />
-      <Show when={derive(model.on, (on) => on === true)}>
-        {() => <Show when={model.form}>{(form) => <ParamsForm form={form} legend={LegendView} />}</Show>}
-      </Show>
-    </FormGroupSection>
+    <Show when={derive(model.on, (on) => on !== undefined)}>
+      {() => (
+        <>
+          <ParamsForm form={model.switch} />
+          <Show when={derive(model.on, (on) => on === true)}>
+            {() => (
+              <Expandable variant="concise" title="How they are drawn">
+                {() => <Show when={model.form}>{(form) => <ParamsForm form={form} legend={LegendView} />}</Show>}
+              </Expandable>
+            )}
+          </Show>
+        </>
+      )}
+    </Show>
   );
 }

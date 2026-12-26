@@ -173,7 +173,9 @@ function MeasureBody(props: { long?: boolean }) {
           icon="measure-distance"
           label="Distance 15.97 Å"
           facts={
-            props.long ? 'SER 290 [auth 311] · A · 1TQN – PHE 281 [auth 302] · A · 1TQN' : 'SER 290 · A – PHE 281 · A'
+            props.long
+              ? 'SER 311 [290 sequence] · A · 1TQN – PHE 302 [281 sequence] · A · 1TQN'
+              : 'SER 290 · A – PHE 281 · A'
           }
           open
           options={() => form(measureOptions)}

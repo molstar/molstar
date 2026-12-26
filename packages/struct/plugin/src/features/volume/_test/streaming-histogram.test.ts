@@ -68,6 +68,13 @@ describe("a streamed region's histogram", () => {
       { origin: 'person' },
     );
     await plugin.settle();
+    // shown beside the structure: the camera stays (graphics › Canvas, `addition`)
+    const drawn = [...plugin.host.engine.state.data.cells.values()].filter((c) =>
+      c.transform.transformer.id.endsWith('volume-streaming-visual'),
+    );
+    expect(drawn).toHaveLength(3);
+    for (const c of drawn)
+      expect((c.obj!.data as { repr: { state: { addition?: boolean } } }).repr.state.addition).toBe(true);
     const first = await read();
     const bins = plugin.config.volume.histogramBins;
     for (const c of first.channels) {

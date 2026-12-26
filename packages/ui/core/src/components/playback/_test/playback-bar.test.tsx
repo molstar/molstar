@@ -13,6 +13,7 @@ import { afterEach, describe, expect, it } from 'vitest';
 import { flush, flushFrame, render } from '../../../dom/index.js';
 import { axeViolations } from '../../../testing/axe.js';
 import { generatedCss } from '../../../testing/sheet.js';
+import { Icon } from '../../icon/icon.js';
 import { ReferenceStory } from '../bar-model.js';
 import { PlaybackBar, type PlaybackBarLayout } from '../playback-bar.js';
 import { pointer } from '../../../testing/gestures.js';
@@ -401,13 +402,69 @@ describe('the playback bar', () => {
     expect(o.scrubber()).not.toBeNull();
   });
 
-  it("the animation's button is a replay glyph, never the story's play", () => {
+  it("the animation's button: ▶ whenever a press starts it or goes on, the turned arrow only at its end", () => {
     const s = story();
     s.goTo(1);
     const m = mount(() => <PlaybackBar sequence={s.sequence} clip={s.clip} variant="inline" />);
     expect(m.bar()!.getAttribute('data-variant')).toBe('inline');
     const icon = (b: HTMLButtonElement) => b.querySelector('svg')?.outerHTML;
-    expect(icon(m.button('Play the animation from here')!)).not.toBe(icon(m.button('Play')!));
+    const play = icon(m.button('Play')!);
+    const button = m.button('Play the animation from here')!;
+    // beside the story's ▶ its own is in a circle: two plays, one sign, told apart
+    const circled = Icon({ name: 'circle-play' }).outerHTML;
+    expect(icon(button)).toBe(circled);
+    s.clip.seek(s.clip.duration.value);
+    flush();
+    expect(button.getAttribute('aria-label')).toBe('Replay the animation');
+    const replay = icon(button);
+    expect(replay).toBe(Icon({ name: 'rotate-ccw' }).outerHTML);
+    s.clip.seek(0);
+    flush();
+    expect(icon(button)).toBe(circled);
+    // alone in its bar (one step, a narration): the plain one
+    const one = new ReferenceStory({ steps: [{ title: 'Only', clip: 1, autoplay: false }] });
+    stories.push(one);
+    const o = mount(() => <PlaybackBar sequence={one.sequence} clip={one.clip} />);
+    expect(icon(o.button('Play the animation from here')!)).toBe(play);
+  });
+
+  it('goes round by default; `wrap={false}` ends it: Previous off at the first step, Next at the last, with why', () => {
+    const s = story();
+    const round = mount(() => <PlaybackBar sequence={s.sequence} label="Round" />);
+    expect(round.button('Previous')!.hasAttribute('aria-disabled')).toBe(false);
+    const m = mount(() => <PlaybackBar sequence={s.sequence} wrap={false} />);
+    const previous = m.button('Previous')!;
+    const next = m.button('Next')!;
+    expect(previous.getAttribute('aria-disabled')).toBe('true');
+    expect(previous.getAttribute('aria-description')).toBe('This is the first step');
+    previous.click();
+    expect(s.sequence.index.value).toBe(0);
+    next.click();
+    next.click();
+    flush();
+    expect(s.sequence.index.value).toBe(2);
+    expect(previous.hasAttribute('aria-disabled')).toBe(false);
+    expect(next.getAttribute('aria-description')).toBe('This is the last step');
+    next.click();
+    expect(s.sequence.index.value).toBe(2);
+  });
+
+  it('with the titles, Previous and Next say the step they go to; plain at an end they stop at', () => {
+    const s = story();
+    const titles = new State(['Whole', 'Detail', '']);
+    const arrows = (m: { container: HTMLElement }) =>
+      [...m.container.querySelectorAll<HTMLElement>('button[aria-label]')]
+        .map((b) => b.getAttribute('aria-label')!)
+        .filter((l) => /^(Previous|Next)/.test(l));
+    const ends = mount(() => <PlaybackBar sequence={{ ...s.sequence, titles }} wrap={false} />);
+    const round = mount(() => <PlaybackBar sequence={{ ...s.sequence, titles }} label="Round" />);
+    expect(arrows(ends)).toEqual(['Previous', 'Next: Detail']);
+    // (the last step has no title)
+    expect(arrows(round)).toEqual(['Previous', 'Next: Detail']);
+    s.goTo(2);
+    flush();
+    expect(arrows(ends)).toEqual(['Previous: Detail', 'Next']);
+    expect(arrows(round)).toEqual(['Previous: Detail', 'Next: Whole']);
   });
 
   it('is axe clean: full and compact, a clip, a disabled clip part, a loop toggle, frames, folded and unfolded', async () => {

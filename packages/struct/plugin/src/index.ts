@@ -11,12 +11,17 @@
 // `@molstar/struct-plugin/loci`; the testing entry `@molstar/struct-plugin/testing`. The Node renderer's canvas host is
 // `@molstar/engine-headless`'s (`/headless-canvas-host`), apart so a browser bundle never resolves the native modules.
 
-export { defineCommands } from './commands/types.js';
+export { defineCommands, PluginsOwn } from './commands/types.js';
+export type { LoadsModel, PendingLoad } from './commands/loads.js';
+export { loadSubject } from './load/subject.js';
+export type { DescribeOptions } from './reporting/describe.js';
+export { type ImportWords, importWords, setImportWords, typesAddress } from './reporting/import-words.js';
 export type {
   RunScope,
   SceneDiff,
   StructCommand,
   StructCommandContext,
+  PreparedRun,
   StructCommandReturn,
   StructModels,
   StructOrigin,
@@ -39,6 +44,19 @@ export type {
   StructDryRunTable,
   StructGroupScope,
 } from './commands/table.js';
+export type {
+  StructValue,
+  StructValueId,
+  StructValues,
+  StructValueWord,
+  ValueChoice,
+  ValueKind,
+  ValueLimits,
+  ValueOutcome,
+  ValueSource,
+  ValueStatus,
+} from './values/types.js';
+export type { StructValueFn } from './values/value.js';
 export { registerStructIcons, type StructIconName, StructIcons } from './commands/icons.js';
 export { addStructLabelWords, StructLabelWords } from './commands/label-words.js';
 export {
@@ -58,9 +76,10 @@ export type {
   StructMediaSource,
   StructMediaState,
 } from './engine/ports.js';
+export type { CanvasStatus } from './engine/views.js';
 export type { PendingWork, SettleOptions, SettleResult } from './engine/settle.js';
 export { createStructPlugin, type StructPlugin, type StructPluginOptions, type StructView } from './plugin.js';
-export { loadCodeCatalog, StructCodeCatalog } from './reporting/codes.js';
+export { StructCodeCatalog } from './reporting/codes.js';
 export { type CodedError, codedError, isCodedError, type StructCode } from './reporting/errors.js';
 export type { LogAction, LogContext, StructIssue, StructLogEntry } from './reporting/log.js';
 export type {
@@ -86,7 +105,9 @@ export type {
   SelectionSummary,
   StructSelectionModel,
 } from './selection/model.js';
+export type { PickedPlace, Place, PlaceComponent } from './selection/place.js';
 export { LevelWords, noAtomsReason } from './selection/kind-words.js';
+export { chainNames, inRow } from './selection/words.js';
 export type {
   Address,
   Counts,
@@ -104,10 +125,28 @@ export type {
   ShapeLevel,
   Target,
   TargetInput,
+  Around,
+  MolQL,
+  Where,
   TargetKeyword,
   TargetReader,
   VolumeLevel,
 } from './selection/types.js';
+export type {
+  AddedWord,
+  OwnedWord,
+  RunWord,
+  SelectWord,
+  ValuesWord,
+  ValueWord,
+  Word,
+  WordArg,
+  WordResidue,
+  WordRow,
+  WordRunContext,
+  WordRunFunction,
+  WordValue,
+} from './selection/added-words.js';
 export {
   type BuiltInFeature,
   type FeatureDisposal,
@@ -137,7 +176,14 @@ export { Export } from './features/export/index.js';
 export { Look, type LookOptions } from './features/look/index.js';
 export { LookParams, type LookValues } from './features/look/look-defaults.js';
 export { Representation, type RepresentationOptions } from './features/representation/index.js';
-export { Scene, type SceneNodeParams, type ScenePick, type ScenePickArgs } from './features/scene/index.js';
+export {
+  type PickedAtoms,
+  type PickedPart,
+  Scene,
+  type SceneNodeParams,
+  type ScenePick,
+  type ScenePickArgs,
+} from './features/scene/index.js';
 export { sceneDisplayLabels } from './models/scene-labels.js';
 export { Security } from './features/security/index.js';
 export { Settings } from './features/settings/index.js';
@@ -156,6 +202,7 @@ export {
   type AutoRule,
   autoPreset,
   CommonPresetParams,
+  CommonPresetParts,
   type CommonPresetValues,
   component,
   EmptyPreset,
@@ -194,6 +241,7 @@ export type {
   SceneModel,
   SceneNode,
   SceneNodeKind,
+  ScenePart,
   SceneSaccharide,
   SnfgShape,
 } from './models/scene-types.js';
@@ -221,7 +269,7 @@ export {
   type StructFileSink,
   type StructStorage,
 } from './engine/ports.js';
-export type { LoadAction, LoadEvent, LoadResult, StructFormat } from './load/types.js';
+export type { LoadAction, LoadEvent, LoadMvsResult, LoadResult, StructFormat } from './load/types.js';
 export type { HostSecurityDefaults, StructSecurityPolicy } from './security/policy.js';
 export type { ExportPlan, ImageRequest, ImageResult, ImageSizePreset } from './features/export/plan.js';
 export type { LinkCommand } from './features/snapshots/links.js';

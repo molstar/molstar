@@ -157,6 +157,13 @@
     unicode-bidi: isolate;
   }
 
+  /* A hint of a key says nothing to a hand with no keyboard (keys §1). */
+  @media (hover: none) and (pointer: coarse) {
+    .msui-root [data-key-hint] {
+      display: none;
+    }
+  }
+
   :where(.msui-root) :where(svg) {
     display: block;
     flex-shrink: 0;
@@ -193,4 +200,76 @@
   :where(.msui-root) :where([hidden]) {
     display: none !important;
   }
+}
+
+/*
+ * A page's `div { … }`, `span { … }` and `* { … }` bend rows as well (styles §9): a line's height, the text and the box are
+ * the layers' again, at the weight of two elements, so any class wins: a page's own on its own element in a root too.
+ * The root as well, which hands them down; its place and size are the page's.
+ */
+:where(.msui-root):not(msui-a):not(msui-b),
+:where(.msui-root)
+  :is(div, span, fieldset, section, header, footer, nav, aside, article, main, form):not(msui-a):not(msui-b) {
+  box-sizing: revert-layer;
+  font: revert-layer;
+  color: revert-layer;
+  text-align: revert-layer;
+  text-transform: revert-layer;
+  text-indent: revert-layer;
+  letter-spacing: revert-layer;
+  word-spacing: revert-layer;
+  white-space: revert-layer;
+}
+
+:where(.msui-root)
+  :is(div, span, fieldset, section, header, footer, nav, aside, article, main, form):not(msui-a):not(msui-b) {
+  margin: revert-layer;
+  padding: revert-layer;
+}
+
+/*
+ * The host page's own rules for bare elements (`button { … }`, `input { … }`) are outside the layers, so they would win
+ * over them. On an element of the UI's (one with an `msui-` class) they are taken back to what the layers say (styles §9);
+ * custom properties are not touched, a page's own elements in a root neither, and a rule for a class of the UI's wins.
+ */
+:is(
+  a,
+  button,
+  input,
+  select,
+  textarea,
+  label,
+  fieldset,
+  legend,
+  output,
+  progress,
+  h1,
+  h2,
+  h3,
+  h4,
+  h5,
+  h6,
+  p,
+  ul,
+  ol,
+  li,
+  dl,
+  dt,
+  dd,
+  figure,
+  blockquote,
+  pre,
+  code,
+  kbd,
+  table,
+  thead,
+  tbody,
+  tr,
+  th,
+  td,
+  img,
+  svg,
+  canvas
+)[class*="msui-"]:not(:where(.msui-root)) {
+  all: revert-layer;
 }

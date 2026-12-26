@@ -11,7 +11,7 @@ import type { StructPlugin } from '@molstar/struct-plugin';
 import { DefaultStructPluginSpec } from '@molstar/struct-plugin/default';
 import { densityServerCif, recordingAssets, testStructPlugin } from '@molstar/struct-plugin/testing';
 import { DensityModel } from '../views/volume/volume-inspector.js';
-import { State } from '@molstar/core/reactive';
+import { type ReadonlyState, State } from '@molstar/core/reactive';
 import { DensityRows } from '../views/volume/density-rows.js';
 
 // A structure's Density (viewer › Volume › Density), headless, over a recorded density server (no network): the eye on
@@ -45,9 +45,11 @@ const header = JSON.stringify({
   ],
   isAvailable: true,
 });
+/** Whether the server gives its regions. */
+let serves = true;
 const recorded = recordingAssets((url) => {
   if (url === 'fixture:ds/x-ray/1cbs') return header;
-  if (url.startsWith('fixture:ds/x-ray/1cbs/')) return densityServerCif();
+  if (url.startsWith('fixture:ds/x-ray/1cbs/')) return serves ? densityServerCif() : undefined;
   return undefined;
 });
 
@@ -86,6 +88,9 @@ const settled = async () => {
   await plugin.settle();
   await rows.read(structure);
 };
+/** The Density row's eye pressed: how it ended. */
+const press = () =>
+  plugin.commands.transactions.edit(rows.eyeSpec(structure), !(rows.eye(structure).on as ReadonlyState<boolean>).value);
 const steps = () => plugin.models.history.steps.value.length;
 const sent = () => recorded.reads.filter((u) => u.startsWith('fixture:ds/x-ray/1cbs/'));
 
@@ -97,12 +102,12 @@ describe('Density streaming', () => {
 
     // the eye: on, with the defaults (views' Density)
     let before = steps();
-    expect(await m.toggle()).toMatchObject({ ok: true });
+    expect(await press()).toMatchObject({ ok: true });
     await settled();
     expect(steps()).toBe(before + 1);
     const s = m.state.value!;
     expect(s).toMatchObject({ on: true, state: 'on', kind: 'x-ray', entry: '1cbs', view: 'auto', radius: 5 });
-    expect(s.details).toEqual(['1 [ 100³ cells ]', '2 [ 200³ cells ]']);
+    expect(s.details).toEqual(['1 · 100³ cells', '2 · 200³ cells']);
     expect(s.channels.map((c) => [c.label, c.level, c.on])).toEqual([
       ['2Fo-Fc', 1.5, true],
       ['Fo-Fc(+ve)', 3, true],
@@ -193,14 +198,14 @@ describe('Density streaming', () => {
 
     // the eye: off, the Density row still offered
     before = steps();
-    await m.toggle();
+    await press();
     await settled();
     expect(m.state.value).toMatchObject({ offered: true, on: false, state: 'off' });
     expect(steps()).toBe(before + 1);
   });
 });
 
-describe('Density rows: what the eye and the menu do, which read wins', () => {
+describe('Density rows: what the eye does, which read wins', () => {
   it('a failed edit while streaming is on is not a failed stream: the eye stops it, never retries', async () => {
     await rows.setStreaming({ structure });
     await settled();
@@ -209,13 +214,58 @@ describe('Density rows: what the eye and the menu do, which read wins', () => {
     const r = await rows.setStreaming({ structure, view: 'everywhere' });
     expect(r.ok).toBe(false);
     expect(rows.failed(structure)).toBe(false);
-    expect(rows.menu(structure).map((i) => i.id)).toEqual(['off']);
     expect(rows.facts(structure).value).not.toMatch(/failed/);
     const runs: object[] = [];
     const sub = plugin.events.command.subscribe((e) => void (e.id === 'volume.set-streaming' && runs.push(e.args)));
-    await rows.toggle(structure);
+    await press();
     sub.unsubscribe();
     expect(runs).toEqual([{ structure, on: false }]);
+    await settled();
+  });
+
+  it('turned back on its way: off again, nothing failed; the next press shows it', async () => {
+    const on = press();
+    expect(rows.facts(structure).value).toMatch(/Fetching/);
+    await Promise.all([on, press()]);
+    await settled();
+    expect(rows.failed(structure)).toBe(false);
+    expect(rows.facts(structure).value).not.toMatch(/failed/i);
+    expect(rows.streamState.value.get(structure)?.on).toBe(false);
+    expect((await press()).ok).toBe(true);
+    expect((await press()).ok).toBe(true);
+    await settled();
+  });
+
+  it('its first region fails: said on the row, Retry reads it; undone, the row is plainly off', async () => {
+    serves = false;
+    try {
+      // (a region not read before: the engine keeps the ones it has)
+      expect((await rows.setStreaming({ structure, view: 'cell' })).ok).toBe(false);
+      expect(rows.failed(structure)).toBe(true);
+      expect(rows.facts(structure).value).toMatch(/^failed: /);
+      expect((await plugin.commands.run('history.undo')).ok).toBe(true);
+      await settled();
+      expect(rows.failed(structure)).toBe(false);
+      expect(rows.facts(structure).value).toBe('off');
+      expect((await rows.setStreaming({ structure, view: 'cell' })).ok).toBe(false);
+    } finally {
+      serves = true;
+    }
+    expect((await press()).ok).toBe(true);
+    await settled();
+    expect(rows.facts(structure).value).toBe('X-ray 1cbs');
+    // over a drawn region: the row stays on and says which one is drawn; its menu's Retry reads the new one
+    serves = false;
+    const box = { min: [1, 1, 1], max: [6, 6, 6] };
+    expect((await rows.setStreaming({ structure, box })).ok).toBe(false);
+    expect(rows.failed(structure)).toBe(false);
+    expect(rows.isBehind(structure)).toBe(true);
+    expect(rows.facts(structure).value).toMatch(/^X-ray 1cbs · the region before, the new one failed: /);
+    serves = true;
+    await rows.rereading(structure).run?.();
+    await settled();
+    expect(rows.facts(structure).value).toBe('X-ray 1cbs');
+    expect((await press()).ok).toBe(true);
     await settled();
   });
 

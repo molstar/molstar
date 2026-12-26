@@ -11,7 +11,7 @@ The specification is split by area; every file's headings are the sections code 
 | File                                         | Holds                                                                                |
 | -------------------------------------------- | ------------------------------------------------------------------------------------ |
 | [architecture.md](architecture.md)           | The plugin, packages, ownership, composition, behaviors, lifecycle, engine, lifetime |
-| [commands.md](commands.md)                   | Ports, models, commands, history, keys, targets                                      |
+| [commands.md](commands.md)                   | Ports, models, values, commands, history, keys, targets                              |
 | [reporting.md](reporting.md)                 | Reporting, the code catalog, errors, settle, performance, configuration, testing     |
 | [scene.md](scene.md)                         | Scene, properties, selection, focus, measurements                                    |
 | [tools.md](tools.md)                         | Tools, interaction                                                                   |
@@ -34,6 +34,7 @@ The specification is split by area; every file's headings are the sections code 
 - Ports: [commands.md](commands.md)
 - Models: [commands.md](commands.md)
 - Commands: [commands.md](commands.md)
+- Values: [commands.md](commands.md)
 - History: [commands.md](commands.md)
 - Keys: [commands.md](commands.md)
 - Targets: [commands.md](commands.md)

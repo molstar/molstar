@@ -8,7 +8,7 @@
 // the stub's and the loaded part's alike (the menu lists the stub's until the part loads, the loaded one's after).
 
 import type { StructCommand, StructCommandContext } from '@molstar/struct-plugin';
-import { hasConfidenceScore } from '@molstar/struct-plugin/models/look-facts';
+import { hasConfidenceScore } from '@molstar/struct-plugin/extension';
 
 type Listing = Pick<StructCommand, 'description' | 'alias' | 'priority'>;
 

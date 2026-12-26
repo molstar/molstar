@@ -10,9 +10,9 @@ import type { StructPlugin } from '@molstar/struct-plugin';
 import { DefaultStructPluginSpec } from '@molstar/struct-plugin/default';
 import { hemeCif, recordingAssets, testStructPlugin } from '@molstar/struct-plugin/testing';
 import { createStructViewer, DefaultStructViewerSpec, type StructViewer } from '@molstar/struct-viewer';
-import { loadSceneOther } from '@molstar/struct-viewer/views/scene/scene-other';
+import { loadSceneOther } from '@molstar/struct-viewer/testing';
 import { flush } from '@molstar/ui/dom';
-import { afterEach, describe, expect, it } from 'vitest';
+import { afterEach, describe, expect, it, vi } from 'vitest';
 import { AssemblySymmetry, AxesKind } from '../struct-plugin.js';
 import { AssemblySymmetryViews, SymmetryRowId } from '../struct-viewer.js';
 import {
@@ -100,8 +100,7 @@ function rowsUnder(tree: HTMLElement, row: HTMLElement): HTMLElement[] {
   return end < 0 ? after : after.slice(0, end);
 }
 
-/** Picks the row: the stub's pick loads both parts (its first use), then the loaded row is picked. */
-/** Picks the row: the stub's pick loads both parts (its first use); the stub stays picked, the loaded row over it. */
+/** Picks the row and loads both parts: the stub stays picked, the loaded row over it. */
 async function pick() {
   await click(symmetryRow());
   expect(await plugin!.extensions.load('assembly-symmetry')).toEqual({ ok: true });
@@ -113,13 +112,13 @@ describe("assembly symmetry's Scene other row", () => {
     const { assets } = await open(hemoglobinCif(), HemoglobinSymmetry);
     // the stub's row before anything loads: its label and the placeholder's line
     expect(symmetryRow()!.textContent).toContain('Assembly symmetry');
-    expect(symmetryRow()!.textContent).toContain('Loads when opened');
+    expect(symmetryRow()!.textContent).toContain('Fetched when shown');
     expect(plugin!.extensions.list.value.find((e) => e.id === 'assembly-symmetry')?.state).toBe('stub');
     await pick();
-    // before: the line and the body say Show fetches; nothing fetched for the row itself, no Fetch of its own
-    expect(symmetryRow()!.textContent).toContain('Show fetches from RCSB PDB');
-    expect(body()!.textContent).toContain('Show fetches the symmetries from RCSB PDB');
-    expect(button(body()!, 'Fetch')).toBeUndefined();
+    // before: where it is from; nothing fetched for the row itself, no Fetch of its own
+    expect(symmetryRow()!.textContent).toContain('From RCSB PDB');
+    expect(inspector().textContent).toContain('From RCSB PDB.');
+    expect(button(inspector(), 'Fetch')).toBeUndefined();
     // a tree row is data (viewer › Scene › Other rows): nothing drawn under it
     expect(rowsUnder(scene(), symmetryRow()!)).toEqual([]);
     expect(assets.reads).not.toContain(RcsbGraphQl);
@@ -151,16 +150,16 @@ describe("assembly symmetry's Scene other row", () => {
     expect(body()!.querySelector('[aria-label="Color by cluster"]')!.getAttribute('aria-checked')).toBe('true');
   });
 
-  it("the body's Show is the same one action (busy while fetching); one symmetry: no picker, the line names its axes", async () => {
+  it("the inspector's Show is the same one action (busy while fetching); one symmetry: no picker, the line names its axes", async () => {
     const one = HemoglobinSymmetry.filter((x) => x.symbol === 'C2');
     const assets = gatedAssets(one);
     await open(hemoglobinCif(), one, assets);
     await pick();
-    button(body()!, 'Show')!.click();
+    button(inspector(), 'Show')!.click();
     await turn();
     flush();
     expect(symmetryRow()!.textContent).toContain('Fetching from RCSB PDB…');
-    expect(body()!.textContent).toContain('Fetching the symmetries from RCSB PDB…');
+    expect(inspector().textContent).toContain('Fetching from RCSB PDB…');
     assets.release();
     await settle();
     expect(symmetryRow()!.textContent).toContain('C2 axes');
@@ -179,7 +178,7 @@ describe("assembly symmetry's Scene other row", () => {
     expect(row).toBeTruthy();
     expect(row.textContent).toContain('Not available: RCSB PDB lists no symmetry for this assembly but C1');
     expect(rowsUnder(scene(), row)).toEqual([]);
-    expect(button(row, 'Visibility of Assembly symmetry')!.hasAttribute('disabled')).toBe(true);
+    expect(button(row, 'Visibility of Assembly symmetry')!.getAttribute('aria-disabled')).toBe('true');
     expect(button(row, 'Visibility of Assembly symmetry')!.getAttribute('aria-pressed')).toBe('false');
     const said = viewer!.status.log.entries.value.filter((e) => e.text.includes('lists no symmetry'));
     expect(said).toHaveLength(1);
@@ -225,42 +224,44 @@ describe("assembly symmetry's Scene other row", () => {
     expect(symmetryRow()).toBeTruthy();
   });
 
-  it("the axes' node under the structure's Other group (not a root Shapes row); picked, its params as a form", async () => {
+  it('one row: the axes are the row, not listed again; its inspector their whole form; off keeps them', async () => {
     await open(hemoglobinCif(), HemoglobinSymmetry);
     await pick();
     await click(button(symmetryRow()!, 'Visibility of Assembly symmetry'));
     await plugin!.settle();
     await settle();
-    const axes = plugin!.models.scene.children(structure(), 'other').value.find((n) => n.kind === AxesKind)!;
-    const row = rowOf(axes.id)!;
-    const other = rowOf(`${structure()}/other`)!;
-    expect(row.getAttribute('aria-level')).toBe(String(Number(other.getAttribute('aria-level')) + 1));
+    const axes = () => plugin!.models.scene.children(structure(), 'other').value.find((n) => n.kind === AxesKind);
+    const id = axes()!.id;
+    expect(rowOf(id)).toBeUndefined();
     expect(rowOf('section:shapes')).toBeUndefined();
-    await click(row);
-    await plugin!.settle();
-    await settle();
     // the full form over its params (v5's: the mesh's, then visuals, scale, the axes' and cage's colors under Advanced)
-    const form = () => inspector().querySelector<HTMLElement>('.msui-field-form')!;
+    const form = () => inspector().querySelector<HTMLElement>('[data-node-form] .msui-field-form')!;
+    await vi.waitFor(async () => {
+      await settle();
+      expect(form()).toBeTruthy();
+    }, 30_000);
     expect(form().textContent).toContain('Opacity');
     await click([...form().querySelectorAll<HTMLElement>('button')].find((b) => b.textContent?.trim() === 'Advanced'));
     expect(form().textContent).toContain('Scale');
     for (const label of ['Axes color', 'Cage color', 'Visuals']) expect(form().textContent).toContain(label);
+    await click(button(symmetryRow()!, 'Visibility of Assembly symmetry'));
+    expect(axes()).toMatchObject({ id, visible: false });
   });
 
   it('a failure names RCSB PDB with Retry (EC-223); an entry with only C1 says so', async () => {
     await open(hemoglobinCif());
     await pick();
-    await click(button(body()!, 'Show'));
-    expect(body()!.querySelector('[role="alert"]')!.textContent).toContain('from RCSB PDB');
-    expect(symmetryRow()!.textContent).toContain('RCSB PDB failed');
-    expect(button(body()!, 'Retry')).toBeTruthy();
+    await click(button(inspector(), 'Show'));
+    expect(inspector().textContent).toContain('from RCSB PDB');
+    expect(symmetryRow()!.textContent).toContain('from RCSB PDB');
+    expect(button(inspector(), 'Retry')).toBeTruthy();
     await viewer!.dispose();
     await plugin!.dispose();
     el!.remove();
 
     await open(heterodimerCif(), AsymmetricSymmetry);
     await pick();
-    await click(button(body()!, 'Show'));
+    await click(button(inspector(), 'Show'));
     // an answer found by running: the row stays, its reason in place of the body
     expect(inspector().textContent).toContain('RCSB PDB lists no symmetry for this assembly but C1');
     expect(symmetryRow()!.textContent).toContain('Not available: RCSB PDB lists no symmetry');

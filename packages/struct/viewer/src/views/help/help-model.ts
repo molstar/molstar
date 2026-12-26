@@ -26,13 +26,11 @@ import type { CommandManager } from '@molstar/ui/commands/manager';
 import type { CommandDefinition } from '@molstar/ui/commands/types';
 
 /**
- * What Help reads of the engine and the plugin (its trackball's bindings, the bindings' reader), handed
+ * What Help reads of the engine and the plugin (its button flags, the bindings' reader), handed
  * in by the tab (`help-tab.ts`, loaded at start with them): the chunk reaches no module the start loads, so it adds no
  * shared chunk to the start (viewer › Help).
  */
 export interface HelpReaders {
-  /** The engine's camera bindings (its trackball's). */
-  readonly trackball: Readonly<Record<string, Binding>>;
   /** Button flags (`ButtonsType.Flag`) and their test. */
   readonly buttons: {
     has(buttons: number, flag: number): boolean;
@@ -44,6 +42,8 @@ export interface HelpReaders {
     };
   };
   readonly canonicalBinding: (key: string) => string | undefined;
+  /** The command a binding runs in this composition (its fallback without the feature). */
+  readonly boundCommand: (command: string, has: (id: string) => boolean) => string | undefined;
 }
 
 /** What Help's views run: the person's runs (`viewer.run`). */
@@ -56,6 +56,8 @@ export interface HelpBasic {
   readonly text: string;
   /** Words the search also takes. */
   readonly alias?: string;
+  /** The command it is about, where no button names it: not there without it. */
+  readonly needs?: string;
   /** The commands whose keys the line shows (as the keymap has them now). */
   readonly keys?: readonly string[];
   /** The button: its label and the command it runs. */
@@ -81,8 +83,9 @@ export const HelpBasics: readonly HelpBasic[] = [
   {
     id: 'focus',
     title: 'Focus',
-    text: 'Double-click what to look at: it and its surroundings show; in Interact mode a click focuses too.',
+    text: 'Double-click what to look at: it and its surroundings show; in Interact mode a click focuses too. A click on it again, or on nothing, ends it.',
     alias: 'zoom center surroundings',
+    needs: 'focus.set',
   },
   // v5's help sections, each still a line: Coloring, Representations, Create an image
   {
@@ -104,7 +107,7 @@ export const HelpBasics: readonly HelpBasic[] = [
     text: 'Export an image of the canvas at the size you choose.',
     alias: 'screenshot picture png resolution',
     keys: ['view.export'],
-    action: { label: 'Export image', command: 'view.export', args: { section: 'image' } },
+    action: { label: 'Export image…', command: 'view.export', args: { section: 'image' } },
   },
   {
     id: 'commands',
@@ -252,7 +255,14 @@ function triggerCaps(
     const code = t.code;
     if (code.startsWith('Gamepad')) return undefined;
     const name = /^Key([A-Z])$/.exec(code)?.[1] ?? /^Digit([0-9])$/.exec(code)?.[1];
-    const arrows: Record<string, string> = { ArrowUp: '↑', ArrowDown: '↓', ArrowLeft: '←', ArrowRight: '→' };
+    const arrows: Record<string, string> = {
+      PageUp: 'Page Up',
+      PageDown: 'Page Down',
+      ArrowUp: '↑',
+      ArrowDown: '↓',
+      ArrowLeft: '←',
+      ArrowRight: '→',
+    };
     caps.push(name ?? arrows[code] ?? code.replace(/(Left|Right)$/, ''));
     return caps;
   }
@@ -271,7 +281,11 @@ function triggerCaps(
  * The camera's gestures (rotate, pan, zoom, clip, the movement keys) as the engine's trackball binds them (v5's "Moving
  * in 3D"): its bindings read, each with its first input and another after "or". Not remappable here (the engine's).
  */
-export function cameraBindings(readers: HelpReaders, bindings = readers.trackball, mac = isMac()): InputBindingGroup {
+export function cameraBindings(
+  readers: HelpReaders,
+  bindings: Readonly<Record<string, Binding>>,
+  mac = isMac(),
+): InputBindingGroup {
   const out: InputBinding[] = [];
   for (const [name, binding] of Object.entries(bindings)) {
     // not a binding, or one with no trigger this viewer has an input for (`Binding.Empty`): nothing shown
@@ -348,8 +362,9 @@ export class HelpModel {
       manager,
       'keys' in plugin.models ? { edits: pluginKeyEdits(plugin, run, readers), reachable } : { reachable },
     );
-    this.camera = cameraBindings(readers);
-    const title = (label: string) => manager.get(label)?.title ?? label;
+    this.camera = cameraBindings(readers, plugin.config.camera.bindings);
+    const title = (label: string) =>
+      manager.get(readers.boundCommand(label, (id) => !!manager.get(id)) ?? label)?.title ?? label;
     this.clicks = derive(plugin.models.behaviors, (list) => {
       const explained = list
         .filter((b) => b.state === 'on' && b.triggers.some((t) => 'gesture' in t))
@@ -358,8 +373,13 @@ export class HelpModel {
       return table.rows.length ? [table] : [];
     });
     this.basics = derive([this.keys.query, manager.keymap.layers], () =>
-      HelpBasics.filter((b) => this.keys.matches(this.basicText(b))),
+      HelpBasics.filter((b) => (!b.needs || plugin.commands.get(b.needs)) && this.keys.matches(this.basicText(b))),
     );
+  }
+
+  /** Whether a line's button leads anywhere here (a view left out: none). */
+  offers(command: string, args?: object): boolean {
+    return this.plugin.commands.offers(command, { ...args });
   }
 
   /** The keys a Basics line shows now (each command's, as the keymap has them). */

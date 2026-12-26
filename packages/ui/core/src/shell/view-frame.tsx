@@ -14,13 +14,15 @@ import { changedProps } from './badge.js';
 import { type MenuItem, type MenuAt, openMenu } from '../components/context-menu/context-menu.js';
 import { Icon, type IconRef } from '../components/icon/icon.js';
 import { ScrollArea } from '../components/scroll-area/scroll-area.js';
-import { type Child, onCleanup, render, requireScope, Show, type ViewRenderer } from '../dom/index.js';
+import { type Child, Show } from '../dom/index.js';
 import { classes } from './_generated/view.module.css.js';
 import type { ViewRef } from './layout.js';
-import type { ShellLabels } from './shell-labels.js';
+import { ViewHost } from './view-host.js';
 import type { ShellModel, ShellViewContext, ShellViewDef, ViewPlacement } from './shell-model.js';
 import { CutText } from '../components/cut-text/cut-text.js';
 import { cutLineClass } from '../components/cut-text/cut.js';
+
+export { lazyView, ViewHost } from './view-host.js';
 
 /** The context a view of `ref` is rendered with; `placement` is read where it is now (a view moves). */
 export function viewContext(
@@ -63,77 +65,6 @@ export function viewBody(def: ShellViewDef, ctx: ShellViewContext): HTMLElement 
       <div class={classes.footerSlot} data-view-footer="" />
     </div>
   ) as HTMLElement;
-}
-
-/**
- * Mounts a contributed view (a `ViewRenderer`: this runtime's, a custom element, React's) into an element of its own,
- * in a child scope of the current one: paused with it (a folded section, a covered view), disposed with it.
- */
-export function ViewHost<C>(props: { renderer: ViewRenderer<C>; ctx: C; class?: string }) {
-  const owner = requireScope('ViewHost');
-  const scope = owner.child();
-  const host = (<div class={props.class ? `${classes.host} ${props.class}` : classes.host} />) as HTMLElement;
-  const dispose = props.renderer.mount(host, props.ctx, scope);
-  onCleanup(() => {
-    dispose();
-    scope.dispose();
-  });
-  return host;
-}
-
-/**
- * A renderer loaded on its first show (shell §2, Lazy views): `load` is asked when it is first mounted, once (what it
- * gave is kept). A load that fails draws one line in the view, "<what> could not load", with a Retry that asks again;
- * the app goes on. `labels` default to the shell's own (`ShellLabels.loadFailed`, `retry`).
- */
-export function lazyView<C extends ShellViewContext>(
-  load: () => Promise<ViewRenderer<C>>,
-  options: { what: string; labels?: Partial<Pick<ShellLabels, 'loadFailed' | 'retry'>> },
-): ViewRenderer<C> {
-  let loaded: Promise<ViewRenderer<C>> | undefined;
-  const get = () =>
-    (loaded ??= new Promise<ViewRenderer<C>>((resolve) => resolve(load())).catch((e) => {
-      loaded = undefined;
-      throw e;
-    }));
-  return {
-    mount(host, ctx, scope) {
-      let stopped = false;
-      let leave: (() => void) | undefined;
-      const attempt = () => {
-        leave?.();
-        leave = undefined;
-        get()
-          .then((renderer) => {
-            if (!stopped) leave = renderer.mount(host, ctx, scope);
-          })
-          .catch(() => {
-            // a load that failed, or a renderer that threw as it mounted (asked for again at Retry)
-            loaded = undefined;
-            if (stopped) return;
-            host.replaceChildren();
-            const labels = { ...ctx.shell.labels, ...options.labels };
-            leave = render(
-              () => (
-                <div class={classes.loadFailed} role="status">
-                  <span>{labels.loadFailed(options.what)}</span>
-                  <Button variant="ghost" onClick={attempt}>
-                    {labels.retry}
-                  </Button>
-                </div>
-              ),
-              host,
-              scope,
-            );
-          });
-      };
-      attempt();
-      return () => {
-        stopped = true;
-        leave?.();
-      };
-    },
-  };
 }
 
 export interface ViewFrameProps {

@@ -6,7 +6,7 @@
 
 import type { Value } from '@molstar/core/repr/tree';
 import type { SeqRegistryEntry } from '@molstar/seq-core/context';
-import { type Box, HeaderStateNames, type HiddenTrack } from '@molstar/seq-core/render';
+import { type Box, HeaderStateNames, type HiddenTrack, type LensPicture } from '@molstar/seq-core/render';
 import type { IconName } from '@molstar/ui/components/icon/icon';
 import type { HeadersBehavior } from './behaviors/headers.js';
 import type { CardProviderEntry } from './card-provider.js';
@@ -189,8 +189,14 @@ export interface HeaderActionEntry {
   readonly entry: HeaderEntry;
 }
 
-/** What a viewer's registry lists: the core's entries and the viewer's own kinds (header entries, card providers). */
-export type SeqViewerRegistryEntry = SeqRegistryEntry | HeaderActionEntry | CardProviderEntry;
+/** A registry entry of the viewer: a lens's picture (_spec/models.md "Lenses"), asked by `order`, then name. */
+export interface LensPictureEntry {
+  readonly kind: 'lens-picture';
+  readonly picture: LensPicture;
+}
+
+/** What a viewer's registry lists: the core's entries and the viewer's own (header entries, card providers, lens pictures). */
+export type SeqViewerRegistryEntry = SeqRegistryEntry | HeaderActionEntry | CardProviderEntry | LensPictureEntry;
 
 /** What a header (or a menu) is about: its section's address, the track's, the element a menu was opened on. */
 export interface HeaderTarget {

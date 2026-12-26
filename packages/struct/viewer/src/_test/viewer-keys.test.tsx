@@ -56,7 +56,7 @@ const canvas = () => m.el.querySelector<HTMLElement>('[data-msui-stage-canvas]')
 /** A plain button. */
 const buttonOf = (el: Element) =>
   [...el.querySelectorAll<HTMLElement>('button')].find(
-    (b) => (b.getAttribute('aria-label') ?? b.dataset.tip) === 'Reset the camera',
+    (b) => (b.getAttribute('aria-label') ?? b.dataset.tip) === 'Reset camera',
   )!;
 const button = () => buttonOf(m.el);
 const text = () => {

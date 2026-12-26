@@ -3,6 +3,10 @@
   "version": "6.0.0-dev.1",
   "type": "module",
   "description": "Mol* extension that adds background styles: gradients, images and skyboxes",
+  "keywords": [
+    "molstar",
+    "background"
+  ],
   "license": "MIT",
   "repository": {
     "type": "git",

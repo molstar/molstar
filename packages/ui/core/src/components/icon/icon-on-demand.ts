@@ -8,6 +8,7 @@
 // takes alone (a button, a tree): `Icon` with the set, 23 kB, is `icon.ts`. A name of the set draws at once where
 // anything of the page has it (`Icon`, `set.ts`), else the set loads when a name first needs it.
 
+import { derive, isState } from '@molstar/core/reactive';
 import type { Child } from '../../dom/jsx-types.js';
 import { type IconGlyph, type IconName, registeredIcon } from '../../icons.js';
 import { LoadOnce } from '../../load-once.js';
@@ -16,7 +17,10 @@ import { Glyph, type IconLook, strokeSvg, withLook } from './glyph.js';
 /** What draws an icon: a name of the set, or a glyph of the caller's. */
 export type IconRef = IconName | IconGlyph;
 
-/** What a part's `icon` takes: a name or a glyph, drawn here, or a node of the caller's; a string of no icon is none. */
+/**
+ * What a part's `icon` takes: a name or a glyph, drawn here, a state of one (`iconOf` follows it), or a node of the
+ * caller's; a string of no icon is none.
+ */
 export type IconOrNode = IconRef | Exclude<Child, string>;
 
 export interface IconProps extends IconLook {
@@ -97,4 +101,10 @@ export function IconOnDemand(props: IconProps): SVGSVGElement {
   const glyph = String(name).startsWith('<') ? (name as IconGlyph) : registeredIcon(name);
   if (glyph !== undefined) return Glyph({ ...props, glyph });
   return markups ? withLook(ofSet(markups, name), props) : later(props);
+}
+
+/** A part's `icon` as its slot draws it: a name or a glyph as its icon, a state of them as it moves, a node as it is. */
+export function iconOf(icon: IconOrNode): Child {
+  if (typeof icon === 'string') return IconOnDemand({ name: icon as IconRef });
+  return isState(icon) ? derive(icon, (i) => iconOf(i as IconOrNode)) : icon;
 }

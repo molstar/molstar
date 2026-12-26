@@ -1,0 +1,161 @@
+<!DOCTYPE html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>Struct*: a panel in your page</title>
+    <link rel="stylesheet" href="./molstar.css" />
+    <style>
+      .page {
+        --desk: #eef1ee;
+        --paper: #ffffff;
+        --ink: #1d2b26;
+        --quiet: #5c6b65;
+        --line: #d9e0dc;
+        --accent: #0b6e4f;
+        --font: 'Avenir Next', 'Segoe UI', system-ui, sans-serif;
+        box-sizing: border-box;
+        min-height: 100vh;
+        container-type: inline-size;
+        background: var(--desk);
+        color: var(--ink);
+        font: 15px / 1.5 var(--font);
+      }
+      .page[data-page='dark'] {
+        --desk: #101614;
+        --paper: #18211e;
+        --ink: #e2ebe7;
+        --quiet: #93a49d;
+        --line: #2b3833;
+        --accent: #5fd0a5;
+      }
+      .page > header {
+        display: flex;
+        align-items: center;
+        gap: 12px;
+        padding: 12px 20px;
+        border-bottom: 1px solid var(--line);
+        background: var(--paper);
+      }
+      .page > header b {
+        flex: 1;
+        font-weight: 600;
+      }
+      .page > header span {
+        color: var(--quiet);
+        font-weight: 400;
+      }
+      .page :is(header button, .copy, #view) {
+        padding: 5px 12px;
+        border: 1px solid var(--line);
+        border-radius: 8px;
+        background: none;
+        color: inherit;
+        font: inherit;
+        font-size: 14px;
+        cursor: pointer;
+      }
+      .page :is(header button, .copy, #view):hover {
+        border-color: var(--accent);
+      }
+      .page .desk {
+        display: grid;
+        grid-template-columns: minmax(0, 1fr) 340px;
+        align-items: start;
+        gap: 20px;
+        max-width: 1240px;
+        margin: 0 auto;
+        padding: 20px;
+      }
+      @container (max-width: 760px) {
+        .page .desk {
+          grid-template-columns: minmax(0, 1fr);
+        }
+      }
+      .page :is(figure, .side) {
+        margin: 0;
+        overflow: hidden;
+        border: 1px solid var(--line);
+        border-radius: 14px;
+        background: var(--paper);
+      }
+      .page #figure {
+        height: 500px;
+      }
+      .page figcaption {
+        padding: 14px 20px 18px;
+        border-top: 1px solid var(--line);
+        text-wrap: pretty;
+      }
+      .page figcaption p {
+        margin: 0;
+      }
+      .page figcaption sup {
+        line-height: 0;
+      }
+      .page figcaption ol {
+        margin: 10px 0 0;
+        padding-inline-start: 18px;
+        color: var(--quiet);
+        font-size: 13px;
+      }
+      .page figcaption a {
+        color: inherit;
+      }
+      .page .side h2 {
+        margin: 0;
+        font-size: 17px;
+        font-weight: 600;
+      }
+      .page .side p {
+        margin: 2px 0 10px;
+        color: var(--quiet);
+        font-size: 14px;
+      }
+      .page .side > div:first-child {
+        padding: 16px 20px 14px;
+      }
+      .page #export {
+        padding-bottom: 12px;
+      }
+    </style>
+  </head>
+  <body style="margin: 0">
+    <main class="page">
+      <header>
+        <b>Vitamin A in the cell <span>· Figure 2 of 5</span></b>
+        <button type="button" id="theme">Dark</button>
+      </header>
+      <div class="desk">
+        <figure>
+          <div id="figure"></div>
+          <figcaption>
+            <p>
+              <b>Figure 2.</b> Retinoic acid inside CRABP-II (PDB 1CBS, 1.8 Å). Two β-sheets close around
+              it.<sup>1</sup> With it bound, the protein moves into the nucleus.<sup>2</sup>
+            </p>
+            <ol>
+              <li>
+                Kleywegt et al. (1994) <i>Structure</i> 2, 1241–1258.
+                <a href="https://doi.org/10.1016/S0969-2126(94)00125-1">doi:10.1016/S0969-2126(94)00125-1</a>
+              </li>
+              <li>
+                Sessler and Noy (2005) <i>Mol. Cell</i> 18, 343–353.
+                <a href="https://doi.org/10.1016/j.molcel.2005.03.026">doi:10.1016/j.molcel.2005.03.026</a>
+              </li>
+            </ol>
+          </figcaption>
+        </figure>
+        <aside class="side">
+          <div>
+            <h2>Save the figure</h2>
+            <p>Turn the structure until it reads well, then take the picture. The journal asks for 180 mm at 300 dpi.</p>
+            <button type="button" id="view">Write down this view</button>
+          </div>
+          <div id="export"></div>
+        </aside>
+      </div>
+    </main>
+    <script type="module" src="./index.js"></script>
+  </body>
+</html>

@@ -18,10 +18,13 @@ truth, the model holds caches only.
 - **Siblings in the tree's order**: a children list follows the engine tree's child order (each node's path of child
   indices), so a node made again (an undo, a session) sits where its cell is, not last.
 - **Plain labels**: `label` is the cell's label or the kind's (a root structure: its entry id); "1CBS (2)" is the view's
-  (`sceneDisplayLabels`: the second and later of one label numbered, never a label a sibling has), never stored, never
-  used to address.
+  (`sceneDisplayLabels`: by the model each shows where those differ, else the second and later of one label numbered,
+  never a label a sibling has), never stored, never used to address.
 - **A row's `opens`** is its kind's (the command that opens its view); `fetch` says a row's service is fetching or
   failed; a lazy group's `group(id, name)` is `idle`, `pending` or `ready` with a count.
+- **One state a question**: `node(id)`, `children(id, group?)`, `facts(id)`, `group(id, name)` give the same state while
+  the node is there, dropped with it (a node made again has new ones; an id that is no node, a new one a call). Why: a
+  React view asks in its render, and a new source each time subscribes again.
 - **Tags** starting `struct:` are the plugin's own (a component's target) and kept off `SceneNode.tags`.
 
 ### Read a node
@@ -63,11 +66,12 @@ of a mapped param sets the param whole (its form path is the param's), and the c
   `committed(ref)` the engine's. `scene.set-visibility`, `component.set-visibility` and `representation.set-visibility`
   set it as desired state (`config.scene.visibilityUndoable`: a commit, coalesced per gesture, or view state).
 - **An entity's eye rewrites only what changes** (`contents.set-visibility`): the hidden contents are the structure
-  cell's `hiddenParts` flag (each content as JSON; an older session's `struct:contents-hidden:` tag read and dropped at
-  the next change), never a tag: a tag is a version, and a version on the structure marks its whole subtree `pending`
-  (the tree flashed loading). A component is rewritten only when its target holds the content and its compiled type
-  differs; the others keep their version. A component the hide empties clears its subtree to `ok` (core reconcile.md
-  §5): its representation's row says what it is, never loading.
+  cell's `hiddenParts` flag (each content as JSON, with what a text said then as `was`: its words may say something else
+  when it is shown again, or nothing; an older session's `struct:contents-hidden:` tag read and dropped at the next
+  change), never a tag: a tag is a version, and a version on the structure marks its whole subtree `pending` (the tree
+  flashed loading). A component is rewritten only when its target holds the content and its compiled type differs; the
+  others keep their version. A component the hide empties clears its subtree to `ok` (core reconcile.md §5): its
+  representation's row says what it is, never loading.
 - **What is drawn follows every eye on the path**: hiding a structure hides its descendants' drawing without changing
   their eyes; showing it draws exactly those whose eyes are on (`features/scene/visibility.ts`, after each update). Why:
   the engine draws a representation by its own cell's eye only, and a group's eye must restore what it hid.
@@ -75,8 +79,30 @@ of a mapped param sets the param whole (its form path is the param's), and the c
 ### Current structures
 
 `current` by `config.scene.current.rule` (default: named, focused, the selection's, every visible); `currentRule` says
-which chose; `resolveStructures(named)` answers a target that names structures. The selection model feeds the focus and
+which chose; `resolveStructures(named)` answers a target that names structures: all of them gone, none
+(`struct.target.no-structure`), never the next rule's. One that never came (its file is missing) is no default, of any
+command. Why: a component of a removed structure was made, empty, in another. The selection model feeds the focus and
 the selection's structures (`connectCurrent`).
+
+### Numbers
+
+Each structure has a number (`models.scene.numberOf(ref)`; ChimeraX's `#1`): from 1 in the order loaded, its own from
+when it is made to when it is gone, whatever it shows. One place gives them (`models/scene-numbers.ts`), by one rule: no
+two have the same, none moves, and one that is gone gives its number to nothing else until nothing is open. What is made
+in place of another has that one's: `structure.apply-hierarchy` says which (`scene.makeAgain`), else what goes as others
+of its file come. An entry opened as a structure for each of its models has `#2.1`, `#2.2`, by their places, and `#2` is
+all of them: a place stays when it shows another model (`structure.set-model`), and when it is all that is left. A
+further copy of one model (two `structure` nodes of one file in a MolViewSpec document) has a number of its own. What a
+saved view or a step brings back has the number it had when it was saved, if no open structure has it, else the next new
+one (`scene.bringBack`; the step keeps them, plugin › Session › Snapshots). Which model each shows is in its name, where
+that tells some of one name apart: `#2.1 1GRM model 3` (`sceneDisplayLabels`). Why: a removed `#1` must not make `#2`
+another's, and a script that starts from an empty scene must find `#1`. They are a checkpoint level
+(`structure-numbers`), so an undo and a redo give them back (restored before the scene's list follows the tree, so
+numbered when next asked); a session holds them only where they are not 1, 2, 3, what an open gives anyway.
+`scene.describe` always says them. A structure's row in the Scene panel begins with its number only while it is of use
+(`numbersShown`): several structures are open, or a text that names them by it is in use (`useNumbers()`: ChimeraX as
+the plugin's language or the Console's); its menu copies it always (`core.node.copy-number`). Why: `#1` before the one
+structure of a PyMOL user's page says nothing.
 
 ### Facts and lazy groups
 
@@ -85,23 +111,27 @@ the selection's structures (`connectCurrent`).
   atoms: the read under 1 ms, the pass about 20 ms (heavy).
 - `SceneFacts.polymerLengths` (when the structure has a polymer): the longest entity sequence of each polymer kind, the
   presets' fact (Look) for a Scene other row's `when` (ANVIL's Membrane).
+- `SceneFacts.densityMap` (one model whose file says it has a map, or may have one: the engine's own judgement of what a
+  map server can be asked for): Scene's Density row tells a read that failed from an entry with none.
 - `SceneFacts.categories` (when the first model is mmCIF): its categories, the presets' fact (Look) for a section's
   `when` (SB NCBR's Charges: a file that carries partial charges).
 - Facts once read stay computed: a new version (a switch, the structure's object made after the read) computes them
   again, never leaving them `pending`.
 - **Entities** is a lazy group: `children(id, 'entities')` starts it (a Loading row meanwhile, EC-36), entity rows
   (`<structure>/entities/<entity>`) with their leaves under them; an expanded group is computed again for a new version.
-  2,000 chains list under a frame once computed (heavy). The leaves: a polymer's and water's `chain` rows
-  (`…/<label_asym_id>[ <operator>]`, each part of an id URI-encoded so a `/` or a space in an operator (a composite
-  `1_555 2_555`) never splits it; v5's `B [auth A]` where the label and author ids differ), a non-polymer's and a
-  branched entity's `residue` rows, one per instance (`…/<auth_seq_id><ins>`, v5's `HEM 508 | B [auth A]`). Why (the
-  author): a ligand's chain told nothing, its residues are what one picks; a unit may hold several chains (the engine
-  joins waters), so the pass walks chains, not units. A branched entity without a description is named by its
-  saccharides (`Man3GlcNAc2`, the most first; one instance counted, never its copies or an assembly's) when each is a
-  known one; each saccharide row carries its SNFG symbol (`saccharide`: the shape and colors from the engine's
-  carbohydrate constants by its model's component map, a divided shape's second half the engine's secondary color, an
-  unknown saccharide SNFG's flat hexagon; its name `β-D-mannose (MAN)` from the chemical component). An Entities row is
-  a node a target names (`@<row id>`, Targets).
+  In a structure of moved copies every chain's id has its operator, the one in place too (`B ASM_1`, its label
+  `B | ASM_1`), so a row is one copy's; an id without it means every copy. 2,000 chains list under a frame once computed
+  (heavy). The leaves: a polymer's and water's `chain` rows (`…/<label_asym_id>[ <operator>]`, each part of an id
+  URI-encoded so a `/` or a space in an operator (a composite `1_555 2_555`) never splits it; `A [B in the file]` where
+  the author and label ids differ), a non-polymer's and a branched entity's `residue` rows, one per instance
+  (`…/<auth_seq_id><ins>`, `HEM 508 | A [B in the file]`, the words of Interaction › Labels). Why (the author): a
+  ligand's chain told nothing, its residues are what one picks; a unit may hold several chains (the engine joins
+  waters), so the pass walks chains, not units. A branched entity without a description is named by its saccharides
+  (`Man3GlcNAc2`, the most first; one instance counted, never its copies or an assembly's) when each is a known one;
+  each saccharide row carries its SNFG symbol (`saccharide`: the shape and colors from the engine's carbohydrate
+  constants by its model's component map, a divided shape's second half the engine's secondary color, an unknown
+  saccharide SNFG's flat hexagon; its name `β-D-mannose (MAN)` from the chemical component). An Entities row is a node a
+  target names (`@<row id>`, Targets).
 - The model's pending lazy work is a settle source (`derived`).
 
 ### Components
@@ -175,7 +205,7 @@ switched type draws as Show as draws it (a spacefill with a uniform size drew ev
 | `component`      | `component.add`, `.modify`, `.rename`, `.set-visibility`, `.remove`, `.list`; `contents.get`, `contents.set-visibility`                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                      | commit / read |
 | `representation` | `representation.set` (its `params` the type's own, a group made again for another type: v5's every param; `label` names the component it makes, `replace` removes its other types in the same step), `.update` (a path; a mapped `name` starts from its defaults), `.remove`, `.set-visibility`; `color-by` (its `params` the theme's own, likewise)                                                                                                                                                                                                                                                                                                                                                         | commit        |
 | `camera`         | `camera.frame`, `.reset`, `.back` (its own history, `config.camera.historySize`), `.orient`, `.reset-axes` (v5's), `.set-projection`, `.snapshot`, `.set`                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                    | view / read   |
-| `canvas`         | `canvas.set` (the look), `canvas.set-shown-background`                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                       | commit / view |
+| `canvas`         | `canvas.set` (the look), `canvas.set-shown-background`, `canvas.set-shown-look`                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                              | commit / view |
 | `export`         | `export.image` (a dry run: its `ExportPlan`)                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                 | output        |
 
 - Camera moves need a view (`when`); `camera.set`, `camera.snapshot` and `camera.frame` work on the pending camera
@@ -189,24 +219,46 @@ switched type draws as Show as draws it (a spacefill with a uniform size drew ev
   pressed one by one.
 - **Hidden contents** (F-COMP-5): `contents.set-visibility` hides an entity, chain or residue (an Entities row,
   `@<structure>/entities/<entity>[/<chain>[/<residue>]]`) or any target from every component of the structure, kept on
-  the structure cell (`struct:contents-hidden:`); each component selects its target less them, so an emptied one comes
-  back when shown. An Entities row's `visible` says whether it is hidden. A session saved before the label ids hid a
-  chain as `<entity>/<auth_asym_id>[ <operator>]`: its chain's and residues' rows read hidden by it, and showing one
-  removes it (each leaf keeps its chain's author form). Why: a saved session's hidden chains must stay hidden.
+  the structure cell (Visibility); each component selects its target less them, so an emptied one comes back when shown.
+  **What an eye says is what is drawn**, after any order of commands:
+  - One place compiles them (`features/component/hidden.ts`): an eye's press, and `followHidden` at the end of every
+    lane run, in its step (`runs.finish`), and after a trajectory's frame, wherever the atoms under a structure's
+    components, the components or the contents changed since it last looked. Nothing hidden, or the same atoms at other
+    places (a trajectory's next frame): nothing is compiled. A component leaves out a content it holds atoms of now, one
+    it leaves out already, and one found by distance (it may reach in at the next frame). Why: an eye pressed in an
+    assembly without those atoms was wrong back in the first, and a fix per command would miss the next command.
+  - **A preset keeps what is off, off**: its components are compiled as any other. Why: the eyes are the structure's,
+    not a component's; a look changed must not show what was put away, nor an eye say off over atoms that draw.
+  - **An Entities row's eye is its atoms'** (`hiddenLeaves`): `visible` while none of them is hidden, whatever hid them
+    (a row, a text, an older session's author ids); `partly` (`shown` of `atoms`) while some are; an entity's is the sum
+    of its rows'. Each copy of an assembly has its own row and state.
+  - **A row turned on shows all of it, and only it**: a content keeps what it said beside what is on again of it
+    (`less`), so what is not in the structure now (another assembly's chains, another model's residues) stays hidden,
+    and its own words show the rest; it goes when nothing of it is left in any copy or model of the file (over 100
+    models, or ones read from coordinates, it stays, hiding nothing). A text turned on takes back what that text hid;
+    one that hid nothing itself shows its atoms, so "already shown" is said only of atoms that are.
+  - **Copies**: where nothing is copied (the plain model, an assembly of one) a chain is off when all the copies it had
+    where it was pressed are off (`copies`), drawn when any is on; back in the assembly each is as it was. An eye
+    pressed in the plain model is every copy's. Why: one copy put away is not the chain put away.
+  - **`representation.hide`** is read by the eyes too (its layers over the row's atoms), and one press on the row takes
+    it back (`representation.show`) in the same step. A person's own full transparency is not a hide.
+  - Limits: a component made outside a command (the engine's builders) draws hidden atoms until the next command; a
+    document's update that makes a new structure shows it whole.
 - **Hide and show** (`representation.hide`, `representation.show`: the representation feature's lazy commands, their
   code `hide.ts`): hide adds a transparency layer of 1 over the target (the looks' `representation.add-layer`; live
   parts read now, held compiled as a one-part union `expression`: a place of its own, so it never replaces a person's
-  transparency layer); only the layers hide and show wrote count as hides (marked `role: 'hide'`, at 1 or a show's
-  `clear`), never a person's transparency of 1 (PyMOL's `set transparency, 1`: Show leaves it, Hide hides on top). Show
-  removes the hides at the target's place, and where a wider hide covers the target (their atoms meet) adds a `clear`
-  one; else `Nothing hides it`, no step. One step each (a group of the layer commands: a lane run never runs another
-  directly), said in words: the step "Hide 1 residue", the message "Hidden: A 23–38 · 16 residues, transparency 100 %"
-  ("Shown: …"; the live selection by its words, Selection › Words, beside other kinds its atoms' count; else the
-  target's), so the status toast says what was done with Undo (its layer runs quiet: one line, not "Added transparency…"
-  too); a target that selects nothing is `struct.target.not-found`; the live selection holding other kinds only (a
-  volume's cells) is `struct.selection.empty` with why ("Select atoms first (the selection is 4 volume cells)"): hide
-  reads atoms, a volume or a shape hides from its node (its eye), since a layer has no volume cells (the bar's Hide
-  greyed the same). Why layers: hide then show restores the same look, a hide never splits a component.
+  transparency layer); only the layers hide and show wrote count as hides (marked `role: 'hide'`, at 1; an older
+  session's show at `clear`), never a person's transparency of 1 (PyMOL's `set transparency, 1`: Show leaves it, Hide
+  hides on top). Show takes the hides off the target: one that lies in it goes, a wider one keeps the rest (its place
+  `subtract` the target), so what lay under it, a person's half transparency, is there again; else `Nothing hides it`,
+  no step. One step each (a group of the layer commands: a lane run never runs another directly), said in words: the
+  step "Hide 1 residue", the message "Hidden: A 23–38 · 16 residues, transparency 100 %" ("Shown: …"; the live selection
+  by its words, Selection › Words, beside other kinds its atoms' count; else the target's), so the status toast says
+  what was done with Undo (its layer runs quiet: one line, not "Added transparency…" too); a target that selects nothing
+  is `struct.target.not-found`; the live selection holding other kinds only (a volume's cells) is
+  `struct.selection.empty` with why ("Select atoms first (the selection is 4 volume cells)"): hide reads atoms, a volume
+  or a shape hides from its node (its eye), since a layer has no volume cells (the bar's Hide greyed the same). Why
+  layers: hide then show restores the same look, a hide never splits a component.
 - **Bonds** (F-STRUCT-3): the structure cell's `bonds` choice; the `structure` feature brings the `none` and `per-unit`
   providers beside the built-in. **The unit cell** (F-STRUCT-4): the model's unit-cell shape, made the first time, then
   its eye; one cell a model, found whether a command or a preset made it (the node is `owned`, its `model` the
@@ -244,7 +296,8 @@ selections are the saved form.
   command returns the model's kept atom count, never a count of the selection. `selection.set-granularity` turns Select
   mode on (F-SEL-2) and takes the `select` gesture only: another gesture joins when its pick reads a level at run time
   (hover with the toolbar's level sets), its level `config.interaction.granularity.*` until then; `selection.set-mode`
-  is the canvas's click mode (`config.interaction.clickMode`, `interact`).
+  is the canvas's click mode (`config.interaction.clickMode`, `interact`), the other one with no `mode`: S on the
+  canvas.
 - **Toggle** removes the target when all of it is selected, else adds it; a target on a chain's copies (a band row
   standing for them) is selected where any copy has all of its part (`Sel.containsOnACopy`): a click on a residue a copy
   has selected removes it from every copy, else adds it to every copy (a row shows a residue selected when any copy has
@@ -266,29 +319,29 @@ selections are the saved form.
   toggle off or an intersect drops those no longer selected. `selection.move-addition { index, to }` reorders them and
   `selection.remove-addition { index }` drops one from the picks only (what is selected stays: v5's history entry
   removed); both `view`, a place past the list or a `to` that is not finite is `struct.selection.no-addition`. A pick in
-  words is the model's `nameOf(loci)` (`selection/names.ts`, one printer for every view naming a residue or a chain:
-  v5's `lociLabel` form, the label numbering first and the author's in brackets where it differs, "ARG 108 [auth 111]",
-  a chain "B [auth A]", an atom by its label atom id, "CA · ARG 108 [auth 111] · A"; larger, its address), the name
-  `measurement.list` gives a point.
+  words is the model's `nameOf(loci)` (`selection/names.ts`, one printer for every view naming a residue or a chain: the
+  hover label's words on one line, the person's numbering first and the other in brackets where it differs, "ARG 111
+  [108 sequence]", a chain "A [B in the file]", an atom by its label atom id, "CA · ARG 111 [108 sequence] · A"; larger,
+  its address), the name `measurement.list` gives a point.
 - **Words** (`src/selection/words.ts`, one printer: the summary's `label`, a part's `words`, a history entry's `label`,
   the status words that name the selection, `core.residue`'s line over several residues): where, then how many, in
-  `config.targets.numbering` (author chain ids and numbers with insertion codes by default, as the sequence shows them):
-  "A 23–38, 52–60 · B 7 · 26 residues". A range goes on only to the next number, or to the next insertion code of the
-  same number (22–24 holds 23A and 23B; 23B–24): a missing residue or a jump (100, 1001) starts another, so a range
-  never claims residues the structure lacks. Residues sharing one number (microheterogeneity) are one, in the range and
-  the count. A non-polymer's residues of one name by it ("A 37–38, HEM 501", "A HOH 601–603"); the first three ranges,
-  then "+4 more ranges". One residue by its name and chain, "ALA 23 A (8 atoms)", a ligand or another non-polymer
-  residue "HEM 501 A", atoms of one residue "ALA 23 A · 3 atoms", one atom "ALA 23 A · atom CA". Several structures each
-  named before their first chain (the scene's display labels, "1CBS A 23–24 · 1CBS (2) A 23–24 · 4 residues"). A chain
-  carries its operator ("A (ASM-2)") only for a symmetry or assembly copy beside another copy (an operator with an
-  assembly or a symmetry op, its symmetry group holding several units): a structure moved (superposed, transformed) is
-  its chains as they are. The summary's `name`, a component's default name: the first range, "…" where more follow, then
-  how many ("A 21… · 4 residues"; never "+N more"). **Cost**: made only when read by what draws them (the summary's
-  `label` and `name`, a part's `words`, the bar's state are getters), each kept with the numbering it was made in and
-  made again in another; a walk of the residues (a residue's end found by search, never its atoms), each unit's runs
-  kept by `Sel` as its counts are (a toggle walks the units it touched); the hover's walk stops past the ranges it names
-  ("A 1–5, 7, 9 · more ranges · 120 residues", the count the target's), kept per loci. Why: a count alone ("16
-  residues") does not say where; the ranges do.
+  `config.targets.numbering` (author chain ids and numbers with insertion codes by default): "A 23–38, 52–60 · B 7 · 26
+  residues". A range goes on only to the next number, or to the next insertion code of the same number (22–24 holds 23A
+  and 23B; 23B–24): a missing residue or a jump (100, 1001) starts another, so a range never claims residues the
+  structure lacks. Residues sharing one number (microheterogeneity) are one, in the range and the count. A non-polymer's
+  residues of one name by it ("A 37–38, HEM 501", "A HOH 601–603"); the first three ranges, then "+4 more ranges". One
+  residue by its name and chain, "ALA 23 A (8 atoms)", a ligand or another non-polymer residue "HEM 501 A", atoms of one
+  residue "ALA 23 A · 3 atoms", one atom "ALA 23 A · atom CA". Several structures each named before their first chain
+  (the scene's display labels, "1CBS A 23–24 · 1CBS (2) A 23–24 · 4 residues"). A chain carries its operator ("A
+  (ASM-2)") only for a symmetry or assembly copy beside another copy (an operator with an assembly or a symmetry op, its
+  symmetry group holding several units): a structure moved (superposed, transformed) is its chains as they are. The
+  summary's `name`, a component's default name: the first range, "…" where more follow, then how many ("A 21… · 4
+  residues"; never "+N more"). **Cost**: made only when read by what draws them (the summary's `label` and `name`, a
+  part's `words`, the bar's state are getters), each kept with the numbering it was made in and made again in another; a
+  walk of the residues (a residue's end found by search, never its atoms), each unit's runs kept by `Sel` as its counts
+  are (a toggle walks the units it touched); the hover's walk stops past the ranges it names ("A 1–5, 7, 9 · more ranges
+  · 120 residues", the count the target's), kept per loci. Why: a count alone ("16 residues") does not say where; the
+  ranges do.
 - **Clear's icon** (`selection.clear`, and every view's clear of the selection): `square-dashed-x`, a dashed outline
   crossed out; a close stays `x`. Why: an "X" for Clear reads as a close.
 - **The history**: a set, a replace (invert, expand, around) or a clear of a non-empty selection keeps the one before,
@@ -298,9 +351,31 @@ selections are the saved form.
   reads back to exactly these atoms in each structure; else exact atoms with the structure hash (past
   `config.component.fromSelection.maxRanges`, a chain id in two units, coarse units; EC-274).
 - **Structures change** (one model write): a structure gone leaves the selection, its additions and its history entries
-  (EC-273). A new version keeps the atoms by unit when every unit is there again with the same model and invariant id (a
-  property, a representation); else (an assembly or a symmetry switch: new units) it re-resolves from the address the
-  atoms printed as before the switch, and drops them past the range limit.
+  (EC-273), and so does one whose ref holds another entry (`sameStructure`, `selection/identity.ts`: neither a model of
+  its file nor its entry: one id, and for the most part one sequence each, aligned: 80 % of the shorter, some residues
+  not modeled or a few changed; with no polymer the same atoms and bonds, hydrogens aside). Why: the same numbers are
+  other residues there, and an id alone tells nothing (`model`, a format's name, an archive's id on another file). A new
+  version keeps the atoms by unit when every unit is there again as it was (operator, hierarchy, elements: a property, a
+  representation, a frame); else **by name** (`places.ts`: an assembly, model or symmetry switch, the file again without
+  some residues): model, both chain ids, the copy's operator, both residue numbers with the code, the component, the
+  atom and its alternate location, and among those that share all of that (an SDF's carbons, waters without numbers)
+  which one it is and of how many, found at their new indices, those missing left out: another count of that name is
+  missing, as nothing tells which went; so is every atom of a chain whose letters at the same numbers are others
+  (another chain under its letters, one numbered anew: along it, and beside the residue). What is of no polymer (a
+  ligand, a water) and not under the file's chain id is the one residue of the author's chain, number, code and
+  component, where there is one and was one: the PDB reader makes its own chain ids, so an entry's PDB and mmCIF files
+  differ in nothing else there. **A residue of one atom** is its atom (a picked or typed water stays its O once the file
+  has hydrogens), unless it was picked as a residue (`ofResidues`: a pick or a selection at a residue's level or above),
+  which stays the residue. Shown on other atoms, as no name tells them: waters numbered anew in a revised file (water 5
+  is now 4); one of a name taken out and another put in; atoms of one name in another order in a ligand; two like
+  ligands whose numbers and chains change over; two chains of one sequence with their letters changed over; alternate
+  locations A and B changed over. Hidden though it may be there, on purpose: a PDB file without SEQRES whose numbers are
+  offset (its sequence starts elsewhere); a residue added at the start that moves the file's numbers only; one water
+  fewer where all are numbered 0; the same file under another id. A copy that is not there (its operator is not the new
+  assembly's) is the first copy that is. The one identity of whatever keeps exact atoms: the selection, the focus and
+  its history, a hover, a highlight, a mark (`moveTarget`), a measurement (strictly: below). Why by name: a unit's index
+  is another atom as soon as one before it is gone, and an address does not read back where numbers repeat (a fusion) or
+  run backwards.
 - **Reactions** (`src/selection/reactions.ts`, each one named trigger and effect): the selection follows its structures;
   its atoms are written to the engine's selection manager and marks once per frame, only the structures that changed and
   those with a representation the engine made, recreated or rebuilt since (the bridge's `representations`), always from
@@ -391,17 +466,35 @@ and device): never saved, no undo step, the look keeps its own; none when the lo
 | selection | `models.selection`           | `selection.*`                          | no (named: yes, yes) |
 | focus     | `models.focus`               | `focus.set`, `.again`; a switch clears | no                   |
 | hover     | `models.hover` (interaction) | the canvas, `hover.set`                | no                   |
+| highlight | `models.highlight`           | `highlight.set`, `.clear`, by channel  | no                   |
+
+A highlight channel lights atoms (`target`) or a part of a volume, a shape or a particle list (`part`, as a selection
+command takes it, at that kind's level). `menu`, what an open menu is about, is over the hover, in the band too.
+
+A target of the hover, a highlight channel or a mark that names a structure goes when that ref holds another entry or
+none of its exact atoms is in what is there now, and is on those that are (`followStructures`; Selection, Structures
+change); one that names no structure is of whatever is there.
 
 Each surface binds the same models; a host reads and sets them through the same commands.
 
 ### Named
 
-A **named selection** is a committed target: `selection.save-named { name, target? }` stores the selection's
-`asTarget()` (or the target given, its live parts read now) in the `selections` checkpoint level, a `commit` (undone by
-Undo); `selection.apply-named` selects it again (`view`); `selection.remove-named` removes it (`commit`). Saving under a
-name in use replaces it (`config.selection.saveNamed.onExisting`: `replace`; `suffix` names it "Ligands (2)"). A named
-selection that selects nothing here is `not-found` by its name and kept (EC-271). Its name reads as a target, and inside
-PyMOL text. There are no "groups": a named selection is the group.
+A **named selection** is atoms: `selection.save-named { name, target?, onExisting? }` stores what the target (else the
+selection) selects now, for each structure its own (an address where it reads back, else a query of the very atoms;
+`per` where they differ), in the `selections` checkpoint level, a `commit` (undone by Undo). So whatever can be selected
+can be saved, and a structure loaded later is not in it; the message says how many atoms. Why not the text it was given
+in: one name must not mean other atoms once something else is open. **It lives as long as what was loaded**, like its
+number (Scene › Numbers): a structure made again of the same file (a preset, a unit cell, every model) takes its names
+over (`named.ts`, `namedNow`), and only removing it ends them; Undo brings it back with its names. A name is a **place**
+in the file, so an assembly or a symmetry gives it copies. `selection.apply-named` selects it again (`view`);
+`selection.remove-named` removes it (`commit`). Saving under a name in use replaces it (`onExisting`, by default
+`config.selection.saveNamed.onExisting`: `replace`; `suffix` names it "Ligands (2)"). A target that selects nothing now
+is kept as it was written, for the structures there are, and is `not-found` by its name while it selects nothing
+(EC-271).
+
+**One store**: the command language's names are these (`select site, …` saves one). A name reads as a target, and inside
+the text of every language where it is none of that language's words, in any case. A session keeps them (`selections`),
+each structure by its id. There are no "groups": a named selection is the group.
 
 ## Focus
 
@@ -411,16 +504,16 @@ story step keeps the camera and a component instead).
 - `focus.set { target, surroundings | radius (v5's: 1–10 Å by 1), frame, showInteractions (on, as v5) }` resolves the
   target in every structure it selects atoms in (EC-72: each focused, its surroundings drawn in each, framed together;
   the message says how many), writes the engine's focus (one structure's loci, the others in the entry's `more`), names
-  it as v5's focus did (`label`: `REA 200 | A`; in several, each structure's as Scene names them, three at most and "and
-  N more structures"), and frames the camera when `frame` (`config.focus.frame`, on; `config.focus.radius`, 5 Å). Why
-  each: the author (2026-12-02), asked whether a selection across structures focuses one part or is refused: "should we
-  create focuses for both structures then?" A focus moved to other structures empties the drawing in those left. The
-  same again changes nothing (F-FOCUS-1). The same target with other options refocuses without framing, unless it turns
-  `frame` on: why, the inspector's options change the drawing, and the camera stays where the person put it (framing
-  again is `camera.frame`). What is stored is what it selects, never the live selection nor a node's ref: a `@<node>`
-  target is stored as the node's own target (a structure's all, a component's selection; `targets.snapshot`). Why: a
-  rebuild replaces a component's ref, and what reads the focus later (`focus.again`, the `focus` target, a layer's live
-  target) said "No structure or component".
+  it as every part is (`shortName`; `label`: `REA 200 · Chain A`; in several, each structure's as Scene names them,
+  three at most and "and N more structures"), and frames the camera when `frame` (`config.focus.frame`, on;
+  `config.focus.radius`, 5 Å). Why each: the author (2026-12-02), asked whether a selection across structures focuses
+  one part or is refused: "should we create focuses for both structures then?" A focus moved to other structures empties
+  the drawing in those left. The same again changes nothing (F-FOCUS-1). The same target with other options refocuses
+  without framing, unless it turns `frame` on: why, the inspector's options change the drawing, and the camera stays
+  where the person put it (framing again is `camera.frame`). What is stored is what it selects, never the live selection
+  nor a node's ref: a `@<node>` target is stored as the node's own target (a structure's all, a component's selection;
+  `targets.snapshot`). Why: a rebuild replaces a component's ref, and what reads the focus later (`focus.again`, the
+  `focus` target, a layer's live target) said "No structure or component".
 - `add`: the target joined to what is focused (a union of the two), when it is in the focused structures (v5's
   shift-click); in another structure it is focused alone.
 - The focused structure (`focus.structure`, the first of `focus.structures`) is the current rule's `focused` (plugin ›
@@ -430,10 +523,14 @@ story step keeps the camera and a component instead).
   as an expression has no structure ref, so one kept from the old session matched atoms of the next one's structures and
   showed under Recent.
 - **History**: recent foci newest first, deduplicated, bounded (`config.focus.history.limit`, 10);
-  `focus.again { index }`, `focus.history`.
+  `focus.again { index }`, `focus.history`. One whose structure's ref holds another entry is out of it until its own is
+  back, and so is one none of whose exact atoms is there.
 - **On a structure change** (EC-276): any of its structures gone or switched, the focus clears (the model's), its
-  history entry kept; a switch keeps its target as `focus.lost`, which `focus.behavior.on-switch` (off) focuses again
-  after the switch and after its undo or redo.
+  history entry kept; a switch (never another entry under the ref) keeps its target, on its atoms now, as `focus.lost`,
+  which `focus.behavior.on-switch` (off) focuses again after the switch and after its undo or redo.
+- **Kept over a replaced tree** (`data.load-mvs`, whose tree holds none of the focus's cells): the same structures still
+  there, the focus stays: the engine's, cleared by the load, is set again and drawn again; the camera is the load's.
+  Why: the model said "focused" over nothing drawn, and the same `focus.set` answered "Already focused".
 - **Entries** (`focus.entries { structures? }`, `read`): v5's focus menu's entries per current structure, each a bundle
   target (its exact atoms on the structure's version): a BIRD molecule per chain, a non-polymer per residue instance
   (two HEM copies, two entries), a branched entity (carbohydrates) per residue, polymers not listed (a chain is focused
@@ -441,6 +538,30 @@ story step keeps the camera and a component instead).
   name first when it has one entry); an entity of 2000 entries or more is left out. Computed on the call, once per
   structure version: a list nobody opens costs nothing.
 - `focus.keep` makes the focus a component (its surroundings as an `around` target), a `commit`.
+
+### Its end
+
+A focus ends by `focus.clear` (its button), `focus.escape`, `focus.leave` (a click on nothing; with nothing focused it
+resets the camera) and `focus.toggle` (a click on what is focused: the very atoms, per structure; else it focuses):
+
+- **What it moved goes back, by the one gesture**: the camera to the view before the first focus of a row, eased, its
+  moves off `camera.back`'s history (`CameraWayBack`), and the sequence's zoom (Sequence › Link). Why: the author,
+  2026-12-25: leaving a focus is one act, not one a view.
+- **A camera set on purpose since stays**, whoever set it (`Camera.placements`): a person's turn, wheel or key, a camera
+  command by anyone (an app's too), a load that frames. The band stays by its hands' moves, on its own. Such a move
+  between two focuses begins a new row there. A focus that did not frame holds nothing. Why: the way back would undo a
+  view somebody chose after the focus.
+- **What only runs on does not count**: a spin, a rock. The camera goes back all the same, and a spin that still runs
+  goes on from there. Why: a molecule left spinning stayed close up when its focus ended.
+- **A story's step ends the focus**: the camera is where the step says, else it goes back; the band goes back. Its
+  drawing is gone before the step's tree is made. Why: the live behaviors are kept in that tree, and one kept as it was
+  being removed would stay with no owner.
+- **A focus gone with its structure**, or by a switch (an assembly, a model): the camera stays and its way back is
+  dropped; the band goes back on a switch, its structure being shown still. A load keeps the focus while its structure
+  is there.
+- **It is taken back** by `focus.again`: the viewer's "Focus cleared · Restore".
+- **A failed step gives it back** (`hold`), way back included, whatever cleared it meanwhile: the structure changed or
+  gone and restored.
 
 ### Escape
 
@@ -497,13 +618,28 @@ made by the engine's measurement manager as scene nodes (`measurement`) in their
 - The same kind over the same atoms returns the existing one, `changed: false` (F-MEAS-2).
 - `.set-visibility`, `.remove` (with its atoms' selection cell), `.list`, `.set-options`, all `commit` but `list`
   (`read`).
+- **Another entry** (`made-on.ts`): the engine keeps the atoms by unit and index, so in another structure under the ref
+  the number would be of atoms nobody chose. On the structure it was made on its atoms are the engine's own, no name
+  read and nothing written. Each point's atoms are also kept by name (Selection, Structures change) and found again when
+  another structure stands there, strictly: all of a point's atoms, in their own copies (a measurement within one copy,
+  or of the same atoms in every copy, in any one that has them), else the measurement measures nothing. Found: the
+  bundles are written anew at their new indices (no step; an undo brings the old ones back and they are found again).
+  Until then, and where one is missing or it is another entry (`sameStructure`), it is not drawn whatever its eye:
+  hidden as the engine makes the drawing, before a frame shows it. Read there with `madeOn` ("1CBS", a file without an
+  id by its name), `why` ("made on 1CBS", "ALA 12 · A is not in the structure", "… is GLY in the structure", "C · LIG 1
+  · L: 5 are named so in the structure, not 6", "A has another sequence in the structure"), no value and no points; back
+  once its atoms are. A frame of the same atoms reads no name and writes nothing. The names are a tag on its atoms' cell
+  (`made-on:<point>:<json>`, long runs of whole residues as one line), so they are saved and undone with the scene; a
+  measurement without one (other code's, an older session's), or with one that does not read (its shape is checked,
+  `isPlaces`, `isEntryFacts`), is of the structure it is first seen on, where its indices are atoms of it. Coarse units
+  have no names: of their structure only.
 - **Read** (`read.ts`): `.list` gives each measurement its `ref`, `label`, `kind`, `value` ("3.42 Å", "109.47°": a
-  distance in its own unit; none for a label, orientation, plane), `points` (each its structure, its name in v5's form,
-  "CA · ARG 108 [auth 111] · A", "REA 200 · B [auth A]" (`nameOf`), and its exact atoms as a target), `visible`, and
-  `style`: its own options (v5's per-measurement params) as values and the engine's definitions relabelled, the kind's
-  `MeasureStyleKeys` in order (distance: Label text, Unit, Text color, Text size, Line color, Line width; angle,
-  dihedral: Label text, Text color, Text size, Color, Line width; label: the text three; orientation, plane: Color,
-  Size). Why one read: a view lists, names and edits from it without the engine.
+  distance in its own unit; none for a label, orientation, plane), `points` (each its structure, its name as `nameOf`
+  says it, "CA · ARG 111 [108 sequence] · A", "REA 200 · A [B in the file]" (`nameOf`), and its exact atoms as a
+  target), `visible`, and `style`: its own options (v5's per-measurement params) as values and the engine's definitions
+  relabelled, the kind's `MeasureStyleKeys` in order (distance: Label text, Unit, Text color, Text size, Line color,
+  Line width; angle, dihedral: Label text, Text color, Text size, Color, Line width; label: the text three; orientation,
+  plane: Color, Size). Why one read: a view lists, names and edits from it without the engine.
 - `.set-options { values }`: every measurement's (the manager's `distanceUnitLabel`, `textColor`, as v5's options);
   `{ ref, values }`: that measurement's own, merged into its params, one engine update. An option the kind has not is
   refused before anything runs (`invalid`, `field: 'values'`, `struct.measurement.no-option`), and so is a value its
@@ -523,7 +659,9 @@ made by the engine's measurement manager as scene nodes (`measurement`) in their
   the button does); all `view`, unrecorded, no step. The last pick runs `measurement.add` as the pick runs (a group
   joined by its signal: inside a group, that group's step; its origin), its own step (an undo removes it); the picks go
   once it is made, and a failed add fails the pick with its code, the tool keeping the picks before it. A pick of a
-  structure gone is dropped (the tool waits for another). Escape on the canvas scope ends it while it measures
-  (`measurement.behavior.tool-keys`; otherwise the key goes on: the viewer's ladder). Picks are commands: nothing runs
-  per pointer move. On the canvas it is the `measure` tool (plugin › Tools › Tool mode): its clicks are its picks. Why
-  commands: a view's own pick (`scene.pick`), a host and a test pick the same way.
+  structure gone is dropped (the tool waits for another). The picks so far are marked (`models.highlight`, an owner a
+  pick: `measure:1`…), so the canvas and the band show what is measured from, until it is made or left. Escape on the
+  canvas scope ends it while it measures (`measurement.behavior.tool-keys`; otherwise the key goes on: the viewer's
+  ladder). Picks are commands: nothing runs per pointer move. On the canvas it is the `measure` tool (plugin › Tools ›
+  Tool mode): its clicks are its picks. Why commands: a view's own pick (`scene.pick`), a host and a test pick the same
+  way.

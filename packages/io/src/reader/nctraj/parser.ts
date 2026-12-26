@@ -1,7 +1,8 @@
 /**
- * Copyright (c) 2022 mol* contributors, licensed under MIT, See LICENSE file for more info.
+ * Copyright (c) 2022-2026 mol* contributors, licensed under MIT, See LICENSE file for more info.
  *
  * @author Alexander Rose <alexander.rose@weirdbyte.de>
+ * @author David Sehnal <david.sehnal@gmail.com>
  */
 
 import { Task } from '@molstar/core/task';
@@ -23,7 +24,7 @@ export interface NctrajFile {
 async function parseInternal(data: Uint8Array) {
   // http://ambermd.org/netcdf/nctraj.xhtml
 
-  const nc = new NetcdfReader(data.buffer);
+  const nc = new NetcdfReader(data);
 
   const f: Mutable<NctrajFile> = {
     coordinates: [],

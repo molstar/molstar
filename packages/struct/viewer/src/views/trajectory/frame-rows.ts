@@ -13,10 +13,10 @@ import type { Ref, StructPlugin } from '@molstar/struct-plugin';
 import type { SceneGroup } from '../scene/scene-tree.js';
 import { trajectoryOf } from './frames.js';
 
-/** The groups whose rows are picked as a node is (each has an inspector). */
-const PickedGroups: readonly SceneGroup[] = ['sequence', 'trajectory'];
+/** The groups under a structure. */
+const PickedGroups: readonly SceneGroup[] = ['sequence', 'trajectory', 'entities', 'components', 'other'];
 
-export const isPickedGroup = (group: SceneGroup | undefined): group is SceneGroup =>
+const isPickedGroup = (group: SceneGroup | undefined): group is SceneGroup =>
   group !== undefined && PickedGroups.includes(group);
 
 /** A picked group row's key (`<structure>/<group>`) read back; undefined for a node's id. */

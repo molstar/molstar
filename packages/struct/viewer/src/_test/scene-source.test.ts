@@ -127,11 +127,16 @@ describe("a structure's source (v5's Source panel)", () => {
     await load1cbs(plugin);
     const source = await inspectStructure();
     const follow = vi.spyOn(source, 'follow');
-    model!.current.value!.toggleVisible();
+    const eye = (visible: boolean) => {
+      const id = model!.current.value!.node.value.id;
+      const commands = () => plugin.commands as never;
+      void plugin.commands.transactions.edit(plugin.models.scene.eyeSpec(id, commands), visible);
+    };
+    eye(false);
     expect(follow).toHaveBeenCalled();
     await plugin.commands.transactions.idle();
     await read();
-    model!.current.value!.toggleVisible();
+    eye(true);
     await plugin.commands.transactions.idle();
     await read();
     follow.mockRestore();

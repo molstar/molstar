@@ -17,6 +17,8 @@ import {
 } from '@molstar/core/util/assets-policy';
 import { ReadOrigins, type ReadOrigin, type SecurityCode } from './codes.js';
 
+export type { ReadOrigin };
+
 /** One origin's policy. */
 export interface StructSecurityPolicy {
   /** The schemes of absolute locations (`https:`, `file:`, `blob:`, `data:`). */
@@ -42,6 +44,14 @@ export type HostSecurityDefaults = Readonly<Record<ReadOrigin, StructSecurityPol
 export interface ReadContext {
   /** Relative locations resolve against it and stay under its folder; none: relative locations are refused. */
   readonly base?: string;
+  /**
+   * The page's address now, where no `base` is given (a page's plugin; read at each judgement, as the address and
+   * `<base>` change): relative locations resolve against it, an absolute one on its origin is judged as the relative
+   * one it equals, and what the person or the host names may be anywhere on that origin, not only under its folder.
+   */
+  readonly page?: () => string | undefined;
+  /** More folders whose files are the page's own, each by an absolute address in it (`config.security.folders`). */
+  readonly folders?: readonly string[];
   /** `file:` locations are read under it only (an absolute path or a `file:` URL). */
   readonly root?: string;
   /** `config.security.dataUrlMaxBytes`: 16 MB. */
@@ -56,6 +66,8 @@ export interface ReadGrant {
   readonly url: string;
   readonly credentials: 'omit' | 'same-origin' | 'include';
   readonly redirect: 'follow' | 'error';
+  /** What a document names is not told whose page reads it. */
+  readonly referrerPolicy?: 'no-referrer';
   readonly maxBytes: number;
   readonly timeoutMs: number;
 }
@@ -98,6 +110,9 @@ function policy(over: Partial<StructSecurityPolicy>): StructSecurityPolicy {
   };
 }
 
+/** The host may name what its own page could: `http:` too (the browser has the last word), its page's `blob:`s. */
+const schemesOf = (o: ReadOrigin) => ['https:', 'blob:', 'data:', ...(o === 'host' ? ['http:'] : [])];
+
 function byOrigin(f: (origin: ReadOrigin) => StructSecurityPolicy): HostSecurityDefaults {
   return Object.fromEntries(ReadOrigins.map((o) => [o, f(o)])) as unknown as HostSecurityDefaults;
 }
@@ -110,7 +125,7 @@ const trusted = (o: ReadOrigin) => o === 'person' || o === 'host';
  * unknown hosts (with a list), 1 GB and 10 min a read.
  */
 export function appSecurityDefaults(): HostSecurityDefaults {
-  return byOrigin((o) => policy({ privateNetwork: trusted(o) ? 'allow' : 'refuse' }));
+  return byOrigin((o) => policy({ schemes: schemesOf(o), privateNetwork: trusted(o) ? 'allow' : 'refuse' }));
 }
 
 /**
@@ -138,6 +153,7 @@ export function embeddedSecurityDefaults(
   const listed = embeddingList(options);
   return byOrigin((o) =>
     policy({
+      schemes: schemesOf(o),
       hosts: trusted(o) || !listed ? 'any' : listed,
       privateNetwork: trusted(o) ? 'allow' : 'refuse',
       unknownHosts: 'refuse',
@@ -262,7 +278,12 @@ const refuse = (code: SecurityCode, reason: string, host?: string): ReadRefusal 
   host === undefined ? { allowed: false, code, reason } : { allowed: false, code, reason, host };
 
 /** The core policy one origin's rules map onto: the location checks core makes. */
-function corePolicy(p: StructSecurityPolicy, context: ReadContext, archives = false): CoreAssetPolicy {
+function corePolicy(
+  p: StructSecurityPolicy,
+  context: ReadContext,
+  page: { readonly base: string; readonly confine: boolean } | undefined,
+  archives = false,
+): CoreAssetPolicy {
   let root: string | undefined;
   if (context.root !== undefined) {
     try {
@@ -274,11 +295,25 @@ function corePolicy(p: StructSecurityPolicy, context: ReadContext, archives = fa
   return {
     // `arcp:` parsed so its archive is judged (only the plugin's own pass)
     schemes: archives ? [...p.schemes, 'arcp:'] : p.schemes,
-    relative: context.base !== undefined || root !== undefined,
-    base: context.base ?? root,
+    relative: context.base !== undefined || page !== undefined || root !== undefined,
+    base: context.base ?? page?.base ?? root,
     root,
-    confine: true,
+    confine: page?.confine ?? true,
   };
+}
+
+/**
+ * An absolute location on the page's own origin, judged as the relative one it equals (plugin › Security › Policy, The
+ * page's own). None when it is not the page's: another scheme, host or port, or credentials in it.
+ */
+function ownLocation(location: string, page: string, confine: boolean): ReturnType<typeof checkLocation> | undefined {
+  const own = new URL(page);
+  const absolute = checkLocation(location, { schemes: [own.protocol], relative: false });
+  if ('refused' in absolute) return undefined;
+  const url = new URL(absolute.url);
+  // a path of `//host` would be another host's address once relative
+  if (url.origin !== own.origin || url.pathname.startsWith('//')) return undefined;
+  return checkLocation(url.pathname + url.search + url.hash, { relative: true, base: page, confine });
 }
 
 /** What a redirect does for this origin: followed only when no hop could reach what the policy refuses. */
@@ -286,6 +321,12 @@ function redirectFor(p: StructSecurityPolicy): 'follow' | 'error' {
   // a hop is a new read, judged again: a manager that follows by itself cannot, so a redirect is followed only where
   // every public and private host is allowed anyway; elsewhere the network port follows hop by hop (`checkRedirect`)
   return p.redirect === 'follow' && p.hosts === 'any' && p.privateNetwork === 'allow' ? 'follow' : 'error';
+}
+
+/** Why a file opened nothing with nobody to ask (plugin › Security › Files): its hosts, and how to allow them. */
+export function unaskedWhy(hosts: readonly string[], context: ReadContext): string {
+  const names = hosts.join(', ');
+  return `Nothing opened: the file reads from ${names}, and nobody is here to ask${allowIt('file', names, 'host', context)}`;
 }
 
 /**
@@ -317,12 +358,26 @@ export function judgeRead(
     url,
     credentials: p.credentials,
     redirect: redirectFor(p),
+    ...(origin === 'file' ? { referrerPolicy: 'no-referrer' } : {}),
     maxBytes: p.maxBytes,
     timeoutMs: p.timeoutMs,
   });
   // what is judged is what core parses (controls dropped, tabs and newlines removed anywhere): the scheme, the
   // relative-ness and the branch come from its result, never from the raw text
-  const checked = checkLocation(location, corePolicy(p, context, !!options.archives));
+  const base = context.base === undefined ? context.page?.() : undefined;
+  // under the page's folder, or anywhere on its origin when the person or the host names it
+  const page = base === undefined ? undefined : { base, confine: !trusted(origin) };
+  let checked = checkLocation(location, corePolicy(p, context, page, !!options.archives));
+  const own = page && ownLocation(location, page.base, page.confine);
+  // refused as the page's own, the ordinary rules may still allow it (a public host); refused by both, its own reason
+  if (own && (!('refused' in own) || 'refused' in checked)) checked = own;
+  // under a folder the host named (absolute only: a relative location is the page's)
+  if ('refused' in checked || !checked.relative)
+    for (const folder of context.folders ?? []) {
+      if (!/^https?:\/\/[^/]/i.test(folder) || !URL.canParse(folder)) continue;
+      const there = ownLocation(location, folder, true);
+      if (there && !('refused' in there)) checked = there;
+    }
   if ('refused' in checked) {
     const code = /credentials/.test(checked.refused)
       ? 'struct.security.credentials-refused'
@@ -338,7 +393,7 @@ export function judgeRead(
     return grant(checked.url);
   }
   if (url.protocol === 'blob:') {
-    if (!options.blobs?.has(checked.url))
+    if (origin !== 'host' && !options.blobs?.has(checked.url))
       return refuse('struct.security.location-refused', 'a blob: the plugin did not make');
     return grant(checked.url);
   }
@@ -379,7 +434,8 @@ export function checkRedirect(
   context?: ReadContext,
   options?: ReadOptions,
 ): ReadJudgement {
-  const j = judgeRead(to, origin, defaults, context, options);
+  // a hop to the page's own origin is not the page's asking: by the ordinary rules
+  const j = judgeRead(to, origin, defaults, { ...context, page: undefined, folders: [] }, options);
   if (j.allowed || j.code === 'struct.security.credentials-refused') return j;
   return refuse('struct.security.redirect-refused', `a redirect to a refused location: ${j.reason}`, j.host);
 }

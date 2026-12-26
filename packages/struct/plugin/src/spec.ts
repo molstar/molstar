@@ -10,6 +10,7 @@
 // adds its feature to those lists at its merge, and the fields its feature declares
 // (`formats`, `session`, `targets`, …) to `StructFeature`.
 
+import type { KeptFiles } from './security/kept-files.js';
 import type { ParamDefinition as PD } from '@molstar/core/util/param-definition';
 import type { PluginSpec } from '@molstar/engine/spec';
 import type { CommandGroup, CommandMenuPrefix } from '@molstar/ui/commands/types';
@@ -20,9 +21,9 @@ import type { PluginContext } from '@molstar/engine/context';
 import type { PluginState } from '@molstar/engine/state';
 import type { Observable, ReadonlyState } from '@molstar/core/reactive';
 import type { EngineCanvasEvent, EngineDataChange } from './engine/bridge.js';
-import type { EngineView } from './engine/views.js';
+import type { CanvasStatus, EngineView } from './engine/views.js';
 import type { SettleSource } from './engine/settle.js';
-import type { CheckpointLevel } from './commands/checkpoint.js';
+import type { CheckpointLevel, CheckpointMarking } from './commands/checkpoint.js';
 import type { StructMenuContribution } from './commands/menu-contribution.js';
 import type { GeneratedPrefix, GeneratedRegistry } from './commands/menu-generated.js';
 import type { RunGuard } from './commands/runner.js';
@@ -33,6 +34,7 @@ import type {
   StructOrigin,
   StructResult,
   StructRunOptions,
+  StructModels,
 } from './commands/types.js';
 import type { StructCommandManager } from './commands/table.js';
 import type { StructPluginConfig, StructPluginConfigPatch } from './config.js';
@@ -45,6 +47,7 @@ import type { StructTool } from './features/tools/tool.js';
 import type { ExtensionsPort, StructEngineContext } from './extensions/types.js';
 import type { StubSession } from './extensions/session.js';
 import type { StructPreset } from './features/look/presets.js';
+import type { AddedWord } from './selection/added-words.js';
 import type { TargetKeyword } from './selection/types.js';
 import type {
   BehaviorId,
@@ -55,12 +58,15 @@ import type {
   StructBehaviors,
   StructEventKind,
 } from './behaviors/types.js';
+import type { StructValueWord } from './values/types.js';
 import type { LoadAction, StructFormat } from './load/types.js';
 import { codeMessage } from './reporting/codes.js';
 import { codedError } from './reporting/errors.js';
 import type { LogContext, StructIssue } from './reporting/log.js';
 import type { Ref } from './models/scene-types.js';
+import type { StructureElement } from '@molstar/model/model/structure/structure/element';
 import type { Structure } from '@molstar/model/model/structure/structure/structure';
+import type { TrackCell, TrackReading } from '@molstar/seq-viewer/headless';
 
 /**
  * What an extension's `models`, `commands` and `init` see (plugin › Composition): the models, the composed features'
@@ -85,7 +91,11 @@ export interface StructExtensionContext extends StructCommandContext {
   /** `options.persistKey`: namespaces what is stored. */
   readonly persistKey?: string;
   /** The read scope of the run in flight (plugin › Commands › Runner). */
-  readonly runs: { scope(): RunScope | undefined };
+  readonly runs: {
+    scope(): RunScope | undefined;
+    /** `fn` called as part of the open run: the page's own plugin run in it, which would never end, is refused. */
+    calls<T>(fn: () => T): T;
+  };
   /** Its own behaviors at run time (owner: the part, gone with the plugin), and the list (plugin › Behaviors). */
   readonly behaviors: Pick<StructBehaviors, 'register' | 'list'>;
   /**
@@ -95,9 +105,10 @@ export interface StructExtensionContext extends StructCommandContext {
   readonly commands: StructExtensionCommands;
   /**
    * A level of the session the checkpoint saves and restores beside the engine's tree (plugin › History › Checkpoint):
-   * what an extension's commands keep (a step's Undo and a failed run put it back). Returns its removal.
+   * what an extension's commands keep (a step's Undo and a failed run put it back). Returns its removal. And its marks:
+   * the document to go back to in a later run (Marks).
    */
-  readonly checkpoint: { add(level: CheckpointLevel): () => void };
+  readonly checkpoint: { add(level: CheckpointLevel): () => void } & CheckpointMarking;
   /**
    * The clock port (plugin › Ports): what playback and transitions step on, never the host's timers; a run that renders
    * frame by frame holds it (`hold()`, The held clock).
@@ -128,11 +139,14 @@ export interface StructExtensionCommands {
 export interface StructFeatureContext extends Omit<StructExtensionContext, 'commands'> {
   /** The internal engine handle: built-in features only. */
   readonly engine: PluginContext;
-  readonly runs: {
+  readonly runs: StructExtensionContext['runs'] & {
     guard(guard: RunGuard): () => void;
-    scope(): RunScope | undefined;
     /** The assets each run reads through, bound to its scope (the security feature's `forScope`). */
     scopeAssets(provider: (scope: RunScope) => AssetManager): () => void;
+    /** The files a checkpoint keeps, and a restore is given again (the security feature's; plugin › History). */
+    keepFiles(files: KeptFiles): () => void;
+    /** What ends an engine read made now: the runs that write the engine and the plugin's stop; `bound`: that alone. */
+    signals(bound?: boolean): readonly AbortSignal[];
     /**
      * Work every lane run (a commit or a group) does after its own, inside its transaction and step (plugin ›
      * Commands › Runner): what a feature keeps derived in the document (style layers' compiled cells). The returned
@@ -141,8 +155,25 @@ export interface StructFeatureContext extends Omit<StructExtensionContext, 'comm
     finish(work: (signal: AbortSignal) => Promise<void>): () => void;
     /** Runs `work` with the lane run's reads judged in a narrower scope (an open's: its file's), never a wider one. */
     narrow<T>(scope: RunScope, work: () => Promise<T>): Promise<T>;
+    /** The gesture or the group a run is in: the same object until it ends (what is kept from its start). */
+    turn(): object | undefined;
     /** Resolves once no lane run or group is open (its transaction applied): what reads the whole document waits. */
     idle(): Promise<void>;
+    /**
+     * Another scene is about to be shown by no run (a story that plays on); what it gives is called once it is: the
+     * loads asked for before are stopped (plugin › Loading › A load under way).
+     */
+    replaces(): () => void;
+    /**
+     * A lane run is about to replace the scene as a whole, all it needs read: what plays stops, and the story and the
+     * view go with the scene, back with it by Undo or when the run is not kept (plugin › History, A scene replaced).
+     */
+    replacing(): Promise<void>;
+    /**
+     * A step of the story is shown by `work`, its reads ended by `signal`: given up then, the document is as it was
+     * before (plugin › History, What plays stops).
+     */
+    showing(signal: AbortSignal, work: () => Promise<void>): Promise<void>;
   };
   /**
    * The plugin's commands: what a feature runs on a person's or a link's behalf (a step's on-load links), and how a lane
@@ -150,19 +181,34 @@ export interface StructFeatureContext extends Omit<StructExtensionContext, 'comm
    */
   readonly commands: StructCommandManager;
   /** A level of the session the checkpoint saves and restores beside the engine's tree. */
-  readonly checkpoint: { add(level: CheckpointLevel): () => void; list(): readonly CheckpointLevel[] };
+  readonly checkpoint: {
+    add(level: CheckpointLevel): () => void;
+    list(): readonly CheckpointLevel[];
+  } & CheckpointMarking;
   /** The bridge's write of each engine update (plugin › Engine bridge): what derived models follow. */
   readonly engineData: ReadonlyState<EngineDataChange>;
   /** A source of the feature's own pending work `settle` waits for (its lazy parts, properties). */
   readonly settle: { add(source: SettleSource): () => void };
-  /** The composed built-in features, in order: what the settings part reads the areas from (their `settings`). */
+  /** The composed built-in features, in order (an extension's formats and session part are the extension host's). */
   readonly composed: readonly StructFeature[];
+  /**
+   * Every eager part, the features' then the extensions', in order: whose `settings`, `presets`, `loadActions` and target
+   * keywords are read at creation (plugin › Extensions).
+   */
+  readonly parts: readonly StructFeature[];
   /** The composition's lazy parts, by their stubs: what the format registry lists before they load. */
   readonly lazy: readonly LazyStructExtension[];
   /** The media port (plugin › Ports): what plays a description's audio; none headless. */
   readonly media?: StructMediaPort;
   /** The attached views, the engine's side (plugin › Lifetime, Views): what the canvas and camera follow. */
   readonly views: ReadonlyState<readonly EngineView[]>;
+  /** The canvas now (plugin › Lifetime, The canvas's making). */
+  readonly canvas: ReadonlyState<CanvasStatus>;
+  /**
+   * Resolves once no canvas is being made: a run that reads or draws first, then needs the canvas, waits here (a command
+   * that needs it from its start says `usesCanvas`). Rejects with `aborted` when `signal` aborts.
+   */
+  canvasMade(signal?: AbortSignal): Promise<void>;
   /** The attached canvas's events (woken, drew, its backend changed): what mirrors the camera once a frame. */
   readonly canvasEvents: Observable<EngineCanvasEvent>;
   /** Each representation the engine made, by ref (the bridge's `representations`): what the selection marks again. */
@@ -241,6 +287,8 @@ export interface StructFeature {
   readonly labels?: readonly LabelProvider[];
   /** Tracks it adds to the sequence band, after the built-ins (plugin › Sequence › Tracks). */
   readonly sequenceTracks?: readonly SequenceTrackProvider[];
+  /** Words of `plugin.value` (plugin › Values): one value of the scene by the name of what has it. */
+  values?(ctx: StructFeatureContext): readonly StructValueWord[];
   /** Tools it adds: modes that claim the canvas's clicks, turned on by `tool.set` (plugin › Tools › Tool mode). */
   readonly tools?: readonly StructTool<any>[];
   /** Wiring, never a reaction (a reaction is a behavior); awaited before creation resolves; returns its disposal. */
@@ -261,14 +309,24 @@ export interface StructFeature {
 }
 
 /**
- * A track's Seq* layer (plugin › Sequence › Tracks): its params; with `values`, the data it reads, a list a polymer
- * entity (by the model's entity index; a value a sequence position, `label_seq_id - 1`, NaN missing), each described as
- * a Seq* `values` node on the entity's sequence and the layer drawn over it. Why: a layer names its data by address,
- * and only the band's description holds the sequences' addresses.
+ * A track's Seq* layer (plugin › Sequence › Tracks): its params; with `values` or `ranges`, the data it draws, asked for
+ * each residue of each chain shown (`at`: its first atom, reused: read it, never keep it), so a track is one function
+ * of a residue, its cell's and its label's too. The band describes it to Seq*, whose layers name their data by
+ * address, and only the description holds the chains' addresses.
  */
 export interface SequenceTrackLayer {
   readonly [param: string]: unknown;
-  readonly values?: ReadonlyMap<number, ArrayLike<number>>;
+  /** The residue's value; undefined or NaN: none. */
+  readonly values?: (at: StructureElement.Location) => number | undefined;
+  /** The residue's category (Seq*'s `category`, what a color reads); consecutive residues of one are one range. */
+  readonly ranges?: (at: StructureElement.Location) => string | undefined;
+}
+
+/** What a track is asked for: a structure, its data (none while it is not loaded) and the plugin's models. */
+export interface SequenceTrackContext {
+  readonly structure: Ref;
+  readonly data?: Structure;
+  readonly models: StructModels;
 }
 
 /**
@@ -279,8 +337,33 @@ export interface SequenceTrackLayer {
 export interface SequenceTrackProvider {
   readonly id: string;
   readonly label: string;
-  /** The structure's ref and its data (none while it is not loaded). */
-  layer(ctx: { readonly structure: Ref; readonly data?: Structure }): SequenceTrackLayer;
+  /** Its layer; undefined: nothing to draw now (the membrane is hidden). */
+  layer(ctx: SequenceTrackContext): SequenceTrackLayer | undefined;
+  /**
+   * What it says at a residue, in its words (Seq*'s `TrackCell`): the lens, a pin and the band's hover card say it, the
+   * viewer wires nothing. `at`: the residue's first atom (reused), none where none is modeled. Say a quantity by the
+   * function its 3D label does. None: the value as Seq* reads it.
+   */
+  readonly cell?: (reading: TrackReading, at: StructureElement.Location | undefined) => ReturnType<TrackCell>;
+  /** Whether the structure has what it draws (listed in the band's menus, else refused): true, or why not. */
+  applies?(ctx: SequenceTrackContext): boolean | string;
+  /**
+   * Its data read before it draws (a report fetched): a promise while there is something to read, else undefined. Read
+   * through `assets` (the run's scope); `signal`: stopped with the command it is read for.
+   */
+  prepare?(
+    ctx: SequenceTrackContext & { readonly assets: AssetManager; readonly signal?: AbortSignal },
+  ): Promise<void> | undefined;
+  /**
+   * What its picture was made from beside the structure's models: changed at an engine update, the band draws it again
+   * (a charge set, a membrane). Another model or frame is the band's to follow, never the provider's to say.
+   */
+  version?(ctx: SequenceTrackContext): unknown;
+  /**
+   * It reads where the atoms are (a membrane's sides, a distance): asked for each copy of a chain, which are otherwise
+   * asked once for them all. Positions are the structure's own, as its data has them: a move of the whole changes none.
+   */
+  readonly readsPositions?: boolean;
   /** A lazy extension's track (declared by its stub): the extension, loaded before a band command shows the track. */
   readonly owner?: string;
   /** A lazy extension's track: whether its part is in (the plugin's; none for an eager part's). */
@@ -297,6 +380,7 @@ export interface StructExtension extends StructFeature {
   readonly version?: string;
   models?(ctx: StructExtensionContext): Readonly<Record<string, object>>;
   commands?(ctx: StructExtensionContext): readonly StructCommand[];
+  values?(ctx: StructExtensionContext): readonly StructValueWord[];
   init?(ctx: StructExtensionContext): undefined | FeatureDisposal | Promise<undefined | FeatureDisposal>;
   /**
    * The imperative rest of its engine part (plugin › Extensions › Engine hook): run once, at creation or when it loads
@@ -334,7 +418,7 @@ export interface LazyStructExtension {
      * Its sequence tracks by id and label (plugin › Sequence › Tracks): listed before it loads, a band command showing
      * one loads it, the layer the loaded part's own.
      */
-    readonly sequenceTracks?: readonly Pick<SequenceTrackProvider, 'id' | 'label' | 'auto'>[];
+    readonly sequenceTracks?: readonly Pick<SequenceTrackProvider, 'id' | 'label' | 'auto' | 'applies'>[];
     /**
      * Its command areas besides its id (plugin › Commands › Ids: `pae` for `pae.fetch`): no two extensions declare one.
      */
@@ -356,6 +440,8 @@ export interface LazyStructExtension {
     readonly labels?: readonly Pick<LabelProvider, 'id' | 'priority' | 'group'>[];
     /** Its target keywords (plugin › Targets): read with the composed ones from creation. */
     readonly keywords?: readonly TargetKeyword[];
+    /** Its words (plugin › Targets › Added words), read from creation; the loaded part's `words` replace them. */
+    readonly words?: readonly AddedWord[];
   };
   load(): Promise<StructExtension>;
 }

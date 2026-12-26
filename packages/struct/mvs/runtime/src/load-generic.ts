@@ -60,7 +60,19 @@ export interface LoadingExtension<TTree extends Tree, TContext, TExtensionContex
   ) => void;
 }
 
+/** How the refs of an app's document are made (`load.md §2`): from which node each is, in place of a count in the tree. */
+export interface DocumentRefs<TTree extends Tree = Tree> {
+  /** What every ref of the document begins with. */
+  readonly prefix: string;
+  /** What `node` is known by from one load to the next. */
+  readonly idOf: (node: Subtree<TTree>) => string;
+  /** The node of each transform, filled by the load. */
+  readonly nodes: Map<StateTransform.Ref, string>;
+}
+
 export interface LoadTreeVirtualOptions<TTree extends Tree, TContext> {
+  /** The tree is an app's document: its refs come from which node each is (`load.md §2`). No `subtreeMemo` with it. */
+  document?: DocumentRefs<TTree>;
   /** The tree replaces the plugin's data tree (the snapshot holds the root and the loaded nodes only). */
   replaceExisting?: boolean;
   extensions?: LoadingExtension<TTree, TContext, any>[];
@@ -160,9 +172,13 @@ export function loadTreeVirtual<TTree extends Tree, TContext>(
     options?.replaceExisting ?? false,
     options?.refHashCache,
     options?.jsonHashCache,
+    options?.document,
   );
   // (the memo only with local extensions, and a context that can be cleared for the load without it)
-  if (options?.subtreeMemo && (!options.resetContext || !(options.extensions ?? []).every((e) => e.local))) {
+  if (
+    options?.subtreeMemo &&
+    (options.document || !options.resetContext || !(options.extensions ?? []).every((e) => e.local))
+  ) {
     options = { ...options, subtreeMemo: undefined };
   }
   const memo = options?.subtreeMemo;
@@ -213,6 +229,7 @@ function loadTreeInUpdate<TTree extends Tree, TContext>(
     let msNode: UpdateTarget | undefined;
     const updateParent = parent ? mapping.get(parent) : updateRoot;
     const action = loadingActions[kind] as LoadingAction<typeof node, TContext> | undefined;
+    if (options?.document && updateParent) targetManager.enter(options.document, node);
     if (action) {
       if (updateParent) {
         msNode = action(updateParent, node, context);
@@ -423,12 +440,13 @@ export const UpdateTarget = {
     replaceExisting: boolean,
     refHashCache?: Map<string, string>,
     jsonHashCache?: WeakMap<object, string>,
+    document?: DocumentRefs<any>,
   ): UpdateTarget {
     const builder = new VirtualStateBuilder(plugin.state.data, replaceExisting, jsonHashCache);
     return {
       builder,
       selector: new StateObjectSelector(builder.rootRef, plugin.state.data),
-      targetManager: new TargetManager(plugin, replaceExisting, refHashCache),
+      targetManager: new TargetManager(plugin, replaceExisting, refHashCache, document),
       mvsDependencyRefs: new Set(),
     };
   },
@@ -440,11 +458,14 @@ export const UpdateTarget = {
     options?: Partial<StateTransform.Options>,
   ): UpdateTarget {
     let refSuffix: string = transformer.id;
-    if (transformer.id === StructureRepresentation3D.id) {
+    // (in an app's document the node says what it is: a named one stays the same with another type)
+    if (transformer.id === StructureRepresentation3D.id && !target.targetManager.document) {
       const reprType = (params as any)?.type?.name ?? '';
       refSuffix += `:${reprType}`;
     }
-    const ref = target.targetManager.getChildRef(target.selector, refSuffix);
+    const ref = target.targetManager.document
+      ? target.targetManager.getDocumentRef(refSuffix)
+      : target.targetManager.getChildRef(target.selector, refSuffix);
     target.builder.apply(target.selector.ref, transformer, params, { ...options, ref });
     const result: UpdateTarget = {
       ...target,
@@ -961,7 +982,12 @@ class TargetManager {
   private _counter: Record<string, number> = {};
   /** `hashBase → hash`; shared between the calls of a load (refs are the same in every frame) */
   private readonly hashCache: Map<string, string>;
-  constructor(plugin: PluginContext, replaceExisting: boolean, hashCache?: Map<string, string>) {
+  constructor(
+    plugin: PluginContext,
+    replaceExisting: boolean,
+    hashCache?: Map<string, string>,
+    readonly document?: DocumentRefs<any>,
+  ) {
     this.hashCache = hashCache ?? new Map();
     if (!replaceExisting) {
       plugin.state.data.cells.forEach((cell) => {
@@ -1003,6 +1029,21 @@ class TargetManager {
     }
     const result = this.nextRef(hash);
     return result;
+  }
+
+  /** The node whose transforms are added next, in an app's document. */
+  private nodeId = '';
+  enter(document: DocumentRefs<any>, node: Subtree<Tree>) {
+    this.nodeId = document.idOf(node);
+  }
+
+  /** `getChildRef` in an app's document: from the node being loaded and the transform. */
+  getDocumentRef(suffix: string): StateTransform.Ref {
+    const hash = stringHash(`${this.nodeId}:${suffix}`);
+    const n = (this._counter[hash] = (this._counter[hash] ?? -1) + 1);
+    const ref = `${this.document!.prefix}${hash}:${n}`;
+    this.document!.nodes.set(ref, this.nodeId);
+    return ref;
   }
 
   readonly allTargets: UpdateTarget[] = [];

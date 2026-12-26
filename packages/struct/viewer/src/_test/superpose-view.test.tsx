@@ -12,6 +12,7 @@
 
 import { readFileSync } from 'node:fs';
 import { resolve } from 'node:path';
+import { Mat4, Vec3 } from '@molstar/core/math/linear-algebra';
 import { flush } from '@molstar/ui/dom';
 import type { StructPlugin } from '@molstar/struct-plugin';
 import { until } from '@molstar/test-harness/wait';
@@ -68,7 +69,7 @@ async function open() {
   // the section's chunk loads on the first open
   await until(async () => {
     await settle();
-    return !!m.el.querySelector('[data-section="superpose"] [data-superpose]');
+    return !!m!.el.querySelector('[data-section="superpose"] [data-superpose]');
   });
 }
 
@@ -108,6 +109,48 @@ describe('Superpose (viewer › Selection › Panel, Superpose)', () => {
     const call = ran.find((r) => r.id === 'superposition.by-chains')!;
     expect(call.args).toMatchObject({ reference: b, structures: [b, a], traceOnly: true, alignSequences: true });
     expect(Object.keys((call.args as { targets: object }).targets).sort()).toEqual([a, b].sort());
+  });
+
+  it('a superposed structure whose reference was moved since says so in place of its RMSD, and is put back', async () => {
+    const move = (structure: string, x: number) =>
+      plugin.api.structure.transform({
+        structure,
+        matrix: Mat4.fromTranslation(Mat4(), Vec3.create(x, 0, 0)) as never,
+      });
+    await move(b, 30);
+    const r = await plugin.commands.run('superposition.by-chains', { reference: b });
+    expect(r.ok, r.message).toBe(true);
+    await open();
+    const results = () => section().querySelector('[data-superposed]')?.textContent;
+    await until(async () => (await settle(), !!results()));
+    expect(results()).toMatch(/RMSD 0\.0\d Å/);
+    await move(b, 40);
+    await settle();
+    expect(results()).toContain('Moved since: no longer on 1CBS (2)');
+    expect(results()).not.toContain('RMSD');
+    section().querySelector<HTMLButtonElement>('[data-superposed] button')!.click();
+    await until(async () => (await settle(), !results()));
+    await plugin.api.structure.resetTransform({ structure: b });
+  });
+
+  it('a selection with no polymer: the chain used instead is said under the result and on the status line, until the next step', async () => {
+    await plugin.api.selection.set({ target: { structures: [a, b], select: { keyword: 'ligand' } } });
+    await open();
+    expect(apply().hasAttribute('aria-disabled')).toBe(false);
+    await pickOption('What 1CBS contributes', 'A');
+    apply().click();
+    await settle();
+    const said = () => section().querySelector('[data-superpose-warnings]')?.textContent;
+    const warning = 'The selection in #2 1CBS has no polymer: its polymer was used';
+    expect(said()).toBe(warning);
+    expect(m!.viewer.status.current.value?.text).toContain(warning);
+    await plugin.api.structure.transform({
+      structure: b,
+      matrix: Mat4.fromTranslation(Mat4(), Vec3.create(9, 0, 0)) as never,
+    });
+    await settle();
+    expect(said()).toBeUndefined();
+    await plugin.api.structure.resetTransform({ structure: b });
   });
 
   it('by atoms: the picks paired in order, the reason while the counts differ, Apply with each structure’s atoms', async () => {

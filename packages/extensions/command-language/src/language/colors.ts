@@ -4,6 +4,8 @@
  * @author David Sehnal <david.sehnal@gmail.com>
  */
 
+import { ColorNames } from '@molstar/core/util/color/names';
+
 // The dialects' color names as RGB (`0xRRGGBB`): PyMOL's named colors (the common ones of its color table, as
 // fractions there), `greyNN`/`grayNN`, and VMD's ColorIDs 0–32 with their default colors. One table serves the
 // commands, the VMD look's preset and completion, so they cannot disagree (_spec §5.3).
@@ -204,3 +206,27 @@ export const VmdNameColors: Readonly<Record<string, number>> = {
   H: vmdColor('white')!,
   P: vmdColor('tan')!,
 };
+
+/** ChimeraX's color names are CSS's, spaces and all. */
+export const ChimeraXColorNames: readonly string[] = Object.keys(ColorNames);
+
+/** A ChimeraX color: a name, `#rgb` to `#rrggbbaa`, `rgb(255,128,0)`, or percents `100,50,0[,alpha]`. */
+export function chimeraxColor(text: string): { readonly rgb: number; readonly alpha: number } | undefined {
+  const t = text.trim().toLowerCase();
+  const name = t.replace(/\s+/g, '');
+  if (Object.hasOwn(ColorNames, name)) return { rgb: ColorNames[name as keyof typeof ColorNames], alpha: 1 };
+  const hex = /^#([\da-f]{3,4}|[\da-f]{6}|[\da-f]{8})$/.exec(t)?.[1];
+  if (hex) {
+    const full = hex.length < 6 ? [...hex].map((c) => c + c).join('') : hex;
+    const alpha = full.length === 8 ? Number.parseInt(full.slice(6), 16) / 255 : 1;
+    return { rgb: Number.parseInt(full.slice(0, 6), 16), alpha };
+  }
+  const css = /^rgba?\((.*)\)$/.exec(t)?.[1];
+  const parts = (css ?? t).split(',').map((x) => x.trim());
+  if (parts.length < 3 || parts.length > 4 || parts.some((x) => !/^(\d+\.?\d*|\.\d+)$/.test(x))) return undefined;
+  const [r, g, b, a] = parts.map(Number);
+  const top = css === undefined ? 100 : 255;
+  if (Math.max(r, g, b) > top) return undefined;
+  const alpha = a === undefined ? 1 : css === undefined ? a / 100 : a;
+  return alpha > 1 ? undefined : { rgb: rgb(r / top, g / top, b / top), alpha };
+}

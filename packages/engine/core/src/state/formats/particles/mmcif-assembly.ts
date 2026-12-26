@@ -13,11 +13,10 @@ import {
   getAssemblyIdsFromMmcif,
   getAsymIdsFromMmcif,
   createParticleListFromMmcifAssembly,
-  looksLikeMmcifParticles,
 } from '@molstar/model/formats/particles/mmcif';
 import { Task } from '@molstar/core/task';
 import { DataFormatProvider } from '@molstar/engine/state/formats/provider';
-import { ParticlesFormatCategory } from './category.js';
+import { MmcifParticlesDeclaration } from './declarations.js';
 import type { PluginContext } from '@molstar/engine/context';
 import { type ParticleFormatData, complexVisuals, ComplexParticleVisuals } from './provider.js';
 import { ParseCif } from '@molstar/engine/state/formats/cif';
@@ -116,19 +115,8 @@ const ParticleListFromMmcifAssembly = PluginStateTransform.BuiltIn({
 });
 
 export const MmcifParticlesProvider = DataFormatProvider({
-  name: 'mmcif_particles',
-  label: 'mmCIF Particles',
-  description: 'mmCIF Particles (CellPack / PetWorld assemblies)',
-  category: ParticlesFormatCategory,
-  stringExtensions: ['cif'],
-  sniffsResponse: true,
-  binaryExtensions: ['bcif'],
-  /**
-   * Higher than the default (0) mmCIF/CifCore trajectory providers so that CellPack/PetWorld
-   * assemblies are recognized ahead of them during auto-detection, regardless of registration order.
-   */
-  priority: 10,
-  isApplicable: (info, data) => looksLikeMmcifParticles(info, data),
+  ...MmcifParticlesDeclaration,
+  transformers: [ParseCif, ParticleListFromMmcifAssembly],
   parse: async (
     plugin,
     data,

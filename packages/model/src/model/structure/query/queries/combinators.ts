@@ -4,11 +4,12 @@
  * @author David Sehnal <david.sehnal@gmail.com>
  */
 
-import type { StructureQuery } from '../query.js';
+import { StructureQuery } from '../query.js';
 import { StructureSelection } from '../selection.js';
 import { none } from './generators.js';
 import { HashSet } from '@molstar/core/data/generic';
 import { Structure } from '../../structure.js';
+import { structureUnion } from '../utils/structure-set.js';
 
 export function merge(queries: ArrayLike<StructureQuery>): StructureQuery {
   if (queries.length === 0) {
@@ -16,16 +17,24 @@ export function merge(queries: ArrayLike<StructureQuery>): StructureQuery {
   } else if (queries.length === 1) {
     return queries[0];
   }
-  return (ctx) => {
+  return StructureQuery.ofParts(function* (ctx) {
+    const selections: StructureSelection[] = [];
+    for (let i = 0; i < queries.length; i++) selections.push(yield* StructureQuery.parts(queries[i], ctx));
+    // atoms, each a set of its own: their union, with no set made for each
+    if (selections.every(StructureSelection.isSingleton)) {
+      const parts = selections.filter((s) => !StructureSelection.isEmpty(s)).map((s) => s.structure);
+      if (!parts.length) return StructureSelection.Empty(ctx.inputStructure);
+      return StructureSelection.Singletons(ctx.inputStructure, structureUnion(ctx.inputStructure, parts));
+    }
     const ret = StructureSelection.UniqueBuilder(ctx.inputStructure);
-    for (let i = 0; i < queries.length; i++) {
-      StructureSelection.forEach(queries[i](ctx), (s, j) => {
+    for (const selection of selections) {
+      for (const s of StructureSelection.sets(selection)) {
         ret.add(s);
-        if (j % 100 === 0) ctx.throwIfTimedOut();
-      });
+        if (ctx.isDue(100)) yield;
+      }
     }
     return ret.getSelection();
-  };
+  });
 }
 
 export function intersect(queries: ArrayLike<StructureQuery>): StructureQuery {
@@ -34,9 +43,9 @@ export function intersect(queries: ArrayLike<StructureQuery>): StructureQuery {
   } else if (queries.length === 1) {
     return queries[0];
   }
-  return (ctx) => {
+  return StructureQuery.ofParts(function* (ctx) {
     const selections: StructureSelection[] = [];
-    for (let i = 0; i < queries.length; i++) selections.push(queries[i](ctx));
+    for (let i = 0; i < queries.length; i++) selections.push(yield* StructureQuery.parts(queries[i], ctx));
     let pivotIndex = 0,
       pivotLength = StructureSelection.structureCount(selections[0]);
     for (let i = 1; i < selections.length; i++) {
@@ -62,7 +71,7 @@ export function intersect(queries: ArrayLike<StructureQuery>): StructureQuery {
     }
 
     return ret.getSelection();
-  };
+  });
 }
 
 // TODO: distanceCluster

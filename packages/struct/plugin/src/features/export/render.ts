@@ -27,7 +27,8 @@ import {
   type ImageResult,
   isAutoCrop,
 } from './plan.js';
-import { gridOf, guardBandOf, type PlanEnv } from './plan.js';
+import { inkedHelper } from '../canvas/helper-ink.js';
+import { gridOf, guardBandOf, noEncoder, type PlanEnv } from './plan.js';
 import { drawLegends, type ImageLegend } from './legend-overlay.js';
 
 /** The image pass of each canvas, made once and kept (its targets are released after each render). */
@@ -51,7 +52,7 @@ export interface RenderEnv extends PlanEnv {
 function passProps(c: Canvas3D, req: FrameRequest, env: RenderEnv, off: readonly string[]): Partial<ImageProps> {
   const p = c.props;
   // on the image's own edge, whatever lies over the canvas's: its props never say how far up it is drawn
-  const { helper } = p.camera;
+  const helper = inkedHelper(p.camera.helper, p.renderer.backgroundColor);
   const postprocessing = { ...p.postprocessing };
   // what reaches past a tile's overlap and reads no context (`gridOf`'s `off`), by its post-processing id
   for (const id of off)
@@ -258,7 +259,7 @@ export function turnBox({ sphere, camera }: TurnView, w: number, h: number): Ima
 function browserEncode(px: Uint8Array, w: number, h: number, type: string, quality: number, format: string) {
   const Offscreen = (globalThis as { OffscreenCanvas?: typeof OffscreenCanvas }).OffscreenCanvas;
   if (!Offscreen)
-    throw codedError('struct.export.format-unsupported', `No ${format.toUpperCase()} encoder here: use png or rgba`);
+    throw codedError('struct.export.format-unsupported', noEncoder(format as ImageRequest['format']) ?? '');
   const canvas = new Offscreen(w, h);
   const c2d = canvas.getContext('2d')!;
   c2d.putImageData(new ImageData(new Uint8ClampedArray(px), w, h), 0, 0);
@@ -377,6 +378,8 @@ export async function renderImage(req: ImageRequest, plan: ExportPlan, env: Rend
     width = r.width;
     height = r.height;
   }
+  // of one tile too: cancelled before it is written, there is no image
+  signal.throwIfAborted();
   // the Legend over the picture as framed (inside a crop)
   if (req.overlays?.legend && env.legends?.length) {
     // the legends drawn in place: the pixels before them kept where the HDR image takes them over
@@ -385,6 +388,7 @@ export async function renderImage(req: ImageRequest, plan: ExportPlan, env: Rend
     if (hdr) overlayInto(hdr, before, data);
   }
   const image = await encode(data, width, height, req, hdr, env.noHdr);
+  signal.throwIfAborted();
   return { image, width, height, tiles: pixels.grid.tiles.length, off };
 }
 

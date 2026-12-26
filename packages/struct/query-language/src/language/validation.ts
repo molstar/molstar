@@ -4,25 +4,36 @@
  * @author David Sehnal <david.sehnal@gmail.com>
  */
 
-import type { MSymbol } from './symbol.js';
-import type { Type } from './type.js';
+import { nearest } from '@molstar/core/util/nearest';
+import { nestingProblem } from './nesting.js';
+import type { Argument, MSymbol } from './symbol.js';
 import { SymbolMap } from './symbol-table.js';
+import { argumentTypeProblems } from './validation-types.js';
+import type { Type } from './type.js';
 
 export interface ExpressionValidationOptions {
   /** Resolve symbol definitions, including any application-specific vocabulary. Defaults to the standard symbol table. */
   getSymbol?: (name: string) => MSymbol | undefined;
   /** Only check expression syntax, without resolving callable symbols or checking their argument names. */
   syntaxOnly?: boolean;
+  /** Report arguments left out that a symbol needs too: an expression as a builder's calls make it, not one in the making. */
+  requiredArguments?: boolean;
+  /** Report an argument whose value is certainly of another type than its symbol declares (a number for a test), and
+   * values compared that can never be the same (a text and a number): an expression as a builder's calls make it. */
+  argumentTypes?: boolean;
 }
 
 /** Validate expression syntax and argument names without compiling or evaluating a molecular query.
- * Does not check required arguments, argument types, or result types. */
+ * Checks required arguments and argument types only where asked (`requiredArguments`, `argumentTypes`). Any value can
+ * be given: one that contains itself, or is nested too deep, is an issue. An object used many times is read once. */
 export function expressionValidationIssues(
   expression: unknown,
   options: ExpressionValidationOptions = {},
 ): string[] | undefined {
+  const unreadable = nestingProblem(expression);
+  if (unreadable) return [`expression: ${unreadable}`];
   const issues: string[] = [];
-  const active = new WeakSet<object>();
+  const seen = new WeakSet<object>();
   const getSymbol = options.getSymbol ?? ((name: string) => SymbolMap[name]);
   const fieldPath = (path: string, key: string) => `${path}[${JSON.stringify(key)}]`;
   const report = (path: string, message: string) => issues.push(`${path}: ${message}`);
@@ -56,11 +67,8 @@ export function expressionValidationIssues(
       report(path, 'Expected a literal, symbol, or application.');
       return;
     }
-    if (active.has(value)) {
-      report(path, 'Cyclic expression.');
-      return;
-    }
-    active.add(value);
+    if (seen.has(value)) return;
+    seen.add(value);
     if (Object.hasOwn(value, 'name')) {
       if (typeof value.name !== 'string') report(`${path}.name`, 'Symbol name must be a string.');
       for (const key of Object.keys(value)) {
@@ -77,7 +85,11 @@ export function expressionValidationIssues(
         visit(value.head, `${path}.head`);
         if (!options.syntaxOnly) {
           symbol = getSymbol(value.head.name);
-          if (!symbol) report(`${path}.head.name`, `Unknown callable symbol '${value.head.name}'.`);
+          if (!symbol)
+            report(
+              `${path}.head.name`,
+              `Unknown callable symbol '${value.head.name}'.${didYouMean(value.head.name, SymbolMap)}`,
+            );
         }
       }
       if (value.args !== undefined) {
@@ -95,20 +107,50 @@ export function expressionValidationIssues(
             if (symbol) {
               const validKey =
                 symbol.args.kind === 'dictionary' ? Object.hasOwn(symbol.args.map, key) : /^(0|[1-9]\d*)$/.test(key);
-              if (!validKey) report(argumentPath, `Unknown argument '${key}' for symbol '${symbol.id}'.`);
+              if (!validKey)
+                report(
+                  argumentPath,
+                  `Unknown argument '${key}' for symbol '${symbol.id}'.${didYouMean(key, symbol.args.kind === 'dictionary' ? symbol.args.map : {})}`,
+                );
             }
-            visit((value.args as Record<string, unknown>)[key], argumentPath, {
+            const given = (value.args as Record<string, unknown>)[key];
+            if (given === undefined && symbol && Object.hasOwn(value.args, key)) {
+              report(argumentPath, `Argument '${key}' of symbol '${symbol.id}' is undefined.`);
+              continue;
+            }
+            visit(given, argumentPath, {
               admitsList: !symbol || argumentAdmitsList(symbol, key),
             });
           }
         }
       }
+      if (symbol && options.requiredArguments) {
+        const missing = missingArguments(symbol, isObject(value.args) || Array.isArray(value.args) ? value.args : {});
+        if (missing) report(path, `Symbol '${symbol.id}' needs ${missing}.`);
+      }
+      if (symbol && options.argumentTypes && value.args) {
+        for (const [key, problem] of argumentTypeProblems(symbol, value.args, getSymbol))
+          report(fieldPath(`${path}.args`, key), problem);
+      }
     }
-    active.delete(value);
   }
 
   visit(expression, 'expression');
   return issues.length ? issues : undefined;
+}
+
+/** The arguments of `symbol` that `args` leaves out, in words */
+function missingArguments(symbol: MSymbol, args: object): string | undefined {
+  if (symbol.args.kind === 'list') return symbol.args.nonEmpty && !Object.keys(args).length ? 'an argument' : undefined;
+  const missing = Object.entries(symbol.args.map as Record<string, Argument>)
+    .filter(([key, a]) => !a.isOptional && !Object.hasOwn(args, key))
+    .map(([key]) => `'${key}'`);
+  return missing.length ? missing.join(' and ') : undefined;
+}
+
+function didYouMean(name: string, names: object): string {
+  const near = nearest(name, Object.keys(names));
+  return near ? ` Did you mean '${near}'?` : '';
 }
 
 /** Can the argument `key` of `symbol` be a list of values (a column of a table) or a missing value? Only if it is declared to be a list (or of any type). */

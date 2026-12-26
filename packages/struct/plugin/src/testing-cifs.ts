@@ -8,7 +8,7 @@
 
 /**
  * A 1TQN-like mmCIF (plugin › Testing): a protein (chain A, label and author numbers apart), two HEM copies whose
- * label and author chains differ (`B [auth A]`, `F [auth B]`), waters in two chains, and two glycans: one without a
+ * label and author chains differ (`A [B in the file]`, `B [F in the file]`), waters in two chains, and two glycans: one without a
  * description (NAG, NAG, BMA, MAN, MAN: `Man3GlcNAc2`), one described with a xylose and an unknown saccharide.
  * `glycanCopy`: a second instance of the undescribed glycan (chain H, author C).
  */

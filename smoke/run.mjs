@@ -18,7 +18,19 @@ const root = resolve(here, '..');
 const rootRequire = createRequire(import.meta.url);
 const args = new Set(process.argv.slice(2));
 const mode = [...args].find((arg) => !arg.startsWith('--')) ?? 'all';
-const validModes = ['node', 'types', 'browser', 'struct', 'source', 'slim', 'frames', 'cli', 'headless', 'all'];
+const validModes = [
+  'node',
+  'types',
+  'browser',
+  'pages',
+  'struct',
+  'source',
+  'slim',
+  'frames',
+  'cli',
+  'headless',
+  'all',
+];
 if (args.has('--serve') && mode !== 'browser') throw new Error('--serve requires browser mode.');
 if (!validModes.includes(mode)) throw new Error(`Unknown smoke mode '${mode}'. Choose ${validModes.join(', ')}.`);
 const run = (command, commandArgs, options = {}) =>
@@ -819,6 +831,19 @@ async function browserCheck() {
   console.log('Browser ESM and classic compatibility pages passed');
 }
 
+/** Pages people have from 5.x, against the packed files (`smoke/pages/`). */
+async function pagesCheck() {
+  const packed = await unpackDistribution();
+  const { checkPages } = await import('./pages/check.mjs');
+  const browser = await launchBrowser();
+  try {
+    await checkPages(browser, packed);
+  } finally {
+    await browser.close();
+  }
+  console.log("5.x's pages passed");
+}
+
 async function cliCheck() {
   await consumer(
     ['@molstar/mvs-builder'],
@@ -919,6 +944,7 @@ const checks =
         ['frames', framesCheck],
         ['cli', cliCheck],
         ['browser', browserCheck],
+        ['pages', pagesCheck],
       ]
     : [
         [
@@ -931,6 +957,7 @@ const checks =
             frames: framesCheck,
             cli: cliCheck,
             browser: browserCheck,
+            pages: pagesCheck,
             struct: browserCheck,
             headless: headlessCheck,
           }[mode],

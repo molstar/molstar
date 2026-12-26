@@ -13,7 +13,6 @@
 import { onCleanup, Show } from '@molstar/ui/dom';
 import { State } from '@molstar/core/reactive';
 import type { AssetManagerProvider, CanvasHost, StructClock } from '@molstar/struct-plugin';
-import { DefaultStructPluginSpec } from '@molstar/struct-plugin/default';
 import {
   createStructViewer,
   DefaultStructViewerSpec,
@@ -22,9 +21,8 @@ import {
   frameClock,
   type StructViewer,
 } from '@molstar/struct-viewer';
-import { createStructViewerHost } from '@molstar/struct-viewer/host';
 import { mock } from '../support/mock-frame.js';
-import { createRealPlugin, fixtureLocation, servedAssets, storySecurity } from '../support/real-plugin.js';
+import { createRealPlugin, servedAssets } from '../support/real-plugin.js';
 import { Hello, HelloViews } from './hello-extension.js';
 
 /** What an example runs on: the page's ports in a story, the tests' in Node. */
@@ -94,21 +92,6 @@ export const LiveExamples = {
   }),
   /** The minimal extension composed in both specs: Extending's. */
   helloExtension: defaultViewer({ extend: true }),
-  /**
-   * The embedding call (`createStructViewerHost`) with v5's options, the structure one of its loads: Embedding's. The
-   * stories' read policy lets it read the Storybook's files (`fixture:`).
-   */
-  embedded: async (host, ports) => {
-    const made = await createStructViewerHost(host, {
-      pluginSpec: { ...DefaultStructPluginSpec(), config: storySecurity() },
-      ports: { assets: ports.assets, clock: ports.clock },
-      options: { embedded: true },
-      loads: [{ kind: 'url', url: fixtureLocation('1cbs_full.bcif') }],
-      canvasHost: ports.canvasHost ?? null,
-    });
-    await made.loaded;
-    return { viewer: made.viewer, dispose: () => made.dispose() };
-  },
 } satisfies Record<string, LiveExample>;
 
 /** A Storybook `render` result: the example on the page's ports in a box `height` high, its failure said. */

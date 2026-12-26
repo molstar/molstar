@@ -2,6 +2,7 @@
  * Copyright (c) 2026 mol* contributors, licensed under MIT, See LICENSE file for more info.
  *
  * @author Alexander Rose <alexander.rose@weirdbyte.de>
+ * @author David Sehnal <david.sehnal@gmail.com>
  */
 
 import { describe, expect, it, vi } from 'vitest';
@@ -24,8 +25,11 @@ import {
   SmallPageShift,
   onVertexArenaGrow,
   releaseIdleVertexArenas,
+  releaseRetiredTables,
   releaseVertexArenaPages,
   reserveVertexArenaPages,
+  trimArenaTriangles,
+  type ArenaAllocation,
 } from '../arena.js';
 
 function fakeBuffer(byteLength = 16): StorageBuffer & { destroyed: boolean } {
@@ -445,6 +449,75 @@ describe('arena pages', () => {
 });
 
 describe('arena triangles', () => {
+  /** an arena with a surface at the start of its triangle buffer, the buffer grown for a range past it, let go */
+  async function grownArena(compute: ComputeContext) {
+    const { surface, count } = await extract(compute, undefined as never);
+    await count;
+    const { arena } = surface;
+    const large = await reserveVertexArenaPages(compute, { vertices: 2 ** LargePageShift, triangles: 1_000_000 });
+    expect(large.arena).toBe(arena);
+    return { arena, large, surface, grown: arena.triangleRanges.capacity };
+  }
+
+  it('makes the triangle buffer smaller once idle, where an extraction was pending then too', async () => {
+    vi.useFakeTimers({ toFake: ['setTimeout', 'clearTimeout'] });
+    const compute = fakeCompute();
+    const { arena, large, surface, grown } = await grownArena(compute);
+    releaseVertexArenaPages(large);
+    // pending as the wait ends, its count then the whole of its range: nothing of it trimmed
+    const pending = await reserveVertexArenaPages(compute, { vertices: 2 ** LargePageShift, triangles: 100_000 });
+    expect(pending.arena).toBe(arena);
+    vi.advanceTimersByTime(4000);
+    expect(arena.triangleRanges.capacity).toBe(grown);
+    const result = await extract(compute, pending);
+    await result.count;
+    vi.advanceTimersByTime(4000);
+    expect(arena.triangleRanges.capacity).toBeLessThan(grown / 2);
+    expect(arena.triangleRanges.end).toBeGreaterThanOrEqual(surface.triangleBase + surface.triangleCapacity);
+  });
+
+  it('makes the triangle buffer smaller once a range a surface grew out of is let go', async () => {
+    vi.useFakeTimers({ toFake: ['setTimeout', 'clearTimeout'] });
+    const compute = fakeCompute();
+    const { arena, large, surface, grown } = await grownArena(compute);
+    const { base, capacity: size } = large.triangles!;
+    large.triangles = undefined;
+    releaseVertexArenaPages(large);
+    surface.retired.push({ ranges: arena.triangleRanges, base, size });
+    releaseRetiredTables(surface);
+    vi.advanceTimersByTime(4000);
+    expect(arena.triangleRanges.capacity).toBeLessThan(grown / 2);
+  });
+
+  it('settles the triangle buffer of a surface extracted again further apart than the wait', async () => {
+    vi.useFakeTimers({ toFake: ['setTimeout', 'clearTimeout'] });
+    const input = { kind: 'buffer', volume: fakeBuffer(4), strides: Vec3.create(1, 1, 1) } as const;
+    // the counts the ranges are trimmed to: of the range asked for (300,000, with the headroom) a small to a large part
+    for (const count of [30_000, 140_000, 290_000]) {
+      const compute = fakeCompute();
+      const size = { vertices: 2 ** LargePageShift, triangles: 200_000 };
+      let surface: ArenaAllocation | undefined;
+      const buffers: unknown[] = [];
+      for (let k = 0; k < 40; ++k) {
+        const reservation = await reserveVertexArenaPages(compute, size);
+        const dim = Vec3.create(2, 2, 2);
+        const result = await extractArenaIsosurface(
+          ...([compute, input, dim, 0, Mat4.identity(), false, surface, size, undefined, reservation] as const),
+        );
+        surface = result.surface;
+        await result.count;
+        // the pages free (read back as none here: the arena would fill, the surface move to a new one)
+        surface.arena.freeRead = surface.arena.pageCount;
+        releaseRetiredTables(surface);
+        trimArenaTriangles(surface, count);
+        vi.advanceTimersByTime(3100);
+        buffers.push(surface.arena.triangles.ref.value);
+      }
+      expect(new Set(buffers.slice(10)).size, `count ${count}`).toBe(1);
+      destroyArenaAllocation(compute, surface!);
+    }
+  });
+
   it('leaves a surface in its arena where its move fails for want of a triangle range', async () => {
     const compute = fakeCompute();
     const input = { kind: 'buffer', volume: fakeBuffer(4), strides: Vec3.create(1, 1, 1) } as const;
@@ -513,7 +586,7 @@ describe('arena triangles', () => {
 describe('batched extraction', () => {
   it('tells an arena with the room for a surface, or that can grow to it, from a full one', async () => {
     const compute = fakeCompute();
-    const reservation = await reserveVertexArenaPages(compute, { vertices: 1000, triangles: 1000 });
+    const reservation = await reserveVertexArenaPages(compute, { vertices: 1000, triangles: 100_000 });
     const { arena } = reservation;
     const pageVertices = 2 ** arena.pageShift;
     expect(hasVertexArenaRoom(compute, arena, 1000, 1000)).toBe(true);

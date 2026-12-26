@@ -4,7 +4,8 @@
  * @author David Sehnal <david.sehnal@gmail.com>
  */
 
-// `config.sequence` (plugin › Sequence, Configuration): the structure link's size gate. The defaults are Seq*'s
+// `config.sequence` (plugin › Sequence, Configuration): the structure link's size gate, the numbers the band's ruler
+// starts with. The gate's defaults are Seq*'s
 // `DefaultSyncLimits` written out (a test holds them equal), so the eager bundle carries none of Seq*.
 
 /** Seq*'s size gate a direction: past `maxRuns` runs or `maxLength` positions, whole chains (`units`) or nothing. */
@@ -16,6 +17,11 @@ export interface SequenceSyncLimits {
 
 export interface SequenceConfig {
   sequence: {
+    /**
+     * The numbers the band's ruler counts by to begin with (`sequence.set-numbering`): `label` (the default), the place
+     * in the chain's full sequence as the file gives it; `auth`, the author's.
+     */
+    numbering: 'auth' | 'label';
     syncLimits: {
       /** Seq*'s hover gate: 2,000 runs, 20,000 positions, whole chains past it. */
       hover: SequenceSyncLimits;
@@ -30,6 +36,7 @@ export interface SequenceConfig {
 export function SequenceConfigDefaults(): SequenceConfig {
   return {
     sequence: {
+      numbering: 'label',
       syncLimits: {
         hover: { maxRuns: 2_000, maxLength: 20_000, over: 'units' },
         select: { maxRuns: 20_000, maxLength: 200_000, over: 'units' },

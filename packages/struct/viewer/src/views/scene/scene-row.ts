@@ -18,7 +18,17 @@ export type SceneSection = 'volumes' | 'particles' | 'shapes' | 'measurements' |
 /** One row of the flat list the tree draws: kept by key, so a row keeps its element (its parts follow the plugin). */
 export interface SceneRow {
   /** `density`: a structure's Density row (viewer › Volume › Rows), its node's id while streaming is on. */
-  readonly type: 'node' | 'group' | 'section' | 'show-all' | 'loading' | 'focus' | 'density' | 'place';
+  readonly type:
+    | 'node'
+    | 'group'
+    | 'section'
+    | 'show-all'
+    | 'loading'
+    | 'focus'
+    | 'density'
+    | 'place'
+    | 'load'
+    | 'load-ended';
   readonly key: string;
   readonly level: number;
   /** It opens (it has children, or may: a lazy group). */
@@ -40,4 +50,6 @@ export interface SceneRow {
   readonly recent?: RecentFocus;
   /** An extension's row of the Other group (viewer › Scene › Other rows), or its lazy part's placeholder. */
   readonly place?: OtherItem;
+  /** A load on its way or failed (`plugin.models.loads`, viewer › Scene › Tree, Loads), or the place one left: its id. */
+  readonly load?: number;
 }

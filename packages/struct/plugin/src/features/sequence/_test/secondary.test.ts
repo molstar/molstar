@@ -25,7 +25,8 @@ import { testStructPlugin } from '../../../testing.js';
 import { Focus } from '../../focus/index.js';
 import { Hover } from '../../hover/index.js';
 import { Selection } from '../../selection/index.js';
-import { CollapsedCopies, describeStructure, secondaryCategory } from '../describe.js';
+import { CollapsedCopies, describeStructure } from '../describe.js';
+import { secondaryCategory } from '../track-secondary.js';
 import { Sequence } from '../index.js';
 import { assemblyCif } from './copies.js';
 import type { StructTargetReader } from '../../../selection/reader.js';
@@ -127,7 +128,7 @@ describe('which assignment', () => {
     const q = await plugin();
     const viewer: SeqViewer = await q.models.sequence.viewer();
     // what the band was given, each description in turn
-    const load = vi.spyOn(viewer, 'load');
+    const load = vi.spyOn(viewer.spec, 'apply');
     // no cartoon: nothing computes the assignment but the band
     const ref = await loadCif(q, withoutAssignment(), false);
     const described = load.mock.calls.map((c) => c[0] as Node);
@@ -203,7 +204,7 @@ describe('copies', () => {
     expect(units.map((n) => [n.params?.label, n.params?.operator])).toEqual([['A ×60', undefined]]);
     const ranges = nodes(root, 'ranges');
     // Seq* normalizes its spec: a ref is its address atom, read as text
-    expect(ranges.map((n) => [n.id, text(n.params?.target)])).toEqual([['ss-u0', '/data/structure/u0']]);
+    expect(ranges.map((n) => [n.id, text(n.params?.target)])).toEqual([['secondary-u0', '/data/structure/u0']]);
     expect(rowsOf(ranges[0])).toEqual([
       [2, 12, 'helix'],
       [39, 60, 'helix'],
@@ -307,9 +308,9 @@ describe('copies', () => {
     expect(nodes(root, 'unit').map((n) => n.params?.label)).toEqual(['A', 'A', 'A']);
     const ranges = nodes(root, 'ranges');
     expect(ranges.map((n) => [n.id, text(n.params?.target)])).toEqual([
-      ['ss-u0', '/data/structure/u0'],
-      ['ss-u1', '/data/structure/u1'],
-      ['ss-u2', '/data/structure/u2'],
+      ['secondary-u0', '/data/structure/u0'],
+      ['secondary-u1', '/data/structure/u1'],
+      ['secondary-u2', '/data/structure/u2'],
     ]);
     // one assignment for the copies: the same rows
     expect(rowsOf(ranges[1])).toEqual(rowsOf(ranges[0]));

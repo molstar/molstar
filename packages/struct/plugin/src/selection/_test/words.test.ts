@@ -98,8 +98,10 @@ function cif(id: string, atoms: Atom[]): string {
   atoms.forEach(([group, atom, comp, asym, entity, seq, auth, n], i) => {
     const m = /^(-?\d+)([A-Z]?)$/.exec(n)!;
     const x = (i * 1.5).toFixed(1);
+    // (off one line: atoms on it do not say how they are turned, and a superposition refuses them)
+    const [y, z] = [(i % 2) / 2, ((i >> 1) % 2) / 2];
     lines.push(
-      `${group} ${i + 1} ${atom[0]} ${atom} ${comp} ${asym} ${entity} ${seq} ${x} 0.0 0.0 ${auth} ${m[1]} ${m[2] || '?'} 1`,
+      `${group} ${i + 1} ${atom[0]} ${atom} ${comp} ${asym} ${entity} ${seq} ${x} ${y} ${z} ${auth} ${m[1]} ${m[2] || '?'} 1`,
     );
   });
   return `${lines.join('\n')}\n`;

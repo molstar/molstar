@@ -13,7 +13,7 @@ import { parseDynamoTbl } from '@molstar/io/reader/dynamo/tbl';
 import { ParamDefinition as PD } from '@molstar/core/util/param-definition';
 import { getDynamoTblTomogramIds, createParticleListFromDynamoTbl } from '@molstar/model/formats/particles/tbl';
 import { DataFormatProvider } from '@molstar/engine/state/formats/provider';
-import { ParticlesFormatCategory } from './category.js';
+import { DynamoTblParticlesDeclaration } from './declarations.js';
 import { simpleVisuals, SimpleParticleVisuals } from './provider.js';
 import type { PluginRegistryEntry } from '@molstar/engine/spec';
 
@@ -98,11 +98,8 @@ const ParticleListFromDynamoTbl = PluginStateTransform.BuiltIn({
 });
 
 export const DynamoTblParticlesProvider = DataFormatProvider({
-  name: 'dynamo_tbl_particles',
-  label: 'Dynamo TBL Particles',
-  description: 'Dynamo TBL Particles',
-  category: ParticlesFormatCategory,
-  stringExtensions: ['tbl'],
+  ...DynamoTblParticlesDeclaration,
+  transformers: [ParseDynamoTbl, ParticleListFromDynamoTbl],
   parse: async (plugin, data, params?: { label?: string; tomo?: number }) => {
     const format = plugin.state.data
       .build()

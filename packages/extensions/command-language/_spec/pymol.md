@@ -34,7 +34,7 @@ What the PyMOL dialect does ([README](README.md)), written from the command tabl
 | `util.chainbow` | `util.chainbow [selection]` | Color each chain as a rainbow. |
 | `util.rainbow` | `util.rainbow [selection]` | Color as a rainbow from the N to the C terminus. |
 | `util.ss` | `util.ss [selection]` | Color by secondary structure (Mol*’s colors). |
-| `spectrum` | `spectrum [expression [, palette [, selection]]]` | Color along a property: count or resi (residue number), b (B-factor), chain. |
+| `spectrum` | `spectrum [expression [, palette [, selection [, minimum [, maximum]]]]]` | Color along a property: count or resi (residue number), b (B-factor), chain. |
 | `bg_color` | `bg_color color` | Set the background color. |
 | `set` | `set name, value [, selection]` | Change a setting (the ones Mol* has: see `help set`). |
 | `unset` | `unset name [, selection]` | Put a setting back to its default. |

@@ -2,6 +2,9 @@
 
 Mol* extension with screen effects for the canvas, written on graphics' effect API
 
+For a molecule in a web page, start with [`molstar`](https://molstar.org/docs/v6/start/in-a-page/); in an app, with
+[`@molstar/struct-viewer`](https://molstar.org/docs/v6/viewers/embedding-struct/).
+
 Screen effects of the canvas, such as chromatic aberration, written outside `@molstar/graphics` on its public
 `ScreenEffect` API. Each is a descriptor the canvas lists, with a plugin registry entry. For app authors who want extra
 post-processing.

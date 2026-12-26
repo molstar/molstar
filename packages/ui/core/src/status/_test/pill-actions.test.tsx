@@ -7,7 +7,7 @@
  * @author David Sehnal <david.sehnal@gmail.com>
  */
 
-// A status message's actions beside its words (status §2, It wraps): where it would take more than two lines, an action
+// A status message's actions beside its words (status §2, One line): where it would be cut, an action
 // with an icon drops its words (icon only, its label still its name and its tip); with room again they come back.
 
 import path from 'node:path';
@@ -88,7 +88,7 @@ describe('a status message’s actions (status §2)', () => {
     expect(named('Open it').hasAttribute('data-tip')).toBe(false);
   });
 
-  it('keep their words while the message takes two lines at most (status §2, It wraps)', async () => {
+  it('keep their words while the message is whole on its one line (status §2, One line)', async () => {
     const text = new State('The data could not be read');
     const host = document.createElement('div');
     document.body.append(host);
@@ -105,9 +105,9 @@ describe('a status message’s actions (status §2)', () => {
     );
     const pill = host.querySelector<HTMLElement>(`.${classes.pill}`)!;
     const words = pill.querySelector<HTMLElement>(`.${classes.message}`)!;
-    words.style.lineHeight = '16px';
-    let lines = 2;
-    Object.defineProperty(words, 'offsetHeight', { configurable: true, get: () => 16 * lines });
+    let lines = 1;
+    Object.defineProperty(words, 'clientHeight', { configurable: true, get: () => 16 });
+    Object.defineProperty(words, 'scrollHeight', { configurable: true, get: () => 16 * lines });
     const after = async (n: number) => {
       lines = n;
       text.set(`The data could not be read (${n})`);
@@ -115,8 +115,8 @@ describe('a status message’s actions (status §2)', () => {
       await turn();
       return pill.hasAttribute('data-compact');
     };
-    expect(await after(2)).toBe(false);
-    expect(await after(3)).toBe(true);
+    expect(await after(1)).toBe(false);
+    expect(await after(2)).toBe(true);
     expect(await after(1)).toBe(false);
   });
 

@@ -1,10 +1,11 @@
 /**
- * Copyright (c) 2022 mol* contributors, licensed under MIT, See LICENSE file for more info.
+ * Copyright (c) 2022-2026 mol* contributors, licensed under MIT, See LICENSE file for more info.
  *
  * Adapted from https://github.com/cheminfo-js/netcdfjs
  * MIT License, Copyright (c) 2016 cheminfo
  *
  * @author Alexander Rose <alexander.rose@weirdbyte.de>
+ * @author David Sehnal <david.sehnal@gmail.com>
  */
 
 import { IOBuffer } from '../io-buffer.js';
@@ -440,7 +441,7 @@ export class NetcdfReader {
   header: Partial<NetCDFHeader>;
   buffer: IOBuffer;
 
-  constructor(data: ArrayBufferLike) {
+  constructor(data: ArrayBufferLike | Uint8Array) {
     const buffer = new IOBuffer(data);
     buffer.setBigEndian();
 

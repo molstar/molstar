@@ -18,7 +18,7 @@ import { HistoryView } from '@molstar/ui/history/history-view';
 import { LogView } from '@molstar/ui/log/log-view';
 import { ViewSplit } from '@molstar/ui/components/view/view-split';
 import { TaskList } from '@molstar/ui/status/task-list';
-import type { StructViewContext } from '../../spec.js';
+import type { BuiltInViewContext as StructViewContext } from '../../spec.js';
 import type { StructViewer } from '../../viewer.js';
 import { type KeptHistory, keptHistory } from './history-tab.js';
 

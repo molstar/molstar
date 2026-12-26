@@ -33,6 +33,7 @@ import { Task } from '@molstar/core/task';
 import { Color } from '@molstar/core/util/color/color';
 import { getFileNameInfo } from '@molstar/core/util/file-info';
 import { ParamDefinition as PD } from '@molstar/core/util/param-definition';
+import { pdbId } from '@molstar/core/util/pdb-id';
 import type { ExampleEntry, MesoscaleExplorerState } from '@molstar/mesoscale-explorer/app';
 import { createCellpackHierarchy } from '@molstar/mesoscale-explorer/data/cellpack/preset';
 import { createGenericHierarchy } from '@molstar/mesoscale-explorer/data/generic/preset';
@@ -226,9 +227,9 @@ export async function loadPdb(ctx: PluginContext, id: string) {
 export async function loadPdbIhm(ctx: PluginContext, id: string) {
   await reset(ctx);
   let url: string;
-  // 4 character PDB id, TODO: support extended PDB ID
-  if (id.match(/^[1-9][A-Z0-9]{3}$/i) !== null) {
-    url = `https://pdb-ihm.org/bcif/${id.toLowerCase()}.bcif`;
+  const pdb = pdbId(id);
+  if (pdb) {
+    url = `https://pdb-ihm.org/bcif/${pdb}.bcif`;
   } else {
     const nId = id.toUpperCase().startsWith('PDBDEV_') ? id : `PDBDEV_${id.padStart(8, '0')}`;
     url = `https://pdb-ihm.org/bcif/${nId.toUpperCase()}.bcif`;

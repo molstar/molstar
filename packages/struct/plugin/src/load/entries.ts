@@ -10,6 +10,7 @@
 
 import { codeMessage } from '../reporting/codes.js';
 import { codedError } from '../reporting/errors.js';
+import type { LogAction } from '../reporting/log.js';
 import type { EntryFile, EntryServer, EntrySourceConfig } from './config.js';
 
 /** The plain providers' labels (a source's `url` by provider). */
@@ -69,17 +70,42 @@ export function badId(id: string) {
 
 /**
  * An entry's URL by a template: `{id}` as given, `{ID}` upper case, `{id_lower}` lower case, `{id_hash}` the PDB's
- * divided folder (the lower-case middle two characters), `{<name>}` a value of `values` (a map's `{detail}`).
+ * divided folder (the second and third characters from the end, lower case: right for both forms of an id), `{<name>}` a value of `values` (a map's `{detail}`).
  */
 export function entryUrl(template: string, id: string, values: Readonly<Record<string, string | number>> = {}): string {
   if (!EntryId.test(id)) throw badId(id);
   let url = template
     .replaceAll('{ID}', id.toUpperCase())
     .replaceAll('{id_lower}', id.toLowerCase())
-    .replaceAll('{id_hash}', id.toLowerCase().substring(1, 3))
+    .replaceAll('{id_hash}', id.toLowerCase().slice(-3, -1))
     .replaceAll('{id}', id);
   for (const [k, v] of Object.entries(values)) url = url.replaceAll(`{${k}}`, encodeURIComponent(String(v)));
   return url;
+}
+
+/**
+ * `struct.data.entry-not-found`: a PDB entry its server does not have, and where else it may be. Nothing is asked
+ * elsewhere unsaid: an integrative structure is at PDB-IHM alone, and nothing in an id tells one. `action`: what the
+ * Log offers.
+ */
+export function entryNotFound(
+  entries: Readonly<Record<string, EntrySourceConfig>>,
+  id: string,
+  args: { readonly provider?: string },
+  fallback: string,
+  action: LogAction | undefined,
+) {
+  const servers = entryServers(entries.pdb);
+  const tried = serverOf(servers, args.provider, fallback)!;
+  const other = Object.keys(servers).find((k) => k !== tried);
+  const ihm = entries['pdb-ihm'];
+  const elsewhere = [
+    ...(other ? [`Try ${servers[other].label}: { provider: '${other}' }. `] : []),
+    ...(ihm ? [`Integrative structures are at ${ihm.label}: { source: 'pdb-ihm' }. `] : []),
+  ].join('');
+  const code = 'struct.data.entry-not-found';
+  const message = codeMessage(code, { id: id.toUpperCase(), server: servers[tried].label, elsewhere });
+  return codedError(code, message, undefined, undefined, { status: 404, ...(ihm && action ? { action } : {}) });
 }
 
 /** What one id of an entry load reads: its URL (an index's, when `index` names the field), binary or not. */

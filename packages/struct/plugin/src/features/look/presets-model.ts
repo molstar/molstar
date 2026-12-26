@@ -9,6 +9,7 @@
 // what was applied, and a pure preset's build (a dry run's result, with no engine).
 
 import { derive, type ReadonlyState, State } from '@molstar/core/reactive';
+import { nearest } from '@molstar/core/util/nearest';
 import type { LookConfig, SavedPresetData } from '../../models/look-config.js';
 import { LookFactsCache, structureFacts } from '../../models/look-facts.js';
 import { type AppliedPreset, appliedFromTags } from '../../models/looks.js';
@@ -144,13 +145,24 @@ export class StructPresetsModel {
     return derive(this.scene.node(structure), () => appliedFromTags(this.tagsOf(structure)));
   }
 
+  /** What an id that is no preset's is told: the nearest, else all there are. */
+  unknown(id: string): Error {
+    const ids = [...this.catalog.value, ...this.saved.value].map((p) => p.id);
+    const near = nearest(id, ids);
+    const there = near ? `Did you mean '${near}'?` : `There is ${ids.join(', ')}`;
+    return codedError('struct.preset.unknown', `No preset '${id}'. ${there}`, undefined, undefined, {
+      field: 'preset',
+      allowed: ids,
+    });
+  }
+
   /** True, or the reason it does not apply (listed greyed with it). */
   appliesNow(structure: Ref, id: string): true | string {
     const preset = this.get(id);
-    if (!preset) return `No preset '${id}'`;
-    if (preset.kind === 'hierarchy') return 'A hierarchy preset applies when a structure is loaded';
+    if (!preset) return this.unknown(id).message;
+    if (preset.kind === 'hierarchy') return 'Picked as a structure is loaded';
     const r = preset.applies?.(this.facts(structure)) ?? true;
-    return r === true ? true : r === false ? `'${preset.title}' does not apply` : r;
+    return r === true ? true : r === false ? 'Not for this structure' : r;
   }
 
   /** True, or why the menu greys it: `appliesNow`, then its `offered` (plugin › Presets). */
@@ -181,7 +193,7 @@ export class StructPresetsModel {
     params?: object,
   ): { preset: StructPreset; values: object; result?: PresetResult; chosen?: string } {
     const first = this.get(id);
-    if (!first) throw codedError('struct.preset.unknown', `No preset '${id}'`);
+    if (!first) throw this.unknown(id);
     const facts = this.facts(structure);
     let preset = first;
     let values: object = presetValues(first, facts, params);

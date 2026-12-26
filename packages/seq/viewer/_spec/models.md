@@ -44,6 +44,16 @@ and a view edit keeps every data entry.
   rewrites the session's addresses through `changes.moved` there.
 - **Whole roots** (`apply(change, { against, context })`): a document loaded or a host's own setting, one commit whose
   changes are the whole root; an equal tree is no change; another revision than `against` is `stale-revision`.
+  `viewer.load` sets a new document (the view's history and what the legends held go); `viewer.update` a new version of
+  the one shown (a host's description made again): the view, its zoom and history, and the legends stay; what is past a
+  shorter system's end leaves the hover (`HoverModel.cut`) as the selection; a shown view it lacks is
+  `seq.viewer.view.missing` until a root has it. It replaces the whole root, a person's edits included. Why: Seq\*
+  cannot tell a host's change from theirs; a host that keeps them applies them to its new root itself, checked by
+  `SeqPatchOptions` (repr's `applyPatch` options for a spec: the language, its slots, the `seq.lang` checks). The
+  history hears it as a change outside: the earlier steps stay listed, their undo refused with the reason (`unsafe`).
+  Why not kept: a step is a whole root, so an undo would bring back the host's description before; why not dropped: a
+  host's stack may hold others' steps, and a refusal says why. A host whose own steps bring its description back says so
+  by `isActive` (Struct\*'s port), and its undo stays.
 - **Previews are patches**: `setPreview(p)` applies `p` over the root with the language's normalization and validation,
   not its own checks (interactive rates); a later call replaces it (made from the root). When the root changes it is
   applied again over the new one (a preview survives an agent's patch mid-drag), and dropped when it no longer applies
@@ -64,7 +74,8 @@ and a view edit keeps every data entry.
   when its spec lists `story`) enters none, `seq.viewer.step.none`. **While a full-state step is shown, an edit is
   refused** (`seq.viewer.step.frozen`, its hint to edit the step), a patch, a preview and a whole root alike (`apply`:
   `frozen-step`): the step does not follow the spec, so the edit would show nothing. `load` leaves the step first: a new
-  document.
+  document. A `view` it is asked for that the spec lacks draws nothing and is a `seq.viewer.view.missing` issue
+  (`behaviorIssues`), taken back by the next load.
 - **The frame slot** (`setFrame(root)`, `frame`): an animation's frame shown over what is composed, `frame(step(...))`:
   no patch, no revision, no history step; the spec's hash never moves during an animation. `undefined` leaves it. The
   viewer ends a frame that changes the spec when the head moves under it (an edit, an undo, a load): the frame was made
@@ -228,6 +239,23 @@ nothing and tells nothing. Beside `models/view.ts` (the moves and the publish): 
   for looking like the view now (the blocks shown differ), and a step back or forward writes the `include` again
   (`setIncludeWriter`: the viewer's `section.include`, an undo step of its own). The navigator's writes of `include` (a
   switch's click, the square's click, drag on release, resize, keys) record one such step each once they land.
+  `restore(snapshot)` shows one again, no hand's move and no step: a host that brings back what it showed (an undo).
+- **Home** (`hostFocus`, `focusCleared`, `dropHome`): the view before a host's focus, the first of a row, with the count
+  of the hands' moves and of the steps pushed then. The focus cleared (the host link's `null`; `focus.cleared`), the
+  view is restored as a step back is and the steps since go with it: Back would focus them in the host again. A move by
+  hand since (a pan, a zoom, a drag, a fold, `view.fit`, back, forward, a story step) keeps the view, and the next focus
+  begins a new row from there. Hands are **counted where their moves are published** (`_publish(true)`, a band's set, a
+  gesture's `record`), only when something moved (by more than a rounding, 1e-6 of the window: a zoom at its closest is
+  none), never read from the ranges: a resize changes a range too. No hand, though it moves the view, is what runs in
+  `automatic`: a host's focus and reveal, `reveal.linked`, a scroll clamped after a layout, a motion stopped where it is
+  drawn (a press during a focus's motion); so a reveal between the focus and its clear lets the home stand. A new
+  document drops it (`clearHistory`). It is the ViewModel's, not the link's: a link made again over the same view still
+  returns (`leaveHome`).
+- **Fitted** (`fitted(section)`, a keyed state): whether the section shows all it can, so `fit` would move nothing: what
+  a control showing the whole reads (Composition, The fit control). A follower's is its leaders'; a detached follower, a
+  grid with a y window of its own and a ring opened by a cut are not fitted; under `navigate.acrossBlocks: stop` the
+  whole of its block is. A fit of an opened ring shows every block again (`section.include`), one step of the history,
+  as the ring's zoom out does.
 - **The last jump** (`lastJump`, set before `jumps` moves, so a listener of `jumps` reads it):
   `{ n, kind, location?, durationMs }`, `n` the count `jumps` moves to, `kind` `focus` (an address's or a Location's,
   the cursor's Enter, a double-click on an element or a cell), `reveal`, `fit`, `zoom` (a step zoom, a grid cell's
@@ -380,6 +408,9 @@ ends; a width past the new block's length, the new block whole. One rule for a c
   (`regions.reads`) the cache is kept for the store's version too, so runs arriving carry it (else the store's moves
   drop nothing); the selection's projections (`Projector`) alike.
 
+- **Lit at the position** (`SeqViewerOver.lights: 'position'`, a lens's): what is drawn is the position pointed at, on
+  every section, and no layer's own mark; `current` and `location()` keep the item, which a click selects and the other
+  viewers show whole. Why: an item is mostly longer than a lens's window, so its outline is a frame round the picture.
 - **Molecules** (`describe-molecules.ts`): `molecule()` is the molecule the hover is on (a molecule's residue or atom, a
   unit of one, a chip): its address, name, class, `identifiers` and unit, computed when asked and kept for the version;
   undefined on a sequence. Why identifiers: a host's card draws a structure from a SMILES or a CCD code; no depiction
@@ -448,6 +479,8 @@ ends; a width past the new block's length, the new block whole. One rule for a c
   over another range and then shrank must give that range back.
 - **An element's extent** is the hit's, kept while it is selected; one selected without a hit (by an address, then
   toggled) is resolved by `extentOf`, which the viewer gives (`locationOfResult` over what is shown).
+- **Shared** (`shared()`): the same selection for a second viewer over this one's document: one value, one anchor, one
+  `picked`; a cursor and a drag of its own. Retiring it leaves the first's.
 - **The cursor** (`cursor`): a position on a section's system, `{ section, system, position }`, drawn on every section
   of that system; `setCursor`. A click with a position moves it there. On a section of two axes it has a row too:
   `ySystem`, `yPosition` (a data row of an alignment's rows, a grid's y position) and on rows its `part`, `cell` (the
@@ -580,9 +613,64 @@ forgotten so the next sync tries again. Retired with its owner, the store with i
   dynamic nodes (`OverlayBuilder`: one a node version and model, the model's configuration read through it, another
   builder when the runtimes change; its version is part of the frame's key) and, when it or the view changed, syncs its
   sources (`OverlaySources`: a dynamic annotation's rows, the nested sources the view's templates reach), whose failures
-  are issues here while their node is held (cleared when it opens or goes). A rebuilt frame's shown nodes are held
+  are issues here while their node is held (cleared when it opens or goes). It is a slot a view: a second viewer over
+  the store takes one of its own (`overlaySlot()`, disposed with it), so two views drawn in turn keep each its overlay
+  and neither closes what the other shows; an issue goes once no slot has it. A rebuilt frame's shown nodes are held
   (`holdShown`, the layout's `shown`) until a later frame no longer shows them. Why here: the store and what is attached
   to it have one owner.
+
+### Lenses
+
+`lens.ts` (`createLenses(of, options)`, `@molstar/seq-viewer/lens`), `lens-window.ts` (its arithmetic): small viewers
+over another's document ([composition.md](composition.md), Over another viewer), each on a place of it: a **follower**
+under its pointer and any number of **pins**. DOM-free, whole without a place. None unless an application makes them,
+and a viewer that makes none bundles none of it.
+
+- **Where it stands is the application's** (`LensPlace`: `kind`, `mount(lens)`, called when the lens first shows (in the
+  page: first has a picture) and ended with it, `pins`, the kind of its pins, and `attach`, once with the first; the
+  ready ones: composition.md, A lens). `pointer` (the default, headless too): it comes and goes. `page`: always there,
+  on the first letters of the view before anything was pointed at, and kept when the pointer leaves.
+- **What it follows** is the first viewer's own pointer (the `hover` behavior's owner), or any hover of it
+  (`lens.follows: hover`). It writes nothing of the first's. `show(at)` puts it on a position as the pointer does, at
+  once; `show(undefined)` hides it. Over an unobserved position the host keeps inert (`selection.unobserved`) nothing is
+  hovered and the lens is there all the same (`input.inert`): the residue is drawn, and at a chain's few px it may be
+  the one that stands for its modeled neighbours.
+- **When it shows** (`pointer`): where a position is narrower than `lens.belowPx` on the first (`auto`: the renderer's
+  letters threshold, so the lens and the letters are never both there), after `lens.showMs` the first time, then at once
+  in that section; past the threshold it returns `lens.hysteresisPx` under it. It goes `lens.graceMs` after the pointer
+  is on no place, and at once when the view under it moves, at a press, a wheel or Esc (`viewer.interrupted`), and never
+  shows during a drag. The keyboard cursor's moves put it on the cursor's cell. A finger held still 400 ms shows it at
+  once and moves it (`finger-hold.ts`); that touch selects and clicks nothing. Lifted, it stays where it was left
+  (`left`) until the next press: a finger has no other way to pin.
+- **Its picture** is resolved off the spec (core's "Render", Lens) when the section, the block, the shown tracks or the
+  first's view changes, never when the window moves. `lens.picture` names one; the registry's `lens-picture` entries are
+  asked by `order`, then name, before the built-in.
+- **Its window** is centred on the cell and kept on the axis; on a whole circle it goes over the origin. It holds
+  `positions` (`lens.positions`; `auto`: 31 at the pointer, what fits at `lens.cellPx` in the page), never so many that
+  no letter fits, and at least what `lens.steadyPx` px of the first stand for. At the pointer the width follows the
+  count (`width`: positions × `cellPx` and the insets, at most 80 % of the first, and the first's with the values'
+  column beside it: a phone's lens ran off the page; none under 12 cells); in the page the cells take the element's
+  width.
+- **Pins** (`Lenses.pin()`): the follower becomes the pin as it is, its viewer kept, with its size and its tracks; a new
+  follower waits for the pointer (in the page it takes the pin's place). A pin is a viewer to pan, zoom and select in.
+  It is closed (`dispose`), never followed again, and closes when what it is on leaves the view. It has a `number`, the
+  least free one. A pin of the page's lens is as wide as one at the pointer, about what was read.
+- **One hover**: a viewer's own hover (its pointer's, a host's) is given to the rest under one owner and never sent
+  back: the first gets all of it (an item whole), a lens the position; a Location with no position as it is, unless it
+  covers the window. Selection and highlights are one already.
+- **`current`** is the position its tracks are read at: the pointer's in it, else where a hover elsewhere reaches it,
+  else the place it was put on, which is then marked by a hover of the lens's own (no highlight channel: those are the
+  first's). A position out of its window is not said: nobody sees it. With `picture` (its tracks by the spec's
+  addresses) it is what a column of values reads.
+- **Data**: it asks for its window and one either side, again only past that: at once for what is at hand (the store's
+  `isAtHand`: in memory, or held), drawn in the lens's own frame; what must be read once the window rests
+  `lens.settleMs`, its row "Loading" meanwhile. Each want on its own: a remote track never holds back the letters. Why:
+  a sweep over data read by region asks for none of what it crosses.
+- **`values`** (`LensOptions.values`: the column's `width`, the application's `cells`; `Lenses.values` turns them on and
+  off): a line a track at `current`, level with it (composition.md, A track's value).
+- **Commands** of the first viewer's while there are lenses: `lens.toggle`, `lens.pin`, `lens.zoom`, `lens.close` (the
+  last), `lens.close-all`. They come first, so Esc closes a pin before it clears a selection.
+- `shown` is what the window holds, `end` at or before `start` over an origin; `zoomTo()` takes the first there, a jump.
 
 ## Search
 

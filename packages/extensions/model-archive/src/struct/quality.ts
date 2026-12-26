@@ -5,17 +5,18 @@
  */
 
 // The quality's hover line and query symbols (the package's `_spec`, Plugin part, v5's options): v5's `showTooltip`
-// line ("pLDDT: 92.30 (Very high)", a residues' average when several) as a label provider, and the residue's pLDDT and
+// line ("pLDDT: 92.3 (Very high)", a residues' average when several) as a label provider, and the residue's pLDDT and
 // QMEAN as query symbols (the "Confident pLDDT" keyword's). Read from the model's ModelCIF metrics, once a model: no
 // property to attach first.
 
 import { OrderedSet } from '@molstar/core/data/int/ordered-set';
-import type { Model, ResidueIndex } from '@molstar/model/model/structure';
+import type { Model, ResidueIndex, StructureElement } from '@molstar/model/model/structure';
 import { Unit } from '@molstar/model/model/structure';
 import { QuerySymbolRuntime } from '@molstar/model/script/runtime/query/compiler';
 import { CustomPropSymbol } from '@molstar/struct-query-language/language/symbol';
 import { Type } from '@molstar/struct-query-language/language/type';
-import { escapeHtml, type LabelProvider } from '@molstar/struct-plugin/models/hover-labels';
+import { escapeHtml, type LabelProvider } from '@molstar/struct-plugin';
+import { PlddtBands } from '../quality-assessment/plddt-bands.js';
 import { QualityAssessment } from '../quality-assessment/prop.js';
 import { QualityLabelId, QualitySymbols } from './types.js';
 
@@ -27,12 +28,21 @@ export function qualityOf(model: Model): QualityAssessment {
   return q;
 }
 
-/** v5's bands' names. */
-export function plddtCategory(score: number): string {
-  if (score > 90) return 'Very high';
-  if (score > 70) return 'Confident';
-  if (score > 50) return 'Low';
-  return 'Very low';
+/** What a pLDDT metric's values are times to be 0 to 100 (ModelCIF's `pLDDT in [0,1]`). */
+const plddtScale = (m: QualityAssessment.Local) => (m.domain?.[1] === 1 ? 100 : 1);
+
+/** A residue's pLDDT, 0 to 100: its model's first pLDDT metric's. */
+export function plddtAt({ unit, element }: StructureElement.Location): number | undefined {
+  if (!Unit.isAtomic(unit)) return undefined;
+  const metric = qualityOf(unit.model).local.find((m) => m.kind === 'pLDDT');
+  const v = metric?.values.get(unit.residueIndex[element]);
+  return v === undefined ? undefined : v * plddtScale(metric!);
+}
+
+/** A pLDDT (0 to 100) in words, the hover line's and the confidence track's: one decimal, its band ("92.3", "Very high"). */
+export function plddtWords(score: number): { readonly value: string; readonly band: string } {
+  const band = PlddtBands.find((b) => score > b.above) ?? PlddtBands[PlddtBands.length - 1];
+  return { value: score.toFixed(1), band: band.label };
 }
 
 /** v5's quality line: each local metric's value (its average over the residues), on by default (`showTooltip`). */
@@ -67,8 +77,9 @@ export const QualityLabel: LabelProvider = {
       const avg = sum / residues.size;
       const name = escapeHtml(m.type !== m.name ? `${m.name} (${m.type})` : m.name);
       const count = residues.size > 1 ? ` <small>(${residues.size} residues avg.)</small>` : '';
-      const band = m.kind === 'pLDDT' ? ` <small>(${plddtCategory(avg)})</small>` : '';
-      return `${name}${count}: ${avg.toFixed(2)}${band}`;
+      if (m.kind !== 'pLDDT') return `${name}${count}: ${avg.toFixed(2)}`;
+      const { value, band } = plddtWords(avg * plddtScale(m));
+      return `${name}${count}: ${value} <small>(${band})</small>`;
     });
     return { text: parts.join(' · '), format: 'html' };
   },

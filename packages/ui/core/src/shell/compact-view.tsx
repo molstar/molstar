@@ -7,7 +7,8 @@
  */
 
 import { derive, State } from '@molstar/core/reactive';
-import { openMenu } from '../components/context-menu/context-menu.js';
+import { actionNow, isCommandAction } from '../components/action/action.js';
+import { type MenuItem, openMenu } from '../components/context-menu/context-menu.js';
 import { CutText } from '../components/cut-text/cut-text.js';
 import { Icon } from '../components/icon/icon.js';
 import { effect, For, Show } from '../dom/index.js';
@@ -15,6 +16,7 @@ import { classes } from './_generated/compact.module.css.js';
 import { findView, inRegion, layoutIndex, type ShellLayout, stacked, type ViewRef } from './layout.js';
 import { type ShellModel, keyOf, viewIdOf } from './shell-model.js';
 import { changedName, changedProps } from './badge.js';
+import { drawnItems } from './rail-items.js';
 import { focusOnceDrawn, KeptFrame } from './kept-frame.js';
 import { isFolded } from './folds.js';
 import { isRemovable, shownViews, activeOf } from './view-helpers.js';
@@ -27,7 +29,7 @@ import { ViewBodies } from './view-bodies.js';
 /**
  * Compact (shell §3.7): the main area (its region's panes and top kept where they are) over a bottom sheet; the sheet
  * shows the card, else the view picked last: a window's (a window is a card here) or one docked beside the main area;
- * its bar holds those docked views marked `compactBar` and More (the rest).
+ * its bar holds those docked views marked `compactBar` and More (the rest, then the rail's items: no rail draws them here).
  */
 export function Compact(props: { shell: ShellModel; bodies: ViewBodies; main: HTMLElement }) {
   const { shell } = props;
@@ -83,15 +85,28 @@ export function Compact(props: { shell: ShellModel; bodies: ViewBodies; main: HT
   });
   const key = derive(shown, (s) => (s ? `${s.kind}:${s.ref}` : ''));
   let moreButton!: HTMLElement;
-  const bar = derive([all, shell.width], (refs, width) => {
+  const tools = drawnItems(shell.railItems, shell.source);
+  const bar = derive([all, shell.width, tools, shell.absent], (refs, width, items, absent) => {
     const own = refs.filter((r) => shell.view(r)?.compactBar);
     // as many as have a touch target's width each, shared by their labels; the last of them under More with the rest
     const room = width > 0 ? Math.floor((width - BarPad) / BarButton) : own.length + 1;
-    const n = own.length + (own.length < refs.length ? 1 : 0) <= room ? own.length : Math.max(0, room - 1);
+    const rest = items.filter((i) => !absent.has(`item:${i.id}`));
+    const n =
+      own.length + (own.length < refs.length || rest.length ? 1 : 0) <= room ? own.length : Math.max(0, room - 1);
     const buttons = own.slice(0, n);
-    return { buttons, more: refs.filter((r) => !buttons.includes(r)) };
+    return { buttons, more: refs.filter((r) => !buttons.includes(r)), tools: rest };
   });
   const moreMarked = shell.changedViews.anyMarked(derive(bar, (b) => b.more));
+  /** The rail's items as rows of More: a press as the rail's, a menu of its own a submenu. */
+  const toolRows = () =>
+    bar.value.tools.flatMap((item, i): MenuItem[] => {
+      const now = actionNow(item, shell.source);
+      if (!now) return [];
+      const place = { id: `item:${item.id}`, ...(i === 0 && bar.value.more.length ? { separated: true } : {}) };
+      return item.menu && !isCommandAction(item) && !now.run
+        ? [{ ...now, ...place, items: item.menu }]
+        : [{ ...now, ...place, run: () => now.run?.(moreButton) }];
+    });
   let root!: HTMLElement;
   const toToggle = focusOnceDrawn(shell.railShown, () =>
     shell.railShown.value ? null : root.closest('[data-msui-shell]')?.querySelector<HTMLElement>('[data-rail-toggle]'),
@@ -164,7 +179,7 @@ export function Compact(props: { shell: ShellModel; bodies: ViewBodies; main: HT
               }}
             </For>
           </div>
-          <Show when={derive(bar, (b) => b.more.length > 0)}>
+          <Show when={derive(bar, (b) => b.more.length + b.tools.length > 0)}>
             {() => (
               <button
                 type="button"
@@ -175,18 +190,22 @@ export function Compact(props: { shell: ShellModel; bodies: ViewBodies; main: HT
                 onClick={() => {
                   openMenu(
                     { above: moreButton },
-                    bar.value.more.map((ref) => {
-                      const def = shell.view(ref)!;
-                      return {
-                        id: ref,
-                        label: changedName(shell, ref, def.title),
-                        icon: def.icon,
-                        run: () => {
-                          shell.show(viewIdOf(ref), { key: keyOf(ref), by: 'person', under: 'app' });
-                          picked.set(ref);
-                        },
-                      };
-                    }),
+                    [
+                      ...bar.value.more.map((ref) => {
+                        const def = shell.view(ref)!;
+                        return {
+                          id: ref,
+                          label: changedName(shell, ref, def.title),
+                          icon: def.icon,
+                          run: () => {
+                            shell.show(viewIdOf(ref), { key: keyOf(ref), by: 'person', under: 'app' });
+                            picked.set(ref);
+                          },
+                        };
+                      }),
+                      ...toolRows(),
+                    ],
+                    shell.source ? { source: shell.source } : {},
                   );
                 }}
               >

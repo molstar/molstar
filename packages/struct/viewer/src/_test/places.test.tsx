@@ -22,20 +22,23 @@ import { domView } from '@molstar/ui/dom';
 import {
   DefaultStructViewerSpec,
   type PlaceContribution,
-  resolvePlaces,
   type SectionPart,
   type StructViewContext,
   type StructViewerSpec,
   type ToolbarPart,
+  type MenuRowContext,
+  type MenuRowPlace,
 } from '../index.js';
+import { resolvePlaces } from '../testing.js';
 import { loadPaneChrome } from '../panes.js';
-import { menuRows } from '../places.js';
-import { lazyView } from '@molstar/ui/shell/view-frame';
-import { type ReadonlyState, State } from '@molstar/core/reactive';
+import { menuRows } from '../menu-rows.js';
+import { lazyView } from '@molstar/ui/shell/view-host';
+import { derive, type ReadonlyState, State } from '@molstar/core/reactive';
 import { railGroup, viewOpen } from '@molstar/ui/shell/layout';
 import { ShellModel } from '@molstar/ui/shell/shell-model';
 import { toolbarGroups } from '../stage.js';
 import { loadExportPanel } from '../views/export/export-view.js';
+import { rowKind } from '../views/scene/row-actions.js';
 import { SceneTreeModel } from '../views/scene/scene-tree.js';
 import { sequenceMenu } from '../views/sequence/sequence-menu.js';
 import { SelectionBarModel } from '../views/selection/selection-bar.js';
@@ -224,20 +227,21 @@ describe('the stand-in in every place', () => {
     expect(shown()).toBe(1);
   });
 
-  it('the atom menu after its own rows, the summary before More, a node menu after its own: each runs its command', async () => {
+  it('the atom menu after its few, the summary before More, a node menu after its own: each runs its command', async () => {
     const m = await mount();
-    const rows = (place: 'atom-menu' | 'summary-menu', target: string) => menuRows(m.viewer, place, { target });
+    const rows = (place: MenuRowPlace, on: MenuRowContext) => menuRows(m.viewer, place, on);
     const bar = new SelectionBarModel({ plugin, run: m.viewer.run, rows });
-    const atom = bar.atomMenu({ structures: [], select: { address: 'A:1' } } as never);
-    expect(atom.at(-1)).toMatchObject({ id: 'stand.atom-menu.ping', label: 'Stand-in atom-menu', separated: true });
-    expect(atom.at(-2)?.id).toBe('copy');
+    const atom = bar.menus.atom({ kind: 'atom', target: { select: { address: 'A:1' } } as never, label: '' });
+    const ids = atom.map((r) => r.id);
+    expect(ids.slice(ids.indexOf('select') + 1)).toEqual(['stand.atom-menu.ping', 'component', 'copy', 'mode']);
     const summary = bar.menu();
     expect(summary.map((i) => i.id).slice(-2)).toEqual(['stand.summary-menu.ping', 'more']);
     summary.at(-2)!.run();
     const tree = new SceneTreeModel({
       plugin,
       run: m.viewer.run,
-      rows: (node) => menuRows(m.viewer, 'node-menu', { node }),
+      rows: (row, node) =>
+        menuRows(m.viewer, 'node-menu', { row: { kind: rowKind(row)!, key: row.key }, ...(node ? { node } : {}) }),
     });
     const node = tree.menu(tree.rows.value[0]);
     expect(node.at(-1)?.id).toBe('stand.node-menu.ping');
@@ -246,6 +250,35 @@ describe('the stand-in in every place', () => {
     expect(log.pings).toEqual([{ on: 'summary-menu' }, { on: 'node-menu:structure' }]);
     tree.dispose();
     bar.dispose?.();
+  });
+
+  it('a Scene row on a group by `kinds`, in the bar by `common`; the same bar while nothing changes', async () => {
+    const m = await mount({
+      places: [
+        {
+          place: 'node-menu',
+          id: 'stand.group',
+          label: 'Ping the group',
+          command: 'stand.ping',
+          kinds: ['group:components'],
+          common: 1,
+          args: (o) => ({ on: `${o.row!.kind}:${o.row!.structure === undefined ? 'none' : 'structure'}` }),
+        },
+      ],
+    });
+    await m.open('scene');
+    const row = [...m.el.querySelectorAll<HTMLElement>('[role="treeitem"]')].find((r) => /^Components/.test(text(r)))!;
+    row.click();
+    await m.viewer.settle();
+    await microtasks();
+    const bar = () => [...m.el.querySelectorAll<HTMLButtonElement>('[data-scene-actions] button')];
+    const ping = bar().find((b) => text(b).includes('Ping the group'))!;
+    expect(text(bar()[0])).toContain('Make a component');
+    ping.click();
+    await plugin.settle();
+    await microtasks();
+    expect(log.pings).toEqual([{ on: 'group:components:structure' }]);
+    expect(bar()).toContain(ping);
   });
 
   it('a row whose `when` is false is left out, asked again each time (EC-222); one that throws, left out with one warning', async () => {
@@ -296,7 +329,8 @@ describe('the stand-in in every place', () => {
     expect(r.cards[0].id).toBe('stand.card.main');
     expect(r.overlays.map((o) => o.id)).toEqual(['stand.overlay.1', 'stand.overlay.3']);
     const row = r.owned.find(([, x]) => x.id === 'stand.atom-menu.ping')!;
-    expect(row).toMatchObject(['viewer', { label: 'Ping it', place: 'atom-menu' }]);
+    expect(row[0]).toBe('viewer');
+    expect(row[1]).toMatchObject({ label: 'Ping it', place: 'atom-menu' });
     expect(r.sections.find((s) => s.id === 'stand.home-import.main')?.place).toBe('home-import');
   });
 });
@@ -510,7 +544,50 @@ describe('an extension that throws never breaks the shell', () => {
       expect(warned('struct.place.when-threw', id)).toBe(1);
   });
 
-  it('a view that throws draws nothing, said once: an overlay, a pane (its chrome kept)', async () => {
+  it('a `when` said once, or a state, in every place; one whose state throws, then or later, is left out', async () => {
+    const on = new State(true);
+    const later = new State(false);
+    const breaks = derive([later], (v) => {
+      if (v) throw new Error('later');
+      return true;
+    });
+    const tab = (id: string, when: unknown) => ({
+      place: 'rail-tab',
+      id: `my.tab.${id}`,
+      label: id,
+      icon: 'layout-grid',
+      view: drawnNothing,
+      when,
+    });
+    const overlay = { place: 'canvas-overlay', id: 'my.over', label: 'O', corner: 'bottom-left', view: drawnNothing };
+    const m = await mount({
+      places: [
+        tab('no', false),
+        tab('fn', () => false),
+        tab('yes', true),
+        tab('state', on),
+        tab('now', derive([on], boom)),
+        tab('later', breaks),
+        { ...overlay, when: () => false },
+        { ...overlay, id: 'my.over2', when: on },
+      ] as never,
+    });
+    const tabs = () =>
+      ['no', 'fn', 'yes', 'state', 'now', 'later'].filter((l) => m.el.querySelector(`nav button[aria-label="${l}"]`));
+    expect(tabs()).toEqual(['yes', 'state', 'later']);
+    expect(m.el.querySelector('[data-stack-part="my.over"]')).toBeNull();
+    expect(m.el.querySelector('[data-stack-part="my.over2"]')).toBeTruthy();
+    on.set(false);
+    later.set(true);
+    flush();
+    expect(tabs()).toEqual(['yes']);
+    expect(m.el.querySelector('[data-stack-part="my.over2"]')).toBeNull();
+    expect(warned('struct.place.when-threw', 'my.tab.now')).toBe(1);
+    expect(warned('struct.place.when-threw', 'my.tab.later')).toBe(1);
+  });
+
+  it('a view that throws draws nothing, said once a viewer: an overlay, a pane (its chrome kept)', async () => {
+    const before = warned('struct.place.view-threw', 'bad.overlay.view');
     const m = await mount({ places: failing });
     const el = m.el.querySelector('[data-stack-part="bad.overlay.view"]');
     expect(el).toBeTruthy();
@@ -520,8 +597,41 @@ describe('an extension that throws never breaks the shell', () => {
     expect(
       m.el.querySelector('[data-msui-view="bad.pane.view"] button[aria-label="Pop out over the canvas"]'),
     ).toBeTruthy();
-    expect(warned('struct.place.view-threw', 'bad.overlay.view')).toBe(1);
+    expect(warned('struct.place.view-threw', 'bad.overlay.view') - before).toBe(1);
     expect(warned('struct.place.view-threw', 'bad.pane.view')).toBe(1);
+  });
+
+  it('a tab, a card, a page and a band whose view throws are blank and said once each; a heading too: its label', async () => {
+    const part = { label: 'Bad', icon: 'layout-grid', view: broken };
+    const m = await mount({
+      places: [
+        { ...part, place: 'rail-tab', id: 'bad.tab.view', heading: boom, actions: boom },
+        { ...part, place: 'card', id: 'bad.card.view', heading: boom },
+        { ...part, place: 'page', id: 'bad.page.view' },
+        { ...part, place: 'stage-top', id: 'bad.top.view', shown: () => new State(true) },
+      ] as never,
+    });
+    for (const id of ['bad.tab.view', 'bad.card.view', 'bad.page.view']) {
+      await m.open(id);
+      if (id !== 'bad.page.view') expect(viewOpen(m.viewer.shell.layout.value, id), id).toBe(true);
+      await m.open('core.tab.scene');
+      await m.open(id);
+    }
+    const told = (id: string) => {
+      plugin.models.log.flush();
+      return plugin.models.log.entries.value.filter((e) => e.source === id).map((e) => e.text);
+    };
+    const nothing = (id: string) => `The place entry "${id}" draws nothing: its view failed: boom`;
+    for (const id of ['bad.page.view', 'bad.top.view']) expect(told(id)).toEqual([nothing(id)]);
+    const without = (id: string, what: string) =>
+      `The place entry "${id}" is drawn without its \`${what}\`: it failed: boom`;
+    expect(new Set(told('bad.tab.view'))).toEqual(
+      new Set([nothing('bad.tab.view'), without('bad.tab.view', 'heading'), without('bad.tab.view', 'actions')]),
+    );
+    expect(new Set(told('bad.card.view'))).toEqual(
+      new Set([nothing('bad.card.view'), without('bad.card.view', 'heading')]),
+    );
+    expect(told('bad.tab.view').length + told('bad.card.view').length).toBe(5);
   });
 
   it("a menu row's arguments that throw run nothing, said once", async () => {

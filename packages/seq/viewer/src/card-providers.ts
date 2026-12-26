@@ -448,17 +448,20 @@ function onAssembly(
 
 /**
  * The block of a system a position is on, for a place that names no block (an extension's hit): of the blocks on the
- * system, the first whose ranges hold the position (one system in two blocks: a repeated chromosome, a split range);
- * -1 when none is on it.
+ * system (a merged copy's: the block that stands for it), the first whose ranges hold the position (one system in two
+ * blocks: a repeated chromosome, a split range); -1 when none is on it.
  */
 export function blockUnder(
-  blocks: readonly { readonly axis: { readonly system: string; readonly ranges?: readonly number[] } }[],
+  blocks: readonly {
+    readonly axis: { readonly system: string; readonly ranges?: readonly number[] };
+    readonly systems?: readonly string[];
+  }[],
   system: string,
   position: number,
 ): number {
   let first = -1;
   for (let k = 0; k < blocks.length; k++) {
-    if (blocks[k].axis.system !== system) continue;
+    if (blocks[k].axis.system !== system && !blocks[k].systems?.includes(system)) continue;
     if (first < 0) first = k;
     const r = blocks[k].axis.ranges;
     if (!r) continue;
@@ -503,7 +506,10 @@ const PlaceSection: CardProviderEntry = {
       .join(', ');
     out.words.push(`${at.section.id}, ${name} ${ordinal}${labels ? ` (${labels})` : ''}`);
     for (const [id, label] of declared) if (label === NotNumbered) out.words.push(`not numbered by ${id}`);
-    const letter = w.letterAt(at.section, position);
+    // the block the place is on: the hit's, else the one of its system (a ribbon's hit names no block, its place a system)
+    const blocks = at.section.section.blocks;
+    const block = p.block ?? (blocks ? blockUnder(blocks, system, position) : -1);
+    const letter = w.letterAt(at.section, system, position, block >= 0 ? block : undefined);
     if (letter) {
       out.row('Letter', letter);
       out.words.push(`letter ${letter}`);
@@ -517,9 +523,6 @@ const PlaceSection: CardProviderEntry = {
       out.row(label, value);
       out.words.push(`${label} ${value}`);
     }
-    // the block the place is on: the hit's, else the one of its system (a ribbon's hit names no block, its place a system)
-    const blocks = at.section.section.blocks;
-    const block = p.block ?? (blocks ? blockUnder(blocks, system, position) : -1);
     const items = w.itemsAt(at.section, position, undefined, block >= 0 ? block : undefined);
     for (const it of items) out.row(it.label, it.extent, true);
     if (items.length) out.words.push(`items: ${items.map((i) => `${i.label}, ${i.extent}`).join('; ')}`);

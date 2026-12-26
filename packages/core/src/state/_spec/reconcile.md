@@ -5,11 +5,31 @@ The steps below are `update(ctx)`; an `UpdateContext` holds one pass.
 
 ## 1. The queue, transactions, undo
 
-- Updates run one at a time (`updateQueue`, an `AsyncQueue`); a task aborted before its turn is dropped.
-- `transaction(edits)`: updates inside it share one `isUpdating` span; on an error (or an update with an error inside
-  it) the tree from before is restored with another update. Nested transactions rethrow to the outer one.
+- Updates run one at a time (`updateQueue`, an `AsyncQueue`); a task aborted before its turn is dropped. Who hears an
+  update's events reads its options from `State.updateOptions` (`isPublished`). Why there: what a caller sets beside the
+  queue holds for whichever update runs then.
+- An edit that builds on what is there is made at its turn (`StateBuilder.atTurn(state, edit)`). Why: a builder takes
+  its params when it is made, and its replay on a newer tree writes them over an edit made since.
+- `transaction(edits)`: updates inside it share one `isUpdating` span; on a throw, or for a cell that failed in it, the
+  tree from before is restored with another update. A cell counts when an update asked for in the transaction failed it,
+  it is in error still at the end, it was not in error before, and the last update that failed it did not keep it
+  (`keepErrors`, which prints none either). Why not one in error before: it stays in error until its own params, its
+  parent or a dependency change, and then fails again; an edit of the volume under one failed picture would be taken
+  back every time. A kept one counts as in error before from then on, for the same reason (a document opened with a
+  failed cell, then a parent of it edited or reverted in the same group). The price: a kept cell mended and then broken
+  again in the same transaction does not revert it.
+- A revert for a cell resolves: `onReverted(cells)` tells the caller which (`State.FailedCell`: `ref`, `label`,
+  `errorText`). A transaction inside another reverts its own; the outer one goes on when somebody knows (the throw was
+  caught, `onReverted` was given), else it is reverted for the same cells.
+- Each open transaction has a record of its own (`TransactionFailures`), and a failure goes into every record open when
+  its update was asked for. Why: one that begins in another, or beside it, is not reverted for what failed outside it.
+  Two that overlap still share the tree: the revert of one takes back what the other did since (not solved).
+- A revert (a transaction's, `revertOnError`'s, `revertIfAborted`'s) runs outside the task that was stopped, and nothing
+  stops it. Why: a cell made again in a stopped task ends "Aborted" with its old params, and no later update of the same
+  tree makes it again.
 - `canUndo` keeps the tree from before in `history` (`historyCapacity`, 5); `undo` updates to it. An update without
-  `canUndo` clears the history.
+  `canUndo` clears the history. A transaction with `canUndo` that left the same nodes adds no step and keeps those
+  before it (`tryCreateComponent` takes a component that failed away: an act that made only that made nothing).
 - `revertOnError` / `revertIfAborted`: a second update back to the old tree.
 - `inUpdate` is true inside one update; `behaviors.isUpdating` spans a transaction.
 
@@ -50,6 +70,7 @@ reverse order (the top of a deleted subtree first); then each cell is unlinked (
 2. Dependents: cells outside those subtrees that depend on a cell inside, and the cells whose dependency was deleted in
    this pass (dependencies.md §3); each becomes a root too. Their subtrees get cells as well (a dependent below a Null
    object may have children with none), and a cell that waited for one of those is a dependent too.
+3. Dependents of dependents: found here, evaluated only if what they depend on came out changed (dependencies.md §4).
 
 Then `cell.created` for the new cells, `object.removed` and `cell.removed` for the deletes. `initCellStatus`: every cell
 of the roots' and dependents' subtrees takes the tree's transform, is relinked, and is set `pending`; these refs are
@@ -57,7 +78,8 @@ of the roots' and dependents' subtrees takes the tree's transform, is relinked, 
 
 ## 5. Evaluation
 
-Roots, then dependents, in order, one at a time (`updateSubtree`, awaited):
+Roots, then dependents, in order, one at a time (`updateSubtree`, awaited); then what was deferred and the dependents of
+dependents, in rounds:
 
 - deferred if a dependency is still pending (dependencies.md §4);
 - `processing`, `updateNode`, then `ok`; then the children, in order; below a Null result, the children are cleared
@@ -68,7 +90,11 @@ Roots, then dependents, in order, one at a time (`updateSubtree`, awaited):
   for an object: `StateObjectSelector.isOk` is `ok` with an object that is not Null, `checkValid()` throws for `ok`
   without one (so a builder's caller, `tryCreateComponent`, deletes such a node as it does an empty one);
 - an exception: the cell is `error` (`errorText`), its object and its subtree's objects are removed (`doError`), and it
-  and its subtree are no longer scheduled. The first error of the pass is the candidate current object (§6).
+  and its subtree are no longer scheduled. The first error of the pass is the candidate current object (§6). An abort
+  (`Task.isAbort`) leaves the cell the same and is not logged: it is nobody's failure.
+
+`State.evaluating` is the cell being evaluated (none between passes). Why: a read made meanwhile is that cell's, and a
+host judges it by what the cell was let read.
 
 `updateNode`:
 
@@ -85,7 +111,9 @@ Roots, then dependents, in order, one at a time (`updateSubtree`, awaited):
 
 ## 6. After the pass
 
-- Without a builder (a tree passed in), cells take the tree's state flags (`syncNewStates`, `cell.stateUpdated`).
+- Without a builder (a tree passed in), cells take the tree's state flags and tags (`syncNewStates`,
+  `cell.stateUpdated`). Tags are not in the version, so a node that only has other tags is no root: its cell and object
+  take them without being made again. Why: a story's step that named a node otherwise left it findable by the old name.
 - With a builder, cells keep theirs; the tree took the flags written since `build()` (tree.md §4). A tree passed in
   resets flags written after it was taken.
 - `object.created` / `object.updated` (`in-place`, `recreate`) in evaluation order.

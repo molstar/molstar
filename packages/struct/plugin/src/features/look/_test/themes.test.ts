@@ -41,6 +41,39 @@ describe('themes as providers (F-REPR-9)', () => {
     expect(chain.legend(target)?.kind).toBe('categorical');
   });
 
+  it('a part’s color stays over a theme, which the answer says', async () => {
+    await p.run('representation.color', { target: 'ligand', color: 'red' });
+    const under = 'lies over it: Clear the parts’ styles takes it off';
+    const by = async (target: string, theme: string) =>
+      (await p.run('representation.color-by', { target, theme })).message;
+    expect(await by('polymer', 'chain-id')).not.toContain('lies over');
+    await p.run('representation.color', { target: 'polymer', color: 'red' });
+    expect(await by('polymer', 'sequence-id')).toContain(under);
+    expect(await by('polymer', 'sequence-id')).toContain(under);
+    await p.run('representation.clear-layers', { structure: one.structure });
+    expect(await by('polymer', 'chain-id')).not.toContain('lies over');
+  });
+
+  it('colorsOver counts the parts’ colors that show over a target; one cleared there no more', async () => {
+    const { looks } = p.models;
+    await p.run('representation.clear-layers', { structure: one.structure });
+    expect(looks.colorsOver('polymer')).toBe(0);
+    await p.run('representation.color', { target: 'ligand', color: 'red' });
+    expect(looks.colorsOver('polymer')).toBe(0);
+    // reaching past the polymer: only its part of it is taken off
+    await p.run('representation.color', { target: 'all', color: 'blue' });
+    expect(looks.colorsOver('polymer')).toBe(1);
+    await p.run('representation.clear-layers', { target: `@${one.cartoon}`, kind: 'color' });
+    expect(looks.colorsOver(`@${one.cartoon}`)).toBe(0);
+    // Color by's own answer too: nothing lies over what was cleared
+    const by = await p.run('representation.color-by', { target: `@${one.cartoon}`, theme: 'element-symbol' });
+    expect(by.changed).toBe(true);
+    expect(by.message).not.toContain('over it');
+    await p.run('history.undo');
+    expect(looks.committedLayers(one.structure).value.length).toBeGreaterThan(1);
+    await p.run('representation.clear-layers', { structure: one.structure });
+  });
+
   it('color by a theme is one undo step; an unknown theme or nothing shown is refused', async () => {
     const before = tree();
     const r = await p.run('representation.color-by', { target: 'polymer', theme: 'sequence-id' });
@@ -71,8 +104,7 @@ describe('themes as providers (F-REPR-9)', () => {
       detach() {},
     };
     const stepsBefore = steps();
-    // the engine's tree updates the failed run costs (the notice the transaction's end sends is not one): the failing
-    // commit and the transaction's revert, no hand undo
+    // read before the lane: it failed there, so the engine's tree is never touched
     let updates = 0;
     const sub = p.engine.state.data.events.changed.subscribe((e) => {
       if (e.inTransaction) updates++;
@@ -84,7 +116,7 @@ describe('themes as providers (F-REPR-9)', () => {
           message: expect.stringMatching(/^"[^"]+" failed: .*503 Service Unavailable/),
         },
       );
-      expect(updates).toBe(2);
+      expect(updates).toBe(0);
       expect(colorTheme(one.cartoon).name).toBe('element-symbol');
       expect(tree()).toBe(colored);
       expect(steps()).toBe(stepsBefore);
@@ -169,6 +201,18 @@ describe('themes as providers (F-REPR-9)', () => {
 });
 
 describe("the look's defaults (F-LOOK-1, F-LOOK-2)", () => {
+  it('follow-look: its own values go, one undo step; again, unchanged', async () => {
+    await p.run('representation.update', { ref: one.cartoon, path: 'type.params.ignoreLight', value: true });
+    const steps = p.models.history.steps.value.length;
+    expect((await p.run('representation.follow-look', { ref: one.cartoon })).changed).not.toBe(false);
+    expect(p.models.looks.overrides(one.cartoon)).toEqual([]);
+    expect(p.models.history.steps.value.length).toBe(steps + 1);
+    expect((await p.run('representation.follow-look', { ref: one.cartoon })).changed).toBe(false);
+    await p.run('history.undo');
+    expect(p.models.looks.overrides(one.cartoon)).toEqual(['ignoreLight']);
+    await p.run('representation.follow-look', { ref: one.cartoon });
+  });
+
   it('a changed default reaches the representations on the old one; an override is kept; one undo step', async () => {
     const before = tree();
     await p.run('representation.update', { ref: one.cartoon, path: 'type.params.ignoreLight', value: true });

@@ -11,6 +11,7 @@ import { DefaultStructPluginConfig } from '../../config.js';
 import { clearScene, load1cbs, type SceneTestPlugin } from '../../models/_test/scene-fixture.js';
 import type { SessionOpenReport } from '../index.js';
 import { readSession, sessionCodecs, translateV5 } from '../io.js';
+import { MmcifProvider } from '@molstar/engine/state/formats/trajectory/mmcif';
 import { builtInTransformers } from '../transformers.js';
 import { sessionTestPlugin } from './fixture.js';
 
@@ -18,7 +19,7 @@ import { sessionTestPlugin } from './fixture.js';
 const molx = readFileSync(
   new URL('../../../../../engine/core/src/state/transforms/data/_test/v5-session.molx', import.meta.url),
 );
-const transformers = new Set(builtInTransformers().map((t) => t.id));
+const transformers = new Set([...builtInTransformers(), ...MmcifProvider.transformers!].map((t) => t.id));
 let a: SceneTestPlugin;
 let b: SceneTestPlugin;
 beforeAll(async () => {

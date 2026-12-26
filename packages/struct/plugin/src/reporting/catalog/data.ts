@@ -22,6 +22,11 @@ export const DataCodes = {
     message: 'No reader for {what}: the known formats are {formats}',
     when: 'a format given that is not registered, or one neither the extension nor the content tells (EC-52, EC-55)',
   },
+  'struct.data.unknown-category': {
+    class: 'failed',
+    message: 'The reader of {format} has the category "{category}", which says nothing of what to draw: one of {known}',
+    when: "a load by a reader of a category the registry does not know, with no `visuals` of its own (an extension's)",
+  },
   'struct.data.unreadable': {
     class: 'failed',
     message: 'The data could not be read as {format}',
@@ -61,6 +66,11 @@ export const DataCodes = {
     class: 'failed',
     message: 'The load failed: {message}',
     when: 'a command a load composes failed without a specific code',
+  },
+  'struct.data.entry-not-found': {
+    class: 'failed',
+    message: '{id} is not at {server}. {elsewhere}Or there is no such entry.',
+    when: "`data.load-entry` of a well-formed PDB id its server answered 404 for (the data's `action`: PDB-IHM)",
   },
   'struct.data.unknown-provider': {
     class: 'invalid',
@@ -112,6 +122,46 @@ export const DataCodes = {
     message: 'Drawn with the defaults: this viewer has no {names}',
     when: 'a MolViewSpec names a theme the plugin cannot register',
   },
+  'struct.mvs.ref-unresolved': {
+    class: 'issue',
+    message: '{problem}',
+    when: "a value in a MolViewSpec (a color theme's `volume: { ref }`) names a node there is not, or one made from the node that names it: drawn without it",
+  },
+  'struct.mvs.not-in-archive': {
+    class: 'failed',
+    message: "{name} is not in the story's file",
+    when: "a relative address in a text or a command of a story from an `.mvsx` names no file of it: a sound's, a picture's",
+  },
+  'struct.mvs.node-failed': {
+    class: 'issue',
+    message: 'Not shown: {message}',
+    when: "a node of an app's document fails, the rest is there; in every answer while it does, once in the Log",
+  },
+  'struct.mvs.selector-field': {
+    class: 'issue',
+    message: '{problem}',
+    when: 'a selector of a MolViewSpec has a field that there is not: it selects nothing, never everything',
+  },
+  'struct.mvs.selects-nothing': {
+    class: 'issue',
+    message: 'No atom is selected by {selector}',
+    when: "a selector of an app's document finds nothing in its structure; the picture is as said, so no failure",
+  },
+  'struct.mvs.document-story': {
+    class: 'invalid',
+    message: 'A document is one scene, this one is a story of {count}: load it without `document`',
+    when: '`data.load-mvs` with `document` of a MolViewSpec of several snapshots',
+  },
+  'struct.mvs.document-twins': {
+    class: 'issue',
+    message: 'Several {what} look alike, so which one holds what was put on it is a guess: give each a `ref`',
+    when: 'an update of a document pairs twins by their order, and one holds what was put on it',
+  },
+  'struct.mvs.document-options': {
+    class: 'invalid',
+    message: '{problem}',
+    when: '`data.load-mvs` with options that need `document`, or that it does not take',
+  },
   'struct.mvs.invalid': {
     class: 'failed',
     message: 'Not a MolViewSpec: {message}',
@@ -135,7 +185,7 @@ export const DataCodes = {
   'struct.sequence.track-failed': {
     class: 'issue',
     message: 'The track "{track}" is left out: {message}',
-    when: 'an extension’s sequence track whose layer threw, or a band naming a track no part provides (a warning; EC-123)',
+    when: 'an extension’s sequence track whose layer threw, whose data or part could not be read, or that no part provides: once a structure and model (a warning, with Retry; EC-123)',
   },
   'struct.sequence.edit-refused': {
     class: 'failed',
@@ -227,13 +277,18 @@ export const VolumeCodes = {
   },
   'struct.volume.stream-failed': {
     class: 'failed',
-    message: "{label}'s density could not be read: {message}",
+    message: 'The density of {label} could not be read: {message}',
     when: "`volume.set-streaming` whose server's header failed (Retry: `retry: true`)",
   },
   'struct.volume.bad-box': {
     class: 'invalid',
     message: 'A box is two corners of three finite numbers, the first below the second',
     when: "`volume.set-streaming` with a `box` that is not (v5's static box's corners)",
+  },
+  'struct.volume.iso-level': {
+    class: 'invalid',
+    message: "A level has its unit: isoLevel: { value: {written}, unit: 'sigma' }, or 'absolute'",
+    when: '`data.load-volume` with an `isoLevel` that is no `{ value, unit }`: a bare number',
   },
   'struct.volume.box-view': {
     class: 'invalid',
@@ -288,6 +343,11 @@ export const CommandSurfaceCodes = {
     class: 'issue',
     message: 'The menu prefixes of "{owner}" failed: {message}',
     when: "a menu model: a part's `menu.prefixes` threw",
+  },
+  'struct.menu.rows-failed': {
+    class: 'issue',
+    message: 'The menu rows of "{owner}" failed: {message}',
+    when: "the command menu's text: a part's `menu.rowsOf` threw",
   },
   'struct.keys.missing-command': {
     class: 'issue',

@@ -8,9 +8,12 @@
 // `config.trajectory`. The entry sources are v5's `DownloadStructure` sources, server by server and file by file
 // (plugin › Loading › Entries).
 
+import { shortPdbId } from '@molstar/core/util/pdb-id';
+import { afdbId, pdbIhmId, pdbIhmLabel, readsAfdb, readsEntry } from './entry-ids.js';
+
 /**
  * One file of an entry: its URL template (`{id}` as given, `{ID}` upper, `{id_lower}` lower case, `{id_hash}` the PDB's
- * divided folder, the lower-case middle two characters; `{<arg>}` a load's arg, `{detail}`).
+ * divided folder, the second and third characters from the end, lower case; `{<arg>}` a load's arg, `{detail}`).
  */
 export interface EntryFile {
   /** Its name in a choice ("Updated (bcif)"). */
@@ -59,8 +62,13 @@ export interface EntrySourceConfig {
   readonly name?: string;
   /** The servers, by id: the default is `config.data.providers.pdb` where the source has it, else the first. */
   readonly servers?: Readonly<Record<string, EntryServer>>;
-  /** The id as the database's files name it (PDB-IHM's `PDBDEV_` padding; a version suffix dropped). */
+  /** The id as the database's files name it (an extended PDB id's last four; PDB-IHM's `PDBDEV_` padding; a version suffix dropped). */
   readonly idOf?: (id: string) => string;
+  /**
+   * The id a text is by its form alone, or undefined: the source says which texts are its own, so that one typed in the
+   * command menu offers its load ("Load 1CBS from PDB"). None: the source is chosen by hand only.
+   */
+  readonly reads?: (text: string) => string | undefined;
   /** What a download is called when a template cannot say it (PDB-IHM's: a PDB id's or the `PDBDEV_` id). */
   readonly labelOf?: (id: string) => string;
   readonly format: string;
@@ -110,19 +118,6 @@ const encodings = (cif: string, bcif: string, name?: string): EntryChoice => ({
     bcif: { label: 'bcif', url: bcif, binary: true, ...(name ? { name: `${name} (bcif)` } : {}) },
   },
 });
-
-/** A PDB id (`1abc`) as is, else a PDB-IHM `PDBDEV_` id padded to eight digits (v5's). */
-function pdbIhmId(id: string): string {
-  if (/^[1-9][A-Z0-9]{3}$/i.test(id)) return id.toLowerCase();
-  const upper = id.toUpperCase();
-  return upper.startsWith('PDBDEV_') ? upper : `PDBDEV_${upper.padStart(8, '0')}`;
-}
-
-/** A PDB-IHM download's name, v5's: `PDB-IHM: <PDB id>`, else the `PDBDEV_` id. */
-function pdbIhmLabel(id: string): string {
-  const upper = id.toUpperCase();
-  return /^[1-9][A-Z0-9]{3}$/.test(upper) ? `PDB-IHM: ${upper}` : pdbIhmId(id);
-}
 
 /** The sources of v5's `DownloadStructure`, its labels, descriptions and example ids. */
 export function DataConfigDefaults(): DataConfig {
@@ -179,6 +174,8 @@ export function DataConfigDefaults(): DataConfig {
               },
             },
           },
+          idOf: shortPdbId,
+          reads: readsEntry('pdb'),
           format: 'mmcif',
           binary: true,
         },
@@ -192,6 +189,7 @@ export function DataConfigDefaults(): DataConfig {
             },
           },
           idOf: pdbIhmId,
+          reads: readsEntry('pdb-ihm'),
           labelOf: pdbIhmLabel,
           format: 'mmcif',
           binary: false,
@@ -240,8 +238,8 @@ export function DataConfigDefaults(): DataConfig {
               },
             },
           },
-          // a version suffix (`-v6`) is not part of the id, though the database's pages show it
-          idOf: (id) => id.replace(/-v\d+$/i, '').toUpperCase(),
+          idOf: afdbId,
+          reads: readsAfdb,
           format: 'mmcif',
           binary: false,
         },

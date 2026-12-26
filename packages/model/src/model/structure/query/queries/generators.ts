@@ -12,7 +12,7 @@ import { type StructureElement, StructureProperties as P, Unit } from '../../str
 import { Structure } from '../../structure/structure.js';
 import type { UnitRing } from '../../structure/unit/rings.js';
 import type { QueryContextView, QueryFn, QueryPredicate } from '../context.js';
-import type { StructureQuery } from '../query.js';
+import { StructureQuery } from '../query.js';
 import { StructureSelection } from '../selection.js';
 import { LinearGroupingBuilder } from '../utils/builders.js';
 import type { SchemaItem } from '../../structure/element/schema.js';
@@ -95,10 +95,16 @@ export function atoms(params?: Partial<AtomsQueryParams>): StructureQuery {
   return atomGroupsGrouped(normalized);
 }
 
+/** Finding where the next residue ends, in fourths of a step (`QueryContext.called`). */
+const FourthsOfResidue = 32;
+
 function atomGroupsLinear(atomTest: QueryPredicate): StructureQuery {
-  return function query_atomGroupsLinear(ctx) {
+  return StructureQuery.ofParts(function* query_atomGroupsLinear(ctx) {
     const { inputStructure } = ctx;
+    const { over } = atomTest;
+    if (atomTest.least && !over) ctx.expectCalls(atomTest.least * inputStructure.elementCount);
     const { units } = inputStructure;
+    const { turns } = ctx;
     const l = ctx.pushCurrentElement();
     const builder = inputStructure.subsetBuilder(true);
 
@@ -108,9 +114,25 @@ function atomGroupsLinear(atomTest: QueryPredicate): StructureQuery {
       const elements = unit.elements;
 
       builder.beginUnit(unit.id);
-      for (let j = 0, _j = elements.length; j < _j; j++) {
-        l.element = elements[j];
-        if (atomTest(ctx)) builder.addElement(l.element);
+      if (over && unit.kind === Unit.Kind.Atomic) {
+        // the same for all atoms of the chain or the residue
+        const { chainAtomSegments, residueAtomSegments } = unit.model.atomicHierarchy;
+        const it = Segmentation.transientSegments<ElementIndex>(
+          over === 'chain' ? chainAtomSegments : residueAtomSegments,
+          elements,
+        );
+        while (it.hasNext) {
+          const { start, end } = it.move();
+          l.element = elements[start];
+          if (atomTest(ctx)) builder.addElementRange(elements, start, end);
+          if (turns?.isDue) yield;
+        }
+      } else {
+        for (let j = 0, _j = elements.length; j < _j; j++) {
+          l.element = elements[j];
+          if (atomTest(ctx)) builder.addElement(l.element);
+          if (turns?.isDue) yield;
+        }
       }
       builder.commitUnit();
 
@@ -118,7 +140,7 @@ function atomGroupsLinear(atomTest: QueryPredicate): StructureQuery {
     }
     ctx.popCurrentElement();
     return StructureSelection.Singletons(inputStructure, builder.getStructure());
-  };
+  });
 }
 
 function atomGroupsSegmented({
@@ -128,9 +150,10 @@ function atomGroupsSegmented({
   residueTest,
   atomTest,
 }: AtomsQueryParams): StructureQuery {
-  return function query_atomGroupsSegmented(ctx) {
+  return StructureQuery.ofParts(function* query_atomGroupsSegmented(ctx) {
     const { inputStructure } = ctx;
     const { units } = inputStructure;
+    const { turns } = ctx;
     const l = ctx.pushCurrentElement();
     const builder = inputStructure.subsetBuilder(true);
 
@@ -164,10 +187,13 @@ function atomGroupsSegmented({
           residuesIt.setSegment(chainSegment);
           while (residuesIt.hasNext) {
             const residueSegment = residuesIt.move();
+            ctx.called(FourthsOfResidue);
             l.element = elements[residueSegment.start];
 
             // test residue
-            if (!residueTest(ctx)) continue;
+            const isIn = residueTest(ctx);
+            if (turns?.isDue) yield;
+            if (!isIn) continue;
 
             if (residueLevel) {
               builder.addElementRange(elements, residueSegment.start, residueSegment.end);
@@ -180,6 +206,7 @@ function atomGroupsSegmented({
               if (atomTest(ctx)) {
                 builder.addElement(l.element);
               }
+              if (turns?.isDue) yield;
             }
           }
         }
@@ -205,6 +232,7 @@ function atomGroupsSegmented({
             if (residueTest(ctx)) {
               builder.addElement(l.element);
             }
+            if (turns?.isDue) yield;
           }
         }
       }
@@ -215,7 +243,7 @@ function atomGroupsSegmented({
     }
     ctx.popCurrentElement();
     return StructureSelection.Singletons(inputStructure, builder.getStructure());
-  };
+  });
 }
 
 /**
@@ -246,9 +274,10 @@ function atomGroupsGrouped({
   atomTest,
   groupBy,
 }: AtomsQueryParams): StructureQuery {
-  return function query_atomGroupsGrouped(ctx) {
+  return StructureQuery.ofParts(function* query_atomGroupsGrouped(ctx) {
     const { inputStructure } = ctx;
     const { units } = inputStructure;
+    const { turns } = ctx;
     const l = ctx.pushCurrentElement();
     const builder = new LinearGroupingBuilder(inputStructure);
 
@@ -272,10 +301,13 @@ function atomGroupsGrouped({
           residuesIt.setSegment(chainSegment);
           while (residuesIt.hasNext) {
             const residueSegment = residuesIt.move();
+            ctx.called(FourthsOfResidue);
             l.element = elements[residueSegment.start];
 
             // test residue
-            if (!residueTest(ctx)) continue;
+            const isIn = residueTest(ctx);
+            if (turns?.isDue) yield;
+            if (!isIn) continue;
 
             for (let j = residueSegment.start, _j = residueSegment.end; j < _j; j++) {
               l.element = elements[j];
@@ -283,6 +315,7 @@ function atomGroupsGrouped({
               if (atomTest(ctx)) {
                 builder.add(groupBy(ctx), unit.id, l.element);
               }
+              if (turns?.isDue) yield;
             }
           }
         }
@@ -302,6 +335,7 @@ function atomGroupsGrouped({
             if (residueTest(ctx)) {
               builder.add(groupBy(ctx), unit.id, l.element);
             }
+            if (turns?.isDue) yield;
           }
         }
       }
@@ -310,7 +344,7 @@ function atomGroupsGrouped({
     }
     ctx.popCurrentElement();
     return builder.getSelection();
-  };
+  });
 }
 
 function getRingStructure(unit: Unit.Atomic, ring: UnitRing, inputStructure: Structure) {
@@ -320,13 +354,14 @@ function getRingStructure(unit: Unit.Atomic, ring: UnitRing, inputStructure: Str
 }
 
 export function rings(fingerprints?: ArrayLike<UnitRing.Fingerprint>, onlyAromatic?: boolean): StructureQuery {
-  return function query_rings(ctx) {
+  return StructureQuery.ofParts(function* query_rings(ctx) {
     const { units } = ctx.inputStructure;
     const ret = StructureSelection.LinearBuilder(ctx.inputStructure);
 
     if (!fingerprints || fingerprints.length === 0) {
       for (const u of units) {
         if (!Unit.isAtomic(u)) continue;
+        if (ctx.isDue(u.elements.length)) yield;
 
         if (onlyAromatic) {
           for (const r of u.rings.aromaticRings) {
@@ -344,6 +379,7 @@ export function rings(fingerprints?: ArrayLike<UnitRing.Fingerprint>, onlyAromat
 
       for (const u of units) {
         if (!Unit.isAtomic(u)) continue;
+        if (ctx.isDue(u.elements.length)) yield;
 
         const rings = u.rings;
         for (const fp of uniqueFps.array) {
@@ -357,7 +393,7 @@ export function rings(fingerprints?: ArrayLike<UnitRing.Fingerprint>, onlyAromat
     }
 
     return ret.getSelection();
-  };
+  });
 }
 
 export function querySelection(
@@ -365,8 +401,8 @@ export function querySelection(
   query: StructureQuery,
   inComplement: boolean = false,
 ): StructureQuery {
-  return function query_querySelection(ctx) {
-    const targetSel = selection(ctx);
+  return StructureQuery.ofParts(function* query_querySelection(ctx) {
+    const targetSel = yield* StructureQuery.parts(selection, ctx);
     const none = StructureSelection.structureCount(targetSel) === 0;
     // Nothing selected: nothing to query in, except in the complement, which is then everything (`not hydro` in a
     // structure without hydrogens is every atom).
@@ -382,14 +418,14 @@ export function querySelection(
     ctx.throwIfTimedOut();
 
     ctx.pushInputStructure(target);
-    const result = query(ctx);
+    const result = yield* StructureQuery.parts(query, ctx);
     ctx.popInputStructure();
     return StructureSelection.withInputStructure(result, ctx.inputStructure);
-  };
+  });
 }
 
 export function bondedAtomicPairs(bondTest?: QueryPredicate): StructureQuery {
-  return function query_bondedAtomicPairs(ctx) {
+  return StructureQuery.ofParts(function* query_bondedAtomicPairs(ctx) {
     const structure = ctx.inputStructure;
 
     const interBonds = structure.interUnitBonds;
@@ -416,6 +452,7 @@ export function bondedAtomicPairs(bondTest?: QueryPredicate): StructureQuery {
       for (let i = 0 as StructureElement.UnitIndex, _i = unit.elements.length; i < _i; i++) {
         atomicBond.aIndex = i as StructureElement.UnitIndex;
         atomicBond.a.element = unit.elements[i];
+        if (ctx.isDue(20)) yield;
 
         // check intra unit bonds
         for (let lI = intraBondOffset[i], _lI = intraBondOffset[i + 1]; lI < _lI; lI++) {
@@ -456,9 +493,10 @@ export function bondedAtomicPairs(bondTest?: QueryPredicate): StructureQuery {
         b.addToUnit(atomicBond.b.unit.id, atomicBond.b.element);
         ret.add(b.getStructure());
       }
+      if (ctx.isDue(20)) yield;
     }
 
     ctx.popCurrentBond();
     return ret.getSelection();
-  };
+  });
 }

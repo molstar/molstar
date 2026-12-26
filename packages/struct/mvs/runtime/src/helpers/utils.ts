@@ -11,7 +11,7 @@ import { Color } from '@molstar/core/util/color';
 import { SplitColor as CoreSplitColor } from '@molstar/core/util/color/split-color';
 import { decodeColor as _decodeColor } from '@molstar/core/util/color/utils';
 import { isDefined } from '@molstar/core/util/object';
-import { ColorT } from '@molstar/mvs-builder/tree/mvs/param-types';
+import type { ColorT } from '@molstar/mvs-builder/tree/mvs/param-types';
 
 /** Represents either the result or the reason of failure of an operation that might have failed */
 export type Maybe<T> = { ok: true; value: T } | { ok: false; error: any };

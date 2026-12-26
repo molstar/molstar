@@ -1,6 +1,6 @@
 ---
 title: Composition with a host renderer
-description: 'Draw your own WebGL or WebGPU content into Mol* frames at named layer points, draw Mol* frames into your targets, and read their products, through an interface of platform types only.'
+description: 'Draw your own WebGL or WebGPU content into Mol* frames, or Mol* frames into your targets, through an interface of platform types only.'
 ---
 
 A host renderer that knows WebGL or WebGPU, and nothing of Mol\*, can draw into Mol\*'s frames and take Mol\*'s frames

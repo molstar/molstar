@@ -147,3 +147,37 @@ describe('MVS-only plugin', () => {
     expect(result.representations.map((r) => r.type)).not.toContain('ball-and-stick');
   });
 });
+
+describe('without a canvas', () => {
+  it("a camera node loads; the snapshot keeps the document's camera, background and effects", async () => {
+    const plugin = new PluginContext({
+      registry: [MVSRuntimeRegistry],
+      behaviors: [PluginSpec.Behavior(MolViewSpec)],
+    });
+    await plugin.init();
+    const root = {
+      kind: 'root',
+      children: [
+        {
+          kind: 'canvas',
+          params: { background_color: '#102030' },
+          custom: { molstar_postprocessing: { enable_outline: true } },
+        },
+        { kind: 'camera', params: { target: [1, 2, 3], position: [1, 2, 43], up: [0, 1, 0] } },
+      ],
+    };
+    const metadata = { version: '1', timestamp: '2026-01-01T00:00:00Z' };
+    await loadMVS(plugin, MVSData.fromMVSJ(JSON.stringify({ metadata, root })));
+    const { camera, canvas3d } = plugin.managers.snapshot.current!.snapshot;
+    expect([...camera!.current!.target]).toEqual([1, 2, 3]);
+    // MolViewSpec's reference camera, at the field of view a canvas starts with
+    const { fov, mode } = camera!.current!;
+    expect(mode).toBe('perspective');
+    expect(camera!.current!.position[2]).toBeCloseTo(3 + 40 / (2 * Math.sin(fov / 2)));
+    expect(canvas3d!.props!.renderer.backgroundColor).toBe(0x102030);
+    expect(canvas3d!.props!.postprocessing.outline.name).toBe('on');
+    // the rest of a canvas attached later stays its own
+    expect(Object.keys(canvas3d!.props!).sort()).toEqual(['cameraFog', 'postprocessing', 'renderer', 'trackball']);
+    plugin.dispose();
+  });
+});

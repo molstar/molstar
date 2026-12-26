@@ -22,8 +22,19 @@ export interface CommandRunEvent {
   readonly id: string;
   readonly args: object;
   readonly origin: StructOrigin;
+  /**
+   * What made it (plugin › Commands › Runner, Who is told): a press on the page, a behavior; none: the page's own code,
+   * which has the answer.
+   */
+  readonly by?: 'press' | 'behavior';
+  /** The run it is part of (a command that composes others): that one's end is the answer. */
+  readonly within?: number;
+  /** The title of the group a press made that it is in: that one's end is told, once (`commands.outcomes`). */
+  readonly group?: string;
   /** Run quiet (`StructRunOptions.quiet`: a view's preview): a status line passes over it. */
   readonly quiet?: true;
+  /** Made in passing (`StructRunOptions.passing`: a click on nothing): one that changed nothing says nothing. */
+  readonly passing?: true;
   /** The gesture it ran in (a transaction's sends: a drag's runs share one), none for a run of its own. */
   readonly gesture?: string;
   /**
@@ -191,7 +202,7 @@ export interface BehaviorInfo {
   readonly triggers: readonly BehaviorTrigger[];
   readonly enabled: boolean;
   readonly params: object;
-  /** The composition's, under the host's layer and the person's (kept) one. */
+  /** Without the person's (kept) layer: the composition's under the host's, what `behavior.reset` goes back to. */
   readonly defaults: { readonly enabled: boolean; readonly params: object };
   /** `failed`: it threw and was unregistered; on again registers it. */
   readonly state: 'on' | 'off' | 'failed';

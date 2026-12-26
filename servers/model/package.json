@@ -3,6 +3,12 @@
   "version": "6.0.0-dev.1",
   "type": "module",
   "description": "Mol* Model Server: serves structure data and queries over HTTP, with preprocessing tools",
+  "keywords": [
+    "molstar",
+    "server",
+    "mmcif",
+    "bcif"
+  ],
   "license": "MIT",
   "repository": {
     "type": "git",

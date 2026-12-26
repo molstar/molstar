@@ -520,7 +520,20 @@ export class DrawLists {
   readonly passes: Readonly<Record<PassName, PassList>>;
   width = 0;
   height = 0;
-  key = '';
+  private _key: string | undefined = '';
+  private _keyOf: (() => string) | undefined;
+  /** The key's text, made when it is first asked for (`keyOf`): a frame of a pan makes none. */
+  get key(): string {
+    return (this._key ??= this._keyOf?.() ?? '');
+  }
+  set key(k: string) {
+    this._key = k;
+  }
+  /** What makes the key's text of the lists as they are now. */
+  set keyOf(of: () => string) {
+    this._keyOf = of;
+    this._key = undefined;
+  }
   private readonly _strings: string[] = [];
   private readonly _ids = new Map<string, number>();
 

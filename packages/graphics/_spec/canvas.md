@@ -23,7 +23,33 @@ takes from it.
   content drawn otherwise (cartoon for spacefill 10% larger, a particle list on a page store, whose bounds are a looser
   bound of its copies, up to 7%) is no new content, and an object small against the bounds (a protein added off a cell)
   is by a part of its own size; any object past the old bounds reset a view zoomed into it. Compared commit to commit:
-  content growing a little each commit is not followed.
+  content growing a little each commit is not followed. An addition (`Representation.State.addition`: streamed density,
+  a unit cell, a membrane, symmetry axes) is no content to follow, whatever its size. Why: it is switched on and off
+  beside what is looked at, and a switch moves no camera.
+- **A placed camera stays** (`Canvas3DAttribs.keepPlacedCamera`, off by default): one placed (`Camera.placements`,
+  controls §1) since a reset last fitted the scene is not reset by what comes, moves or goes, while anything it was
+  placed over is there and visible (`Canvas3D.isCameraPlaced`). A scene that was empty, or one all of whose content was
+  replaced by some elsewhere, has no camera of its own and is framed as above; the same drawn anew where it was keeps
+  it, also where the scene was empty for a commit between (a step or a document made again). A reset without a view, or
+  one that says its view `fits` the scene, places nothing. Why: a story's step lost its camera to a commit that removed
+  something else. Off by default: the classic UI frames a second structure loaded after a turn, as v5. Left as they are:
+  what moves out of view is not followed (a trajectory that drifts), and a scene cleared, then something much smaller
+  inside the old bounds, is seen from the old distance (a host frames its first load).
+- **What comes during an eased move** is asked about once the move ends (`Canvas3DCameraReset.afterMove`), where nobody
+  placed the camera; with `keepPlacedCamera` only. Why: a reset in the move would cut it, and not asked again, what came
+  stayed out of view.
+- **The wheel's reach follows the scene** (`maxDistance` by `autoAdjustMinMaxDistance`): at a reset, and at every commit
+  without moving the camera (never nearer than it is or goes to), in the classic UI too. Why: over a camera that stays,
+  the first scene's reach kept a person from zooming out to a larger second one.
+- **So does the depth it clips by** (the camera's `radius`), at every commit, where that was the whole scene's: wide
+  enough for all of the scene as it reaches from the camera's target, never less than it was, back to it once what came
+  is gone; the view stays, and `cameraClipping.radius` stays 0. A smaller radius (a person's clipping, a focus's) is
+  theirs and stays: `Canvas3D.clipsWhatComes`. Why: what came deeper than the first scene was cut however far one zoomed
+  out; and never narrower, so the fog on what is there does not jump as a part is hidden.
+- **Additions only widen the scene's bounds** (`calculateBoundingSphere`): the sphere is the content's, its radius then
+  extended to reach the additions, its center kept. Why: one approximate sphere over everything can come out smaller
+  with an addition in it, and the camera's radius is clamped to it for good: axes shown and hidden left the camera
+  closer.
 - **The view's frame in whole pixels**: the `viewport` prop's frame (`setViewFrame`) is in whole drawing buffer pixels,
   a `static-frame`'s CSS px times the pixel ratio rounded as a `relative-frame`'s shares are. Why: per-pixel buffers
   (the sphere raster's visibility, the pick's targets) are sized from it, and a fractional ratio (1.7) made their sizes
@@ -49,6 +75,8 @@ takes from it.
   compile. The targets only the other way needs are not kept (`PassTargets.releaseUnused`).
 - **The scale line's unit is a param** (`ScaleLineParams.unit`): Å, nm, or by the length (`auto`). Why: a figure's units
   are its author's, one over several views of different scales.
+- **The scale line and its label have one halo** (`labelOutline`, `labelOutlineColor`; 0: none), a plugin's in the
+  background's color. Why: grey over a grey surface is not read, on the canvas or in an image.
 
 ## 3. Images
 

@@ -230,11 +230,20 @@ export class AxisTransform {
     return pieceOfPosition(this.pieces, this.dir, p, edge);
   }
 
+  /**
+   * The piece a position found in piece `k` is drawn in: on a window over a cyclic origin (the whole system twice,
+   * `turned`) the second turn's once the cell that ends at unit `end` lies before the window; else `k`.
+   */
+  private turnOf(k: number, end: number): number {
+    const r = this.pieces;
+    return k === 0 && this.cyclic && end <= this.u0 && r.length === 4 && r[2] === r[0] && r[3] === r[1] ? 1 : k;
+  }
+
   /** x of the boundary before position `p` (the left edge of its cell forward, the right reversed), or NaN. */
   x(p: number): number {
     const k = this.pieceOf(p, true);
     if (k < 0) return Number.NaN;
-    return this.xOfUnit(this.unitOf(k, p));
+    return this.xOfUnit(this.unitOf(this.turnOf(k, this.unitOf(k, p) + 1), p));
   }
 
   /**
@@ -242,8 +251,9 @@ export class AxisTransform {
    * number is returned: the hover's draw calls it.
    */
   cell(p: number): boolean {
-    const k = this.pieceOf(p, false);
-    if (k < 0) return false;
+    const found = this.pieceOf(p, false);
+    if (found < 0) return false;
+    const k = this.turnOf(found, this.unitOf(found, this.dir === -1 ? p : p + 1));
     this.edges(this.unitOf(k, p), this.unitOf(k, p + 1));
     return Number.isFinite(this.sx0) && Number.isFinite(this.sx1);
   }
@@ -505,6 +515,19 @@ export class AxisTransform {
       else out.push(ps + Math.floor(a - off), ps + Math.ceil(b - off));
     }
     return out;
+  }
+
+  /** `visible` as a list of its own: within one piece (most windows) no longer than its two numbers. */
+  inView(): number[] {
+    const k = this.k0;
+    if (k !== this.k1) return this.visible([]);
+    const ps = this.pieces[2 * k];
+    const pe = this.pieces[2 * k + 1];
+    const off = this.offsets[k];
+    const a = Math.max(this.u0, off) - off;
+    const b = Math.min(this.u1, off + pe - ps) - off;
+    if (b <= a) return [];
+    return this.dir === -1 ? [pe - Math.ceil(b), pe - Math.floor(a)] : [ps + Math.floor(a), ps + Math.ceil(b)];
   }
 
   /** The axis's pieces as an axis shape's `ranges` (what the view's lookups read). */

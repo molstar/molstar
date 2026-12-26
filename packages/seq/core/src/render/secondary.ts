@@ -26,6 +26,7 @@ import {
   tickOn,
   itemsUsed,
   describeItems,
+  itemAt,
 } from './items.js';
 import { LaneIndex } from './lanes.js';
 import { type LayerSource, layerSource, toSection } from './layer-data.js';
@@ -35,6 +36,9 @@ import { squircleRadius } from './squircle.js';
 import type { SeqTokenName } from './tokens.js';
 import type { Channel, ThemeNode } from '@molstar/seq-core/theme/index';
 import { channelForms, channelLegends, type LayerChannels, RowDatum } from './channels.js';
+
+/** The fields its items read (one list: `collectItems` knows its rows by it). */
+const Fields: readonly string[] = ['kind', 'category'];
 
 // The `secondary` layer type (_spec/render-layer-types.md "Render", Layer types): helices and strands as blocks in one band, a turn
 // a thin bar. The strand's arrowhead is on the piece holding its C-terminal end (the end of the item's last row in
@@ -181,7 +185,7 @@ export const SecondaryType: LayerType<SecondaryPrep, SecondaryLay> = {
     lay.m = 0;
     const src = prep.src;
     if (!src) return lay;
-    const densities = readItems(lay, ctx, data, src, ['kind', 'category']);
+    const densities = readItems(lay, ctx, data, src, Fields);
     const rows = lay.rows;
     const n = rows.n;
     if (lay.kind.length < n) {
@@ -212,6 +216,7 @@ export const SecondaryType: LayerType<SecondaryPrep, SecondaryLay> = {
   },
 
   items: describeItems,
+  itemAt,
 
   hit(lay, at): Hit | undefined {
     const x = at[0];

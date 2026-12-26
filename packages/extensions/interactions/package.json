@@ -3,6 +3,10 @@
   "version": "6.0.0-dev.1",
   "type": "module",
   "description": "Mol* extension that computes and shows molecular interactions, from the structure or custom data",
+  "keywords": [
+    "molstar",
+    "molecular-interactions"
+  ],
   "license": "MIT",
   "repository": {
     "type": "git",

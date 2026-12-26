@@ -4,7 +4,7 @@
  * @author David Sehnal <david.sehnal@gmail.com>
  */
 
-// The code catalog's rows, joined: the one lazy chunk `../codes.ts` loads with the first report that needs a text.
+// The code catalog's rows, joined, for `../codes.ts`.
 // Each area's lane adds its table to one of the parts and to `Rows` here.
 
 import type { StructCode } from '../errors.js';

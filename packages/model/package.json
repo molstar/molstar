@@ -2,7 +2,13 @@
   "name": "@molstar/model",
   "version": "6.0.0-dev.1",
   "type": "module",
-  "description": "Mol* model: structures, volumes, shapes, formats, properties and queries, without graphics",
+  "description": "Molecular structures as data in JavaScript: chains, residues, assemblies, secondary structure, contacts, surface areas, queries.",
+  "keywords": [
+    "molstar",
+    "structural-biology",
+    "secondary-structure",
+    "bioinformatics"
+  ],
   "license": "MIT",
   "repository": {
     "type": "git",

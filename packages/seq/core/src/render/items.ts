@@ -23,7 +23,7 @@ import {
   toSection,
 } from './layer-data.js';
 import type { FilterRow, RowFilter } from './filter.js';
-import type { Box, Hit, ItemDescription, LayoutContext, StoreReader } from './layer-type.js';
+import type { Box, Hit, ItemAt, ItemDescription, LayoutContext, StoreReader } from './layer-type.js';
 import { breakHit } from './marks.js';
 import { addToStrip, paintStrip, resetStrip, type StripBuffers } from './ranges-density.js';
 import { sectionId } from './layer-type.js';
@@ -65,7 +65,25 @@ export interface ItemRows {
    * takes the item's own pieces from it, whatever is in view.
    */
   link: number[];
+  /** What the rows were read from (`collectItems`): the same again are not read again. */
+  read?: ItemsRead;
 }
+
+/** The tables rows were read from, and how. */
+interface ItemsRead {
+  readonly tables: unknown[];
+  readonly fields: readonly string[];
+  readonly filter: RowFilter | undefined;
+  readonly base: RowFilter | undefined;
+  readonly length: number | undefined;
+  readonly cyclic: boolean;
+  /** The rows there were (`beginItems` empties them). */
+  readonly n: number;
+  /** Whether they are linked (`linkPieces`). */
+  linked: boolean;
+}
+
+const NoDensities: DensityTile[] = [];
 
 export function newItemRows(): ItemRows {
   return {
@@ -140,6 +158,21 @@ export function collectItems(
   base?: RowFilter,
   wrap?: { readonly length: number; readonly cyclic: boolean },
 ): DensityTile[] {
+  const known = rows.read;
+  if (
+    known &&
+    known.fields === fields &&
+    known.filter === filter &&
+    known.base === base &&
+    known.length === wrap?.length &&
+    known.cyclic === (wrap?.cyclic === true) &&
+    sameTables(known.tables, entries)
+  ) {
+    // a pan within its tiles: the rows as they were
+    rows.n = known.n;
+    return NoDensities;
+  }
+  rows.read = undefined;
   rows.n = 0;
   rows.filtered = 0;
   rows.clipped = 0;
@@ -239,11 +272,31 @@ export function collectItems(
       else earlier.set(rows.keys[j], [rows.starts[j]]);
     }
   }
+  if (!densities.length)
+    rows.read = {
+      tables: entries.map((e) => e.tables.ranges),
+      fields,
+      filter,
+      base,
+      length: wrap?.length,
+      cyclic: wrap?.cyclic === true,
+      n: rows.n,
+      linked: false,
+    };
   return densities;
+}
+
+/** Whether entries hold the tables rows were read from, in order (a tile read again brings another table). */
+function sameTables(tables: readonly unknown[], entries: readonly Extract<DataEntry, { status: 'loaded' }>[]): boolean {
+  if (tables.length !== entries.length) return false;
+  for (let i = 0; i < tables.length; i++) if (tables[i] !== entries[i].tables.ranges) return false;
+  return true;
 }
 
 /** Links the rows of an item across a cyclic origin: a row ending at the length and a row of its key starting at 0. */
 export function linkPieces(rows: ItemRows, wrap: { readonly length: number; readonly cyclic: boolean } | undefined) {
+  if (rows.read?.linked) return;
+  if (rows.read) rows.read.linked = true;
   rows.link.length = rows.n;
   rows.link.fill(-1);
   if (!wrap?.cyclic) return;
@@ -706,6 +759,24 @@ function crossesOrigin(pieces: readonly number[], length: number): boolean {
     if (pieces[k] === 0) start = true;
   }
   return end && start;
+}
+
+/** The item over a position of the data's system, with its extent as `describeItems` says it; the first of several. */
+export function itemAt(lay: ItemsBase, position: number): ItemAt | undefined {
+  const { rows } = lay;
+  for (let i = 0; i < rows.n; i++) {
+    if (!(rows.starts[i] <= position && position < rows.ends[i])) continue;
+    const key = rows.keys[i];
+    let start = rows.starts[i];
+    let end = rows.ends[i];
+    for (let k = 0; k < rows.n; k++)
+      if (rows.keys[k] === key) {
+        start = Math.min(start, rows.starts[k]);
+        end = Math.max(end, rows.ends[k]);
+      }
+    return { key, label: rows.labels[i] || String(key), start, end, kind: rows.values[i] };
+  }
+  return undefined;
 }
 
 /**

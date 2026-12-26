@@ -107,6 +107,131 @@ describe('F-SEC-1: the app defaults', () => {
     expect(judgeRead('data/1cbs.cif', 'file', app)).toMatchObject({ allowed: false });
   });
 
+  describe("the page's own server (plugin › Security › Policy, The page's own)", () => {
+    const at = (page: string) => ({ page: () => page });
+    const ctx = at('http://lab.example.org:8080/view/index.html');
+    const judge = (location: string, origin: Parameters<typeof judgeRead>[1], context = ctx) =>
+      judgeRead(location, origin, embeddedSecurityDefaults(), context);
+    const reads = (location: string, origin: Parameters<typeof judgeRead>[1], context = ctx) => {
+      const j = judge(location, origin, context);
+      return j.allowed ? j.url : j.code;
+    };
+    const refused = 'struct.security.location-refused';
+
+    it('the person and the host read all of it, over http: too, as the relative location it equals', () => {
+      for (const origin of ['person', 'host'] as const) {
+        expect(reads('x.cif', origin)).toBe('http://lab.example.org:8080/view/x.cif');
+        expect(reads('/files/x.cif?v=2', origin)).toBe('http://lab.example.org:8080/files/x.cif?v=2');
+        expect(reads('../files/x.cif', origin)).toBe('http://lab.example.org:8080/files/x.cif');
+        expect(reads('http://lab.example.org:8080/files/x.cif', origin)).toBe(
+          'http://lab.example.org:8080/files/x.cif',
+        );
+      }
+      // the address is the page's now
+      let page = 'http://lab.example.org/a/';
+      const moving = { page: () => page };
+      expect(reads('x.cif', 'host', moving)).toBe('http://lab.example.org/a/x.cif');
+      page = 'http://lab.example.org/b/';
+      expect(reads('x.cif', 'host', moving)).toBe('http://lab.example.org/b/x.cif');
+    });
+
+    it("a link, the page's markup and a scene file read the page's folder only", () => {
+      for (const origin of ['url', 'link', 'file'] as const) {
+        expect(reads('data/x.cif', origin)).toBe('http://lab.example.org:8080/view/data/x.cif');
+        expect(reads('http://lab.example.org:8080/view/data/x.cif', origin)).toBe(
+          'http://lab.example.org:8080/view/data/x.cif',
+        );
+        for (const outside of ['/files/x.cif', '../files/x.cif', 'http://lab.example.org:8080/files/x.cif'])
+          expect(reads(outside, origin)).toBe(refused);
+      }
+    });
+
+    it('nothing else gains: another host, port or scheme, //host, credentials, a redirect, a file served by a private host', () => {
+      for (const origin of ['person', 'host', 'url', 'link', 'file'] as const) {
+        for (const other of [
+          // (what the host names itself is read)
+          ...(origin === 'host'
+            ? []
+            : [
+                'http://other.example.org/x.cif',
+                'http://lab.example.org/view/x.cif',
+                'http://lab.example.org:8081/view/x.cif',
+                '//other.example.org/x.cif',
+                'http://lab.example.org:8080//other.example.org/x.cif',
+              ]),
+          'ftp://lab.example.org:8080/view/x.cif',
+          'file:///view/x.cif',
+        ])
+          expect(judge(other, origin).allowed, `${origin} ${other}`).toBe(false);
+        expect(judge('http://me:pw@lab.example.org:8080/view/x.cif', origin).allowed).toBe(false);
+        expect(
+          checkRedirect('http://lab.example.org:8080/view/x.cif', origin, embeddedSecurityDefaults(), ctx).allowed,
+        ).toBe(origin === 'host');
+      }
+      // a scene file on a private host names its neighbours by its own address: no page's
+      expect(judge('https://192.168.0.7/scene/x.cif', 'file').allowed).toBe(false);
+    });
+
+    it("a folder the host names is the page's own too: under it only, on its host and port, no hop", () => {
+      const more = { ...at('http://localhost:8080/lesson/1'), folders: ['http://localhost:8080/data/story.mvsj'] };
+      expect(reads('http://localhost:8080/data/a.cif', 'file')).toBe(refused);
+      expect(reads('http://localhost:8080/data/a.cif', 'file', more)).toBe('http://localhost:8080/data/a.cif');
+      expect(reads('http://localhost:8080/data/sub/a.cif?x=1', 'file', more)).toBe(
+        'http://localhost:8080/data/sub/a.cif?x=1',
+      );
+      // as the parser reads it: `..` within it, an encoded dot, the host's case; nothing sent with it
+      expect(reads('HTTP://LOCALHOST:8080/data/x/%2e%2e/a.cif', 'file', more)).toBe('http://localhost:8080/data/a.cif');
+      expect(judge('http://localhost:8080/data/a.cif', 'file', more)).toMatchObject({ credentials: 'omit' });
+      // the page's as before, and a relative location is the page's
+      expect(reads('a.cif', 'file', more)).toBe('http://localhost:8080/lesson/a.cif');
+      for (const other of [
+        'http://localhost:8080/a.cif',
+        'http://localhost:8080/data/../a.cif',
+        'http://localhost:8080/data2/a.cif',
+        'http://localhost:8080/data',
+        'http://localhost:8080/data/%2e%2e/a.cif',
+        'http://localhost:8080/data/..%2fa.cif',
+        'http://localhost:8080/data/..%5ca.cif',
+        'http://localhost:8080/data/../secret?x=/data/',
+        'http://localhost:8080//data/a.cif',
+        'http://localhost.:8080/data/a.cif',
+        'http://127.0.0.1:8080/data/a.cif',
+        'http://localhost:8081/data/a.cif',
+        'http://me:pw@localhost:8080/data/a.cif',
+        'https://localhost:8080/data/a.cif',
+      ])
+        expect(judge(other, 'file', more).allowed, other).toBe(false);
+      expect(checkRedirect('http://localhost:8080/data/a.cif', 'file', embeddedSecurityDefaults(), more).allowed).toBe(
+        false,
+      );
+      // what is no folder of a server gives nothing
+      for (const folder of ['', '/data/', 'file:///data/', 'data:,x', 'blob:null/x', 'http://', 'nonsense'])
+        for (const location of ['http://localhost:8080/data/a.cif', 'file:///data/a.cif', 'blob:null/y'])
+          expect(judge(location, 'file', { ...more, folders: [folder] }).allowed, `${folder} ${location}`).toBe(false);
+    });
+
+    it('what was read before still is: a public https page beyond its folder; a base given is as it was', () => {
+      const page = at('https://viewer.example.org/app/');
+      expect(judgeRead('https://viewer.example.org/files/x.cif', 'file', app, page).allowed).toBe(true);
+      const base = { base: 'http://lab.example.org/app/', page: () => 'http://lab.example.org/app/' };
+      expect(judge('../x.cif', 'host', base as never).allowed).toBe(false);
+      expect(judge('http://lab.example.org/app/x.cif', 'person', base as never).allowed).toBe(false);
+    });
+  });
+
+  it("the host's own word is read: a blob: of its page, http:; nobody else's, and not in Node", () => {
+    const blob = 'blob:https://viewer.example.org/0f0c';
+    for (const location of [blob, 'http://images.example.org/bg.png'])
+      for (const defaults of [appSecurityDefaults(), embeddedSecurityDefaults({ hosts: ['a.example.org'] })]) {
+        expect(judgeRead(location, 'host', defaults).allowed).toBe(true);
+        for (const origin of ['person', 'url', 'link', 'file'] as const)
+          expect(judgeRead(location, origin, defaults).allowed, `${origin} ${location}`).toBe(false);
+        expect(judgeRead(location, 'host', nodeSecurityDefaults({ hosts: ['images.example.org'] })).allowed).toBe(
+          false,
+        );
+      }
+  });
+
   it('data: locations are bounded by dataUrlMaxBytes; blob: only for blobs the plugin made', () => {
     const small = `data:text/plain;base64,${'A'.repeat(16)}`;
     expect(judgeRead(small, 'file', app, { dataUrlMaxBytes: 12 }).allowed).toBe(true);
@@ -328,6 +453,10 @@ describe('F-SEC-1: the policy-checking manager', () => {
       })
       .run();
     expect(calls[0].options).toMatchObject({ credentials: 'omit', redirect: 'error', maxBytes: 1024 ** 3 });
+    // what a document names is not told whose page reads it; a read of the person's or the host's is the browser's own
+    expect(calls[0].options).toMatchObject({ referrerPolicy: 'no-referrer' });
+    await assets.forScope({ origin: 'person' }).resolve(Asset.Url('https://files.rcsb.org/b'), 'string').run();
+    expect(calls[1].options).not.toHaveProperty('referrerPolicy');
   });
 
   it('files the person picked pass unjudged', async () => {

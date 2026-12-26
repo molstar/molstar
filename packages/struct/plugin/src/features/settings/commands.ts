@@ -66,7 +66,10 @@ export function settingsCommands(settings: SettingsModel, stores: StructStores):
       return {
         data: rows,
         changed: false,
-        message: stores.keeps ? `${rows.length} kept` : 'This viewer keeps nothing between visits',
+        message:
+          stores.keepsAny || (stores.keeps && rows.length)
+            ? `${rows.length} kept`
+            : 'This viewer keeps nothing between visits',
       };
     },
   };

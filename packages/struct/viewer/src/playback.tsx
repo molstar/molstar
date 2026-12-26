@@ -9,7 +9,8 @@
 // The playback bar's host pieces (viewer › Stage › Playback): `@molstar/ui`'s `PlaybackBar`
 // over `plugin.models.snapshots`, every press a command (`snapshot.previous`, `.next`, `.play`, `.stop`, `.seek`,
 // `.play-transition`). Where it goes (`viewerSpec.playback.place`), the fold kept per viewer in the `layout` store
-// (`settings.set`, never in a session), and reduced motion (a step's animation waits for its play).
+// (`settings.set`, never in a session), and reduced motion (a step's animation waits for its play). No part of the viewer:
+// a page's own story has the same bar (`@molstar/struct-viewer/story`).
 
 import { derive, type ReadonlyState } from '@molstar/core/reactive';
 import type { ClipModel, PlaybackSequenceModel } from '@molstar/ui/components/playback/bar-model';
@@ -17,6 +18,7 @@ import { PlaybackBar } from '@molstar/ui/components/playback/playback-bar';
 import { onCleanup } from '@molstar/ui/dom';
 import type { StructPlugin } from '@molstar/struct-plugin';
 import type {} from '@molstar/struct-plugin/default';
+import { asPerson } from './views/run-options.js';
 
 /** `viewerSpec.playback`. */
 export interface PlaybackOptions {
@@ -28,6 +30,10 @@ export interface PlaybackOptions {
   readonly expanded?: boolean;
   /** Default off: under reduced motion a step's animation does not start on its own. */
   readonly autoplayReducedMotion?: boolean;
+  /** Default on: Next at the last step goes to the first, Previous at the first to the last. Off: they end there. */
+  readonly wrap?: boolean;
+  /** The buttons' size: `sm` (default), a row's; `lg`, a finger's. */
+  readonly size?: 'sm' | 'lg';
 }
 
 /** Where the bar is: the card's step row, the stage's corner, or nowhere (a closed card under `card`; `off`). */
@@ -41,8 +47,7 @@ export function playbackPlace(
   return cardOpen ? 'card' : 'stage';
 }
 
-const run = (plugin: StructPlugin, id: string, args: object = {}) =>
-  void (plugin.commands as unknown as UntypedRun).run(id, args, { origin: 'person' });
+const run = (plugin: StructPlugin, id: string, args?: object) => void asPerson(plugin)(id, args);
 
 /** The fold, kept per viewer in the plugin's `layout` store (`playback.expanded`), the default `fallback`. */
 export function playbackFold(
@@ -58,13 +63,19 @@ export function playbackFold(
   };
 }
 
+/** The place of the step to tell: the one asked for at once (its scene comes after), else the one that shows; -1: none. */
+export function toldIndex(plugin: StructPlugin): ReadonlyState<number> {
+  const { steps, asked, current } = plugin.models.snapshots;
+  return derive([steps, asked, current], (all, a, c) => all.findIndex((s) => s.key === (a ?? c)));
+}
+
 /** The bar's models over the plugin's story: reads from `plugin.models.snapshots`, runs commands. */
 export function storyPlayback(
   plugin: StructPlugin,
   options: PlaybackOptions = {},
 ): { sequence: PlaybackSequenceModel; clip: ClipModel } {
   const snaps = plugin.models.snapshots;
-  const index = derive([snaps.steps, snaps.current], (steps, key) => steps.findIndex((s) => s.key === key));
+  const index = toldIndex(plugin);
   const sequence: PlaybackSequenceModel = {
     count: derive(snaps.steps, (s) => s.length),
     index,
@@ -125,11 +136,8 @@ export function StoryPlaybackBar(props: {
       expanded={fold.expanded}
       onExpand={fold.onExpand}
       variant={props.variant ?? 'floating'}
+      size={props.options?.size}
+      wrap={props.options?.wrap}
     />
   );
-}
-
-/** `plugin.commands.run` by an id held as text. */
-interface UntypedRun {
-  run(id: string, args: object, options: { origin: 'person' }): Promise<unknown>;
 }

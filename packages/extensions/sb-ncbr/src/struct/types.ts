@@ -12,6 +12,8 @@ import type { Ref, SceneNode, StructPlugin } from '@molstar/struct-plugin';
 export const SbNcbrId = 'sb-ncbr';
 export const ChargeThemeName = 'sb-ncbr-partial-charges';
 export const ChargeLabelId = 'sb-ncbr.charge';
+/** The sequence track of the residues' charges (plugin › Sequence › Tracks). */
+export const ChargeTrackId = 'sb-ncbr.charge';
 
 export const SbNcbrCommandIds = {
   chargeSets: 'sb-ncbr.charge-sets',

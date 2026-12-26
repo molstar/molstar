@@ -4,17 +4,20 @@
  * @author David Sehnal <david.sehnal@gmail.com>
  */
 
+import { setFlagsFromString } from 'node:v8';
+import { runInNewContext } from 'node:vm';
 import { afterEach, describe, expect, it, vi } from 'vitest';
-import { StateSelection } from '@molstar/core/state';
+import { StateSelection, StateTransform } from '@molstar/core/state';
 import { Model, Structure } from '@molstar/model/model/structure';
 import { PluginBehaviors } from '@molstar/engine/behavior';
 import { PluginContext } from '@molstar/engine/context';
 import { DefaultPluginSpec } from '@molstar/engine/default-spec';
 import { PluginSpec } from '@molstar/engine/spec';
-import { StructureInfo } from '../structure-info.js';
+import { StructureInfo, structureNumbering } from '../structure-info.js';
 import { PluginStateObject as SO } from '@molstar/engine/state/objects';
 import { RawData } from '@molstar/engine/state/transforms/data/fetch';
 import { ModelFromTrajectory, StructureFromModel } from '@molstar/engine/state/transforms/structure/hierarchy';
+import { StructureRepresentation3D } from '@molstar/engine/state/transforms/structure/representation';
 import { ParseCif } from '../../../../state/formats/cif.js';
 import { TrajectoryFromMmCif } from '../../../../state/formats/trajectory/mmcif.js';
 
@@ -309,6 +312,100 @@ describe('structure info behavior', () => {
     // a second root structure of a model: its own max, no other root's
     await plugin.builders.structure.createStructure(a.structure.cell!.transform.parent);
     expect([index, modelMax, structureMax].map((s) => s.mock.calls.length)).toEqual([0, 0, 1]);
+    plugin.dispose();
+  });
+
+  /** `n` models of one update, each with its structure. */
+  async function together(plugin: PluginContext, n: number) {
+    const b = plugin.build();
+    for (let i = 0; i < n; i++)
+      b.toRoot()
+        .apply(RawData, { data: cif(`m${i}`, 1), label: `m${i}` })
+        .apply(ParseCif)
+        .apply(TrajectoryFromMmCif)
+        .apply(ModelFromTrajectory, { modelIndex: 0 })
+        .apply(StructureFromModel);
+    await b.commit();
+  }
+
+  it.each([false, true])(
+    'visits each root a few times for many of one update, not each for each (early: %s)',
+    async (isEarly) => {
+      const plugin = await createPlugin();
+      structureNumbering(plugin).isEarly = isEarly;
+      const spies = [
+        vi.spyOn(Model.Index, 'get'),
+        vi.spyOn(Model.AsymIdOffset, 'get'),
+        vi.spyOn(Model.MaxIndex, 'get'),
+        vi.spyOn(Structure.Index, 'get'),
+        vi.spyOn(Structure.MaxIndex, 'get'),
+      ];
+      await together(plugin, 30);
+      for (const s of spies) expect(s.mock.calls.length).toBeLessThanOrEqual(30 * 6);
+      const models = plugin.state.data.selectQ((q) => q.ofType(SO.Molecule.Model)).map((c) => c.obj!.data);
+      expect(models.map((m) => Model.Index.get(m).value)).toEqual(models.map((_, i) => i));
+      expect(models.map((m) => Model.AsymIdOffset.get(m).value?.auth)).toEqual(models.map((_, i) => i));
+      expect(new Set(models.map((m) => Model.MaxIndex.get(m).value))).toEqual(new Set([29]));
+      plugin.dispose();
+    },
+  );
+
+  it('two that run at once: only the published one is numbered at its end', async () => {
+    const plugin = await createPlugin();
+    structureNumbering(plugin).isEarly = true;
+    const { data } = plugin.state;
+    const seen: (number | undefined)[] = [];
+    const sub = data.events.cell.stateUpdated.subscribe(({ cell }) => {
+      if (cell.status === 'ok' && SO.Molecule.Structure.is(cell.obj))
+        seen.push(Structure.Index.get(cell.obj.data).value);
+    });
+    const one = (name: string) => {
+      const b = plugin.build();
+      b.toRoot()
+        .apply(RawData, { data: cif(name, 1), label: name })
+        .apply(ParseCif)
+        .apply(TrajectoryFromMmCif)
+        .apply(ModelFromTrajectory, { modelIndex: 0 })
+        .apply(StructureFromModel);
+      return b;
+    };
+    await Promise.all([
+      plugin.runTask(data.updateTree(one('a'), { isPublished: true })),
+      plugin.runTask(data.updateTree(one('b'))),
+    ]);
+    sub.unsubscribe();
+    expect(seen).toEqual([undefined, 1]);
+    expect(data.updateOptions).toBeUndefined();
+    plugin.dispose();
+  });
+
+  it.each([false, true])('holds no structure that is gone (early: %s)', async (isEarly) => {
+    setFlagsFromString('--expose_gc');
+    const gc = runInNewContext('gc') as () => void;
+    const plugin = await createPlugin();
+    structureNumbering(plugin).isEarly = isEarly;
+    const gone: WeakRef<Structure>[] = [];
+    const made = async (name: string) => {
+      const b = plugin.build();
+      const structure = b
+        .toRoot()
+        .apply(RawData, { data: cif(name, 1), label: name })
+        .apply(ParseCif)
+        .apply(TrajectoryFromMmCif)
+        .apply(ModelFromTrajectory, { modelIndex: 0 })
+        .apply(StructureFromModel);
+      structure.apply(StructureRepresentation3D);
+      await plugin.runTask(plugin.state.data.updateTree(b, { isPublished: true }));
+      gone.push(new WeakRef(plugin.state.data.cells.get(structure.ref)!.obj!.data as Structure));
+      const root = plugin.build();
+      for (const ref of plugin.state.data.tree.children.get(StateTransform.RootRef).toArray()) root.delete(ref);
+      await root.commit();
+    };
+    for (const name of ['a', 'b', 'c', 'd', 'e']) await made(name);
+    await new Promise((r) => setTimeout(r, 0));
+    gc();
+    // (the engine's own caches keep the last one)
+    expect(gone.filter((g) => g.deref()).length).toBeLessThanOrEqual(1);
     plugin.dispose();
   });
 });

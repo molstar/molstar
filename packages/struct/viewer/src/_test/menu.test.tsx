@@ -16,7 +16,7 @@ import type { StructPlugin } from '@molstar/struct-plugin';
 import type { StructViewer } from '../index.js';
 import { CommandMenuModel } from '../views/menu/menu-model.js';
 import { LoadOnce } from '@molstar/ui/load-once';
-import { CommandMenuLayer, loadCommandMenu } from '../views/menu/menu-view.js';
+import { CommandMenuCode, CommandMenuLayer, loadCommandMenu } from '../views/menu/menu-view.js';
 import { defaultPlugin, key, load1cbs, microtasks, mountViewer } from './fixture.js';
 
 // The command menu in the viewer (viewer › Command menu): over the stage wherever opened, the rail's corner item and
@@ -158,24 +158,41 @@ describe('nothing loaded (EC-6)', () => {
       .slice(0, 4)
       .map((r) => r.querySelector('[data-row-title], .msui-command-menu-rowTitle')?.textContent ?? r.textContent);
     expect(titles.map((t) => t?.split(/(?=[A-Z][a-z]+ [a-z])/)[0])).toEqual([
-      expect.stringContaining('Download structure'),
+      expect.stringContaining('Load structure'),
       expect.stringContaining('Open files'),
-      expect.stringContaining('Download file'),
-      expect.stringContaining('Download density'),
+      expect.stringContaining('Load file'),
+      expect.stringContaining('Load density'),
     ]);
     // each says what it loads
     expect(rows()[0]!.textContent).toContain('From PDB');
   });
 
-  it('aliases: "fetch", "load" and "open" find Download structure; "fetch 1cbs" starts it', () => {
+  it('aliases: "fetch", "load" and "open" find Load structure; "fetch 1cbs" starts it', () => {
     viewer.menu.open();
     flush();
     for (const word of ['fetch', 'load', 'open']) {
       type(word);
-      expect(row('Download structure'), word).toBeTruthy();
+      expect(row('Load structure'), word).toBeTruthy();
     }
     type('fetch 1cbs');
-    expect(rows()[0]!.textContent).toContain('Download structure');
+    expect(rows()[0]!.textContent).toContain('Load structure');
+  });
+
+  it("an entry's id is its first row, Enter its load; words are commands (plugin › Loading › Entries)", async () => {
+    viewer.menu.open();
+    flush();
+    type('1jj2');
+    expect(rows()[0]!.textContent).toBe('Load 1JJ2 from PDB');
+    type('move');
+    expect(rows().some((r) => r.textContent?.startsWith('Load MOVE'))).toBe(false);
+    type('AF-P69905-F1');
+    expect(rows()[0]!.textContent).toBe('Load AF-P69905-F1 from AlphaFold DB');
+    const press = vi.spyOn(plugin.commands, 'press').mockImplementation(() => {});
+    key(input(), 'Enter');
+    await microtasks();
+    expect(press.mock.calls).toEqual([['data.load-entry', { source: 'afdb', ids: 'AF-P69905-F1' }]]);
+    press.mockRestore();
+    expect(dialog()).toBeNull();
   });
 
   it('Suggested follows a load while the menu is open (the context tracks the scene)', async () => {
@@ -213,7 +230,7 @@ describe('nothing loaded (EC-6)', () => {
     expect(dialog()).toBeTruthy();
   });
 
-  it('Download structure: its source and ID inline, each chip named; the rest under Options', () => {
+  it('Load structure: its source and ID inline, each chip named; the rest under Options', () => {
     viewer.menu.open({ command: 'data.load-entry' });
     flush();
     const inv = viewer.menu.commands.active.value!;
@@ -222,6 +239,14 @@ describe('nothing loaded (EC-6)', () => {
     const source = dialog()!.querySelector<HTMLElement>('[data-field="source"]')!;
     expect(source.textContent).toBe('SourcePDB');
     expect(dialog()!.textContent).toContain('Options');
+    // the source's example, shown and sent, and typed over: the caret is there
+    const example = inv.args().ids;
+    expect(example).toMatch(/\w/);
+    expect(inv.state.value).toMatchObject({ field: 'ids', missing: [] });
+    inv.set('source', 'swissmodel');
+    expect(inv.args().ids).not.toBe(example);
+    inv.set('ids', 'P12345');
+    expect(inv.args()).toMatchObject({ source: 'swissmodel', ids: 'P12345' });
   });
 });
 
@@ -485,7 +510,7 @@ describe('with a structure (F-CMD-3, F-CMD-8)', () => {
     key(input(), 'Enter');
     flush();
     expect(dialog()!.textContent).toContain('No structure “1tqn”');
-    expect(dialog()!.textContent).toContain('Loaded: 1CBS.');
+    expect(dialog()!.textContent).toContain('Loaded: #1 1CBS.');
     type('1cbs');
     key(input(), 'Tab');
     flush();
@@ -561,3 +586,32 @@ async function loadCopy(p: StructPlugin) {
   await p.settle();
   expect(p.models.scene.roots.value.length).toBe(2);
 }
+
+describe('its code did not load', () => {
+  it('says so where the answers are, with a Retry that opens it as it was asked for', async () => {
+    await close();
+    const code = await loadCommandMenu();
+    let fail!: (e: Error) => void;
+    CommandMenuCode.reset(new Promise((_, reject) => (fail = reject)));
+    ({ viewer, el, close } = await mountViewer(plugin));
+    const run = viewer.run('view.open-commands', { group: 'select' });
+    await microtasks();
+    fail(new Error('offline'));
+    expect(await run).toMatchObject({
+      ok: false,
+      message: 'The command menu could not load',
+      detail: { code: 'struct.viewer.menu-failed' },
+    });
+    await microtasks();
+    expect(dialog()).toBeNull();
+    const said = viewer.status.current.value!;
+    expect([said.text, said.kind]).toEqual(['The command menu could not load', 'error']);
+    const retry = said.actions!.find((a) => 'label' in a && a.label === 'Retry') as { run(): void };
+    CommandMenuCode.reset(Promise.resolve(code));
+    retry.run();
+    await microtasks();
+    flush();
+    expect(dialog()).toBeTruthy();
+    expect(viewer.menu.opened.value).toMatchObject({ group: 'select' });
+  });
+});

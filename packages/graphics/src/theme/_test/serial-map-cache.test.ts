@@ -9,7 +9,8 @@ import { beforeEach, describe, expect, it } from 'vitest';
 import { ParamDefinition as PD } from '@molstar/core/util/param-definition';
 import { CIF } from '@molstar/io/reader/cif';
 import { trajectoryFromMmCIF } from '@molstar/model/formats/structure/mmcif';
-import { Structure, StructureElement } from '@molstar/model/model/structure';
+import { Model, Structure, StructureElement } from '@molstar/model/model/structure';
+import type { TableLegend } from '@molstar/core/util/legend';
 import type { ColorTheme } from '../color.js';
 import { ChainIdColorThemeProvider } from '../color/chain-id.js';
 import { EntityIdColorThemeProvider } from '../color/entity-id.js';
@@ -78,6 +79,15 @@ describe('color theme serial maps cached on the structure', () => {
     expect(structure.currentPropertyData[keys[0]]).toBe(map);
     expect(colors(second, structure)).toEqual(colors(first, structure));
     expect(new Set(colors(first, structure)).size).toBe(2);
+
+    // the model numbered among others since: its chains go on in the palette
+    const value = { auth: 1, label: 1 };
+    Model.AsymIdOffset.set(structure.models[0], { value }, value);
+    const third = createTheme(ChainIdColorThemeProvider, structure);
+    expect(colors(third, structure)[0]).toBe(colors(first, structure)[1]);
+    // and its legend says the colors it gives
+    const legend = third.legend as TableLegend;
+    expect(legend.table.map(([, color]) => color)).toEqual(colors(third, structure));
   });
 
   it('chain-id: label and auth asym ids are cached apart', () => {

@@ -6,7 +6,6 @@
  * @author Alexander Rose <alexander.rose@weirdbyte.de>
  */
 
-import { normalizeCanvas3DProps } from '@molstar/graphics/canvas3d/canvas3d';
 import type { PluginContext } from '@molstar/engine/context';
 import { PluginState } from '@molstar/engine/state';
 import type { PluginStateSnapshotManager } from '../../manager/snapshots.js';
@@ -24,21 +23,25 @@ function flushSettingsUpdated(plugin: PluginContext) {
 /**
  * `frame`: a transition frame of a playing animation, whose canvas props are set without `settingsUpdated` (it would
  * wake every settings reader at the frame rate); the next emitting call or the animation's `teardown` emits it once.
+ * Whether the next frame may follow: not where the queries of the frames take all of the page's time.
  */
 async function setPartialSnapshot(
   plugin: PluginContext,
   entry: Partial<PluginStateSnapshotManager.Entry['snapshot']>,
   first = false,
   frame = false,
-) {
+): Promise<boolean> {
+  let isLight = true;
   if (entry.data) {
     // frames are applied at the frame rate: their timing would fill the log
-    await plugin.runTask(plugin.state.data.setSnapshot(entry.data, { doNotLogTiming: true }));
+    const work = () => plugin.runTask(plugin.state.data.setSnapshot(entry.data!, { doNotLogTiming: true }));
+    await (frame ? plugin.queryWork.asFrame(work) : work());
+    if (frame) isLight = plugin.managers.snapshot.frameApplied();
   }
 
   if (entry.canvas3d?.props) {
     // with the listed effects' params: the static ones drop the values of the effects not built in
-    const settings = normalizeCanvas3DProps(plugin.canvas3dEffects, entry.canvas3d.props);
+    const settings = PluginState.canvasPropsOf(plugin, entry.canvas3d);
     // the stats display as it is: a tool of the device, not of the scene (set again it starts over)
     settings.stats = undefined;
     if (entry.camera?.current || entry.camera?.focus) {
@@ -47,6 +50,7 @@ async function setPartialSnapshot(
       settings.cameraClipping = undefined;
       settings.cameraFog = undefined;
     }
+    plugin.state.snapshotCanvas.next(entry.canvas3d);
     if (!frame) {
       settingsChanged.delete(plugin);
       plugin.setCanvas3DProps(settings);
@@ -56,6 +60,8 @@ async function setPartialSnapshot(
     }
   }
   const instant = first || entry.camera?.transitionStyle === 'instant';
+  // (§1.3, A frame's camera)
+  if (frame && (entry.camera?.current || entry.camera?.focus)) plugin.canvas3d?.camera.transition.complete();
   if (entry.camera?.current) {
     plugin.canvas3d?.requestCameraReset({
       snapshot: entry.camera.current,
@@ -71,6 +77,16 @@ async function setPartialSnapshot(
       trajectory: instant ? undefined : entry.camera.transitionTrajectory,
     });
   }
+  return isLight;
+}
+
+/** A transition whose frames are too heavy to play stands still, and says so; a recording waits for each. */
+function standsStill(plugin: PluginContext, isLight: boolean, t: PluginStateAnimation.Time) {
+  if (isLight || t.animation) return false;
+  plugin.log.warn(
+    'The animation stands still: its frames ask and compare more in a second than the page has time for.',
+  );
+  return true;
 }
 
 type State = {
@@ -154,7 +170,8 @@ export const AnimateStateSnapshots = PluginStateAnimation.create({
           canvas3d,
         });
       } else {
-        await setPartialSnapshot(ctx.plugin, transition.frames[frameIndex], false, true);
+        const isLight = await setPartialSnapshot(ctx.plugin, transition.frames[frameIndex], false, true);
+        if (standsStill(ctx.plugin, isLight, t)) return { kind: 'finished' };
       }
 
       return { kind: 'next', state: { ...animState, currentIndex: i, currentTransitionFrame: frameIndex } };
@@ -246,8 +263,9 @@ export const AnimateStateSnapshotTransition = PluginStateAnimation.create({
       return { kind: 'skip' };
     }
 
+    let isLight: boolean;
     if (frameIndex === 0) {
-      await setPartialSnapshot(
+      isLight = await setPartialSnapshot(
         ctx.plugin,
         {
           ...transition.frames[frameIndex],
@@ -258,8 +276,9 @@ export const AnimateStateSnapshotTransition = PluginStateAnimation.create({
         true,
       );
     } else {
-      await setPartialSnapshot(ctx.plugin, transition.frames[frameIndex], false, true);
+      isLight = await setPartialSnapshot(ctx.plugin, transition.frames[frameIndex], false, true);
     }
+    if (standsStill(ctx.plugin, isLight, t)) return { kind: 'finished' };
     return { kind: 'next', state: { ...animState, currentTransitionFrame: frameIndex, isInitial: false } };
   },
 });

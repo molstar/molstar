@@ -523,6 +523,7 @@ function chipLine(
 /**
  * The numbering a text's numbers print (_spec/render-layout.md "Render", Text layout): the first of its layers that names one
  * (`numbering`, as a ruler does), on the section's system; `ordinal` when none does or the system has none of that id.
+ * Where none names one, a line's are the host's (`hostNumbering`).
  */
 export function textNumbering(section: ResolvedSection, model: StaticModel | undefined): NumberingOf | undefined {
   if (!model) return undefined;
@@ -534,6 +535,16 @@ export function textNumbering(section: ResolvedSection, model: StaticModel | und
       return system ? findNumbering(system, id) : undefined;
     }
   return undefined;
+}
+
+/** Whether a layer of the section names a numbering of its own (the host's then changes nothing). */
+const namesNumbering = (section: ResolvedSection) =>
+  section.tracks.some((t) => t.layers.some((l) => typeof l.params.numbering === 'string' && l.params.numbering !== ''));
+
+/** The host's numbering of a line's system (a block's its own unit's); undefined where the system has none: ordinals. */
+function hostNumbering(model: StaticModel | undefined, id: string, address: string): NumberingOf | undefined {
+  const system = model?.system(address);
+  return system ? findNumbering(system, id) : undefined;
 }
 
 /** A display unit's label in a numbering (its 1-based ordinal by default), as a number's text. */
@@ -574,7 +585,8 @@ export const TextLayout: SectionLayoutType<TextPlacement> = {
         }),
       );
     // the numbers' labels: a layer's numbering, else ordinals
-    const numbering = textNumbering(section, ctx.model);
+    const named = textNumbering(section, ctx.model);
+    const host = ctx.rulerNumbering !== undefined && !namesNumbering(section) ? ctx.rulerNumbering : undefined;
     const strips = p.strips;
     const nb = ctx.bands.length;
     strips.reset(nb);
@@ -615,6 +627,7 @@ export const TextLayout: SectionLayoutType<TextPlacement> = {
       const a = tb
         ? blockLineAxis(section.blocks![b], ctx.dpr, g, u0 - tb.offsets[b], u1 - tb.offsets[b], lead)
         : lineAxis(ctx.axis, g, u0, u1);
+      const numbering = host !== undefined ? hostNumbering(ctx.model, host, a.system) : named;
       // the line's units on its axis (a block's: from its first)
       const du = a.u0 - u0;
       const i = strips.add(a, b, 0, y, u0);

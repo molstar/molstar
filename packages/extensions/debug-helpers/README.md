@@ -2,6 +2,9 @@
 
 Mol* extension with canvas debug helpers: bounding spheres, clip objects, normals and edges
 
+For a molecule in a web page, start with [`molstar`](https://molstar.org/docs/v6/start/in-a-page/); in an app, with
+[`@molstar/struct-viewer`](https://molstar.org/docs/v6/viewers/embedding-struct/).
+
 Draws v5's five canvas helpers over the scene (bounding spheres, clip objects, mesh normals, image edges, direct-volume
 edges), switched on in the settings. Entries: `@molstar/debug-helpers-extension` for the classic plugin, and
 `/struct-plugin` and `/struct-viewer` for Struct*. For developers debugging rendering.

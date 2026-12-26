@@ -11,7 +11,7 @@ import type { PluginDragAndDropEntry } from '@molstar/engine/state/manager/drag-
 import { PluginBehavior } from '@molstar/engine/behavior/behavior';
 import { PluginContext } from '@molstar/engine/context';
 import { PluginSpec, type PluginRegistryEntry } from '@molstar/engine/spec';
-import { StateObject, StateObjectCell, StateTree } from '@molstar/core/state';
+import { StateObjectCell, StateTree, type StateTransform } from '@molstar/core/state';
 import { Task } from '@molstar/core/task';
 import type { ColorTheme } from '@molstar/graphics/theme/color';
 import { fileToDataUri } from '@molstar/core/util/file';
@@ -31,6 +31,7 @@ import { makeMultilayerColorThemeProvider } from '@molstar/mvs/components/multil
 import { MVSSplitUniformColorThemeProvider } from '@molstar/mvs/components/split-uniform-color-theme';
 import { loadMVS } from '@molstar/mvs/load';
 import { MVSData } from '@molstar/mvs-builder/mvs-data';
+import { archiveEntry, archiveFileByName } from './archive-entry.js';
 import { MVS_BEHAVIOR_NAME } from './behavior-id.js';
 
 /** Custom properties of the MVS behavior. They take the `autoAttach` param, which `update()` changes, so they cannot be part of a registry entry. */
@@ -63,6 +64,25 @@ export function createMVSRegistryEntry(colorThemeRegistry: ColorTheme.Registry):
   };
 }
 
+/** The nodes a document has names for: of several with one name, the last, but not one inside another. */
+function namedNodes(tree: StateTree): Map<string, StateTransform.Ref> {
+  const nodes = new Map<string, StateTransform.Ref>();
+  const isInside = (n: StateTransform, ref: StateTransform.Ref) => {
+    for (let t = n; t.ref !== t.parent; t = tree.transforms.get(t.parent)) if (t.parent === ref) return true;
+    return false;
+  };
+  StateTree.doPreOrder(tree, tree.root, nodes, (n, _, s) => {
+    if (!n.tags) return;
+    for (const tag of n.tags) {
+      if (!tag.startsWith('mvs-ref:')) continue;
+      const name = tag.substring(8);
+      const other = s.get(name);
+      if (other === undefined || !isInside(n, other)) s.set(name, n.ref);
+    }
+  });
+  return nodes;
+}
+
 /** Registers everything needed for loading MolViewSpec files */
 export const MolViewSpec = PluginBehavior.create<{ autoAttach: boolean }>({
   name: MVS_BEHAVIOR_NAME,
@@ -89,23 +109,8 @@ export const MolViewSpec = PluginBehavior.create<{ autoAttach: boolean }>({
         createMVSRegistryEntry(this.ctx.representation.structure.themes.colorThemeRegistry),
       );
 
-      this.ctx.state.data.registerRefResolver('mvs', (state, ref) => {
-        const tagSearch = StateTree.doPreOrder(
-          state.tree,
-          state.tree.root,
-          { ref, ret: undefined as StateObject | undefined },
-          (n, _, s) => {
-            if (!n.tags) return;
-            for (const t of n.tags) {
-              if (t.startsWith('mvs-ref:') && t.substring(8) === ref) {
-                s.ret = state.cells.get(n.ref)?.obj?.data;
-                return false;
-              }
-            }
-          },
-        );
-        return tagSearch.ret;
-      });
+      // (the nodes have the data: nothing is found by name beside them)
+      this.ctx.state.data.registerRefResolver('mvs', () => undefined, namedNodes);
 
       this.ctx.managers.markdownExtensions.registerRefResolver('mvs', (plugin, refs) => {
         const mvsRefs = new Set(refs.map((ref) => `mvs-ref:${ref}`));
@@ -127,14 +132,17 @@ export const MolViewSpec = PluginBehavior.create<{ autoAttach: boolean }>({
         ).cells;
       });
 
-      this.ctx.managers.markdownExtensions.registerUriResolver('mvs', (plugin, uri) => {
-        const { assets } = plugin.managers.asset;
-        const asset = assets.find((a) => a.file.name === uri);
-        if (!asset) {
+      this.ctx.managers.markdownExtensions.registerUriResolver('mvs', (plugin, uri, from) => {
+        const { asset, snapshot } = plugin.managers;
+        // of the archive of the story shown, or of the one the text is from; a story that says no source has none
+        const source = (from ?? snapshot.current)?.sourceUrl;
+        const entry = archiveEntry(asset, source, uri);
+        const file = entry === 'missing' ? archiveFileByName(asset, source, uri) : entry;
+        if (!file) {
           return undefined;
         }
         try {
-          return fileToDataUri(asset.file);
+          return fileToDataUri(file);
         } catch (e) {
           console.error(`MVS: Failed to convert asset file to data URI for '${uri}'`, e);
           return undefined;
@@ -163,6 +171,7 @@ export const MolViewSpec = PluginBehavior.create<{ autoAttach: boolean }>({
       this.undoRegister = undefined;
       this.ctx.state.data.removeRefResolver('mvs');
       this.ctx.managers.markdownExtensions.removeRefResolver('mvs');
+      this.ctx.managers.markdownExtensions.removeUriResolver('mvs');
     }
   },
   params: () => ({

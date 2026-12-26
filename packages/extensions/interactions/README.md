@@ -2,6 +2,9 @@
 
 Mol* extension that computes and shows molecular interactions, from the structure or custom data
 
+For a molecule in a web page, start with [`molstar`](https://molstar.org/docs/v6/start/in-a-page/); in an app, with
+[`@molstar/struct-viewer`](https://molstar.org/docs/v6/viewers/embedding-struct/).
+
 Contains the code for computing interactions, a model for them (also loadable from custom data), state transforms and
 visuals. For plugin authors who want interactions as a representation.
 

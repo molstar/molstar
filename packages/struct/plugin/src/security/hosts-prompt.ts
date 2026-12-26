@@ -9,7 +9,7 @@
 // model is headless: a pending request that a host (the viewer's prompt, a test, a server's own rule) answers with
 // Allow once or Cancel. Allowed hosts hold for that open only (`ReadScope.allowedHosts`).
 
-import { State } from '@molstar/core/reactive';
+import { Observable, type ReadonlyState, State } from '@molstar/core/reactive';
 import type { ReadOrigin } from './codes.js';
 import type { ReadJudgement, ReadScope } from './policy.js';
 
@@ -29,7 +29,10 @@ export interface HostsRequest {
   readonly summary: string;
 }
 
-export type HostsAnswer = { readonly allowed: ReadonlySet<string> } | { readonly cancelled: true };
+/** `unasked`: nobody was there to ask (no prompt on the screen, no follower of `pending`), so the answer is no. */
+export type HostsAnswer =
+  | { readonly allowed: ReadonlySet<string> }
+  | { readonly cancelled: true; readonly unasked?: true };
 
 /**
  * The hosts among a file's locations that the person must confirm (`host-unconfirmed` for origin `file`), grouped
@@ -60,22 +63,70 @@ export function describeHosts(hosts: readonly HostReads[]): string {
     .join('; ');
 }
 
+/** `state` for its readers; `gone` after one of them stops following it. */
+class Followed<T> extends Observable<T> implements ReadonlyState<T> {
+  constructor(
+    private readonly state: State<T>,
+    private readonly gone: () => void,
+  ) {
+    super();
+  }
+
+  get value(): T {
+    return this.state.value;
+  }
+
+  listen(fn: (value: T) => void): () => void {
+    const stop = this.state.listen(fn);
+    return () => {
+      stop();
+      this.gone();
+    };
+  }
+
+  override subscribe(...to: Parameters<State<T>['subscribe']>): ReturnType<State<T>['subscribe']> {
+    const sub = this.state.subscribe(...to);
+    sub.add(this.gone);
+    return sub;
+  }
+}
+
 /** The requests in the order asked; `pending` is the first, the one a prompt shows. */
 export class HostsPromptModel {
   private readonly _pending = new State<HostsRequest | undefined>(undefined);
   private readonly queue: { request: HostsRequest; resolve: (a: HostsAnswer) => void; release: () => void }[] = [];
   private nextId = 1;
 
-  /** The request a prompt shows now, or none. */
-  readonly pending = this._pending.asReadonly;
+  /** The request waiting, or none. Who follows it asks it, in its own way. */
+  readonly pending: ReadonlyState<HostsRequest | undefined> = new Followed(this._pending, () => this.unfollowed());
+  private readonly _shown = new State<HostsRequest | undefined>(undefined);
+  /** The same for a prompt that says whether it is on the screen (`drawn`): following it alone asks nobody. */
+  readonly shown = this._shown.asReadonly;
+  private readonly prompts = new Set<() => boolean>();
+
+  /** A prompt drawn from `shown`, asking while `visible`; until the returned function, then `left`. */
+  drawn(visible: () => boolean): () => void {
+    this.prompts.add(visible);
+    return () => void this.prompts.delete(visible);
+  }
+
+  /** Whether somebody follows `pending`, so asks in its own way. */
+  get followed(): boolean {
+    return this._pending.observed;
+  }
+
+  private someone(): boolean {
+    return this.followed || [...this.prompts].some((visible) => visible());
+  }
 
   /**
    * Asks once for a file's hosts. No host to ask about: allowed at once. Cancelled by `signal` (the open was cancelled)
-   * or the model's disposal.
+   * or the model's disposal. With nobody to ask (`someone`) the answer is no, at once.
    */
   ask(hosts: readonly HostReads[], options: { file?: string; signal?: AbortSignal } = {}): Promise<HostsAnswer> {
     if (hosts.length === 0) return Promise.resolve({ allowed: new Set<string>() });
     if (options.signal?.aborted) return Promise.resolve({ cancelled: true });
+    if (!this.someone()) return Promise.resolve({ cancelled: true, unasked: true });
     const request: HostsRequest = {
       id: this.nextId++,
       ...(options.file !== undefined ? { file: options.file } : {}),
@@ -102,13 +153,34 @@ export class HostsPromptModel {
     );
   }
 
+  /** A prompt was taken away: with none left, what waits is answered no. What draws one calls it as it goes. */
+  left(): void {
+    if (!this.someone()) this.end({ cancelled: true, unasked: true });
+  }
+
+  /** Who asked in its own way stops, one still waiting: a prompt on the screen asks it, else it is answered no. */
+  private unfollowed(): void {
+    if (this.followed || !this.queue.length) return;
+    // a moment later: one that follows it instead, and an answer given as it stopped, come first
+    setTimeout(() => {
+      const waits = this.queue[0]?.request;
+      if (!waits || this.followed) return;
+      if (this.someone()) this._shown.set({ ...waits });
+      else this.left();
+    });
+  }
+
   /** Every request cancelled: the plugin is disposed. */
   dispose(): void {
+    this.end({ cancelled: true });
+  }
+
+  private end(answer: HostsAnswer) {
     for (const e of this.queue.splice(0)) {
       e.release();
-      e.resolve({ cancelled: true });
+      e.resolve(answer);
     }
-    this._pending.set(undefined);
+    this.show();
   }
 
   private settle(id: number, a: HostsAnswer): boolean {
@@ -123,5 +195,6 @@ export class HostsPromptModel {
 
   private show() {
     this._pending.set(this.queue[0]?.request);
+    this._shown.set(this.queue[0]?.request);
   }
 }

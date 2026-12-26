@@ -18,6 +18,7 @@ import type { EmptyMark } from '../empty-stage.js';
 import { EmptyMark as DemoMark } from '../_stories/empty-mark.js';
 import { BandPlaceholder, standInLines, StagePlaceholder } from '../_stories/placeholders.js';
 import { Stage, type StageInsets } from '../stage.js';
+import type { HoverLabelModel } from '../../components/hover-label/hover-label-model.js';
 import { StageModel } from '../stage-model.js';
 import { StageToolbar } from '../toolbar.js';
 
@@ -78,6 +79,7 @@ function mount(
     canvasScope?: string;
     canvasKeys?: string;
     insets?: StageInsets | State<StageInsets>;
+    hoverLabel?: ((model: HoverLabelModel) => Child) | null;
   } = () => ({}),
   scope = new ViewScope(),
 ) {
@@ -450,6 +452,15 @@ describe('Stage', () => {
     expect(root.querySelector(`.${classes.corner} [data-placement]`)).toBeNull();
   });
 
+  it('the app’s own hover label in the stage’s place for it, in the corner at the pointer’s; none with null', () => {
+    const stage = new StageModel({ empty: false, hoverPlacement: 'cursor' });
+    const { root } = mount(stage, () => ({ hoverLabel: (m) => <b data-own="">{m.lines.value.length}</b> }));
+    expect(root.querySelector(`.${classes.corner} [data-own]`)?.textContent).toBe('0');
+    expect(root.querySelector('[data-placement]')).toBeNull();
+    const none = mount(new StageModel({ empty: false }), () => ({ hoverLabel: null }));
+    expect(none.root.querySelector('[data-placement]')).toBeNull();
+  });
+
   it("the top right is one stacked column: the hover label's top-right place first, then the app's (never overlapping)", () => {
     const stage = new StageModel({ empty: false, hoverPlacement: 'top-right' });
     const { root } = mount(stage, () => ({ topRight: <p data-legend="">legend</p> }));
@@ -480,6 +491,12 @@ describe('the stage’s styles', () => {
     const rule = /\.msui-stage-stage\[data-toolbar="hidden"\] &:focus-within \{([^}]*)\}/.exec(css)?.[1];
     expect(rule).toMatch(/opacity: 1/);
     expect(rule).toMatch(/pointer-events: auto/);
+  });
+
+  it('a message on the canvas has the toolbar’s surface, a scale bar a halo of the canvas’s color', () => {
+    const ink = css.match(/\.msui-stage-ink \{[^}]*\}/)?.[0];
+    expect(ink).toContain('--msui-status-surface: var(--msui-surface-raised)');
+    expect(ink).toContain('--msui-scale-bar-edge: var(--msui-stage-color, transparent)');
   });
 
   it('gives a slot’s content the pointer with no specificity (a component’s own rule wins, whatever the order)', () => {

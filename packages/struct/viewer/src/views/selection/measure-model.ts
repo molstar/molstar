@@ -9,21 +9,24 @@
 // measurements made (`measurement.list`: value, points, shown, their own options) and each one's "…" menu. Every
 // action is a command run as the person's.
 
-import { derive, type ReadonlyState, State } from '@molstar/core/reactive';
+import { derive, listen, type ReadonlyState, State } from '@molstar/core/reactive';
 import { ParamDefinition as PD } from '@molstar/core/util/param-definition';
 import type { MenuItem } from '@molstar/ui/components/context-menu/context-menu';
 import type { IconName } from '@molstar/ui/components/icon/icon';
 import { ParamsFormModel } from '@molstar/ui/forms/params-form';
-import { noAtomsReason, type Ref, type StructPlugin, type StructResult, type Target } from '@molstar/struct-plugin';
+import { noAtomsReason, type Ref, type StructPlugin, type StructResult } from '@molstar/struct-plugin';
 import type { MeasureKind, MeasurementInfo } from '@molstar/struct-plugin/default';
 import type { KeyChord } from '@molstar/ui/keys/keys';
 import { commandKey } from '../../keys.js';
+import { measurementWanted, pointsTarget, readMeasurements } from './measure-points.js';
 import { latestWins } from '@molstar/ui/commands/transactions';
 import { topName } from '../edit-through.js';
+import type { EditRunOptions } from '../run-options.js';
+import { toolOf } from './tool-of.js';
 
 export interface MeasureHost {
   readonly plugin: StructPlugin;
-  run(id: string, args?: object, options?: { gesture?: string }): Promise<StructResult>;
+  run(id: string, args?: object, options?: EditRunOptions): Promise<StructResult>;
   /** A structure's label ("1CBS", "1CBS (2)"). */
   label(ref: Ref): string;
 }
@@ -41,7 +44,7 @@ export const MeasureKinds: readonly (readonly [MeasureKind, string, IconName, nu
 /** A point: the selection's addition at `index` (in the order picked), its name and structure. */
 export interface MeasurePick {
   readonly index: number;
-  /** "CA · ARG 108 [auth 111] · A", "REA 200 · B [auth A]" (v5's form). */
+  /** "CA · ARG 111 [108 sequence] · A", "REA 200 · A [B in the file]" (`nameOf`). */
   readonly name: string;
   readonly structure: string;
 }
@@ -97,8 +100,8 @@ export class MeasureSectionModel {
           return this.#edit(
             `measure-options:${key}`,
             derive(this.#options, (o) => o[key]),
-            async (value, gesture) => {
-              const r = await this.#host.run('measurement.set-options', { values: { [key]: value } }, { gesture });
+            async (value, o) => {
+              const r = await this.#host.run('measurement.set-options', { values: { [key]: value } }, o);
               if (r.ok) this.#options.set({ ...this.#options.value, [key]: value });
               return r;
             },
@@ -122,8 +125,8 @@ export class MeasureSectionModel {
             kind,
             label,
             icon,
-            hint: 'not part of this viewer',
-            disabled: 'Measuring is not part of this viewer',
+            hint: 'not available here',
+            disabled: 'Measuring is not available here',
           };
         if (need === 0) {
           // a label reads atoms: over other kinds only it says so (plugin › Selection › A selection of any kind)
@@ -138,11 +141,21 @@ export class MeasureSectionModel {
         return { kind, label, icon, hint: n === need ? `points 1–${need}` : `points ${n - need + 1}–${n}` };
       }),
     );
-    this.toolOn = derive(plugin.models.tool, (t) => t?.id === 'measure');
+    this.toolOn = derive(toolOf(plugin), (t) => t?.id === 'measure');
     // the measurements are read by `measurement.list`: again when the scene's roots change and after each step (undo)
     const reread = () => void this.refresh();
     const roots = plugin.models.scene.roots.subscribe(reread);
     this.#off.push(() => roots.unsubscribe(), plugin.on('history', reread));
+    // one asked for from its row in Scene (Edit in Selection): its options open, once it is read
+    const wanted = measurementWanted(plugin);
+    const open = () => {
+      const m = wanted.value && this.added.value.find((x) => x.ref === wanted.value);
+      if (!m) return;
+      wanted.set(undefined);
+      if (this.editing.value?.ref !== m.ref) this.edit(m);
+    };
+    this.#off.push(listen(wanted, open), listen(this.added, open));
+    open();
   }
 
   readonly #refresh = latestWins(() => this.#reread());
@@ -154,10 +167,8 @@ export class MeasureSectionModel {
 
   async #reread(): Promise<void> {
     const { plugin } = this.#host;
-    if (!plugin.commands.get('measurement.list')) return;
-    const r = await (plugin.commands as unknown as Untyped).run('measurement.list', {});
-    if (!r.ok || this.#disposed) return;
-    const list = r.value as readonly MeasurementInfo[];
+    const list = await readMeasurements(plugin);
+    if (!list || this.#disposed) return;
     this.added.set(list);
     // an open options form follows its measurement in place (an undo; a row held by its press keeps what is being
     // edited); gone, it closes
@@ -173,13 +184,17 @@ export class MeasureSectionModel {
   }
 
   /** An option's edit as a transaction (ui commands §4.8): a slider's drag live, one step. */
-  #edit(key: string, read: ReadonlyState<unknown>, send: (value: unknown, gesture: string) => Promise<StructResult>) {
+  #edit(
+    key: string,
+    read: ReadonlyState<unknown>,
+    send: (value: unknown, options: EditRunOptions) => Promise<StructResult>,
+  ) {
     return this.#host.plugin.commands.transactions.begin<unknown>({
       key,
       read,
       equals: (a, b) => a === b || JSON.stringify(a) === JSON.stringify(b),
       label: 'Measurement options',
-      send: (value, { gesture }) => send(value, gesture),
+      send,
     });
   }
 
@@ -219,14 +234,14 @@ export class MeasureSectionModel {
         id: 'focus',
         label: 'Focus',
         icon: 'focus',
-        ...(m.points.length ? {} : { reason: 'It has no points' }),
+        ...(m.points.length ? {} : { reason: m.madeOn ? `Not measured here: ${m.why}` : 'It has no points' }),
         run: () => void this.focus(m),
       },
       {
         id: 'select',
         label: 'Select its points',
         icon: 'mouse-pointer-click',
-        ...(m.points.length ? {} : { reason: 'It has no points' }),
+        ...(m.points.length ? {} : { reason: m.madeOn ? `Not measured here: ${m.why}` : 'It has no points' }),
         // its exact atoms, not widened to the picking level
         run: () => void this.#run('selection.set', { target: pointsTarget(m), granularity: 'element' }),
       },
@@ -248,8 +263,8 @@ export class MeasureSectionModel {
           return this.#edit(
             `measurement:${ref}/${key}`,
             derive(this.added, (l) => (l.find((x) => x.ref === ref)?.style.values as Record<string, unknown>)?.[key]),
-            async (value, gesture) => {
-              const r = await this.#host.run('measurement.set-options', { ref, values: { [key]: value } }, { gesture });
+            async (value, o) => {
+              const r = await this.#host.run('measurement.set-options', { ref, values: { [key]: value } }, o);
               await this.refresh();
               return r;
             },
@@ -283,16 +298,4 @@ export class MeasureSectionModel {
     for (const off of this.#off.splice(0)) off();
     await this.#refresh.idle();
   }
-}
-
-/** A measurement's points' atoms as one target (Focus, Select its points). */
-function pointsTarget(m: MeasurementInfo): Target {
-  return {
-    structures: [...new Set(m.points.map((p) => p.structure))],
-    select: { combine: 'union', of: m.points.map((p) => p.target.select) },
-  };
-}
-
-interface Untyped {
-  run(id: string, args: object): Promise<StructResult>;
 }

@@ -16,7 +16,8 @@ import { type CommandMatch, rowTitle } from '../query.js';
 import { followOn } from '../toggle.js';
 import type { CommandArgs, CommandGroup, CommandMenuItem } from '../types.js';
 import { onCleanup, setAttr, Show, type WatchSource, watch } from '../../dom/index.js';
-import { type ActionNow, actionKeys, actionNow, readAction } from '../../components/action/action.js';
+import { type ActionNow, actionKeys, actionNow, isInert, readAction } from '../../components/action/action.js';
+import { actionWorking } from '../../components/working/working.js';
 import { writeCutText } from '../../components/cut-text/cut.js';
 import { CutText } from '../../components/cut-text/cut-text.js';
 import type { IconRef } from '../../components/icon/icon.js';
@@ -137,23 +138,27 @@ export function GroupRow(props: OptionProps & { manager: CommandManager<any>; gr
 
 export function ItemRow(props: OptionProps & { item: CommandMenuItem }) {
   const { item } = props;
-  const now = derive([...readAction(item, undefined).sources], () => itemNow(item));
+  const reader = readAction(item, undefined);
+  const now = derive([...reader.sources], () => itemNow(item));
   const keys = actionKeys(now.value);
   // why it cannot run in place of its detail, as a command's row
-  const meta = derive(now, (n) => n.reason ?? item.detail ?? '');
+  const meta = derive(now, (n) => n.reason ?? n.failed ?? item.detail ?? '');
+  const slot = (
+    <span class={classes.rowSlot}>
+      <Show when={derive(now, (n) => n.icon)}>{(icon: IconRef) => <Icon name={icon} />}</Show>
+    </span>
+  ) as HTMLElement;
   const el = (
     <div
       id={props.id}
       class={classes.row}
       role="option"
-      aria-disabled={derive(now, (n) => (n.reason ? 'true' : undefined))}
+      aria-disabled={derive(now, (n) => (isInert(n) ? 'true' : undefined))}
       aria-checked={derive(now, (n) => (n.on === undefined ? undefined : String(n.on)))}
       onClick={() => props.onPick()}
       onPointerMove={() => props.onHover()}
     >
-      <span class={classes.rowSlot}>
-        <Show when={derive(now, (n) => n.icon)}>{(icon: IconRef) => <Icon name={icon} />}</Show>
-      </span>
+      {slot}
       <span class={classes.rowTitle}>
         {derive(now, (n) => n.label)}
         <Show when={derive(now, (n) => !!n.on)}>
@@ -168,6 +173,7 @@ export function ItemRow(props: OptionProps & { item: CommandMenuItem }) {
       {keys ? <span class={classes.rowEnd}>{keys.shown}</span> : <span />}
     </div>
   ) as HTMLElement;
+  actionWorking(el, reader, { slot });
   let was = false;
   watch([props.selected], () => {
     was = writeSelected(el, props.selected.value, was);

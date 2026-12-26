@@ -6,12 +6,19 @@
  * @author David Sehnal <david.sehnal@gmail.com>
  */
 
+import { type ReadonlyState, State } from '@molstar/core/reactive';
 import type { StructPlugin } from '@molstar/struct-plugin';
-import { Markdown, type MarkdownLinkHandler, type MarkdownLinkState } from '@molstar/ui/components/markdown/markdown';
-import { flush } from '@molstar/ui/dom';
+import {
+  Markdown,
+  type MarkdownImage,
+  type MarkdownLinkHandler,
+  type MarkdownLinkState,
+} from '@molstar/ui/components/markdown/markdown';
+import { createRoot, flush } from '@molstar/ui/dom';
 import { viewOpen } from '@molstar/ui/shell/layout';
-import { afterAll, beforeAll, describe, expect, it } from 'vitest';
-import { createMarkdownHost } from '../markdown.js';
+import { afterAll, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest';
+import { createMarkdownHost, type MarkdownHostOptions } from '../markdown.js';
+import { ReadTurn } from '../markdown-pictures.js';
 import { loadStoryCard, tellsAStory } from '../views/story/story-card-view.js';
 import type { StructViewer } from '../viewer.js';
 import { defaultPlugin, load1cbs, microtasks, mountViewer } from './fixture.js';
@@ -111,6 +118,183 @@ describe('the Markdown host (viewer › Markdown)', { shuffle: false }, () => {
     expect(el.querySelector('[data-link-state="inert"]')?.textContent).toBe('a');
   });
 
+  it('a step asked for: its links are not judged by the scene of the one before', async () => {
+    const { snapshots } = plugin.models;
+    const asked = new State<string | undefined>('site');
+    const own = Object.getOwnPropertyDescriptor(snapshots, 'asked')!;
+    Object.defineProperty(snapshots, 'asked', { ...own, value: asked.asReadonly });
+    try {
+      const host = createMarkdownHost(plugin);
+      const there = host.link!(`!highlight-refs=${node}`) as ReadonlyState<MarkdownLinkHandler>;
+      const gone = host.link!('!highlight-refs=lig') as ReadonlyState<MarkdownLinkHandler | MarkdownLinkState>;
+      const run = there.value;
+      expect([typeof run, typeof gone.value]).toEqual(['function', 'function']);
+      const seen: unknown[] = [];
+      const subs = [there.subscribe(() => {}), gone.subscribe((v) => seen.push(v))];
+      // nothing to run yet
+      ran.length = 0;
+      (gone.value as MarkdownLinkHandler)('enter');
+      await settle();
+      expect(ran).toEqual([]);
+      asked.set(undefined);
+      expect(there.value).toBe(run);
+      expect(gone.value).toEqual({ state: 'inert', reason: 'Nothing named `lig` in this scene' });
+      for (const s of subs) s.unsubscribe();
+    } finally {
+      Object.defineProperty(snapshots, 'asked', own);
+    }
+  });
+
+  describe('pictures', () => {
+    const revoked: string[] = [];
+    const asked: [string, unknown][] = [];
+    /** Reads that wait for `release`. */
+    let gate: Promise<void> | undefined;
+    const sizeOf = (src: string) => Number(/(\d+)px/.exec(src)?.[1] ?? 1);
+    beforeAll(() => {
+      const { snapshots } = plugin.models;
+      vi.spyOn(snapshots, 'hasPicture').mockImplementation((src) => src === 'fig.png');
+      vi.spyOn(snapshots, 'picture').mockImplementation(async (src, o) => {
+        asked.push([src, o?.held]);
+        await gate;
+        if (src === 'refused.png') throw new Error('Not allowed');
+        const type = src.endsWith('.svg') ? 'image/svg+xml' : 'image/png';
+        return { blob: new Blob([src], { type }), pixels: sizeOf(src) };
+      });
+    });
+    beforeEach(() => {
+      asked.length = revoked.length = 0;
+      gate = undefined;
+      let n = 0;
+      vi.spyOn(URL, 'createObjectURL').mockImplementation(() => `blob:${n++}`);
+      vi.spyOn(URL, 'revokeObjectURL').mockImplementation((u) => void revoked.push(u));
+    });
+    afterAll(() => void vi.restoreAllMocks());
+    const read = (x: unknown) => (x as MarkdownImage).read(new AbortController().signal);
+    /** A host as a page has it, and its texts, each drawn and gone in a scope of its own. */
+    const page = () => {
+      let end = () => {};
+      const host = createRoot((dispose) => {
+        end = dispose;
+        return createMarkdownHost(plugin, { images: 'policy' });
+      });
+      const text = (...srcs: string[]) =>
+        createRoot((dispose) => ({ images: srcs.map((s) => host.image!(s, '')), end: dispose }));
+      return { host, text, end: () => end() };
+    };
+
+    it('an archive’s always, one on the web only with `images: policy`, read once as it is asked for', async () => {
+      const plain = createMarkdownHost(plugin);
+      expect(plain.image!('https://a.org/p.png', '')).toBeUndefined();
+      const fig = plain.image!('fig.png', '');
+      expect(asked).toEqual([]);
+      expect(await read(fig)).toBe('blob:0');
+      const { text, end } = page();
+      asked.length = 0;
+      const one = text('https://a.org/p.png', 'https://a.org/p.png', 'refused.png');
+      expect(asked).toEqual([]);
+      expect(await read(one.images[0])).toBe('blob:1');
+      expect(await read(one.images[1])).toBe('blob:1');
+      await expect(read(one.images[2])).rejects.toThrow('Not allowed');
+      expect(asked).toEqual([
+        ['https://a.org/p.png', false],
+        ['refused.png', false],
+      ]);
+      one.end();
+      end();
+    });
+
+    it('a drawing has an address without an origin: its script runs nowhere as the page', async () => {
+      const { text, end } = page();
+      const one = text('a.svg');
+      expect(await read(one.images[0])).toMatch(/^data:image\/svg\+xml;base64,/);
+      one.end();
+      end();
+    });
+
+    it('go with their text, not the page: the next step’s are read anew', async () => {
+      const { text, end } = page();
+      const one = text('a.png');
+      await read(one.images[0]);
+      expect(revoked).toEqual([]);
+      one.end();
+      expect(revoked).toEqual(['blob:0']);
+      const two = text('a.png');
+      expect(await read(two.images[0])).toBe('blob:1');
+      two.end();
+      end();
+      expect(revoked).toEqual(['blob:0', 'blob:1']);
+    });
+
+    it('a few are read at once, no more shown than the bounds of a text and of the page', async () => {
+      let release = () => {};
+      gate = new Promise((r) => (release = r));
+      const { text, end } = page();
+      const bound = plugin.config.markdown.images;
+      const many = text(...Array.from({ length: 300 }, (_, i) => `${i}.png`));
+      const all = Promise.allSettled(many.images.map(read));
+      await microtasks();
+      expect(asked.length).toBe(4);
+      release();
+      const results = await all;
+      const shown = results.filter((r) => r.status === 'fulfilled').length;
+      expect(shown).toBe(bound.perText.count);
+      expect(asked.length).toBeLessThanOrEqual(shown + 4);
+      const last = results.at(-1) as PromiseRejectedResult;
+      expect(last.reason.message).toBe('More pictures than this viewer shows at once');
+      // by their pixels, and over the texts together
+      const big = `${bound.perText.pixels * 0.9}px.png`;
+      const others = [text(big, `2${big}`), text(big), text(big)];
+      expect(await read(others[0].images[0])).toMatch(/^blob:/);
+      await expect(read(others[0].images[1])).rejects.toThrow('More pictures');
+      expect(await read(others[1].images[0])).toMatch(/^blob:/);
+      await expect(read(others[2].images[0])).rejects.toThrow('More pictures');
+      many.end();
+      for (const t of others) t.end();
+      // all let go of: the page has room again
+      const after = text(big);
+      expect(await read(after.images[0])).toMatch(/^blob:/);
+      after.end();
+      end();
+    });
+
+    it('some that never answer hold the others up a short while only', async () => {
+      const { snapshots } = plugin.models;
+      gate = undefined;
+      const answer = vi.mocked(snapshots.picture).getMockImplementation()!;
+      vi.mocked(snapshots.picture).mockImplementation((src, o) =>
+        src.startsWith('never') ? new Promise(() => {}) : answer(src, o),
+      );
+      vi.useFakeTimers({ toFake: ['setTimeout', 'clearTimeout'] });
+      const { text, end } = page();
+      const one = text('never1.png', 'never2.png', 'never3.png', 'never4.png', 'never5.png', 'a.png', 'b.png');
+      for (const i of one.images.slice(0, 5)) void read(i).catch(() => {});
+      const [a, b] = one.images.slice(5).map(read);
+      await vi.advanceTimersByTimeAsync(ReadTurn - 1);
+      expect(URL.createObjectURL).not.toHaveBeenCalled();
+      await vi.advanceTimersByTimeAsync(1);
+      expect(await Promise.all([a, b])).toEqual([expect.stringMatching(/^blob:/), expect.stringMatching(/^blob:/)]);
+      vi.useRealTimers();
+      vi.mocked(snapshots.picture).mockImplementation(answer);
+      one.end();
+      end();
+    });
+
+    it('a text gone while its picture is read shows nothing and holds nothing', async () => {
+      let release = () => {};
+      gate = new Promise((r) => (release = r));
+      const { text, end } = page();
+      const one = text('a.png');
+      const reading = read(one.images[0]);
+      await microtasks();
+      one.end();
+      release();
+      await expect(reading).rejects.toThrow();
+      expect(URL.createObjectURL).not.toHaveBeenCalled();
+      end();
+    });
+  });
+
   it('a malformed escape in a `#key` is the key as written: inert, the render goes on', () => {
     const host = createMarkdownHost(plugin);
     expect(host.link!('#100%')).toEqual({ state: 'inert', reason: 'No snapshot "100%"' });
@@ -185,6 +369,20 @@ describe('the Story card (viewer › Story)', { shuffle: false }, () => {
     expect(plugin.models.snapshots.current.value).toBe('ligand');
     expect(heading()).toBe('Story');
     expect(card()!.querySelector('h3')?.textContent).toBe('Ligand');
+  });
+
+  it("the narration's bar: its icon drawn, by how the player is, never its name as text", async () => {
+    const audio = plugin.models.audio as unknown as { set(p: object): void };
+    try {
+      for (const state of ['playing', 'failed'] as const) {
+        audio.set({ src: 'https://example.org/tour.mp3', state });
+        await settle();
+        const slot = el.querySelector('[data-story-audio] .msui-slot')!;
+        expect([slot.textContent, slot.querySelectorAll('svg').length]).toEqual(['', 1]);
+      }
+    } finally {
+      audio.set({ src: undefined, state: 'idle' });
+    }
   });
 
   it('a step with no description says so, with a way to Snapshots; a described one shows its description', async () => {

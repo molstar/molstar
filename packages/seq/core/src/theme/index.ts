@@ -87,6 +87,7 @@ export {
   DarkBand,
   darkVariant,
   lettersDefault,
+  residueClassOf,
   type SchemeEntry,
   SchemeRegistry,
   type SchemeSubject,

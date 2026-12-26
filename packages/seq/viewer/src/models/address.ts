@@ -156,6 +156,8 @@ export class AddressModel extends ReactiveModel {
     config: ViewerConfig = DefaultViewerConfig,
     /** Positions a source's numbering may cover (`RenderConfig.maxNumberingPositions`). */
     private readonly maxNumberingPositions = DefaultRenderConfig.maxNumberingPositions,
+    /** The selection and the highlights are another viewer's, whose own model follows the spec with them. */
+    private readonly borrowed = false,
   ) {
     super();
     this.config = config;
@@ -197,7 +199,7 @@ export class AddressModel extends ReactiveModel {
     // a gesture's selection (no address) takes its shortest address on the spec it was made on, so the new spec
     // resolves it again (or drops it with an issue) as it does an address's
     let sel = this.selection.value.value;
-    if (sel.address === undefined && !isNothing(sel)) {
+    if (!this.borrowed && sel.address === undefined && !isNothing(sel)) {
       const a = this.selectionAddress();
       if (a !== undefined) {
         sel = { ...sel, address: a };
@@ -207,16 +209,18 @@ export class AddressModel extends ReactiveModel {
     if (!moved.length) return;
     const rewrite = (address: string) => rewriteMoved(address, moved);
     // the anchor and the cursor name systems: rewritten as the addresses are
-    const an = this.selection.anchor;
-    const anchor = an ? { ...an, system: rewrite(an.system) } : undefined;
-    if (sel.address !== undefined) {
-      const a = rewrite(sel.address);
-      if (a !== sel.address) this.selection.set({ ...sel, address: a }, anchor);
-      else this.selection.set(sel, anchor);
-    } else this.selection.set(sel, anchor);
+    if (!this.borrowed) {
+      const an = this.selection.anchor;
+      const anchor = an ? { ...an, system: rewrite(an.system) } : undefined;
+      if (sel.address !== undefined) {
+        const a = rewrite(sel.address);
+        if (a !== sel.address) this.selection.set({ ...sel, address: a }, anchor);
+        else this.selection.set(sel, anchor);
+      } else this.selection.set(sel, anchor);
+    }
     const c = this.selection.cursor.value;
     if (c) this.selection.setCursor({ ...c, section: rewrite(c.section), system: rewrite(c.system) });
-    for (const name of this.highlight.names.value) {
+    for (const name of this.borrowed ? [] : this.highlight.names.value) {
       const h = this.highlight.get(name);
       if (h?.address === undefined) continue;
       const a = rewrite(h.address);
@@ -243,14 +247,14 @@ export class AddressModel extends ReactiveModel {
       return undefined;
     };
     const sel = this.selection.value.value;
-    if (sel.address !== undefined) {
+    if (!this.borrowed && sel.address !== undefined) {
       if (!check(sel.address)) this.selection.clear();
       else {
         const v = this._emphasized(sel.address).value;
         if (v) this.selection.set(v, this.selection.anchor);
       }
     }
-    for (const name of [...this.highlight.names.value]) {
+    for (const name of this.borrowed ? [] : [...this.highlight.names.value]) {
       const h = this.highlight.get(name);
       if (h?.address === undefined) continue;
       if (!check(h.address)) this.highlight.clear(name);
@@ -488,7 +492,7 @@ export class AddressModel extends ReactiveModel {
     this._landing?.stop();
     if (resolution.status !== 'resolved') {
       const unknown = resolution.issues.find((i) => i.code === 'seq.address.node.unknown');
-      return this._outcome(resolution, false, unknown?.message ?? 'Nothing to focus');
+      return this._outcome(resolution, false, (unknown ?? resolution.issues[0])?.message ?? 'Nothing to focus');
     }
     this._pendingFocus = undefined;
     if (this._onHiddenTrack(resolution)) return this._outcome(resolution, false, HiddenTrackMessage);

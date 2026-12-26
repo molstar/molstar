@@ -16,10 +16,13 @@ import { DefaultAssetManager } from '@molstar/core/util/assets';
 import { ParamDefinition as PD } from '@molstar/core/util/param-definition';
 import type { Model } from '@molstar/model/model/structure';
 import { StructureElement, StructureProperties } from '@molstar/model/model/structure';
-import { propertiesNodeOf } from '@molstar/struct-plugin/engine/properties-nodes';
-import { codedError, type StructCommand, type StructExtensionContext } from '@molstar/struct-plugin';
-import type { StructEngineContext } from '@molstar/struct-plugin/extensions/types';
-import type { LabelProvider } from '@molstar/struct-plugin/models/hover-labels';
+import { propertiesNodeOf, type StructEngineContext } from '@molstar/struct-plugin/extension';
+import {
+  codedError,
+  type StructCommand,
+  type StructExtensionContext,
+  type LabelProvider,
+} from '@molstar/struct-plugin';
 import {
   hasPartialChargesCategories,
   readTypeId,
@@ -56,6 +59,15 @@ export async function readCharges(engine: Engine, model: Model) {
 /** What a read of the charges runs with: the file only (no assets read), synchronously. */
 const Local = { runtime: SyncRuntimeContext, assetManager: new DefaultAssetManager() };
 
+/** A residue's charge in the set read (its atoms' sum); undefined: none, or not read yet. */
+export function residueChargeAt(at: StructureElement.Location): number | undefined {
+  const { model } = at.unit;
+  return Charges.get(model).value?.typeIdToResidueToCharge.get(readTypeId(model))?.get(StructureProperties.atom.id(at));
+}
+
+/** A charge in words, the hover line's and the sequence track's. */
+export const chargeText = (charge: number) => charge.toFixed(4);
+
 /**
  * v5's line: the hovered atom's charge, or its residue's for more than one atom (v5's by the picking granularity), of
  * the set read. A model's charges read at its first hover (from the file, at once), the line from the next one.
@@ -79,13 +91,12 @@ export const ChargeLabel: LabelProvider = {
       e.unit,
       e.unit.elements[OrderedSet.getAt(e.indices, 0)],
     );
-    const atomId = StructureProperties.atom.id(loc);
-    const typeId = readTypeId(model);
     const atom = StructureElement.Loci.size(loci) === 1;
     const charge = atom
-      ? data.typeIdToAtomIdToCharge.get(typeId)?.get(atomId)
-      : data.typeIdToResidueToCharge.get(typeId)?.get(atomId);
-    return { text: `${atom ? 'Atom' : 'Residue'} charge: ${charge?.toFixed(4) ?? 'undefined'}`, format: 'text' };
+      ? data.typeIdToAtomIdToCharge.get(readTypeId(model))?.get(StructureProperties.atom.id(loc))
+      : residueChargeAt(loc);
+    const text = charge === undefined ? 'undefined' : chargeText(charge);
+    return { text: `${atom ? 'Atom' : 'Residue'} charge: ${text}`, format: 'text' };
   },
 };
 

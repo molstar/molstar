@@ -2,6 +2,9 @@
 
 wwPDB integration for the Mol* plugin: chemical component dictionary preset and struct_conn connections
 
+For a molecule in a web page, start with [`molstar`](https://molstar.org/docs/v6/start/in-a-page/); in an app, with
+[`@molstar/struct-viewer`](https://molstar.org/docs/v6/viewers/embedding-struct/).
+
 Adds the chemical component (CCD) preset and shows a structure's connections from `struct_conn`. Entries:
 `@molstar/wwpdb-extension` paths such as `/struct-conn`, and `/struct-plugin` for Struct*.
 

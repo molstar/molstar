@@ -6,10 +6,11 @@
  * @author David Sehnal <david.sehnal@gmail.com>
  */
 
-import { describe, expect, it } from 'vitest';
-import { render } from '../../../dom/index.js';
+import { describe, expect, it, vi } from 'vitest';
+import { flush, render } from '../../../dom/index.js';
+import { itWithin } from '@molstar/test-harness/timing';
 import { state } from '../../../state.js';
-import { Markdown, type MarkdownHost } from '../markdown.js';
+import { Markdown, type MarkdownHost, type MarkdownLinkHandler, type MarkdownLinkState } from '../markdown.js';
 
 describe('Markdown', () => {
   it('renders headings, paragraphs, lists and inline marks as DOM', () => {
@@ -223,6 +224,28 @@ describe('Markdown with a host', () => {
     el.remove();
   });
 
+  it('a paragraph is one text: emphasis, code and a link go on over its lines', () => {
+    const el = Markdown({ source: '*Illustration by\nIrving Geis.* A [long\nlink](https://x.org) and **two\nwords**' });
+    expect(el.querySelectorAll('p').length).toBe(1);
+    expect(el.querySelector('em')?.textContent).toBe('Illustration by Irving Geis.');
+    expect(el.querySelector('a')?.textContent).toBe('long link');
+    expect(el.querySelector('strong')?.textContent).toBe('two words');
+    expect(el.textContent).not.toContain('*');
+  });
+
+  it('a line ending in two spaces or a backslash breaks, inside emphasis too', () => {
+    const el = Markdown({ source: '*Geis Archive on PDB-101.  \nUsed with permission.*\\\nEnd  ' });
+    expect(el.querySelector('em')?.innerHTML).toBe('Geis Archive on PDB-101.<br>Used with permission.');
+    expect(el.querySelectorAll('br').length).toBe(2);
+    expect(el.textContent).toBe('Geis Archive on PDB-101.Used with permission.End');
+  });
+
+  it('a star beside a space is a star: a product over two lines is no emphasis', () => {
+    const el = Markdown({ source: '2 * 3 is 6\nand 4 * 5 is 20' });
+    expect(el.querySelector('em')).toBeNull();
+    expect(el.textContent).toBe('2 * 3 is 6 and 4 * 5 is 20');
+  });
+
   it('a link the host marks inert or blocked is muted text with its reason, running nothing', () => {
     const links: string[] = [];
     const el = Markdown({
@@ -294,6 +317,25 @@ describe('Markdown with a host', () => {
     expect(remote.querySelector('img')?.getAttribute('src')).toBe('https://x.org/c.png');
   });
 
+  it('an image may be a link’s words: a press is the link’s, not the image’s; not shown, its words are the link’s', () => {
+    const ran: string[] = [];
+    const host: MarkdownHost = { link: () => (event) => ran.push(event), image: () => undefined };
+    const source =
+      '[![Hook](data:image/png;base64,AA==)](!focus-refs=hook) [![Ring](https://x.org/r.png)](!focus-refs=ring) [!] [a](#b)';
+    const el = Markdown({ source, host, maxImageHeight: 100 });
+    const [hook, ring] = el.querySelectorAll('a');
+    const img = hook.querySelector('img')!;
+    expect(img.alt).toBe('Hook');
+    expect(img.hasAttribute('tabindex') || img.hasAttribute('role')).toBe(false);
+    img.click();
+    expect(ran).toEqual(['click']);
+    expect(img.hasAttribute('aria-expanded')).toBe(false);
+    expect([ring.textContent, ring.querySelector('a, [tabindex]')]).toEqual(['Ring', null]);
+    expect(el.textContent).toBe(' Ring [!] a');
+    // no picture ends in it: a link of the words written, as before
+    expect(Markdown({ source: '[![a](b)' }).querySelector('a')!.textContent).toBe('![a');
+  });
+
   it('loads data: and same-origin images on its own; not another origin, nor a script', () => {
     const el = Markdown({
       source: '![a](a.png) ![b](/img/b.png) ![d](data:image/png;base64,AA) ![e](//evil.org/e.png) ![f](javascript:x)',
@@ -304,6 +346,83 @@ describe('Markdown with a host', () => {
     expect(el.textContent).toContain('f');
   });
 
+  it('an image the host cannot give is a link to it, with why; one on the web sends no referrer and loads as it is seen', async () => {
+    const host: MarkdownHost = {
+      image: (src) => (src.endsWith('no.png') ? Promise.reject(new Error('It is on the private network')) : undefined),
+    };
+    const source = '![N](https://x.org/no.png) ![C](https://x.org/c.png)';
+    const el = Markdown({ source, host, remoteImages: true });
+    document.body.append(el);
+    await new Promise((r) => setTimeout(r, 0));
+    const link = el.querySelector('a')!;
+    expect(link.textContent).toBe('N');
+    expect(link.href).toBe('https://x.org/no.png');
+    expect(link.dataset.tip).toBe('x.org: It is on the private network');
+    const [img, ...others] = [...el.querySelectorAll('img')];
+    expect(others).toEqual([]);
+    expect(img.referrerPolicy).toBe('no-referrer');
+    expect(img.getAttribute('loading')).toBe('lazy');
+    el.remove();
+  });
+
+  it("a picture's link names where it leads, whatever its words say", () => {
+    const el = Markdown({ source: '![https://rcsb.org](https://evil.test/x.png)' });
+    expect(el.querySelector('a')!.dataset.tip).toBe('evil.test');
+  });
+
+  it("an archive's picture that is not shown says why, with no link to lead anywhere", async () => {
+    const host: MarkdownHost = { image: () => Promise.reject(new Error('It is malformed')) };
+    const el = Markdown({ source: '![Fig](fig.png)', host });
+    await new Promise((r) => setTimeout(r, 0));
+    const said = el.querySelector<HTMLElement>('[data-tip]')!;
+    expect([said.textContent, said.dataset.tip, said.localName]).toEqual(['Fig', 'It is malformed', 'span']);
+  });
+
+  it('a picture the host reads is asked for as it comes near the view, once, and ended with its text', async () => {
+    const seen: { el: Element; come: () => void }[] = [];
+    vi.stubGlobal(
+      'IntersectionObserver',
+      class {
+        constructor(readonly fn: (e: { isIntersecting: boolean }[]) => void) {}
+        observe(el: Element) {
+          seen.push({ el, come: () => this.fn([{ isIntersecting: true }]) });
+        }
+        disconnect() {}
+      },
+    );
+    const asked: string[] = [];
+    const signals: AbortSignal[] = [];
+    const host: MarkdownHost = {
+      image: (src) => ({
+        read: (signal) => {
+          asked.push(src);
+          signals.push(signal);
+          return Promise.resolve(`data:image/png;base64,${src}`);
+        },
+      }),
+    };
+    const target = document.createElement('div');
+    const end = render(() => Markdown({ source: '![A](AA) ![B](BB)', host }), target);
+    expect(asked).toEqual([]);
+    const [a, b] = [...target.querySelectorAll('img')];
+    expect(a.dataset.pending).toBe('');
+    expect(a.hidden).toBe(false);
+    seen[0].come();
+    seen[0].come();
+    await new Promise((r) => setTimeout(r, 0));
+    expect(asked).toEqual(['AA']);
+    expect(a.getAttribute('src')).toBe('data:image/png;base64,AA');
+    expect(a.dataset.pending).toBeUndefined();
+    expect(b.getAttribute('src')).toBeNull();
+    expect(signals[0].aborted).toBe(false);
+    end();
+    expect(signals[0].aborted).toBe(true);
+    // no view to come near: read at once
+    vi.unstubAllGlobals();
+    Markdown({ source: '![C](CC)', host });
+    expect(asked).toEqual(['AA', 'CC']);
+  });
+
   it("shows the host's media above the text", () => {
     const audio = document.createElement('audio');
     const el = Markdown({ source: 'Listen', host: { media: state<Node | null>(audio).asReadonly } });
@@ -311,7 +430,146 @@ describe('Markdown with a host', () => {
   });
 });
 
+describe('an address written as it is', () => {
+  const links = (source: string, host?: MarkdownHost) =>
+    [...Markdown({ source, host }).querySelectorAll('a')].map((a) => [a.textContent, a.getAttribute('href')]);
+
+  it('is a link to itself, in a new tab', () => {
+    expect(links('at https://a.org/x_y?b=1&c=2#d and HTTP://b.org')).toEqual([
+      ['https://a.org/x_y?b=1&c=2#d', 'https://a.org/x_y?b=1&c=2#d'],
+      ['HTTP://b.org', 'HTTP://b.org'],
+    ]);
+    const a = Markdown({ source: 'https://a.org' }).querySelector('a')!;
+    expect([a.target, a.rel]).toEqual(['_blank', 'noopener noreferrer']);
+  });
+
+  it('leaves the punctuation and the bracket after it to the sentence', () => {
+    const at = (source: string) => links(source)[0]?.[1];
+    expect(at('see https://a.org/x.')).toBe('https://a.org/x');
+    expect(at('(https://a.org/x), or')).toBe('https://a.org/x');
+    expect(at('(https://a.org/x(1)).')).toBe('https://a.org/x(1)');
+    expect(at('[https://a.org/x]')).toBe('https://a.org/x');
+    expect(at('https://a.org/x&nbsp;')).toBe('https://a.org/x');
+    expect(at('**https://a.org/x**')).toBe('https://a.org/x');
+    const pointed = Markdown({ source: 'at <https://a.org/x>, or' });
+    expect(pointed.textContent).toBe('at https://a.org/x, or');
+  });
+
+  it('reads the references in it', () => {
+    expect(links('https://a.org/?a=1&amp;b=2')).toEqual([['https://a.org/?a=1&b=2', 'https://a.org/?a=1&b=2']]);
+  });
+
+  it('is none in code, in a link, in a word or without a host', () => {
+    expect(links('`https://a.org` xhttps://a.org https:// https://...')).toEqual([]);
+    expect(links('[https://a.org](https://b.org) [**https://a.org**](https://b.org)')).toEqual([
+      ['https://a.org', 'https://b.org'],
+      ['https://a.org', 'https://b.org'],
+    ]);
+    const muted = Markdown({
+      source: '[https://a.org](!no)',
+      host: { link: (h) => (h === '!no' ? { state: 'blocked', reason: 'no' } : undefined) },
+    });
+    expect(muted.querySelector('a')).toBeNull();
+  });
+
+  it("is the host's to judge, as any link", () => {
+    expect(links('https://a.org', { link: () => ({ state: 'blocked', reason: 'no' }) })).toEqual([]);
+  });
+
+  it('a link on the web says its whole address in its tooltip, where its words are others', () => {
+    const [named, bare] = Markdown({ source: '[paper](http://a.org/x) https://b.org' }).querySelectorAll('a');
+    expect(named.dataset.tip).toBe('http://a.org/x');
+    expect(bare.dataset.tip).toBeUndefined();
+  });
+});
+
+describe('Markdown on a hostile text', () => {
+  const N = 40_000;
+  const many = (part: string) => part.repeat(Math.ceil(N / part.length));
+  const Hostile: Readonly<Record<string, string>> = {
+    'spaces inside a line': `a${many(' ')}b`,
+    'spaces before a line end': `a${many(' ')}\rb`,
+    'spaces after a heading mark': `#${many(' ')}a\rb`,
+    'spaces after a list mark': `-${many(' ')}a\rb\n1.${many(' ')}a\rb`,
+    digits: many('1'),
+    'rule marks': `${many('- ')}x`,
+    'a table delimiter that is none': `a|b\n${many(' ')}|${many('-|')}x`,
+    'spaces in a table delimiter': `a|b\n|${many(' ')}x`,
+    // (1,000 by 1,000, far under the length: with every cell made it would take seconds, and the DOM's own time is small)
+    'a wide table of short rows': `${'a|'.repeat(1000)}\n${'-|'.repeat(1000)}\n${'|\n'.repeat(1000)}`,
+    backslashes: `|${many('\\')}|\n${many('\\')}`,
+    stars: many('*a '),
+    'double stars': many('**a '),
+    'backticks after one': `\`${many('\\')}`,
+    'open brackets': many('['),
+    'open pictures': many('!['),
+    'open buttons': `${many('[[')}]`,
+    'links without an end': many('[a](b'),
+    'open brackets before one link without an end': `${many('[')}](${many('a')}`,
+    'open pictures before one without an end': `${many('![')}](${many('a')}`,
+    'open pictures that are links, before one without an end': `${many('[![')}](${many('a')}`,
+    'open pictures that are links': many('[!['),
+    'open buttons before one without an end': `${many('[[')}]](${many('a')}`,
+    parentheses: `[a](${many('(')}`,
+    'closed parentheses': `[a](${many('()')}`,
+    'links of parentheses': many('[a](()'),
+    ampersands: many('&'),
+    'references without an end': many('&#x'),
+    'addresses without a host': many('https://'),
+    'addresses begun again': many('<https://a'),
+    'an address of closing brackets': `https://a${many(')')}`,
+    'an address of parentheses': `https://a${many('(')}${many(')')}${many('.')}`,
+    'an address of references': `https://a${many('&a;')}`,
+    'empty lines': many('\n'),
+  };
+  itWithin('is read in a time as its length', (within) => {
+    // (each a second at the least where a pattern looks for its end from every place)
+    for (const [name, source] of Object.entries(Hostile))
+      expect(within(400, () => Markdown({ source })).nodeType, name).toBe(1);
+  });
+
+  it('a table row says its own cells; what a short one lacks is one cell, past what a table has', () => {
+    const wide = Markdown({ source: `${'a|'.repeat(200)}\n${'-|'.repeat(200)}\n${'|x|\n'.repeat(200)}` });
+    expect(wide.querySelectorAll('td').length).toBeLessThan(11_000);
+    expect(wide.querySelectorAll('tr').length).toBe(201);
+    const small = Markdown({ source: 'a|b|c\n-|-|-\n|x|' });
+    expect(small.querySelectorAll('td').length).toBe(3);
+  });
+});
+
 describe('Markdown in a view', () => {
+  it('a link whose answer changes is drawn as it is now, its element kept while its handler is', () => {
+    const muted: MarkdownLinkState = { state: 'inert', reason: 'not there' };
+    const run: MarkdownLinkHandler = () => {};
+    const answer = state<MarkdownLinkHandler | MarkdownLinkState>(run);
+    const host: MarkdownHost = { link: () => answer.asReadonly };
+    const target = document.createElement('div');
+    document.body.appendChild(target);
+    const dispose = render(() => Markdown({ source: 'see [*this*](!a) now', host }), target);
+    const a = target.querySelector('a')!;
+    a.focus();
+    answer.set(muted);
+    flush();
+    expect(target.querySelector('a')).toBeNull();
+    const span = target.querySelector<HTMLElement>('[data-link-state="inert"]')!;
+    expect([span.textContent, document.activeElement === span, target.textContent]).toEqual([
+      'this',
+      true,
+      'see this now',
+    ]);
+    answer.set(run);
+    flush();
+    const again = target.querySelector('a')!;
+    expect(again.textContent).toBe('this');
+    answer.set(run);
+    flush();
+    expect(target.querySelector('a')).toBe(again);
+    dispose();
+    target.remove();
+    // a one-off render: as it is now
+    expect(Markdown({ source: '[x](!a)', host }).querySelector('a')).not.toBeNull();
+  });
+
   it('ends the hover of a link removed under the pointer', () => {
     const events: string[] = [];
     const host: MarkdownHost = { link: () => (event) => events.push(event) };

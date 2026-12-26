@@ -11,11 +11,14 @@ import type { ManualClock } from '../../../engine/ports.js';
 import { clearScene, load1cbs, type SceneTestPlugin } from '../../../models/_test/scene-fixture.js';
 import type { SavedFile } from '../../../session/index.js';
 import { sessionCodecs } from '../../../session/io.js';
+import { stepKeys } from '../../../session/meta.js';
 import { translateV5 } from '../../../session/v5.js';
 import { sessionFeatures, sessionTestPlugin, treeOf } from '../../../session/_test/fixture.js';
 import { Keys } from '../../keys/index.js';
 import { setTransientCells } from '../../../engine/transient-cells.js';
 import { transientFilter } from '../../../engine/transient-filter.js';
+import { StructureComponent } from '@molstar/engine/state/transforms/structure/selection';
+import { MolScriptBuilder as MS } from '@molstar/struct-query-language/language/builder';
 import { CreateGroup } from '@molstar/engine/state/transforms/misc/group';
 import { standInCanvasHost } from '../../canvas/_test/stand-in.js';
 
@@ -114,6 +117,27 @@ describe('the story', () => {
     expect(hidden()).toBe(false);
     expect(p.models.history.steps.value.length).toBe(steps);
     await expect(p.run('snapshot.apply', { key: 'nope' })).rejects.toMatchObject({ code: 'struct.snapshot.not-found' });
+  });
+
+  it('steps loaded under one key are each reached: the first keeps it, a later one gets `-2`', () => {
+    // one key for all: each number tried once, not from the start again for each
+    let reads = 0;
+    const has = Set.prototype.has;
+    const spy = vi.spyOn(Set.prototype, 'has').mockImplementation(function (this: Set<unknown>, v) {
+      reads++;
+      return has.call(this, v);
+    });
+    const many = stepKeys(Array.from({ length: 500 }, () => ({ key: 'a' })));
+    spy.mockRestore();
+    expect(many.at(-1)).toBe('a-500');
+    expect(reads).toBeLessThan(500 * 6);
+    expect(stepKeys([{ key: 'a' }, { key: 'a' }, { key: 'a-2' }, {}, { key: 'a' }])).toEqual([
+      'a',
+      'a-3',
+      'a-2',
+      'step-1',
+      'a-4',
+    ]);
   });
 
   it('remove, then restore within config.snapshot.restoreMs puts it back where it was', async () => {
@@ -361,6 +385,25 @@ describe('the story', () => {
     expect(clock.pendingFrames).toBe(0);
   });
 
+  it("the frames of a step that wait are not shown over the next step: each one's nodes are made once", async () => {
+    await p.run('snapshot.add', { title: 'next' });
+    const b = p.engine.state.data.build();
+    const group = b.toRoot().apply(CreateGroup, { label: 'the last step only' }).ref;
+    await b.commit();
+    await withTransition('t');
+    const { data } = p.engine.state;
+    // one frame under way, one waiting, as a transition that plays has them
+    p.engine.managers.snapshot.setSnapshotAnimationFrame(10, true);
+    p.engine.managers.snapshot.setSnapshotAnimationFrame(60, true);
+    const made: string[] = [];
+    const sub = data.events.cell.created.subscribe((e) => made.push(e.ref));
+    await p.run('snapshot.apply', { key: 'next' });
+    await p.plugin.settle();
+    sub.unsubscribe();
+    expect(data.cells.has(group)).toBe(false);
+    expect(made).toEqual([]);
+  });
+
   it('scrubbing a transition applies each frame without log entries, and the plugin settles when the scrub stops (EC-184)', async () => {
     await withTransition('t');
     const s = p.models.snapshots;
@@ -374,6 +417,40 @@ describe('the story', () => {
     expect(p.models.log.entries.value.length).toBe(entries);
     expect((await p.plugin.settle()).settled).toBe(true);
     expect(clock.pendingFrames).toBe(0);
+  });
+
+  it('a transition whose frames ask too much in a second stands still, and says so', async () => {
+    const heavy = (frame: number) => {
+      const asked = Array.from({ length: 1000 }, (_, i) => MS.core.rel.neq([MS.ammp('id'), 1e7 + frame * 1000 + i]));
+      return MS.struct.generator.atomGroups({ 'atom-test': MS.core.logic.and(asked) });
+    };
+    const { ref } = await p.engine
+      .build()
+      .to(one.structure)
+      .apply(StructureComponent, { type: { name: 'expression', params: heavy(0) }, nullIfEmpty: true, label: 'Heavy' })
+      .commit();
+    await p.run('snapshot.add', { title: 'heavy' });
+    const data = p.engine.state.data.getSnapshot();
+    const frames = Array.from({ length: 30 }, (_, i) => {
+      const next = structuredClone(data);
+      const at = next.tree.transforms.find((t) => t.ref === ref)! as { params: any; version: string };
+      at.params = { ...at.params, type: { name: 'expression', params: heavy(i + 1) } };
+      at.version = `frame-${i}`;
+      return { durationInMs: 20, data: next };
+    });
+    await p.run('snapshot.set-transition', { key: 'heavy', transition: { frames } });
+    await p.run('snapshot.play-transition', { key: 'heavy' });
+    const s = p.models.snapshots;
+    for (let i = 0; i < 30 && s.transitionPlaying.value; i++) {
+      clock.step(20);
+      await p.settle();
+    }
+    expect(s.transitionPlaying.value).toBe(false);
+    expect(s.transitionTime.value).toBeLessThan(500);
+    const said = p.plugin.issues.value.filter((i) => i.code === 'struct.snapshot.too-heavy');
+    expect(said.map((i) => i.message)).toEqual([expect.stringMatching(/^The animation of "heavy" stands still/)]);
+    // the scene is as that frame has it, and the next change is made
+    expect(p.engine.state.data.cells.get(ref)?.status).toBe('ok');
   });
 
   it('a transition plays from a time; from its end (no loop) it replays from the start', async () => {

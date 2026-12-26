@@ -12,14 +12,22 @@
 import type { ParamDefinition as PD } from '@molstar/core/util/param-definition';
 import { MmcifFormat } from '@molstar/model/formats/structure/mmcif';
 import type { Structure } from '@molstar/model/model/structure/structure';
-import type { LazyStructExtension } from '@molstar/struct-plugin';
 import {
+  type LazyStructExtension,
   autoPreset,
   CommonPresetParams,
   type StructPreset,
   type StructureFacts,
-} from '@molstar/struct-plugin/features/look/presets';
-import { carriesNtcSteps, DnatcoCommandIds as Ids, DnatcoId, type NtcKind, NtcViews } from './struct/types.js';
+} from '@molstar/struct-plugin';
+import {
+  carriesNtcSteps,
+  DnatcoCommandIds as Ids,
+  DnatcoId,
+  type NtcKind,
+  NtcLabelId,
+  NtcTrackId,
+  NtcViews,
+} from './struct/types.js';
 
 export {
   carriesNtcSteps,
@@ -28,6 +36,7 @@ export {
   type HideArgs,
   NtcCategories,
   type NtcKind,
+  NtcTrackId,
   NtcViews,
   type ShowArgs,
 } from './struct/types.js';
@@ -84,6 +93,14 @@ export const Dnatco: LazyStructExtension = {
         'Schematic depiction of conformer class and confal value.',
       ),
       preset('tube', 'preset-structure-representation-ntc-tube', 'NtC Tube'),
+    ],
+    labels: [{ id: NtcLabelId, priority: 5 }],
+    sequenceTracks: [
+      {
+        id: NtcTrackId,
+        label: 'NtC class',
+        applies: ({ data }) => (!!data && annotated(data)) || 'For nucleic acids in a file annotated by DNATCO',
+      },
     ],
   },
   load: () => import('./struct/plugin.js').then((m) => m.DnatcoLoaded),

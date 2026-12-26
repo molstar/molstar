@@ -7,6 +7,7 @@
 // The `look` feature (plugin › Presets, plugin › Themes): the presets registry with the engine's presets wrapped, the
 // themes as providers and the scene's palette, style layers compiled into the engine, the look's defaults.
 
+import { derive, type ReadonlyState } from '@molstar/core/reactive';
 import { ParamDefinition as PD } from '@molstar/core/util/param-definition';
 import { ChainIdColorThemeProvider } from '@molstar/graphics/theme/color/chain-id';
 import { ElementSymbolColorThemeProvider } from '@molstar/graphics/theme/color/element-symbol';
@@ -16,10 +17,12 @@ import type { PluginRegistryEntry } from '@molstar/engine/spec';
 import { optional } from '../../models/scene-edit.js';
 import type { Ref } from '../../models/scene-types.js';
 import { type BuiltInFeature, featureWithOptions, type StructFeature, type StructFeatureContext } from '../../spec.js';
+import type { TargetInput } from '../component/target.js';
 import { storesOf } from '../settings/index.js';
 import { type ApplyDeps, loadSaved, presetCommands } from './apply.js';
+import { colorsOver } from './colors-over.js';
 import { layerCommands, layerReresolution, type SelectionParts, StructLayersModel } from './layers.js';
-import { LookLevel, lookCommands, lookOverrides } from './look-defaults.js';
+import { LookLevel, lookCommands, lookOverrides, wigglesOf } from './look-defaults.js';
 import { autoPreset, PurePresets, type StructPreset } from './presets.js';
 import { StructPresetsModel } from './presets-model.js';
 import { themeCommands } from './theme-commands.js';
@@ -50,8 +53,15 @@ export interface StructLooksModel {
   committedLayers: StructLayersModel['committed'];
   /** A layer value's edit (`layer:<ref>`, `representation.update-layer`, one step). */
   editLayer: StructLayersModel['edit'];
+  /**
+   * How many parts' colors show over what a target's representations draw, now: a coloring changes nothing under them
+   * (`representation.clear-layers { target, kind: 'color' }` takes them off).
+   */
+  colorsOver(target: TargetInput): number;
   /** The look's values a representation has its own value of (F-LOOK-2). */
   overrides(representation: Ref): readonly string[];
+  /** Whether anything drawn wiggles, whoever made it so (plugin › Presets › Styles, Wiggle). */
+  readonly wiggles: ReadonlyState<boolean>;
 }
 
 declare module '../../commands/types.js' {
@@ -107,9 +117,9 @@ export function lookFeature(options: LookOptions = {}): StructFeature {
     engine: { registry: [LookThemes] },
     models(ctx: StructFeatureContext) {
       const scene = ctx.models.scene;
-      // the features' presets, then the lazy extensions' (their stubs': pure choices, plugin › Extensions › Lazy)
+      // the parts' presets, then the lazy extensions' (their stubs': pure choices, plugin › Extensions › Lazy)
       const fromFeatures = [
-        ...ctx.composed.flatMap((f) => f.presets ?? []),
+        ...ctx.parts.flatMap((f) => f.presets ?? []),
         ...ctx.lazy.flatMap((e) => e.stub.presets ?? []),
       ];
       const auto = autoPreset(() => ({
@@ -155,7 +165,12 @@ export function lookFeature(options: LookOptions = {}): StructFeature {
         layers: (s) => layers.layers(s),
         committedLayers: (s) => layers.committed(s),
         editLayer: (ref) => layers.edit(ref),
+        colorsOver: (target) => colorsOver(ctx, target, (s) => layers.committed(s).value),
         overrides: (r) => lookOverrides(ctx.engine, r),
+        wiggles: derive(ctx.engineData, () => {
+          const w = wigglesOf(ctx.engine);
+          return w.representations.length > 0 || w.layers.length > 0;
+        }),
       };
       return { presets, themes, looks };
     },

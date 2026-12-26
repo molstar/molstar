@@ -637,3 +637,50 @@ describe('the store', () => {
     expect(clock.pending).toBe(0);
   });
 });
+
+describe('an ambient want set and a set’s own settled state', () => {
+  it('leaves the store settled while it waits, and says itself when it is', async () => {
+    const { clock, store } = setup({ delayMs: 100 });
+    store.want([view(0, 1024)]);
+    await clock.advance(100);
+    const lens = store.wanter({ ambient: true });
+    const told: boolean[] = [];
+    let moves = 0;
+    lens.settled.listen((v) => told.push(v));
+    store.settled.listen(() => moves++);
+    lens.want([view(4096, 5120)]);
+    expect(lens.settled.value).toBe(false);
+    expect(store.settled.value).toBe(true);
+    await clock.advance(100);
+    expect(lens.settled.value).toBe(true);
+    expect(told).toEqual([false, true]);
+    expect(moves).toBe(0);
+  });
+
+  it('is everybody’s wait once another wants the same tile, and only the ambient’s again after', async () => {
+    const { clock, store } = setup({ delayMs: 100 });
+    const lens = store.wanter({ ambient: true });
+    lens.want([view(0, 1024)]);
+    expect(store.settled.value).toBe(true);
+    store.want([view(0, 1024)]);
+    expect(store.settled.value).toBe(false);
+    store.want([]);
+    expect(store.settled.value).toBe(true);
+    expect(lens.settled.value).toBe(false);
+    await clock.advance(100);
+    expect(lens.settled.value).toBe(true);
+    lens.dispose();
+    expect(lens.settled.value).toBe(true);
+  });
+
+  it('is not settled by another’s wait', async () => {
+    const { clock, store } = setup({ delayMs: 100 });
+    const other = store.wanter();
+    expect(other.settled.value).toBe(true);
+    store.want([view(0, 1024)]);
+    expect(other.settled.value).toBe(true);
+    expect(store.settled.value).toBe(false);
+    await clock.advance(100);
+    expect(store.settled.value).toBe(true);
+  });
+});

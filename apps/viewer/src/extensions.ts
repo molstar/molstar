@@ -37,13 +37,17 @@ import * as interactivity from '@molstar/viewer-v5-api/interactivity';
 import * as loaders from '@molstar/viewer-v5-api/loaders';
 import { ViewerPluginUIViewModel, ViewerPluginViewModel } from '@molstar/viewer-v5/view-models';
 
+const VideoExportExtension = PluginSpec.Behavior(VideoExport);
+
 export const ExtensionMap = {
   // Mol* built-in extensions
   mvs: PluginSpec.Behavior(MolViewSpec),
   backgrounds: PluginSpec.Behavior(Backgrounds),
   'debug-helpers': PluginSpec.Behavior(DebugHelpers),
   'model-export': PluginSpec.Behavior(ModelExport),
-  'video-export': PluginSpec.Behavior(VideoExport),
+  'video-export': VideoExportExtension,
+  /** 5.x's name of `video-export` */
+  'mp4-export': VideoExportExtension,
   'geo-export': PluginSpec.Behavior(GeometryExport),
   'zenodo-import': PluginSpec.Behavior(ZenodoImport),
   'wwpdb-chemical-component-dictionary': PluginSpec.Behavior(wwPDBChemicalComponentDictionary),

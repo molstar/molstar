@@ -93,7 +93,7 @@ const common = [
 
 /** The keys: Basics, the clicks by mode, the camera, everywhere, then the commands by area and scope. */
 export const Keys = helpStory({}, [
-  'check: from the top: Basics (each with its keys and a button that runs it), Clicks on the canvas (a table: Input, Interact, Select), Camera (the engine’s trackball bindings), Everywhere, then Commands by area ("Camera · on the canvas", "History", …), several keys with "or" (Previous camera: B or ⌥←).',
+  'check: from the top: Basics (each with its keys and a button that runs it), Clicks on the canvas (a table: Input, Interact, Select), Camera (the engine’s trackball bindings), Everywhere, then Commands by area ("Camera · on the canvas", "History", …), several keys with "or" (Previous view: B or ⌥←).',
   'gesture: press ? on the canvas: Help opens (`help.show`).',
   ...common,
 ]);

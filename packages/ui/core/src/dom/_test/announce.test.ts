@@ -49,7 +49,9 @@ describe('announce', () => {
     expect(region.getAttribute('role')).toBe('status');
     expect(region.getAttribute('aria-live')).toBe('polite');
     expect(region.getAttribute(AnnouncerAttribute)).toBe('polite');
-    expect(region.style.position).toBe('absolute');
+    // (absolute after the body's end, it made a page one screen high scroll by its 1 px)
+    expect(region.style.position).toBe('fixed');
+    expect(region.style.top).toBe('0px');
     expect(region.style.clipPath).toBe('inset(50%)');
     expect(region.parentElement).toBe(document.body);
     // the region is there before its words

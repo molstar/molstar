@@ -58,7 +58,7 @@ describe('who is told of a run (commands §4.10)', () => {
     const steps: [id: string, args: object, told: string][] = [
       ['no', {}, 'All blocked Not now.'],
       ['takes', { n: 9 }, 'All failed (invalid) "n" takes a number in 0–5.'],
-      ['gone', {}, 'All failed (not-found) No command "gone".'],
+      ['missing', {}, 'All failed (not-found) No command "missing".'],
       ['throws', {}, 'All failed It broke.'],
     ];
     for (const [id, args, says] of steps) {

@@ -21,13 +21,15 @@ import { PinnedHeader } from '@molstar/ui/components/view/pinned-header';
 import { ViewRow } from '@molstar/ui/components/view/row';
 import { ViewStack } from '@molstar/ui/components/view/blocks';
 import type { Ref, StructPlugin } from '@molstar/struct-plugin';
-import type { Periodic } from '@molstar/struct-plugin/default';
+import type { Periodic, PlaybackOptions } from '@molstar/struct-plugin/default';
 import {
   FrameWord,
   frameText,
   framesTimeline,
   PeriodicOptions,
+  periodicSpec,
   playbackParams,
+  playbackSpec,
   playbackValues,
   type RunCommand,
   trajectoryOf,
@@ -36,24 +38,30 @@ import {
 const boxParams = { periodic: PD.Select<Periodic>('whole', PeriodicOptions, { label: 'Periodic box' }) };
 
 /** The inspector of a structure's frame row. */
-export function FramesInspector(props: { plugin: StructPlugin; structure: Ref; run: RunCommand }): Child {
+export function FramesInspector(props: {
+  plugin: StructPlugin;
+  structure: Ref;
+  run: RunCommand;
+  /** What trails its header (Scene's: the "…", the close). */
+  trailing?: Child;
+}): Child {
   const t = trajectoryOf(props.plugin)!;
+  const { transactions } = props.plugin.commands;
   const frame = t.frames.of(props.structure);
   const timeline = framesTimeline(props.plugin, props.structure, props.run)!;
   const options = new ParamsFormModel(playbackParams(t.trajectory.value), playbackValues(t.trajectory.value), {
-    onChange: (v, changed) => void props.run('trajectory.set-options', { [changed]: v[changed] }),
+    transactions: {
+      begin: (path) => transactions.begin(playbackSpec(props.plugin, props.run, path as keyof PlaybackOptions)),
+    },
   });
   const sub = t.trajectory.subscribe((s) => options.load(playbackValues(s)));
   const box = new ParamsFormModel(
     boxParams,
     { periodic: frame.value.periodic ?? 'whole' },
     {
-      onChange: (v) =>
-        void props.run('trajectory.set-periodic', {
-          structure: props.structure,
-          on: v.periodic !== 'off',
-          periodic: v.periodic,
-        }),
+      transactions: {
+        begin: () => transactions.begin<unknown>(periodicSpec(props.plugin, props.run, props.structure) as never),
+      },
     },
   );
   const boxSub = frame.subscribe((f) => f.periodic && box.load({ periodic: f.periodic }));
@@ -66,7 +74,12 @@ export function FramesInspector(props: { plugin: StructPlugin; structure: Ref; r
     <PinnedHeader
       header={
         <div>
-          <ViewRow icon="trajectory" label={`Frames of ${label}`} description={derive(frame, frameText)} />
+          <ViewRow
+            icon="trajectory"
+            label={`Frames of ${label}`}
+            description={derive(frame, frameText)}
+            trailing={props.trailing}
+          />
         </div>
       }
     >

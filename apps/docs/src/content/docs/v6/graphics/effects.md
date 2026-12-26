@@ -1,6 +1,6 @@
 ---
 title: Writing a screen effect
-description: 'Add a full-screen effect to the canvas from outside Mol*: its descriptor, its programs for WebGL and WebGPU, depth and the frames before, light above white, its value in the canvas props, and how a canvas or a plugin lists it.'
+description: 'Add a full-screen effect to the canvas from outside Mol*: its descriptor, its WebGL and WebGPU programs, what it can read, and how it is listed.'
 ---
 
 A screen effect is a full-screen pass over the image a canvas draws: depth of field, tone mapping, antialiasing and

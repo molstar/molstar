@@ -6,9 +6,9 @@
 
 import { vmdColor } from '../colors.js';
 import { fail, note, type Span, warning } from '../diagnostics.js';
-import { PdbIdHint, pdbId } from '../entries.js';
-import type { ObjectInfo } from '../env.js';
-import type { CommandBody, Sel } from '../ir.js';
+import { PdbIdHint, pdbId } from '@molstar/core/util/pdb-id';
+import { baseName, type ObjectInfo } from '../env.js';
+import type { CommandBody, Sel, VmdRep } from '../ir.js';
 import { vmdSelection } from '../selection.js';
 import type { CommandHelp, Compiled, Compiler, ParamSpec } from '../table.js';
 import { VmdColorMethodNames, VmdStyleNames, vmdColorMethod, vmdMaterial, vmdStyle } from './styles.js';
@@ -90,6 +90,14 @@ export function moleculeOf(c: Compiler, id: string, at: Span): ObjectInfo {
   );
 }
 
+/** What a rep keeps of a selection: its text, and what it read as. */
+const selectionPatch = ({ text, parts, live }: Sel): Pick<VmdRep, 'selection' | 'molql' | 'live'> => ({
+  selection: text,
+  molql: parts[0].molql,
+  // the one before may have had it
+  live,
+});
+
 function repIndex(w: VmdWords, i: number): number {
   const n = w.int(i, 'a rep index');
   if (n < 0) fail('argument', 'Rep indices start at 0.', w.atOf(i));
@@ -141,10 +149,9 @@ function newMolecule(w: VmdWords, c: Compiler, i: number, webpdb: boolean): Comm
       c.report(warning('unsupported-argument', `${k} is ignored: the whole file loads.`, v.at));
   }
   const id = pdbId(file);
-  const given = c.state.files.some((f) => f === file || f.split('/').pop() === file.split('/').pop());
-  const url = /^(https?|ftp):\/\//i.test(file);
+  const from = c.state.sourceOf(file);
   const molecule = c.state.nextMolecule;
-  if (webpdb || type === 'webpdb' || (id && !given && !url)) {
+  if (webpdb || type === 'webpdb' || (id && !from)) {
     if (!id) fail('argument', `'${file}' is not a PDB id.`, w.atOf(i), PdbIdHint);
     if (!webpdb && type !== 'webpdb') c.report(note(`${file} is read as a PDB id (there is no such file).`, w.atOf(i)));
     return {
@@ -156,20 +163,16 @@ function newMolecule(w: VmdWords, c: Compiler, i: number, webpdb: boolean): Comm
       copy: true,
     };
   }
-  if (!url && !given) {
-    fail(
-      'no-name',
-      `There is no file '${file}' with this script.`,
-      w.atOf(i),
-      c.state.files.length
-        ? `Files given: ${c.state.files.join(', ')}.`
-        : 'Open the file with the script, or give a URL.',
-    );
+  if (!from) {
+    const [why, hint] = c.state.noFile(file);
+    fail('no-name', why, w.atOf(i), hint);
   }
-  const stem = (file.split(/[\\/]/).pop() ?? file).replace(/\.(gz|zip)$/i, '').replace(/\.[^.]+$/, '');
+  const stem = baseName(file)
+    .replace(/\.(gz|zip)$/i, '')
+    .replace(/\.[^.]+$/, '');
   return {
     kind: 'load',
-    from: url ? { url: file } : { file },
+    from,
     name: c.state.freeName(stem),
     molecule,
     look: 'vmd-lines',
@@ -265,11 +268,11 @@ export const VmdCommands: readonly VmdCommand[] = [
     usage: 'mol selection {selection}',
     params: [p('selection', 'selection')],
     examples: ['mol selection {protein and chain A}', 'mol selection "resname HEM"'],
-    compile(w) {
+    compile(w, c) {
       if (!w.length) fail('argument', 'mol selection needs a selection.', w.at);
-      // Read now so a typo shows here, not at the next addrep (the selection is compiled again per molecule there).
-      vmdSelection(w.rest(0), '', w.restAt(0));
-      return [{ kind: 'rep.defaults', patch: { selection: w.rest(0) } }];
+      // Read now so a typo shows here, not at the next addrep (what it selects goes with it: its words are read now).
+      const sel = vmdSelection(w.rest(0), '', w.restAt(0), c.state);
+      return [{ kind: 'rep.defaults', patch: selectionPatch(sel) }];
     },
   },
   {
@@ -290,7 +293,6 @@ export const VmdCommands: readonly VmdCommand[] = [
     examples: ['mol addrep top'],
     compile(w, c) {
       const m = moleculeOf(c, w.get(0, 'a molecule'), w.atOf(0));
-      vmdSelection(c.state.repDefaults.selection, m.name, w.at);
       return [{ kind: 'rep.add', object: m.name, rep: c.state.repDefaults }];
     },
   },
@@ -345,8 +347,9 @@ export const VmdCommands: readonly VmdCommand[] = [
     compile(w, c) {
       const m = moleculeOf(c, w.get(1, 'a molecule'), w.atOf(1));
       if (w.length < 3) fail('argument', 'mol modselect needs a selection.', w.at);
-      vmdSelection(w.rest(2), m.name, w.restAt(2));
-      return [{ kind: 'rep.modify', object: m.name, index: repIndex(w, 0), patch: { selection: w.rest(2) } }];
+      const sel = vmdSelection(w.rest(2), m.name, w.restAt(2), c.state);
+      const patch = selectionPatch(sel);
+      return [{ kind: 'rep.modify', object: m.name, index: repIndex(w, 0), patch }];
     },
   },
   {

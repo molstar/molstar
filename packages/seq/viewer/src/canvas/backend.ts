@@ -83,6 +83,8 @@ export interface CanvasBackendOptions {
    * pass is drawn on the overlay, under the labels.
    */
   readonly tip?: CanvasLike;
+  /** The base canvas cleared before it is drawn: the picture fills no page of its own (the layout's `ground: 'none'`). */
+  readonly clear?: boolean;
 }
 
 const OverlayPasses: readonly PassName[] = ['window', 'highlight', 'selection', 'hover', 'cursor'];
@@ -220,6 +222,11 @@ export class CanvasBackend {
    */
   draw(lists: DrawLists, base: boolean): void {
     if (base) {
+      // no page is filled under what is drawn (`ground: 'none'`): the last picture goes first
+      if (this.options.clear) {
+        this._base.setTransform(this._sx, 0, 0, this._sy, 0, 0);
+        this._base.clearRect(0, 0, this.width, this.height);
+      }
       this._drawPasses(lists, this._base, BasePasses, true);
       this.counts.labels++;
       this._labels.setTransform(this._sx, 0, 0, this._sy, 0, 0);

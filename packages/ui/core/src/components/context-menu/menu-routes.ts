@@ -24,6 +24,8 @@ export interface OpenRouteOptions {
   readonly keyboard?: boolean;
   /** The target's own menu, even when it is in the selection. */
   readonly own?: boolean;
+  /** A menu opened on `target`, `close` its close: at first, then each step up or down its path. */
+  readonly onShow?: (target: unknown, close: MenuClose) => void;
   /** The menu closed (not when it re-opens for another step of its path). */
   readonly onClose?: () => void;
   /** The element it opens from, its theme the menu's (context-menu §5); default the element of `{ below }`, `{ above }`. */
@@ -107,6 +109,7 @@ function openAt<T>(
   // closed at once (what it is by is out of sight): no menu, no keys of one
   if (close.closed) return close;
   current = { token, close };
+  options.onShow?.(target, close);
   if (path) {
     // Alt+↑ ↓ while it is open, before the menu's own arrows (the capture phase), only when it has a path
     const keys = (e: KeyboardEvent) => {

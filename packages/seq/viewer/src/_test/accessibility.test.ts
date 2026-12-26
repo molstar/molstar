@@ -287,6 +287,26 @@ describe('the announcer', () => {
     a.dispose();
   });
 
+  it('says a click’s selection when it rests; a double click’s, taken back by its second click, never', async () => {
+    const v = await make();
+    const a = new Announcer(v, { minGapMs: 0, restMs: 20 });
+    const said: string[] = [];
+    a.message.listen((m) => said.push(m.text));
+    const loc = rangesLocation('/data/p', [2, 8]);
+    const select = () => v.selection.set({ elements: v.selection.value.value.elements, location: loc, shown: loc });
+    v.input.click(-1, -1);
+    select();
+    v.input.click(-1, -1, { detail: 2 });
+    v.selection.clear();
+    frames.timers.fire();
+    expect(said).toEqual([]);
+    v.input.click(-1, -1);
+    select();
+    frames.timers.fire();
+    expect(said).toEqual(['Selected 6 positions, p 3–8']);
+    a.dispose();
+  });
+
   it('says a selection’s change once, its size and extent', async () => {
     const v = await make();
     const a = new Announcer(v, { minGapMs: 0 });

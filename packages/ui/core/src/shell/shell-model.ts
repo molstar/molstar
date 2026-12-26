@@ -121,6 +121,7 @@ export interface ContentInsets {
   readonly left?: number;
   readonly bottomLeft?: number;
   readonly bottomRight?: number;
+  readonly topRight?: number;
 }
 
 /** What the content's own chrome takes (px): a stage's line above and its bottom row (`onStageChrome`). */
@@ -137,7 +138,8 @@ const sameInsets = (a: ContentInsets, b: ContentInsets) =>
   a.bottom === b.bottom &&
   a.left === b.left &&
   a.bottomLeft === b.bottomLeft &&
-  a.bottomRight === b.bottomRight;
+  a.bottomRight === b.bottomRight &&
+  a.topRight === b.topRight;
 
 /** No layer open: a shell without the part. */
 const NoLayer = new State<OpenLayer | undefined>(undefined).asReadonly;
@@ -337,6 +339,7 @@ export class ShellModel {
         left: b.left,
         bottomLeft: covers.bottomLeft,
         bottomRight: covers.bottomRight,
+        ...(covers.topRight ? { topRight: covers.topRight } : {}),
       }),
       sameInsets,
     );
@@ -998,6 +1001,11 @@ export class ShellModel {
   /** The widths of the shell's chrome over the main area's bottom corners (`ShellView`'s `over`): the view's input. */
   setOverChrome(chrome: PaneInsets): void {
     this.#panes.setOverChrome(chrome);
+  }
+
+  /** The width of what the main area's corner shows (Put back, the rail's toggle): the view's input. */
+  setCornerChrome(width: number): void {
+    this.#panes.setCornerChrome(width);
   }
 
   /** The pane the pointer is over (`content`, a view's ref), or none: the view's input. */

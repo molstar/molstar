@@ -113,7 +113,9 @@ function AddOptions(props: { model: ClippingSectionModel; selected: ReadonlyStat
 function CutEditor(props: { model: ClippingSectionModel; cut: ReadonlyState<CutInfo> }) {
   const { model, cut } = props;
   const plane = derive(cut, (c) => c.shape === 'plane');
-  const drawn = derive(cut, (c) => c.drawn);
+  const drawing = model.drawn(cut.value.ref);
+  const drawn = drawing.on as ReadonlyState<boolean>;
+  const flipped = model.flipped(cut.value.ref);
   return (
     <ViewStack>
       <ActionToolbar
@@ -124,9 +126,9 @@ function CutEditor(props: { model: ClippingSectionModel; cut: ReadonlyState<CutI
             label: derive(plane, (p) => (p ? 'Cut away the other side' : 'Cut away the outside instead')),
             icon: 'flip-vertical-2',
             labelled: true,
-            on: derive(cut, (c) => c.invert),
+            on: flipped.on,
             tip: derive(plane, (p) => (p ? 'Which side it cuts away' : 'Its inside cut away, or its outside')),
-            run: () => void model.flip(cut.value),
+            run: () => flipped.run?.(),
           },
         ]}
       />
@@ -170,8 +172,7 @@ function CutEditor(props: { model: ClippingSectionModel; cut: ReadonlyState<CutI
             <SwitchRow
               label={derive(cut, (c) => `Show the ${CutShapeLabels[c.shape].toLowerCase()}`)}
               description="Drawn in the scene"
-              on={drawn}
-              onChange={() => void model.draw(cut.value)}
+              action={drawing}
             />
             <Show when={drawn}>{() => <Fold title="In the scene">{() => <ParamsForm form={e.drawing} />}</Fold>}</Show>
           </>

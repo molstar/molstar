@@ -8,7 +8,7 @@ import { batch, KeyedState, ReactiveModel, type ReadonlyState, State } from '@mo
 import { type Issue, issueOf } from '@molstar/core/repr/tree';
 import { channelSource } from './channels.js';
 import { SourceIssues, StoreIssues } from './issues.js';
-import { dataKey, nodeKey } from './keys.js';
+import { nodeKey } from './keys.js';
 import {
   type Coverage,
   type DynamicNode,
@@ -23,6 +23,7 @@ import {
 import { StoreNodes } from './store-nodes.js';
 import { StoreReports, StoreWide } from './store-reports.js';
 import { StoreSources } from './store-sources.js';
+import { summariesBuilding } from './summaries.js';
 import {
   type DataEntry,
   DefaultStoreSettings,
@@ -35,9 +36,11 @@ import {
   Unwanted,
   type Want,
   type Wanter,
+  type WanterOptions,
 } from './store-types.js';
 import {
   eachTile,
+  keysOf1D,
   type LayerLoad,
   layerLoad,
   knownEmpty,
@@ -62,6 +65,7 @@ export {
   type TileRegion,
   type Want,
   type Wanter,
+  type WanterOptions,
 } from './store-types.js';
 
 // The data store (_spec/store.md "Data", Store): entries by key in keyed states, versioned; the want sets of its
@@ -116,6 +120,8 @@ export class DataStore extends ReactiveModel {
   private readonly _queue: Slot[] = [];
   private readonly _wanters = new Set<WantSet>();
   private readonly _live: WantSet;
+  /** The wanted entries only ambient consumers want: the settled state leaves them out. */
+  private readonly _ambient = new Set<string>();
   private _inFlight = 0;
   private _bytes = 0;
   private _counter = 0;
@@ -131,6 +137,15 @@ export class DataStore extends ReactiveModel {
   /** The layers whose wants together were past `maxTilesPerLayer` (`tiles`) or `maxBytesPerLayer` (`cost`). */
   private readonly _refused = new Map<string, 'tiles' | 'cost'>();
   private _refusals = 0;
+  private _answersNow = 0;
+  /** The turn the answers past `nowMs` come in. */
+  private _slice: unknown;
+  /** What this turn's answers from memory took, ms; whether the turn's end is awaited (`_turnEnds`). */
+  private _spent = 0;
+  private _inTurn = false;
+  private _brings: WantSet | undefined;
+  /** While `bring` asks: only its tiles are answered, whatever waits before them and whatever the turn has spent. */
+  private _bringing = false;
 
   /** The clock the store's timers run on (a caller sharing the store keeps time on it). */
   get clock(): StoreClock {
@@ -166,7 +181,7 @@ export class DataStore extends ReactiveModel {
     return this._nodeVersion;
   }
 
-  /** No wanted entry pending (a failed one waiting to be asked again is settled). */
+  /** No wanted entry pending (a failed one waiting to be asked again is settled), but those ambient consumers alone want. */
   get settled(): ReadonlyState<boolean> {
     return this._settled;
   }
@@ -351,15 +366,10 @@ export class DataStore extends ReactiveModel {
    * and none past `maxTilesPerWant` tiles (such a want is not asked for either: `seq.store.too_many_tiles`), so a
    * reader of the whole of a long system at a fine level does not build a key a tile.
    */
-  keysOf(want: Want): string[] {
-    // a 1D want's keys straight from its tiles' range: a layout lists them every frame, no tile object made
+  keysOf(want: Want): readonly string[] {
+    // a 1D want's keys straight from its tiles' range, kept while it stays in them: a layout lists them every frame
     if (!want.y) {
-      const t = this._tiles(want);
-      if (!t || t.count > this.settings.maxTilesPerWant) return [];
-      const parts = want.side !== undefined || want.items === true ? { side: want.side, items: want.items } : undefined;
-      const out: string[] = [];
-      for (let i = t.first; i <= t.last; i++) out.push(dataKey(want.source, t.system, t.level, i, parts));
-      return out;
+      return keysOf1D(want, this._sources, this.settings);
     }
     const tiles = this.tilesOf(want);
     // a symmetric grid's mirrored tiles share a key: each once
@@ -395,9 +405,16 @@ export class DataStore extends ReactiveModel {
 
   // Requests
 
-  /** A new consumer's want set (an export's, beside the live view's), merged with the others by best priority. */
-  wanter(): Wanter {
-    const set = new WantSet(this);
+  /**
+   * A new consumer's want set (an export's, beside the live view's), merged with the others by best priority; an
+   * `ambient` one (a lens's) is left out of the store's `settled`.
+   */
+  wanter(options: WanterOptions = {}): Wanter {
+    return this._wantSet(options.ambient);
+  }
+
+  private _wantSet(ambient?: boolean): WantSet {
+    const set = new WantSet(this, ambient);
     this._wanters.add(set);
     return set;
   }
@@ -415,6 +432,42 @@ export class DataStore extends ReactiveModel {
     return this._refusals;
   }
 
+  /**
+   * Whether asking for a want waits for nothing: its source holds its data in memory (`RegionRead.now`), or its
+   * tiles are here (_spec/store.md "Data", Store: In memory).
+   */
+  isAtHand(want: Want): boolean {
+    if (this._sources.get(want.source)?.opened.read.now) return true;
+    const keys = this.keysOf(want);
+    for (let i = 0; i < keys.length; i++) if (!this._entries.get(keys[i])) return false;
+    return true;
+  }
+
+  /**
+   * Takes in what is in memory of wants nobody holds (a card reads a letter of a view too far out to draw it), kept as
+   * any answered tile is, before what waits for a turn; whether something came and was kept.
+   */
+  bring(wants: readonly Want[]): boolean {
+    const now = wants.filter((w) => this._sources.get(w.source)?.opened.read.now);
+    if (!now.length) return false;
+    const before = this._answersNow;
+    this._brings ??= this._wantSet(true);
+    this._bringing = true;
+    try {
+      this._brings.want(now);
+      this._brings.want([]);
+    } finally {
+      this._bringing = false;
+    }
+    const kept = (k: string) => (this._entries.get(k)?.status ?? 'pending') !== 'pending';
+    return this._answersNow !== before && now.some((w) => this.keysOf(w).some(kept));
+  }
+
+  /** Moves with each answer taken within the asking: who asked for what it lays out lays it out again, at once. */
+  get answersNow(): number {
+    return this._answersNow;
+  }
+
   /** The live view's want set (`wanter()` for another consumer). */
   want(wants: readonly Want[]): void {
     this._live.want(wants);
@@ -426,6 +479,7 @@ export class DataStore extends ReactiveModel {
   }
 
   protected override onRetire(): void {
+    if (this._slice !== undefined) this._clock.clearTimeout(this._slice);
     batch(() => {
       for (const w of [...this._wanters]) w.dispose();
       for (const address of this._sources.addresses()) this.detach(address);
@@ -472,13 +526,19 @@ export class DataStore extends ReactiveModel {
   _apply(): void {
     this._run(() => {
       const merged = new Map<string, PlannedTile>();
+      this._ambient.clear();
       for (const set of this._wanters)
         for (const [key, t] of set.tiles) {
           // a tile of a source detached since it was planned: no entry pending that nothing can answer
           if (!this._sources.get(t.region.source)) continue;
           const at = merged.get(key);
-          if (!at) merged.set(key, { ...t });
-          else at.rank = Math.min(at.rank, t.rank);
+          if (!at) {
+            merged.set(key, { ...t });
+            if (set.ambient) this._ambient.add(key);
+          } else {
+            at.rank = Math.min(at.rank, t.rank);
+            if (!set.ambient) this._ambient.delete(key);
+          }
         }
       for (const slot of [...this._slots.values()])
         if (slot.rank !== Unwanted && !merged.has(slot.key)) this._unwant(slot);
@@ -493,6 +553,13 @@ export class DataStore extends ReactiveModel {
   /** @internal */
   _removeSet(set: WantSet): void {
     if (this._wanters.delete(set)) this._apply();
+  }
+
+  /** @internal A want set's settled state, made when it is first asked for and kept with the store's. */
+  _setSettled(set: WantSet): ReadonlyState<boolean> {
+    set.settledState = new State(true);
+    this._updateSettled();
+    return set.settledState;
   }
 
   /** @internal Resolves `true` once `check` holds after a change, `false` after `timeoutMs`. */
@@ -680,26 +747,104 @@ export class DataStore extends ReactiveModel {
     return out;
   }
 
+  /**
+   * Starts what is asked for, by rank: a source in memory answers here, for `nowMs` a turn however often it is asked in
+   * it (a frame asks for each layout it makes; the rest in slices as long, each in a turn of its own), whatever is in
+   * flight from elsewhere; the others are read, `maxInFlight` at once.
+   */
   private _pump(): void {
-    const max = this.settings.maxInFlight;
-    if (this._queue.length === 0) return;
-    this._queue.sort((a, b) => a.rank - b.rank || a.order - b.order);
-    while (this._queue.length) {
-      if (this._inFlight >= max) {
-        // EC-173: the view waits, so the oldest stale request goes now, not after its grace.
-        const stale = this._queue[0].rank === Rank.view ? this._oldestStale() : undefined;
-        if (!stale) break;
-        this._cancel(stale);
+    const { maxInFlight, nowMs } = this.settings;
+    const queue = this._queue;
+    if (queue.length === 0) return;
+    queue.sort((a, b) => a.rank - b.rank || a.order - b.order);
+    let late = false;
+    const held: Slot[] = [];
+    while (queue.length) {
+      const slot = queue.shift()!;
+      const source = this._sources.get(slot.region.source, true);
+      // never left queued out of the queue: a slot whose source is gone goes with its pending entry
+      if (!source) {
+        this._drop(slot);
         continue;
       }
-      this._start(this._queue.shift()!);
+      const { opened } = source;
+      if (opened.read.now) {
+        if (this._bringing ? !this._brings!.tiles.has(slot.key) : this._spent >= nowMs) {
+          late = true;
+          held.push(slot);
+          continue;
+        }
+        const began = this._clock.now();
+        const taken = this._takeNow(slot, opened);
+        this._spend(began);
+        if (taken) continue;
+      }
+      if (this._inFlight >= maxInFlight) {
+        // EC-173: the view waits, so the oldest stale request goes now, not after its grace.
+        const stale = slot.rank === Rank.view ? this._oldestStale() : undefined;
+        if (!stale) {
+          held.push(slot);
+          continue;
+        }
+        this._cancel(stale);
+      }
+      // a source in memory that has no answer at once works on its read here too, before its promise
+      const began = opened.read.now ? this._clock.now() : -1;
+      this._start(slot, opened);
+      if (began >= 0) this._spend(began);
     }
+    // (what an answer let go meanwhile is gone)
+    for (const slot of held) if (this._isQueued(slot)) queue.push(slot);
+    if (late) this._slice ??= this._clock.setTimeout(this._nextSlice, 0);
   }
 
-  private _start(slot: Slot): void {
-    const source = this._sources.get(slot.region.source, true);
-    // never left queued out of the queue: a slot whose source is gone goes with its pending entry
-    if (!source) return this._drop(slot);
+  /** Counts what an answer from memory took since `began` to this turn. */
+  private _spend(began: number): void {
+    this._spent += this._clock.now() - began;
+    if (this._inTurn) return;
+    this._inTurn = true;
+    queueMicrotask(this._turnEnds);
+  }
+
+  /** The turn's code ran out (a frame's callbacks are one turn): the next has its own time. */
+  private readonly _turnEnds = (): void => {
+    this._inTurn = false;
+    this._spent = 0;
+  };
+
+  private readonly _nextSlice = (): void => {
+    this._slice = undefined;
+    if (!this.isRetired) this._run(() => {});
+  };
+
+  private _isQueued(slot: Slot): boolean {
+    return slot.phase === 'queued' && this._slots.get(slot.key) === slot;
+  }
+
+  /**
+   * Takes the answer of a source in memory, within the asking (_spec/store.md "Data", Store: In memory), the cache kept
+   * to its bound; false: this one is read.
+   */
+  private _takeNow(slot: Slot, opened: OpenedSource): boolean {
+    const request: RegionRequest = tileRequest(slot.region, slot.shapes);
+    slot.request = request;
+    let handle: () => void;
+    try {
+      const now = opened.read.now!(request);
+      if (!now) return false;
+      handle = () => this._onAnswer(slot, now);
+    } catch (e) {
+      handle = () => this._onError(slot, e);
+    }
+    // its source went, or was read again, within its own answer: the slot with it
+    if (!this._isQueued(slot)) return true;
+    this._settle(slot, handle);
+    this._answersNow++;
+    if (this._bytes > this.settings.maxBytes) this._evict();
+    return true;
+  }
+
+  private _start(slot: Slot, opened: OpenedSource): void {
     slot.phase = 'flight';
     this._inFlight++;
     const controller = new AbortController();
@@ -709,12 +854,13 @@ export class DataStore extends ReactiveModel {
     slot.request = request;
     let reading: unknown;
     try {
-      reading = source.opened.read(request, controller.signal);
+      reading = opened.read(request, controller.signal);
     } catch (e) {
       reading = Promise.reject(e);
     }
     if (typeof (reading as Promise<unknown> | null)?.then !== 'function') {
-      this._answered(slot, () => this._malformed(slot, 'the read did not return a promise'));
+      if (this._current(slot, token))
+        this._answered(slot, () => this._malformed(slot, 'the read did not return a promise'));
       return;
     }
     (reading as Promise<RegionAnswer>).then(
@@ -732,13 +878,18 @@ export class DataStore extends ReactiveModel {
     return slot.token === token && slot.phase === 'flight' && this._slots.get(slot.key) === slot;
   }
 
-  /** An answer came: the request is no longer in flight; what handling it throws makes it malformed. */
+  /** An answer came: the request is no longer in flight. */
   private _answered(slot: Slot, handle: () => void): void {
+    this._inFlight--;
+    this._settle(slot, handle);
+  }
+
+  /** An answer is taken in; what handling it throws makes it malformed. */
+  private _settle(slot: Slot, handle: () => void): void {
     this._clearTimer(slot);
     slot.controller = undefined;
     slot.staleSince = -1;
     slot.phase = 'done';
-    this._inFlight--;
     try {
       handle();
     } catch {
@@ -823,7 +974,7 @@ export class DataStore extends ReactiveModel {
   private _updateSettled(): void {
     let settled = true;
     for (const slot of this._slots.values()) {
-      if (slot.rank !== Unwanted && this._entries.get(slot.key)?.status === 'pending') {
+      if (slot.rank !== Unwanted && !this._ambient.has(slot.key) && this._entries.get(slot.key)?.status === 'pending') {
         settled = false;
         break;
       }
@@ -833,13 +984,30 @@ export class DataStore extends ReactiveModel {
     const building = settled ? this._sources.building : undefined;
     if (building) {
       settled = false;
-      if (!this._awaited.has(building)) {
-        this._awaited.add(building);
-        const again = () => this._run(() => {});
-        building.then(again, again);
-      }
+      this._await(building);
     }
     this._settled.set(settled);
+    // each consumer's own, where it is read
+    for (const set of this._wanters) {
+      if (!set.settledState) continue;
+      let own = !set.pending;
+      for (let i = 0; own && i < set.wants.length; i++) {
+        const source = this._sources.get(set.wants[i].source);
+        const b = source && summariesBuilding(source.opened);
+        if (!b) continue;
+        own = false;
+        this._await(b);
+      }
+      set.settledState.set(own);
+    }
+  }
+
+  /** Runs the checks again when a source's summaries are built, once a build. */
+  private _await(building: Promise<unknown>): void {
+    if (this._awaited.has(building)) return;
+    this._awaited.add(building);
+    const again = () => this._run(() => {});
+    building.then(again, again);
   }
 
   // Eviction

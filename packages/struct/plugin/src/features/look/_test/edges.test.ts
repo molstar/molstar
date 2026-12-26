@@ -92,7 +92,7 @@ describe("a host's presets", () => {
     await expect(
       p.run('structure.apply-preset', { preset: 'ext:failing-late', mode: 'replace' }),
     ).rejects.toMatchObject({
-      code: 'struct.target.unreadable',
+      code: 'struct.target.no-language',
     });
     expect(tree()).toBe(before);
     expect(p.models.history.steps.value.length).toBe(steps);
@@ -166,6 +166,7 @@ describe('the looks conformance', () => {
       'annotation.apply': { structure: one.structure, id: 'sequence-id' },
       'look.set': { values: { quality: 'high' } },
       'look.reset': {},
+      'representation.follow-look': { ref: one.cartoon },
       'look.get': {},
     };
     // a layer to update, move and remove: the conformance runs them on what is there

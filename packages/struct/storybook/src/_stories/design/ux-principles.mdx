@@ -176,7 +176,7 @@ design that adds a step to one of them says why.
 | Show a ligand's surroundings | 1     | click the ligand (Interact mode)                                                 |
 | Measure a distance           | 3     | the Measure tool (M), click the first atom, click the second                     |
 | Hide the solvent             | 2     | the scene row's eye on "Water"; or select it and press Hide on the selection bar |
-| Make a figure                | 3     | Export image (Cmd/Ctrl+E), a size preset or a print size, Download (or Copy)     |
+| Make a figure                | 3     | Export image (Cmd/Ctrl+E), a size preset or a print size, Export image (or Copy) |
 | Save and reopen              | 1 + 1 | Cmd/Ctrl+S saves the session file; Cmd/Ctrl+O opens one (or drop it)             |
 | Share what I see             | 2     | Share, Copy link (an entry and a view; a session stays a file)                   |
 
@@ -207,9 +207,9 @@ that adds a surface or an action fills its row and column.
 
 **One gesture, one meaning**: Shift+click **extends** (from the last picked to this one), Cmd/Ctrl+click **toggles**
 (adds or removes), on every surface and in both modes; Interact mode keeps a plain click for focus and selects only with
-a modifier. Nothing a gesture does to the selection is lost for good: clearing it says "Selection cleared · Restore",
-and the camera is never reset by a stray click or Escape: Reset camera is a command (R, the canvas menu), and Back steps
-the camera's history.
+a modifier. Nothing a gesture does to the selection is lost for good: clearing it says "Selection cleared · Restore", a
+focus ended says "Focus cleared · Restore", and what it moved (the camera, the band) goes back with it unless a person
+moved it since. With nothing focused a click on nothing in Interact mode resets the camera; Back steps its history.
 
 ### Row clicks
 

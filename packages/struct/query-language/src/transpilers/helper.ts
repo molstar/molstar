@@ -1,9 +1,10 @@
 /**
- * Copyright (c) 2017-2022 mol* contributors, licensed under MIT, See LICENSE file for more info.
+ * Copyright (c) 2017-2026 mol* contributors, licensed under MIT, See LICENSE file for more info.
  *
  * @author Alexander Rose <alexander.rose@weirdbyte.de>
  * @author Panagiotis Tourlas <panagiot_tourlov@hotmail.com>
  * @author Koya Sakuma <koya.sakuma.work@gmail.com>
+ * @author David Sehnal <david.sehnal@gmail.com>
  *
  * Adapted from MolQL project
  */
@@ -12,7 +13,7 @@ import * as P from '@molstar/core/util/monadic-parser';
 import { MolScriptBuilder } from '../language/builder.js';
 const B = MolScriptBuilder;
 import type { Expression } from '../language/expression.js';
-import type { KeywordDict, PropertyDict, FunctionDict, OperatorList } from './types.js';
+import type { KeywordDict, PropertyDict, PropertyEntries, FunctionDict, OperatorList } from './types.js';
 import { escapeRegExp } from '@molstar/core/util/string';
 
 export { escapeRegExp };
@@ -77,7 +78,12 @@ export function binaryRight(opParser: P.MonadicParser<any>, nextParser: P.Monadi
 // that parsers everything at the next precedence level, and returns a parser
 // that parses as many binary operations as possible, associating them to the
 // left. (e.g. 1-2-3 is (1-2)-3 not 1-(2-3))
-export function binaryLeft(opParser: P.MonadicParser<any>, nextParser: P.MonadicParser<any>, mapFn: any) {
+export function binaryLeft(
+  opParser: P.MonadicParser<any>,
+  nextParser: P.MonadicParser<any>,
+  mapFn: any,
+  mapAll?: (selections: Expression[]) => Expression,
+) {
   // We run into a similar problem as with the `POSTFIX` parser above where we
   // can't recurse in the direction we want, so we have to resort to parsing an
   // entire list of operator chunks and then using `.reduce` to manually nest
@@ -92,6 +98,7 @@ export function binaryLeft(opParser: P.MonadicParser<any>, nextParser: P.Monadic
     nextParser,
     P.MonadicParser.seq(opParser, nextParser).many(),
     (first: any, rest: any) => {
+      if (mapAll && rest.length > 1) return mapAll([first, ...rest.map((ch: any) => ch[1])]);
       return rest.reduce((acc: any, ch: any) => {
         const [op, another] = ch;
         return mapFn(op, acc, another);
@@ -106,7 +113,7 @@ export function binaryLeft(opParser: P.MonadicParser<any>, nextParser: P.Monadic
 export function combineOperators(opList: any[], rule: P.MonadicParser<any>) {
   const x = opList.reduce((acc, level) => {
     const map = level.isUnsupported ? makeError(`operator '${level.name}' not supported`) : level.map;
-    return level.type(level.rule, acc, map);
+    return level.type(level.rule, acc, map, level.isUnsupported ? undefined : level.mapAll);
   }, rule);
   return x;
 }
@@ -125,7 +132,7 @@ export function postfixOp(re: RegExp, group: number = 0) {
 
 export function ofOp(name: string, short?: string) {
   const op = short ? `${name}|${escapeRegExp(short)}` : name;
-  const re = RegExp(`(${op})\\s+([-+]?[0-9]*\\.?[0-9]+)\\s+OF`, 'i');
+  const re = RegExp(`(${op})\\s+([-+]?(?:[0-9]+(?:\\.[0-9]+)?|\\.[0-9]+))\\s+OF`, 'i');
   return infixOp(re, 2).map(parseFloat);
 }
 
@@ -155,6 +162,23 @@ export function orExpr(selections: any[]) {
   }
 }
 
+// A list of alternatives may be of thousands: one call with all of them, never each in the one before, for whatever reads
+// an expression goes down into it.
+
+/** Atoms of any of the selections. */
+export const anySelection = (selections: Expression[]): Expression => B.struct.combinator.merge(selections);
+
+/** Atoms of all the selections: of many by halves, which is as deep as there are doublings. */
+export function everySelection(selections: Expression[]): Expression {
+  const [first, ...rest] = selections;
+  if (rest.length <= 8) return rest.reduce((of, by) => B.struct.modifier.intersectBy({ 0: of, by }), first);
+  const half = selections.length >> 1;
+  return B.struct.modifier.intersectBy({
+    0: everySelection(selections.slice(0, half)),
+    by: everySelection(selections.slice(half)),
+  });
+}
+
 export function testExpr(property: any, args: any) {
   if (args && args.op !== undefined && args.val !== undefined) {
     const opArgs = [property, args.val];
@@ -174,6 +198,9 @@ export function testExpr(property: any, args: any) {
       default:
         throw new Error(`operator '${args.op}' not supported`);
     }
+  } else if (args && args.expr !== undefined) {
+    // a test the property wrote itself (a wildcard, a range)
+    return args.expr;
   } else if (args && args.flags !== undefined) {
     return B.core.flags.hasAny([property, args.flags]);
   } else if (args && args.min !== undefined && args.max !== undefined) {
@@ -199,9 +226,15 @@ export function strLenSortFn(a: string, b: string) {
   return a.length < b.length ? 1 : -1;
 }
 
+/**
+ * A word's pattern, which never matches the start of a longer one: `chain` is not the start of `chainbreak`, nor `all` of
+ * `allosteric`. A word that ends in a sign (`c.`, `*`) needs nothing after it.
+ */
+const wholeWord = (word: string) => `${escapeRegExp(word)}${/\w$/.test(word) ? '(?![A-Za-z0-9_])' : ''}`;
+
 function getNamesRegex(name: string, abbr?: string[]) {
-  const names = (abbr ? [name].concat(abbr) : [name]).sort(strLenSortFn).map(escapeRegExp).join('|');
-  return RegExp(`${names}`, 'i');
+  const names = (abbr ? [name].concat(abbr) : [name]).sort(strLenSortFn).map(wholeWord).join('|');
+  return RegExp(names, 'i');
 }
 
 export function getPropertyRules(properties: PropertyDict) {
@@ -317,7 +350,7 @@ export function getPropertyNameRules(properties: PropertyDict, lookahead: RegExp
 }
 
 export function getReservedWords(
-  properties: PropertyDict,
+  properties: PropertyEntries,
   keywords: KeywordDict,
   operators: OperatorList,
   functions?: FunctionDict,
@@ -349,16 +382,13 @@ export function asAtoms(e: Expression) {
   });
 }
 
-export function wrapValue(property: any, value: any, sstrucDict?: any) {
+export function wrapValue(property: any, value: any) {
   switch (property.head.name) {
     case 'structure-query.atom-property.macromolecular.label_atom_id':
       return B.atomName(value);
     case 'structure-query.atom-property.core.element-symbol':
       return B.es(value);
     case 'structure-query.atom-property.macromolecular.secondary-structure-flags':
-      if (sstrucDict) {
-        value = [sstrucDict[value.toUpperCase()] || 'none'];
-      }
       return B.struct.type.secondaryStructureFlags([value]);
     default:
       return value;

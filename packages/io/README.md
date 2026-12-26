@@ -1,6 +1,10 @@
 # @molstar/io
 
-Mol* io: readers and writers for CIF, BinaryCIF, PDB, CCP4 and other formats, as plain data
+Read and write molecular file formats in JavaScript: mmCIF, BinaryCIF, PDB, SDF, MOL2, CCP4, XTC and more.
+
+A layer under the viewers. For a molecule in a web page, start with
+[`molstar`](https://molstar.org/docs/v6/start/in-a-page/); in an app, with
+[`@molstar/struct-viewer`](https://molstar.org/docs/v6/viewers/embedding-struct/).
 
 Parses and writes file formats as plain data (a parsed CIF file, a format's own tables and columns) and never builds
 models from it; that is `@molstar/model`. It covers CIF and BinaryCIF reading and writing, schemas and BGZF with TBI and

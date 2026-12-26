@@ -283,6 +283,10 @@ export async function probes(plugin: StructPlugin) {
   await plugin.api.sequence.setTracks({ tracks: 'ruler' });
   await plugin.api.sequence.setColors({ theme: 'hydrophobicity' });
   await plugin.api.sequence.setLegend({ visible: false });
+  await plugin.api.sequence.setLens({ positions: 'auto', place: 'under' });
+  // @ts-expect-error: a lens's place is the pointer or under the tracks
+  await plugin.api.sequence.setLens({ place: 'left' });
+  void plugin.models.sequence.lens.value.positions;
   await plugin.api.sequence.follow({ on: true });
   void plugin.models.sequence.band('x').tracks;
   const kept = await plugin.api.focus.keep();
@@ -338,6 +342,7 @@ export async function probes(plugin: StructPlugin) {
   await plugin.api.audio.toggle({});
   // @ts-expect-error: a src is a location
   await plugin.api.audio.toggle({ src: 1 });
+  await plugin.api.audio.seek({ time: 1.5 });
   await plugin.api.audio.close();
   const audioState: 'idle' | 'loading' | 'playing' | 'paused' | 'failed' = plugin.models.audio.state.value;
   void audioState;
@@ -478,6 +483,9 @@ export async function canvasProbes(plugin: StructPlugin) {
   // @ts-expect-error: no such section in the look
   await plugin.api.canvas.set({ look: { backdrop: { color: 1 } } });
   await plugin.api.canvas.setShownBackground({ color: null });
+  await plugin.api.canvas.setShownLook({ background: '#17191d', effects: { illumination: true, shadow: null } });
+  // @ts-expect-error: no such effect
+  await plugin.api.canvas.setShownLook({ effects: { sparkle: true } });
 
   // The Export view's files (`export-files`): a models file's bytes, the upload's URL.
   const cif = await plugin.commands.run('export.models', { format: 'bcif', selection: true });
@@ -762,16 +770,22 @@ export async function eventProbes(plugin: StructPlugin) {
   // superposition (plugin › Tools › Superposition)
   const sup = await plugin.api.superposition.byChains({ reference: 'a', targets: { b: 'ligand' } });
   if (sup.ok) void sup.value?.results[0].rmsd.toFixed(2);
+  if (sup.ok) void [sup.value?.results[0].pruned?.paired, sup.value?.results[0].chains?.own];
+  await plugin.api.superposition.byChains({ fit: 'pruned' });
+  // @ts-expect-error: `fit` is `all` or `pruned`
+  await plugin.api.superposition.byChains({ fit: 'best' });
   // @ts-expect-error: `traceOnly` is a boolean
   await plugin.api.superposition.byTmAlign({ traceOnly: 'yes' });
-  // @ts-expect-error: by atoms takes one target, not a list
-  await plugin.api.superposition.byAtoms({ target: ['A:1', 'A:2'] });
   await plugin.api.superposition.byAtoms({
     reference: 'a',
     atoms: { a: ['A:1.CA', 'A:2.CA'], b: ['A:5.CA', 'A:6.CA'] },
   });
   // @ts-expect-error: `atoms` are each structure's list of targets, not one target
   await plugin.api.superposition.byAtoms({ atoms: { a: 'A:1.CA' } });
+  const fit = await plugin.api.superposition.measure({ by: 'tm-align', reference: 'a', structures: ['b'] });
+  if (fit.ok) void fit.value?.results[0].matrix[12].toFixed(1);
+  // @ts-expect-error: there is no such method
+  await plugin.api.superposition.measure({ by: 'cealign' });
   const listed = await plugin.api.superposition.list();
   if (listed.ok) void listed.value?.[0].rmsd;
   // the state tree (plugin › Tools › State tree)

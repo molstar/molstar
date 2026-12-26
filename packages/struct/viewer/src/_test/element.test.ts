@@ -8,6 +8,7 @@
 
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { flush } from '@molstar/ui/dom';
+import { railGroup } from '@molstar/ui/shell/layout';
 import { MinimalStructPluginSpec } from '@molstar/struct-plugin';
 import { fixtureAssets, manualClock } from '@molstar/struct-plugin/testing';
 import { createStructViewerElementClass, defineStructViewerElement, type StructViewerElement } from '../element.js';
@@ -94,6 +95,11 @@ describe('<struct-viewer>', () => {
     await host.viewer.settle();
     expect(host.viewer.theme.value).toBe('light');
     expect(host.viewer.shell.railShown.value).toBe(true);
+    // the page loads something: Scene, until `view` says another
+    expect(host.shown.value).toBe('core.tab.scene');
+    el.setAttribute('view', 'help');
+    await host.viewer.settle();
+    expect(host.shown.value).toBe('core.tab.help');
     spy.mockRestore();
   });
 
@@ -182,6 +188,52 @@ describe('<struct-viewer>', () => {
     expect(host.plugin.models.log.entries.value.map((e) => e.text)).toContainEqual(
       expect.stringMatching(/pixelScale changed while the viewer was made/),
     );
+  });
+
+  it('an attribute changed later: a width opens no panel, what cannot be applied is said', async () => {
+    const { el, host } = await element({ 'hide-controls': '' });
+    const size = () => railGroup(host.viewer.shell.layout.value)?.size;
+    el.setAttribute('panel-width', '400');
+    await host.viewer.settle();
+    expect([host.shown.value, size()]).toEqual([undefined, 400]);
+    const said = () => host.plugin.models.log.entries.value.map((e) => e.text);
+    for (const [name, value, words] of [
+      ['panel-width', 'wide', "'wide' is not a number"],
+      ['panel-width', '99999', 'from 180 to 1200'],
+      ['theme', 'drak', "'drak' is not one of"],
+      ['pixel-scale', '2', 'pixel-scale is read as the viewer is made'],
+      ['background', '#ff0000', 'background is read as the viewer is made'],
+    ]) {
+      el.setAttribute(name, value);
+      await host.viewer.settle();
+      expect(said().at(-1), `${name}=${value}`).toContain(words);
+    }
+    expect([host.shown.value, size()]).toEqual([undefined, 400]);
+  });
+
+  it('an attribute taken away: the theme and the width it comes with, the tab stays and that is said', async () => {
+    const { el, host } = await element({ theme: 'dark', 'panel-width': '400', view: 'scene' });
+    const size = () => railGroup(host.viewer.shell.layout.value)?.size;
+    expect([host.viewer.theme.value, size()]).toEqual(['dark', 400]);
+    for (const name of ['theme', 'panel-width', 'view']) el.removeAttribute(name);
+    await host.viewer.settle();
+    expect([host.viewer.theme.value, size()]).toEqual(['auto', 340]);
+    expect(host.shown.value).toBe('core.tab.scene');
+    expect(host.plugin.models.log.entries.value.at(-1)?.text).toContain('the tab that is open stays');
+  });
+
+  it('an attribute nearly one of its own is said with it; the page’s are the page’s', async () => {
+    const { host } = await element({
+      'panel-widht': '400',
+      'data-panel': 'x',
+      id: 'mine',
+      title: 'T',
+      'x-of-mine': '',
+    });
+    host.plugin.models.log.flush();
+    const said = host.plugin.models.log.entries.value.map((e) => e.text).filter((t) => t.includes('no attribute'));
+    expect(said).toHaveLength(1);
+    expect(said[0]).toContain("'panel-widht'; did you mean 'panel-width'?");
   });
 
   it('moved within the page keeps its viewer; removed disposes it; a new spec makes it again', async () => {

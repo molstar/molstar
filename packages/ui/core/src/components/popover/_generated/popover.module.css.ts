@@ -22,10 +22,13 @@ defineStyles('components/popover/popover.module.css', `@layer msui.components {
   max-height: var(--msui-float-height, 100vh);
   border-radius: var(--msui-radius-lg);
   background: var(--msui-surface-raised);
+  --msui-control: color-mix(in oklab, var(--msui-bg), var(--msui-shade) var(--msui-step-3));
+  --msui-control-hover: color-mix(in oklab, var(--msui-bg), var(--msui-shade) var(--msui-step-4));
   box-shadow: var(--msui-overlay);
   color: var(--msui-text);
   font-size: var(--msui-text-sm);
   line-height: var(--msui-leading-sm);
+  outline: none;
   flex-direction: column;
   display: flex;
   overflow: hidden;

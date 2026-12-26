@@ -63,6 +63,16 @@ export function startArgs<Ctx>(command: CommandDefinition<Ctx>, source: StartSou
   return { takes, params, values, ...(problem ? { problem } : {}) };
 }
 
+/** The first `required` field that `values` (what a run starts with, before any default) does not have. */
+export function missingArg(takes: Fields | undefined, values: CommandArgs): ArgsProblem | undefined {
+  for (const [field, f] of Object.entries(takes ?? {})) {
+    if (!f.required || values[field] !== undefined) continue;
+    const what = f.description ?? (f.label && f.label.toLowerCase() !== field.toLowerCase() ? f.label : undefined);
+    return { field, message: `"${field}" is required${what ? `: ${what}` : '.'}`, allowed: [] };
+  }
+  return undefined;
+}
+
 /** What a run gets of the values set: the fields' defaults under them (an optional one left out is absent). */
 export function completeArgs(takes: Fields | undefined, values: CommandArgs): Record<string, unknown> {
   return takes ? mergeArgs(takes, defaultsOf(takes), values) : { ...values };

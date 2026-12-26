@@ -21,6 +21,8 @@ export type Live<T> = T | ReadonlyState<T>;
 export interface OwnAction {
   /** What it does: its name, and its words where it shows any. */
   readonly label: Live<string>;
+  /** A shorter word for where several stand with their words (`ActionBar`); its `label` stays its name and its tip. */
+  readonly short?: Live<string | undefined>;
   readonly icon?: Live<IconRef | undefined>;
   /**
    * Its key, written once (`mod+E`, `Alt+↑`, `Esc`) or as a chord; each part shows it for the platform (`keysLook`). It
@@ -33,7 +35,18 @@ export interface OwnAction {
   readonly on?: Live<boolean | undefined>;
   /** It removes or ends something: in the danger color where the part has one. */
   readonly danger?: boolean;
-  /** What a press does; `at`: what was pressed, to place what it opens. None: it only holds a menu. */
+  /** It works on what a press asked (action §5): shown by every part that draws it, and inert unless `again`. */
+  readonly busy?: Live<boolean | undefined>;
+  /** How far it is, 0 to 1; none: not known. */
+  readonly progress?: Live<number | undefined>;
+  /** While `busy` a press is taken still (a value turned back on its way). */
+  readonly again?: boolean;
+  /** Why what the last press asked did not come about, kept until the next. */
+  readonly failed?: Live<string | undefined>;
+  /**
+   * What a press does; `at`: what was pressed, to place what it opens. None: it only holds a menu. One that takes time
+   * is made by `Pending.action` (or by the key it edits, commands §4.8), which gives it `busy`.
+   */
   run?(at?: HTMLElement): void;
   readonly command?: undefined;
 }
@@ -43,15 +56,26 @@ export interface CommandAction {
   readonly command: string;
   /** What it is run with (the row it is for: `{ component: ref }`). */
   readonly values?: Readonly<Record<string, unknown>>;
+  /**
+   * The values that say what it is about, by name (`['node']`): a run of the command with these the same is its own,
+   * whatever the others (an eye's next value is the opposite of its run's). None: all of them; `[]`: any run of the
+   * command. An app's source reads it (commands §7).
+   */
+  readonly about?: readonly string[];
   /** In place of the command's title (a menu's shorter word). */
   readonly label?: Live<string>;
   /** In place of the command's icon. */
   readonly icon?: Live<IconRef | undefined>;
+  readonly short?: undefined;
   /** The command's own, never given beside it. */
   readonly keys?: undefined;
   readonly reason?: undefined;
   readonly on?: undefined;
   readonly danger?: undefined;
+  readonly busy?: undefined;
+  readonly progress?: undefined;
+  readonly again?: undefined;
+  readonly failed?: undefined;
   readonly run?: undefined;
 }
 
@@ -60,11 +84,16 @@ export type Action = OwnAction | CommandAction;
 /** An action as it is now, nothing in it a state. */
 export interface ActionNow {
   readonly label: string;
+  readonly short?: string;
   readonly icon?: IconRef;
   readonly keys?: string | KeyChord;
   readonly reason?: string;
   readonly on?: boolean;
   readonly danger?: boolean;
+  readonly busy?: boolean;
+  readonly progress?: number;
+  readonly again?: boolean;
+  readonly failed?: string;
   run?(at?: HTMLElement): void;
 }
 
@@ -86,7 +115,7 @@ export interface ActionReader {
   /** As it is now; none: nothing is drawn. */
   now(): ActionNow | undefined;
   /**
-   * A press on it (action §3): an own action runs unless it has a reason; a command's goes to its source whatever it
+   * A press on it (action §3): an own action runs unless it has a reason or works; a command's goes to its source whatever it
    * showed, which runs it as the person or says why it cannot.
    */
   press(at?: HTMLElement): void;
@@ -97,16 +126,25 @@ const valueOf = <T>(v: Live<T>): T => (isState(v) ? (v.value as T) : (v as T));
 /** The fields given, those left out absent. */
 function plain(action: OwnAction): ActionNow {
   const icon = valueOf(action.icon);
+  const short = valueOf(action.short);
   const keys = valueOf(action.keys);
   const reason = valueOf(action.reason);
   const on = valueOf(action.on);
+  const busy = valueOf(action.busy);
+  const progress = busy ? valueOf(action.progress) : undefined;
+  const failed = valueOf(action.failed);
   return {
     label: valueOf(action.label),
+    ...(short ? { short } : {}),
     ...(icon ? { icon } : {}),
     ...(keys ? { keys } : {}),
     ...(reason ? { reason } : {}),
     ...(on === undefined ? {} : { on }),
     ...(action.danger ? { danger: true } : {}),
+    ...(busy ? { busy } : {}),
+    ...(progress === undefined ? {} : { progress }),
+    ...(action.again ? { again: true } : {}),
+    ...(failed ? { failed } : {}),
     ...(action.run ? { run: (at?: HTMLElement) => action.run!(at) } : {}),
   };
 }
@@ -119,9 +157,14 @@ const sameNow = (a: ActionNow | undefined, b: ActionNow | undefined) =>
   (!!a &&
     !!b &&
     a.label === b.label &&
+    a.short === b.short &&
     a.icon === b.icon &&
     a.reason === b.reason &&
     a.on === b.on &&
+    a.busy === b.busy &&
+    a.progress === b.progress &&
+    a.again === b.again &&
+    a.failed === b.failed &&
     sameKeys(a.keys, b.keys));
 
 const NoSources: readonly ReadonlyState<unknown>[] = [];
@@ -135,14 +178,15 @@ export const isCommandAction = (action: Action): action is CommandAction => acti
  */
 export function readAction(action: Action, source: ActionSource | undefined): ActionReader {
   if (!isCommandAction(action)) {
-    const sources = [action.label, action.icon, action.keys, action.reason, action.on].filter((v) =>
+    const { label, short, icon, keys, reason, on, busy, progress, failed } = action;
+    const sources = [label, short, icon, keys, reason, on, busy, progress, failed].filter((v) =>
       isState(v),
     ) as ReadonlyState<unknown>[];
     return {
       sources: sources.length ? sources : NoSources,
       now: () => plain(action),
       press: (at) => {
-        if (!valueOf(action.reason)) action.run?.(at);
+        if (!valueOf(reason) && (action.again || !valueOf(busy))) action.run?.(at);
       },
     };
   }
@@ -180,6 +224,9 @@ function warnMissing(id: string, sourced: boolean): void {
   );
 }
 
+/** Whether a press on it does nothing now: it cannot run, or it works and takes no other press (action §5). */
+export const isInert = (now: ActionNow | undefined): boolean => !!now && (!!now.reason || (!!now.busy && !now.again));
+
 /** An action's words where only its name shows (an icon's tip, a reader's name): without the "…" of one that asks. */
 export const actionName = (now: ActionNow): string => now.label.replace(/…$/, '');
 
@@ -188,11 +235,11 @@ export const actionKeys = (now: ActionNow | undefined): KeysLook | undefined =>
   now?.keys ? keysLook(now.keys) : undefined;
 
 /**
- * An action's tip: why it cannot run, else what the part says of it (default its name), its key after it. `''`: its name
+ * An action's tip: why it cannot run, or why its last press failed, else what the part says of it (default its name), its key after it. `''`: its name
  * is on it, so without a key there is nothing to say.
  */
 export function actionTip(now: ActionNow, says?: string): string | undefined {
-  if (now.reason) return now.reason;
+  if (now.reason || now.failed) return now.reason || now.failed;
   const keys = actionKeys(now);
   return keys ? `${says || actionName(now)} (${keys.shown})` : (says ?? actionName(now)) || undefined;
 }

@@ -21,17 +21,19 @@ import { ParamsFormModel } from '@molstar/ui/forms/params-form';
 import { through } from '../edit-through.js';
 import type { Ref, SceneNode, SceneNodeParams, StructPlugin, StructResult } from '@molstar/struct-plugin';
 import type { ParticleListInfo } from '@molstar/struct-plugin/default';
-import { cellKey } from '@molstar/struct-plugin/models/overlay';
+import { cellKey, updateOf } from '@molstar/struct-plugin/models/overlay';
 import { isEntitiesRow } from './scene-labels.js';
 import { StructureSource } from './scene-source.js';
 import { hexOf } from '../volume/volume-words.js';
 import { ParticleThemes, particleTypes } from '../particles/particle-words.js';
 import { themeSwatch } from '../looks/swatch.js';
+import { colorsOver, overWords } from '../looks/colors-over.js';
+import type { EditRunOptions } from '../run-options.js';
 
 export interface SceneInspectorHost {
   readonly plugin: StructPlugin;
   /** Runs a command as the person's (the viewer's `run`); `gesture` makes a drag's runs one step. */
-  run(id: string, args?: object, options?: { gesture?: string }): Promise<StructResult>;
+  run(id: string, args?: object, options?: EditRunOptions): Promise<StructResult>;
   /** The type strip's types, those the node has (viewer › Scene › Inspector). */
   readonly commonTypes?: readonly string[];
   /** The swatches' color themes, those that apply. */
@@ -56,12 +58,13 @@ export const CommonThemes: readonly string[] = [
 export const VolumeTypes: readonly string[] = ['isosurface', 'direct-volume', 'slice', 'dot'];
 export const VolumeThemes: readonly string[] = ['uniform', 'volume-value'];
 
-/** A node kind's word on the header's right. */
+/** A node kind's words on the header's line. */
 const KindWords: Partial<Record<string, string>> = {
   structure: 'Structure',
   component: 'Component',
   representation: 'Representation',
   volume: 'Volume',
+  'density-channel': 'Density channel',
   'volume-representation': 'Representation',
   measurement: 'Measurement',
   entity: 'Entity',
@@ -71,15 +74,10 @@ const KindWords: Partial<Record<string, string>> = {
   'particles-representation': 'Particle representation',
   'particles-cell': 'Unit cell',
 };
+/** An extension's node has none (its name says what it is). */
 export const kindWord = (n: SceneNode) =>
-  KindWords[n.kind] ?? (n.kind.startsWith('ext:') ? 'Extension' : n.kind.charAt(0).toUpperCase() + n.kind.slice(1));
-
-/** The kinds the full form edits, and the command each edits through (`{ ref, path, value }`). */
-const Updates: Partial<Record<string, string>> = {
-  representation: 'representation.update',
-  'volume-representation': 'volume.set-representation',
-  'particles-representation': 'particles.set-representation',
-};
+  KindWords[n.kind] ??
+  (n.kind.startsWith('ext:') ? '' : n.kind.charAt(0).toUpperCase() + n.kind.slice(1).replace(/-/g, ' '));
 
 type Mapped = { name: string; params: Record<string, unknown> };
 
@@ -149,6 +147,8 @@ export class NodeInspector {
    * is uniform, else the theme's default.
    */
   readonly uniform: ReadonlyState<number>;
+  /** Parts' own colors over what a representation draws, in words; none: its color theme shows everywhere. */
+  readonly under: ReadonlyState<string | undefined>;
   /** The strip's types; one the node's list cannot have is greyed with why (a particle representation's, EC-375). */
   readonly types: readonly { value: string; label: string; disabled?: string }[];
   /** The node's params as last read (a view of its own kind reads them: a volume's level, a slice's plane). */
@@ -192,7 +192,7 @@ export class NodeInspector {
     this.node = derive(this.#inspection, (i) => i.node);
     this.kind = kindWord(first.node);
     // a built-in kind's update command, else its kind's own (an extension's: plugin › Scene › Kinds)
-    this.#update = Updates[first.node.kind] ?? first.node.update;
+    this.#update = updateOf(first.node);
     const definition = first.definition;
     const params = first.params as Values | undefined;
     this.form =
@@ -214,6 +214,15 @@ export class NodeInspector {
       const own = theme?.name === 'uniform' ? (theme.params as Values | undefined)?.value : undefined;
       return typeof own === 'number' ? own : (fallback ?? 0xcccccc);
     });
+    const structure = host.plugin.models.scene.structureOf(first.node.id);
+    const looks = host.plugin.models.looks;
+    this.under =
+      looks && structure && first.node.kind === 'representation'
+        ? derive(
+            [looks.committedLayers(structure), this.node, host.plugin.models.scene.node(first.node.parent ?? '')],
+            () => overWords(colorsOver(host.plugin, { select: { node: first.node.id } })),
+          )
+        : new State(undefined);
     const typeDef = definition?.type as PD.Mapped<PD.NamedParams> | undefined;
     const common = volume ? VolumeTypes : (host.commonTypes ?? CommonTypes);
     const has = typeDef?.type === 'mapped' ? new Set(typeDef.select.options.map(([v]) => v as string)) : undefined;
@@ -435,7 +444,7 @@ export class NodeInspector {
     const update = this.#update;
     if (!update) throw new Error(`'${this.node.value.label}' has no update command`);
     const tx = this.host.plugin.models.scene.editParam(this.node.value.id, path, update, () => ({
-      run: (id: string, args: object, o: { gesture?: string }) => this.host.run(id, args, o),
+      run: (id: string, args: object, o: EditRunOptions) => this.host.run(id, args, o),
     }));
     return this.#track(tx);
   }
@@ -546,24 +555,6 @@ export class NodeInspector {
     const whole = this.#press?.get('colorTheme');
     if (this.theme.value === 'uniform' && whole?.phase !== 'open') this.#once('colorTheme:uniform/value', color);
     else this.#once('colorTheme', { name: 'uniform', params: { value: color } });
-  }
-
-  /**
-   * The eye in the header: a node's through `models.scene.edit` (every row of it flips in the flush it is pressed),
-   * an entity's or chain's `contents.set-visibility`.
-   */
-  toggleVisible() {
-    const n = this.node.value;
-    if (isEntitiesRow(n.kind)) {
-      const structure = this.host.plugin.models.scene.structureOf(n.id);
-      void this.host.run('contents.set-visibility', { structure, target: `@${n.id}`, visible: !n.visible });
-      return;
-    }
-    const tx = this.host.plugin.models.scene.edit(n.id, 'visible', () => ({
-      run: (id: string, args: object, o: { gesture?: string }) => this.host.run(id, args, o),
-    }));
-    tx.update(!n.visible);
-    void tx.commit();
   }
 
   /** A component's new name (its header title). */

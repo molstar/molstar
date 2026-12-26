@@ -15,6 +15,7 @@ export const classes = {
   'error': 'msui-view-blocks-error',
   'footer': 'msui-view-blocks-footer',
   'heading': 'msui-view-blocks-heading',
+  'note': 'msui-view-blocks-note',
   'part': 'msui-view-blocks-part',
   'pinned': 'msui-view-blocks-pinned',
   'pinnedBody': 'msui-view-blocks-pinnedBody',
@@ -33,8 +34,9 @@ defineStyles('components/view/blocks.module.css', `@layer msui.components {
 }
 
 .msui-view-blocks-pinnedHeader {
-  flex: none;
   min-width: 0;
+  flex: none;
+  padding-block-end: var(--msui-space-2);
 }
 
 .msui-view-blocks-pinnedBody {
@@ -120,8 +122,13 @@ defineStyles('components/view/blocks.module.css', `@layer msui.components {
 }
 
 .msui-view-blocks-emptyAction {
+  align-items: center;
   gap: var(--msui-space-1);
   display: flex;
+
+  &:not(:has(*)) {
+    display: none;
+  }
 }
 
 .msui-view-blocks-error {
@@ -140,6 +147,25 @@ defineStyles('components/view/blocks.module.css', `@layer msui.components {
   }
 
   & > :not(span, svg) {
+    flex: none;
+  }
+}
+
+.msui-view-blocks-note {
+  align-items: center;
+  gap: var(--msui-space-1);
+  min-height: var(--msui-row);
+  padding-inline: var(--msui-inner);
+  color: var(--msui-text-muted);
+  display: flex;
+
+  & > span {
+    overflow-wrap: anywhere;
+    flex: 1;
+    min-width: 0;
+  }
+
+  & > :not(span) {
     flex: none;
   }
 }

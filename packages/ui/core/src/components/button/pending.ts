@@ -5,12 +5,13 @@
  */
 
 import { derive, type ReadonlyState, State } from '@molstar/core/reactive';
+import { pagePainted } from '../../dom/painted.js';
+import type { OwnAction } from '../action/action.js';
 
 /**
  * Work a row's control started, by key (a row's), from the press until it settles: a row's async state (styles §8.5).
  * `run` counts the work while it runs (a promise until it settles, either way; a value at once), `busy` says whether
- * any runs for a key: a `Button`'s `busy` (its spinner in place of its icon, disabled, `aria-busy`) and a `ViewRow`'s
- * (`aria-busy`). DOM-free: a model holds it, a view reads it. One state a key, made at its first ask and kept (a row's
+ * any runs for a key: a `Button`'s `busy` (action §5), a `ViewRow`'s `aria-busy`; `action` is the one that does it. DOM-free: a model holds it, a view reads it. One state a key, made at its first ask and kept (a row's
  * view and its model read the same one).
  */
 export class Pending<K = string> {
@@ -74,5 +75,32 @@ export class Pending<K = string> {
       (result as unknown as PromiseLike<unknown>).then(done, done);
     } else n.set(n.value - 1);
     return result;
+  }
+
+  /**
+   * An action whose `run` takes time (action §5): `busy` from the press until the promise it returns settles, and no
+   * second press meanwhile, whichever part it is pressed in. Made once, by the model, so the parts that show it agree.
+   * The work starts once the press is painted (`painted`; one that needs the press itself, a file picker, a pop-up,
+   * gives none). A rejection is the app's to say in its `run`; one it leaves is the page's unhandled one.
+   */
+  action(
+    key: K,
+    action: Omit<OwnAction, 'busy' | 'again' | 'run'> & { run(at?: HTMLElement): unknown },
+    painted: () => Promise<void> | undefined = pagePainted,
+  ): OwnAction {
+    const busy = this.busy(key);
+    return {
+      ...action,
+      busy,
+      run: (at) => {
+        if (busy.value) return;
+        const work = this.run(key, () => {
+          const paint = painted();
+          return paint ? paint.then(() => action.run(at)) : action.run(at);
+        });
+        // held by the count, which takes a rejection as an end: told on
+        if (work && typeof (work as { then?: unknown }).then === 'function') void Promise.resolve(work).then(() => {});
+      },
+    };
   }
 }

@@ -3,6 +3,11 @@
   "version": "6.0.0-dev.1",
   "type": "module",
   "description": "PDBe integration for the Mol* plugin: structure quality report, preferred assembly and domains",
+  "keywords": [
+    "molstar",
+    "pdbe",
+    "validation"
+  ],
   "license": "MIT",
   "repository": {
     "type": "git",

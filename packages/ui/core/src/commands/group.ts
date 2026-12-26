@@ -31,7 +31,11 @@ export interface GroupScope {
   readonly signal: AbortSignal;
   readonly run: GroupRun;
   /** A group inside this one: it joins it (no lane, no hooks, no outcome), its signal passed for the caller. */
-  group<R>(label: string, fn: (scope: GroupScope) => Promise<R>, options?: { origin?: string }): Promise<RunOutcome<R>>;
+  group<R>(
+    label: string,
+    fn: (scope: GroupScope) => Promise<R>,
+    options?: Pick<GroupOptions, 'origin' | 'scope'>,
+  ): Promise<RunOutcome<R>>;
 }
 
 /**
@@ -167,10 +171,10 @@ export class RunGroups<Ctx> {
     hooks: CommandGroupHooks | undefined,
     options: GroupOptions,
   ): Promise<RunOutcome<R>> {
-    const { signal, origin } = options;
+    const { signal } = options;
     if (signal?.aborted) return aborted;
     const joined = this.#joinable(signal);
-    if (joined) return this.#join(joined, fn, origin);
+    if (joined) return this.#join(joined, fn, options);
     return this.#take(label, fn, hooks, options);
   }
 
@@ -197,19 +201,21 @@ export class RunGroups<Ctx> {
   async #join<R>(
     joined: { parent: GroupFrame } | { entry: RunEntry<Ctx> },
     fn: (scope: GroupScope) => Promise<R>,
-    origin: string | undefined,
+    { origin, scope }: Pick<GroupOptions, 'origin' | 'scope'>,
   ): Promise<RunOutcome<R>> {
     let frame: GroupFrame;
     let release = () => {};
     if ('parent' in joined) {
       const { parent } = joined;
       frame = new GroupFrame(parent.signal, origin ?? parent.origin, parent.entry, undefined, parent);
+      if (scope !== undefined || origin !== undefined) frame.scope = scope;
     } else {
       const controller = new AbortController();
       const outer = joined.entry.signal as AbortSignal;
       const onAbort = () => controller.abort();
       outer.addEventListener('abort', onAbort, { once: true });
       frame = new GroupFrame(controller.signal, origin, joined.entry, controller);
+      frame.scope = scope;
       this.#frames.set(frame.signal, frame);
       release = () => {
         outer.removeEventListener('abort', onAbort);
@@ -329,7 +335,8 @@ export class RunGroups<Ctx> {
       const signal = options.signal ? AbortSignal.any([options.signal, frame.signal]) : frame.signal;
       const given = { ...options, signal };
       const origin = options.origin ?? frame.origin;
-      const scope = options.scope ?? frame.scope;
+      // an origin given alone is not under the group's scope, which names the group's
+      const scope = options.scope ?? (options.origin === undefined ? frame.scope : undefined);
       const bound = {
         ...given,
         ...(origin !== undefined ? { origin } : {}),
@@ -339,7 +346,7 @@ export class RunGroups<Ctx> {
       return this.#host.run(id, args, bound, frame) as Promise<RunOutcome<any>>;
     };
     const group: GroupScope['group'] = (_label, inner, options = {}) =>
-      frame.open ? this.#join({ parent: frame }, inner, options.origin) : Promise.resolve(aborted);
+      frame.open ? this.#join({ parent: frame }, inner, options) : Promise.resolve(aborted);
     let value: R | undefined;
     try {
       value = await fn({ signal: frame.signal, run, group });

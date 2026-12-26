@@ -189,6 +189,7 @@ export const MmcifProvider = TrajectoryFormatProvider({
     if (info.ext === 'cif' || info.ext === 'bcif') return guessCifVariant(info, data) === -1;
     return false;
   },
+  transformers: [ParseCif, ParseBlob, TrajectoryFromBlob, TrajectoryFromMmCif],
   parse: async (plugin, data, params?) => {
     const state = plugin.state.data;
     const cif = state

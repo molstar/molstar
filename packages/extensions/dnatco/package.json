@@ -3,6 +3,12 @@
   "version": "6.0.0-dev.1",
   "type": "module",
   "description": "Mol* extension for DNATCO nucleic-acid annotations: NtC confal pyramids and tube",
+  "keywords": [
+    "molstar",
+    "nucleic-acid",
+    "dna",
+    "rna"
+  ],
   "license": "MIT",
   "repository": {
     "type": "git",

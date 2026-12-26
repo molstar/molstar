@@ -1,12 +1,12 @@
 /**
- * Copyright (c) 2025 mol* contributors, licensed under MIT, See LICENSE file for more info.
+ * Copyright (c) 2025-2026 mol* contributors, licensed under MIT, See LICENSE file for more info.
  *
  * @author David Sehnal <david.sehnal@gmail.com>
  */
 
 import { BehaviorSubject } from 'rxjs';
 import { MVSData } from '@molstar/mvs-builder/mvs-data';
-import type { MVSStoriesViewerModel } from '@molstar/mvs-stories/elements/viewer';
+import type { MVSStoriesViewerModel } from '@molstar/mvs-stories-app/elements/viewer';
 
 export type MVSStoriesCommand = {
   kind: 'load-mvs';

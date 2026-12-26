@@ -65,13 +65,17 @@ const Menus: StructFeature = {
   menu: {
     formats: { color },
     prefixes: () => [prefix('@', 'Nodes')],
+    rowsOf: (text) => (text === 'something' ? [{ id: 'first', label: 'First', run: () => {} }] : []),
   },
 };
 
 const Second: StructFeature = {
   id: 'menu-second',
   title: 'Second',
-  menu: { prefixes: () => [prefix('@', 'Other nodes'), prefix('#', 'Snapshots')] },
+  menu: {
+    prefixes: () => [prefix('@', 'Other nodes'), prefix('#', 'Snapshots')],
+    rowsOf: (text) => (text === 'something' ? [{ id: 'second', label: 'Second', run: () => {} }] : []),
+  },
 };
 
 const Throwing: StructFeature = {
@@ -80,6 +84,9 @@ const Throwing: StructFeature = {
   menu: {
     prefixes: () => {
       throw new Error('no list');
+    },
+    rowsOf: () => {
+      throw new Error('no rows');
     },
   },
 };
@@ -248,6 +255,14 @@ describe('groups, prefixes and forms', () => {
     expect(menu.prefixes.map((p) => `${p.char} ${p.title}`)).toEqual(['@ Nodes', '# Snapshots', 'pymol  PyMOL']);
     expect(said((c) => c === 'struct.menu.prefix-taken')).toEqual(['host', 'menu-second']);
     expect(said((c) => c === 'struct.menu.prefix-failed')).toEqual(['menu-throwing']);
+    menu.dispose();
+  });
+
+  it("rows from plain text are the parts' in composition order; a throw is said once and left out", () => {
+    const menu = createStructMenu(plugin);
+    expect(menu.rowsOf('something').map((i) => i.id)).toEqual(['first', 'second']);
+    menu.rowsOf('something');
+    expect(said((c) => c === 'struct.menu.rows-failed')).toEqual(['menu-throwing']);
     menu.dispose();
   });
 

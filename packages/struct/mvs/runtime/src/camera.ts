@@ -27,6 +27,7 @@ import { PluginContext } from '@molstar/engine/context';
 import { PluginState } from '@molstar/engine/state';
 import { StateObjectSelector, StateTransform } from '@molstar/core/state';
 import { fovAdjustedPosition } from '@molstar/core/util/camera';
+import type { Color } from '@molstar/core/util/color';
 import { ColorNames } from '@molstar/core/util/color/names';
 import { deepClone } from '@molstar/core/util/object';
 import { ParamDefinition } from '@molstar/core/util/param-definition';
@@ -62,13 +63,9 @@ export function cameraParamsToCameraSnapshot(
   const target = Vec3.create(...params.target);
   let position = Vec3.create(...params.position);
   const radius = Vec3.distance(target, position) / 2;
-  if (plugin.canvas3d)
-    position = fovAdjustedPosition(
-      target,
-      position,
-      plugin.canvas3d.camera.state.mode,
-      plugin.canvas3d.camera.state.fov,
-    );
+  // no canvas: the camera one is made with (a canvas attached later shows the snapshot as it is)
+  const { mode, fov } = plugin.canvas3d?.camera.state ?? Camera.createDefaultSnapshot();
+  position = fovAdjustedPosition(target, position, mode, fov);
   const up = Vec3.create(...params.up);
   Vec3.orthogonalize(up, Vec3.sub(_tmpVec, target, position), up);
 
@@ -143,7 +140,7 @@ export function createPluginStateSnapshotCamera(
       );
       // This will not work exactly when viewport height>width because of how focusing works (could be solved by adjusting radius by aspect ration, but that would mess up cropping, and wouldn't work properly when aspect ration changes after loading)
     } else {
-      const currentCameraSnapshot = plugin.canvas3d!.camera.getSnapshot();
+      const currentCameraSnapshot = plugin.canvas3d?.camera.getSnapshot() ?? Camera.createDefaultSnapshot();
       const cameraSnapshot = cameraParamsToCameraSnapshot(plugin, cam);
       camera.current = { ...currentCameraSnapshot, ...cameraSnapshot };
     }
@@ -172,9 +169,11 @@ export function modifyCanvasProps(
   oldCanvasProps: Canvas3DProps,
   canvasNode: MolstarNode<'canvas'> | undefined,
   animationNode: MVSAnimationNode<'animation'> | undefined,
+  /** The background where the document says none. */
+  defaultBackground: Color = DefaultCanvasBackgroundColor,
 ): Canvas3DProps {
   const params = canvasNode?.params;
-  const backgroundColor = decodeColor(params?.background_color) ?? DefaultCanvasBackgroundColor;
+  const backgroundColor = decodeColor(params?.background_color) ?? defaultBackground;
 
   const molstar_postprocessing = canvasNode?.custom?.molstar_postprocessing;
 
@@ -239,6 +238,24 @@ export function modifyCanvasProps(
         : {}),
     },
   };
+}
+
+/**
+ * A snapshot's canvas props: the canvas's own with the document's `canvas` node over them. Without a canvas, only the
+ * groups a document writes, over the defaults: applied to a canvas attached later, the rest of its props stay.
+ */
+export function createPluginStateSnapshotCanvasProps(
+  plugin: PluginContext,
+  canvasNode: MolstarNode<'canvas'> | undefined,
+  animationNode: MVSAnimationNode<'animation'> | undefined,
+  defaultBackground?: Color,
+  canvasProps = plugin.canvas3d?.props,
+): Canvas3DProps {
+  if (canvasProps) return modifyCanvasProps(canvasProps, canvasNode, animationNode, defaultBackground);
+  const all = modifyCanvasProps(deepClone(DefaultCanvas3DParams), canvasNode, animationNode, defaultBackground);
+  const { postprocessing, cameraFog, renderer, trackball } = all;
+  // a snapshot's props may lack groups: applying it normalizes them (`normalizeCanvas3DProps`)
+  return { postprocessing, cameraFog, renderer, trackball } as Canvas3DProps;
 }
 
 export function resetCanvasProps(plugin: PluginContext) {

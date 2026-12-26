@@ -16,6 +16,7 @@ import type { DataFormatProvider } from '../formats/provider.js';
 import { Asset } from '@molstar/core/util/assets';
 import { AssignColorVolume as AssignColorVolumeTransformer } from '@molstar/engine/state/transforms/volume/ops';
 import { assertUnreachable } from '@molstar/core/util/type-helpers';
+import { shortPdbId } from '@molstar/core/util/pdb-id';
 
 export type EmdbDownloadProvider = 'pdbe' | 'rcsb';
 
@@ -146,7 +147,7 @@ const DownloadDensity = StateAction.build({
           src.params.provider.server === 'pdbe'
             ? {
                 url: Asset.Url(
-                  `https://www.ebi.ac.uk/pdbe/densities/x-ray/${src.params.provider.id.toLowerCase()}/cell?detail=${src.params.detail}`,
+                  `https://www.ebi.ac.uk/pdbe/densities/x-ray/${shortPdbId(src.params.provider.id).toLowerCase()}/cell?detail=${src.params.detail}`,
                 ),
                 isBinary: true,
                 label: `PDBe X-ray Density Server: ${src.params.provider.id}`,

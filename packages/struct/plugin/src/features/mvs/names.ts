@@ -10,6 +10,21 @@
 
 import type { LookNames } from '../look/lazy.js';
 
+/** Every `ref` a document holds, at any depth: its nodes' own, and those its values name. */
+export function refsOf(data: unknown): Set<string> {
+  const refs = new Set<string>();
+  const visit = (v: unknown) => {
+    if (!v || typeof v !== 'object') return;
+    if (Array.isArray(v)) return v.forEach(visit);
+    for (const [k, x] of Object.entries(v)) {
+      if (k === 'ref' && typeof x === 'string') refs.add(x);
+      else visit(x);
+    }
+  };
+  visit(data);
+  return refs;
+}
+
 /** Every `molstar_color_theme_name` a document holds, by scope: its snapshots' trees and animations, at any depth. */
 export function themeNamesOf(data: unknown): LookNames {
   const structure = new Set<string>();

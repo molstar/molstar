@@ -21,12 +21,14 @@ import { LookMenu, loadThumbnails, presetPreviewOf } from '../menu.js';
 import { appliedQuality, coarseQuality, partOf, type PresetPreviewModel, type PreviewCanvas } from '../preview.js';
 import { previewPort } from '../preview-port.js';
 import { PresetLooks, thumbnailOf } from '../thumbnails.js';
+import { Selection } from '../../selection/index.js';
 import { uncertaintyEntries, uncertaintyRange } from '../wiggle.js';
 import { hemeCif } from '../../../testing-cifs.js';
 import { StructureElement } from '@molstar/model/model/structure/structure/element';
 import { Structure } from '@molstar/model/model/structure/structure/structure';
 import { Theme } from '@molstar/graphics/theme/theme';
 import { createStructureRepresentationParams } from '@molstar/engine/state/helpers/structure-representation-params';
+import { setStructureWiggle } from '@molstar/engine/state/helpers/structure-wiggle';
 import { SecondaryStructureProvider } from '@molstar/model/props/computed/secondary-structure';
 import type { Representation } from '@molstar/graphics/repr/representation';
 
@@ -192,6 +194,19 @@ describe('the Preset group (F-STRUCT-5, plugin › Presets › Menu)', () => {
   });
 });
 
+describe('the words of the menus', () => {
+  it('are a reader’s: no version of ours, no engine, no layer; nothing listed twice', () => {
+    const listed = ['preset', 'styles']
+      .flatMap((group) => commands().children(group).commands)
+      .map(({ command: c }) =>
+        [c.title, c.category, typeof c.description === 'string' ? c.description : ''].join(' · '),
+      );
+    expect(listed.length).toBeGreaterThan(10);
+    expect(listed.filter((t) => /\bv5\b|engine|layer|granularity/i.test(t))).toEqual([]);
+    expect(new Set(listed).size).toBe(listed.length);
+  });
+});
+
 describe('quick styles (v5’s Default, Illustrative) and Stylized', () => {
   it('a style is the look’s lighting and the canvas’s effects in one step; undone at once; again, unchanged', async () => {
     const look = () => p.models.canvas.look().value;
@@ -274,6 +289,20 @@ describe('wiggle (v5’s Dynamics, Uncertainty, Clear)', () => {
     expect(tree()).toBe(before);
   });
 
+  it('one the engine’s own controls made (v5’s) is seen, and Clear takes it, one step', async () => {
+    const { hierarchy } = p.engine.managers.structure;
+    const { components } = hierarchy.current.structures.find((s) => s.cell.transform.ref === one.structure)!;
+    await setStructureWiggle(p.engine, components, 0.5, async (s) => Structure.toStructureElementLoci(s));
+    expect(wiggleCells().length).toBeGreaterThan(0);
+    expect(p.models.looks.wiggles.value).toBe(true);
+    await p.run('representation.wiggle', { mode: 'clear' });
+    expect(wiggleCells()).toEqual([]);
+    expect(p.models.looks.wiggles.value).toBe(false);
+    await p.run('history.undo');
+    expect(p.models.looks.wiggles.value).toBe(true);
+    await p.run('representation.wiggle', { mode: 'clear' });
+  });
+
   it('on its target’s structures only: Uncertainty on @A leaves B still', async () => {
     const b = await load1cbs(p.engine, '1cbs-b');
     await p.run('representation.add-layer', { target: `@${b.structure}`, kind: 'wiggle', value: 0.5 });
@@ -284,6 +313,64 @@ describe('wiggle (v5’s Dynamics, Uncertainty, Clear)', () => {
     expect(bLayers()).toEqual(kept);
     await p.run('representation.wiggle', { mode: 'clear', target: `@${one.structure}` });
     expect(bLayers()).toEqual(kept);
+  });
+
+  it('with no target and a selection in one of two: the structure that has it', async () => {
+    const q = await sceneTestPlugin({ features: [...sceneFeatures(), LookMenu, Selection] });
+    const [a, b] = [await load1cbs(q.engine), await load1cbs(q.engine, '1cbs-b')];
+    await q.settle();
+    await q.run('selection.set', { target: `@${a.structure}` });
+    await q.run('representation.wiggle', { mode: 'dynamics' });
+    expect(q.models.looks.layers(a.structure).value).toMatchObject([{ kind: 'wiggle', value: 1 }]);
+    expect(q.models.looks.layers(b.structure).value).toEqual([]);
+    await q.dispose();
+  });
+
+  it('on a component or a representation: that alone, by its name; what wiggled before goes on', async () => {
+    const reprs = () =>
+      p.models.scene.children(one.structure, 'components').value.flatMap((c) =>
+        p.models.scene
+          .children(c.id)
+          .value.filter((n) => n.kind === 'representation')
+          .map((r) => ({ component: c, repr: r.id })),
+      );
+    const other = await load1cbs(p.engine);
+    await p.plugin.settle();
+    const first = reprs().find((r) => r.component.label)!;
+    const wiggling = () => wiggleCells().map((c) => c.transform.parent);
+    await p.run('representation.wiggle', { mode: 'dynamics', target: `@${first.component.id}` });
+    expect((await animation()).wiggleAmplitude).toBe(0);
+    expect(wiggling()).toEqual([first.repr]);
+    await p.plugin.settle();
+    expect(p.models.history.steps.value.map((x) => [x.label, x.target])).toContainEqual([
+      'Wiggle: Dynamics',
+      first.component.label,
+    ]);
+    await p.run('representation.wiggle', { mode: 'clear', target: `@${first.component.id}` });
+    expect(wiggleLayers()).toEqual([]);
+    // the whole scene wiggling, a part cleared: the rest still does
+    await p.run('representation.wiggle', { mode: 'dynamics' });
+    await p.run('representation.wiggle', { mode: 'clear', target: `@${first.repr}` });
+    expect((await animation()).wiggleAmplitude).toBe(0);
+    const amplitude = (ref: string) => {
+      const cell = wiggleCells().find((c) => c.transform.parent === ref)!;
+      return (cell.transform.params as { layers: { value: number }[] }).layers.at(-1)!.value;
+    };
+    expect(amplitude(first.repr)).toBe(0);
+    const others = p.models.looks.layers(other.structure).value.filter((l) => l.kind === 'wiggle');
+    expect(others.map((l) => l.value)).toEqual([1]);
+  });
+
+  it('a style on a representation is on it alone', async () => {
+    const [c] = p.models.scene.children(one.structure, 'components').value;
+    await p.run('representation.set', { target: `@${c.id}`, type: 'ball-and-stick' });
+    const reprs = p.models.scene.children(c.id).value.filter((n) => n.kind === 'representation');
+    expect(reprs.length).toBeGreaterThan(1);
+    await p.run('representation.color', { target: `@${reprs[0].id}`, color: '#ff0000' });
+    const painted = [...p.engine.state.data.cells.values()]
+      .filter((x) => x.transform.transformer.id === 'ms-plugin.overpaint-structure-representation-3d-from-bundle')
+      .map((x) => x.transform.parent);
+    expect(painted).toEqual([reprs[0].id]);
   });
 
   it('a coarse (IHM) structure wiggles by its spheres’ RMSF, normalised on its own', async () => {

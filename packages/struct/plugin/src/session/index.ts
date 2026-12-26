@@ -16,10 +16,12 @@ import { Asset } from '@molstar/core/util/assets';
 import { ParamDefinition as PD } from '@molstar/core/util/param-definition';
 import type { PluginContext } from '@molstar/engine/context';
 import type { Cmd } from '../commands/table.js';
-import type { StructCommand } from '../commands/types.js';
+import { PluginsOwn, type StructCommand } from '../commands/types.js';
 import type { StructPluginConfig } from '../config.js';
 import { optional } from '../models/scene-edit.js';
+import { codeMessage } from '../reporting/codes.js';
 import { codedError } from '../reporting/errors.js';
+import type { StructIssue } from '../reporting/log.js';
 import { historyMark } from '../features/core/index.js';
 import { cellRefs, loadEvent, madeSince, sceneEmpty } from '../load/made.js';
 import type { StructFormat } from '../load/types.js';
@@ -38,7 +40,7 @@ import type {
 } from './types.js';
 import { SessionLevels } from './types.js';
 import type { Node } from '@molstar/core/repr/tree';
-import type { CheckpointLevel } from '../commands/checkpoint.js';
+import { type CheckpointLevel, notRestoredWords } from '../commands/checkpoint.js';
 import { LazySessionSummary, type SessionSummary } from './summary.js';
 
 /** What saving and opening run: loaded at the first save or open (the language, codecs, patches, the archive). */
@@ -78,14 +80,20 @@ const LevelParam = () => PD.Value<readonly SessionLevel[]>([...SessionLevels]);
 
 export function sessionCommands(ctx: StructFeatureContext, part: SessionPart): StructCommand[] {
   const { engine, config } = ctx;
+  // the story over an empty scene: no engine update says that the list changed (plugin › Session › Snapshots)
+  const readStory = () => (ctx.models as Partial<typeof ctx.models>).snapshots?.sync();
 
   const save: StructCommand<SessionSaveArgs, SavedFile> = {
     id: 'session.save',
     title: 'Save session',
+    // written in one go: nothing in it reads the signal
+    cancellable: false,
     category: 'Session',
     effect: 'output',
     // never a value half dragged: the open transactions end first (plugin › Persistence)
     awaitsEdits: true,
+    // the camera it keeps is the canvas's
+    usesCanvas: () => true,
     params: () => ({
       form: optional(
         PD.Select<'archive' | 'tree'>('archive', [
@@ -117,7 +125,18 @@ export function sessionCommands(ctx: StructFeatureContext, part: SessionPart): S
       // v5's image: the view through the one image path, small (none without a view, said in the message)
       const file = await (await io()).saveSession(engine, config, part, args);
       for (const i of file.issues) ctx.report(i);
-      return { data: file, message: `Saved ${file.name}` };
+      const has = (code: string) => file.issues.some((i) => i.code === code);
+      const said = [
+        ...file.issues
+          .filter((i) => i.code === 'struct.session.access-key')
+          .map((i) => `it holds an address with an access key (${i.source})`),
+        ...file.issues
+          .filter((i) => i.code === 'struct.session.not-read-again')
+          .map((i) => `once opened, it does not read ${i.source}`),
+        ...(has('struct.session.password-left-out') ? ['the password of an address was left out'] : []),
+        ...(has('struct.session.password-kept') ? ['an address in it may hold a password'] : []),
+      ].join('; ');
+      return { data: file, message: `Saved ${file.name}${said ? `: ${said}` : ''}` };
     },
   };
 
@@ -132,7 +151,8 @@ export function sessionCommands(ctx: StructFeatureContext, part: SessionPart): S
     record: false,
     async run() {
       const stores = storesOf(config);
-      if (!stores) return { changed: false, message: 'This viewer keeps nothing between visits' };
+      if (!stores?.config.keep.restore)
+        return { changed: false, message: 'This viewer does not keep the scene between visits' };
       // a tree in JSON, held files left out (they are not kept between visits)
       const json = { ...config, session: { ...config.session, encoding: 'json' as const } };
       const { saveSession } = await io();
@@ -151,6 +171,7 @@ export function sessionCommands(ctx: StructFeatureContext, part: SessionPart): S
     category: 'Session',
     effect: 'commit',
     reshapesScene: true,
+    replacesScene: () => true,
     params: () => ({
       file: optional(PD.Value<{ name: string; bytes: Uint8Array } | undefined>(undefined)),
       data: optional(PD.Value<string | Uint8Array | undefined>(undefined)),
@@ -194,32 +215,41 @@ export function sessionCommands(ctx: StructFeatureContext, part: SessionPart): S
       else {
         // a URL: read through the run's own assets (judged by its scope)
         const assets = runCtx.assets ?? engine.managers.asset;
-        const w = await engine.runTask(assets.resolve(Asset.Url(args.url!), 'binary'));
+        const w = await engine.runTask(assets.resolve(Asset.Url(args.url!), 'binary', { signal }));
         bytes = w.data;
         w.dispose();
       }
-      const report = await (await io()).openSession(engine, config, part, bytes, {
-        narrow: ctx.runs.narrow,
-        commands: new Set(ctx.commands.commands.value.map((c) => c.id)),
-        signal,
-        file: args.file?.name ?? args.url,
-      });
+      // its camera is the canvas's: one being made is waited for, the file read meanwhile
+      await ctx.canvasMade(signal);
+      const report = await (await io())
+        .openSession(engine, config, part, bytes, {
+          narrow: ctx.runs.narrow,
+          replacing: ctx.runs.replacing,
+          commands: new Set(ctx.commands.commands.value.map((c) => c.id)),
+          signal,
+          file: args.file?.name ?? args.url,
+        })
+        .finally(readStory);
       for (const i of report.issues) ctx.report(i);
       part.lastOpen.set(report);
       // v5's play on load: the story plays once the open is done (a story of two steps or more, with the story's commands)
       if (report.playOnLoad && engine.managers.snapshot.state.entries.size > 1 && ctx.commands.get('snapshot.play'))
-        void ctx.runs.idle().then(() => ctx.commands.run('snapshot.play', {}, { origin: 'host' }));
+        void ctx.runs.idle().then(() => ctx.commands.run('snapshot.play', {}, PluginsOwn));
       // a session applies its own camera: frame-on-load leaves it (`LoadEvent.camera`)
       if (before) {
         const made = { ...madeSince(engine, before), skipped: [], issues: report.issues };
         const origin = options.scope?.origin ?? options.origin ?? 'person';
         if (made.made.length) ctx.events.emit('loaded', loadEvent(made, { origin, first, camera: true }));
       }
-      const lost = report.issues.length;
-      const message = lost
-        ? `Opened; ${report.placeholders} part${report.placeholders === 1 ? '' : 's'} could not be made: ${report.issues[0].message}`
-        : 'Opened';
-      return { data: report, message };
+      const { issues } = report;
+      const more = issues.length > 1 ? ` (${issues.length - 1} more in the log)` : '';
+      const message = !issues.length
+        ? 'Opened'
+        : report.missing
+          ? `Opened without ${notRestoredWords(report.missing)}`
+          : `Opened, but not all as saved: ${issues[0].message}${more}`;
+      const without = report.missing ? { leftOut: notRestoredWords(report.missing) } : {};
+      return { data: report, message, ...without };
     },
   };
 
@@ -229,6 +259,7 @@ export function sessionCommands(ctx: StructFeatureContext, part: SessionPart): S
     category: 'Session',
     effect: 'commit',
     reshapesScene: true,
+    replacesScene: () => true,
     params: () => ({ confirm: optional(PD.Boolean(false)) }),
     check: (args) =>
       args.confirm || isEmpty(engine, part)
@@ -242,7 +273,9 @@ export function sessionCommands(ctx: StructFeatureContext, part: SessionPart): S
       if (isEmpty(engine, part)) return { changed: false, message: 'Nothing to clear' };
       if (!args.confirm)
         throw codedError('struct.session.confirm-required', 'Clearing asks first: run it with confirm');
+      await ctx.runs.replacing();
       await clearSession(engine, part);
+      readStory();
       return { changed: true, message: 'Cleared' };
     },
   };
@@ -293,8 +326,13 @@ export interface SessionPart {
   /** The active extensions' v5 translators. */
   readonly translators: readonly V5Translator[];
   readonly languageRevision: () => number;
-  /** Loads the lazy owners of these kinds (or v5 transformer ids) first (EC-140); a failed one is logged by its load. */
-  ensure(ids: Iterable<string>, v5?: boolean): Promise<void>;
+  /** Whether an open leaves this cell in place when it fails (`FeatureSession.keepsFailed`). */
+  readonly keepsFailed: (ref: string) => boolean;
+  /**
+   * Loads the lazy owners of these kinds (or v5 transformer ids) first (EC-140), then, for a kind still nobody's, the
+   * features' late transformers (`known`: something here makes or reads it, asked again after each). A failed owner is logged by its load; a failed chunk is the issues returned.
+   */
+  ensure(ids: Iterable<string>, known: (id: string) => boolean, v5?: boolean): Promise<readonly StructIssue[]>;
   /** What a definition's params read (the engine). */
   readonly context: unknown;
   readonly placeholders: ReadonlyState<readonly Placeholder[]>;
@@ -315,6 +353,7 @@ function sessionPart(ctx: StructFeatureContext): SessionPart {
   const transformers = [...builtInTransformers()];
   const kinds: SessionKind[] = [];
   const translators: V5Translator[] = [];
+  const late = ctx.composed.flatMap((f) => (f.session?.late ? [{ title: f.title, late: f.session.late }] : []));
   for (const f of ctx.composed) {
     transformers.push(...(f.session?.transformers ?? []));
     kinds.push(...(f.session?.kinds ?? []));
@@ -325,9 +364,19 @@ function sessionPart(ctx: StructFeatureContext): SessionPart {
   let revision = 0;
   const passthrough = new State<readonly Node[]>([]);
   let passthroughRevision = 0;
+  // the formats registered now, never a list of them beside: a format whose reader makes a cell brings its kind
+  const formats = ctx.engine.dataFormats;
+  let formatsSeen = formats.options;
+  let formatsRevision = 0;
+  const all = () => [
+    ...transformers,
+    ...formats.list.flatMap(({ provider }) => provider.transformers ?? []),
+    ...late.flatMap((l) => l.late.loaded(ctx) ?? []),
+    ...(ext()?.transformers() ?? []),
+  ];
   return {
     get transformers() {
-      return [...transformers, ...(ext()?.transformers() ?? [])];
+      return all();
     },
     get kinds() {
       return [...kinds, ...(ext()?.kinds() ?? [])];
@@ -335,9 +384,34 @@ function sessionPart(ctx: StructFeatureContext): SessionPart {
     get translators() {
       return [...translators, ...(ext()?.translators() ?? [])];
     },
-    languageRevision: () => ext()?.revision ?? 0,
-    async ensure(ids, v5) {
-      for (const owner of ext()?.owners(ids, v5) ?? []) await ctx.extensions.load(owner);
+    languageRevision() {
+      // (the registry makes `options` again at each change)
+      if (formats.options !== formatsSeen) {
+        formatsSeen = formats.options;
+        formatsRevision++;
+      }
+      return (ext()?.revision ?? 0) + formatsRevision + late.filter((l) => l.late.loaded(ctx)).length;
+    },
+    keepsFailed: (ref) => ctx.composed.some((f) => f.session?.keepsFailed?.(ref)),
+    async ensure(ids, known, v5) {
+      const wanted = [...ids];
+      for (const owner of ext()?.owners(wanted, v5) ?? []) await ctx.extensions.load(owner);
+      const issues: StructIssue[] = [];
+      const likely = (l: (typeof late)[number]) => wanted.some((id) => l.late.likely?.(id));
+      for (const l of [...late.filter(likely), ...late.filter((l) => !likely(l))]) {
+        if (l.late.loaded(ctx)) continue;
+        if (wanted.every((id) => id.startsWith('property:') || known(id))) break;
+        try {
+          await l.late.load(ctx);
+        } catch (e) {
+          // the rest of the session opens; its cells are placeholders, and opening it again tries again
+          const code = 'struct.session.late-failed';
+          const why = e instanceof Error ? e.message : String(e);
+          const message = codeMessage(code, { title: l.title, why });
+          issues.push({ code, severity: 'warning', message, source: 'session' });
+        }
+      }
+      return issues;
     },
     context: ctx.engine,
     placeholders: placeholders.asReadonly,
@@ -362,6 +436,9 @@ function sessionPart(ctx: StructFeatureContext): SessionPart {
 
 /** Each plugin's part, by its composed config (made by `models`, read by `commands` and `init`). */
 const Parts = new WeakMap<StructPluginConfig, SessionPart>();
+
+/** A plugin's session part, by its config; none without the `session` feature. */
+export const sessionPartOf = (config: StructPluginConfig): SessionPart | undefined => Parts.get(config);
 
 /** The session's files (plugin › Loading › Formats): opened through `session.open`, the v5 forms translated. */
 export const SessionFormats: readonly StructFormat[] = [

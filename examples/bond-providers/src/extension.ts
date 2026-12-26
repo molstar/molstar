@@ -32,8 +32,8 @@ import {
   type StructCommand,
   type StructExtension,
   type StructPreset,
+  CommonPresetParts,
 } from '@molstar/struct-plugin';
-import { CommonPresetParts } from '@molstar/struct-plugin/features/look/presets';
 import { NaiveDistanceBondProvider, NaiveOrdersBondProvider, RandomBondProvider } from './providers.js';
 import { ParseCifForPerception } from './removals.js';
 

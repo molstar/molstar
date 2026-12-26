@@ -2,6 +2,9 @@
 
 Mol* client code for the volumes and segmentations (VolSeg) API
 
+For a molecule in a web page, start with [`molstar`](https://molstar.org/docs/v6/start/in-a-page/); in an app, with
+[`@molstar/struct-viewer`](https://molstar.org/docs/v6/viewers/embedding-struct/).
+
 Data types and helpers for the VolSeg API, such as choosing a detail level. Used by the VolSeg and mesh extensions; has
 no UI of its own.
 

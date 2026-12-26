@@ -51,6 +51,10 @@ cite its sections (`history §3`).
   restore the old state.
 - `clear()` forgets the steps and Redo, turns checkpoints back on and clears `checkpointsOff`; an open turn's next run
   starts a new entry under its label.
+- `forgetOldest(of)` forgets the oldest steps while the rule takes them, up to the first it does not: Undo ends at the
+  state after them. No epoch: the later steps, Redo and a run in flight stay as they are. An origin's `pressed` (a
+  person's own press) tells an app's own runs from theirs. Why: what an app made before its person's first step is where
+  they start, and a run in flight must not lose its step to that, as with `clear`.
 
 ## 2. Undo and redo
 
@@ -71,9 +75,10 @@ cite its sections (`history §3`).
   way, and a view tells the transient `running` from the rest.
 - States: `steps` (newest first), `redoable` (the next first), `undoBlocked` (a `HistoryRefusal`, `{ code, reason }`;
   undefined: Undo can run; told only when it changes), `canRedo`, `running`, `checkpointing`, `recording`, `lastMove`
-  (what Undo or Redo last did: a new value each time), `checkpointsOff`; `labels`, `limits`; `applying` (a run or a
-  restore changes the state now) and `restoring` (a checkpoint is being restored: what appears came back). Why one state
-  for Undo: can, why not and its code were one fact in three states.
+  (what Undo or Redo last did: a new value each time), `checkpointsOff`; `labels`, `limits`; `checkpoints` (those it
+  holds, oldest first, for an app that bounds them together); `applying` (a run or a restore changes the state now) and
+  `restoring` (a checkpoint is being restored: what appears came back). Why one state for Undo: can, why not and its
+  code were one fact in three states.
 - **Commands**: `historyCommands(history, { category = 'Edit', ids?, labels? })` gives `edit.undo` and `edit.redo`
   (`HistoryCommandIds`; `ids` names them the app's way) with `HistoryShortcuts`, so the menu, a key and an agent do what
   History's buttons do. `when` is `undoBlocked`'s reason, and Redo's is the model's `running` while a run is in flight,
@@ -130,14 +135,15 @@ cite its sections (`history §3`).
 
 ## 5. Limits
 
-- `HistoryLimits` (options, `setLimits` at runtime, `limits`): `capacity` (100) undo steps kept, the oldest dropped;
-  `checkpoints` (10, at most `capacity`) the latest keep theirs, older ones listed unsafe (`too-old`); `maxRedo` (100)
-  redo steps kept, the farthest dropped (0: no Redo, and Undo takes no checkpoint of what it leaves); `maxRuns` (1000)
-  runs listed in one step, the latest. Past any, what goes is thrown away, its checkpoints released. Why: an app bounds
-  memory and a long session's list by what it can afford.
+- `HistoryLimits` (options, `setLimits` at runtime, `limits`): `capacity` (100) undo steps kept, the oldest dropped (0:
+  none, so no undo; a failure is still taken back); `checkpoints` (10, at most `capacity`) the latest keep theirs, older
+  ones listed unsafe (`too-old`); `maxRedo` (100) redo steps kept, the farthest dropped (0: no Redo, and Undo takes no
+  checkpoint of what it leaves); `maxRuns` (1000) runs listed in one step, the latest. Past any, what goes is thrown
+  away, its checkpoints released. Why: an app bounds memory and a long session's list by what it can afford.
 - A step past `maxRuns` keeps its checkpoint and its count (`runCount`, `droppedRuns`); its log keeps the latest
   `maxRuns`, cut to that once it doubles (a new list: the steps published before read the old one), so a long turn holds
-  O(maxRuns) runs and copies each once. A lowered limit applies at once.
+  O(maxRuns) runs and copies each once. A lowered limit applies at once; limits that are its own already, once bounded,
+  tell nothing. Why: an app that sets them as the steps change would go round for ever.
 
 ## 6. Words
 

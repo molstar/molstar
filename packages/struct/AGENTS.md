@@ -9,13 +9,13 @@ which the classic UI shares until v7 reconciles the two. Its development scaffol
 [.scaffolds/struct](../../.scaffolds/struct/AGENTS.md) (agent context, never cited by code: code and specs cite the
 packages' `_spec/` sections).
 
-| Package                                                               | What                                                                                                                                                                     |
-| --------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
-| `plugin` (`@molstar/struct-plugin`)                                   | the headless plugin: the engine layer, features and extensions, commands as undoable steps, `plugin.api`, the log, security and stores ([_spec](plugin/_spec/README.md)) |
-| `query-language` (`@molstar/struct-query-language`)                   | the structure query languages: MolQL, MolScript, the PyMOL, VMD and Jmol transpilers; a library below `model`                                                            |
-| `mvs/builder`, `mvs/runtime` (`@molstar/mvs-builder`, `@molstar/mvs`) | MolViewSpec: the standalone builder (light, below `model`) and the runtime on the engine; names kept, renamed with MVS v2                                                |
-| `storybook` (private)                                                 | the design pages, the mocks and the code mocks (the public API as types)                                                                                                 |
-| `_measure`                                                            | the bundle sizes (`node packages/struct/_measure/sizes.mjs`, `pnpm -C packages/struct/plugin size`)                                                                      |
+| Package                                                               | What                                                                                                                                                                         |
+| --------------------------------------------------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `plugin` (`@molstar/struct-plugin`)                                   | the headless plugin: the engine layer, features and extensions, commands as undoable steps, `plugin.api`, the log, security and stores ([_spec](plugin/_spec/README.md))     |
+| `query-language` (`@molstar/struct-query-language`)                   | the structure query languages: MolQL, MolScript, the PyMOL, VMD and Jmol transpilers; a library below `model`                                                                |
+| `mvs/builder`, `mvs/runtime` (`@molstar/mvs-builder`, `@molstar/mvs`) | MolViewSpec: the standalone builder (light, below `model`) and the runtime on the engine; names kept, renamed with MVS v2                                                    |
+| `storybook` (private)                                                 | the design pages, the mocks and the code mocks (the public API as types)                                                                                                     |
+| `_measure`                                                            | the bundle sizes (`node packages/struct/_measure/sizes.mjs`, `pnpm -C packages/struct/plugin size`); the app's first load (`node packages/struct/_measure/load.mjs --build`) |
 
 - **Tests build plugins only through `@molstar/struct-plugin/testing`** (`testStructPlugin()`, fixture assets, a manual
   clock): no network, no real timers but `settle()`'s.

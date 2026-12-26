@@ -4,7 +4,7 @@
  * @author David Sehnal <david.sehnal@gmail.com>
  */
 
-// What the `volume` feature registers with the engine (plugin › Volumes), from this chunk: the map formats, the volume
+// What the `volume` feature registers with the engine (plugin › Volumes): the map formats, the volume
 // representations and their themes, the volume transforms and the density streaming's. A composition without the
 // feature (the minimal one) carries none of it. Streaming reads the plugin's camera model, not the canvas.
 
@@ -111,5 +111,8 @@ export function streamOverCamera(
   return () => VolumeStreaming.setCamera(engine, undefined);
 }
 
-/** `plugin.models.volumes`' summaries, loaded with the engine's entries (plugin › Volumes). */
+/** A stream's cells (plugin › Volumes › Streaming): the header read, the behavior, each channel's visual. */
+export const StreamingCells = [CreateVolumeStreamingInfo, CreateVolumeStreamingBehavior, VolumeStreamingVisual];
+
+/** `plugin.models.volumes`' summaries (plugin › Volumes). */
 export const Summaries = { levelOf, voxelSizeOf };

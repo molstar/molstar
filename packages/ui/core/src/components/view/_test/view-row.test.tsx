@@ -12,7 +12,7 @@
 
 import { readFileSync } from 'node:fs';
 import path from 'node:path';
-import { State } from '@molstar/core/reactive';
+import { derive, State } from '@molstar/core/reactive';
 import { afterAll, describe, expect, it } from 'vitest';
 import { Button } from '../../button/button.js';
 import { Icon } from '../../icon/icon.js';
@@ -43,6 +43,53 @@ function mount(content: () => any) {
 
 const picture = () => <img alt="" src="data:image/gif;base64,R0lGODlhAQABAAAAACw=" />;
 const more = () => <Button variant="ghost" size="xs" icon={<Icon name="ellipsis" />} title="More" />;
+
+describe("a row's icon", () => {
+  it('named by a state it is drawn as an icon, and again as the state moves: never its name as text', () => {
+    const failed = new State(false);
+    const m = mount(() => <ViewRow label="A" icon={derive(failed, (f) => (f ? 'circle-alert' : 'volume-2'))} />);
+    const slot = m.row.querySelector('.msui-slot')!;
+    expect(slot.textContent).toBe('');
+    const first = slot.querySelector('svg')!;
+    expect(first).not.toBeNull();
+    failed.set(true);
+    flush();
+    expect(slot.textContent).toBe('');
+    expect(slot.querySelectorAll('svg')).toHaveLength(1);
+    expect(slot.querySelector('svg')).not.toBe(first);
+    m.dispose();
+  });
+});
+
+describe('a row on its way out (commands §4.8)', () => {
+  it('is marked, and neither it nor its controls take a press, until it is back; the focus stays', () => {
+    const removed = new State(false);
+    let row = 0;
+    let control = 0;
+    const m = mount(() => (
+      <ViewRow
+        label="A"
+        removed={removed}
+        onClick={() => row++}
+        trailing={<Button icon="x" title="Remove" onClick={() => control++} />}
+      />
+    ));
+    const button = m.row.querySelector('button')!;
+    button.focus();
+    removed.set(true);
+    flush();
+    expect([m.row.hasAttribute('data-removed'), m.row.getAttribute('aria-disabled')]).toEqual([true, 'true']);
+    button.click();
+    m.row.click();
+    expect([row, control, document.activeElement === button]).toEqual([0, 0, true]);
+    removed.set(false);
+    flush();
+    expect([m.row.hasAttribute('data-removed'), m.row.hasAttribute('aria-disabled')]).toEqual([false, false]);
+    button.click();
+    expect(control).toBe(1);
+    m.dispose();
+  });
+});
 
 describe('ViewRow sizes (styles §8.5)', () => {
   const remove = applyGeneratedSheet(viewModule);

@@ -22,12 +22,16 @@ import {
   tickOn,
   itemsUsed,
   describeItems,
+  itemAt,
 } from './items.js';
 import { layerSource, toSection } from './layer-data.js';
 import type { Emphasis, Hit, LayerType, LayoutContext, Overlay, StoreReader } from './layer-type.js';
 import { drawFailed, drawSpans } from './marks.js';
 import type { Channel } from '@molstar/seq-core/theme/index';
 import { channelForms, channelLegends, type LayerChannels, RowDatum } from './channels.js';
+
+/** The fields its items read (one list: `collectItems` knows its rows by it). */
+const Fields: readonly string[] = ['consequence', 'category'];
 
 // The `variants` layer type (_spec/render-layer-types.md "Render", Layer types): a site a stem from the track's floor and a round
 // head, the heads of one site stacked up the stem (squeezed together when they do not fit). At the `bars` and `density`
@@ -119,7 +123,7 @@ export const VariantsType: LayerType<VariantsPrep, VariantsLay> = {
     lay.pn = 0;
     const src = prep.src;
     if (!src) return lay;
-    const densities = readItems(lay, ctx, data, src, ['consequence', 'category']);
+    const densities = readItems(lay, ctx, data, src, Fields);
     const rows = lay.rows;
     if (!perPosition(lay.step) || densities.length) {
       lay.density = countStrip(lay.strip, src, axis, rows, densities, tokens);
@@ -158,6 +162,7 @@ export const VariantsType: LayerType<VariantsPrep, VariantsLay> = {
   },
 
   items: describeItems,
+  itemAt,
 
   hit(lay, at): Hit | undefined {
     const x = at[0];

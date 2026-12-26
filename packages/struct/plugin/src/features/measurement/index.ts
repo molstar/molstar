@@ -12,7 +12,6 @@ import { OrderedSet } from '@molstar/core/data/int/ordered-set';
 import { ParamDefinition as PD } from '@molstar/core/util/param-definition';
 import { StructureElement } from '@molstar/model/model/structure/structure/element';
 import { StructureMeasurementParams } from '@molstar/engine/state/manager/structure/measurement';
-import { MultiStructureSelectionFromBundle } from '@molstar/engine/state/transforms/structure/selection';
 import { checkArgs } from '@molstar/ui/commands/validate';
 import { paramFields } from '@molstar/ui/forms/param-fields';
 import type { Cmd } from '../../commands/table.js';
@@ -23,15 +22,17 @@ import {
   nodeOf,
   optional,
   removeCell,
-  sameValue,
   setCellVisible,
   Unchanged,
+  updateCellParams,
 } from '../../models/scene-edit.js';
 import { codedError } from '../../reporting/errors.js';
 import { stableKey } from '../../selection/reader.js';
-import type { Ref, TargetInput } from '../../selection/types.js';
+import type { HighlightModel } from '../../models/highlight.js';
+import type { Ref, Target, TargetInput } from '../../selection/types.js';
 import type { StructFeature, StructFeatureContext } from '../../spec.js';
 import { isEmptyResolution, notFound, targetRefusal } from '../selection/index.js';
+import { followMeasured, isMeasured, madeOnTags, measuredPoints, pickedAs } from './made-on.js';
 import {
   byAtoms,
   type MeasureKind,
@@ -163,9 +164,8 @@ export function measurementCommands(ctx: StructFeatureContext): StructCommand[] 
     const key = stableKey(locis.map((l) => StructureElement.Bundle.fromLoci(l)));
     const state = engine.state.data;
     for (const cell of state.cells.values()) {
-      if (cell.transform.transformer !== MultiStructureSelectionFromBundle) continue;
-      const selections = (cell.transform.params as { selections: { bundle: unknown }[] }).selections;
-      if (stableKey(selections.map((s) => s.bundle)) !== key) continue;
+      const points = isMeasured(cell) && measuredPoints(engine, cell);
+      if (!points || stableKey(points.map((p) => StructureElement.Bundle.fromLoci(p.loci))) !== key) continue;
       for (const child of state.tree.children.get(cell.transform.ref)?.values() ?? []) {
         if (kindOf(state.cells.get(child)?.transform.transformer.id ?? '') === kind) return child;
       }
@@ -187,11 +187,15 @@ export function measurementCommands(ctx: StructFeatureContext): StructCommand[] 
       const reason = cell?.errorText ?? 'the engine made no measurement';
       throw codedError('struct.measurement.failed', `The ${kind} could not be made: ${reason}`, reason);
     }
+    const atoms = engine.state.data.cells.get(cell.transform.parent)!;
+    pickedAs(atoms, locis);
+    await engine.build().to(atoms.transform.ref).tag(madeOnTags(engine, atoms)).commit();
     return { ...Changed(`Added a ${kind}`), data: { ref: r.representation.ref } };
   };
 
   const pointParams = (names: readonly string[]) => () =>
     Object.fromEntries(names.map((k) => [k, optional(PD.Value<TargetInput>(''))]));
+  const pointFields = (names: readonly string[]) => Object.fromEntries(names.map((k) => [k, { format: 'target' }]));
   const pointCheck = (names: readonly string[]) => (args: Record<string, unknown>) => {
     for (const k of names) {
       const refusal = targetRefusal(targets, args[k] as TargetInput | undefined, { single: true, field: k });
@@ -202,12 +206,14 @@ export function measurementCommands(ctx: StructFeatureContext): StructCommand[] 
 
   const distance: StructCommand<{ a?: TargetInput; b?: TargetInput }, { ref: Ref }> = {
     id: 'measurement.add-distance',
+    nothing: 'nothing was measured',
     needs: ['loaded-structure'],
     title: 'Measure distance',
     category: 'Measurement',
     effect: 'commit',
     reshapesScene: true,
     params: pointParams(Points.distance),
+    fields: pointFields(Points.distance),
     check: pointCheck(Points.distance),
     async run(args) {
       const [a, b] = points('distance', args);
@@ -217,12 +223,14 @@ export function measurementCommands(ctx: StructFeatureContext): StructCommand[] 
 
   const angle: StructCommand<{ a?: TargetInput; b?: TargetInput; c?: TargetInput }, { ref: Ref }> = {
     id: 'measurement.add-angle',
+    nothing: 'nothing was measured',
     needs: ['loaded-structure'],
     title: 'Measure angle',
     category: 'Measurement',
     effect: 'commit',
     reshapesScene: true,
     params: pointParams(Points.angle),
+    fields: pointFields(Points.angle),
     check: pointCheck(Points.angle),
     async run(args) {
       const [a, b, c] = points('angle', args);
@@ -233,12 +241,14 @@ export function measurementCommands(ctx: StructFeatureContext): StructCommand[] 
   const dihedral: StructCommand<{ a?: TargetInput; b?: TargetInput; c?: TargetInput; d?: TargetInput }, { ref: Ref }> =
     {
       id: 'measurement.add-dihedral',
+      nothing: 'nothing was measured',
       needs: ['loaded-structure'],
       title: 'Measure dihedral',
       category: 'Measurement',
       effect: 'commit',
       reshapesScene: true,
       params: pointParams(Points.dihedral),
+      fields: pointFields(Points.dihedral),
       check: pointCheck(Points.dihedral),
       async run(args) {
         const [a, b, c, d] = points('dihedral', args);
@@ -296,7 +306,7 @@ export function measurementCommands(ctx: StructFeatureContext): StructCommand[] 
       const node = measurementNode(args.ref);
       // its atoms' selection cell goes with it
       const parent = cellOf(engine, args.ref).transform.parent;
-      const owner = engine.state.data.cells.get(parent)?.transform.transformer === MultiStructureSelectionFromBundle;
+      const owner = isMeasured(engine.state.data.cells.get(parent));
       await removeCell(engine, owner ? parent : args.ref);
       return Changed(`Removed '${node.label}'`);
     },
@@ -311,7 +321,7 @@ export function measurementCommands(ctx: StructFeatureContext): StructCommand[] 
     async run() {
       const data = ctx.models.scene.roots.value
         .filter((n) => n.kind === 'measurement')
-        .map((n) => readMeasurement(engine, n.id, n.label));
+        .map((n) => readMeasurement(engine, n.id, n.label, ctx.config.targets.numbering));
       return { data, message: `${data.length} measurement${data.length === 1 ? '' : 's'}` };
     },
   };
@@ -321,8 +331,7 @@ export function measurementCommands(ctx: StructFeatureContext): StructCommand[] 
     const node = measurementNode(ref);
     const now = cellOf(engine, ref).transform.params as Record<string, unknown>;
     const next = { ...now, ...values };
-    if (sameValue(now, next)) return Unchanged(`'${node.label}' already has these options`);
-    await engine.build().to(ref).update(next).commit();
+    if (!(await updateCellParams(engine, ref, next))) return Unchanged(`'${node.label}' already has these options`);
     return Changed(`Set the options of '${node.label}'`);
   };
   /** The options a call may set: with `ref` its kind's (`MeasureStyleKeys`), else the manager's two. */
@@ -389,6 +398,7 @@ export function measurementCommands(ctx: StructFeatureContext): StructCommand[] 
 
   const add: StructCommand<{ kind: MeasureKind; targets?: readonly TargetInput[] }, { ref: Ref }> = {
     id: 'measurement.add',
+    nothing: 'nothing was measured',
     needs: ['loaded-structure'],
     title: 'Add measurement',
     category: 'Measurement',
@@ -435,6 +445,21 @@ function lastIndex<T extends number>(set: OrderedSet<T>): OrderedSet<T> {
   return OrderedSet.ofSingleton(OrderedSet.max(set));
 }
 
+/** The highlight model's writes the tool uses (the hover feature's, when composed). */
+type PickMarks = Pick<HighlightModel, 'mark' | 'unmark'>;
+
+/** A mark's owner by its pick: one a pick, as an owner has one mark a tone. */
+const pickOwner = (i: number) => `measure:${i + 1}`;
+
+/** The tool's picks marked in the order made; the ones no longer among them unmarked. */
+function markPicks(highlight: PickMarks, picks: readonly Target[]) {
+  const most = Math.max(...Object.values(MeasureNeeds));
+  for (let i = 0; i < most; i++) {
+    if (picks[i]) highlight.mark(pickOwner(i), picks[i]);
+    else highlight.unmark(pickOwner(i));
+  }
+}
+
 const Tools = new WeakMap<object, MeasureToolModel>();
 
 export const Measurement: StructFeature = {
@@ -452,9 +477,15 @@ export const Measurement: StructFeature = {
   init(ctx) {
     const tool = Tools.get(ctx.config)!;
     // a pick of a structure gone is dropped: the tool waits for another (a target removed mid-pick)
+    const offOther = followMeasured(ctx.engine, ctx.engineData, ctx.engineRepresentations);
     const off = ctx.engineData.listen(() => tool.drop((ref) => !!ctx.models.scene.structureData(ref)));
+    // the picks so far marked, on the canvas and in the band, until the measurement is made or left
+    const { highlight } = ctx.models as unknown as { highlight?: PickMarks };
+    const offMarks = highlight && tool.state.listen((t) => markPicks(highlight, t?.picks ?? []));
     return () => {
+      offMarks?.();
       off();
+      offOther();
       Tools.delete(ctx.config);
     };
   },

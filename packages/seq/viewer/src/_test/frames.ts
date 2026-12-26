@@ -4,6 +4,7 @@
  * @author David Sehnal <david.sehnal@gmail.com>
  */
 
+import { DefaultStoreSettings } from '@molstar/seq-core/data';
 import { DomHost, pendingFrameCallbacks } from '@molstar/ui/dom';
 import { vi } from 'vitest';
 
@@ -29,8 +30,20 @@ export interface Frames {
   flushOnce(): void;
   /** Runs the asked frames, and those they ask for, until none is left. */
   flush(): void;
+  /** Moves the fake clock by `ms`, a frame every 40 ms at most (a motion counts no longer frame), then `flush`es. */
+  advance(ms: number): void;
   restore(): void;
 }
+
+// A turn's time for what is in memory is a wall clock's, and what it leaves waits for a timer nobody fires here: a slow
+// machine would hang a test. So none while the frames are fake, given back by `restore`, else when the file ends
+// (`vitest.setup.ts`, the resets); core's `store-now.test.ts` tests it, on a clock of its own.
+const store = DefaultStoreSettings as { nowMs: number };
+const { nowMs } = store;
+const giveTime = () => {
+  store.nowMs = nowMs;
+};
+(globalThis as Record<symbol, Set<() => void> | undefined>)[Symbol.for('molstar.test.resets')]?.add(giveTime);
 
 export function installFrames(): Frames {
   let queue: (() => void)[] = [];
@@ -46,6 +59,7 @@ export function installFrames(): Frames {
   const clear = vi.spyOn(DomHost, 'clearTimeout').mockImplementation((h) => {
     live.delete(h as number);
   });
+  store.nowMs = Number.POSITIVE_INFINITY;
   const timers: Timers = {
     get live() {
       return live.size;
@@ -89,7 +103,15 @@ export function installFrames(): Frames {
         for (const f of run) f();
       }
     },
+    advance(ms) {
+      for (let left = ms; left > 0; left -= 40) {
+        vi.advanceTimersByTime(Math.min(40, left));
+        this.flushOnce();
+      }
+      this.flush();
+    },
     restore() {
+      giveTime();
       raf.mockRestore();
       set.mockRestore();
       clear.mockRestore();

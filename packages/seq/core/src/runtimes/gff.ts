@@ -12,6 +12,8 @@ import {
   type OpenedSource,
   type SourceEntry,
   type SystemInfo,
+  inMemory,
+  type RegionAnswer,
 } from '../data/protocol.js';
 import type { TabixLimits } from '@molstar/io/common/tabix';
 import { wholeLevel } from '../data/seq-format.js';
@@ -179,19 +181,15 @@ async function open(source: SourceEntry, ctx: OpenContext, options: GffOptions):
   return {
     coverage,
     issues: causes.issues(at),
-    read(request, signal) {
-      if (signal.aborted) return Promise.reject(abortError());
+    ...inMemory((request): RegionAnswer => {
       const sys = systems.get(request.system);
-      if (!sys) return Promise.resolve(failure('not-served', `No sequence ${request.system}`));
-      if (!coverage.levels.includes(request.level))
-        return Promise.resolve(failure('not-served', `No level ${request.level}`));
-      if (!request.shapes.includes('ranges'))
-        return Promise.resolve(failure('not-served', `The ${format} source serves ranges only`));
+      if (!sys) return failure('not-served', `No sequence ${request.system}`);
+      if (!coverage.levels.includes(request.level)) return failure('not-served', `No level ${request.level}`);
+      if (!request.shapes.includes('ranges')) return failure('not-served', `The ${format} source serves ranges only`);
       const got = rowsIn(sys, request.start, request.end);
-      if (got.length / 3 > maxRows)
-        return Promise.resolve(failure('too-large', `${got.length / 3} rows in one region`));
-      return Promise.resolve({ ok: true as const, tables: { ranges: rangesOf(sys, got, fields) } });
-    },
+      if (got.length / 3 > maxRows) return failure('too-large', `${got.length / 3} rows in one region`);
+      return { ok: true as const, tables: { ranges: rangesOf(sys, got, fields) } };
+    }),
     findNames(text, opts, signal) {
       if (signal.aborted) return Promise.reject(abortError());
       return Promise.resolve(names.find(text, Math.max(0, Math.floor(opts.max ?? 20)), opts.prefix ?? false));

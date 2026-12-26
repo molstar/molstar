@@ -33,6 +33,13 @@
     gap: var(--msui-space-1);
   }
 
+  /* A finger's buttons, whatever the row around is. */
+  &[data-size="lg"] {
+    --msui-row: 44px;
+    --msui-icon: 20px;
+    --msui-text-xs: var(--msui-text-sm);
+  }
+
   /* Steps only (no scrubber), or the clip folded: as wide as its buttons. Not a size container then: inline-size
      containment would size it as if empty (and its narrow steps would hide the position). */
   &:not(:has([data-grow])) {
@@ -155,6 +162,20 @@
   white-space: nowrap;
 }
 
+/* The position that opens the steps' list: quiet at rest as the buttons beside it, its chevron the sign. */
+.barPosition.msui-button-button.msui-button-button:where(
+  :not(:hover, :active, [aria-expanded="true"], [aria-pressed], [aria-busy])
+) {
+  background: transparent;
+  box-shadow: none;
+}
+
+.barOpens {
+  --msui-icon-size: var(--msui-icon-sm);
+
+  display: inline-flex;
+}
+
 /* The position takes the keyboard's focus (its tooltip, the step's title). */
 .barPosition:focus-visible {
   outline: 2px solid var(--msui-focus);
@@ -181,10 +202,23 @@
   }
 }
 
+/* (a finger's buttons take the room of it sooner) */
+@container msui-playback (width < 460px) {
+  .playbackBar[data-size="lg"] .barTime {
+    display: none;
+  }
+}
+
 @container msui-playback (width < 280px) {
   .barPosition:where(:not(.msui-button-button)),
   .barPosition.msui-button-button,
   .barMark {
+    display: none;
+  }
+}
+
+@container msui-playback (width < 368px) {
+  .playbackBar[data-size="lg"] :is(.barPosition.msui-button-button, .barPosition, .barMark) {
     display: none;
   }
 }

@@ -66,6 +66,12 @@
 - A colour by a data column a copy: one read every kind does.
 - No page on levels of detail in `apps/docs`.
 
+## Vertex arenas
+
+- An arena's triangle buffer is made smaller only down to its last range in use (`trimTriangleBuffer`, no compaction): a
+  surface in its second half holds the whole. In a test's leavings (1.9 M triangles, 23 MB) 5.8 MB of it was free; at
+  most the buffer less that surface, up to the storage buffer limit.
+
 ## Occlusion
 
 - A list's density grid holds all its particles: targets a representation does not draw still hide what is behind.

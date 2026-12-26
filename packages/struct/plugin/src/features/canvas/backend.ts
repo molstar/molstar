@@ -19,6 +19,8 @@ export interface CanvasBackend {
   readonly named: readonly GraphicsBackendDescriptor[];
   /** What it is tried as beside others (WebGPU steps back where WebGL has more features); default `named`. */
   readonly auto?: readonly GraphicsBackendDescriptor[];
+  /** A lazy one's: asks for its code ahead of a canvas (`requestViewCode`). */
+  readonly request?: () => Promise<unknown>;
 }
 
 /**

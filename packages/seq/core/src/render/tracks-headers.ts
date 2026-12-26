@@ -83,8 +83,8 @@ export function trackHeaderOf(
   config: RenderConfig,
   group?: ResolvedTrackGroup,
 ): { readonly header: HeaderLine; readonly labelY: number } | undefined {
-  // a navigator's picture has no label lane
-  if (input.picture) return undefined;
+  // a navigator's picture has no label lane, nor has a view with no label column (a lens)
+  if (input.picture || config.labelWidth <= 0) return undefined;
   // its layers', then its `section` layers' (pairs: laid out once a section)
   let filtered: { layer: string; count: number }[] | undefined;
   for (let i = 0; i < layers.length; i++) {

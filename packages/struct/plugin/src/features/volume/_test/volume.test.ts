@@ -251,10 +251,14 @@ describe('a pasted map', () => {
     expect(p.host.engine.state.data.cells.size).toBe(before);
   });
 
-  it("bytes that are not a map are `struct.data.unreadable`, never the engine's words (its reader reverts)", async () => {
+  it("bytes that are not a map are `struct.data.unreadable`, with the reader's reason (its reader reverts)", async () => {
     const before = p.host.engine.state.data.cells.size;
     const r = await p.api.data.loadData({ data: new Uint8Array(300), format: 'ccp4' });
     expect(r).toMatchObject({ ok: false, detail: { code: 'struct.data.unreadable', data: { format: 'ccp4' } } });
+    // the reader's reason; nothing of a binary file
+    expect((r as { message: string }).message).toBe(
+      'The data could not be read as CCP4/MRC/MAP: ccp4 format error, missing "MAP " string.',
+    );
     expect(p.host.engine.state.data.cells.size).toBe(before);
   });
 });

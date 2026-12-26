@@ -118,25 +118,19 @@ export function rootKeys(root: HTMLElement, options: RootKeysOptions): EscapeLad
     }),
   );
 
-  // The focus on nothing: a key on the page's body is this root's after a press on it where nothing takes the focus,
-  // or when its menu closed and left the focus there (what opened it gone; then the menu's key alone).
-  let pressed = false;
+  // The focus on nothing (what had it went, or a press where nothing takes it): a key on the page's body is of what had
+  // the last press or focus; nothing's at the start, so of two roots one at most answers. An open menu of this root takes
+  // its own until that is elsewhere on the page (another app, the host).
+  let last: 'root' | 'content' | 'elsewhere' | undefined;
+  // the menu closed and what opened it is gone: its key alone, also with the pointer over the content
   let orphaned = false;
-  // the last press or focus was elsewhere on the page (another app, the host): the open menu takes no key either
-  let elsewhere = false;
+  const used = (e: Event) => {
+    last = !e.composedPath().includes(root) ? 'elsewhere' : within(e, root, content) ? 'content' : 'root';
+  };
   offs.push(
-    base(
-      doc,
-      'pointerdown',
-      (e) => {
-        elsewhere = !e.composedPath().includes(root);
-        pressed = !elsewhere && !within(e, root, content);
-      },
-      { capture: true },
-    ),
+    base(doc, 'pointerdown', used, { capture: true }),
     base(doc, 'focusin', (e) => {
-      elsewhere = !e.composedPath().includes(root);
-      pressed = false;
+      used(e);
       orphaned = false;
     }),
   );
@@ -144,10 +138,10 @@ export function rootKeys(root: HTMLElement, options: RootKeysOptions): EscapeLad
   const overContent = () => !!content && [...root.querySelectorAll(content)].some((el) => el.matches(':hover'));
   const onBodyKey = (e: KeyboardEvent): boolean => {
     if (!menuOpen()) {
-      if (pressed && !overContent()) return ladder.handle(e) || commands.handleKey(e);
+      if (last === 'root' && !overContent()) return ladder.handle(e) || commands.handleKey(e);
       return orphaned && isMenuKey(e) && commands.handleKey(e);
     }
-    if (elsewhere) return false;
+    if (last === 'elsewhere') return false;
     if (e.key === 'Escape') {
       // one press, one rung; one the ladder leaves (a composition's) closes the menu
       if (!ladder.handle(e)) menu!.close();

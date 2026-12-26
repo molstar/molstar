@@ -152,7 +152,7 @@ describe('ParamsForm object list', () => {
     expect((form.values.value as any).channels).toEqual([{ name: 'renamed', level: 5 }]);
   });
 
-  it("an item with a color shows it as a swatch and its channels, never a raw 0xffffff (a light's list)", async () => {
+  it("an item with a color shows it as a swatch and its name, never a raw 0xffffff (a light's list)", async () => {
     const form = new ParamsFormModel({
       light: PD.ObjectList(
         { color: PD.Color(Color(0xffffff)), intensity: PD.Numeric(0.6) },
@@ -167,7 +167,7 @@ describe('ParamsForm object list', () => {
     await flush();
     const [light, named] = [...container.querySelectorAll<HTMLElement>(`.${classes.itemRow}`)];
     expect(light.textContent).not.toContain('0xffffff');
-    expect(light.querySelector(`.${classes.itemLabel}`)!.textContent).toBe('255, 255, 255');
+    expect(light.querySelector(`.${classes.itemLabel}`)!.textContent).toBe('white');
     expect(light.querySelector<HTMLElement>(`.${classes.swatch}`)!.style.background).toBeTruthy();
     // a label of its own stays, the swatch before it
     expect(named.querySelector(`.${classes.itemLabel}`)!.textContent).toBe('Key');

@@ -31,7 +31,7 @@ import {
   type MovePlacement,
   type MoveSetArgs,
 } from './area.js';
-import { matrixNow } from './matrix.js';
+import { matrixLoaded, matrixNow } from './matrix.js';
 import { type Placement, placementPose, readPose, turnOf, withPose } from './pose.js';
 
 export { matrixNow };
@@ -283,12 +283,13 @@ export function moveRuns(ctx: StructFeatureContext) {
     },
     async reset(args: { ref: Ref }, signal: AbortSignal, options: RunOptions) {
       const { node, kind, placement } = placementOf(args.ref);
-      if (Mat4.isIdentity(placement.matrix)) return Unchanged(`'${node.label}' is where it was loaded`);
+      const loaded = matrixLoaded(ctx.engine, kind, args.ref);
+      if (Mat4.areEqual(placement.matrix, loaded, 1e-9)) return Unchanged(`'${node.label}' is where it was loaded`);
       await write(
         args.ref,
         kind,
         node.label,
-        Mat4.identity(),
+        loaded,
         { signal: options?.signal ?? signal, origin: options?.origin },
         true,
       );
