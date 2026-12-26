@@ -212,6 +212,8 @@ export interface LammpsFrame {
   atomId: Column<number>;
   moleculeId: Column<number>;
   atomType: Column<number>;
+  /** The element column (when dumped): what the run's author named each atom type, any text */
+  element?: Column<string>;
   x: Column<number>;
   y: Column<number>;
   z: Column<number>;

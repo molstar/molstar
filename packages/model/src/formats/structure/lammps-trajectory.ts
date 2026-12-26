@@ -17,12 +17,14 @@ import {
 import { Model } from '@molstar/model/model/structure/model';
 import { type RuntimeContext, Task } from '@molstar/core/task';
 import { Column, Table } from '@molstar/core/data/db';
+import { SortedArray } from '@molstar/core/data/int';
 import { Vec3 } from '@molstar/core/math/linear-algebra';
 import type { Trajectory } from '@molstar/model/model/structure';
 import { BasicSchema, createBasic } from './basic/schema.js';
 import { ComponentBuilder } from './common/component.js';
 import { EntityBuilder } from './common/entity.js';
 import { createModels } from './basic/parser.js';
+import { AtomicNumbers } from '@molstar/model/model/structure/model/properties/atomic';
 import { MoleculeType } from '@molstar/model/model/structure/model/types';
 import type { ModelFormat } from '../format.js';
 import { ModelSymmetry } from './property/symmetry.js';
@@ -35,42 +37,53 @@ import { lammpsPeriodicBox } from './common/lammps-box.js';
  * are distributed and migrate between domains rather than their id. That order also
  * generally does not match a separately-loaded topology (e.g. a sorted `.data`
  * file). Each atom row carries its `id`, so we scatter every frame into canonical
- * id order (row for `id` lands at 0-based array slot `id - 1`) to keep all frames
- * consistent with each other and with the topology. Without this, coordinates land
- * on the wrong atoms.
- * (Dumps written with `dump_modify sort id` are already ordered and hit the
- * identity fast-path below.)
+ * id order (the row with the k-th smallest id lands at slot k; `id - 1` in a dump of
+ * all atoms, whose ids are 1..count) to keep all frames consistent with each other and
+ * with the topology. Without this, coordinates land on the wrong atoms.
+ * (Dumps written with `dump_modify sort id` are already ordered and need no
+ * permutation.)
  *
  * Returns the source-row -> canonical-index permutation, or `undefined` when no
- * reordering is needed (rows already in id order) or the ids are not a contiguous
- * 1..count set - in both cases callers keep file order. Allocates the permutation
- * only once a row is found out of order, in a single pass (`atomId.value` parses a
- * token, so it is read exactly once per row).
+ * reordering is needed (rows already in id order) or the ids do not tell the atoms
+ * apart (a duplicate, no `id` column) - in both cases callers keep file order.
+ * `atomId.value` parses a token, so it is read exactly once per row.
  */
 export function getCanonicalOrder(frame: Pick<LammpsFrame, 'count' | 'atomId'>): Int32Array | undefined {
   const { count, atomId } = frame;
-  let order: Int32Array | undefined;
-  let seen: Uint8Array | undefined;
+  // doubles: LAMMPS built with `-DLAMMPS_BIGBIG` has 64-bit ids
+  const ids = new Float64Array(count);
+  let isOrdered = true;
+  let min = Infinity;
+  let max = -Infinity;
   for (let j = 0; j < count; j++) {
-    const dst = atomId.value(j) - 1;
-    if (dst < 0 || dst >= count) return undefined;
-    if (!order) {
-      // in order so far (id === row + 1): nothing to permute yet
-      if (dst === j) continue;
-      // out of order, but dst falls in the already-filled prefix [0, j): duplicate id, reject
-      if (dst < j) return undefined;
-      // first out-of-order row: allocate and backfill the identity prefix [0, j)
-      order = new Int32Array(count);
-      seen = new Uint8Array(count);
-      for (let k = 0; k < j; k++) {
-        order[k] = k;
-        seen[k] = 1;
-      }
-    }
-    if (seen![dst]) return undefined; // seen is set with order
-    seen![dst] = 1;
-    order[j] = dst;
+    const id = atomId.value(j);
+    if (j > 0 && id <= ids[j - 1]) isOrdered = false;
+    if (id < min) min = id;
+    if (id > max) max = id;
+    ids[j] = id;
   }
+  if (isOrdered) return undefined;
+
+  const order = new Int32Array(count);
+  if (max - min + 1 === count) {
+    // consecutive ids (all atoms, or a range of them): the slot is the distance from the first
+    const seen = new Uint8Array(count);
+    for (let j = 0; j < count; j++) {
+      const dst = ids[j] - min;
+      if (seen[dst]) return undefined;
+      seen[dst] = 1;
+      order[j] = dst;
+    }
+    return order;
+  }
+
+  // ids with gaps (a group of atoms): the slot is the rank
+  const sorted = ids.slice().sort();
+  for (let j = 1; j < count; j++) {
+    if (sorted[j] === sorted[j - 1]) return undefined;
+  }
+  const ranks = SortedArray.ofSortedArray(sorted);
+  for (let j = 0; j < count; j++) order[j] = SortedArray.indexOf(ranks, ids[j]);
   return order;
 }
 
@@ -163,6 +176,7 @@ async function getModels(mol: LammpsTrajectoryFile, ctx: RuntimeContext, unitsSt
   // the topology's coordinates as the frames' (scaled ones through the tilt): bonds and ranges are found on them
   const topology = lammpsFrameCoordinates(atoms, box, scale);
   const type_symbols = new Array<string>(count);
+  const atom_types = new Array<string>(count);
   const asym_ids = new Array<string>(count);
   const id = new Int32Array(count);
   // Build the topology in canonical id order so it stays aligned with the
@@ -170,7 +184,11 @@ async function getModels(mol: LammpsTrajectoryFile, ctx: RuntimeContext, unitsSt
   const order = getCanonicalOrder(atoms);
   for (let j = 0; j < count; j++) {
     const dst = order ? order[j] : j;
-    type_symbols[dst] = atoms.atomType.value(j).toString();
+    const atomType = atoms.atomType.value(j).toString();
+    // the element the dump states (`element`, any text in LAMMPS), else the type's number: none is guessed
+    const element = atoms.element?.value(j).toUpperCase();
+    type_symbols[dst] = element && AtomicNumbers[element] !== undefined ? element : atomType;
+    atom_types[dst] = atomType;
     asym_ids[dst] = atoms.moleculeId.value(j).toString();
     id[dst] = atoms.atomId.value(j);
   }
@@ -180,12 +198,13 @@ async function getModels(mol: LammpsTrajectoryFile, ctx: RuntimeContext, unitsSt
   const seq_id = Column.ofConst(1, count, Column.Schema.int);
 
   const type_symbol = Column.ofStringArray(type_symbols);
+  const atom_type = Column.ofStringArray(atom_types);
 
   const atom_site = Table.ofPartialColumns(
     BasicSchema.atom_site,
     {
       auth_asym_id: asym_id,
-      auth_atom_id: type_symbol,
+      auth_atom_id: atom_type,
       auth_comp_id: MOL,
       auth_seq_id: seq_id,
       Cartn_x: Column.ofFloatArray(topology.x),
@@ -194,7 +213,7 @@ async function getModels(mol: LammpsTrajectoryFile, ctx: RuntimeContext, unitsSt
       id: Column.ofIntArray(id),
 
       label_asym_id: asym_id,
-      label_atom_id: type_symbol,
+      label_atom_id: atom_type,
       label_comp_id: MOL,
       label_seq_id: seq_id,
       label_entity_id: Column.ofConst('1', count, Column.Schema.str),

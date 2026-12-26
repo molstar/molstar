@@ -47,6 +47,8 @@ async function handleAtoms(state: State, count: number, parts: string[]): Promis
   const atomId = TokenBuilder.create(tokenizer.data, count * 2);
   const moleculeType = TokenBuilder.create(tokenizer.data, count * 2);
   const atomType = TokenBuilder.create(tokenizer.data, count * 2);
+  const hasElement = 'element' in columnIndexMap;
+  const element = TokenBuilder.create(tokenizer.data, hasElement ? count * 2 : 0);
   const x = TokenBuilder.create(tokenizer.data, count * 2);
   const y = TokenBuilder.create(tokenizer.data, count * 2);
   const z = TokenBuilder.create(tokenizer.data, count * 2);
@@ -65,6 +67,7 @@ async function handleAtoms(state: State, count: number, parts: string[]): Promis
   assign(columnIndexMap['id'], atomId);
   assign(columnIndexMap['mol'], moleculeType);
   assign(columnIndexMap['type'], atomType);
+  if (hasElement) assign(columnIndexMap['element'], element);
   assign(xCol, x);
   assign(yCol, y);
   assign(zCol, z);
@@ -132,6 +135,7 @@ async function handleAtoms(state: State, count: number, parts: string[]): Promis
     atomId: TokenColumn(atomId)(Column.Schema.int),
     moleculeId: TokenColumn(moleculeType)(Column.Schema.int),
     atomType: TokenColumn(atomType)(Column.Schema.int),
+    ...(hasElement ? { element: TokenColumn(element)(Column.Schema.str) } : {}),
     x: TokenColumn(x)(Column.Schema.float),
     y: TokenColumn(y)(Column.Schema.float),
     z: TokenColumn(z)(Column.Schema.float),

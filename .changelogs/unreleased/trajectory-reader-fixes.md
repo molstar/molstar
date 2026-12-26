@@ -12,6 +12,9 @@
   1000 steps: 836 → 2 ps a frame)
 - `Frame.step` of LAMMPS dumps: the step each frame was written at
 - [5.x] Fix the cells of AMBER NetCDF trajectories: their angles are read (a truncated octahedron was a rectangular box)
+- [5.x] Fix coordinates swapped between atoms in LAMMPS dumps of a part of the atoms (ids not 1..count) whose order
+  changes between frames: atoms are ordered by id
+- [5.x] LAMMPS dumps with an `element` column (`LammpsFrame.element`) have those elements; they were ignored
 
 ### Migration
 
