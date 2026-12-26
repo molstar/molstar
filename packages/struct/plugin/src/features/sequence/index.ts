@@ -599,8 +599,13 @@ class SequenceModel implements StructSequenceModel {
     if (step !== undefined) this.#byLoad.set(ref, step);
   }
 
-  /** The structure the loads being redone show, the last one's: none in an undo, whose loads were not redoable. */
+  /**
+   * The structure the loads being redone show, the last one's: none in an undo, whose loads were not redoable, nor with
+   * loads no longer followed. (A load that made no step, a host's unrecorded one, counts to the step before it: a redo
+   * of that one brings its structure back as well.)
+   */
   redoneLoad(): Ref | undefined {
+    if (!this.followsLoads) return undefined;
     const redone = new Set(this.#ctx.models.history.redoable.value.map((s) => s.id));
     let last: Ref | undefined;
     for (const [ref, step] of this.#byLoad)
