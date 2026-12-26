@@ -106,10 +106,11 @@ standalone.
   the pointer, moved there (a line that came under a resting one goes in its time: input §1), or the focus is on the
   line (`onHold`, the model's `hold`); an error has none. Under reduced motion the ring stands still, full, and the time
   still runs. With `autoDismiss` (ms) the line keeps its own timer, the same ring (the scope's `restartable`: paused
-  with hidden UI, gone with the line). An action may carry an icon (`icon`) before its label. **A message still cut is
-  whole on hover**, its detail with it, then what a press does ("… · Show the log"; styles §10, cut text); uncut, the
-  tip is the press's alone, and a pill with no press has none. Why: the words said once and gone are the ones most worth
-  reading, and the log is a step away.
+  with hidden UI, gone with the line). An action may carry an icon (`icon`) before its label. **With nothing to press, a
+  cut message is a stop of the keyboard** (its tip, as a held finger's, has the whole; there is no log to open). **A
+  message still cut is whole on hover**, its detail with it, then what a press does ("… · Show the log"; styles §10, cut
+  text); uncut, the tip is the press's alone, and a pill with no press has none. Why: the words said once and gone are
+  the ones most worth reading, and the log is a step away.
 - **`TaskPill`**: made once per id (`For` over `taskIds`), one `watch` writes it. Its first line is its label; its
   second what it does now (`StatusTask.detail`, the app's: "Waiting for the server"; else the share, `labels.progress`;
   empty, its height kept, while indeterminate with no detail), its parts and its progress bar (`role="progressbar"`,

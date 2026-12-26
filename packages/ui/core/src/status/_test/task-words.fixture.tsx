@@ -14,6 +14,7 @@ import { render } from '../../dom/index.js';
 import type { ReadonlyState } from '@molstar/core/reactive';
 import { state } from '../../state.js';
 import { adoptStyles } from '../../styles/registry.js';
+import { installTooltips } from '../../components/tooltip/tooltip.js';
 import { StatusPill, TaskPill } from '../status-line.js';
 import type { StatusTask } from '../status-model.js';
 
@@ -168,6 +169,45 @@ const taskWords = {
     await frame();
     const words = messages.querySelector('[data-tip-part]')!;
     return words.scrollHeight > words.clientHeight + 1;
+  },
+  /** The same with nothing to press: its tips are on; whether the keyboard stops at it. */
+  async plain(text: string, width: number): Promise<boolean> {
+    drop();
+    document.body.append(messages);
+    const off = render(() => {
+      installTooltips(messages);
+      return (
+        <div style={`width: ${width}px;`}>
+          <StatusPill icon={null} text={text} />
+        </div>
+      );
+    }, messages);
+    drop = () => {
+      off();
+      messages.remove();
+    };
+    await frame();
+    await frame();
+    return !!messages.querySelector('[tabindex="0"]');
+  },
+  isAt: (): boolean => messages.contains(document.activeElement),
+  /** The tip shown now. */
+  tip: (): string => messages.querySelector('[role="tooltip"]:not([hidden])')?.textContent ?? '',
+  /** A finger held on the words for as long as shows a cut text. */
+  async holdFinger(): Promise<void> {
+    const at = messages.querySelector('[data-tip-part]')!;
+    const r = at.getBoundingClientRect();
+    const init = {
+      bubbles: true,
+      pointerType: 'touch',
+      pointerId: 7,
+      isPrimary: true,
+      clientX: r.x + 9,
+      clientY: r.y + 5,
+    };
+    at.dispatchEvent(new PointerEvent('pointerdown', { ...init, button: 0, buttons: 1 }));
+    await new Promise((done) => setTimeout(done, 800));
+    at.dispatchEvent(new PointerEvent('pointerup', init));
   },
   async ready(): Promise<boolean> {
     for (let i = 0; i < 100 && !document.querySelector('[data-task]'); i++) await frame();

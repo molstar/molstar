@@ -86,4 +86,16 @@ describe('a message past its one line', () => {
     }
     expect(same).toHaveLength(1);
   });
+
+  it('with nothing to press, the keyboard and a held finger read the whole of it; one that fits is no stop', async () => {
+    expect(await page.evaluate((t) => window.taskWords.plain(t, 200), Text)).toBe(true);
+    // (past the page's other tasks, whose Cancels are stops too)
+    for (let i = 0; i < 20 && !(await page.evaluate(() => window.taskWords.isAt())); i++)
+      await page.keyboard.press('Tab');
+    await expect.poll(() => page.evaluate(() => window.taskWords.tip())).toBe(Text);
+    expect(await page.evaluate((t) => window.taskWords.plain(t, 200), Text)).toBe(true);
+    await page.evaluate(() => window.taskWords.holdFinger());
+    expect(await page.evaluate(() => window.taskWords.tip())).toBe(Text);
+    expect(await page.evaluate(() => window.taskWords.plain('Saved', 200))).toBe(false);
+  });
 });

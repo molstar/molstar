@@ -387,6 +387,14 @@ export function StatusPill(props: StatusPillProps) {
     // again when its words change (and when its room does: `fitCompact`); a listener, not a render of the line's
     if (isState(props.text)) onCleanup(listen(props.text, refit));
   }
+  // nothing to press opens the whole of it: while cut, the keyboard stops at it, and its tip has the words (status §2)
+  if (!props.onClick) {
+    const main = words.parentElement!;
+    const stop = () => setAttr(main, 'tabindex', isCutBelow(words) ? '0' : false);
+    const refit = fitCompact(words, () => (stop(), true), state(false));
+    refit();
+    if (isState(props.text)) onCleanup(listen(props.text, refit));
+  }
   return el;
 }
 

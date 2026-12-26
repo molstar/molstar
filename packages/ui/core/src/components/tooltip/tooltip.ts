@@ -383,8 +383,10 @@ function titledBetween(at: Element | null, anchor: HTMLElement): boolean {
 }
 
 /** Cut off by more than rounding (scrollWidth rounds a fractional width up, clientWidth down: text that fits can read
- * 1 px over). */
-const cut = (el: HTMLElement) => el.scrollWidth - el.clientWidth > 1;
+ * 1 px over), or held to its lines (`line-clamp`), whose rest is below. */
+const cut = (el: HTMLElement) =>
+  el.scrollWidth - el.clientWidth > 1 ||
+  (el.scrollHeight - el.clientHeight > 1 && /^\d/.test(getComputedStyle(el).webkitLineClamp));
 
 /** A part of a line that does not fit after what it trails: gone below it, whole (`CutLine`, styles §10). */
 function gone(part: HTMLElement): boolean {
