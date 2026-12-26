@@ -481,7 +481,14 @@ async function buildPackage(rawPkg, variant) {
   );
 }
 const contexts = [];
-await Promise.all(selected.map((p) => buildPackage(p)));
+// a few at a time: all at once (forty and more) hold their outputs together, and took a CI runner's memory
+const BuildsAtOnce = 6;
+const waiting = [...selected];
+await Promise.all(
+  Array.from({ length: BuildsAtOnce }, async () => {
+    for (let p = waiting.shift(); p; p = waiting.shift()) await buildPackage(p);
+  }),
+);
 if (variants && !dev) {
   for (const p of selected) {
     for (const variant of Object.keys(pkgInfo(p).config.variants ?? {})) await buildPackage(p, variant);
