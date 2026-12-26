@@ -1,0 +1,53 @@
+{
+  "name": "@molstar/struct-own-words-example",
+  "version": "6.0.0-dev.0",
+  "private": true,
+  "type": "module",
+  "description": "Struct*: words of your own in selections and commands",
+  "license": "MIT",
+  "engines": {
+    "node": ">=22.13.0"
+  },
+  "exports": {
+    "./start": {
+      "molstar-src": "./src/start.ts",
+      "types": "./lib/start.d.ts",
+      "import": "./lib/start.js"
+    },
+    "./src/*": "./src/*",
+    "./src/_test/*": null
+  },
+  "files": [
+    "lib",
+    "src",
+    "!**/_test/**"
+  ],
+  "scripts": {
+    "build": "node ../../scripts/esbuild/app.mjs examples/struct-own-words --prd",
+    "typecheck": "tsc -b",
+    "dev": "node ../../scripts/esbuild/app.mjs examples/struct-own-words --dev"
+  },
+  "dependencies": {
+    "@molstar/command-language-extension": "workspace:^",
+    "@molstar/core": "workspace:^",
+    "@molstar/engine": "workspace:^",
+    "@molstar/graphics": "workspace:^",
+    "@molstar/model": "workspace:^",
+    "@molstar/struct-plugin": "workspace:^",
+    "@molstar/struct-query-language": "workspace:^",
+    "@molstar/struct-viewer": "workspace:^",
+    "@molstar/ui": "workspace:^",
+    "tslib": "catalog:"
+  },
+  "devDependencies": {
+    "@types/node": "catalog:",
+    "@types/webxr": "catalog:",
+    "typescript": "catalog:",
+    "vitest": "catalog:"
+  },
+  "molstar": {
+    "entry": "src/index.ts",
+    "format": "esm",
+    "filename": "index.js"
+  }
+}

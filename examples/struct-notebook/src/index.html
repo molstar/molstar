@@ -1,0 +1,207 @@
+<!DOCTYPE html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>Struct*: a figure in a notebook</title>
+    <link rel="stylesheet" href="./molstar.css" />
+    <style>
+      .page {
+        --desk: #f4f2ec;
+        --paper: #fffefa;
+        --ink: #24272b;
+        --quiet: #696c70;
+        --line: #dfdbd0;
+        --accent: #1f6f6b;
+        --sans: 'Avenir Next', 'Segoe UI', system-ui, sans-serif;
+        --serif: 'Iowan Old Style', 'Palatino Linotype', Georgia, serif;
+        box-sizing: border-box;
+        min-height: 100vh;
+        container-type: inline-size;
+        background: var(--desk);
+        color: var(--ink);
+        font: 15px / 1.5 var(--sans);
+      }
+      .page[data-page='dark'] {
+        --desk: #141617;
+        --paper: #1c1f20;
+        --ink: #e6e5df;
+        --quiet: #a0a29e;
+        --line: #34383a;
+        --accent: #6fc4bd;
+      }
+      .page > header {
+        display: flex;
+        align-items: center;
+        gap: 12px;
+        padding: 12px 20px;
+        border-bottom: 1px solid var(--line);
+        background: var(--paper);
+      }
+      .page > header b {
+        flex: 1;
+        font-weight: 600;
+      }
+      .page > header span,
+      .page #saved {
+        color: var(--quiet);
+        font-weight: 400;
+      }
+      .page button:is(#theme, #save) {
+        padding: 5px 12px;
+        border: 1px solid var(--line);
+        border-radius: 8px;
+        background: none;
+        color: inherit;
+        font: inherit;
+        font-size: 14px;
+        white-space: nowrap;
+        cursor: pointer;
+      }
+      .page button:is(#theme, #save):hover:enabled {
+        border-color: var(--accent);
+      }
+      .page button:disabled {
+        opacity: 0.5;
+        cursor: default;
+      }
+      .page .entry {
+        display: grid;
+        grid-template-columns: minmax(0, 1fr) 300px;
+        align-items: start;
+        gap: 0 32px;
+        max-width: 1120px;
+        margin: 0 auto;
+        padding: 28px 24px 48px;
+      }
+      .page .text {
+        grid-column: 1;
+        max-width: 68ch;
+        font: 17px / 1.6 var(--serif);
+      }
+      .page h1 {
+        margin: 0 0 8px;
+        font: 600 30px / 1.2 var(--serif);
+      }
+      .page .text p {
+        margin: 0 0 18px;
+      }
+      .page figure {
+        grid-column: 1;
+        overflow: hidden;
+        margin: 0 0 24px;
+        border: 1px solid var(--line);
+        border-radius: 10px;
+        background: var(--paper);
+      }
+      .page #figure {
+        height: 420px;
+      }
+      .page figcaption {
+        padding: 12px 20px;
+        border-block: 1px solid var(--line);
+        color: var(--quiet);
+        font-size: 14px;
+      }
+      .page figcaption b {
+        color: var(--ink);
+      }
+      .page #details {
+        max-height: 420px;
+        padding-block: 8px;
+      }
+      /* beside the figure, not the text above it */
+      .page .margin {
+        grid-area: 2 / 2;
+        padding-inline-start: 16px;
+        border-inline-start: 1px solid var(--line);
+      }
+      .page h2 {
+        margin: 0 0 6px;
+        font-size: 15px;
+        font-weight: 600;
+      }
+      .page .notes {
+        grid-column: 1;
+      }
+      .page textarea {
+        box-sizing: border-box;
+        width: 100%;
+        min-height: 96px;
+        padding: 12px 16px;
+        border: 1px solid var(--line);
+        border-radius: 10px;
+        background: var(--paper);
+        color: inherit;
+        font: 17px / 1.6 var(--serif);
+        resize: vertical;
+      }
+      .page textarea::placeholder {
+        color: var(--quiet);
+      }
+      @container (max-width: 760px) {
+        .page > header {
+          flex-wrap: wrap;
+        }
+        .page > header b {
+          flex-basis: 100%;
+        }
+        .page #saved {
+          flex: 1;
+        }
+        .page .entry {
+          grid-template-columns: minmax(0, 1fr);
+          padding: 20px 16px 32px;
+        }
+        .page h1 {
+          font-size: 25px;
+        }
+        .page #figure {
+          height: 320px;
+        }
+        .page .margin {
+          grid-area: auto;
+          margin-bottom: 24px;
+          padding: 0;
+          border: 0;
+        }
+      }
+    </style>
+  </head>
+  <body style="margin: 0">
+    <main class="page">
+      <header>
+        <b>Lab notebook <span>· Retinoid binding</span></b>
+        <span id="saved"></span>
+        <button type="button" id="save" disabled>Save entry</button>
+        <button type="button" id="theme">Dark</button>
+      </header>
+      <article class="entry">
+        <div class="text">
+          <h1>How CRABP II holds retinoic acid</h1>
+          <p>
+            Cellular retinoic acid-binding protein II closes a ten-stranded barrel around its ligand. In the crystal
+            structure (PDB 1CBS, 1.8 Å) the acid end lies deep inside, by Arg 132 and Tyr 134, and the ring looks out at
+            the lid of two helices.
+          </p>
+        </div>
+        <figure>
+          <div id="figure"></div>
+          <figcaption>
+            <b>Figure 1.</b> Retinoic acid in its pocket. Pick something in the list to change how it is drawn.
+          </figcaption>
+          <div id="details"></div>
+        </figure>
+        <aside class="margin">
+          <h2>In this figure</h2>
+          <div id="contents"></div>
+        </aside>
+        <section class="notes">
+          <h2><label for="notes">Notes</label></h2>
+          <textarea id="notes" placeholder="What you see, and what to try next"></textarea>
+        </section>
+      </article>
+    </main>
+    <script type="module" src="./index.js"></script>
+  </body>
+</html>

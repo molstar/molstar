@@ -1,0 +1,106 @@
+<!DOCTYPE html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>The zinc that holds p53 together</title>
+    <style>
+      body {
+        margin: 0;
+        background: #faf8f4;
+        color: #26303a;
+        font: 17px / 1.55 "Avenir Next", "Segoe UI", sans-serif;
+      }
+      main {
+        box-sizing: border-box;
+        max-width: 64rem;
+        margin: 0 auto;
+        padding: 32px 24px;
+      }
+      h1 {
+        margin: 0 0 8px;
+        font-size: 30px;
+        line-height: 1.2;
+      }
+      .beside {
+        display: grid;
+        grid-template-columns: 2fr 3fr;
+        gap: 28px;
+        align-items: start;
+      }
+      #picture {
+        height: 460px;
+      }
+      #steps {
+        margin: 0;
+        padding: 0;
+        list-style: none;
+      }
+      #steps button {
+        width: 100%;
+        padding: 12px 14px;
+        border: 0;
+        border-left: 3px solid #ddd6c8;
+        background: none;
+        color: inherit;
+        font: inherit;
+        text-align: left;
+        cursor: pointer;
+      }
+      #steps button[aria-pressed='true'] {
+        border-left-color: #7b5ea7;
+        background: #efeaf4;
+      }
+      #steps strong {
+        display: block;
+      }
+      @media (max-width: 640px) {
+        .beside {
+          grid-template-columns: 1fr;
+        }
+        #picture {
+          order: -1;
+          height: 340px;
+        }
+      }
+    </style>
+  </head>
+  <body>
+    <main>
+      <h1>The zinc that holds p53 together</h1>
+      <p>
+        p53 guards a cell against cancer by reading its DNA. One zinc ion keeps the reading part in shape. Without it
+        the protein unfolds and lets go.
+      </p>
+      <div class="beside">
+        <ul id="steps">
+          <li>
+            <button type="button" value="dna" aria-pressed="true">
+              <strong>On the DNA</strong> Three copies of p53 sit on the double helix, each with its zinc.
+            </button>
+          </li>
+          <li>
+            <button type="button" value="letters" aria-pressed="false">
+              <strong>Reading the letters</strong> The backbone of DNA is alike everywhere, its bases are not. Lysine
+              120 and arginine 280 of one p53 (blue) reach in, to within 4 Å of four bases (brown).
+            </button>
+          </li>
+          <li>
+            <button type="button" value="zinc" aria-pressed="false">
+              <strong>Four residues hold it</strong> Three cysteines by their sulfur and a histidine by its nitrogen,
+              each a little over 2 Å away.
+            </button>
+          </li>
+          <li>
+            <button type="button" value="shape" aria-pressed="false">
+              <strong>In a tetrahedron</strong> Four neighbors as far apart as they can be: about 109° between any two.
+            </button>
+          </li>
+        </ul>
+        <div id="picture"></div>
+      </div>
+      <p><small>Structure: PDB 1TUP.</small></p>
+    </main>
+    <script type="module" src="./index.js"></script>
+  </body>
+</html>

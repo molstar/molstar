@@ -1,0 +1,28 @@
+{
+  "extends": "../../tsconfig.base.json",
+  "compilerOptions": {
+    "rootDir": "src",
+    "outDir": "lib",
+    "tsBuildInfoFile": "lib/tsconfig.tsbuildinfo",
+    "lib": ["ES2023", "DOM", "DOM.Iterable"]
+  },
+  "include": ["src/**/*"],
+  "exclude": ["src/**/_test/**"],
+  "references": [
+    {
+      "path": "../../packages/engine/core"
+    },
+    {
+      "path": "../../packages/struct/plugin"
+    },
+    {
+      "path": "../../packages/struct/viewer"
+    },
+    {
+      "path": "../../packages/seq/viewer"
+    },
+    {
+      "path": "../../packages/extensions/parts"
+    }
+  ]
+}

@@ -48,6 +48,8 @@ for (const language of ['mol-script', 'pymol', 'vmd', 'jmol']) {
 }
 assert.equal(expressionValidationIssues(B.re('^C')), undefined);
 assert.throws(() => compileScript('pymol', '('));
+// ChimeraX's text compiles for authoring; no format holds it
+assert.equal(expressionValidationIssues(compileScript('chimerax', '/A:45-60 & ~@CA')), undefined);
 assert.equal(expressionValidationIssues(compileScript('mol-script', '(sel.atom.res true)')), undefined);
 assert.throws(() => compileScript('mol-script', '(sel.atom.res :typo true)'), /Unknown argument 'typo'/);
 assert.throws(

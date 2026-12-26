@@ -2,7 +2,21 @@
   "name": "molstar",
   "version": "6.0.0-dev.1",
   "type": "module",
-  "description": "Mol* browser distribution: the Viewer and MVS Stories as script-tag bundles and browser ES modules",
+  "description": "Show molecules and sequences in a web page from a CDN or npm: proteins, nucleic acids, ligands, density maps, alignments. One script or ES module, no build.",
+  "keywords": [
+    "molstar",
+    "molecule",
+    "protein",
+    "molecule-viewer",
+    "3d",
+    "pdb",
+    "mmcif",
+    "protein-viewer",
+    "alphafold",
+    "cdn",
+    "sequence-viewer",
+    "molecular-visualization"
+  ],
   "license": "MIT",
   "repository": {
     "type": "git",
@@ -10,13 +24,35 @@
     "directory": "distributions/molstar"
   },
   "files": [
+    "lib",
+    "src",
+    "build/view",
     "build/viewer",
     "build/mvs-stories",
     "build/esm",
+    "5.x-lib-moved-see-molstar.org-docs-v6-migrating.cjs",
+    "!**/_test/**",
     "!**/*.tsbuildinfo"
   ],
+  "main": "./lib/index.js",
+  "module": "./lib/index.js",
+  "types": "./lib/index.d.ts",
+  "jsdelivr": "./build/view/molstar-view.global.js",
+  "unpkg": "./build/view/molstar-view.global.js",
+  "exports": {
+    ".": {
+      "molstar-src": "./src/index.ts",
+      "types": "./lib/index.d.ts",
+      "import": "./lib/index.js",
+      "default": "./lib/index.js"
+    },
+    "./build/*": "./build/*",
+    "./lib/*": "./5.x-lib-moved-see-molstar.org-docs-v6-migrating.cjs",
+    "./package.json": "./package.json"
+  },
   "scripts": {
-    "build": "node ../../scripts/distribution.mjs"
+    "build": "node ../../scripts/distribution.mjs",
+    "typecheck:test": "tsc -p tsconfig.test.json"
   },
   "homepage": "https://molstar.org",
   "bugs": {
@@ -28,5 +64,26 @@
   "publishConfig": {
     "access": "public",
     "tag": "dev"
+  },
+  "dependencies": {
+    "@molstar/core": "workspace:^",
+    "@molstar/engine": "workspace:^",
+    "@molstar/graphics": "workspace:^",
+    "@molstar/io": "workspace:^",
+    "@molstar/model": "workspace:^",
+    "@molstar/model-archive-extension": "workspace:^",
+    "@molstar/mvs-builder": "workspace:^",
+    "@molstar/parts-extension": "workspace:^",
+    "@molstar/seq-viewer": "workspace:^",
+    "@molstar/struct-plugin": "workspace:^",
+    "@molstar/struct-query-language": "workspace:^",
+    "@molstar/struct-viewer": "workspace:^",
+    "@molstar/ui": "workspace:^",
+    "tslib": "catalog:"
+  },
+  "devDependencies": {
+    "@types/webxr": "catalog:",
+    "typescript": "catalog:",
+    "vitest": "catalog:"
   }
 }

@@ -1,0 +1,89 @@
+<!DOCTYPE html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>Lab notebook: how CRABP2 holds retinoic acid</title>
+    <style>
+      .page {
+        box-sizing: border-box;
+        max-width: 900px;
+        min-height: 100vh;
+        margin: 0 auto;
+        padding: 28px 24px;
+        color: #1f2933;
+        font: 16px / 1.55 system-ui, sans-serif;
+      }
+      .page h1 {
+        margin: 0 0 4px;
+        font-size: 24px;
+      }
+      .page p {
+        margin: 0 0 14px;
+        max-width: 44em;
+      }
+      .page #structure {
+        height: 420px;
+        margin: 0 0 14px;
+        border: 1px solid #d5dbe1;
+        border-radius: 8px;
+        overflow: hidden;
+      }
+      .page form {
+        display: flex;
+        gap: 8px;
+        margin: 0 0 10px;
+      }
+      .page input {
+        flex: 1;
+        min-width: 0;
+        padding: 8px 10px;
+        border: 1px solid #9aa5b1;
+        border-radius: 6px;
+        font: 15px ui-monospace, monospace;
+      }
+      .page button {
+        padding: 6px 12px;
+        border: 1px solid #9aa5b1;
+        border-radius: 6px;
+        background: #f5f7fa;
+        color: inherit;
+        font: inherit;
+        cursor: pointer;
+      }
+      .page .examples {
+        display: flex;
+        flex-wrap: wrap;
+        gap: 6px;
+      }
+      .page .examples button {
+        font: 13px ui-monospace, monospace;
+      }
+    </style>
+  </head>
+  <body style="margin: 0">
+    <main class="page">
+      <h1>How CRABP2 holds retinoic acid</h1>
+      <p>
+        The acid group is held by three residues at the bottom of the barrel; the rest of the pocket is greasy. Color
+        any part of it: <code>pocket</code>, <code>role</code> and <code>hydropathy</code> are words of this notebook,
+        the others are PyMOL’s. A selection from your ChimeraX notes works with <code>chimerax:</code> before it.
+      </p>
+      <div id="structure"></div>
+      <form>
+        <input id="selection" aria-label="Selection" value="pocket and hydropathy &gt; 2" spellcheck="false" />
+        <button>Color</button>
+        <button type="button" id="closer">Closer look</button>
+      </form>
+      <p class="examples">
+        <button type="button">role anchor</button>
+        <button type="button">pocket and role lid</button>
+        <button type="button">pocket and hydropathy &gt; 2</button>
+        <button type="button">hydropathy &lt; -3 and not pocket</button>
+        <button type="button">chimerax: ligand :&lt;4 &amp; protein &amp; ~backbone</button>
+      </p>
+      <p id="said" role="status"></p>
+    </main>
+    <script type="module" src="./index.js"></script>
+  </body>
+</html>

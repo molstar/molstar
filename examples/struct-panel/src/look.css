@@ -1,0 +1,17 @@
+/**
+ * Copyright (c) 2026 mol* contributors, licensed under MIT, See LICENSE file for more info.
+ *
+ * @author David Sehnal <david.sehnal@gmail.com>
+ */
+
+/* The panel has no background, border or title: those are the page's. It is light or dark by the page behind it. */
+#export [data-struct-viewer] {
+  --msui-fg: var(--ink);
+  --msui-accent: var(--accent);
+  --msui-font-sans: var(--font);
+  /* its text on the page's text line */
+  --msui-inset: 20px;
+}
+#export .copy {
+  margin-inline: var(--msui-inner);
+}

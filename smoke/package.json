@@ -7,6 +7,7 @@
     "smoke:node": "node ./run.mjs node",
     "smoke:types": "node ./run.mjs types",
     "smoke:browser": "node ./run.mjs browser",
+    "smoke:pages": "node ./run.mjs pages",
     "smoke:source": "node ./run.mjs source",
     "smoke:slim": "node ./run.mjs slim",
     "smoke:frames": "node ./run.mjs frames",

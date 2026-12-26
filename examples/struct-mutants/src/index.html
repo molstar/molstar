@@ -1,0 +1,241 @@
+<!DOCTYPE html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>Struct*: picking residues in your page</title>
+    <link rel="stylesheet" href="./molstar.css" />
+    <style>
+      .page {
+        --desk: #f1f0f4;
+        --paper: #ffffff;
+        --ink: #25212e;
+        --quiet: #696377;
+        --line: #dfdce6;
+        --accent: #6a3fb5;
+        --font: 'Avenir Next', 'Segoe UI', system-ui, sans-serif;
+        box-sizing: border-box;
+        min-height: 100vh;
+        container-type: inline-size;
+        background: var(--desk);
+        color: var(--ink);
+        font: 15px / 1.5 var(--font);
+      }
+      .page[data-page='dark'] {
+        --desk: #131118;
+        --paper: #1c1923;
+        --ink: #e8e4f0;
+        --quiet: #a098b0;
+        --line: #332e3e;
+        --accent: #b797f3;
+      }
+      .page > header {
+        display: flex;
+        align-items: center;
+        gap: 12px;
+        padding: 12px 20px;
+        border-bottom: 1px solid var(--line);
+        background: var(--paper);
+      }
+      .page > header b {
+        flex: 1;
+        font-weight: 600;
+      }
+      .page > header span {
+        color: var(--quiet);
+        font-weight: 400;
+      }
+      .page button:is(#theme, #copy) {
+        padding: 5px 12px;
+        border: 1px solid var(--line);
+        border-radius: 8px;
+        background: none;
+        color: inherit;
+        font: inherit;
+        white-space: nowrap;
+        font-size: 14px;
+        cursor: pointer;
+      }
+      .page button:is(#theme, #copy):hover:enabled {
+        border-color: var(--accent);
+      }
+      .page button:disabled {
+        opacity: 0.5;
+        cursor: default;
+      }
+      .page .desk {
+        display: grid;
+        grid-template-columns: minmax(0, 1fr) 330px;
+        align-items: start;
+        gap: 20px;
+        max-width: 1240px;
+        margin: 0 auto;
+        padding: 20px;
+      }
+      .page :is(.picture, .plan, .side) {
+        overflow: hidden;
+        border: 1px solid var(--line);
+        border-radius: 14px;
+        background: var(--paper);
+      }
+      .page .side {
+        grid-area: 1 / 2 / span 2;
+      }
+      .page .tools {
+        display: grid;
+        grid-template-columns: minmax(0, 1fr) auto;
+        align-items: start;
+        gap: 8px 16px;
+        padding: 12px 8px;
+        border-bottom: 1px solid var(--line);
+      }
+      .page #picture {
+        height: 440px;
+      }
+      /* over the picture, so the page does not move as something is picked */
+      .page .stage {
+        position: relative;
+      }
+      .page #bar {
+        position: absolute;
+        inset: 10px 10px auto;
+        pointer-events: none; /* beside the bar, the picture */
+      }
+      .page h2 {
+        margin: 0;
+        font-size: 17px;
+        font-weight: 600;
+      }
+      .page .side > header {
+        padding: 16px 20px 6px;
+      }
+      .page .side p,
+      .page #none {
+        margin: 2px 0 0;
+        color: var(--quiet);
+        font-size: 14px;
+      }
+      .page #selection {
+        padding-bottom: 12px;
+      }
+      .page .plan > header {
+        display: flex;
+        align-items: baseline;
+        gap: 10px;
+        padding: 14px 20px 10px;
+      }
+      .page #count {
+        flex: 1;
+        color: var(--quiet);
+        font-size: 14px;
+      }
+      .page table {
+        width: 100%;
+        border-collapse: collapse;
+      }
+      .page tr {
+        border-top: 1px solid var(--line);
+      }
+      .page th {
+        width: 5em;
+        padding: 0 8px 0 20px;
+        text-align: start;
+        font-weight: 600;
+        font-variant-numeric: tabular-nums;
+      }
+      .page td:last-child {
+        width: 44px;
+      }
+      .page td input {
+        box-sizing: border-box;
+        width: 100%;
+        padding: 9px 8px;
+        border: 0;
+        background: none;
+        color: inherit;
+        font: inherit;
+      }
+      .page td input::placeholder {
+        color: var(--quiet);
+      }
+      .page td button {
+        width: 32px;
+        height: 32px;
+        border: 0;
+        border-radius: 8px;
+        background: none;
+        color: var(--quiet);
+        cursor: pointer;
+      }
+      .page td button:hover {
+        background: var(--desk);
+        color: var(--ink);
+      }
+      .page #none {
+        padding: 4px 20px 18px;
+      }
+      @container (max-width: 760px) {
+        .page .desk {
+          grid-template-columns: minmax(0, 1fr);
+          gap: 12px;
+          padding: 12px;
+        }
+        .page .side {
+          grid-area: auto;
+        }
+        .page .tools {
+          grid-template-columns: minmax(0, 1fr);
+        }
+        .page #picture {
+          height: 320px;
+        }
+        .page table {
+          font-size: 14px;
+        }
+        .page th {
+          width: 3.4em;
+          padding-inline-end: 0;
+        }
+      }
+    </style>
+  </head>
+  <body style="margin: 0">
+    <main class="page">
+      <header>
+        <b>Alanine scan <span>· p53 on its DNA (PDB 1TUP)</span></b>
+        <button type="button" id="theme">Dark</button>
+      </header>
+      <div class="desk">
+        <section class="picture" aria-label="The structure">
+          <div class="tools">
+            <div id="field"></div>
+            <div id="mode"></div>
+          </div>
+          <div class="stage">
+            <div id="picture"></div>
+            <div id="bar"></div>
+          </div>
+        </section>
+        <section class="plan">
+          <header>
+            <h2>Variants</h2>
+            <span id="count">0 variants</span>
+            <button type="button" id="copy" disabled>Copy order</button>
+          </header>
+          <table>
+            <tbody id="variants"></tbody>
+          </table>
+          <p id="none">Pick a residue on the structure, or type one, and it is listed here.</p>
+        </section>
+        <aside class="side">
+          <header>
+            <h2>Picked residues</h2>
+            <p>Grow the pick, color it, or show its side chains before you decide.</p>
+          </header>
+          <div id="selection"></div>
+        </aside>
+      </div>
+    </main>
+    <script type="module" src="./index.js"></script>
+  </body>
+</html>

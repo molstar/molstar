@@ -1,0 +1,55 @@
+{
+  "name": "@molstar/script-in-page-example",
+  "version": "6.0.0-dev.0",
+  "private": true,
+  "type": "module",
+  "description": "A practical whose picture is PyMOL commands the students write on",
+  "license": "MIT",
+  "engines": {
+    "node": ">=22.13.0"
+  },
+  "exports": {
+    "./start": {
+      "molstar-src": "./src/start.ts",
+      "types": "./lib/start.d.ts",
+      "import": "./lib/start.js"
+    },
+    "./src/*": "./src/*",
+    "./src/_test/*": null
+  },
+  "files": [
+    "lib",
+    "src",
+    "!**/_test/**"
+  ],
+  "scripts": {
+    "build": "node ../../scripts/esbuild/app.mjs examples/script-in-page --prd",
+    "typecheck": "tsc -b",
+    "dev": "node ../../scripts/esbuild/app.mjs examples/script-in-page --dev"
+  },
+  "dependencies": {
+    "@molstar/command-language-extension": "workspace:^",
+    "@molstar/core": "workspace:^",
+    "@molstar/engine": "workspace:^",
+    "@molstar/graphics": "workspace:^",
+    "@molstar/io": "workspace:^",
+    "@molstar/model": "workspace:^",
+    "@molstar/mvs-builder": "workspace:^",
+    "@molstar/struct-plugin": "workspace:^",
+    "@molstar/struct-query-language": "workspace:^",
+    "@molstar/struct-viewer": "workspace:^",
+    "@molstar/ui": "workspace:^",
+    "tslib": "catalog:"
+  },
+  "devDependencies": {
+    "@types/node": "catalog:",
+    "@types/webxr": "catalog:",
+    "typescript": "catalog:",
+    "vitest": "catalog:"
+  },
+  "molstar": {
+    "entry": "src/index.ts",
+    "format": "esm",
+    "filename": "index.js"
+  }
+}
