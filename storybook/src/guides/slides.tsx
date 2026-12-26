@@ -85,7 +85,7 @@ export const Slides: readonly Slide[] = [
     id: 'cover',
     layout: 'cover',
     title: 'Building an app with Mol* and an agent',
-    app: { bare: true },
+    app: { step: 'carrier', made: 'carrier', bare: true },
     body: () => <p class="gt-lead">A lesson about vitamin A, from an empty page, one request at a time</p>,
     notes:
       'For anyone who will ask Claude, Codex or another agent for “a page with this protein”. The molecule behind the title is live: it is the one in the app we build.',
@@ -94,16 +94,16 @@ export const Slides: readonly Slide[] = [
     id: 'the-app',
     layout: 'app',
     title: 'What we will build',
-    app: { pocket: true, sequence: true, quiz: true },
-    body: () => <p>A teacher’s page for a biology class. It ends with a question: click your answer in the picture.</p>,
+    app: { step: 'carrier', made: 'quiz', sequence: true },
+    body: () => <p>A teacher’s page for a biology class: four short steps, then a question answered in the picture.</p>,
     notes:
-      'The right answer is Arg 111: click its side chain, at the far end of the dashed line through the red ball. The page is a lesson with a picture in it, not a viewer with a text beside it.',
+      'Go through it with Next, or by the names of its steps. At the end the right answer is Arg 111: click its side chain, at the far end of the dashed line through the red ball. The page is a lesson with a picture in it, not a viewer with a text beside it.',
   },
   {
     id: 'why',
     layout: 'side',
     title: 'Why use Mol* for this?',
-    app: {},
+    app: { step: 'carrier', made: 'carrier' },
     body: () => (
       <>
         <p>
@@ -245,7 +245,7 @@ export const Slides: readonly Slide[] = [
     id: 'ask-1',
     layout: 'side',
     title: 'A page with the protein',
-    app: {},
+    app: { step: 'carrier', made: 'carrier' },
     code: 'live',
     body: () => (
       <>
@@ -267,19 +267,17 @@ export const Slides: readonly Slide[] = [
     id: 'ask-2',
     layout: 'side',
     title: 'Look into the pocket',
-    app: { pocket: true },
+    app: { step: 'pocket', made: 'pocket' },
     code: 'live',
     body: () => (
       <>
         <p>The class has seen the protein. Now to the lesson’s question:</p>
         <Prompt>
-          Now show what holds the acid in place. Zoom in, show the distances, and list the residues beside it.
+          Next step: what holds the acid in place? Zoom in, show the distances, list the residues. Let the class go back
+          and forth.
         </Prompt>
         <Source of="pocket" />
-        <p>
-          The code has no distance in it: Mol* measures each in the file. Point at a residue in the list, and it lights
-          up in the picture.
-        </p>
+        <p>A step is a list of parts; a click on its name hands the picture that list. Mol* measures the distances.</p>
       </>
     ),
     notes:
@@ -289,12 +287,12 @@ export const Slides: readonly Slide[] = [
     id: 'angle',
     layout: 'side',
     title: 'One more question, one more line',
-    app: { pocket: true, angle: true },
+    app: { step: 'water', made: 'water' },
     code: 'live',
     body: () => (
       <>
         <p>The water sits at a corner. How sharp is it?</p>
-        <Prompt>Show the angle at the water, too.</Prompt>
+        <Prompt>Make that the next step: the same picture, with the angle at the water.</Prompt>
         <Source of="angle" />
         <p>
           The page gives <code>view.update</code> its whole list again, with this in it. Mol* compares the two lists and
@@ -309,7 +307,7 @@ export const Slides: readonly Slide[] = [
     id: 'describe',
     layout: 'side',
     title: 'The agent cannot see the picture',
-    app: { pocket: true, angle: true },
+    app: { step: 'water', made: 'water' },
     code: 'live',
     body: (app) => (
       <>
@@ -331,7 +329,7 @@ export const Slides: readonly Slide[] = [
     id: 'missing',
     layout: 'side',
     title: 'A word is missing, so it adds one',
-    app: { pocket: true, named: true },
+    app: { step: 'pocket', made: 'water', named: true },
     code: 'live',
     body: () => (
       <>
@@ -351,7 +349,7 @@ export const Slides: readonly Slide[] = [
     id: 'wrong',
     layout: 'side',
     title: 'It gets a name wrong, and is told',
-    app: { pocket: true, wrong: true },
+    app: { step: 'pocket', made: 'water', wrong: true },
     code: 'live',
     body: (app) => (
       <>
@@ -377,7 +375,7 @@ export const Slides: readonly Slide[] = [
     id: 'ask-3',
     layout: 'side',
     title: 'Where in the chain?',
-    app: { pocket: true, sequence: true },
+    app: { step: 'chain', made: 'chain' },
     code: 'live',
     body: () => (
       <>
@@ -398,13 +396,13 @@ export const Slides: readonly Slide[] = [
     id: 'ask-4',
     layout: 'side',
     title: 'Ask the students',
-    app: { pocket: true, sequence: true, quiz: true },
+    app: { step: 'quiz', made: 'quiz' },
     code: 'live',
     body: () => (
       <>
         <p>The lesson has told enough. It is the class’s turn:</p>
         <Prompt>
-          Add one question they answer by clicking the structure. If they are wrong, give a hint, not the answer.
+          End with a question they answer by clicking the structure. If they are wrong, give a hint, not the answer.
         </Prompt>
         <Source of="click" />
         <p>
@@ -420,7 +418,7 @@ export const Slides: readonly Slide[] = [
     id: 'ask-5',
     layout: 'side',
     title: 'Make it ours',
-    app: { pocket: true, sequence: true, quiz: true, look: 'night' },
+    app: { step: 'quiz', made: 'quiz', look: 'night' },
     code: 'live',
     body: () => (
       <>
@@ -439,7 +437,7 @@ export const Slides: readonly Slide[] = [
     id: 'publish',
     layout: 'side',
     title: 'Ready for the class',
-    app: { pocket: true, sequence: true, quiz: true },
+    app: { step: 'quiz', made: 'quiz' },
     body: (app) => (
       <>
         <p>The help was for the agent. Before the students come, it goes:</p>
@@ -463,7 +461,7 @@ mount('picture', lesson)`}</Code>
     id: 'one-file',
     layout: 'side',
     title: 'The lesson is one HTML file',
-    app: { pocket: true, sequence: true, quiz: true },
+    app: { step: 'carrier', made: 'quiz', sequence: true },
     code: 'proposed',
     body: () => (
       <>
@@ -491,7 +489,7 @@ mount('picture', lesson)`}</Code>
     id: 'note',
     layout: 'side',
     title: 'The page tells the next agent what to do',
-    app: { pocket: true, note: true },
+    app: { step: 'pocket', made: 'quiz', note: true },
     code: 'proposed',
     body: () => (
       <>
@@ -516,7 +514,7 @@ mount('picture', lesson)`}</Code>
     id: 'student-file',
     layout: 'side',
     title: 'A student gives the same file to an agent',
-    app: { pocket: true },
+    app: { step: 'pocket', made: 'quiz' },
     body: () => (
       <>
         <Prompt who="A student asks">
@@ -542,7 +540,7 @@ mount('picture', lesson)`}</Code>
     id: 'student',
     layout: 'side',
     title: 'A student asks something else',
-    app: { pocket: true, asked: 'water' },
+    app: { step: 'pocket', made: 'quiz', asked: 'water' },
     code: 'live',
     body: () => (
       <>
@@ -562,7 +560,7 @@ mount('picture', lesson)`}</Code>
     id: 'student-number',
     layout: 'side',
     title: 'And brings another paper',
-    app: { pocket: true, sequence: true, asked: 'number' },
+    app: { step: 'pocket', made: 'quiz', sequence: true, asked: 'number' },
     body: () => (
       <>
         <p>Two papers on the same protein seem to disagree.</p>
@@ -583,7 +581,7 @@ mount('picture', lesson)`}</Code>
     id: 'check',
     layout: 'side',
     title: 'An answer you can check',
-    app: { pocket: true },
+    app: { step: 'pocket', made: 'quiz' },
     body: (app) => (
       <>
         <p>An agent can be wrong, and so can a teacher. Take one sentence of the lesson and follow it yourself:</p>

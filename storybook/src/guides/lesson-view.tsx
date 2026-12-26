@@ -10,7 +10,7 @@
 
 import { derive, type ReadonlyState } from '@molstar/core/reactive';
 import { type Child, onCleanup, Show } from '@molstar/ui/dom';
-import { type AppState, Holders, type PocketApp } from './pocket-app.js';
+import { type AppState, hasSequence, type Holder, Holders, type PocketApp, type StepId, Steps } from './pocket-app.js';
 import { type SourceId, Sources } from './sources.js';
 
 export const Structure = new URL('../../../data/examples/1cbs_full.bcif', import.meta.url).href;
@@ -28,6 +28,46 @@ function From(props: { ids: readonly SourceId[] }): Child {
         </>
       ))}
     </p>
+  );
+}
+
+/** The residues that hold the acid, each with what this step says of it. */
+function Residues(props: { app: PocketApp; says: (h: Holder) => readonly [string, string] }): Child {
+  const { app, says } = props;
+  return (
+    <ul onMouseLeave={() => app.point(undefined)}>
+      {Holders.map((h) => (
+        <li
+          tabIndex={0}
+          onMouseEnter={() => app.point(h.resi)}
+          onFocus={() => app.point(h.resi)}
+          onBlur={() => app.point(undefined)}
+        >
+          <b>{h.name}</b>
+          <span class="pa-num">{says(h)[0]}</span>
+          {says(h)[1] && <small>{says(h)[1]}</small>}
+        </li>
+      ))}
+    </ul>
+  );
+}
+
+/** The lesson's steps by name, those made so far; with one there is nowhere to go. */
+function StepNames(props: { state: ReadonlyState<AppState>; toStep: (step: StepId) => void }): Child {
+  const made = derive(props.state, (s) => Steps.findIndex((t) => t.id === s.made) + 1);
+  return (
+    <nav aria-label="Steps of the lesson" hidden={derive(made, (n) => n < 2)}>
+      {Steps.map((step, i) => (
+        <button
+          type="button"
+          hidden={derive(made, (n) => i >= n)}
+          attr:aria-current={derive(props.state, (s) => (s.step === step.id ? 'step' : null))}
+          onClick={() => props.toStep(step.id)}
+        >
+          <i>{i + 1}</i> {step.name}
+        </button>
+      ))}
+    </nav>
   );
 }
 
@@ -87,7 +127,7 @@ function Lesson(props: { app: PocketApp; state: AppState }): Child {
       </>
     );
   }
-  if (state.quiz) {
+  if (state.step === 'quiz') {
     return (
       <>
         <h4>Which residue never touches the acid?</h4>
@@ -121,27 +161,38 @@ function Lesson(props: { app: PocketApp; state: AppState }): Child {
       </>
     );
   }
-  if (state.pocket) {
+  if (state.step === 'water') {
+    return (
+      <>
+        <h4>A water in between</h4>
+        <p>
+          Arg 111 does not reach the <span class="pa-acid">acid</span>. A water, the red ball at the corner, holds on to
+          both.
+        </p>
+        <p>The picture is turned so that the corner lies flat. It measures 98°, close to a right angle.</p>
+        <From ids={['numbers', 'file']} />
+      </>
+    );
+  }
+  if (state.step === 'chain') {
+    return (
+      <>
+        <h4>Neighbors around the acid, not in the chain</h4>
+        <p>The chain folds back on itself, so residues far apart in it meet at the acid.</p>
+        <Residues app={app} says={(h) => [h.place, '']} />
+        <p>Point at one: it lights up in the picture and in the sequence.</p>
+        <From ids={['structure', 'file']} />
+      </>
+    );
+  }
+  if (state.step === 'pocket') {
     return (
       <>
         <h4>What holds the acid?</h4>
         <p>
           The end of <span class="pa-acid">retinoic acid</span> carries a charge. Three residues hold it.
         </p>
-        <ul onMouseLeave={() => app.point(undefined)}>
-          {Holders.map((h) => (
-            <li
-              tabIndex={0}
-              onMouseEnter={() => app.point(h.resi)}
-              onFocus={() => app.point(h.resi)}
-              onBlur={() => app.point(undefined)}
-            >
-              <b>{h.name}</b>
-              <span class="pa-num">{h.distance}</span>
-              <small>{h.how}</small>
-            </li>
-          ))}
-        </ul>
+        <Residues app={app} says={(h) => [h.distance, h.how]} />
         <From ids={['structure', 'file']} />
       </>
     );
@@ -182,15 +233,22 @@ function NameTip(props: { app: PocketApp }): Child {
 export function LessonFrame(props: {
   app: PocketApp;
   state: ReadonlyState<AppState>;
+  toStep: (step: StepId) => void;
   stage: HTMLElement;
   band: HTMLElement;
 }): Child {
-  const { app, state, stage, band } = props;
+  const { app, state, toStep, stage, band } = props;
+  const next = derive(state, (s) => {
+    const i = Steps.findIndex((t) => t.id === s.step);
+    // an answer or the note stands in the step's place: read it first
+    return s.step === s.made || s.asked || s.note ? undefined : Steps[i + 1];
+  });
   return (
     <article class={derive(state, (s) => `pa ${s.look === 'night' ? 'night' : ''}`)}>
       <header>
         <strong>Vitamin A and its carrier</strong>
         <span>Biology, lesson 4</span>
+        <StepNames state={state} toStep={toStep} />
       </header>
       <div class="pa-canvas">
         {stage}
@@ -204,10 +262,15 @@ export function LessonFrame(props: {
           </Show>
         ))}
       </div>
-      <aside>{derive(state, (s) => () => <Lesson app={app} state={s} />)}</aside>
+      <aside>
+        {derive(state, (s) => () => <Lesson app={app} state={s} />)}
+        <button type="button" class="pa-next" hidden={derive(next, (n) => !n)} onClick={() => toStep(next.value!.id)}>
+          Next
+        </button>
+      </aside>
       <div
         class="pa-band"
-        hidden={derive(state, (s) => !s.sequence)}
+        hidden={derive(state, (s) => !hasSequence(s))}
         attr:data-msui-theme={derive(state, (s) => (s.look === 'night' ? 'dark' : 'light'))}
       >
         {band}

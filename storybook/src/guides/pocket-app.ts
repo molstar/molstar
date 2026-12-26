@@ -14,9 +14,22 @@ import { type Part, Parts, type Place, type View } from '@molstar/parts-extensio
 import { Sequence } from '@molstar/struct-plugin/default';
 import { type PictureOf, pictureOf } from './lesson.js';
 
-export interface AppState extends Omit<PictureOf, 'also'> {
+/** The lesson, a step after another: its reader goes through them by name, or with Next. */
+export const Steps = [
+  { id: 'carrier', name: 'The carrier' },
+  { id: 'pocket', name: 'The pocket' },
+  { id: 'water', name: 'The water' },
+  { id: 'chain', name: 'The chain' },
+  { id: 'quiz', name: 'Your turn' },
+] as const;
+export type StepId = (typeof Steps)[number]['id'];
+
+export interface AppState extends Pick<PictureOf, 'named' | 'wrong' | 'look' | 'bare'> {
+  readonly step: StepId;
+  /** The last step made so far: the guide builds the lesson step by step. */
+  readonly made: StepId;
+  /** The sequence from the first step on, not only where a step needs it. */
   readonly sequence?: boolean;
-  readonly quiz?: boolean;
   /** A student's question: what else holds the water, or why another paper says 112. */
   readonly asked?: 'water' | 'number';
   /** The lesson's note for an agent that is asked about it, open. */
@@ -28,14 +41,19 @@ export interface Holder {
   readonly resi: number;
   readonly how: string;
   readonly distance: string;
+  /** Where it stands in the chain. */
+  readonly place: string;
 }
 
 /** Measured in the file: from the acid's oxygens O1 and O2 to the nearest atom. */
 export const Holders: readonly Holder[] = [
-  { name: 'Tyr 134', resi: 134, how: 'touches the acid', distance: '2.6 Å' },
-  { name: 'Arg 132', resi: 132, how: 'touches the acid', distance: '2.7 Å' },
-  { name: 'Arg 111', resi: 111, how: 'reaches it through a water', distance: '2.7 + 3.0 Å' },
+  { name: 'Tyr 134', resi: 134, how: 'touches the acid', distance: '2.6 Å', place: '134th' },
+  { name: 'Arg 132', resi: 132, how: 'touches the acid', distance: '2.7 Å', place: '2 before it' },
+  { name: 'Arg 111', resi: 111, how: 'reaches it through a water', distance: '2.7 + 3.0 Å', place: '21 before that' },
 ];
+
+/** Whether the letters are under the picture. */
+export const hasSequence = (s: AppState) => !!s.sequence || s.step === 'chain' || s.step === 'quiz';
 
 export type Answer = { readonly right: boolean; readonly text: string } | undefined;
 
@@ -66,7 +84,7 @@ export class PocketApp {
   readonly text = new State('');
   private readonly view: View<Part>;
   private band: { dispose(): void } | undefined;
-  private shown: AppState = {};
+  private shown: AppState | undefined;
   private gone = false;
 
   constructor(
@@ -103,8 +121,10 @@ export class PocketApp {
     this.shown = state;
     this.answer.set(undefined);
     this.text.set('');
-    const { sequence, asked } = state;
-    const r = await this.view.update(pictureOf({ ...state, also: asked === 'water' }));
+    const { step, asked } = state;
+    const r = await this.view.update(
+      pictureOf({ ...state, pocket: step !== 'carrier', angle: step === 'water', also: asked === 'water' }),
+    );
     if (this.gone || r.overtaken) return;
     this.said.set(r.issues.map(({ message, hint }) => (hint ? `${message}. ${hint}` : message)));
     // (a part refused on purpose leaves the picture there)
@@ -114,7 +134,7 @@ export class PocketApp {
     const text = await this.view.describe();
     if (this.gone || this.shown !== state) return;
     this.text.set(text);
-    if (!sequence) {
+    if (!hasSequence(state)) {
       this.band?.dispose();
       this.band = undefined;
     } else if (!this.band) this.band = this.withSequence(this.view, this.bandHost);
@@ -132,7 +152,7 @@ export class PocketApp {
   }
 
   private clicked(at: Place) {
-    if (this.shown.quiz && at.residue !== undefined) this.answerWith(at.residue, at.name);
+    if (this.shown?.step === 'quiz' && at.residue !== undefined) this.answerWith(at.residue, at.name);
   }
 
   /** By a click on the picture, or by the row of the list (a keyboard's way). */

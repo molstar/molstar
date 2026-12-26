@@ -73,8 +73,14 @@ guide-slides { display: block; --ink: #14212b; --dim: #55646f; --paper: #fff; --
   --pa-bg: #fbf8f1; --pa-ink: #2b2a22; --pa-dim: #6a6654; --pa-line: #e6dfcf; --pa-hot: #1f6f78; --pa-acid: #b4560b;
   border: 1px solid var(--pa-line); border-radius: 14px; overflow: hidden; font: 400 clamp(14px, 1.05vw, 19px)/1.45 var(--serif); }
 .pa.night { --pa-bg: #101a22; --pa-ink: #e8e6dc; --pa-dim: #a4b0b6; --pa-line: #263743; --pa-hot: #7fe0cf; --pa-acid: #ffb84d; }
-.pa header { grid-column: 1 / -1; display: flex; justify-content: space-between; gap: 1em; padding: 0.8em 1.2em; border-bottom: 1px solid var(--pa-line); }
+.pa header { grid-column: 1 / -1; display: flex; flex-wrap: wrap; justify-content: space-between; gap: 0.5em 1em; padding: 0.8em 1.2em; border-bottom: 1px solid var(--pa-line); }
 .pa header span { color: var(--pa-dim); }
+.pa header nav { flex-basis: 100%; display: flex; flex-wrap: wrap; gap: 0.2em 0.3em; margin: 0 -0.7em -0.2em; } .pa header nav[hidden], .pa header nav [hidden], .pa-next[hidden] { display: none; }
+.pa header nav button { font: inherit; color: var(--pa-dim); background: none; border: 0; border-radius: 8px; padding: 0.15em 0.7em; min-height: 2em; white-space: nowrap; cursor: pointer; }
+.pa header nav i { font-style: normal; font-variant-numeric: tabular-nums; opacity: 0.75; margin-right: 0.15em; }
+.pa header nav button:hover { color: var(--pa-hot); } .pa header nav [aria-current] { color: var(--pa-hot); font-weight: 600; background: color-mix(in srgb, var(--pa-hot) 14%, transparent); }
+.pa-next { align-self: flex-start; flex: none; font: inherit; font-weight: 600; color: var(--pa-bg); background: var(--pa-hot); border: 0; border-radius: 999px; padding: 0.3em 1.2em; min-height: 2.2em; cursor: pointer; }
+.pa-next:hover { background: color-mix(in srgb, var(--pa-hot) 85%, var(--pa-ink)); }
 .pa-canvas { position: relative; min-height: 0; min-width: 0; }
 .pa-canvas > div { position: absolute; inset: 0; }
 .pa-wait { display: grid; place-items: center; text-align: center; padding: 1em; color: var(--pa-dim); pointer-events: none; }

@@ -14,7 +14,7 @@ import { derive, State } from '@molstar/core/reactive';
 import { type Child, defineElements, onCleanup } from '@molstar/ui/dom';
 import { UiElement } from '@molstar/ui/elements/ui-element';
 import { LessonFrame, Structure } from './lesson-view.js';
-import { type AppState, PocketApp } from './pocket-app.js';
+import { type AppState, PocketApp, type StepId } from './pocket-app.js';
 import { Slides } from './slides.js';
 import { Styles } from './styles.js';
 
@@ -24,7 +24,13 @@ function Guide(): Child {
   const notes = new State(false);
   const slide = derive(at, (i) => Slides[i]);
   // a slide without the app leaves it as it was
-  const state = new State<AppState>(slide.value.app ?? {});
+  let asked: AppState = slide.value.app ?? { step: 'carrier', made: 'quiz' };
+  const state = new State(asked);
+  /** The reader goes to another step of the lesson; back at the slide's own, it is as the slide wants it. */
+  const toStep = (step: StepId) => {
+    const { made, sequence, look } = asked;
+    state.set(step === asked.step ? asked : { step, made, sequence, look });
+  };
 
   const stage = (<div />) as HTMLElement;
   const band = (<div />) as HTMLElement;
@@ -35,7 +41,7 @@ function Guide(): Child {
     if (next === at.value) return;
     at.set(next);
     const s = Slides[next];
-    if (s.app) state.set(s.app);
+    if (s.app) state.set((asked = s.app));
     history.replaceState(null, '', `#${s.id}`);
   };
   const shown = state.subscribe((s) => void app.show(s));
@@ -70,7 +76,7 @@ function Guide(): Child {
           </section>
         ))}
         <div class="gt-app" inert={derive(slide, (s) => s.layout === 'text')}>
-          <LessonFrame app={app} state={state} stage={stage} band={band} />
+          <LessonFrame app={app} state={state} toStep={toStep} stage={stage} band={band} />
         </div>
       </div>
       <div class="gt-notes" hidden={derive(notes, (on) => !on)}>
