@@ -1,0 +1,66 @@
+name: Dependency security
+
+# Known vulnerabilities (the GitHub Advisory Database, which carries the CVEs) in what the lockfile resolves:
+# - on a pull request, what it adds (`review`), so an advisory published overnight never blocks unrelated work;
+# - the whole lockfile (`audit`) nightly, by hand, and on a change of the dependencies or of this file.
+# To fix one: raise the version in `pnpm-workspace.yaml` (the catalog, or an override for a transitive one), or
+# `pnpm update -r --depth Infinity --no-save <package>` when the ranges already allow the fixed release. One that has
+# no fix and does not reach us is ignored with its reason: `auditConfig.ignoreGhsas` in `pnpm-workspace.yaml`, and
+# `allow-ghsas` below.
+on:
+  schedule:
+    - cron: '41 4 * * *'
+  workflow_dispatch:
+  push:
+    branches: master
+    paths: &dependencies
+      - pnpm-lock.yaml
+      - pnpm-workspace.yaml
+      - '**/package.json'
+      - .github/workflows/security.yml
+  pull_request:
+    branches: master
+    paths: *dependencies
+
+permissions:
+  contents: read
+
+concurrency:
+  group: security-${{ github.event.pull_request.number || github.run_id }}
+  cancel-in-progress: true
+
+jobs:
+  review:
+    name: Review dependency changes
+    if: github.event_name == 'pull_request'
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+      - uses: actions/dependency-review-action@v5
+        with:
+          fail-on-severity: moderate
+          # the development dependencies too: they run on our machines and in CI, and build what is published
+          fail-on-scopes: runtime, development, unknown
+
+  audit:
+    name: Audit the lockfile
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    # the whole lockfile informs a pull request; `review` is what gates it
+    continue-on-error: ${{ github.event_name == 'pull_request' }}
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+      - uses: pnpm/action-setup@v6
+        with:
+          version: 12.15.0
+      # No install: both read the lockfile, so no dependency's code runs here
+      - name: Known vulnerabilities
+        run: pnpm audit --audit-level moderate
+      - name: Registry signatures
+        if: ${{ !cancelled() }}
+        run: pnpm audit signatures

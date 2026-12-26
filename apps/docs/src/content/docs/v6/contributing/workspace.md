@@ -63,5 +63,13 @@ pnpm check:workspace             # package boundaries, exports, imports, the inv
 `pnpm clean` removes generated `lib/` and `build/` output; `pnpm rebuild` cleans, then builds. `tsc -b` does not delete
 the output of removed sources, so clean before packing.
 
+## Vulnerable dependencies
+
+CI checks the dependencies against the GitHub Advisory Database (`.github/workflows/security.yml`): a pull request fails
+on a vulnerable version it adds, and the whole lockfile is audited nightly. `pnpm audit` runs the same audit locally. To
+fix a finding, raise the version in `pnpm-workspace.yaml`: in the catalog, or as an override for a transitive
+dependency, with a comment that says when the override can go. When the ranges already allow the fixed release,
+`pnpm update -r --depth Infinity --no-save <package>` moves the lockfile alone.
+
 Every source file starts with the Mol\* copyright header and its authors. A change to a file extends the copyright years
 to the current year and adds its author's `@author` line.
