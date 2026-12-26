@@ -79,7 +79,10 @@ What each lazy loader has to answer:
 - **Export**: an image waits for what its settings name.
 - **Loading and failing**: the setting shows it is loading; failed, it says so and keeps what was asked for (a session must not lose it to
   a lost connection), and a second try loads again.
-- **On by default**: such a part loads at once after the start, so it helps the first response, not the total. Which are, is listed first.
+- **On by default**: such a part loads right after the start, so it is no saving of the total, and helps the first response only where
+  nothing awaits it: awaited by the creation or the first view, it is one more round trip before the page is ready. Asked for with the
+  start's files (`molstar.preload`), it costs no trip. The sizes here are the static start alone, not what is in before ready:
+  `packages/struct/_measure/load.mjs` measures that. Which are, is listed first.
 - **One file**: a build without split code carries all of it; it must work there too.
 
 ## Steps

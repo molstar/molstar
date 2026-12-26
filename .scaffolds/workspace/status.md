@@ -20,8 +20,11 @@ release. This scaffold holds the v6-wide plans and designs, written before the m
 | v6 | the remaining architecture and release work | [plans/checklist.md](plans/checklist.md) |
 | workers | web workers: proposed, a first use | [plans/workers.md](plans/workers.md) |
 | plugin size | the minimal Struct\* plugin is 1,265 kB gzipped; the canvas's parts are done (a part, or its opt-in lazy loader), one backend is next | [plans/plugin-size.md](plans/plugin-size.md) |
-| release | 6.0.0-dev.1: the Struct\* and Seq\* packages public, publish metadata, a local registry rehearsal, the publish | not started |
+| agent guides | guides in the published packages for agents building with Mol\*: being built; the first stable release needs them | `execution/agent-guides/` |
+| stories viewer v2 | the MolViewSpec stories app on Struct\* and `@molstar/ui`, at `stories-viewer/v2/` beside v1: built; the author's look is left | `execution/stories-viewer/` |
+| release | 6.0.0-dev.1: the Struct\* and Seq\* packages public, publish metadata, a local registry rehearsal, the publish | not yet, a branch of its own later (the author, 2026-12-24) |
 
 ## Next
 
-The 6.0.0-dev.1 release.
+The polish of Struct\* and Seq\*, and what agents need to build apps on Mol\*
+([plans/struct-polish.md](plans/struct-polish.md)). The release is not next.
