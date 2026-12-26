@@ -48,7 +48,10 @@ describe('onAsked', () => {
     const shown = new State(true);
     const got: (string | undefined)[] = [];
     const dispose = createRoot((d) => {
-      activity(shown, () => onAsked(asked, (v) => got.push(v)));
+      activity(shown, () => {
+        onAsked(asked, (v) => got.push(v));
+        return null;
+      });
       return d;
     });
     expect(got).toEqual(['a']);

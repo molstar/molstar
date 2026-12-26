@@ -160,7 +160,7 @@ export const CompactMore = shellStory({
     s.registerRailItems([
       {
         id: 'density',
-        icon: 'rows-3',
+        icon: 'list',
         label: 'Density',
         menu: () => ['Compact', 'Comfortable'].map((label) => ({ id: label, label, run: () => {} })),
       },

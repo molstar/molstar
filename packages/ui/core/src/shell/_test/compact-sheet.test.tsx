@@ -148,7 +148,7 @@ describe('the compact bar’s More (shell §3.7)', () => {
     const run = vi.fn();
     const dark = vi.fn();
     const off = m.shell.registerRailItems([
-      { id: 'share', icon: 'share', label: 'Share', run },
+      { id: 'share', icon: 'share-2', label: 'Share', run },
       { id: 'theme', icon: 'moon', label: 'Theme', menu: () => [{ id: 'dark', label: 'Dark', run: dark }] },
     ]);
     flush();

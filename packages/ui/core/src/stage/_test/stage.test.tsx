@@ -18,6 +18,7 @@ import type { EmptyMark } from '../empty-stage.js';
 import { EmptyMark as DemoMark } from '../_stories/empty-mark.js';
 import { BandPlaceholder, standInLines, StagePlaceholder } from '../_stories/placeholders.js';
 import { Stage, type StageInsets } from '../stage.js';
+import type { HoverLabelModel } from '../../components/hover-label/hover-label-model.js';
 import { StageModel } from '../stage-model.js';
 import { StageToolbar } from '../toolbar.js';
 
@@ -78,6 +79,7 @@ function mount(
     canvasScope?: string;
     canvasKeys?: string;
     insets?: StageInsets | State<StageInsets>;
+    hoverLabel?: ((model: HoverLabelModel) => Child) | null;
   } = () => ({}),
   scope = new ViewScope(),
 ) {

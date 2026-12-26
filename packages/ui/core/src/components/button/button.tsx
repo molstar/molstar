@@ -345,9 +345,7 @@ export function passFocus(from: Element | null | undefined, to: () => HTMLElemen
 /** Where an action stands in an `ActionToolbar`, and how much of it shows. */
 export interface ActionToolbarPlace {
   readonly id: string;
-  /** A menu's shorter label ("Expand" for "Expand to"); the full one stays its name and tooltip. */
-  readonly short?: string;
-  /** It opens a menu: its (short) label always shown, a chevron after it, `aria-haspopup`. */
+  /** It opens a menu: its label always shown (the action's `short` where it has one: "Expand" for "Expand to"), a chevron after it, `aria-haspopup`. */
   readonly menu?: boolean;
   /** Its label always shown (an action whose icon says too little alone: Cut away the outside, Clear all). */
   readonly labelled?: boolean;
@@ -398,6 +396,9 @@ export function ActionToolbar(props: {
         const label = reader.sources.length
           ? derive([...reader.sources], () => reader.now()?.label ?? '')
           : (reader.now()?.label ?? '');
+        const short = reader.sources.length
+          ? derive([...reader.sources], () => reader.now()?.short ?? reader.now()?.label ?? '')
+          : (reader.now()?.short ?? label);
         const button = () => (
           <Button
             {...dataAttributes(a)}
@@ -414,7 +415,7 @@ export function ActionToolbar(props: {
             {...(a.menu ? { 'aria-haspopup': 'menu', 'aria-expanded': false } : {})}
           >
             <span class={classes.toolLabel} data-hideable={a.menu || a.labelled ? undefined : ''}>
-              {a.menu ? (a.short ?? label) : label}
+              {a.menu ? short : label}
             </span>
             {a.menu ? (
               <span class={classes.toolChevron}>
