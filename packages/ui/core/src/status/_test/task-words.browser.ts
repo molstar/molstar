@@ -68,9 +68,9 @@ describe('a message past its one line', () => {
   it.each([170, 214, 260])('%i px: it ends after a whole word, then "…"', async (width) => {
     const picture = async (text: string) => {
       const isCut = await page.evaluate(([t, w]) => window.taskWords.message(t, w), [text, width] as const);
-      const shot = (await page.screenshot({ clip: { x: 0, y: 0, width: 300, height: 120 }, animations: 'allow' })).toString(
-        'base64',
-      );
+      const shot = (
+        await page.screenshot({ clip: { x: 0, y: 0, width: 300, height: 120 }, animations: 'allow' })
+      ).toString('base64');
       return { shot, isCut };
     };
     // the picture of a shorter text that ends so and fits: the space before the "…" is there or not

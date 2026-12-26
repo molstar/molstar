@@ -297,7 +297,7 @@ side" is what the side is told. Nothing here exists without the link.
 | Out: hover by image, selection once a frame, jumps naming a Location | viewer/commands › Out |
 | In: the link's own hover, the selection revealed, focus one jump | viewer/commands › In |
 | Echoes never go back | viewer/commands › Echoes |
-| Clearing | viewer/commands › Clearing |
+| Clearing | viewer/commands › A focus ends |
 | The link's options, not `ViewerConfig` | viewer/commands › Structure link |
 | A hover or selection pending is held | viewer/commands › Pending |
 | "Color by this track": a host's header entry over `colorRuns` | design-only: a host's entry (the Storybook's), never Seq\*'s |
