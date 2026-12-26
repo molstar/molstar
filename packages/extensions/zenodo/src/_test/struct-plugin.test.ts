@@ -4,9 +4,8 @@
  * @author David Sehnal <david.sehnal@gmail.com>
  */
 
-import type { StructPlugin } from '@molstar/struct-plugin';
+import { type StructPlugin, MinimalStructPluginSpec } from '@molstar/struct-plugin';
 import { DefaultStructPluginSpec } from '@molstar/struct-plugin/default';
-import { MinimalStructPluginSpec } from '@molstar/struct-plugin/spec-minimal';
 import { hemeCif, recordingAssets, testStructPlugin } from '@molstar/struct-plugin/testing';
 import { Zip } from '@molstar/core/util/zip/zip';
 import { afterEach, describe, expect, it } from 'vitest';
@@ -101,7 +100,7 @@ async function setup(assets = served()) {
 describe('Zenodo (Struct*)', () => {
   it('fills Home’s import section (its view a chunk), the plugin part’s commands lazy', async () => {
     expect(ZenodoViews.stub.places).toEqual([
-      expect.objectContaining({ place: 'home-import', id: 'zenodo.home', label: 'Zenodo Import' }),
+      expect.objectContaining({ place: 'home-import', id: 'zenodo.home', label: 'Load from Zenodo' }),
     ]);
     const { p } = await setup();
     expect(p.extensions.list.value.find((e) => e.id === 'zenodo')?.state).toBe('stub');
@@ -154,7 +153,7 @@ describe('Zenodo (Struct*)', () => {
     expect(p.models.scene.roots.value).toHaveLength(0);
   });
 
-  it('Home’s section: Load Record, v5’s import form, Import File loads the structure in one step', async () => {
+  it('Home’s section: List files, v5’s import form, Load file loads the structure in one step', async () => {
     const { p, assets } = await setup();
     const model = new ZenodoSectionModel((id, args) =>
       p.commands.run(id as never, args as never, { origin: 'person' } as never),

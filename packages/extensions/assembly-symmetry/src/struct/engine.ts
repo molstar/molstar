@@ -14,8 +14,7 @@ import { Task } from '@molstar/core/task';
 import type { AssetManager } from '@molstar/core/util/assets';
 import { ParamDefinition as PD } from '@molstar/core/util/param-definition';
 import type { Structure } from '@molstar/model/model/structure';
-import { propertiesNodeOf } from '@molstar/struct-plugin/engine/properties-nodes';
-import type { StructEngineContext } from '@molstar/struct-plugin/extensions/types';
+import { propertiesNodeOf, setCellVisible, type StructEngineContext } from '@molstar/struct-plugin/extension';
 import { AssemblySymmetryData, AssemblySymmetryDataProvider, AssemblySymmetryProvider } from '../prop.js';
 import { AssemblySymmetry3D, getAssemblySymmetryConfig } from '../transforms.js';
 import { symmetryLabel } from './labels.js';
@@ -113,6 +112,10 @@ export function axesRef(engine: Engine, ref: string): string | undefined {
   return subtree(engine.state.data.tree, ref).find((t) => t.transformer.id === AssemblySymmetry3D.id)?.ref;
 }
 
+/** Whether the axes' node is there and not hidden. */
+export const isShown = (engine: Engine, node: string | undefined): boolean =>
+  !!node && !engine.state.data.cells.get(node)?.state.isHidden;
+
 /** The structure representations under the structure (its components' too). */
 export function representations(engine: Engine, ref: string): StateTransform[] {
   return subtree(engine.state.data.tree, ref).filter((t) => t.transformer.id === RepresentationTransformer);
@@ -184,6 +187,9 @@ export async function choose(
   if (o.axes) holder.applyOrUpdateTagged(Tag.Representation, AssemblySymmetry3D as never);
   if (o.color !== undefined) recolor(part, b, ref, o.color);
   await b.commit({ revertOnError: true });
+  // hidden before: the axes asked for are shown
+  const axes = o.axes && axesRef(engine, ref);
+  if (axes) setCellVisible(engine, axes, true);
 }
 
 /** The structure's representations colored by the clusters, or back to their color before (else their type's). */

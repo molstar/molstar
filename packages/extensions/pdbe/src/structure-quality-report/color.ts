@@ -1,5 +1,5 @@
 /**
- * Copyright (c) 2018 mol* contributors, licensed under MIT, See LICENSE file for more info.
+ * Copyright (c) 2018-2026 mol* contributors, licensed under MIT, See LICENSE file for more info.
  *
  * @author David Sehnal <david.sehnal@gmail.com>
  */
@@ -15,7 +15,8 @@ import { ParamDefinition as PD } from '@molstar/core/util/param-definition';
 import { CustomProperty } from '@molstar/model/props/common/custom-property';
 import { ColorThemeCategory } from '@molstar/graphics/theme/color/categories';
 
-const ValidationColors = [
+/** By count: not applicable or not in the report, then none, one, two, three or more issues. */
+export const ValidationColors = [
   Color.fromRgb(170, 170, 170), // not applicable
   Color.fromRgb(0, 255, 0), // 0 issues
   Color.fromRgb(255, 255, 0), // 1
@@ -28,7 +29,7 @@ const ValidationColorTable: [string, Color][] = [
   ['One Issue', ValidationColors[2]],
   ['Two Issues', ValidationColors[3]],
   ['Three Or More Issues', ValidationColors[4]],
-  ['Not Applicable', ValidationColors[0]],
+  ['Not Applicable Or Not In The Report', ValidationColors[0]],
 ];
 
 export const StructureQualityReportColorThemeParams = {
@@ -52,15 +53,19 @@ export function StructureQualityReportColorTheme(ctx: ThemeDataContext, props: P
   ) {
     const getIssues = StructureQualityReport.getIssues;
     const l = StructureElement.Location.create(ctx.structure);
+    const byCount = (at: StructureElement.Location) =>
+      StructureQualityReport.isReported(at.unit.model)
+        ? ValidationColors[Math.min(3, getIssues(at).length) + 1]
+        : ValidationColors[0];
 
     if (props.type.name === 'issue-count') {
       color = (location: Location) => {
         if (StructureElement.Location.is(location)) {
-          return ValidationColors[Math.min(3, getIssues(location).length) + 1];
+          return byCount(location);
         } else if (Bond.isLocation(location)) {
           l.unit = location.aUnit;
           l.element = location.aUnit.elements[location.aIndex];
-          return ValidationColors[Math.min(3, getIssues(l).length) + 1];
+          return byCount(l);
         }
         return ValidationColors[0];
       };
@@ -72,7 +77,7 @@ export function StructureQualityReportColorTheme(ctx: ThemeDataContext, props: P
         } else if (Bond.isLocation(location)) {
           l.unit = location.aUnit;
           l.element = location.aUnit.elements[location.aIndex];
-          return ValidationColors[Math.min(3, getIssues(l).length) + 1];
+          return byCount(l);
         }
         return ValidationColors[0];
       };

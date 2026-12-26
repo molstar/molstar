@@ -13,9 +13,9 @@ import type { StructPlugin } from '@molstar/struct-plugin';
 import { DefaultStructPluginSpec } from '@molstar/struct-plugin/default';
 import { hemeCif, testStructPlugin } from '@molstar/struct-plugin/testing';
 import { createStructViewer, DefaultStructViewerSpec, type StructViewer } from '@molstar/struct-viewer';
-import { loadSceneOther } from '@molstar/struct-viewer/views/scene/scene-other';
-import { flush, flushFrame } from '@molstar/ui/dom';
-import { afterEach, describe, expect, it } from 'vitest';
+import { loadSceneOther } from '@molstar/struct-viewer/testing';
+import { flush } from '@molstar/ui/dom';
+import { afterEach, describe, expect, it, vi } from 'vitest';
 import { Anvil, type MembraneModel } from '../struct-plugin.js';
 import { AnvilViews, MembraneRowId } from '../struct-viewer.js';
 
@@ -66,19 +66,12 @@ const membraneRow = () =>
   scene()
     .querySelector(`[data-scene-key="${structure()}/place:${MembraneRowId}"]`)
     ?.closest<HTMLElement>('[role="treeitem"]') ?? undefined;
-const body = () =>
-  (scene().querySelector('[data-scene-inspector]') as HTMLElement).querySelector<HTMLElement>(
-    `[data-struct-other-body="${MembraneRowId}"]`,
-  );
+const inspector = () => scene().querySelector('[data-scene-inspector]') as HTMLElement;
+const body = () => inspector().querySelector<HTMLElement>(`[data-struct-other-body="${MembraneRowId}"]`);
 const button = (root: HTMLElement, name: string) =>
   [...root.querySelectorAll<HTMLButtonElement>('button')].find(
     (b) => b.getAttribute('aria-label') === name || b.textContent?.trim() === name,
   );
-/** A form field's control by its label (the form labels by `aria-labelledby`). */
-const control = (root: HTMLElement, label: string) => {
-  const head = [...root.querySelectorAll<HTMLElement>('[id]')].find((e) => e.textContent?.trim() === label)!;
-  return root.querySelector<HTMLElement>(`[aria-labelledby="${head.id}"]`)!;
-};
 const click = async (b: HTMLElement | undefined) => {
   b!.click();
   flush();
@@ -86,62 +79,63 @@ const click = async (b: HTMLElement | undefined) => {
 };
 
 describe("ANVIL's Scene other row", () => {
-  it('1CRN: the stub row, then Show places the membrane (its thickness the line); the look and Fit… in the body', async () => {
+  it('1CRN: off, what it does said; one press of its eye loads, computes and shows it, one row with its whole form', async () => {
     await crambin();
-    expect(membraneRow()!.textContent).toContain('Membrane');
-    expect(plugin!.extensions.list.value.find((e) => e.id === 'anvil')?.state).toBe('stub');
+    expect(membraneRow()!.textContent).toContain('Computed here with ANVIL');
+    const state = () => plugin!.extensions.list.value.find((e) => e.id === 'anvil')?.state;
     await click(membraneRow());
-    expect(await plugin!.extensions.load('anvil')).toEqual({ ok: true });
-    await settle();
-    expect(membraneRow()!.textContent).toContain('Show computes it here');
-    expect(body()!.textContent).toContain('computed here with ANVIL');
-    await click(button(body()!, 'Show'));
-    expect(membraneRow()!.textContent).toMatch(/\d+(\.\d)? Å thick/);
-    // the look: Planes, Rims, Dashed rims, Opacity; a switch is one command
-    const dashed = control(body()!, 'Dashed rims');
-    expect(dashed.getAttribute('aria-checked')).toBe('false');
-    expect(control(body()!, 'Opacity')).toBeDefined();
-    dashed.click();
-    flush();
-    // a second field while the first one's run goes on: both kept
-    control(body()!, 'Rims').click();
-    flush();
-    await settle();
-    expect(control(body()!, 'Dashed rims').getAttribute('aria-checked')).toBe('true');
-    const look = (plugin!.models.ext.anvil as { membrane: MembraneModel }).membrane.row(structure()).value.look;
-    expect(look).toMatchObject({ dashed: true, planes: true, rims: false });
-    // Opacity dragged: the membrane follows, one step; Escape puts the one before back
-    const opacity = [...body()!.querySelectorAll<HTMLInputElement>('input[type=range]')].at(-1)!;
-    const membrane = (plugin!.models.ext.anvil as { membrane: MembraneModel }).membrane;
-    const alpha = () => (membrane.row(structure()).value.look as { opacity: number }).opacity;
+    expect(state()).toBe('stub');
     const steps = () => plugin!.models.history.steps.value.length;
-    const press = (type: string) => opacity.dispatchEvent(new MouseEvent(type, { bubbles: true, buttons: 1 }));
-    const [was, before] = [alpha(), steps()];
-    const to = async (v: number) => {
-      opacity.value = String(v);
-      opacity.dispatchEvent(new Event('input', { bubbles: true }));
-      flushFrame();
+    const before = steps();
+    const eye = () => button(membraneRow()!, 'Visibility of Membrane')!;
+    eye().click();
+    flush();
+    expect(membraneRow()!.textContent).toContain('Computing…');
+    expect(eye().getAttribute('aria-pressed')).toBe('true');
+    await plugin!.commands.transactions.idle();
+    await settle();
+    expect(membraneRow()!.textContent).toMatch(/\d+(\.\d)? Å thick/);
+    expect(steps()).toBe(before + 1);
+    // one row: its node is not listed again; picked elsewhere, the row is
+    const membrane = (plugin!.models.ext.anvil as { membrane: MembraneModel }).membrane;
+    const node = membrane.row(structure()).value.node!;
+    expect(scene().querySelector(`[data-scene-key="${node}"]`)).toBeNull();
+    // its whole form (v5's representation params), an edit one step
+    await vi.waitFor(async () => {
       await settle();
-    };
-    press('pointerdown');
-    await to(0.2);
-    expect(alpha()).toBe(0.2);
-    opacity.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', bubbles: true, cancelable: true }));
-    press('pointerup');
-    await settle();
-    expect([alpha(), Number(opacity.value), steps()]).toEqual([was, was, before]);
-    press('pointerdown');
-    for (const v of [0.2, 0.3, 0.4]) await to(v);
-    press('pointerup');
-    await settle();
-    expect([alpha(), steps()]).toEqual([0.4, before + 1]);
-    // Fit… opens `anvil.fit`'s form in the command menu, its values the membrane's settings
+      expect(inspector().querySelector('[data-node-form]')).toBeTruthy();
+    }, 30_000);
+    const form = inspector().querySelector<HTMLElement>('[data-node-form]')!;
+    expect(form.textContent).toContain('Opacity');
     expect(button(body()!, 'Fit…')).toBeDefined();
-    // the eye hides it: Off, its thickness kept
-    expect(button(membraneRow()!, 'Visibility of Membrane')!.getAttribute('aria-pressed')).toBe('true');
-    await click(button(membraneRow()!, 'Visibility of Membrane'));
-    expect(button(membraneRow()!, 'Visibility of Membrane')!.getAttribute('aria-pressed')).toBe('false');
+    expect(button(body()!, 'Select embedded residues')).toBeDefined();
+    // the eye hides it: Off, its thickness and its form kept
+    await click(eye());
+    expect(eye().getAttribute('aria-pressed')).toBe('false');
     expect(membraneRow()!.textContent).toMatch(/Off · \d+(\.\d)? Å thick/);
+    expect(membrane.row(structure()).value.node).toBe(node);
+    expect(inspector().querySelector('[data-node-form]')).toBeTruthy();
+  });
+
+  it('Undo while it computes undoes what was done before it; the membrane still comes, a step of its own', async () => {
+    await crambin();
+    const p = plugin!;
+    const { steps } = p.models.history;
+    expect((await p.commands.run('look.set', { values: { quality: 'low' } }, { origin: 'person' })).ok).toBe(true);
+    const before = steps.value.length;
+    button(membraneRow()!, 'Visibility of Membrane')!.click();
+    flush();
+    expect(membraneRow()!.textContent).toContain('Computing…');
+    expect((await p.commands.run('history.undo', {}, { origin: 'person' })).ok).toBe(true);
+    expect(steps.value.length).toBe(before - 1);
+    await p.commands.transactions.idle();
+    await settle();
+    expect(membraneRow()!.textContent).toMatch(/\d+(\.\d)? Å thick/);
+    expect(steps.value.length).toBe(before);
+    expect((await p.commands.run('history.undo', {}, { origin: 'person' })).ok).toBe(true);
+    await settle();
+    expect(membraneRow()!.textContent).toContain('Off');
+    expect(button(membraneRow()!, 'Visibility of Membrane')!.getAttribute('aria-pressed')).toBe('false');
   });
 
   it('EC-222: no row for a structure without a protein chain of 15 residues (a ligand only)', async () => {

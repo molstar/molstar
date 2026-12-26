@@ -7,7 +7,7 @@
 // ANVIL's commands' params (the package's `_spec`, Plugin part): the loaded part's only.
 
 import { ParamDefinition as PD } from '@molstar/core/util/param-definition';
-import { optional } from '@molstar/struct-plugin/models/scene-edit';
+import { optional } from '@molstar/struct-plugin/extension';
 // the settings from `prop.ts`, never `algorithm.ts` first: the two import each other, the property's first
 import { MembraneOrientationParams as ANVILParams } from '../prop.js';
 

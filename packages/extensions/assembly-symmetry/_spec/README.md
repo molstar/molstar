@@ -29,6 +29,8 @@ engine part (`prop.ts`, `transforms.ts`, `representation.ts`, `color.ts`) is v5'
   integrative) and two polymer units or more. Why the second: one chain has no symmetry but C1, so the row would only
   ever say so (EC-222). The row: `service`, `fetching`, `error`, `symmetries` (all, C1 too), `chosen`, `shown`,
   `colorByCluster`.
+- **No sequence track** (plugin › Sequence › Tracks): a symmetry is of the assembly and its chains; every residue of a
+  chain would say the same.
 - **The preset** (`ext:assembly-symmetry`, "Assembly Symmetry" in Annotation): declared by the stub, so in Struct\*'s
   catalog from creation (plugin › Extensions › Lazy); v5's params (the common ones, Color by cluster for its
   `ApplyColors`, on by default; the service is the engine's config). It chooses the automatic look, then (`after`,
@@ -41,8 +43,10 @@ engine part (`prop.ts`, `transforms.ts`, `representation.ts`, `color.ts`) is v5'
   - `fetch { structure, ifCovered? }`: a read (no step); `ifCovered`: a structure not covered answers none. The
     symmetries the service has, attached once per structure.
   - `show { structure, symmetry?, visible? }`: a step. Fetches if needed, chooses the symmetry (its number from 1; none:
-    the chosen one, else the first not C1) and adds its axes. `visible: false` hides (the row's eye passes it).
-  - `hide { structure }`: a step; the axes removed, the choice kept.
+    the chosen one, else the first not C1) and shows its axes, hidden ones as they were. `visible: false` hides (the
+    row's eye passes it).
+  - `hide { structure }`: a step; the axes and the choice kept. `remove { structure }`: a step; the axes removed, the
+    choice kept.
   - `set { structure, symmetry?, colorByCluster? }`: a step. The choice (the axes follow when shown) and the coloring of
     the structure's representations by the chosen symmetry's clusters; off puts back each representation's color from
     before, else its type's default.
@@ -66,12 +70,12 @@ engine part (`prop.ts`, `transforms.ts`, `representation.ts`, `color.ts`) is v5'
   `registrar.config`. A GraphQL query is a POST: refused for `url` and `file` origins (plugin › Security › Policy), and
   `link` runs only safe commands, so a session, a URL parameter or a link cannot send it.
 - **One fetch a structure**: concurrent asks (a double Fetch, a Retry while one runs) join the one in flight, by the
-  structure object; the query is cancelled when its last asker is. A result for a structure removed or replaced
-  meanwhile is dropped (the ask fails `struct.scene.not-found`); no status is kept for a structure gone.
+  structure object; an asker that cancels leaves at once, and the query's read ends when the last one does (no failure
+  is kept). A result for a structure removed or replaced meanwhile is dropped (the ask fails `struct.scene.not-found`);
+  no status is kept for a structure gone.
 - **The axes' node** (`ext:assembly-symmetry-axes`, a scene kind the loaded part registers in its `init`): under its
-  structure's Other group (its label the engine's, "Global Symmetry"), not a root shape; its kind's `update` is
-  `set-axes`, so Scene's inspector draws v5's params as the full form (plugin › Scene › Kinds). Why: the axes belong to
-  their structure, beside the row that shows them.
+  structure's Other group, not a root shape; its kind's `update` is `set-axes`, so the row's inspector draws v5's params
+  as the full form (plugin › Scene › Kinds). The viewer's row stands for it (`node`), so it is not listed again.
 - **Sessions**: the axes' transformer is the stub's session kind (`assembly-symmetry-3d`, the engine's transformer): a
   session holding axes loads the extension first.
 
@@ -83,20 +87,16 @@ engine part (`prop.ts`, `transforms.ts`, `representation.ts`, `color.ts`) is v5'
   answers (`applies` false, C1 only) is the row's `unavailable`: the row stays, muted, "Not available: RCSB PDB lists no
   symmetry for this assembly but C1", Open and the eye disabled, the status line saying it once, ⋯ › Hide (ui tree §4).
   Why: a row offered and then taken away under the person's hand says nothing.
-- **One action, Show** (the author: "too many states for this one"): the eye shows the axes in one click, fetching what
-  it needs first (`show` with `visible`); the line says so before a fetch ("Show fetches from RCSB PDB"). Why: a fetch
-  is a means, not a state the person manages.
-- **The line**: "Fetching from RCSB PDB…", "RCSB PDB failed", "C2 axes" (shown), "2 symmetries" / "1 symmetry" / "C1
-  only" (fetched), "Show fetches from RCSB PDB" (before a fetch).
-- **The eye**: the axes, the body's Show exactly (`eye.first`: `fetch`, then `show` with `visible` where there are
-  axes).
-- **The body**: before a fetch, the hint and Show (the same action: `fetch`, then `show` when there are axes, so an
-  answer of C1 only is the row's reason alone, said once); fetching, a line; a failure naming the service with Retry
-  (Show again, EC-223); C1 only (the unavailable reason replaces the body); then the Symmetry select only when there is
-  more than one (C1 left out; `D3 · global · A3B3`: point group, kind, stoichiometry; one is the line's "C2 axes") and
-  the Color by cluster switch. Each control a command.
-- **No compact body**: nothing under the row in the tree (a Fetch line there was a state of its own). Why: one action;
-  the symmetry is chosen in the inspector.
+- **One switch, one row**: the eye runs `fetch`, then `show` with `visible` where there are axes, in one press;
+  "Fetching from RCSB PDB…" while it does, pressed again the query is cancelled; a failure is its reason, naming the
+  service (EC-223), Retry the same press; C1 only is the row's `unavailable`. The stub and the loaded row share it
+  (`SymmetryRowDecl`); the service is the engine's config, so the stub does not name one. Why: a fetch is a means, not a
+  state the person manages (the author: "too many states for this one").
+- **The line**: "C2 axes" (shown), "2 symmetries" / "1 symmetry" / "C1 only" (fetched), "RCSB PDB failed" (another ask's
+  failure), "From RCSB PDB" (before a fetch).
+- **The body**, under the axes' form: the Symmetry select only when there is more than one (C1 left out;
+  `D3 · global · A3B3`: point group, kind, stoichiometry; one is the line's "C2 axes") and the Color by cluster switch,
+  each a key's edit (`set`).
 
 ## v5's options
 
@@ -108,7 +108,7 @@ engine part (`prop.ts`, `transforms.ts`, `representation.ts`, `color.ts`) is v5'
 | hidden unless one applicable structure is picked                        | the row's `when` (EC-222)                                                                                   |
 | `serverType`, `serverUrl` (hidden params; config items)                 | the engine's config items, set by a host; the row and errors name the service                               |
 | the property's params (custom properties)                               | `structure.list-properties` (the Source panel's properties)                                                 |
-| the axes' params (visuals, scale, axes and cage colors, mesh)           | the axes' node under the structure's Other group, its inspector's full form (`set-axes`)                    |
+| the axes' params (visuals, scale, axes and cage colors, mesh)           | the row's inspector: the axes' full form (`set-axes`)                                                       |
 | the cluster theme and its palette                                       | Color by cluster; the theme in Color by once loaded                                                         |
 | Enable (the preset), `ApplyColors`                                      | the preset "Assembly Symmetry" (the stub's, Annotation; its Color by cluster), the eye and Color by cluster |
 | the behavior's `autoAttach`                                             | off; `structure.compute-properties` attaches on demand                                                      |

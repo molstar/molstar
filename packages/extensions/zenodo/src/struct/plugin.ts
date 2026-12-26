@@ -19,7 +19,7 @@ import {
   type StructExtensionContext,
   type StructModels,
 } from '@molstar/struct-plugin';
-import type { RegisteredFormat } from '@molstar/struct-plugin/load/types';
+import type { RegisteredFormat } from '@molstar/struct-plugin/extension';
 import {
   type ListArgs,
   type LoadArgs,
@@ -92,7 +92,7 @@ function commands(ctx: StructExtensionContext): StructCommand[] {
     category: 'Zenodo',
     effect: 'read',
     params: () => ({ record: PD.Text('', { description: 'Zenodo ID.' }) }),
-    async run(args, run) {
+    async run(args, run, signal) {
       const all = formats();
       const id = recordIdOf(args.record ?? '');
       if (!id)
@@ -105,10 +105,11 @@ function commands(ctx: StructExtensionContext): StructCommand[] {
       const url = `${ZenodoRecordsApi}/${id}`;
       let json: RecordJson;
       try {
-        const r = await run.assets.resolve(Asset.getUrlAsset(run.assets, url), 'json').run();
+        const r = await run.assets.resolve(Asset.getUrlAsset(run.assets, url), 'json', { signal }).run();
         json = r.data as RecordJson;
         r.dispose();
       } catch (e) {
+        if (signal.aborted) throw e;
         const text = message(e);
         throw codedError(
           'struct.data.load-failed',

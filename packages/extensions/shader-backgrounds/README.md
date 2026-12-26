@@ -2,6 +2,9 @@
 
 Mol* extension for canvas backgrounds drawn by a fragment shader, with presets
 
+For a molecule in a web page, start with [`molstar`](https://molstar.org/docs/v6/start/in-a-page/); in an app, with
+[`@molstar/struct-viewer`](https://molstar.org/docs/v6/viewers/embedding-struct/).
+
 Backgrounds drawn by a fragment shader, a choice of presets an app can extend, with the time, pointer and camera as
 inputs. Built as an underlay effect on the canvas's effect API with a program written at runtime.
 

@@ -3,6 +3,10 @@
   "version": "6.0.0-dev.1",
   "type": "module",
   "description": "Mol* extension for molecular orbitals and electron density computed from basis-set data",
+  "keywords": [
+    "molstar",
+    "molecular-orbitals"
+  ],
   "license": "MIT",
   "repository": {
     "type": "git",

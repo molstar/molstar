@@ -11,10 +11,13 @@ the Struct\* code (`src/struct-plugin.ts`, `src/struct-viewer.tsx`, `src/struct/
   node names it loads the part) and v5's preset; the first use loads `src/struct/plugin.ts`.
 - **The engine hook** registers the property (auto-attach off, as v5's), its query symbol
   (`membrane-orientation.is-transmembrane`) and the membrane's representation; all undone with the part.
-- **Commands**, each a step but `info` (a read) and `select-embedded` (a view):
+- **Commands**, each a step but `compute` and `info` (reads) and `select-embedded` (a view):
+  - `anvil.compute { structure }`: what takes long of a show, beside the lane, stopped by its signal (the row's eye runs
+    it first, so the show is a short edit).
   - `anvil.show { structure, visible? }` places the membrane (computed locally: a moment for a large structure) and
-    shows its planes and rims; shown already: unchanged; `visible: false` is `hide` (the row's eye).
-  - `anvil.hide { structure }`.
+    shows it, one hidden as it was; computed before anything is written, so stopped it leaves nothing; shown already:
+    unchanged; `visible: false` is `hide` (the row's eye).
+  - `anvil.hide { structure }` keeps the node (its look); `anvil.remove { structure }` takes it away.
   - `anvil.look { structure, planes?, rims?, dashed?, opacity?, color?, radius? }`: v5's representation params, each
     absent kept; neither planes nor rims is refused (hide it instead).
   - `anvil.fit { structure, …ANVIL's settings }` (v5's `ANVILParams`, each absent its default): places it again and
@@ -26,6 +29,10 @@ the Struct\* code (`src/struct-plugin.ts`, `src/struct-viewer.tsx`, `src/struct/
     the node draws (its last decorator's), its settings in the properties node found through the decorators.
   - `anvil.select-embedded { structure }`: v5's "Residues Embedded in Membrane", through `selection.set`.
   - `anvil.set { ref, path, value }`: one of the membrane node's params by its path (the inspector's form).
+- **The membrane track** (`anvil.membrane`, "Membrane", plugin › Sequence › Tracks; `track.ts`): the residues in the
+  membrane while it is shown, the residues `select-embedded` selects (one test, `MembraneOrientation.isTransmembrane`: a
+  moved structure's atoms where they were, as the planes are), of each copy its own (`readsPositions`). Offered while
+  the membrane is shown; hidden, it draws nothing and stays in the band. No hover line: the 3D view shows the planes.
 - **Where it applies**: v5's `isApplicable` (atomic, a protein entity of 15 residues or more); elsewhere each command is
   refused naming why. The facts carry the longest protein sequence (`polymerLengths`), so the preset and the row are
   offered without the part.
@@ -39,9 +46,9 @@ the Struct\* code (`src/struct-plugin.ts`, `src/struct-viewer.tsx`, `src/struct/
 
 - **The Scene other row "Membrane"** (viewer › Places, Scene other row), lazy: the stub's `when` reads the facts (a
   protein chain of 15 residues or more); the loaded row's `unavailable` says a coarse model is not atomic.
-- **Line**: "30.2 Å thick" while shown, "Off · 30.2 Å thick" once placed and hidden, "Show computes it here" before.
-- **Eye**: `anvil.show` with `visible`.
-- **Body**: hidden, Show and a note that it is computed here; shown, one form (Planes, Rims, Dashed rims, Opacity: each
-  edit one transaction of `anvil.look`, live, one step), Fit… (`anvil.fit`'s form in the command menu, the membrane's
-  settings as its values), Select embedded residues, and the note. The rest of v5's representation params (color, radius
-  factor, line size, mesh params) are the membrane node's inspector form (`anvil.set`).
+- **One switch, one row**: `eye` (`anvil.compute` first, then `anvil.show` with `visible`), `about` "Computed here with
+  ANVIL", "Computing…" while it does; its node the membrane's, so the inspector shows v5's representation params whole
+  (`anvil.set`). The stub and the loaded row share them (`MembraneRowDecl`).
+- **Line**: "30.2 Å thick" while shown, "Off · 30.2 Å thick" once placed and hidden, its `about` before.
+- **Body**, under the form: Fit… (`anvil.fit`'s form in the command menu, the membrane's settings as its values), Select
+  embedded residues, and how it was placed.

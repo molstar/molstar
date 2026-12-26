@@ -2,6 +2,9 @@
 
 Mol* extension for a JSON encoding of CIF, for editing molecule graphs
 
+For a molecule in a web page, start with [`molstar`](https://molstar.org/docs/v6/start/in-a-page/); in an app, with
+[`@molstar/struct-viewer`](https://molstar.org/docs/v6/viewers/embedding-struct/).
+
 A JSON encoding of the CIF data format, with a parser and encoder, aimed at molecule editing. It includes
 `JSONCifLigandGraph`, which edits molecular graphs held in `atom_site` and `molstar_bond_site` categories.
 

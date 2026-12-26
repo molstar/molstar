@@ -3,6 +3,11 @@
   "version": "6.0.0-dev.1",
   "type": "module",
   "description": "RCSB PDB integration for the Mol* plugin: the wwPDB validation report through RCSB",
+  "keywords": [
+    "molstar",
+    "rcsb",
+    "validation"
+  ],
   "license": "MIT",
   "repository": {
     "type": "git",

@@ -3,6 +3,10 @@
   "version": "6.0.0-dev.1",
   "type": "module",
   "description": "Mol* extension that perceives bond orders from 3D coordinates, as a bond provider",
+  "keywords": [
+    "molstar",
+    "bond-order"
+  ],
   "license": "MIT",
   "repository": {
     "type": "git",

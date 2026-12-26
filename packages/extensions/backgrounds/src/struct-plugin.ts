@@ -10,7 +10,7 @@
 // nature, read by the engine only when a style that names them is drawn.
 
 import type { StructExtension } from '@molstar/struct-plugin';
-import type { BackgroundStyle } from '@molstar/struct-plugin/features/canvas/model';
+import type { BackgroundStyle } from '@molstar/struct-plugin/extension';
 
 // from https://visualsonline.cancer.gov/details.cfm?imageid=2304, public domain
 import image_cells from './images/cells.jpg';

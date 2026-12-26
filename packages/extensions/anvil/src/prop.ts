@@ -7,7 +7,7 @@
  */
 
 import { ParamDefinition as PD } from '@molstar/core/util/param-definition';
-import { Structure, StructureProperties, Unit } from '@molstar/model/model/structure';
+import { Structure, StructureElement, Unit } from '@molstar/model/model/structure';
 import { CustomPropertyDescriptor } from '@molstar/model/model/custom-property';
 import { ANVILParams, type ANVILProps, computeANVIL, isInMembranePlane } from '@molstar/anvil-extension/algorithm';
 import { CustomStructureProperty } from '@molstar/model/props/common/custom-structure-property';
@@ -43,18 +43,26 @@ namespace MembraneOrientation {
   }
 
   const pos = Vec3();
+  /**
+   * Whether an atom is between the membrane's planes: the test of the query, "Residues Embedded in Membrane" and the
+   * sequence track. The planes are the root structure's: a moved structure's atom is tested where it was.
+   */
+  export function isTransmembrane({ unit, element, structure }: StructureElement.Location, m: MembraneOrientation) {
+    unit.conformation.position(element, pos);
+    const { coordinateSystem } = structure;
+    if (!coordinateSystem.isIdentity) Vec3.transformMat4(pos, pos, coordinateSystem.inverse);
+    return isInMembranePlane(pos, m.normalVector, m.planePoint1, m.planePoint2);
+  }
+
   export const symbols = {
     isTransmembrane: QuerySymbolRuntime.Dynamic(
       CustomPropSymbol('computed', 'membrane-orientation.is-transmembrane', Type.Bool),
       (ctx) => {
         const { unit, structure } = ctx.element;
-        const { x, y, z } = StructureProperties.atom;
         if (!Unit.isAtomic(unit)) return 0;
         const membraneOrientation = MembraneOrientationProvider.get(structure).value;
         if (!membraneOrientation) return 0;
-        Vec3.set(pos, x(ctx.element), y(ctx.element), z(ctx.element));
-        const { normalVector, planePoint1, planePoint2 } = membraneOrientation!;
-        return isInMembranePlane(pos, normalVector, planePoint1, planePoint2);
+        return isTransmembrane(ctx.element, membraneOrientation);
       },
     ),
   };

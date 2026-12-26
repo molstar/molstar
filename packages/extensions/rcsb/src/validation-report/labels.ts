@@ -13,6 +13,11 @@ import { cantorPairing } from '@molstar/core/data/util';
 import type { Loci } from '@molstar/model/model/loci';
 import { ValidationReportProvider } from './prop.js';
 
+/** A residue's (or an atom's) issues in words, the hover line's and the sequence track's. */
+export const issuesText = (names: Iterable<string>) => [...names].join(', ') || 'no issues';
+/** A score in words (RSRZ, RSCC, random coil index), the hover lines' and the sequence tracks'. */
+export const scoreText = (value: number) => value.toFixed(2);
+
 export function geometryQualityLabel(loci: Loci): string | undefined {
   if (loci.kind === 'element-loci') {
     if (loci.elements.length === 0) return;
@@ -34,13 +39,7 @@ export function geometryQualityLabel(loci: Loci): string | undefined {
       const angles = angleOutliers.index.get(eI);
       if (angles) angles.forEach((a) => issues.add(angleOutliers.data[a].tag));
 
-      if (issues.size === 0) {
-        return `Geometry Quality <small>(1 Atom)</small>: no issues`;
-      }
-
-      const summary: string[] = [];
-      issues.forEach((name) => summary.push(name));
-      return `Geometry Quality <small>(1 Atom)</small>: ${summary.join(', ')}`;
+      return `Geometry Quality <small>(1 Atom)</small>: ${issuesText(issues)}`;
     }
 
     let hasValidationReport = false;
@@ -79,15 +78,11 @@ export function geometryQualityLabel(loci: Loci): string | undefined {
 
     const residueCount = `<small>(${seen.size} ${seen.size > 1 ? 'Residues' : 'Residue'})</small>`;
 
-    if (cummulativeIssues.size === 0) {
-      return `Geometry Quality ${residueCount}: no issues`;
-    }
-
     const summary: string[] = [];
     cummulativeIssues.forEach((count, name) => {
       summary.push(`${name}${count > 1 ? ` \u00D7 ${count}` : ''}`);
     });
-    return `Geometry Quality ${residueCount}: ${summary.join(', ')}`;
+    return `Geometry Quality ${residueCount}: ${issuesText(summary)}`;
   }
 }
 
@@ -137,12 +132,12 @@ export function densityFitLabel(loci: Loci): string | undefined {
     if (rsrzSeen.size) {
       const rsrzCount = `<small>(${rsrzSeen.size} ${rsrzSeen.size > 1 ? 'Residues avg.' : 'Residue'})</small>`;
       const rsrzAvg = rsrzSum / rsrzSeen.size;
-      summary.push(`Real-Space R Z-score ${rsrzCount}: ${rsrzAvg.toFixed(2)}`);
+      summary.push(`Real-Space R Z-score ${rsrzCount}: ${scoreText(rsrzAvg)}`);
     }
     if (rsccSeen.size) {
       const rsccCount = `<small>(${rsccSeen.size} ${rsccSeen.size > 1 ? 'Residues avg.' : 'Residue'})</small>`;
       const rsccAvg = rsccSum / rsccSeen.size;
-      summary.push(`Real-Space Correlation Coefficient ${rsccCount}: ${rsccAvg.toFixed(2)}`);
+      summary.push(`Real-Space Correlation Coefficient ${rsccCount}: ${scoreText(rsccAvg)}`);
     }
 
     if (summary.length) {
@@ -187,6 +182,6 @@ export function randomCoilIndexLabel(loci: Loci): string | undefined {
     const residueCount = `<small>(${seen.size} ${seen.size > 1 ? 'Residues avg.' : 'Residue'})</small>`;
     const rciAvg = sum / seen.size;
 
-    return `Random Coil Index ${residueCount}: ${rciAvg.toFixed(2)}`;
+    return `Random Coil Index ${residueCount}: ${scoreText(rciAvg)}`;
   }
 }

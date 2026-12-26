@@ -1,7 +1,8 @@
 /**
- * Copyright (c) 2020 mol* contributors, licensed under MIT, See LICENSE file for more info.
+ * Copyright (c) 2020-2026 mol* contributors, licensed under MIT, See LICENSE file for more info.
  *
  * @author Alexander Rose <alexander.rose@weirdbyte.de>
+ * @author David Sehnal <david.sehnal@gmail.com>
  */
 
 import type { ThemeDataContext } from '@molstar/graphics/theme/theme';
@@ -19,10 +20,10 @@ import { ColorThemeCategory } from '@molstar/graphics/theme/color/categories';
 
 const DefaultColor = Color(0x909090);
 
-const NoIssuesColor = Color(0x2166ac);
-const OneIssueColor = Color(0xfee08b);
-const TwoIssuesColor = Color(0xf46d43);
-const ThreeOrMoreIssuesColor = Color(0xa50026);
+export const NoIssuesColor = Color(0x2166ac);
+export const OneIssueColor = Color(0xfee08b);
+export const TwoIssuesColor = Color(0xf46d43);
+export const ThreeOrMoreIssuesColor = Color(0xa50026);
 
 const ColorLegend = TableLegend([
   ['Data unavailable', DefaultColor],

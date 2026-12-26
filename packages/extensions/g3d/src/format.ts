@@ -36,6 +36,10 @@ export const G3dProvider = TrajectoryFormatProvider({
   description: 'G3D',
   category: TrajectoryFormatCategory,
   binaryExtensions: ['g3d'],
+  // (declared below)
+  get transformers() {
+    return [G3DHeaderFromFile, G3DTrajectory];
+  },
   parse: async (plugin, data) => {
     const trajectory = await plugin.state.data
       .build()

@@ -12,9 +12,14 @@
 import type { ParamDefinition as PD } from '@molstar/core/util/param-definition';
 import { Model } from '@molstar/model/model/structure/model';
 import type { Structure } from '@molstar/model/model/structure/structure';
-import type { LazyStructExtension } from '@molstar/struct-plugin';
-import { autoPreset, CommonPresetParams, type StructPreset } from '@molstar/struct-plugin/features/look/presets';
-import { RcsbCommandIds as Ids, RcsbId, ValidationLabelId, ValidationThemes as Themes } from './struct/types.js';
+import { type LazyStructExtension, autoPreset, CommonPresetParams, type StructPreset } from '@molstar/struct-plugin';
+import {
+  RcsbCommandIds as Ids,
+  RcsbId,
+  ValidationLabelId,
+  ValidationThemes as Themes,
+  ValidationTracks as Tracks,
+} from './struct/types.js';
 
 export {
   ClashesRepresentation,
@@ -23,6 +28,7 @@ export {
   type StructureArgs,
   ValidationLabelId,
   ValidationThemes,
+  ValidationTracks,
 } from './struct/types.js';
 
 const category = 'Validation';
@@ -33,6 +39,10 @@ const applicable = (s: Structure) => {
   const m = s.models[0];
   return !!m && Model.hasPdbId(m) && !Model.isIntegrative(m);
 };
+
+const withDensity = (s: Structure) =>
+  applicable(s) && Model.isFromXray(s.models[0]) && Model.probablyHasDensityMap(s.models[0]);
+const fromNmr = (s: Structure) => applicable(s) && Model.isFromNmr(s.models[0]);
 
 let auto: ReturnType<typeof autoPreset> | undefined;
 
@@ -87,13 +97,13 @@ export const Rcsb: LazyStructExtension = {
         name: Themes.densityFit,
         label: 'Density Fit',
         category,
-        applies: (s) => applicable(s) && Model.isFromXray(s.models[0]) && Model.probablyHasDensityMap(s.models[0]),
+        applies: withDensity,
       },
       {
         name: Themes.randomCoilIndex,
         label: 'Random Coil Index',
         category,
-        applies: (s) => applicable(s) && Model.isFromNmr(s.models[0]),
+        applies: fromNmr,
       },
     ],
     presets: [
@@ -125,6 +135,24 @@ export const Rcsb: LazyStructExtension = {
       ),
     ],
     labels: [{ id: ValidationLabelId, priority: 5 }],
+    // where their themes apply; added by the person: the report is fetched for the entry
+    sequenceTracks: [
+      {
+        id: Tracks.geometry,
+        label: 'Geometry issues',
+        applies: ({ data }) => (!!data && applicable(data)) || 'For an entry of the PDB',
+      },
+      {
+        id: Tracks.densityFit,
+        label: 'Density fit',
+        applies: ({ data }) => (!!data && withDensity(data)) || 'For an X-ray entry of the PDB with a density map',
+      },
+      {
+        id: Tracks.randomCoilIndex,
+        label: 'Random coil index',
+        applies: ({ data }) => (!!data && fromNmr(data)) || 'For an NMR entry of the PDB',
+      },
+    ],
   },
   load: () => import('./struct/plugin.js').then((m) => m.RcsbLoaded),
 };

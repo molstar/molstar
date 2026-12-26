@@ -66,12 +66,13 @@ The engine part (`quality-assessment/`, `pae/data.ts`, `pae/associated.ts`) is s
   `row.refused` is the policy's answer for the person before any press (`plugin.models.readPolicy.check`): the row's
   Open, its primary action and the pane's Fetch are disabled with that reason. `row.host` is the host a fetch contacts
   (an associated file's address is the file's own: the row names it).
-- **The quality line and keyword** (`quality.ts`): v5's `showTooltip` line ("pLDDT: 92.30 (Very high)", the average over
+- **The quality line and keyword** (`quality.ts`): v5's `showTooltip` line ("pLDDT: 92.3 (Very high)", the average over
   several residues), on by default; the query symbols `model-archive.plddt` and `.qmean` (registered with the
   extension), read from the model's metrics once a model, no property to attach.
 - **The confidence track** (`model-archive.confidence`, plugin › Sequence › Tracks): each residue's pLDDT under the
-  letters, a Seq\* `values` layer (a list an entity: the band makes its values node) in the four bands (a `binned`
-  palette); listed from the stub, a band command showing it loads the extension.
+  letters, a chain each, in the four bands (a `binned` palette); its cell is the quality line's words ("92.3", "very
+  high"): both from `plddtWords`, a score of a 0–1 metric times 100. On from the start for a model with a confidence
+  score (`auto`), offered for no other.
 
 ## Viewer part
 
@@ -117,12 +118,13 @@ The engine part (`quality-assessment/`, `pae/data.ts`, `pae/associated.ts`) is s
   Stage: `viewer.panes` and `viewOpen`: a docked pane covered by another panel of its group, Settings, stays open on the
   rail with its box and marks, and is not pressed); a press shows it (`pae.show`: it returns with its box) or, shown,
   closes it.
-- **The Scene other row** "PAE" (`model-archive.row.pae`): its line ("149 residues · 2 chains", "Not loaded · AlphaFold
-  DB", "Fetching from AlphaFold DB…", "AlphaFold DB failed"), Open (`pae.show`), the primary action "Fetch PAE
-  (AlphaFold DB)" before a fetch, then "Open the PAE plot" (`opens.label`), both disabled with the policy's reason
-  (`opens.refused`). Its body explains, never acts (one action: the primary): where the PAE comes from and the host,
-  busy, the failure, then what the line does not say (the highest error, the note). Nothing under the row in the tree (a
-  tree row is data, viewer › Scene › Other rows): the plot opens from the row's Open, a double-click, and the
+- **The Scene other row** "PAE" (`model-archive.row.pae`): the stub says what it is ("Predicted aligned error, residue
+  by residue") and has the Open, which loads the part and opens the plot; its line ("149 residues · 2 chains", "Not
+  loaded · AlphaFold DB", "Fetching from AlphaFold DB…", "AlphaFold DB failed"), Open (`pae.show`), the primary action
+  "Fetch PAE (AlphaFold DB)" before a fetch, then "Open the PAE plot" (`opens.label`), both disabled with the policy's
+  reason (`opens.refused`). Its body explains, never acts (one action: the primary): where the PAE comes from and the
+  host, busy, the failure, then what the line does not say (the highest error, the note). Nothing under the row in the
+  tree (a tree row is data, viewer › Scene › Other rows): the plot opens from the row's Open, a double-click, and the
   inspector's primary action.
 - **The atom menu row** "Show in PAE" (`model-archive.atom-menu.pae`): on an atom of a structure that may have a PAE;
   `pae.show { target }`.

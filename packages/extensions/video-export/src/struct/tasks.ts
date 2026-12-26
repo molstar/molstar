@@ -14,8 +14,8 @@ import { ParamDefinition as PD } from '@molstar/core/util/param-definition';
 import type { Camera } from '@molstar/graphics/canvas3d/camera';
 import { codedError, type StructExtensionContext } from '@molstar/struct-plugin';
 import type {} from '@molstar/struct-plugin/default';
-import type {} from '@molstar/struct-plugin/features/snapshots/index';
-import type { StructEngineContext } from '@molstar/struct-plugin/extensions/types';
+import type {} from '@molstar/struct-plugin/default';
+import type { StructEngineContext } from '@molstar/struct-plugin/extension';
 import {
   type AnimationOption,
   type RockParams,
@@ -67,7 +67,12 @@ export function axisVector(axis: VideoAxis | undefined, sign: 1 | -1): Vec3 {
   return Vec3.scale(v, v, sign);
 }
 
-const quiet = { origin: 'host', quiet: true } as const;
+/**
+ * A playback's runs are the host's own, not part of the export's (plugin › Commands › Runner, What cannot be known): they
+ * show the session's own steps and frames, whoever asked for the video, and its `stop` runs once the export is cancelled,
+ * when a run given its signal would not.
+ */
+const HostsOwn = { origin: 'host', quiet: true } as const;
 const clampInt = (v: unknown, min: number, max: number, d: number) =>
   typeof v === 'number' && Number.isFinite(v) ? Math.max(min, Math.min(max, Math.round(v))) : d;
 
@@ -205,7 +210,7 @@ function cameraTask(engine: Engine, lengthMs: number, axis: Vec3, angleAt: (phas
     async frame(i, n) {
       const c = engine.canvas3d;
       if (!c || !start) return;
-      c.requestCameraReset({ snapshot: turnedCamera(start, axis, angleAt(i / n)), durationMs: 0 });
+      c.requestCameraReset({ snapshot: turnedCamera(start, axis, angleAt(i / n)), durationMs: 0, runsOn: true });
     },
     // the run puts the camera back (EC-397)
     async stop() {},
@@ -274,16 +279,16 @@ export function playingTask(host: TaskHost, id: string, params: object, lengthS:
         // would show it inside a view run
         const first = ctx.models.snapshots.steps.value[0]?.key;
         if (!current && first) {
-          const shown = await ctx.commands.run('snapshot.apply', { key: first }, quiet);
+          const shown = await ctx.commands.run('snapshot.apply', { key: first }, HostsOwn);
           if (!shown.ok) throw codedError('struct.video.failed', shown.message);
         }
         const r = current
-          ? await ctx.commands.run('snapshot.play-transition', { from: 0 }, quiet)
-          : await ctx.commands.run('snapshot.play', {}, quiet);
+          ? await ctx.commands.run('snapshot.play-transition', { from: 0 }, HostsOwn)
+          : await ctx.commands.run('snapshot.play', {}, HostsOwn);
         if (!r.ok) throw codedError('struct.video.failed', r.message);
       },
       async stop() {
-        await ctx.commands.run('snapshot.stop', {}, quiet);
+        await ctx.commands.run('snapshot.stop', {}, HostsOwn);
       },
     };
   }
@@ -310,7 +315,7 @@ export function playingTask(host: TaskHost, id: string, params: object, lengthS:
           const r = await ctx.commands.run(
             'trajectory.set-frame',
             { structure: s.ref, frame: at(s.pass, i, n) },
-            quiet,
+            HostsOwn,
           );
           if (!r.ok) throw codedError('struct.video.failed', r.message);
         }

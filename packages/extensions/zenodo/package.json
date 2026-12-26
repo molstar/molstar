@@ -3,6 +3,10 @@
   "version": "6.0.0-dev.1",
   "type": "module",
   "description": "Mol* extension that imports a Zenodo record's files into the plugin",
+  "keywords": [
+    "molstar",
+    "zenodo"
+  ],
   "license": "MIT",
   "repository": {
     "type": "git",

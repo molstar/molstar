@@ -18,6 +18,13 @@ export const ValidationThemes = {
   randomCoilIndex: 'rcsb-random-coil-index',
 } as const;
 
+/** The report's sequence tracks (plugin › Sequence › Tracks). */
+export const ValidationTracks = {
+  geometry: 'rcsb.geometry',
+  densityFit: 'rcsb.density-fit',
+  randomCoilIndex: 'rcsb.random-coil-index',
+} as const;
+
 /** v5's clashes representation (`ValidationReport.Tag.Clashes`). */
 export const ClashesRepresentation = 'rcsb-clashes';
 

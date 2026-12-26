@@ -35,9 +35,9 @@ export const PDBeStructureQualityReport = PluginBehavior.create<{ autoAttach: bo
             if (!u.model.customProperties.hasReference(StructureQualityReportProvider.descriptor)) return void 0;
 
             const se = StructureElement.Location.create(loci.structure, u, u.elements[OrderedSet.getAt(e.indices, 0)]);
-            const issues = StructureQualityReport.getIssues(se);
-            if (issues.length === 0) return 'Validation: No Issues';
-            return `Validation: ${issues.join(', ')}`;
+            // not read yet: nothing is known
+            if (!StructureQualityReportProvider.get(u.model).value) return void 0;
+            return `Validation: ${StructureQualityReport.issuesText(se)}`;
 
           default:
             return void 0;

@@ -14,6 +14,7 @@ import { Model, Structure } from '@molstar/model/model/structure';
 import { PluginContext } from '@molstar/engine/context';
 import type { PluginRegistryEntry } from '@molstar/engine/spec';
 import { StateObjectRef } from '@molstar/core/state';
+import { shortPdbId } from '@molstar/core/util/pdb-id';
 import { getTunnelsConfig, TunnelsDataParams } from './props.js';
 import { ShapeRepresentation3D } from '@molstar/engine/state/transforms/shape/representation';
 import type { Tunnel, ChannelsDBdata, TunnelDB } from './data-model.js';
@@ -73,7 +74,9 @@ export const TunnelsPreset = StructureRepresentationPresetProvider({
 
     const update = plugin.build();
     const response = await (
-      await fetch(`${params.serverUrl}/channels/${params.serverType}/${structure.model.entryId.toLowerCase()}`)
+      await fetch(
+        `${params.serverUrl}/channels/${params.serverType}/${shortPdbId(structure.model.entryId).toLowerCase()}`,
+      )
     ).json();
     const tunnels: Tunnel[] = [];
 

@@ -56,6 +56,8 @@ export const paeWhen = (on: { plugin: StructPlugin; structure: string }) =>
 /** Some structure in the scene may have a PAE: the pane is available, its toolbar button shown (before a fetch). */
 export const anyPae = (p: StructPlugin) =>
   kept(p, '', () => derive(p.models.scene.roots, (r) => r.some((n) => n.kind === 'structure' && mayHavePae(p, n.id))));
+/** What the row is, before its part is in. */
+export const PaeAbout = 'Predicted aligned error, residue by residue';
 const label = 'Predicted aligned error';
 const icon = PaeGlyph;
 
@@ -70,6 +72,8 @@ export const ModelArchiveViews: LazyStructViewerExtension = {
         label: 'PAE',
         icon,
         when: paeWhen,
+        about: PaeAbout,
+        opens: { command: PaeCommandIds.show, title: 'Open the PAE plot' },
       },
       {
         place: 'stage-pane',
@@ -99,7 +103,7 @@ export const ModelArchiveViews: LazyStructViewerExtension = {
         args: (on) => ({ target: on.target }),
         when: ({ plugin: p, target: t }) =>
           !!p &&
-          (typeof t === 'object' && Array.isArray(t.structures)
+          (typeof t === 'object' && 'structures' in t && Array.isArray(t.structures)
             ? t.structures.some((r) => mayHavePae(p, r))
             : anyPae(p).value),
       },

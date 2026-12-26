@@ -19,9 +19,9 @@ loads. The v5 entries (`index.ts`, `ui.tsx`) stay as they are. This spec is for 
 
 ## Viewer part
 
-- **Home's import section** "Zenodo Import" (viewer › Places, `home-import`), its view a chunk (`section.tsx`) over a
+- **Home's import section** "Load from Zenodo" (viewer › Places, `home-import`), its view a chunk (`section.tsx`) over a
   DOM-free model (`section-model.ts`, v5's `ZenodoImportUI` as states): the record's form (v5's "Zenodo ID.") with Load
   Record (Enter runs it), then the record's line with its title quoted as text (EC-229) and Clear, then v5's import form
   (Type: Structure, Trajectory with Topology and Coordinates, Volume, Compressed; each its files, `name (size)`) with
-  Import File, or "No supported files". Every action is a command run as the person's; a failure is the status line's.
+  Load file, or "No supported files". Every action is a command run as the person's; a failure is the status line's.
 - **Not yet** (the design's richer section): file rows with Load each, a pair picker; v5's form is kept as it was.

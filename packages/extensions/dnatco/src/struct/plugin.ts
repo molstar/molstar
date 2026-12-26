@@ -18,8 +18,7 @@ import {
   type StructExtension,
   type StructExtensionContext,
 } from '@molstar/struct-plugin';
-import type { StructEngineContext } from '@molstar/struct-plugin/extensions/types';
-import { optional } from '@molstar/struct-plugin/models/scene-edit';
+import { type StructEngineContext, optional } from '@molstar/struct-plugin/extension';
 import { ConfalPyramidsColorThemeProvider } from '../confal-pyramids/color.js';
 import { ConfalPyramidsProvider } from '../confal-pyramids/property.js';
 import { ConfalPyramidsRepresentationProvider } from '../confal-pyramids/representation.js';
@@ -27,6 +26,7 @@ import { NtCTubeColorThemeProvider } from '../ntc-tube/color.js';
 import { NtCTubeProvider } from '../ntc-tube/property.js';
 import { NtCTubeRepresentationProvider } from '../ntc-tube/representation.js';
 import { Dnatco as DnatcoProperty } from '../property.js';
+import { NtcLabel, NtcTrack } from './track.js';
 import { DnatcoCommandIds as Ids, DnatcoId, type HideArgs, type NtcKind, NtcViews, type ShowArgs } from './types.js';
 
 type Engine = StructEngineContext['engine'];
@@ -154,4 +154,6 @@ export const DnatcoLoaded: StructExtension = {
     registrar.add(() => void Engines.delete(models));
   },
   commands,
+  labels: [NtcLabel],
+  sequenceTracks: [NtcTrack],
 };

@@ -4,14 +4,14 @@
  * @author David Sehnal <david.sehnal@gmail.com>
  */
 
-import type { StructExtension, StructPlugin } from '@molstar/struct-plugin';
+import type { StructExtension, StructPlugin, AssetManagerProvider } from '@molstar/struct-plugin';
 import { DefaultStructPluginSpec } from '@molstar/struct-plugin/default';
-import type { AssetManagerProvider } from '@molstar/struct-plugin/engine/ports';
 import { embeddedSecurityDefaults } from '@molstar/struct-plugin/security/policy';
-import { recordingAssets, testStructPlugin } from '@molstar/struct-plugin/testing';
+import { recordingAssets, testStructPlugin, trackSays } from '@molstar/struct-plugin/testing';
 import { until } from '@molstar/test-harness/wait';
 import { afterEach, describe, expect, it } from 'vitest';
 import { QualityAutoPreset } from '../quality-assessment/auto-preset.js';
+import { plddtWords } from '../struct/quality.js';
 import { ConfidenceTrackId, ModelArchive, type PaeModel, paeModelOf } from '../struct-plugin.js';
 import {
   AfdbApi,
@@ -215,12 +215,15 @@ describe('model archive (Struct* plugin part)', () => {
     const { p, structure } = await setup(afdbCif());
     expect((await run(p, 'sequence.add-track', { structure, track: ConfidenceTrackId })).ok).toBe(true);
     expect(state(p)).toBe('loaded');
-    const provider = (await import('../struct/plugin.js')).ModelArchiveLoaded.sequenceTracks![0];
-    const layer = provider.layer({ structure, data: p.models.scene.structureData(structure) });
-    // a Seq* values layer (the band describes its values node on the entity's sequence), a value a position
-    expect(layer.type).toBe('values');
-    expect([...layer.values!.keys()]).toEqual([0]);
-    expect(layer.values!.get(0)).toEqual([0, 1, 2, 3, 4, 5].map(plddtAt));
+    await p.settle();
+    // the band, the lens and the hover line say one score in one way: 95 is Very high, on an edge the lower band
+    expect([0, 1, 2, 3].map((i) => trackSays(p, ConfidenceTrackId, i))).toEqual(
+      [0, 1, 2, 3].map((i) => {
+        const { value, band } = plddtWords(plddtAt(i));
+        return { text: value, note: band.toLowerCase() };
+      }),
+    );
+    expect(trackSays(p, ConfidenceTrackId, 0)).toEqual({ text: '95.0', note: 'very high' });
   });
 
   it('the quality themes, the property and the automatic preset: registered with the engine hook, gone on disposal', async () => {
@@ -305,11 +308,11 @@ describe('model archive: the stub lists what the start knows (v5 fidelity, L1, L
       surface: 'canvas',
       loci: () => loci,
     });
-    expect(line?.text).toBe('pLDDT: 95.00 <small>(Very high)</small>');
+    expect(line?.text).toBe('pLDDT: 95.0 <small>(Very high)</small>');
     // through the registry: the stub's label reads the loaded part's line
     await run(p, 'hover.set', { target, surface: 'sequence' });
     const lines = (p.models.hover.current.value?.lines ?? []).map((l) => l.text);
-    expect(lines.join(' | ')).toContain('pLDDT: 95.00');
+    expect(lines.join(' | ')).toContain('pLDDT: 95.0');
   });
 });
 

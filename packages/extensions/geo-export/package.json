@@ -3,6 +3,13 @@
   "version": "6.0.0-dev.1",
   "type": "module",
   "description": "Mol* extension that exports the scene's geometry as GLB, OBJ and similar mesh files",
+  "keywords": [
+    "molstar",
+    "3d-printing",
+    "glb",
+    "obj",
+    "stl"
+  ],
   "license": "MIT",
   "repository": {
     "type": "git",
@@ -77,6 +84,9 @@
     "tag": "dev"
   },
   "peerDependenciesMeta": {
+    "@molstar/plugin-ui-v5": {
+      "optional": true
+    },
     "@molstar/struct-plugin": {
       "optional": true
     }

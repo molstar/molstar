@@ -4,9 +4,8 @@
  * @author David Sehnal <david.sehnal@gmail.com>
  */
 
-import type { StructPlugin } from '@molstar/struct-plugin';
+import { type StructPlugin, MinimalStructPluginSpec } from '@molstar/struct-plugin';
 import { DefaultStructPluginSpec } from '@molstar/struct-plugin/default';
-import { MinimalStructPluginSpec } from '@molstar/struct-plugin/spec-minimal';
 import { testStructPlugin } from '@molstar/struct-plugin/testing';
 import { afterEach, describe, expect, it } from 'vitest';
 import { Backgrounds, BackgroundStyles } from '../struct-plugin.js';

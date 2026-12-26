@@ -20,7 +20,7 @@ import {
   type StructExtensionContext,
   type StructModels,
 } from '@molstar/struct-plugin';
-import type { StructEngineContext } from '@molstar/struct-plugin/extensions/types';
+import type { StructEngineContext } from '@molstar/struct-plugin/extension';
 import { ChemicalComponentSuperposition } from '../ccd/representation.js';
 import { StructConnInspection, type StructConnStructureCell } from '../struct-conn/index.js';
 import {

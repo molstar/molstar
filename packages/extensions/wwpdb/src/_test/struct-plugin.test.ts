@@ -10,6 +10,7 @@ import type { StructExtension, StructPlugin } from '@molstar/struct-plugin';
 import { DefaultStructPluginSpec } from '@molstar/struct-plugin/default';
 import { hemeCif, testStructPlugin } from '@molstar/struct-plugin/testing';
 import { afterEach, describe, expect, it } from 'vitest';
+import { wwPDBStructConnExtensionFunctions } from '../struct-conn/index.js';
 import { type Connection, Wwpdb, WwpdbCommandIds } from '../struct-plugin.js';
 
 // wwPDB's Struct* part (the package's `_spec`): v5's chemical component preset over a CCD file (its ideal and model
@@ -231,4 +232,9 @@ describe('wwPDB: connections (Struct*)', () => {
     expect(missing.ok).toBe(false);
     expect(missing.message).toMatch(/no connection "nope"/);
   });
+});
+
+it('v5’s functions find a structure by either form of its entry id', async () => {
+  await setup(connCif());
+  expect(Object.keys(wwPDBStructConnExtensionFunctions.getStructConns(engine, 'pdb_00001tqn'))).toEqual(['metalc1']);
 });

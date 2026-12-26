@@ -2,6 +2,9 @@
 
 The programmatic loaders and view model behind the classic Viewer API (@molstar/viewer-v5)
 
+For a molecule in a web page, start with [`molstar`](https://molstar.org/docs/v6/start/in-a-page/); in an app, with
+[`@molstar/struct-viewer`](https://molstar.org/docs/v6/viewers/embedding-struct/).
+
 Holds the loaders (model and coordinate URLs and similar), interactivity helpers and a view model with a React entry
 (`@molstar/viewer-v5-api/react`). Viewer authors use it to load data and drive selection and highlight from code.
 

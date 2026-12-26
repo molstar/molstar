@@ -2,6 +2,9 @@
 
 Mol* extension that renders an animation frame by frame and encodes it as a video
 
+For a molecule in a web page, start with [`molstar`](https://molstar.org/docs/v6/start/in-a-page/); in an app, with
+[`@molstar/struct-viewer`](https://molstar.org/docs/v6/viewers/embedding-struct/).
+
 Renders an animation frame by frame and encodes it as a video file, with a WebCodecs encoder and an H.264 WASM one.
 Entries: `@molstar/video-export-extension` for the classic plugin, `/ui`, `/struct-plugin` and `/struct-viewer` for
 Struct*, and `/frames` for an app with frames of its own, which needs no viewer.

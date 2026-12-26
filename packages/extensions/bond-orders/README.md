@@ -3,6 +3,9 @@
 `@molstar/bond-orders-extension`: double, triple and aromatic bonds perceived from the 3D coordinates where the file
 does not state them, as a bond provider (`packages/model/_spec/unit.md`, the bond provider).
 
+For a molecule in a web page, start with [`molstar`](https://molstar.org/docs/v6/start/in-a-page/); in an app, with
+[`@molstar/struct-viewer`](https://molstar.org/docs/v6/viewers/embedding-struct/).
+
 ```ts
 import { BondOrders } from '@molstar/bond-orders-extension';
 

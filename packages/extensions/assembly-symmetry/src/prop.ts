@@ -18,6 +18,7 @@ import { MolScriptBuilder as MS } from '@molstar/struct-query-language/language/
 import { compile } from '@molstar/model/script/runtime/query/compiler';
 import { CustomPropertyDescriptor } from '@molstar/model/model/custom-property';
 import { Asset } from '@molstar/core/util/assets';
+import { shortPdbId } from '@molstar/core/util/pdb-id';
 
 const rcsb_symmetry_gql = /* GraphQL */ `
 query AssemblySymmetry($assembly_id: String!, $entry_id: String!) {
@@ -117,7 +118,7 @@ export namespace AssemblySymmetryData {
     props: AssemblySymmetryDataProps,
   ): Promise<CustomProperty.Data<AssemblySymmetryDataValue>> {
     const assembly_id = structure.units[0].conformation.operator.assembly?.id || '-1'; // should use '' instead of '-1' but the API does not support non-number assembly_id
-    const entry_id = structure.units[0].model.entryId.toLowerCase();
+    const entry_id = shortPdbId(structure.units[0].model.entryId).toLowerCase();
     const url = `${props.serverUrl}/${entry_id}?assembly_id=${assembly_id}`;
     const asset = Asset.getUrlAsset(ctx.assetManager, url);
     let dataWrapper: Asset.Wrapper<'json'>;

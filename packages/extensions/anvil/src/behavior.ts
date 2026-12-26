@@ -145,6 +145,7 @@ const MembraneOrientation3D = PluginStateTransform.BuiltIn({
         () => MembraneOrientationParams,
       );
       await repr.createOrUpdate(params, a.data).runInContext(ctx);
+      repr.setState({ addition: true });
       return new PluginStateObject.Shape.Representation3D(
         { repr, sourceData: a.data },
         { label: 'Membrane Orientation' },

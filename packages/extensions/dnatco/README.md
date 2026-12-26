@@ -2,6 +2,9 @@
 
 Mol* extension for DNATCO nucleic-acid annotations: NtC confal pyramids and tube
 
+For a molecule in a web page, start with [`molstar`](https://molstar.org/docs/v6/start/in-a-page/); in an app, with
+[`@molstar/struct-viewer`](https://molstar.org/docs/v6/viewers/embedding-struct/).
+
 Shows DNATCO's NtC annotations read from the mmCIF file: the confal pyramids and the NtC tube, with colour themes and
 presets. Entries: `@molstar/dnatco-extension` for the classic plugin and `/struct-plugin` for Struct*.
 

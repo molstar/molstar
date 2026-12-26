@@ -10,15 +10,15 @@
 // first use.
 
 import { ParamDefinition as PD } from '@molstar/core/util/param-definition';
-import type { LazyStructExtension } from '@molstar/struct-plugin';
 import {
+  type LazyStructExtension,
   CommonPresetParams,
   CommonPresetParts,
   component,
   repr,
   type StructPreset,
   type StructureFacts,
-} from '@molstar/struct-plugin/features/look/presets';
+} from '@molstar/struct-plugin';
 import { WwpdbCommandIds as Ids, WwpdbId } from './struct/types.js';
 
 export {

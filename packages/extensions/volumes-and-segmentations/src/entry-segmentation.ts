@@ -5,6 +5,7 @@
  * @author David Sehnal <david.sehnal@gmail.com>
  */
 
+import { locationName } from '@molstar/core/util/location-name';
 import { Volume } from '@molstar/model/model/volume';
 import { createVolumeRepresentationParams } from '@molstar/engine/state/helpers/volume-representation-params';
 import { VolumeRepresentation3D } from '@molstar/engine/state/transforms/volume/representation';
@@ -57,7 +58,7 @@ export class VolsegLatticeSegmentationData {
       const volumeNode = await this.entryData
         .newUpdate()
         .to(group)
-        .apply(Download, { url, isBinary: true, label: `Segmentation Data: ${url}` })
+        .apply(Download, { url, isBinary: true, label: `Segmentation Data: ${locationName(url)}` })
         .apply(ParseCif)
         .apply(VolumeFromSegmentationCif, {
           blockHeader: 'SEGMENTATION_DATA',

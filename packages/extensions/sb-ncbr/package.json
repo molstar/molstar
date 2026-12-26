@@ -3,6 +3,11 @@
   "version": "6.0.0-dev.1",
   "type": "module",
   "description": "SB NCBR extension for Mol*: partial charges and tunnels",
+  "keywords": [
+    "molstar",
+    "partial-charges",
+    "tunnels"
+  ],
   "license": "MIT",
   "repository": {
     "type": "git",

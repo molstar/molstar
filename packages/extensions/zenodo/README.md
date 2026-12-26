@@ -2,6 +2,9 @@
 
 Mol* extension that imports a Zenodo record's files into the plugin
 
+For a molecule in a web page, start with [`molstar`](https://molstar.org/docs/v6/start/in-a-page/); in an app, with
+[`@molstar/struct-viewer`](https://molstar.org/docs/v6/viewers/embedding-struct/).
+
 Zenodo Import: lists a record's files (by id, DOI or link) and loads them as structures, trajectories, volumes or ZIP
 archives. Entries: `@molstar/zenodo-extension` for the classic plugin, `/ui`, and `/struct-plugin`, `/struct-viewer` for
 Struct*.

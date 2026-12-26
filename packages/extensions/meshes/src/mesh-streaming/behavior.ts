@@ -5,6 +5,7 @@
  * @author David Sehnal <david.sehnal@gmail.com>
  */
 
+import { locationName } from '@molstar/core/util/location-name';
 import { distinctUntilChanged, map } from 'rxjs';
 
 import { CIF } from '@molstar/io/reader/cif';
@@ -319,7 +320,7 @@ export namespace MeshStreaming {
       const asset = await this.plugin.runTask(this.plugin.managers.asset.resolve(urlAsset, 'binary'));
       const parsed = await this.plugin.runTask(CIF.parseBinary(asset.data));
       if (parsed.isError) {
-        throw new Error(`Failed parsing CIF file from ${url}`);
+        throw new Error(`Failed parsing CIF file from ${locationName(url)}`);
       }
       const meshlistData = await MeshlistData.fromCIF(
         parsed.result,

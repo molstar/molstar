@@ -3,6 +3,11 @@
   "version": "6.0.0-dev.1",
   "type": "module",
   "description": "Mol* extension that reads the G3D genome 3D model format",
+  "keywords": [
+    "molstar",
+    "g3d",
+    "genome"
+  ],
   "license": "MIT",
   "repository": {
     "type": "git",

@@ -3,6 +3,9 @@
   "version": "6.0.0-dev.1",
   "type": "module",
   "description": "The programmatic loaders and view model behind the classic Viewer API (@molstar/viewer-v5)",
+  "keywords": [
+    "molstar"
+  ],
   "license": "MIT",
   "repository": {
     "type": "git",

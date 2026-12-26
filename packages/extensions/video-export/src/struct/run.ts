@@ -12,11 +12,18 @@
 // engine's is not (its loop and its screenshot helper's pass).
 
 import type { Camera } from '@molstar/graphics/canvas3d/camera';
-import { codedError, isCodedError } from '@molstar/struct-plugin';
+import { codedError, isCodedError, type ImageRequest } from '@molstar/struct-plugin';
 import type { ImageRect } from '@molstar/graphics/canvas3d/passes/image-tiles';
-import { type DrawnCrop, drawnCrop, type ImageRequest, isAutoCrop } from '@molstar/struct-plugin/features/export/plan';
-import type {} from '@molstar/struct-plugin/features/snapshots/index';
-import { autoRegion, drawnBox, frameRegion, turnBox } from '@molstar/struct-plugin/features/export/render';
+import {
+  type DrawnCrop,
+  drawnCrop,
+  isAutoCrop,
+  autoRegion,
+  drawnBox,
+  frameRegion,
+  turnBox,
+} from '@molstar/struct-plugin/image-frame';
+import type {} from '@molstar/struct-plugin/default';
 import type { VideoRendererBackend } from '../backend.js';
 import { openVideo, type VideoWriter } from '../frames.js';
 import { SoftwareQuantization } from '../settings.js';
@@ -443,7 +450,8 @@ async function saveScene(host: TaskHost) {
     // the story's model reads the engine's list again: its current step the one put back (`?.`: the model is typed as always there,
     // a plugin composed without the snapshots feature has none)
     host.ctx.models.snapshots?.sync();
-    if (camera) engine.canvas3d?.requestCameraReset({ snapshot: camera, durationMs: 0 });
+    // where it was: no view chosen
+    if (camera) engine.canvas3d?.requestCameraReset({ snapshot: camera, durationMs: 0, runsOn: true });
   };
 }
 

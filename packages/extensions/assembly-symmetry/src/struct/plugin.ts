@@ -6,8 +6,8 @@
 
 // Assembly symmetry's Struct* plugin part, loaded (the package's `_spec`, Plugin part): the engine hook registers the
 // property, the axes' preset and action and the cluster theme (plugin › Extensions › Engine hook); the model is the
-// row's state; the commands fetch (a read, through the run's asset manager: the read policy judges it, EC-344), show
-// and hide the axes and set the choice and the coloring (each a step). Imported only by the stub's `load`.
+// row's state; the commands fetch (a read, through the run's asset manager: the read policy judges it, EC-344), show,
+// hide and remove the axes and set the choice and the coloring (each a step). Imported only by the stub's `load`.
 
 import { derive, type ReadonlyState, State } from '@molstar/core/reactive';
 import { Task } from '@molstar/core/task';
@@ -19,9 +19,15 @@ import {
   type StructCommand,
   type StructExtension,
   type StructModels,
+  type SceneKind,
 } from '@molstar/struct-plugin';
-import { currentDefinition, setParamPath, updateCellParams } from '@molstar/struct-plugin/models/scene-edit';
-import type { SceneKind } from '@molstar/struct-plugin/models/scene-types';
+import {
+  currentDefinition,
+  setCellVisible,
+  setParamPath,
+  stoppedBy,
+  updateCellParams,
+} from '@molstar/struct-plugin/extension';
 import { AssemblySymmetryClusterColorThemeProvider } from '../color.js';
 import { AssemblySymmetryDataProvider, AssemblySymmetryProvider } from '../prop.js';
 import { AssemblySymmetry3D, AssemblySymmetryPreset, InitAssemblySymmetry3D } from '../transforms.js';
@@ -36,6 +42,7 @@ import {
   type EnginePart,
   Engines,
   infosOf,
+  isShown,
   PropName,
   recolor,
   removeAxes,
@@ -117,6 +124,7 @@ class SymmetryModel implements AssemblySymmetryModel {
     if (!s) return { applies: false, service, fetching, shown: false, colorByCluster: false };
     const symmetries = infosOf(s);
     const index = chosenIndex(engine, ref);
+    const node = axesRef(engine, ref);
     return {
       applies: appliesTo(s),
       service,
@@ -124,7 +132,8 @@ class SymmetryModel implements AssemblySymmetryModel {
       ...(error ? { error } : {}),
       ...(symmetries ? { symmetries } : {}),
       ...(index >= 0 && symmetries?.[index] ? { chosen: index + 1 } : {}),
-      shown: !!axesRef(engine, ref),
+      shown: isShown(engine, node),
+      ...(node ? { node } : {}),
       colorByCluster: coloredByCluster(engine, ref),
     };
   }
@@ -195,9 +204,10 @@ function commands(models: StructModels): StructCommand[] {
       );
     let f = m.inflight.get(ref);
     if (!f || f.s !== s) {
+      const reads = new AbortController();
       const task = Task.create('Assembly symmetry', (runtime) =>
         AssemblySymmetryDataProvider.attach(
-          { runtime, assetManager: assets, errorContext: engine.errorContext },
+          { runtime, assetManager: stoppedBy(assets, reads.signal), errorContext: engine.errorContext },
           s,
           serviceParams(engine),
         ),
@@ -207,13 +217,21 @@ function commands(models: StructModels): StructCommand[] {
       const entry = {
         s,
         waiters: 0,
-        abort: () => engine.managers.task.requestAbort(task.id, 'Cancelled'),
+        abort() {
+          engine.managers.task.requestAbort(task.id, 'Cancelled');
+          reads.abort();
+          // an ask after it reads anew
+          if (m.inflight.get(ref) === entry) m.inflight.delete(ref);
+        },
         done: engine.runTask(task).then(
           () => m.setStatus(ref, (x) => ({ fetching: x.fetching - 1 })),
           (e: unknown) => {
             const text = `Could not get the symmetry of "${name}" from ${service}: ${message(e)}`;
-            // a failure for a structure replaced meanwhile is not the new one's
-            m.setStatus(ref, (x) => ({ fetching: x.fetching - 1, ...(current() ? { error: text } : {}) }));
+            // a cancel is no failure; a failure for a structure replaced meanwhile is not the new one's
+            m.setStatus(ref, (x) => ({
+              fetching: x.fetching - 1,
+              ...(current() && !reads.signal.aborted ? { error: text } : {}),
+            }));
             throw codedError('struct.properties.failed', text, undefined, e);
           },
         ),
@@ -227,11 +245,17 @@ function commands(models: StructModels): StructCommand[] {
     }
     const mine = f;
     mine.waiters++;
-    // the last waiter to cancel cancels the query
-    const onAbort = () => --mine.waiters === 0 && mine.abort();
+    // each leaves at once; the last waiter to cancel cancels the query
+    let onAbort = () => {};
+    const left = new Promise<void>((resolve) => {
+      onAbort = () => {
+        if (--mine.waiters === 0) mine.abort();
+        resolve();
+      };
+    });
     signal.addEventListener('abort', onAbort, { once: true });
     try {
-      await mine.done;
+      await Promise.race([mine.done, left]);
     } finally {
       signal.removeEventListener('abort', onAbort);
       if (!signal.aborted) mine.waiters--;
@@ -302,9 +326,24 @@ function commands(models: StructModels): StructCommand[] {
     params: Params.hide,
     async run(args) {
       const { m, name } = structureOf(args.structure);
-      if (!(await removeAxes(m.part.engine, args.structure)))
+      const axes = axesRef(m.part.engine, args.structure);
+      if (!axes || !setCellVisible(m.part.engine, axes, false))
         return { changed: false, message: `"${name}" shows no symmetry axes` };
       return { changed: true, message: `Hid the symmetry axes of "${name}"` };
+    },
+  };
+
+  const remove: StructCommand<HideArgs> = {
+    id: Ids.remove,
+    title: 'Remove the symmetry axes',
+    category: 'Assembly symmetry',
+    effect: 'commit',
+    params: Params.hide,
+    async run(args) {
+      const { m, name } = structureOf(args.structure);
+      if (!(await removeAxes(m.part.engine, args.structure)))
+        return { changed: false, message: `"${name}" has no symmetry axes drawn` };
+      return { changed: true, message: `Removed the symmetry axes of "${name}"` };
     },
   };
 
@@ -314,6 +353,11 @@ function commands(models: StructModels): StructCommand[] {
     category: 'Assembly symmetry',
     effect: 'commit',
     params: Params.show,
+    // the service is asked before the run waits for its turn; `run` finds the answer attached
+    async before(args, ctx, signal) {
+      if (args.visible !== false) await fetched(args.structure, ctx.assets, signal);
+      return undefined;
+    },
     async run(args, ctx, signal, options) {
       if (args.visible === false)
         return { ...(await hide.run({ structure: args.structure }, ctx, signal, options)), data: undefined };
@@ -321,7 +365,7 @@ function commands(models: StructModels): StructCommand[] {
       const engine = m.part.engine;
       const chosen = chosenIndex(engine, args.structure);
       const x = pick(list, args.symmetry, chosen, name, serviceName(engine));
-      if (axesRef(engine, args.structure) && chosen === x.index - 1)
+      if (isShown(engine, axesRef(engine, args.structure)) && chosen === x.index - 1)
         return { data: x, changed: false, message: `"${name}" already shows its ${x.symbol} axes` };
       await choose(m.part, args.structure, s, x.index - 1, { axes: true }, ctx.assets!);
       return { data: x, changed: true, message: `Showed the ${x.symbol} axes of "${name}"` };
@@ -334,6 +378,10 @@ function commands(models: StructModels): StructCommand[] {
     category: 'Assembly symmetry',
     effect: 'commit',
     params: Params.set,
+    async before(args, ctx, signal) {
+      if (args.symmetry || args.colorByCluster) await fetched(args.structure, ctx.assets, signal);
+      return undefined;
+    },
     async run(args, ctx, signal) {
       const ref = args.structure;
       const { m, name } = structureOf(ref);
@@ -395,7 +443,7 @@ function commands(models: StructModels): StructCommand[] {
     },
   };
 
-  return [fetch, show, hide, set, setAxes] as StructCommand[];
+  return [fetch, show, hide, remove, set, setAxes] as StructCommand[];
 }
 
 /**
@@ -431,7 +479,10 @@ export const AssemblySymmetryLoaded: StructExtension = {
       Models.get(models)?.prune();
       bump(part);
     });
+    // hidden or shown is no change of the tree
+    const eye = engine.state.data.events.cell.stateUpdated.subscribe(() => bump(part));
     registrar.add(() => {
+      eye.unsubscribe();
       sub.unsubscribe();
       Engines.delete(models);
       Models.delete(models);

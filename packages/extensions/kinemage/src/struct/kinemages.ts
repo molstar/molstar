@@ -11,8 +11,7 @@
 // `animateKinemage` without their rebuild (they deleted the shapes and made new ones: new nodes at every toggle).
 
 import { codedError } from '@molstar/struct-plugin';
-import type { StructEngineContext } from '@molstar/struct-plugin/extensions/types';
-import { updateCellParamsChecked } from '@molstar/struct-plugin/models/scene-edit';
+import { type StructEngineContext, updateCellParams } from '@molstar/struct-plugin/extension';
 import { getLoadedKinemages, type LoadedKinemage } from '../model.js';
 import type { Kinemage } from '../reader/schema.js';
 import type {
@@ -266,7 +265,7 @@ export async function setFrame(engine: Engine, ref: string, f: KinemageFramesInf
   const groupVisibility = { ...p.groupVisibility };
   for (let i = 0; i < f.groups.length; i++) groupVisibility[f.groups[i]] = i === index;
   const active = f.sequence === 'animate' ? { activeAnimateGroup: index } : { activeAnimateGroup2: index };
-  return updateCellParamsChecked(engine, ref, { ...p, groupVisibility, ...active }, 'Kinemage frame');
+  return updateCellParams(engine, ref, { ...p, groupVisibility, ...active }, 'Kinemage frame');
 }
 
 export type VisibilityKind = 'group' | 'subgroup' | 'master';
@@ -277,5 +276,5 @@ export async function setShown(engine: Engine, ref: string, kind: VisibilityKind
   if (!p) throw notFound('kinemage', ref, `No kinemage "${ref}"`);
   const field = kind === 'group' ? 'groupVisibility' : kind === 'subgroup' ? 'subgroupVisibility' : 'masterVisibility';
   if ((p[field][key] !== false) === on) return false;
-  return updateCellParamsChecked(engine, ref, { ...p, [field]: { ...p[field], [key]: on } }, 'Kinemage visibility');
+  return updateCellParams(engine, ref, { ...p, [field]: { ...p[field], [key]: on } }, 'Kinemage visibility');
 }

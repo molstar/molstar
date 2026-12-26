@@ -89,7 +89,7 @@ function NextFrame(props: { model: KinemagePanelModel }) {
       variant="ghost"
       size="sm"
       icon={<Icon name="step-forward" />}
-      disabled={derive(model.steps, (s) => s.length === 0)}
+      reason={derive(model.steps, (s) => (s.length ? undefined : 'No frames to step through'))}
       busy={model.pending.busy('next-frame')}
       onClick={(e: MouseEvent) => {
         const steps = model.steps.value;

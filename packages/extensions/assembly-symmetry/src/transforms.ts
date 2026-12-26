@@ -87,6 +87,7 @@ const AssemblySymmetry3D = PluginStateTransform.BuiltIn({
         () => AssemblySymmetryParams,
       );
       await repr.createOrUpdate(params, a.data).runInContext(ctx);
+      repr.setState({ addition: true });
       const { type, kind, symbol } = assemblySymmetry;
       return new PluginStateObject.Shape.Representation3D(
         { repr, sourceData: a.data },

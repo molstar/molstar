@@ -15,6 +15,7 @@ import { setSubtreeVisibility } from '@molstar/engine/behavior/static/state';
 import { PluginContext } from '@molstar/engine/context';
 import { MolScriptBuilder } from '@molstar/struct-query-language/language/builder';
 import { ColorNames } from '@molstar/core/util/color/names';
+import { shortPdbId } from '@molstar/core/util/pdb-id';
 
 /** Amount by which to expand the camera radius when zooming to atoms involved in struct_conn (angstroms) */
 const EXTRA_RADIUS = 4;
@@ -124,7 +125,7 @@ function selectStructureNode(plugin: PluginContext, entry: string | undefined) {
   const structNodes = plugin.state.data.selectQ((q) => q.rootsOfType(PluginStateObject.Molecule.Structure));
   if (entry) {
     const result = structNodes.find(
-      (node) => node.obj && node.obj.data.model.entry.toLowerCase() === entry.toLowerCase(),
+      (node) => node.obj && shortPdbId(node.obj.data.model.entry).toLowerCase() === shortPdbId(entry).toLowerCase(),
     );
     if (!result) {
       console.warn(

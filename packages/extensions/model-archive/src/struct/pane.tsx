@@ -15,18 +15,20 @@
 
 import { derive, type ReadonlyState, State } from '@molstar/core/reactive';
 import { Color } from '@molstar/core/util/color';
-import { Button } from '@molstar/ui/components/button/button';
-import { Icon } from '@molstar/ui/components/icon/icon';
+import type { TxSent, TxSpec } from '@molstar/ui/commands/transactions';
+import type { OwnAction } from '@molstar/ui/components/action/action';
+import type { ContentState } from '@molstar/ui/components/content/content-state';
+import { ViewContent } from '@molstar/ui/components/content/view-content';
 import { Row } from '@molstar/ui/components/field/row';
 import { Select } from '@molstar/ui/components/select/select';
-import { bind, domView, Match, Show, Switch } from '@molstar/ui/dom';
-import { ViewEmpty, ViewError } from '@molstar/ui/components/view/blocks';
+import { bind, domView, Show } from '@molstar/ui/dom';
+import { ViewEmpty } from '@molstar/ui/components/view/blocks';
 import type { Ref, StructPlugin, Target } from '@molstar/struct-plugin';
-import { engineLook, markTonesOf } from '@molstar/struct-plugin/features/canvas/look';
+import { engineLook, markTonesOf } from '@molstar/struct-plugin/extension';
 import type { StructViewContext } from '@molstar/struct-viewer';
 import { type PaeMatrix, paePairTarget, paeRangeTarget } from '../pae/data.js';
 import { type PaeBox, type PaeCell, PaePlot, type PaeTones } from './plot.js';
-import { ModelArchiveId, PaeCommandIds as Ids, type PaeModel, type PaeRow, PaePlaceIds, paeModelOf } from './types.js';
+import { ModelArchiveId, PaeCommandIds as Ids, type PaeModel, PaePlaceIds, paeModelOf } from './types.js';
 import { openLabel, serviceName, whereFrom } from './viewer.js';
 
 /** What the pane's gestures run: the viewer's `run`, as the person's. */
@@ -92,70 +94,70 @@ function StructurePlot(props: {
   );
 }
 
-type Phase = 'has' | 'before' | 'fetching' | 'error';
-const phaseOf = (r: PaeRow): Phase => (r.fetching ? 'fetching' : r.has ? 'has' : r.error ? 'error' : 'before');
+/** An edit's send: the command as the person's, with the edit's gesture and signal. */
+const asPerson = (plugin: StructPlugin, id: string, args: object, o: object) =>
+  (plugin.commands as unknown as { run(id: string, args: object, o: object): Promise<TxSent> }).run(id, args, {
+    origin: 'person',
+    ...o,
+  });
 
 /** One structure's state: the offer, busy, the failure, the plot. */
-function StructureState(props: { m: PaeModel; structure: Ref; run: Run; tones: ReadonlyState<PaeTones> }) {
+function StructureState(props: {
+  plugin: StructPlugin;
+  m: PaeModel;
+  structure: Ref;
+  run: Run;
+  tones: ReadonlyState<PaeTones>;
+}) {
   const { m, structure, run } = props;
   const row = m.row(structure);
-  const is = (p: Phase) => derive(row, (r) => phaseOf(r) === p);
-  const fetch = (label: ReadonlyState<string> | string) => (
-    <Button
-      size="sm"
-      disabled={derive(row, (r) => r.refused !== undefined)}
-      title={derive(row, (r) => r.refused)}
-      onClick={() => run(Ids.fetch, { structure })}
-    >
-      {label}
-    </Button>
-  );
+  const { transactions } = props.plugin.commands;
+  const metric: TxSpec<string> = {
+    key: `pae:${structure}/metric`,
+    read: derive(row, (r) => String(r.metric ?? '')),
+    label: 'PAE metric',
+    send: (v, o) => asPerson(props.plugin, Ids.show, { structure, metric: Number(v) }, o),
+  };
+  const fetch = (label: string): OwnAction => ({
+    label,
+    reason: derive(row, (r) => r.refused),
+    run: () => run(Ids.fetch, { structure }),
+  });
+  const retry = fetch('Retry');
+  const content = derive(row, (r): ContentState<PaeMatrix> => {
+    if (r.fetching) return { state: 'loading', what: `Fetching the PAE from ${serviceName(r)}…` };
+    const matrix = r.has ? m.matrix(structure) : undefined;
+    if (matrix) return { state: 'ready', value: matrix };
+    if (r.error) return { state: 'failed', message: r.error, retry };
+    const offer = r.refused ?? `This model's predicted aligned error is fetched from ${whereFrom(r)}.`;
+    return { state: 'off', offer, action: fetch(openLabel(r)) };
+  });
   return (
-    <Switch>
-      <Match when={is('before')}>
-        {() => (
-          <ViewEmpty action={fetch(derive(row, openLabel))}>
-            {derive(row, (r) => r.refused ?? `This model's predicted aligned error is fetched from ${whereFrom(r)}.`)}
-          </ViewEmpty>
-        )}
-      </Match>
-      <Match when={is('fetching')}>
-        {() => (
-          <ViewEmpty>
-            <span data-pae-busy="" style="display: inline-flex; gap: var(--msui-space-1); align-items: center">
-              <Icon name="loader-circle" size={12} label="Working" />
-              {derive(row, (r) => `Fetching the PAE from ${serviceName(r)}…`)}
-            </span>
-          </ViewEmpty>
-        )}
-      </Match>
-      <Match when={is('error')}>
-        {() => <ViewError action={fetch('Retry')}>{derive(row, (r) => r.error ?? '')}</ViewError>}
-      </Match>
-      <Match when={derive(row, (r) => (r.has ? m.matrix(structure) : undefined))}>
-        {(matrix) => (
-          <>
-            <Show when={derive(row, (r) => r.metrics)}>
-              {(metrics) => (
-                <Row head="Metric">
-                  <Select
-                    size="sm"
-                    aria-label="Metric"
-                    options={metrics.map((x) => [String(x.id), x.name] as const)}
-                    value={derive(row, (r) => String(r.metric ?? ''))}
-                    onChange={(v: string) => run(Ids.show, { structure, metric: Number(v) })}
-                  />
-                </Row>
-              )}
-            </Show>
-            <StructurePlot m={m} structure={structure} matrix={matrix} run={run} tones={props.tones} />
-            {row.value.note ? (
-              <p style="margin: 0; color: var(--msui-text-muted); font-size: var(--msui-text-xs)">{row.value.note}</p>
-            ) : null}
-          </>
-        )}
-      </Match>
-    </Switch>
+    <ViewContent state={content}>
+      {(value) => (
+        <>
+          <Show when={derive(row, (r) => r.metrics)}>
+            {(metrics) => (
+              <Row head="Metric">
+                <Select
+                  size="sm"
+                  aria-label="Metric"
+                  options={metrics.map((x) => [String(x.id), x.name] as const)}
+                  value={transactions.field(metric).value}
+                  onChange={(v: string) => void transactions.edit(metric, v)}
+                />
+              </Row>
+            )}
+          </Show>
+          <Show when={value}>
+            {(matrix) => <StructurePlot m={m} structure={structure} matrix={matrix} run={run} tones={props.tones} />}
+          </Show>
+          <Show when={derive(row, (r) => r.note)}>
+            {(note) => <p style="margin: 0; color: var(--msui-text-muted); font-size: var(--msui-text-xs)">{note}</p>}
+          </Show>
+        </>
+      )}
+    </ViewContent>
   );
 }
 
@@ -169,6 +171,13 @@ function Pane(props: { plugin: StructPlugin; m: PaeModel; run: Run }) {
   bind(m.structures, (list) => {
     if (!chosen.value || !list.includes(chosen.value)) chosen.set(list[0]);
   });
+  const { transactions } = plugin.commands;
+  const shown: TxSpec<string> = {
+    key: 'pae:structure',
+    read: derive(chosen, (c) => c ?? ''),
+    label: 'PAE structure',
+    send: (v, o) => asPerson(plugin, Ids.show, { structure: v }, o),
+  };
   const labelOf = (ref: Ref) => plugin.models.scene.node(ref).value?.label ?? ref;
   const options = derive(m.structures, (list) => list.map((r) => [r, labelOf(r)] as const));
   return (
@@ -183,8 +192,8 @@ function Pane(props: { plugin: StructPlugin; m: PaeModel; run: Run }) {
               size="sm"
               aria-label="Structure"
               options={o}
-              value={derive(chosen, (c) => c ?? '')}
-              onChange={(v: string) => run(Ids.show, { structure: v })}
+              value={transactions.field(shown).value}
+              onChange={(v: string) => void transactions.edit(shown, v)}
             />
           </Row>
         )}
@@ -193,7 +202,7 @@ function Pane(props: { plugin: StructPlugin; m: PaeModel; run: Run }) {
         when={chosen}
         fallback={() => <ViewEmpty>No structure has or can fetch a predicted aligned error.</ViewEmpty>}
       >
-        {(ref) => <StructureState m={m} structure={ref} run={run} tones={tones} />}
+        {(ref) => <StructureState plugin={plugin} m={m} structure={ref} run={run} tones={tones} />}
       </Show>
     </div>
   );

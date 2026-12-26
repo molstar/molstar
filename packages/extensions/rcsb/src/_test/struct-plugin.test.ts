@@ -5,12 +5,11 @@
  * @author David Sehnal <david.sehnal@gmail.com>
  */
 
-import type { StructExtension, StructPlugin } from '@molstar/struct-plugin';
+import { type StructExtension, type StructPlugin, lineText } from '@molstar/struct-plugin';
 import { DefaultStructPluginSpec } from '@molstar/struct-plugin/default';
-import { lineText } from '@molstar/struct-plugin/models/hover-labels';
-import { hemeCif, recordingAssets, testStructPlugin } from '@molstar/struct-plugin/testing';
-import { afterEach, describe, expect, it } from 'vitest';
-import { Rcsb, RcsbCommandIds, ValidationThemes } from '../struct-plugin.js';
+import { hemeCif, recordingAssets, testStructPlugin, trackSays } from '@molstar/struct-plugin/testing';
+import { afterEach, describe, expect, it, vi } from 'vitest';
+import { Rcsb, RcsbCommandIds, ValidationThemes, ValidationTracks } from '../struct-plugin.js';
 import { ValidationLabel } from '../struct/plugin.js';
 
 // RCSB's Struct* part (the package's `_spec`): the three themes and v5's presets listed before the part loads; the
@@ -93,6 +92,27 @@ describe('RCSB validation report (Struct*)', () => {
     expect(state(p)).toBe('stub');
   });
 
+  it.each([
+    ['rcsb.show-clashes', {}],
+    ['representation.color-by', { target: 'all', theme: ValidationThemes.geometryQuality }],
+  ])('%s: the report is read before the lane, once: another edit runs meanwhile', async (id, args) => {
+    let answer!: () => void;
+    const answered = new Promise<void>((r) => (answer = r));
+    const assets = recordingAssets(
+      (url) => (url.endsWith('1tqn_validation.xml') ? ReportXml : undefined),
+      () => answered,
+    );
+    const { p, structure } = await setup(undefined, assets);
+    const r = run(p, id, id === 'rcsb.show-clashes' ? { structure } : args);
+    await vi.waitUntil(() => assets.reads.length === 1);
+    expect(p.commands.running.value).toBeUndefined();
+    expect((await p.commands.group('Edit', async () => {})).ok).toBe(true);
+    answer();
+    expect(await r).toMatchObject({ ok: true });
+    await p.settle();
+    expect(assets.reads).toHaveLength(1);
+  });
+
   it('colored by geometry quality: the part loads, the report is fetched, the hover lines are v5’s', async () => {
     const { p, structure, assets } = await setup();
     const r = await run(p, 'representation.color-by', { target: 'all', theme: ValidationThemes.geometryQuality });
@@ -114,6 +134,28 @@ describe('RCSB validation report (Struct*)', () => {
     };
     const two = ValidationLabel.line({} as never, { loci: () => both as never } as never)!;
     expect(lineText(two)).toMatch(/: 1\.50 Real-Space Correlation Coefficient/);
+  });
+
+  it('its tracks: offered where their themes are, one report for them all, their cells the hover lines’ words', async () => {
+    const xray = `${hemeCif().replace(/HEME/g, '1TQN')}_exptl.entry_id 1TQN\n_exptl.method 'X-RAY DIFFRACTION'\n`;
+    const { p, structure, assets } = await setup(xray);
+    const offered = p.models.sequence.tracksOf(structure).value.map((t) => t.id);
+    expect(offered).toEqual(expect.arrayContaining([ValidationTracks.geometry, ValidationTracks.densityFit]));
+    expect(offered).not.toContain(ValidationTracks.randomCoilIndex);
+    const tracks = [ValidationTracks.geometry, ValidationTracks.densityFit];
+    expect((await run(p, 'sequence.set-tracks', { structure, tracks: ['letters', ...tracks] })).ok).toBe(true);
+    await p.settle();
+    expect(assets.reads.filter((u) => u.endsWith('1tqn_validation.xml'))).toHaveLength(1);
+    const data = p.models.scene.structureData(structure)!;
+    const loci = { kind: 'element-loci', structure: data, elements: [{ unit: data.units[0], indices: [0, 1] }] };
+    const line = lineText(ValidationLabel.line({} as never, { loci: () => loci as never } as never)!);
+    expect(trackSays(p, ValidationTracks.geometry, 0)).toBe('rotamer-outlier, clash');
+    expect(line).toContain(': rotamer-outlier, clash');
+    expect(trackSays(p, ValidationTracks.densityFit, 0)).toEqual({ text: '1.50', note: 'RSRZ' });
+    expect(line).toContain('Z-score (1 Residue): 1.50');
+    expect((await run(p, 'sequence.add-track', { structure, track: ValidationTracks.randomCoilIndex })).message).toBe(
+      'For an NMR entry of the PDB',
+    );
   });
 
   it('v5’s presets where v5 offers them: the density fit for X-ray with a map, the random coil index for NMR', async () => {

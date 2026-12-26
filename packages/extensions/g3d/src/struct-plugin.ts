@@ -10,9 +10,9 @@
 // first use.
 
 import type { LazyStructExtension } from '@molstar/struct-plugin';
-import { G3dFormatInfo, G3dId, G3dLabelId } from './struct/types.js';
+import { G3dFormatInfo, G3dId, G3dLabelId, G3dSessionKinds } from './struct/types.js';
 
-export { G3dFormatInfo, G3dId, G3dLabelId } from './struct/types.js';
+export { G3dFormatInfo, G3dId, G3dLabelId, G3dSessionKinds } from './struct/types.js';
 
 /** G3D (genome models), lazy: compose it in `extensions` (no viewer part: Home's Open files reads its format). */
 export const G3d: LazyStructExtension = {
@@ -20,6 +20,7 @@ export const G3d: LazyStructExtension = {
   title: 'G3D (genome models)',
   stub: {
     formats: [G3dFormatInfo],
+    session: { kinds: G3dSessionKinds },
     labels: [{ id: G3dLabelId, priority: 5 }],
   },
   load: () => import('./struct/plugin.js').then((m) => m.G3dLoaded),

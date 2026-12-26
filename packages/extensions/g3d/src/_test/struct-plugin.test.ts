@@ -79,4 +79,21 @@ describe('G3D (Struct*)', () => {
     const line = G3dLabel.line({} as never, { loci: () => loci as never } as never);
     expect(line?.text).toMatch(/Start:<\/b> 400000 .*resolution 200000/);
   });
+
+  it('a session holding a .g3d opens in a fresh plugin: its kinds load the part first', async () => {
+    const make = () =>
+      testStructPlugin({ features: DefaultStructPluginSpec().features, replace: true, extensions: [G3d] });
+    plugin = await make();
+    await plugin.api.data.loadFiles({ files: [{ name: 'genome.g3d', bytes: g3dFile() }] });
+    const saved = await plugin.api.session.save({ form: 'archive' });
+    if (!saved.ok) throw new Error(saved.message);
+    await plugin.dispose();
+    plugin = await make();
+    const opened = await plugin.api.session.open({ file: { name: 'g3d.molsx', bytes: saved.value.bytes } });
+    expect(opened).toMatchObject({ ok: true, value: { placeholders: 0, issues: [] } });
+    await plugin.settle();
+    expect(state(plugin)).toBe('loaded');
+    const structure = plugin.models.scene.roots.value.find((n) => n.kind === 'structure');
+    expect(plugin.models.scene.structureData(structure!.id)!.elementCount).toBe(12);
+  });
 });

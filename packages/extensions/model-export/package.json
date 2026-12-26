@@ -3,6 +3,12 @@
   "version": "6.0.0-dev.1",
   "type": "module",
   "description": "Mol* extension that exports a structure as a model file, including PDB text",
+  "keywords": [
+    "molstar",
+    "export",
+    "mmcif",
+    "pdb"
+  ],
   "license": "MIT",
   "repository": {
     "type": "git",

@@ -2,6 +2,9 @@
 
 RCSB PDB integration for the Mol* plugin: the wwPDB validation report through RCSB
 
+For a molecule in a web page, start with [`molstar`](https://molstar.org/docs/v6/start/in-a-page/); in an app, with
+[`@molstar/struct-viewer`](https://molstar.org/docs/v6/viewers/embedding-struct/).
+
 Adds RCSB PDB's wwPDB validation report data: Geometry Quality, Density Fit and Random Coil Index colour themes and
 presets, and the clashes representation. Entries: `@molstar/rcsb-extension` for the classic plugin and `/struct-plugin`
 for Struct*.

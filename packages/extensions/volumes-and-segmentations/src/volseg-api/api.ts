@@ -1,9 +1,11 @@
 /**
- * Copyright (c) 2018-2022 mol* contributors, licensed under MIT, See LICENSE file for more info.
+ * Copyright (c) 2018-2026 mol* contributors, licensed under MIT, See LICENSE file for more info.
  *
  * @author Adam Midlik <midlik@gmail.com>
+ * @author David Sehnal <david.sehnal@gmail.com>
  */
 
+import { locationName } from '@molstar/core/util/location-name';
 import type { Metadata } from '@molstar/volseg-api-extension/data';
 
 export const DEFAULT_VOLSEG_SERVER = 'https://molstarvolseg.ncbr.muni.cz/v2';
@@ -73,7 +75,7 @@ export class VolumeApiV2 {
   public async getMetadata(source: string, entryId: string): Promise<Metadata> {
     const url = this.metadataUrl(source, entryId);
     const response = await fetch(url);
-    if (!response.ok) throw new Error(`Failed to fetch metadata from ${url}`);
+    if (!response.ok) throw new Error(`Failed to fetch metadata from ${locationName(url)}`);
     return await response.json();
   }
 }

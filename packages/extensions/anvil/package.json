@@ -3,6 +3,10 @@
   "version": "6.0.0-dev.1",
   "type": "module",
   "description": "Mol* extension for ANVIL membrane orientation, with entries for Struct*",
+  "keywords": [
+    "molstar",
+    "membrane"
+  ],
   "license": "MIT",
   "repository": {
     "type": "git",

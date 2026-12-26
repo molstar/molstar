@@ -6,9 +6,10 @@
 
 import type { StructPlugin } from '@molstar/struct-plugin';
 import { DefaultStructPluginSpec } from '@molstar/struct-plugin/default';
-import { testStructPlugin } from '@molstar/struct-plugin/testing';
+import { testStructPlugin, trackSays } from '@molstar/struct-plugin/testing';
 import { afterEach, describe, expect, it } from 'vitest';
-import { Dnatco } from '../struct-plugin.js';
+import { Dnatco as Dnatco_ } from '../property.js';
+import { Dnatco, NtcTrackId } from '../struct-plugin.js';
 
 // DNATCO's Struct* plugin part (the package's `_spec`, Plugin part), lazy, on the default spec: 1BNA as DNATCO
 // annotates it (its NtC steps in the file) and 1CRN (a protein, no steps): nothing read but the fixtures.
@@ -53,6 +54,31 @@ describe('DNATCO (Struct* plugin part)', () => {
     // v5's ids resolve
     expect(p.models.presets.get('preset-structure-representation-ntc-tube')?.id).toBe('ext:dnatco-ntc-tube');
     expect(state(p)).toBe('stub');
+  });
+
+  it('the NtC track: each step’s class and confal score, the last nucleotide none; none for a protein', async () => {
+    const { plugin: p, structure } = await setup();
+    const r = await run(p, 'sequence.add-track', { structure, track: NtcTrackId });
+    expect(r.ok, r.message).toBe(true);
+    await p.settle();
+    // 1BNA's chain A, its first two steps in the file
+    const model = p.models.scene.structureData(structure)!.model;
+    const { steps: all } = Dnatco_.getStepsFromCif(
+      model,
+      Dnatco_.getCifData(model)!.steps,
+      Dnatco_.getCifData(model)!.stepsSummary,
+    );
+    for (const i of [0, 1])
+      expect(trackSays(p, NtcTrackId, i)).toEqual({ text: all[i].NtC, note: `confal ${all[i].confal_score}` });
+    expect(trackSays(p, NtcTrackId, 11)).toBeUndefined();
+    // the 3D label's line: the same words
+    await run(p, 'hover.set', { target: { structures: [structure], select: { address: 'A:1' } }, surface: 'sequence' });
+    expect((p.models.hover.current.value?.lines ?? []).map((l) => l.text)).toContain(
+      `NtC: ${all[0].NtC} (confal ${all[0].confal_score})`,
+    );
+    await p.dispose();
+    const { plugin: q, structure: s } = await setup('1crn.cif');
+    expect(q.models.sequence.tracksOf(s).value.map((t) => t.id)).not.toContain(NtcTrackId);
   });
 
   it('a protein (no steps): the presets greyed with the reason, the commands refused naming why', async () => {

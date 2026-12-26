@@ -4,9 +4,11 @@
  * @author David Sehnal <david.sehnal@gmail.com>
  */
 
+import { readFileSync } from 'node:fs';
+import { OrderedSet } from '@molstar/core/data/int';
 import type { StructPlugin } from '@molstar/struct-plugin';
 import { DefaultStructPluginSpec } from '@molstar/struct-plugin/default';
-import { hemeCif, testStructPlugin } from '@molstar/struct-plugin/testing';
+import { hemeCif, testStructPlugin, trackSays } from '@molstar/struct-plugin/testing';
 import { Task } from '@molstar/core/task';
 import { Mat4, Vec3 } from '@molstar/core/math/linear-algebra';
 import { StateTransformer } from '@molstar/core/state';
@@ -15,7 +17,14 @@ import { ParamDefinition as PD } from '@molstar/core/util/param-definition';
 import { CustomPropertyDescriptor } from '@molstar/model/model/custom-property';
 import { CustomStructureProperty } from '@molstar/model/props/common/custom-structure-property';
 import { Engines } from '../struct/engine.js';
-import { Anvil, type MembraneInfo, MembraneKind, type MembraneModel, type MembraneRow } from '../struct-plugin.js';
+import {
+  Anvil,
+  type MembraneInfo,
+  MembraneKind,
+  type MembraneModel,
+  type MembraneRow,
+  MembraneTrackId,
+} from '../struct-plugin.js';
 
 // ANVIL's Struct* plugin part (the package's `_spec`, Plugin part), lazy, on the default spec: crambin (1CRN, one
 // chain of 46 residues) is what ANVIL places a membrane around; computed locally, nothing read.
@@ -88,14 +97,38 @@ describe('ANVIL (Struct* plugin part)', () => {
     const other = p.models.scene.children(structure, 'other').value;
     expect(other.filter((n) => n.kind === MembraneKind)).toHaveLength(1);
     expect(p.models.scene.roots.value.filter((n) => n.kind === 'shape')).toEqual([]);
-    // the eye's off: a step
+    // shown beside the structure: the camera stays (graphics canvas.md, `addition`)
+    const node = shown.node!;
+    const drawn = () => Engines.get(p.models)!.engine.state.data.cells.get(node);
+    expect((drawn()!.obj!.data as { repr: { state: object } }).repr.state).toMatchObject({ addition: true });
+    expect((await run(p, 'anvil.look', { structure, opacity: 0.2 })).ok).toBe(true);
+    // the eye's off: a step, the membrane kept with its look
     expect((await run(p, 'anvil.show', { structure, visible: false })).ok).toBe(true);
     await p.settle();
-    expect(row(p, structure)).toMatchObject({ shown: false });
-    expect(steps(p)).toBe(before + 2);
+    expect(row(p, structure)).toMatchObject({ shown: false, node, look: { opacity: 0.2 } });
+    expect(steps(p)).toBe(before + 3);
     expect((await p.commands.run('history.undo', {})).ok).toBe(true);
     await p.settle();
     expect(row(p, structure).shown).toBe(true);
+    // Remove takes it away
+    expect((await run(p, 'anvil.remove', { structure })).ok).toBe(true);
+    await p.settle();
+    expect(row(p, structure)).toMatchObject({ shown: false });
+    expect(row(p, structure).node).toBeUndefined();
+  });
+
+  it('computes beside the lane, no step; stopped by its signal it leaves nothing', async () => {
+    const { plugin: p, structure } = await setup();
+    await p.extensions.load('anvil');
+    const before = steps(p);
+    const stop = new AbortController();
+    const going = p.commands.run('anvil.compute' as never, { structure } as never, { signal: stop.signal } as never);
+    stop.abort();
+    expect(((await going) as { ok: boolean }).ok).toBe(false);
+    expect([row(p, structure).shown, steps(p)]).toEqual([false, before]);
+    expect((await run(p, 'anvil.compute', { structure })).ok).toBe(true);
+    expect(row(p, structure).thickness).toBeGreaterThan(10);
+    expect([row(p, structure).shown, steps(p)]).toEqual([false, before]);
   });
 
   it("looks as asked (v5's params), one step a change; neither planes nor rims refused", async () => {
@@ -194,6 +227,89 @@ describe('ANVIL (Struct* plugin part)', () => {
     // nothing disposed: the structure still reads; the fit (which showed it) taken back, the defaults again
     expect(row(p, structure)).toMatchObject({ applies: true, shown: false, settings: { minThickness: 20 } });
     expect(((await run(p, 'anvil.info', { structure })).value as MembraneInfo).center[0]).toBeGreaterThan(80);
+  });
+
+  it('the membrane track: offered while the membrane is shown, its residues the selection’s, moved or not', async () => {
+    const { plugin: p, structure } = await setup();
+    const offered = () => p.models.sequence.tracksOf(structure).value.some((t) => t.id === MembraneTrackId);
+    expect(offered()).toBe(false);
+    expect((await run(p, 'sequence.add-track', { structure, track: MembraneTrackId })).message).toMatch(
+      /membrane first/,
+    );
+    expect((await run(p, 'anvil.show', { structure })).ok).toBe(true);
+    await p.settle();
+    expect(offered()).toBe(true);
+    expect((await run(p, 'sequence.add-track', { structure, track: MembraneTrackId })).ok).toBe(true);
+    await p.settle();
+    /** The positions the band draws in the membrane (one chain). */
+    const drawn = () => {
+      const out: number[] = [];
+      const walk = (n: any) => {
+        if (n.kind === 'ranges' && String(n.id).startsWith(MembraneTrackId))
+          for (let i = 0; i < n.params.rows.start.length; i++)
+            for (let k = n.params.rows.start[i]; k < n.params.rows.end[i]; k++) out.push(k);
+        for (const c of n.children ?? []) walk(c);
+      };
+      walk(p.models.sequence.current!.spec.root.value);
+      return out;
+    };
+    const embedded = async () => ((await run(p, 'anvil.info', { structure })).value as MembraneInfo).embeddedResidues;
+    const still = drawn();
+    expect(still.length).toBeGreaterThan(0);
+    expect(still).toHaveLength(await embedded());
+    expect(trackSays(p, MembraneTrackId, still[0], { item: true })).toBe('In the membrane');
+    // hidden: nothing drawn, the track kept in the band; shown: drawn again
+    await run(p, 'anvil.hide', { structure });
+    await p.settle();
+    expect(drawn()).toEqual([]);
+    await run(p, 'anvil.show', { structure });
+    await p.settle();
+    expect(drawn()).toEqual(still);
+    const shift = [1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1, 0, 100, 0, 0, 1];
+    const moved = await run(p, 'structure.transform', { structure, matrix: shift });
+    expect(moved.ok, moved.message).toBe(true);
+    await p.settle();
+    expect(drawn()).toEqual(still);
+    expect(await embedded()).toBe(still.length);
+  });
+
+  it('the membrane track on an assembly’s copies: each copy’s residues are the ones the selection has', async () => {
+    // 1CRN twice, its second copy turned (x, z, -y) and moved, so that the two are in the membrane differently
+    const text = readFileSync(new URL('../../../../../data/examples/1crn.cif', import.meta.url), 'utf8');
+    const names = ['id', 'type', 'name', 'symmetry_operation'];
+    for (const i of [1, 2, 3]) names.push(...[1, 2, 3].map((j) => `matrix[${i}][${j}]`), `vector[${i}]`);
+    const op = (id: number, turn: string) => `${id} 'point symmetry operation' ${id}_555 ? ${turn}`;
+    const operators = `loop_\n${names.map((n) => `_pdbx_struct_oper_list.${n}`).join('\n')}\n${op(1, '1 0 0 0 0 1 0 0 0 0 1 0')}\n${op(2, '1 0 0 0 0 0 1 30 0 -1 0 10')}\n`;
+    const cif = text
+      .replace(/(_pdbx_struct_assembly_gen\.oper_expression\s+)1/, "$1'1,2'")
+      .replace(/(_pdbx_struct_oper_list\..*\n)+/, () => operators);
+    const { plugin: p, structure } = await setup({ data: cif, format: 'mmcif' });
+    expect((await run(p, 'anvil.show', { structure })).ok).toBe(true);
+    expect((await run(p, 'sequence.add-track', { structure, track: MembraneTrackId })).ok).toBe(true);
+    await p.settle();
+    const drawn: Record<string, number[]> = {};
+    const walk = (n: any) => {
+      if (n.kind === 'ranges' && String(n.id).startsWith(MembraneTrackId))
+        for (let i = 0; i < n.params.rows.start.length; i++)
+          for (let k = n.params.rows.start[i]; k < n.params.rows.end[i]; k++) (drawn[n.id.slice(-2)] ??= []).push(k);
+      for (const c of n.children ?? []) walk(c);
+    };
+    walk(p.models.sequence.current!.spec.root.value);
+    expect((await run(p, 'anvil.select-embedded', { structure })).ok).toBe(true);
+    const loci = p.targets.resolveLoci('selection').loci.get(structure)!;
+    const units = p.models.scene.structureData(structure)!.units;
+    const selected: Record<string, number[]> = {};
+    for (const { unit, indices } of loci.elements) {
+      const { residueAtomSegments, residues } = (unit as any).model.atomicHierarchy;
+      const at = new Set<number>();
+      OrderedSet.forEach(indices, (i) =>
+        at.add(residues.label_seq_id.value(residueAtomSegments.index[unit.elements[i]]) - 1),
+      );
+      selected[`u${units.indexOf(unit)}`] = [...at];
+    }
+    expect(Object.keys(selected)).toEqual(['u0', 'u1']);
+    expect(selected.u0).not.toEqual(selected.u1);
+    expect(drawn).toEqual(selected);
   });
 
   it('a session saved after a fit opens in a fresh plugin with the fit (the properties node carries it)', async () => {

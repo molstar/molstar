@@ -3,6 +3,10 @@
   "version": "6.0.0-dev.1",
   "type": "module",
   "description": "Mol* extension for assembly symmetry: RCSB PDB annotation, axes in 3D and cluster colouring",
+  "keywords": [
+    "molstar",
+    "symmetry"
+  ],
   "license": "MIT",
   "repository": {
     "type": "git",

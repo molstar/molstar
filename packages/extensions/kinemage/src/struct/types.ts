@@ -8,7 +8,7 @@
 // commands' args and results, the model as the viewer part reads it; no engine code.
 
 import type { ReadonlyState } from '@molstar/core/reactive';
-import type { StructFormat } from '@molstar/struct-plugin/load/types';
+import type { StructFormat } from '@molstar/struct-plugin';
 
 export const KinemageId = 'kinemage';
 

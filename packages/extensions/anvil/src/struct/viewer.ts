@@ -4,26 +4,20 @@
  * @author David Sehnal <david.sehnal@gmail.com>
  */
 
-// ANVIL's Scene other row, loaded (the package's `_spec`, Viewer part): the eye places and shows the membrane
-// (`anvil.show` with `visible`: computed locally, busy while it runs); the line its thickness ("30.2 Å thick"), "Off"
-// once placed and hidden, before that that Show computes it; the body, while shown: Planes, Rims, Dashed rims and
-// Opacity (one form, each edit `anvil.look`, debounced: one step at release), "Fit…" (ANVIL's settings as
-// `anvil.fit`'s form in the command menu) and "Select embedded residues"; hidden: Show. Every control is a command.
+// ANVIL's Scene other row, loaded (the package's `_spec`, Viewer part): the stub's switch, its line the thickness
+// ("30.2 Å thick"), its node the membrane's (whose whole form the inspector draws); the body: "Fit…" (ANVIL's settings
+// as `anvil.fit`'s form in the command menu), "Select embedded residues" and how it was placed.
 // Written with the JSX runtime's `jsx` (a `.ts` module: the package's `./*` export maps `.ts` files only).
 
-import { derive, listen, type ReadonlyState } from '@molstar/core/reactive';
-import { ParamDefinition as PD } from '@molstar/core/util/param-definition';
+import { derive, type ReadonlyState } from '@molstar/core/reactive';
 import { Button } from '@molstar/ui/components/button/button';
-import { FormGroup } from '@molstar/ui/components/field/row';
-import { ParamsForm } from '@molstar/ui/forms/params/params-form';
-import { domView, Match, onCleanup, Switch } from '@molstar/ui/dom';
+import { domView } from '@molstar/ui/dom';
 import { jsx } from '@molstar/ui/dom/jsx-runtime';
-import { ParamsFormModel } from '@molstar/ui/forms/params-form';
-import { ViewEmpty, ViewToolbar } from '@molstar/ui/components/view/blocks';
+import { ViewToolbar } from '@molstar/ui/components/view/blocks';
 import type { StructPlugin } from '@molstar/struct-plugin';
 import type { SceneOtherRowContext, SceneOtherRowOn, SceneOtherRowPart } from '@molstar/struct-viewer';
-import { proteinWhen } from '../struct-viewer.js';
-import { AnvilCommandIds as Ids, AnvilId, type MembraneModel, type MembraneRow, MembraneRowId } from './types.js';
+import { MembraneRowDecl } from '../struct-viewer.js';
+import { AnvilCommandIds as Ids, AnvilId, type MembraneModel, type MembraneRow } from './types.js';
 
 /** The plugin part's model (the viewer part loads after it). */
 function modelOf(plugin: StructPlugin): MembraneModel {
@@ -32,50 +26,23 @@ function modelOf(plugin: StructPlugin): MembraneModel {
   return m;
 }
 
-/** The row's line: the thickness while shown, Off once placed and hidden, else that Show computes it. */
+/** The row's line: the thickness, after Off once placed and hidden; else what showing it does. */
 export function rowLine(r: MembraneRow): string {
-  if (r.shown) return r.thickness !== undefined ? `${r.thickness} Å thick` : 'Shown';
-  if (r.thickness !== undefined) return `Off · ${r.thickness} Å thick`;
-  return 'Show computes it here';
+  const thick = r.thickness !== undefined ? `${r.thickness} Å thick` : undefined;
+  if (r.shown) return thick ?? 'Shown';
+  return thick ? `Off · ${thick}` : MembraneRowDecl.about;
 }
 
-/** The body's look form: v5's representation params the row offers (the rest in the membrane node's inspector). */
-const LookParams = {
-  planes: PD.Boolean(true, { label: 'Planes' }),
-  rims: PD.Boolean(true, { label: 'Rims' }),
-  dashed: PD.Boolean(false, { label: 'Dashed rims' }),
-  opacity: PD.Numeric(0.5, { min: 0.01, max: 1, step: 0.01 }, { label: 'Opacity' }),
-};
-type LookValues = PD.Values<typeof LookParams>;
-
-const lookValues = (r: MembraneRow): LookValues => ({
-  planes: r.look?.planes ?? true,
-  rims: r.look?.rims ?? true,
-  dashed: r.look?.dashed ?? false,
-  opacity: r.look?.opacity ?? 0.5,
-});
-
-/** The look while shown: the form (each edit one `anvil.look` transaction, live), Fit… and the selection of what is in it. */
-function Shown(props: { ctx: SceneOtherRowContext; row: ReadonlyState<MembraneRow> }) {
-  const { ctx, row } = props;
+/** The row's body, under the membrane's form in the inspector. */
+const Body = domView<SceneOtherRowContext>(({ ctx }) => {
   const structure = ctx.structure;
-  const form = new ParamsFormModel(LookParams, lookValues(row.value), {
-    transactions: {
-      begin: (path) =>
-        ctx.plugin.commands.transactions.begin<unknown>({
-          key: `${Ids.look}:${structure}/${path}`,
-          read: derive(row, (r) => lookValues(r)[path as keyof LookValues]),
-          label: 'Membrane',
-          send: (value, { gesture }) => ctx.viewer.run(Ids.look, { structure, [path]: value }, { gesture }),
-        }),
-    },
-  });
-  // a change from elsewhere (undo, a host's run) read back into the form
-  onCleanup(listen(row, () => form.load(lookValues(row.value))));
-  const fit = () => ctx.viewer.menu.open({ command: Ids.fit, values: { structure, ...row.value.settings } });
-  return jsx(FormGroup, {
+  const row = modelOf(ctx.plugin).row(structure);
+  const fit = () =>
+    void ctx.viewer.run('view.open-commands', { command: Ids.fit, values: { structure, ...row.value.settings } });
+  return jsx('div', {
+    'data-anvil': '',
+    class: 'msui-block',
     children: [
-      jsx(ParamsForm, { form }),
       jsx(ViewToolbar, {
         label: 'Membrane',
         children: [
@@ -94,33 +61,6 @@ function Shown(props: { ctx: SceneOtherRowContext; row: ReadonlyState<MembraneRo
       }),
     ],
   });
-}
-
-/** The row's body, in the inspector's fold while the row is picked. */
-const Body = domView<SceneOtherRowContext>(({ ctx }) => {
-  const structure = ctx.structure;
-  const row = modelOf(ctx.plugin).row(structure);
-  const shown = derive(row, (r) => r.shown);
-  return jsx('div', {
-    'data-anvil': '',
-    children: jsx(Switch, {
-      children: [
-        jsx(Match, { when: shown, children: () => jsx(Shown, { ctx, row }) }),
-        jsx(Match, {
-          when: derive(shown, (s) => !s),
-          children: () =>
-            jsx(ViewEmpty, {
-              action: jsx(Button, {
-                size: 'sm',
-                onClick: () => void ctx.viewer.run(Ids.show, { structure, visible: true }),
-                children: 'Show',
-              }),
-              children: 'Show places the membrane around the protein: computed here with ANVIL, it may take a moment.',
-            }),
-        }),
-      ],
-    }),
-  });
 });
 
 const rowOf = (on: SceneOtherRowOn) => modelOf(on.plugin).row(on.structure);
@@ -138,11 +78,7 @@ function once<T>(on: SceneOtherRowOn, kind: string, make: () => ReadonlyState<T>
 
 /** The Scene other row (viewer › Places, Scene other row). */
 export const MembraneOtherRow: SceneOtherRowPart = {
-  place: 'scene-other-row',
-  id: MembraneRowId,
-  label: 'Membrane',
-  icon: 'layers',
-  when: proteinWhen,
+  ...MembraneRowDecl,
   // what the facts do not tell (a coarse model): the row's reason, never a row that vanishes under the person's hand
   unavailable: (on) =>
     once(on, 'unavailable', () =>
@@ -151,10 +87,9 @@ export const MembraneOtherRow: SceneOtherRowPart = {
       ),
     ),
   line: (on) => once(on, 'line', () => derive(rowOf(on), rowLine)),
-  eye: {
-    shown: (on) => once(on, 'shown', () => derive(rowOf(on), (r) => r.shown)),
-    command: Ids.show,
-  },
+  eye: { ...MembraneRowDecl.eye, shown: (on) => once(on, 'shown', () => derive(rowOf(on), (r) => r.shown)) },
+  node: (on) => once(on, 'node', () => derive(rowOf(on), (r) => r.node)),
+  remove: { command: Ids.remove, made: (on) => once(on, 'made', () => derive(rowOf(on), (r) => !!r.node)) },
   view: Body,
 };
 

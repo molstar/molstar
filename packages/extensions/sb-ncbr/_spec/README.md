@@ -26,6 +26,10 @@ them. The engine part (`partial-charges/`, `tunnels/`) is v5's and stays as it i
 - **The hover line needs the part loaded** (a gap from v5, where the property was always registered): before the first
   use (the theme, the preset, a charge command, the Charges section) a hover over a charged file has no charge line;
   loading the part for a hover would load it at the first pointer move over any such file.
+- **The charge track** (`sb-ncbr.charge`, "Partial charge", plugin › Sequence › Tracks; `charge-track.ts`): a residue's
+  charge (its atoms' sum) of the set read, a bar up or down in the theme's colors over the set's largest, its cell the
+  hover line's number (`chargeText`). For a file with charges; another set set, it is drawn again. Not on by itself,
+  though its data is in the file: the band starts with no more than before. The tunnels are not a value a residue: none.
 - **Charge sets** (v5's property param `typeId`): `sb-ncbr.charge-sets { structure }` (a read: each set's id, method and
   whether it is read) and `sb-ncbr.set-charge-set { structure, set }` (a step: a param update of the model's properties
   node, every load's, plugin › Loading › Hierarchy; inserted when a tree has none). The engine recomputes what reads it,

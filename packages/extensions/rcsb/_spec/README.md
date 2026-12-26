@@ -19,6 +19,11 @@ the v5 behavior (`behavior.ts`) stays as it is. This spec is for the Struct\* co
   and the clashes representation (`rcsb-clashes`). Undone with the part.
 - **The hover lines** are v5's (geometry quality, real-space R Z-score or correlation, random coil index), once the
   report is attached.
+- **The report's tracks** (plugin › Sequence › Tracks; `tracks.ts`): "Geometry issues" (`rcsb.geometry`, the issues'
+  count, its cell their names), "Density fit" (`rcsb.density-fit`, RSRZ; a residue without one says its RSCC, as the
+  hover line, and has no bar) and "Random coil index" (`rcsb.random-coil-index`), in their themes' colors, offered where
+  the themes are, their cells the hover lines' words (`issuesText`, `scoreText`). Added by the person: the first shown
+  fetches the report, once for the three. Clashes are pairs of atoms: no track, their count is in the geometry issues.
 - **Commands**: `rcsb.show-clashes { structure }` (a step: v5's geometry preset's component "Clashes", ball and stick
   colored by geometry quality and the clashes; the geometry preset runs it after its look; shown already, a rerun
   changes nothing) and `rcsb.select-clashes { structure }` (a view: v5's "Residues with Clashes" as the selection). Each

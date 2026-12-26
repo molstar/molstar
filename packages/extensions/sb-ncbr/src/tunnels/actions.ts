@@ -13,6 +13,7 @@ import { Task } from '@molstar/core/task';
 import { Asset } from '@molstar/core/util/assets';
 import { ParamDefinition as PD } from '@molstar/core/util/param-definition';
 import { assertUnreachable } from '@molstar/core/util/type-helpers';
+import { shortPdbId } from '@molstar/core/util/pdb-id';
 import type { ChannelsDBdata, Tunnel, TunnelDB } from './data-model.js';
 import { TunnelsServerConfig } from './props.js';
 import { TunnelsFromRawData, SelectTunnel, TunnelShapeProvider } from './representation.js';
@@ -83,7 +84,7 @@ export const DownloadTunnels = StateAction.build({
           src.params.provider.server.name === 'channelsdb'
             ? [
                 {
-                  url: `${plugin?.config.get(TunnelsServerConfig.DefaultServerUrl)}/channels/pdb/${src.params.provider.id}`,
+                  url: `${plugin?.config.get(TunnelsServerConfig.DefaultServerUrl)}/channels/pdb/${shortPdbId(src.params.provider.id)}`,
                 },
               ]
             : assertUnreachable(src as never);

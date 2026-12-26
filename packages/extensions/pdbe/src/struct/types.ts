@@ -12,6 +12,8 @@ import type { Ref } from '@molstar/struct-plugin';
 export const PDBeId = 'pdbe';
 export const QualityThemeName = 'pdbe-structure-quality-report';
 export const QualityLabelId = 'pdbe.quality';
+/** The sequence track of the report's issues (plugin › Sequence › Tracks). */
+export const QualityTrackId = 'pdbe.issues';
 
 export const PDBeCommandIds = {
   preferredAssembly: 'pdbe.preferred-assembly',

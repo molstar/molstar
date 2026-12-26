@@ -9,19 +9,21 @@
 // tunnel's data, its shape, its representation), all in one step. v5's sources: PDB ids, UniProtKB accessions (AlphaFill's
 // models), a URL; a loaded structure's PDB entry (v5's preset).
 
+import { locationName } from '@molstar/core/util/location-name';
 import { StateTransform, StateTransformer } from '@molstar/core/state';
 import { Asset } from '@molstar/core/util/assets';
 import { distinctColors } from '@molstar/core/util/color/distinct';
 import { ParamDefinition as PD } from '@molstar/core/util/param-definition';
+import { shortPdbId } from '@molstar/core/util/pdb-id';
 import { Model } from '@molstar/model/model/structure';
 import {
   codedError,
   type StructCommand,
   type StructCommandContext,
   type StructExtensionContext,
+  type SceneKind,
 } from '@molstar/struct-plugin';
-import { optional } from '@molstar/struct-plugin/models/scene-edit';
-import type { SceneKind } from '@molstar/struct-plugin/models/scene-types';
+import { optional } from '@molstar/struct-plugin/extension';
 import type { ChannelsDBdata, Tunnel, TunnelDB } from '../tunnels/data-model.js';
 import { TunnelsServerConfig } from '../tunnels/props.js';
 import { TunnelFromRawData, TunnelShapeProvider } from '../tunnels/representation.js';
@@ -50,6 +52,12 @@ const SourceTag = (key: string) => `sb-ncbr-tunnels-source:${key}`;
 function loaded(engine: Engine, key: string) {
   const tag = SourceTag(key);
   return engine.state.data.selectQ((q) => q.byRef(StateTransform.RootRef).subtree().withTag(tag)).length > 0;
+}
+
+/** What ChannelsDB answered before the run had its turn. */
+class PreparedTunnels {
+  constructor(readonly tunnels: ReadonlyMap<string, readonly Tunnel[]>) {}
+  dispose() {}
 }
 
 /** A read the policy refused (its code is a `struct.security.*`). */
@@ -83,44 +91,53 @@ export function tunnelCommands(ctx: StructExtensionContext): StructCommand[] {
           'struct.properties.not-applicable',
           'ChannelsDB lists the tunnels of one model of a PDB entry',
         );
-      const id = m.entryId.toLowerCase();
+      const id = shortPdbId(m.entryId).toLowerCase();
       return [[`pdb:${id}`, id, `${server}/channels/pdb/${id}`]];
     }
     const source = args.source ?? 'pdb';
     if (source === 'url') {
       if (!args.url?.trim()) throw codedError('struct.data.invalid', 'Give the URL of the tunnels (ChannelsDB’s JSON)');
       const url = args.url.trim();
-      return [[`url:${url}`, url, url]];
+      return [[`url:${url}`, locationName(url), url]];
     }
     const ids = words(args.id ?? '');
     if (!ids.length)
       throw codedError('struct.data.invalid', source === 'pdb' ? 'Give a PDB id' : 'Give a UniProtKB accession');
     return ids.map((id) =>
       source === 'pdb'
-        ? [`pdb:${id.toLowerCase()}`, id, `${server}/channels/pdb/${id}`]
+        ? [`pdb:${shortPdbId(id).toLowerCase()}`, id, `${server}/channels/pdb/${shortPdbId(id)}`]
         : [`alphafold:${id.toLowerCase()}`, id, `${server}/channels/alphafill/${id.toLowerCase()}`],
     );
   };
 
   /** One answer, through the run's assets (none: refused, never the engine's unscoped manager). */
-  const read = async (run: StructCommandContext, what: string, url: string) => {
+  const read = async (run: StructCommandContext, what: string, url: string, signal: AbortSignal) => {
     if (!run.assets)
       throw codedError('struct.properties.failed', 'No read policy to ask ChannelsDB: compose the security feature');
     try {
-      const json = await run.assets.resolve(Asset.getUrlAsset(run.assets, url), 'json').run();
+      const json = await run.assets.resolve(Asset.getUrlAsset(run.assets, url), 'json', { signal }).run();
       try {
         return tunnelsOf(json.data);
       } finally {
         json.dispose();
       }
     } catch (e) {
-      // a read the policy refused keeps its own code and words (not ChannelsDB's answer)
-      if (isRefusal(e)) throw e;
+      // a read the policy refused keeps its own code and words (not ChannelsDB's answer), a stopped one its stop
+      if (signal.aborted || isRefusal(e)) throw e;
       throw codedError(
         'struct.properties.failed',
         `ChannelsDB has no tunnels for ${what}: ${e instanceof Error ? e.message : String(e)}`,
       );
     }
+  };
+
+  /** The tunnels of each source not in the scene, by its key. */
+  const readAll = async (args: LoadTunnelsArgs, run: StructCommandContext, signal: AbortSignal) => {
+    const engine = engineOf();
+    const got = new Map<string, readonly Tunnel[]>();
+    for (const [key, what, url] of sourcesOf(args))
+      if (!loaded(engine, key)) got.set(key, await read(run, what, url, signal));
+    return got;
   };
 
   const load: StructCommand<LoadTunnelsArgs, LoadedTunnels> = {
@@ -140,7 +157,9 @@ export function tunnelCommands(ctx: StructExtensionContext): StructCommand[] {
       url: optional(PD.Text('')),
       structure: optional(PD.Text('')),
     }),
-    async run(args, run) {
+    // ChannelsDB is asked before the run waits for its turn
+    before: async (args, run, signal) => new PreparedTunnels(await readAll(args, run, signal)),
+    async run(args, run, signal, options) {
       const engine = engineOf();
       const asked = sourcesOf(args);
       // a source already in the scene is not read again (its tunnels' nodes carry its key): idempotent, a preset
@@ -154,7 +173,9 @@ export function tunnelCommands(ctx: StructExtensionContext): StructCommand[] {
           message: `The tunnels of ${named(asked)} are loaded already`,
         };
       const all: [string, Tunnel][] = [];
-      for (const [key, what, url] of sources) for (const t of await read(run, what, url)) all.push([key, t]);
+      const { prepared } = options ?? {};
+      const got = prepared instanceof PreparedTunnels ? prepared.tunnels : await readAll(args, run, signal);
+      for (const [key] of sources) for (const t of got.get(key) ?? []) all.push([key, t]);
       if (!all.length)
         return {
           data: { tunnels: 0, sources: [] },

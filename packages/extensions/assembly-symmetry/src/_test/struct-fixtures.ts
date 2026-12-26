@@ -170,7 +170,11 @@ export function gatedAssets(answer: readonly object[]) {
       reads.push(asset.url);
       const url = asset.url;
       return Task.create(`Read ${url}`, async (rt) => {
-        await gate;
+        const signal = typeof options === 'object' ? options.signal : undefined;
+        await Promise.race([
+          gate,
+          new Promise((_, stop) => signal?.addEventListener('abort', () => stop(new Error('Aborted')))),
+        ]);
         if (url !== RcsbGraphQl) throw new Error(`Not served: ${url}`);
         return super.resolve(Asset.File(new File([rcsbAnswer(answer)], 'graphql')), type, options).runInContext(rt);
       });

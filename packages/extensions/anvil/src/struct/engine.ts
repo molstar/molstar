@@ -14,9 +14,12 @@ import { type State, StateTransformer, type StateTransform } from '@molstar/core
 import { Task } from '@molstar/core/task';
 import { ParamDefinition as PD } from '@molstar/core/util/param-definition';
 import type { Structure } from '@molstar/model/model/structure';
-import { decoratedParent } from '@molstar/struct-plugin/engine/decorators';
-import { propertiesNodeOf } from '@molstar/struct-plugin/engine/properties-nodes';
-import type { StructEngineContext } from '@molstar/struct-plugin/extensions/types';
+import {
+  decoratedParent,
+  propertiesNodeOf,
+  setCellVisible,
+  type StructEngineContext,
+} from '@molstar/struct-plugin/extension';
 import { MembraneOrientation3D } from '../behavior.js';
 // the settings from `prop.ts`, never `algorithm.ts` first: the two import each other, the property's first
 import {
@@ -111,17 +114,22 @@ export function lookOf(engine: Engine, ref: string | undefined): LookProps | und
   return ref ? (engine.state.data.tree.transforms.get(ref)?.params as LookProps | undefined) : undefined;
 }
 
+/** Whether the membrane's node is there and not hidden. */
+export const isShown = (engine: Engine, node: string | undefined): boolean =>
+  !!node && !engine.state.data.cells.get(node)?.state.isHidden;
+
 /** A structure's row, read from the engine (nothing computed). */
 export function readRow(engine: Engine, ref: string): MembraneRow {
   const s = structureAt(engine, ref);
   const settings = settingsOf(engine, ref);
   if (!s) return { applies: false, shown: false, settings };
   const m = placed(s);
-  const shown = membraneRef(engine, ref);
-  const p = lookOf(engine, shown);
+  const node = membraneRef(engine, ref);
+  const p = lookOf(engine, node);
   return {
     applies: appliesTo(s),
-    shown: !!shown,
+    shown: isShown(engine, node),
+    ...(node ? { node } : {}),
     ...(m ? { thickness: Math.round(thicknessOf(m) * 10) / 10 } : {}),
     ...(p
       ? {
@@ -137,16 +145,28 @@ export function readRow(engine: Engine, ref: string): MembraneRow {
   };
 }
 
-/** Computes the membrane with the structure's settings (local, once a structure and settings). */
-export async function compute(engine: Engine, s: Structure): Promise<MembraneOrientation | undefined> {
-  await engine.runTask(
-    Task.create('Membrane orientation', (runtime) =>
-      MembraneOrientationProvider.attach(
-        { runtime, assetManager: engine.managers.asset, errorContext: engine.errorContext },
-        s,
-      ),
+/** Computes the membrane with the structure's settings (local, once a structure and settings), stopped by the signal. */
+export async function compute(
+  engine: Engine,
+  s: Structure,
+  signal: AbortSignal,
+): Promise<MembraneOrientation | undefined> {
+  signal.throwIfAborted();
+  const task = Task.create('Membrane orientation', (runtime) =>
+    MembraneOrientationProvider.attach(
+      { runtime, assetManager: engine.managers.asset, errorContext: engine.errorContext },
+      s,
     ),
   );
+  const stop = () => engine.managers.task.requestAbort(task.id, 'Cancelled');
+  signal.addEventListener('abort', stop, { once: true });
+  try {
+    await engine.runTask(task);
+  } finally {
+    signal.removeEventListener('abort', stop);
+  }
+  // a small structure is done before the task looks at its abort: nothing goes on from it
+  signal.throwIfAborted();
   return placed(s);
 }
 
@@ -185,6 +205,7 @@ export async function place(engine: Engine, ref: string, s: Structure, settings:
     holder.apply(MembraneOrientation3D as never, look as never, { tags: Tag });
   }
   await b.commit({ revertOnError: true });
+  if (shown && engine.state.data.cells.has(shown)) setCellVisible(engine, shown, true);
 }
 
 /** Removes the membrane; false when there was none. */

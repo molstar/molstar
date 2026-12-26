@@ -1,3 +1,9 @@
+/**
+ * Copyright (c) 2023-2026 mol* contributors, licensed under MIT, See LICENSE file for more info.
+ *
+ * @author David Sehnal <david.sehnal@gmail.com>
+ */
+
 import { Bond, StructureElement, StructureProperties, Unit } from '@molstar/model/model/structure';
 import { ColorTheme, type LocationColor } from '@molstar/graphics/theme/color';
 import type { ThemeDataContext } from '@molstar/graphics/theme/theme';
@@ -8,7 +14,8 @@ import { readTypeId, SbNcbrPartialChargesPropertyProvider } from './property.js'
 import { CustomProperty } from '@molstar/model/props/common/custom-property';
 import { ColorThemeCategory } from '@molstar/graphics/theme/color/categories';
 
-const Colors = {
+/** v5's: negative red, positive blue. */
+export const ChargeColors = {
   Bond: Color(0xffffff),
   Error: Color(0x00ff00),
   MissingCharge: Color(0x66ff00),
@@ -18,14 +25,14 @@ const Colors = {
   Positive: Color(0x0000ff),
 
   getColor: (charge: number, maxCharge: number): Color => {
-    if (charge === 0) return Colors.Zero;
-    if (charge <= -maxCharge) return Colors.Negative;
-    if (charge >= maxCharge) return Colors.Positive;
+    if (charge === 0) return ChargeColors.Zero;
+    if (charge <= -maxCharge) return ChargeColors.Negative;
+    if (charge >= maxCharge) return ChargeColors.Positive;
 
     const t = maxCharge !== 0 ? Math.abs(charge) / maxCharge : 1;
-    const endColor = charge < 0 ? Colors.Negative : Colors.Positive;
+    const endColor = charge < 0 ? ChargeColors.Negative : ChargeColors.Positive;
 
-    return Color.interpolate(Colors.Zero, endColor, t);
+    return Color.interpolate(ChargeColors.Zero, endColor, t);
   },
 };
 
@@ -89,7 +96,7 @@ export function PartialChargesColorTheme(
   let color: LocationColor;
 
   if (!chargeMap) {
-    color = (_: Location): Color => Colors.MissingCharge;
+    color = (_: Location): Color => ChargeColors.MissingCharge;
   } else {
     color = (location: Location): Color => {
       let id = -1;
@@ -110,10 +117,10 @@ export function PartialChargesColorTheme(
 
       if (charge === undefined) {
         console.warn('No charge found for id', id);
-        return Colors.MissingCharge;
+        return ChargeColors.MissingCharge;
       }
 
-      return Colors.getColor(charge, maxCharge);
+      return ChargeColors.getColor(charge, maxCharge);
     };
   }
 

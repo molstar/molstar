@@ -12,10 +12,9 @@
 import { objectForEach } from '@molstar/core/util/object';
 import { stringToWords } from '@molstar/core/util/string';
 import { DefaultQueryRuntimeTable } from '@molstar/model/script/runtime/query/base';
-import type { StructExtension } from '@molstar/struct-plugin';
-import { ensureLookNames } from '@molstar/struct-plugin/features/look/index';
-import type { LabelProvider } from '@molstar/struct-plugin/models/hover-labels';
-import { G3dProvider, LoadG3D } from '../format.js';
+import type { StructExtension, LabelProvider } from '@molstar/struct-plugin';
+import { ensureLookNames } from '@molstar/struct-plugin/extension';
+import { G3DHeaderFromUrl, G3dProvider, LoadG3D } from '../format.js';
 import { G3dInfoDataProperty, G3dLabelProvider, G3dSymbols, g3dHaplotypeQuery } from '../model.js';
 import { G3dFormatInfo, G3dId, G3dLabelId } from './types.js';
 
@@ -72,6 +71,8 @@ export const G3dLoaded: StructExtension = {
     objectForEach(G3dSymbols, (s) => DefaultQueryRuntimeTable.addSymbol(s));
     registrar.add(() => objectForEach(G3dSymbols, (s) => DefaultQueryRuntimeTable.removeSymbol(s)));
   },
+  // the action's cell; the file's are its reader's
+  session: { transformers: [G3DHeaderFromUrl as never] },
   // the names v5's visuals draw with, registered through the look before a file is read (plugin › Themes › On demand)
   init: async (ctx) => {
     await ensureLookNames(ctx.config, {

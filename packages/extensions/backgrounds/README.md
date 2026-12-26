@@ -2,6 +2,9 @@
 
 Mol* extension that adds background styles: gradients, images and skyboxes
 
+For a molecule in a web page, start with [`molstar`](https://molstar.org/docs/v6/start/in-a-page/); in an app, with
+[`@molstar/struct-viewer`](https://molstar.org/docs/v6/viewers/embedding-struct/).
+
 Adds v5's background styles (Off, Light Radial Gradient, Normal Cells Image, Purple Nebula Skybox) to the canvas
 background options. Entries: `@molstar/backgrounds-extension` for the classic plugin and `/struct-plugin` for Struct*.
 

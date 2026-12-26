@@ -12,10 +12,10 @@
 import type { ParamDefinition as PD } from '@molstar/core/util/param-definition';
 import { MmcifFormat } from '@molstar/model/formats/structure/mmcif';
 import type { Structure } from '@molstar/model/model/structure/structure';
-import type { LazyStructExtension } from '@molstar/struct-plugin';
-import { autoPreset, CommonPresetParams } from '@molstar/struct-plugin/features/look/presets';
+import { type LazyStructExtension, autoPreset, CommonPresetParams } from '@molstar/struct-plugin';
 import {
   ChargeLabelId,
+  ChargeTrackId,
   ChargePropertyName,
   ChargeThemeName,
   carriesCharges,
@@ -28,6 +28,7 @@ export {
   type ChargeSet,
   ChargeCategories,
   ChargeLabelId,
+  ChargeTrackId,
   ChargeThemeName,
   carriesCharges,
   SbNcbrCommandIds,
@@ -96,6 +97,13 @@ export const SbNcbr: LazyStructExtension = {
       },
     ],
     labels: [{ id: ChargeLabelId, priority: 5 }],
+    sequenceTracks: [
+      {
+        id: ChargeTrackId,
+        label: 'Partial charge',
+        applies: ({ data }) => (!!data && charged(data)) || 'For a file that carries partial charges',
+      },
+    ],
   },
   load: () => import('./struct/plugin.js').then((m) => m.SbNcbrLoaded),
 };

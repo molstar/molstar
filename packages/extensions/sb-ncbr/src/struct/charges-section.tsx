@@ -16,10 +16,10 @@ import { ParamsForm } from '@molstar/ui/forms/params/params-form';
 import { domView, effect, onCleanup, Show } from '@molstar/ui/dom';
 import { ParamsFormModel } from '@molstar/ui/forms/params-form';
 import type { SceneNode } from '@molstar/struct-plugin';
-import type { StructViewContext } from '@molstar/struct-viewer';
+import type { StructPanelContext } from '@molstar/struct-viewer';
 import { type ChargeSet, SbNcbrCommandIds as Ids, structureOfNode } from './types.js';
 
-export const ChargesSection = domView<StructViewContext>(({ ctx }) => {
+export const ChargesSection = domView<StructPanelContext>(({ ctx }) => {
   const structure = derive(ctx.subject, (n) => structureOfNode(ctx.plugin, n as SceneNode | undefined));
   const sets = new State<readonly ChargeSet[] | undefined>(undefined);
   let asked = 0;
@@ -37,20 +37,29 @@ export const ChargesSection = domView<StructViewContext>(({ ctx }) => {
       if (e.id !== Ids.chargeSets && e.result.ok) void read(structure.value);
     }),
   );
-  const pick = async (value: string) => {
-    const ref = structure.value;
-    if (ref) await ctx.viewer.run(Ids.setChargeSet, { structure: ref, set: Number(value) });
-  };
+  const chosen = (list: readonly ChargeSet[] | undefined) =>
+    `${list?.find((c) => c.current)?.id ?? list?.[0]?.id ?? ''}`;
   return (
     <div data-sb-ncbr-charges="">
       <Show when={sets}>
         {(list) => {
-          const now = `${list.find((c) => c.current)?.id ?? list[0]?.id ?? ''}`;
+          const ref = structure.value;
           const options = list.map((c) => [`${c.id}`, c.method] as [string, string]);
-          const form = new ParamsFormModel({ set: PD.Select(now, options, { label: 'Charge set' }) });
-          effect(form.values, (v) => {
-            if (v.set !== now) void pick(v.set);
-          });
+          const form = new ParamsFormModel(
+            { set: PD.Select(chosen(list), options, { label: 'Charge set' }) },
+            undefined,
+            {
+              transactions: {
+                begin: () =>
+                  ctx.plugin.commands.transactions.begin<unknown>({
+                    key: `sb-ncbr:${ref}/charge-set`,
+                    read: derive(sets, chosen),
+                    label: 'Charge set',
+                    send: (set, o) => ctx.viewer.run(Ids.setChargeSet, { structure: ref, set: Number(set) }, o),
+                  }),
+              },
+            },
+          );
           return <ParamsForm form={form} />;
         }}
       </Show>

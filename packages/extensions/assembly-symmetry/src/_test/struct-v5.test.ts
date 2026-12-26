@@ -22,7 +22,11 @@ afterEach(async () => {
   plugin = undefined;
 });
 
-async function setup(serve: (url: string) => string | undefined, extensions: StructExtension[] = []) {
+async function setup(
+  serve: (url: string) => string | undefined,
+  extensions: StructExtension[] = [],
+  cif = hemoglobinCif(),
+) {
   const assets = recordingAssets(serve);
   plugin = await testStructPlugin({
     features: DefaultStructPluginSpec().features,
@@ -31,7 +35,7 @@ async function setup(serve: (url: string) => string | undefined, extensions: Str
     assets,
     config: { security: { host: 'app' } },
   });
-  const r = await plugin.api.data.loadData({ data: hemoglobinCif(), format: 'mmcif' }, { origin: 'host' });
+  const r = await plugin.api.data.loadData({ data: cif, format: 'mmcif' }, { origin: 'host' });
   if (!r.ok) throw new Error(r.message);
   await plugin.settle();
   const structure = plugin.models.scene.roots.value.find((n) => n.kind === 'structure')!.id;
@@ -47,7 +51,7 @@ const run = (p: StructPlugin, id: string, args: object) =>
 const rcsb = (url: string) => (url === RcsbGraphQl ? rcsbAnswer(HemoglobinSymmetry) : undefined);
 
 describe("v5's assembly symmetry options in Struct*", () => {
-  it("the service (v5's serverType, serverUrl): the engine's config items, set by a host; the row names PDBe", async () => {
+  it("the service (v5's serverType, serverUrl): the engine's config items, set by a host; the row names PDBe; either form of the id", async () => {
     const url = 'https://pdbe.test/symmetry';
     const host: StructExtension = {
       id: 'host-config',
@@ -68,6 +72,13 @@ describe("v5's assembly symmetry options in Struct*", () => {
         },
       ],
     });
+    const extended = hemoglobinCif().replace(/4HHB/g, 'pdb_00004hhb');
+    const long = await setup((u) => (u.startsWith(url) ? pdbe : undefined), [host], extended);
+    const l = await run(long.p, 'assembly-symmetry.fetch', { structure: long.structure });
+    expect(long.assets.reads).toEqual([`${url}/4hhb?assembly_id=1`]);
+    expect(l.value).toHaveLength(1);
+    await long.p.dispose();
+
     const { p, structure, assets } = await setup((u) => (u.startsWith(url) ? pdbe : undefined), [host]);
     await p.extensions.load('assembly-symmetry');
     const model = (p.models.ext['assembly-symmetry'] as { symmetry: AssemblySymmetryModel }).symmetry;

@@ -2,6 +2,9 @@
 
 Mol* extension for molecular orbitals and electron density computed from basis-set data
 
+For a molecule in a web page, start with [`molstar`](https://molstar.org/docs/v6/start/in-a-page/); in an app, with
+[`@molstar/struct-viewer`](https://molstar.org/docs/v6/viewers/embedding-struct/).
+
 Computes molecular orbitals and electron density from basis-set data (collocation, spherical functions, a GPU path) so
 they can be shown as volumes. For plugin authors who add quantum-chemistry data to a viewer.
 

@@ -2,6 +2,9 @@
 
 PDBe integration for the Mol* plugin: structure quality report, preferred assembly and domains
 
+For a molecule in a web page, start with [`molstar`](https://molstar.org/docs/v6/start/in-a-page/); in an app, with
+[`@molstar/struct-viewer`](https://molstar.org/docs/v6/viewers/embedding-struct/).
+
 Adds PDBe-backed features: the wwPDB validation structure quality report, the preferred assembly and structure-reference
 domains. Entries: `@molstar/pdbe-extension` for the classic plugin and `/struct-plugin` for Struct*.
 

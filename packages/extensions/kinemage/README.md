@@ -2,6 +2,9 @@
 
 Mol* extension that reads and draws the kinemage (.kin) format
 
+For a molecule in a web page, start with [`molstar`](https://molstar.org/docs/v6/start/in-a-page/); in an app, with
+[`@molstar/struct-viewer`](https://molstar.org/docs/v6/viewers/embedding-struct/).
+
 Reads kinemage files (`.kin`) and draws their lists as shapes. Entries: `@molstar/kinemage-extension` for the classic
 plugin, `/ui`, and `/struct-plugin`, `/struct-viewer` for Struct*.
 

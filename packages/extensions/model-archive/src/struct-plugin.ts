@@ -10,12 +10,10 @@
 // loaded at the first use.
 
 import type { ParamDefinition as PD } from '@molstar/core/util/param-definition';
-import type { LazyStructExtension } from '@molstar/struct-plugin';
-import { autoPreset, CommonPresetParams } from '@molstar/struct-plugin/features/look/presets';
-import { hasConfidenceScore } from '@molstar/struct-plugin/models/look-facts';
+import { type LazyStructExtension, autoPreset, CommonPresetParams, type TargetKeyword } from '@molstar/struct-plugin';
+import { hasConfidenceScore } from '@molstar/struct-plugin/extension';
 import { MolScriptBuilder as MS } from '@molstar/struct-query-language/language/builder';
 import { Expression } from '@molstar/struct-query-language/language/expression';
-import type { TargetKeyword } from '@molstar/struct-plugin/selection/types';
 import { Model } from '@molstar/model/model/structure/model';
 import { PaeListing } from './struct/listing.js';
 import {
@@ -105,7 +103,7 @@ export const ModelArchive: LazyStructExtension = {
       title: `Quality Assessment (${name})`,
       group: 'Annotation',
       params: () => CommonPresetParams,
-      applies: (f) => f.hasConfidence,
+      applies: (f) => f.hasConfidence || 'For a predicted model with a confidence score',
       choose: (f, v: PD.Values<typeof CommonPresetParams>) => {
         auto ??= autoPreset(() => ({ gapRatio: 3, qualityTheme: undefined }));
         return auto.choose!(f, { ...v, theme: { ...v.theme, global: theme } });
@@ -113,7 +111,14 @@ export const ModelArchive: LazyStructExtension = {
     })),
     labels: [{ id: QualityLabelId, priority: 5 }],
     keywords: [ConfidentPlddt],
-    sequenceTracks: [{ id: ConfidenceTrackId, label: 'Confidence', auto: hasConfidenceScore }],
+    sequenceTracks: [
+      {
+        id: ConfidenceTrackId,
+        label: 'Confidence',
+        auto: hasConfidenceScore,
+        applies: ({ data }) => (!!data && hasConfidenceScore(data)) || 'For a predicted model with a confidence score',
+      },
+    ],
   },
   load: () => import('./struct/plugin.js').then((m) => m.ModelArchiveLoaded),
 };

@@ -7,7 +7,7 @@
 import { OrderedSet } from '@molstar/core/data/int';
 import type { StructPlugin } from '@molstar/struct-plugin';
 import { DefaultStructPluginSpec } from '@molstar/struct-plugin/default';
-import { hemeCif, testStructPlugin } from '@molstar/struct-plugin/testing';
+import { hemeCif, testStructPlugin, trackSays } from '@molstar/struct-plugin/testing';
 import { afterEach, describe, expect, it } from 'vitest';
 import { ParamDefinition as PD } from '@molstar/core/util/param-definition';
 import { Task } from '@molstar/core/task';
@@ -15,7 +15,7 @@ import { CustomPropertyDescriptor } from '@molstar/model/model/custom-property';
 import { CustomModelProperty } from '@molstar/model/props/common/custom-model-property';
 import { StructureElement } from '@molstar/model/model/structure';
 import { ChargeLabel, Engines } from '../struct/charges.js';
-import { type ChargeSet, ChargeThemeName, SbNcbr } from '../struct-plugin.js';
+import { type ChargeSet, ChargeThemeName, ChargeTrackId, SbNcbr } from '../struct-plugin.js';
 import { chargesCif } from './struct-fixtures.js';
 
 // SB NCBR's Struct* plugin part (the package's `_spec`, Plugin part), lazy, on the default spec: a file with two charge
@@ -100,6 +100,21 @@ describe('SB NCBR partial charges (Struct*)', () => {
     expect(line(p, structure, 0)).toBe('Atom charge: -0.4000');
     // the residue: its atoms' sum (ALA 1: -0.4 + 0.1 + 0.5)
     expect(line(p, structure, 0, true)).toBe('Residue charge: 0.2000');
+  });
+
+  it('the charge track: a residue’s sum in the hover line’s words, another set drawn when it is set', async () => {
+    const { p, structure } = await setup();
+    const r = await run(p, 'sequence.add-track', { structure, track: ChargeTrackId });
+    expect(r.ok, r.message).toBe(true);
+    await p.settle();
+    expect(`Residue charge: ${trackSays(p, ChargeTrackId, 0)}`).toBe(line(p, structure, 0, true));
+    expect(trackSays(p, ChargeTrackId, 0)).toBe('0.2000');
+    const root = () => p.models.sequence.current!.spec.root.value;
+    const before = root();
+    expect((await run(p, 'sb-ncbr.set-charge-set', { structure, set: 2 })).ok).toBe(true);
+    await p.settle();
+    expect(trackSays(p, ChargeTrackId, 0)).toBe('0.3000');
+    expect(root()).not.toBe(before);
   });
 
   it('lists the charge sets and sets the one read (a step, kept in the state: undone); the line follows', async () => {
