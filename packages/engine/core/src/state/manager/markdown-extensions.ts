@@ -20,6 +20,16 @@ export interface MarkdownExtension {
   reactRenderFn?: (options: { args: Record<string, string>; manager: MarkdownExtensionManager }) => any;
 }
 
+/**
+ * What `uri`, in a text, is; undefined: not the resolver's to say. The text is the shown snapshot's, or, with `from`, of the
+ * document at `from.sourceUrl` (none: a document that says no address), such as a story not shown yet.
+ */
+export type MarkdownUriResolver = (
+  plugin: PluginContext,
+  uri: string,
+  from?: { sourceUrl?: string },
+) => Promise<string> | string | undefined;
+
 export class MarkdownExtensionManager {
   state = {
     audioPlayer: new BehaviorSubject<HTMLAudioElement | null>(null),
@@ -32,8 +42,7 @@ export class MarkdownExtensionManager {
     default: (plugin: PluginContext, refs: string[]) =>
       refs.map((ref) => plugin.state.data.cells.get(ref)).filter((c) => !!c),
   };
-  private uriResolvers: Record<string, (plugin: PluginContext, uri: string) => Promise<string> | string | undefined> =
-    {};
+  private uriResolvers: Record<string, MarkdownUriResolver> = {};
   private argsParsers: [
     name: string,
     priority: number,
@@ -77,10 +86,7 @@ export class MarkdownExtensionManager {
     delete this.refResolvers[name];
   }
 
-  registerUriResolver(
-    name: string,
-    resolver: (plugin: PluginContext, uri: string) => Promise<string> | string | undefined,
-  ) {
+  registerUriResolver(name: string, resolver: MarkdownUriResolver) {
     this.uriResolvers[name] = resolver;
   }
 
@@ -178,9 +184,10 @@ export class MarkdownExtensionManager {
     }
   }
 
-  tryResolveUri(uri: string): Promise<string> | string | undefined {
+  /** `from`: where the text that names `uri` is from, when it is not the snapshot shown (`MarkdownUriResolver`). */
+  tryResolveUri(uri: string, from?: { sourceUrl?: string }): Promise<string> | string | undefined {
     for (const resolver of Object.values(this.uriResolvers)) {
-      const resolved = resolver(this.plugin, uri);
+      const resolved = resolver(this.plugin, uri, from);
       if (resolved) {
         return resolved;
       }

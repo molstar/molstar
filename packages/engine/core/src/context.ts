@@ -23,7 +23,8 @@ import type { GraphicsBackendDescriptor } from '@molstar/graphics/gl/backend';
 import { resizeCanvas } from '@molstar/graphics/canvas3d/util';
 import { Vec2 } from '@molstar/core/math/linear-algebra';
 import { CustomProperty } from '@molstar/model/props/common/custom-property';
-import type { Model, Structure } from '@molstar/model/model/structure';
+import { type Model, QueryWorkMeter, type Structure } from '@molstar/model/model/structure';
+import { PluginStateObject as SO } from '@molstar/engine/state/objects';
 import { DataBuilder } from '@molstar/engine/state/builder/data';
 import { StructureBuilder } from '@molstar/engine/state/builder/structure';
 import { DataFormatRegistry } from '@molstar/engine/state/formats/registry';
@@ -764,6 +765,7 @@ export class PluginContext {
       s.unsubscribe();
     }
     this.subs = [];
+    this.queryWork.dispose();
     for (const s of this.canvasSubs) s.unsubscribe();
     this.canvasSubs = [];
 
@@ -794,6 +796,9 @@ export class PluginContext {
     this.disposed = true;
   }
 
+  /** The work of the queries of the change being made to the data, which have one bound together (`query-work.ts`). */
+  readonly queryWork = new QueryWorkMeter();
+
   private initBehaviorEvents() {
     // the effects listed or not change the canvas's settings (`getCanvas3DParams`), the passes composed or not too
     // (their settings hidden or shown)
@@ -803,6 +808,21 @@ export class PluginContext {
     this.subs.push(
       merge(this.state.data.behaviors.isUpdating, this.state.behaviors.behaviors.isUpdating).subscribe((u) => {
         if (this.behaviors.state.isUpdating.value !== u) this.behaviors.state.isUpdating.next(u);
+      }),
+    );
+
+    // (one bound for the queries of a change, of what is made of this plugin's structures)
+    const { isUpdating } = this.state.data.behaviors;
+    this.subs.push(isUpdating.subscribe((isChanging) => this.queryWork.set(isChanging)));
+    this.queryWork.left = () => {
+      let left = 0;
+      for (const cell of this.state.data.cells.values())
+        if (cell.status === 'pending' || cell.status === 'processing') left++;
+      return left;
+    };
+    this.subs.push(
+      this.state.data.events.cell.stateUpdated.subscribe(({ cell }) => {
+        if (cell.status === 'ok' && SO.Molecule.Structure.is(cell.obj)) this.queryWork.owns(cell.obj.data);
       }),
     );
 

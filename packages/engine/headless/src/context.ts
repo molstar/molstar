@@ -15,6 +15,7 @@ import type { Canvas3D, Canvas3DContext } from '@molstar/graphics/canvas3d/canva
 import type { PostprocessingProps } from '@molstar/graphics/canvas3d/passes/postprocessing';
 import { Task } from '@molstar/core/task';
 import { PluginContext } from '@molstar/engine/context';
+import { PluginStateSnapshotManager } from '@molstar/engine/state/manager/snapshots';
 import type { PluginSpec } from '@molstar/engine/spec';
 import {
   type ExternalModules,
@@ -130,7 +131,7 @@ export class HeadlessPluginContext extends PluginContext {
   /** Save the current plugin state to a MOLJ file */
   async saveStateSnapshot(outPath: string) {
     const snapshot = await this.getStateSnapshot();
-    const snapshot_json = JSON.stringify(snapshot, null, 2);
+    const snapshot_json = PluginStateSnapshotManager.toJson(this, snapshot, 2);
     await new Promise<void>((resolve) => {
       fs.writeFile(outPath, snapshot_json, () => resolve());
     });

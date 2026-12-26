@@ -899,6 +899,10 @@ export interface Canvas3DCameraResetOptions {
   keyframes?: CameraTransitionManager.TransitionKeyframes;
   easing?: EasingFunction;
   trajectory?: TransitionTrajectory;
+  /** A frame of what runs on by itself (a spin, a rock): not a view chosen (`Camera.placements`) */
+  runsOn?: boolean;
+  /** `snapshot` fits the whole scene: no view chosen of it, as a reset without one (`Canvas3DAttribs.keepPlacedCamera`) */
+  fits?: boolean;
 }
 
 interface Canvas3D {
@@ -1091,6 +1095,16 @@ interface Canvas3D {
   readonly camera: Camera;
   readonly boundingSphere: Readonly<Sphere3D>;
   readonly boundingSphereVisible: Readonly<Sphere3D>;
+  /**
+   * Whether somebody placed the camera over something still seen, so that what comes does not move it
+   * (`Canvas3DAttribs.keepPlacedCamera`); always false without the attribute
+   */
+  readonly isCameraPlaced: boolean;
+  /**
+   * Whether the camera's depth is a person's own clipping or a focus's, so that what comes beyond it is cut; else its
+   * depth follows the scene
+   */
+  readonly clipsWhatComes: boolean;
   setProps(
     props: PartialCanvas3DProps | ((old: Canvas3DProps) => Partial<Canvas3DProps> | void),
     doNotRequestDraw?: boolean /* = false */,
@@ -1594,6 +1608,7 @@ namespace Canvas3D {
       isXRPresenting: () => xr.isPresenting.value,
       resetXRScale: () => xrManager.resetScale(),
       getSceneRadius,
+      getContent: () => reprs.content(),
     });
 
     /** prepares of new props, and holds (`holdFrames`), that frames wait for, see `holdFramesUntilPrepared` */
@@ -1840,6 +1855,7 @@ namespace Canvas3D {
       }
 
       camera.transition.tick(currentTime);
+      cameraReset.afterMove();
       hiZ.tick();
       // the last frame culled against older levels, these of its view arrived: drawn again (`HiZPass.noteCulled`)
       if (hiZ.takeCatchUp()) forceNextRender = true;
@@ -2062,7 +2078,7 @@ namespace Canvas3D {
       cameraReset.afterCommit(reprCount.value === 0);
 
       if (!p.camera.manualReset && scene.boundingSphere.radius > 0) {
-        camera.setState({ radiusMax: getSceneRadius() }, 0);
+        cameraReset.followDepth();
       }
       reprCount.next(reprs.getSceneCount());
       if (isDebugMode) consoleStats();
@@ -2078,6 +2094,7 @@ namespace Canvas3D {
       busy,
       holdFramesUntilPrepared,
       markPreparedObjectsAdded: preparer.markPreparedObjectsAdded,
+      changing: cameraReset.changing,
       objectsChanged: (alone) => {
         if (!alone) commitAlone = false;
         else if (!scene.needsCommit) commitAlone = true;
@@ -2094,7 +2111,7 @@ namespace Canvas3D {
     function getProps(): Canvas3DProps {
       const radius =
         scene.boundingSphere.radius > 0
-          ? 100 - Math.round((camera.transition.target.radius / getSceneRadius()) * 100)
+          ? 100 - Math.round((camera.transition.target.radius / cameraReset.reach) * 100)
           : 0;
 
       return {
@@ -2480,6 +2497,12 @@ namespace Canvas3D {
       get boundingSphereVisible() {
         return scene.boundingSphereVisible;
       },
+      get isCameraPlaced() {
+        return cameraReset.isPlaced;
+      },
+      get clipsWhatComes() {
+        return cameraReset.isDepthOwn;
+      },
       get notifyDidDraw() {
         return notifyDidDraw;
       },
@@ -2519,7 +2542,7 @@ namespace Canvas3D {
 
         if (props.sceneRadiusFactor !== undefined) {
           p.sceneRadiusFactor = props.sceneRadiusFactor;
-          camera.setState({ radiusMax: getSceneRadius() }, 0);
+          camera.setState({ radiusMax: cameraReset.reach }, 0);
         }
 
         const cameraState: Partial<Camera.Snapshot> = Object.create(null);
@@ -2545,7 +2568,7 @@ namespace Canvas3D {
             cameraState.minNear = props.cameraClipping.minNear;
           }
           if (props.cameraClipping.radius !== undefined) {
-            const radius = (getSceneRadius() / 100) * (100 - props.cameraClipping.radius);
+            const radius = (cameraReset.reach / 100) * (100 - props.cameraClipping.radius);
             if (radius > 0 && radius !== cameraState.radius) {
               // if radius = 0, NaNs happen
               cameraState.radius = Math.max(radius, 0.01);
@@ -2659,6 +2682,7 @@ namespace Canvas3D {
         if (attribs.trackball) controls.setAttribs(attribs.trackball);
         if (attribs.xr) xrManager.setAttribs(attribs.xr);
         if (attribs.warmUp !== undefined) a.warmUp = attribs.warmUp;
+        if (attribs.keepPlacedCamera !== undefined) a.keepPlacedCamera = attribs.keepPlacedCamera;
       },
       get output() {
         return output;
@@ -2726,6 +2750,7 @@ namespace Canvas3D {
           trackball: controls.attribs,
           xr: xrManager.attribs,
           warmUp: a.warmUp,
+          keepPlacedCamera: a.keepPlacedCamera,
         };
       },
       get input() {

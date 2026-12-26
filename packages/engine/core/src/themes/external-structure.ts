@@ -15,6 +15,8 @@ import { isPositionLocation } from '@molstar/graphics/geo/util/location-iterator
 import { ColorThemeCategory } from '@molstar/graphics/theme/color/categories';
 import { StateSelection } from '@molstar/core/state/state/selection';
 import { PluginStateObject } from '@molstar/engine/state/objects';
+import { contextId } from '@molstar/engine/themes/context-id';
+import { hash2 } from '@molstar/core/data/util/hash-functions';
 import { QueryContext, Structure, StructureElement, StructureSelection } from '@molstar/model/model/structure';
 import { ChainIdColorTheme, ChainIdColorThemeParams } from '@molstar/graphics/theme/color/chain-id';
 import { EntityIdColorTheme, EntityIdColorThemeParams } from '@molstar/graphics/theme/color/entity-id';
@@ -173,7 +175,8 @@ export function ExternalStructureColorTheme(
       return defaultColor;
     };
 
-    contextHash = styleTheme.contextHash;
+    // (the props only name it: another structure, or none any more, is painted again)
+    contextHash = hash2(contextId(structure), styleTheme.contextHash ?? 0);
     legend = styleTheme.legend;
   } else {
     color = () => defaultColor;

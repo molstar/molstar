@@ -69,6 +69,7 @@ export const DxProvider = DataFormatProvider({
   category: VolumeFormatCategory,
   stringExtensions: ['dx'],
   binaryExtensions: ['dxbin'],
+  transformers: [ParseDx, VolumeFromDx],
   parse: async (plugin, data, params?: VolumeFormatParams) => {
     const format = plugin
       .build()

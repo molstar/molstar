@@ -16,7 +16,7 @@ import {
   createParticleListFromArtiatomiEm,
 } from '@molstar/model/formats/particles/em';
 import { DataFormatProvider } from '@molstar/engine/state/formats/provider';
-import { ParticlesFormatCategory } from './category.js';
+import { ArtiatomiEmParticlesDeclaration } from './declarations.js';
 import { simpleVisuals, SimpleParticleVisuals } from './provider.js';
 import type { PluginRegistryEntry } from '@molstar/engine/spec';
 
@@ -104,11 +104,8 @@ const ParticleListFromArtiatomiEm = PluginStateTransform.BuiltIn({
 });
 
 export const ArtiatomiEmParticlesProvider = DataFormatProvider({
-  name: 'artiatomi_em_particles',
-  label: 'Artiatomi EM Particles',
-  description: 'Artiatomi EM Particles',
-  category: ParticlesFormatCategory,
-  binaryExtensions: ['em'],
+  ...ArtiatomiEmParticlesDeclaration,
+  transformers: [ParseArtiatomiEm, ParticleListFromArtiatomiEm],
   parse: async (plugin, data, params?: { label?: string; tomo?: number; pixelSize?: number }) => {
     const format = plugin.state.data
       .build()

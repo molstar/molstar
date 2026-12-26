@@ -16,7 +16,7 @@ import {
 import { Task } from '@molstar/core/task';
 import { createParticleListFromRelionStar } from '@molstar/model/formats/particles/star';
 import { DataFormatProvider } from '@molstar/engine/state/formats/provider';
-import { ParticlesFormatCategory } from './category.js';
+import { RelionStarParticlesDeclaration } from './declarations.js';
 import { simpleVisuals, SimpleParticleVisuals } from './provider.js';
 import { ParseCif } from '@molstar/engine/state/formats/cif';
 import type { PluginRegistryEntry } from '@molstar/engine/spec';
@@ -107,12 +107,8 @@ const ParticleListFromRelionStar = PluginStateTransform.BuiltIn({
 });
 
 export const RelionStarParticlesProvider = DataFormatProvider({
-  name: 'relion_star_particles',
-  label: 'RELION STAR Particles',
-  description: 'RELION STAR Particles',
-  category: ParticlesFormatCategory,
-  stringExtensions: ['star'],
-  sniffsResponse: true,
+  ...RelionStarParticlesDeclaration,
+  transformers: [ParseCif, ParticleListFromRelionStar],
   parse: async (plugin, data, params?: { label?: string; tomogram?: string }) => {
     const format = plugin.state.data
       .build()

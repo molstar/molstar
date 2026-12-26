@@ -45,6 +45,7 @@ import {
   getVertexArenaStats,
   readArenaVertices,
 } from '@molstar/graphics/gl/compute/marching-cubes/arena';
+import { IsosurfaceTableHeader } from '@molstar/graphics/gl/compute/marching-cubes/page-size';
 import { SegmentTexels } from '@molstar/graphics/gl/renderable/schema';
 import { Scene } from '@molstar/graphics/gl/scene';
 import type { GraphicsContext } from '@molstar/graphics/gl/context';
@@ -1249,6 +1250,24 @@ describe.skipIf(!WebGPU.module)('surfaces in the vertex arena merged', () => {
       registry.remove(provider);
     }
     expect(plugin.canvas3d!.graphics.takeErrors?.() ?? []).toEqual([]);
+  });
+
+  it('gives each unit of a batch pages of its own: none in two tables, none twice in one', async () => {
+    const plugin = await sharedPlugin();
+    const batched = await surfaceRepr(plugin, await loadChains(plugin), 'merged');
+    const members = getMergedMembers(batched.renderObjects[0] as any) as any[];
+    expect(members).toHaveLength(3);
+    const pages: number[] = [];
+    for (const { values } of members) {
+      const { sIsoTable, uIsoTableBase } = values;
+      const words = (first: number, count: number) =>
+        sIsoTable.ref.value.readAsync((uIsoTableBase.ref.value + first) * 4, count * 4);
+      const count = new Uint32Array(await words(0, 2))[1];
+      expect(count).toBeGreaterThan(0);
+      pages.push(...new Uint32Array(await words(IsosurfaceTableHeader, count)));
+    }
+    batched.destroy();
+    expect(new Set(pages).size).toBe(pages.length);
   });
 
   it("makes a batch's surfaces as each unit's own field: its units stacked in one field, each extracted alone", {

@@ -9,7 +9,7 @@ import fs from 'node:fs';
 import path from 'node:path';
 import { MarkerAction } from '@molstar/core/util/marker-action';
 import { now } from '@molstar/core/util/now';
-import { afterAll, beforeAll, describe, expect, it } from 'vitest';
+import { afterAll, beforeAll, describe, expect, it, vi } from 'vitest';
 import { Vec3 } from '@molstar/core/math/linear-algebra';
 import { ArenaTimes, getVertexArenas } from '@molstar/graphics/gl/compute/marching-cubes/arena';
 import { getMergedMembers, isMergedRenderObject } from '@molstar/graphics/gl/render-object';
@@ -25,7 +25,7 @@ import { BlobSurfaceLevels, BlobSurfaceMeshParams } from '@molstar/graphics/repr
 import { ParamDefinition as PD } from '@molstar/core/util/param-definition';
 import { Structure } from '@molstar/model/model/structure';
 import { DefaultPluginSpec } from '@molstar/engine/default-spec';
-import { createWebGPUPlugin } from './webgpu-plugin.js';
+import { createWebGPUPlugin, type WebGPUPluginOptions } from './webgpu-plugin.js';
 import { WebGPU } from './webgpu-module.js';
 
 const Size = 128;
@@ -61,8 +61,9 @@ async function withSurfaces(
   type: SurfaceType,
   source: string | Uint8Array,
   run: (scene: Awaited<ReturnType<typeof createScene>>) => Promise<void>,
+  options: WebGPUPluginOptions = {},
 ) {
-  const plugin = await createWebGPUPlugin(DefaultPluginSpec(), { width: Size, height: Size });
+  const plugin = await createWebGPUPlugin(DefaultPluginSpec(), { width: Size, height: Size }, options);
   try {
     const scene = await createScene(plugin, type, source);
     await run(scene);
@@ -199,16 +200,11 @@ async function createScene(
     const start = r[0] / pixel;
     return Number.isFinite(r[1]) ? (start + (r[1] * 0.85) / pixel) / 2 : start * 1.3;
   });
-  /** the triangles the arenas' triangle buffers hold at most */
-  const triangleCapacity = () => {
-    const { compute } = canvas.graphics;
-    if (!compute) return 0;
-    return getVertexArenas(compute).reduce((sum, arena) => sum + arena.triangleRanges.capacity, 0);
-  };
+  const arenas = () => getVertexArenas(canvas.graphics.compute!);
   return {
     plugin,
     errors,
-    triangleCapacity,
+    arenas,
     structure: structure.data as Structure,
     center,
     bounds,
@@ -555,38 +551,72 @@ describe.skipIf(!WebGPU.module)("a surface's levels of detail let go", () => {
   it('give the triangles they held back: the buffers smaller, the surfaces left as they were', {
     tags: ['medium'],
   }, async () => {
-    await withSurfaces('gaussian-surface', P53, async (scene) => {
-      const { image, add, look, differing, members, bounds, triangleCapacity, structure } = scene;
-      const leveled = await add({ lodTolerance: Tolerance, lodMemory: 0.001 });
-      const far = Vec3.create(0, 0, bounds.radius * 40);
-      const near = Vec3.create(bounds.radius * 0.9, 0, 0);
-      look(far);
-      const coarse = await image();
-      look(near);
-      const fine = await image();
-      const sum = (counts: number[]) => counts.reduce((a, b) => a + b, 0);
-      const made = sum(members(leveled.repr));
-      expect(made).toBeGreaterThan(structure.units.length + 4);
-      const held = triangleCapacity();
+    // a context of its own: a surface another file left past the middle of a buffer would hold its room
+    await withSurfaces(
+      'gaussian-surface',
+      P53,
+      async (scene) => {
+        const { image, add, remove, look, differing, covered, members, bounds, arenas, structure } = scene;
+        const far = Vec3.create(0, 0, bounds.radius * 40);
+        const near = Vec3.create(bounds.radius * 0.9, 0, 0);
+        // what stays, made first: at the start of the buffers (the chains' coarsest levels alone are made on the CPU,
+        // and an arena all surfaces left is released, not trimmed)
+        const stays = await add({});
+        look(near);
+        const alone = await image();
+        expect(covered(alone)).toBeGreaterThan(500);
+        // each drawn without the other: where they meet, a pixel is by the order of their triangles, another each time
+        stays.repr.setState({ visible: false });
+        const kept = arenas().map((arena) => ({ arena, end: arena.triangleRanges.end }));
+        expect(kept.length).toBeGreaterThan(0);
 
-      // moved off: the finer levels let go, then (no range freed for a while) the buffers made smaller
-      look(far);
-      await image();
-      // the levels made last a turn later than the others
-      for (let k = 0; k < 2; ++k) {
-        await letGoWait();
+        const leveled = await add({ lodTolerance: Tolerance, lodMemory: 0.001, resolution: Resolution / 2 });
+        look(far);
+        const coarse = await image();
+        look(near);
+        const fine = await image();
+        const sum = (counts: number[]) => counts.reduce((a, b) => a + b, 0);
+        const made = sum(members(leveled.repr));
+        expect(made).toBeGreaterThan(structure.units.length + 4);
+        const held = kept.map(({ arena }) => arena.triangleRanges.capacity);
+
+        // moved off: the finer levels let go, then (no range freed for a while) the buffers made smaller
+        look(far);
         await image();
-      }
-      // all but what holds next to nothing (an ion's surface: under the memory to keep)
-      expect(sum(members(leveled.repr))).toBeLessThan(structure.units.length + 4);
-      expect(sum(members(leveled.repr))).toBeLessThan(made);
-      await new Promise((resolve) => setTimeout(resolve, ArenaIdleMs + 300));
-      expect(triangleCapacity()).toBeLessThan(held);
-      expect(differing(coarse, await image()), 'the coarsest').toBe(0);
-      // made again
-      look(near);
-      expect(differing(fine, await image()), 'made again').toBe(0);
-    });
+        // the levels made last a turn later than the others
+        for (let k = 0; k < 2; ++k) {
+          await letGoWait();
+          await image();
+        }
+        // all but what holds next to nothing (an ion's surface: under the memory to keep)
+        expect(sum(members(leveled.repr))).toBeLessThan(structure.units.length + 4);
+        expect(sum(members(leveled.repr))).toBeLessThan(made);
+        const smaller = () => kept.filter(({ arena }, i) => arena.triangleRanges.capacity < held[i]);
+        // what a trim is by, told where none came
+        const state = () =>
+          JSON.stringify(
+            arenas().map(({ triangleRanges: { end, capacity }, reserved, trimTimer }) => ({
+              end,
+              capacity,
+              reserved,
+              timer: trimTimer !== undefined,
+            })),
+          );
+        await vi.waitFor(() => expect(smaller().length, state()).toBeGreaterThan(0), { timeout: 20_000, interval: 50 });
+        for (const { arena, end } of smaller()) {
+          expect(arenas()).toContain(arena);
+          expect(arena.triangleRanges.end).toBeLessThanOrEqual(end);
+        }
+        expect(differing(coarse, await image()), 'the coarsest').toBe(0);
+        // made again
+        look(near);
+        expect(differing(fine, await image()), 'made again').toBe(0);
+        await remove(leveled.ref);
+        stays.repr.setState({ visible: true });
+        expect(differing(alone, await image()), 'what stayed').toBe(0);
+      },
+      { own: true },
+    );
   });
 });
 

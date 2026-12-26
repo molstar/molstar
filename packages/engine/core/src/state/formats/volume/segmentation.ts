@@ -99,6 +99,7 @@ export const SegcifProvider = DataFormatProvider({
   isApplicable: (info, data) => {
     return guessCifVariant(info, data) === 'segcif' ? true : false;
   },
+  transformers: [ParseCif, VolumeFromSegmentationCif],
   parse: async (plugin, data) => {
     const cifCell = await plugin.build().to(data).apply(ParseCif).commit();
     const b = plugin.build().to(cifCell);

@@ -397,6 +397,11 @@ namespace Representation {
      * threshold; applied by the canvas, as `layer`
      */
     pickAtAnyAlpha: boolean;
+    /**
+     * An addition to what the camera is on (a density, a cell, a membrane, axes), switched on and off beside it: no
+     * content a camera reset follows when it comes; applied by the canvas, as `layer`
+     */
+    addition: boolean;
   }
   export function createState(): State {
     return {
@@ -419,6 +424,7 @@ namespace Representation {
       screen: DefaultScreenPlacement,
       occludedAlpha: 1,
       pickAtAnyAlpha: false,
+      addition: false,
     };
   }
   export function updateState(state: State, update: Partial<State>) {
@@ -441,6 +447,7 @@ namespace Representation {
     if (update.screen !== undefined) state.screen = update.screen;
     if (update.occludedAlpha !== undefined) state.occludedAlpha = update.occludedAlpha;
     if (update.pickAtAnyAlpha !== undefined) state.pickAtAnyAlpha = update.pickAtAnyAlpha;
+    if (update.addition !== undefined) state.addition = update.addition;
   }
   export interface StateBuilder<S extends State> {
     create(): S;

@@ -178,6 +178,8 @@ export type RenderableState = {
    * its bounds are no new content, so a camera reset never follows them; false when not given
    */
   partial?: boolean;
+  /** Of a representation that is an addition (`Representation.State.addition`): a camera reset never follows it */
+  addition?: boolean;
 };
 
 /** A state whose writes notify its observers (`RenderableState.observe`), as `ValueCell.observe` does for values */
@@ -192,6 +194,7 @@ class ObservableRenderableState implements RenderableState {
   private _writeDepth: boolean;
   /** not observed: what a camera reset reads at a commit */
   partial: boolean;
+  addition: boolean;
 
   constructor(state: RenderableState) {
     this._disposed = state.disposed;
@@ -202,6 +205,7 @@ class ObservableRenderableState implements RenderableState {
     this._opaque = state.opaque;
     this._writeDepth = state.writeDepth;
     this.partial = state.partial ?? false;
+    this.addition = state.addition ?? false;
   }
 
   private notify() {

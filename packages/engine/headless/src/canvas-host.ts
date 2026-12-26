@@ -9,6 +9,7 @@
 // (`headless-canvas-host.ts`). Types only, so a browser bundle that imports them never resolves the native modules.
 
 import type { ReadonlyState } from '@molstar/core/reactive';
+import type { AssetManager } from '@molstar/core/util/assets';
 import type { Canvas3D, Canvas3DContext } from '@molstar/graphics/canvas3d/canvas3d';
 import type { EffectList } from '@molstar/graphics/canvas3d/effects/effect-list';
 import type { PassRegistry } from '@molstar/graphics/canvas3d/passes/pass-set';
@@ -48,6 +49,13 @@ export interface CanvasHostCreateOptions {
     readonly named: readonly GraphicsBackendDescriptor[];
     readonly auto?: readonly GraphicsBackendDescriptor[];
   }[];
+  /**
+   * What the canvas reads the images of its background by, which its props name by address. A plugin gives its own, that
+   * judges each read; where none is given, a host's own default.
+   */
+  readonly assets?: AssetManager;
+  /** Told what keeps a canvas that was made from drawing (its element has no height), for the plugin's issues. */
+  readonly warn?: (message: string) => void;
 }
 
 export interface HostedCanvas {

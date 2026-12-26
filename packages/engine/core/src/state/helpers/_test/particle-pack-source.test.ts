@@ -2,14 +2,18 @@
  * Copyright (c) 2026 mol* contributors, licensed under MIT, See LICENSE file for more info.
  *
  * @author Alexander Rose <alexander.rose@weirdbyte.de>
+ * @author David Sehnal <david.sehnal@gmail.com>
  */
 
 import { describe, expect, it, vi } from 'vitest';
+import { Asset, DefaultAssetManager } from '@molstar/core/util/assets';
 import { CustomProperties } from '@molstar/model/model/custom-property';
 import type { ParticleList } from '@molstar/model/model/particles/particle-list';
 import { readParticlePackHeader, writeParticlePack } from '@molstar/model/formats/particles/pack';
 import { openParticlePackStream } from '@molstar/model/formats/particles/pack-stream';
 import { getUrlRangeSource } from '../particle-pack-source.js';
+
+const Pack = Asset.Url('https://example.org/pack.mspk');
 
 /** a small list of one target (sites) */
 function createList(): ParticleList {
@@ -58,7 +62,7 @@ describe('a particle pack read by HTTP ranges', () => {
   it('reads a range as asked, an empty one without a request', async () => {
     const bytes = Uint8Array.from({ length: 100 }, (_, i) => i);
     const ranges = stubRangeServer(bytes);
-    const source = (await getUrlRangeSource('https://example.org/pack.mspk'))!;
+    const source = (await getUrlRangeSource(new DefaultAssetManager(), Pack))!;
     expect(source.byteLength).toBe(100);
     expect(Array.from(await source.read(10, 3))).toEqual([10, 11, 12]);
     const asked = ranges.length;
@@ -70,13 +74,13 @@ describe('a particle pack read by HTTP ranges', () => {
     const bytes = Uint8Array.from({ length: 100 }, (_, i) => i);
     stubRangeServer(bytes, { exposed: false });
     const warned: string[] = [];
-    const source = (await getUrlRangeSource('https://example.org/pack.mspk', undefined, (m) => warned.push(m)))!;
+    const source = (await getUrlRangeSource(new DefaultAssetManager(), Pack, (m) => warned.push(m)))!;
     expect(source.byteLength).toBe(100);
     expect(Array.from(await source.read(98, 2))).toEqual([98, 99]);
     expect(warned).toEqual([]);
 
     stubRangeServer(bytes, { exposed: false, head: false });
-    expect(await getUrlRangeSource('https://example.org/pack.mspk', undefined, (m) => warned.push(m))).toBeUndefined();
+    expect(await getUrlRangeSource(new DefaultAssetManager(), Pack, (m) => warned.push(m))).toBeUndefined();
     expect(warned).toHaveLength(1);
     expect(warned[0]).toMatch(/Access-Control-Expose-Headers: Content-Range/);
   });
@@ -85,7 +89,7 @@ describe('a particle pack read by HTTP ranges', () => {
     const bytes = writeParticlePack(createList(), { tiles: 2 });
     const ranges = stubRangeServer(bytes, { exposed: false, head: false });
     const warned: string[] = [];
-    const source = (await getUrlRangeSource('https://example.org/pack.mspk', undefined, (m) => warned.push(m)))!;
+    const source = (await getUrlRangeSource(new DefaultAssetManager(), Pack, (m) => warned.push(m)))!;
     expect(warned).toEqual([]);
     expect(source.byteLength).toBe(bytes.byteLength);
     // opened as by its size: the document's range asked once (for the size), its read answered with it
@@ -98,7 +102,19 @@ describe('a particle pack read by HTTP ranges', () => {
   it('says so where a server ignores ranges (a whole answer): read whole', async () => {
     vi.stubGlobal('fetch', async () => new Response(new Uint8Array(100), { status: 200 }));
     const warned: string[] = [];
-    expect(await getUrlRangeSource('https://example.org/pack.mspk', undefined, (m) => warned.push(m))).toBeUndefined();
+    expect(await getUrlRangeSource(new DefaultAssetManager(), Pack, (m) => warned.push(m))).toBeUndefined();
     expect(warned[0]).toMatch(/answers no range requests/);
+  });
+
+  it('asks its asset manager alone: an address it refuses throws, one without requests is read whole', async () => {
+    const fetched = vi.fn();
+    vi.stubGlobal('fetch', fetched);
+    const assets = new DefaultAssetManager();
+    const refuse = () => {
+      throw new Error('refused');
+    };
+    await expect(getUrlRangeSource(Object.assign(assets, { openRequests: refuse }), Pack)).rejects.toThrow('refused');
+    expect(await getUrlRangeSource(Object.assign(assets, { openRequests: undefined }), Pack)).toBeUndefined();
+    expect(fetched).not.toHaveBeenCalled();
   });
 });

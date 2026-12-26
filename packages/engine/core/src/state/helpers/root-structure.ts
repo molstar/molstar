@@ -97,9 +97,12 @@ export namespace RootStructureDefinition {
             model
               ? PD.Select(assemblyIds.length ? assemblyIds[0][0] : '', assemblyIds, {
                   label: 'Asm Id',
-                  description: 'Assembly Id',
+                  description: 'Which assembly, by its id in the file.',
                 })
-              : PD.Text('', { label: 'Asm Id', description: 'Assembly Id (use empty for the 1st assembly)' }),
+              : PD.Text('', {
+                  label: 'Asm Id',
+                  description: 'Which assembly, by its id in the file; empty for the first.',
+                }),
           ),
           ...CommonStructureParams,
         },

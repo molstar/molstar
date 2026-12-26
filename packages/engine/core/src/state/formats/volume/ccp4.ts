@@ -74,6 +74,7 @@ export const Ccp4Provider = DataFormatProvider({
   description: 'CCP4/MRC/MAP',
   category: VolumeFormatCategory,
   binaryExtensions: ['ccp4', 'mrc', 'map'],
+  transformers: [ParseCcp4, VolumeFromCcp4],
   parse: async (plugin, data, params?: VolumeFormatParams) => {
     const format = plugin
       .build()

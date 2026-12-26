@@ -74,6 +74,7 @@ export const CifCoreProvider = TrajectoryFormatProvider({
     if (info.ext === 'cif') return guessCifVariant(info, data) === 'coreCif';
     return false;
   },
+  transformers: [ParseCif, TrajectoryFromCifCore],
   parse: async (plugin, data, params?) => {
     const state = plugin.state.data;
     const cif = state

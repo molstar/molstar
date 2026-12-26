@@ -41,7 +41,7 @@ export const PluginCommands = {
       Replace: PluginCommand<{ id: string; params?: PluginState.SnapshotParams }>(),
       Move: PluginCommand<{ id: string; dir: -1 | 1 }>(),
       Remove: PluginCommand<{ id: string }>(),
-      Apply: PluginCommand<{ id: string }>(),
+      Apply: PluginCommand<{ id: string; keepErrors?: boolean; isPublished?: boolean }>(),
       Clear: PluginCommand<{}>(),
 
       Upload: PluginCommand<{

@@ -12,6 +12,7 @@ import { PluginConfig } from '@molstar/engine/config';
 import { precompileSnapshots } from '@molstar/engine/state/precompile';
 import { StatefulPluginComponent } from '../component.js';
 import type { PluginContext } from '@molstar/engine/context';
+import { withoutPasswordsIn } from '@molstar/core/util/url-credentials';
 import { utf8ByteCount, utf8Write } from '@molstar/core/util/utf8';
 import type { Asset } from '@molstar/core/util/assets';
 import { Zip } from '@molstar/core/util/zip/zip';
@@ -56,7 +57,16 @@ class PluginStateSnapshotManager extends StatefulPluginComponent<StateManagerSta
     opened: this.ev(),
     /** `state.currentAnimationTimeMs` moved: every tick of a playing transition, or a scrub */
     animationTimeChanged: this.ev(),
+    /** The frames of a transition ask and compare more in a second than a page has: whoever plays them stops. */
+    animationTooHeavy: this.ev(),
   };
+
+  /** A frame of a transition was just applied to the data: whether the next may follow (`QueryWorkMeter.frameShown`). */
+  frameApplied(): boolean {
+    if (this.plugin.queryWork.frameShown()) return true;
+    this.events.animationTooHeavy.next(void 0);
+    return false;
+  }
 
   get current() {
     const id = this.state.current;
@@ -107,6 +117,7 @@ class PluginStateSnapshotManager extends StatefulPluginComponent<StateManagerSta
       description: params?.description ?? old.description,
       descriptionFormat: params?.descriptionFormat ?? old.descriptionFormat,
       image: params?.image,
+      ...((params?.sourceUrl ?? old.sourceUrl) ? { sourceUrl: params?.sourceUrl ?? old.sourceUrl } : {}),
     });
     this.entryMap.set(snapshot.id, e);
     this.updateState({ current: e.snapshot.id, entries: this.state.entries.set(idx, e) });
@@ -167,6 +178,39 @@ class PluginStateSnapshotManager extends StatefulPluginComponent<StateManagerSta
     this.events.changed.next(void 0);
   }
 
+  /**
+   * Keeps the entries as they are now (their pictures too) with the current one and the delay; the returned function
+   * puts them back in place of what is listed then. Neither shows anything: a host whose undo brings the scene back
+   * brings back its list so.
+   */
+  keep(): () => void {
+    const { managers } = this.plugin;
+    const { current, nextSnapshotDelayInMs } = this.state;
+    const kept = this.state.entries.toArray().map((e) => ({
+      // (an entry and its snapshot are also written in place)
+      entry: { ...e, snapshot: { ...e.snapshot } },
+      image: e.image && managers.asset.get(e.image),
+    }));
+    return () => {
+      this.clear();
+      for (const { entry, image } of kept) {
+        if (image) managers.asset.set(image.asset, image.file, { isStatic: image.isStatic, tag: image.tag });
+        this.entryMap.set(entry.snapshot.id, entry);
+      }
+      this.defaultSnapshotId = undefined;
+      const entries = Vector.of(kept.map((k) => k.entry));
+      if (this.updateState({ current, entries, nextSnapshotDelayInMs })) this.events.changed.next(void 0);
+    };
+  }
+
+  /** The frames of a transition asked for are dropped; resolves once the one being shown is. */
+  dropFrames(): Promise<void> {
+    this.framesDropped++;
+    return this.frameShown;
+  }
+  private framesDropped = 0;
+  private frameShown: Promise<void> = Promise.resolve();
+
   private navigator: PluginStateSnapshotManager.Navigator | undefined = void 0;
 
   /**
@@ -220,8 +264,15 @@ class PluginStateSnapshotManager extends StatefulPluginComponent<StateManagerSta
     }
 
     if (load) {
-      this.animationFrameQueue.run(() => {
-        return this.plugin.state.setAnimationSnapshot(entry.snapshot, frameIndex ?? 0);
+      const dropped = this.framesDropped;
+      this.animationFrameQueue.run(async () => {
+        if (dropped !== this.framesDropped) return;
+        const shown = this.plugin.state.setAnimationSnapshot(entry.snapshot, frameIndex ?? 0);
+        this.frameShown = shown.then(
+          () => {},
+          () => {},
+        );
+        await shown;
       });
     }
 
@@ -444,9 +495,9 @@ class PluginStateSnapshotManager extends StatefulPluginComponent<StateManagerSta
     }
     const snapshot = await this.getStateSnapshot({ params: options?.params, keepList: options?.keepList });
     const isJson = !options?.type || options.type === 'json' || options.type === 'molj';
-    const json = JSON.stringify(
+    const json = PluginStateSnapshotManager.toJson(
+      this.plugin,
       isJson && options?.extra?.fields ? { ...options.extra.fields, ...snapshot } : snapshot,
-      null,
       2,
     );
 
@@ -473,7 +524,7 @@ class PluginStateSnapshotManager extends StatefulPluginComponent<StateManagerSta
       }
 
       if (assets.length > 0) {
-        const index = JSON.stringify(assets, null, 2);
+        const index = withoutPasswordsIn(JSON.stringify(assets, null, 2));
         const data = new Uint8Array(utf8ByteCount(index));
         utf8Write(data, 0, index);
         zipDataObj['assets.json'] = data;
@@ -633,6 +684,21 @@ class PluginStateSnapshotManager extends StatefulPluginComponent<StateManagerSta
 }
 
 namespace PluginStateSnapshotManager {
+  /**
+   * A state as it is written, to a file or a server: whoever has it reads it, so no address in it has a `user:password@`,
+   * and the log says where one was left out. The open scene keeps its own.
+   */
+  export function toJson(plugin: PluginContext, state: object, indent?: number): string {
+    const json = JSON.stringify(state, null, indent);
+    const written = withoutPasswordsIn(json);
+    if (written !== json) {
+      plugin.log.warn(
+        'The password of an address was left out of the saved state: what needs it cannot be read when the state is opened.',
+      );
+    }
+    return written;
+  }
+
   /** A host's own way of showing a story's snapshots (`setNavigator`): it applies the snapshot and makes it current. */
   export interface Navigator {
     applyKey(key: string): void | Promise<unknown>;
@@ -659,6 +725,8 @@ namespace PluginStateSnapshotManager {
     /** Toggle between markdown and plaintext interpretation of `description`. Default is markdown. */
     descriptionFormat?: DescriptionFormat;
     image?: Asset;
+    /** Where the document it is of came from: what the relative addresses in its description and commands are against. */
+    sourceUrl?: string;
   }
 
   export interface Entry extends EntryParams {

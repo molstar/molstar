@@ -67,7 +67,8 @@ interface StructureComponentManagerState {
 
 class StructureComponentManager extends StatefulPluginComponent<StructureComponentManagerState> {
   readonly events = {
-    optionsUpdated: this.ev<undefined>(),
+    /** `snapshot`: put there by a snapshot (or an undo), not set by `setOptions`. */
+    optionsUpdated: this.ev<'snapshot' | undefined>(),
   };
 
   get currentStructures() {
@@ -81,7 +82,7 @@ class StructureComponentManager extends StatefulPluginComponent<StructureCompone
   // To be used only from PluginState.setSnapshot
   _setSnapshotState(options: StructureComponentManager.Options) {
     this.updateState({ options });
-    this.events.optionsUpdated.next(void 0);
+    this.events.optionsUpdated.next('snapshot');
   }
 
   /**

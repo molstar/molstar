@@ -20,7 +20,7 @@ import type { PluginContext } from '@molstar/engine/context';
 import type { Asset } from '@molstar/core/util/assets';
 import { createSimulariumGeometryResolver } from '@molstar/engine/state/helpers/particle-targets';
 import { DataFormatProvider } from '@molstar/engine/state/formats/provider';
-import { ParticlesFormatCategory } from './category.js';
+import { SimulariumParticlesDeclaration } from './declarations.js';
 import { type ParticleFormatData, complexVisuals, ComplexParticleVisuals } from './provider.js';
 import { ParticleListFromTrajectory } from '@molstar/engine/state/transforms/particles/ops';
 import type { PluginRegistryEntry } from '@molstar/engine/spec';
@@ -108,11 +108,8 @@ const ParticleTrajectoryFromSimularium = PluginStateTransform.BuiltIn({
 });
 
 export const SimulariumParticlesProvider = DataFormatProvider({
-  name: 'simularium_particles',
-  label: 'Simularium Particles',
-  description: 'Simularium Particles',
-  category: ParticlesFormatCategory,
-  binaryExtensions: ['simularium'],
+  ...SimulariumParticlesDeclaration,
+  transformers: [ParseSimularium, ParticleTrajectoryFromSimularium, ParticleListFromTrajectory],
   parse: async (plugin, data, params?: { label?: string; frameIndex?: number; loadGeometries?: boolean }) => {
     const format = plugin.state.data
       .build()

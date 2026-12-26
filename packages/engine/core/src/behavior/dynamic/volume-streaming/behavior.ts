@@ -24,13 +24,13 @@ import {
   type VolumeServerEntry,
 } from '@molstar/model/formats/volume/volume-server';
 import { PluginCommands } from '@molstar/engine/commands';
-import { StateSelection } from '@molstar/core/state';
+import { StateBuilder, StateSelection } from '@molstar/core/state';
 import { StructureElement, Structure } from '@molstar/model/model/structure';
 import type { PluginContext } from '@molstar/engine/context';
 import { EmptyLoci, Loci, isEmptyLoci } from '@molstar/model/model/loci';
 import { Asset } from '@molstar/core/util/assets';
 import { GlobalModelTransformInfo } from '@molstar/model/model/structure/model/properties/global-transform';
-import { distinctUntilChanged, filter, map, Observable, throttleTime } from 'rxjs';
+import { distinctUntilChanged, filter, map, Observable, Subject, throttleTime } from 'rxjs';
 import { Camera } from '@molstar/graphics/canvas3d/camera';
 import { Viewport } from '@molstar/graphics/canvas3d/camera/util';
 import type { PluginCommand } from '@molstar/engine/command';
@@ -348,6 +348,22 @@ export namespace VolumeStreaming {
     return Cameras.get(plugin) ?? canvasCamera(plugin);
   }
 
+  interface Region {
+    readonly url: string;
+    readonly box?: Box3D;
+    /** Around the camera: the next one as it moves lets the read of this one end, so a slow server draws on the way. */
+    readonly follows?: boolean;
+  }
+
+  /** How long a region read beside the state may take: a server that never answers is said, and holds up no other. */
+  const RegionTimeoutMs = 60_000;
+
+  /** The params of the behaviors that read beside the state: the same objects as long as their cells come back. */
+  const BesideParams = new WeakSet<object>();
+
+  /** Whether a behavior with these params read beside the state. */
+  export const readBeside = (params: Params) => BesideParams.has(params);
+
   export class Behavior extends PluginBehavior.WithSubscribers<Params> {
     private cache = LRUCache.create<{ data: ChannelsData; asset: Asset.Wrapper }>(25);
     public params: Params = {} as any;
@@ -362,6 +378,194 @@ export namespace VolumeStreaming {
     private stopped = false;
     private readonly reads = new AbortController();
 
+    /** Reads beside the state (`readsBeside`): `update` never waits for the server. */
+    private beside = false;
+    /** Nothing is read before `start` (what its maker still sets decides the region). */
+    private held = false;
+    /** The region to read: its URL, and the selection's box as the params are to have it. */
+    private wanted: Region | undefined = undefined;
+    /** How many regions were asked for. */
+    private asked = 0;
+    /** What was read last, drawn until the region asked for is there. */
+    private latest: ChannelsData | undefined = undefined;
+    /** The focus's box a switch to it drew around, until the params have it. */
+    private unwritten: Box3D | undefined = undefined;
+    private isLooping = false;
+    private reading: AbortController | undefined = undefined;
+    /** The region `reading` reads. */
+    private underWay: Region | undefined = undefined;
+    private readingDone: (() => void) | undefined = undefined;
+    private failure: { readonly error: Error; readonly region: Region } | undefined = undefined;
+    private waiters: { resolve(): void; reject(e: Error): void }[] = [];
+    /** A region read beside failed: no update of the node tells it. */
+    readonly failures = new Subject<void>();
+    /** The region the params ask for, whether it is read, drawn or failed. */
+    region: string | undefined = undefined;
+
+    /**
+     * From now on a region is read beside the state's updates: an update draws what is there, and the node is updated
+     * once the read ends. Another region asked for ends the read (the camera's next one waits for it). A hidden node reads nothing until it is shown. Its
+     * params coming back (an undo, a redo) make a behavior that reads so too. `held`: from `start` on. Why: an update
+     * that waits for a server holds every other update of the state behind it.
+     */
+    readsBeside(options?: { held?: boolean }) {
+      this.beside = true;
+      this.held = !!options?.held;
+      if (this.params.entry) BesideParams.add(this.params);
+    }
+
+    /** Ends `held`. */
+    start() {
+      this.held = false;
+      this.readWanted();
+    }
+
+    /** Its first region is asked for and not there yet. */
+    get isWaiting() {
+      return !!this.wanted && !this.latest;
+    }
+
+    /** `isWaiting`, and it is being read (a hidden one is not). */
+    get isReading() {
+      return this.isWaiting && !this.isHidden();
+    }
+
+    /** Whether a region is drawn: the one asked for, or while that is read or failed the one before. */
+    get isDrawn() {
+      return !!this.latest;
+    }
+
+    /** Why the region asked for could not be read. */
+    get failed(): string | undefined {
+      return this.failure?.error.message;
+    }
+
+    /** How many regions were asked for, to tell `whenRead` which failure is new. */
+    get regionsAsked() {
+      return this.asked;
+    }
+
+    /** Asks for the region that failed again; false when none did. */
+    retry(): boolean {
+      if (!this.failure) return false;
+      const { region } = this.failure;
+      this.failure = undefined;
+      this.want(region);
+      return true;
+    }
+
+    /**
+     * Resolves once the region asked for is drawn, or none is read (stopped, hidden); rejects when its read failed (one
+     * asked for after `since`, `regionsAsked` then).
+     */
+    whenRead(since = -1): Promise<void> {
+      if (this.failure && this.asked > since) return Promise.reject(this.failure.error);
+      if ((!this.wanted && !this.isLooping) || this.stopped || this.isHidden()) return Promise.resolve();
+      return new Promise((resolve, reject) => this.waiters.push({ resolve, reject }));
+    }
+
+    private answer(e?: Error) {
+      const waiters = this.waiters;
+      this.waiters = [];
+      for (const w of waiters) {
+        if (e) w.reject(e);
+        else w.resolve();
+      }
+      return waiters.length > 0;
+    }
+
+    /** Hidden itself or by a node above it. */
+    private isHidden() {
+      const { cells } = this.plugin.state.data;
+      for (let cell = cells.get(this.ref); cell; cell = cells.get(cell.transform.parent)) {
+        if (cell.state.isHidden) return true;
+        if (cell.transform.parent === cell.transform.ref) break;
+      }
+      return false;
+    }
+
+    /** Whether there is a region to read, and somebody who sees it. */
+    private isDue() {
+      return !!this.wanted && this.beside && !this.held && !!this.ref && !this.stopped && !this.isHidden();
+    }
+
+    private want(region: Region) {
+      this.wanted = region;
+      this.asked++;
+      this.readWanted();
+    }
+
+    /** Has the region wanted read, unless a read goes on (it goes on to this one). */
+    private readWanted() {
+      if (this.isLooping || !this.isDue()) return;
+      this.isLooping = true;
+      this.readingDone = this.plugin.pendingWork.begin('streaming', 'volume streaming');
+      void this.readRegions();
+    }
+
+    /** The region wanted read, then the one wanted since, until none is: never in the queue, where a focus would wait. */
+    private async readRegions() {
+      // the update that asks for it ends first
+      await Promise.resolve();
+      while (this.isDue()) {
+        const region = this.wanted!;
+        const read = (this.reading = new AbortController());
+        this.underWay = region;
+        const { signal } = read;
+        let isLate = false;
+        const late = setTimeout(() => {
+          isLate = true;
+          read.abort(new Error('Too long'));
+        }, RegionTimeoutMs);
+        try {
+          const data = await this.readData(region.url, signal);
+          clearTimeout(late);
+          if (this.stopped || signal.aborted) continue;
+          this.reading = undefined;
+          // (the camera may have moved on)
+          if (this.wanted?.url === region.url) this.wanted = undefined;
+          this.latest = data;
+          await this.redraw(region);
+          // drawn is answered, however long the camera goes on
+          if (region.follows) this.answer();
+        } catch (e) {
+          clearTimeout(late);
+          if (this.stopped || (signal.aborted && !isLate)) continue;
+          const error = isLate
+            ? new Error(`The server gave no answer in ${RegionTimeoutMs / 1000} s`)
+            : e instanceof Error
+              ? e
+              : new Error(String(e));
+          // the camera moved on: the region it is at now is read next
+          if (this.wanted && this.wanted.url !== region.url) continue;
+          this.wanted = undefined;
+          this.failure = { error, region };
+          if (!this.answer(error)) this.plugin.log.error(`Volume streaming: ${error.message}`);
+          this.failures.next();
+        }
+      }
+      this.reading = undefined;
+      this.underWay = undefined;
+      this.isLooping = false;
+      this.readingDone?.();
+      this.readingDone = undefined;
+      if (!this.wanted) this.answer();
+    }
+
+    /** The node updated over what was read: a selection's box written where its params lack it, nothing else. */
+    private async redraw({ url, box }: Region) {
+      const update = () =>
+        this.updateNode(({ entry: { params } }) => {
+          if (!box || params.view.name !== 'selection-box') return;
+          // a newer focus's box, written while this waited for its turn, stays
+          if (this.region !== url || this.wanted) return;
+          params.view.params.bottomLeft = Vec3.clone(box.min);
+          params.view.params.topRight = Vec3.clone(box.max);
+        });
+      if (this.params.entry.params.view.name === 'camera-target') await this.keepingCamera(update);
+      else await update();
+    }
+
     /** Queues `job`, replacing a queued one; counted as `streaming` until the last job queued has run. */
     private enqueue(job: () => Promise<void>) {
       if (this.stopped) return;
@@ -370,7 +574,12 @@ export namespace VolumeStreaming {
       this.updateQueue.enqueue(async () => {
         try {
           // stopped while queued: its cells are gone
-          if (!this.stopped) await job();
+          if (this.stopped) return;
+          try {
+            await job();
+          } catch (e) {
+            this.plugin.log.error(`Volume streaming: ${e instanceof Error ? e.message : e}`);
+          }
         } finally {
           if (id === this.lastJob) {
             this.streamingDone?.();
@@ -386,8 +595,12 @@ export namespace VolumeStreaming {
       this.stopped = true;
       this.lastJob++;
       this.reads.abort();
+      this.reading?.abort();
       this.streamingDone?.();
       this.streamingDone = undefined;
+      this.readingDone?.();
+      this.readingDone = undefined;
+      this.answer();
     }
 
     /** The camera's moves, at most every 500 ms, as snapshots whose target or distance changed. */
@@ -407,7 +620,7 @@ export namespace VolumeStreaming {
       return this.infoMap.get(this.params.entry.name)!;
     }
 
-    private async queryData(box?: Box3D) {
+    private regionUrl(box?: Box3D) {
       let detail = this.params.entry.params.detailLevel;
       if (this.params.entry.params.view.name === 'auto' && this.params.entry.params.view.params.isSelection) {
         detail = this.params.entry.params.view.params.selectionDetailLevel;
@@ -421,14 +634,16 @@ export namespace VolumeStreaming {
         source: this.info.kind,
         id: this.info.dataId,
       };
-      const url = box ? getVolumeServerBoxUrl(source, box, detail) : getVolumeServerCellUrl(source, detail);
+      return box ? getVolumeServerBoxUrl(source, box, detail) : getVolumeServerCellUrl(source, detail);
+    }
 
+    private async readData(url: string, signal?: AbortSignal) {
       const entry = LRUCache.get(this.cache, url);
       if (entry) return entry.data;
 
       const urlAsset = Asset.getUrlAsset(this.plugin.managers.asset, url);
       const asset = await this.plugin.runTask(
-        this.plugin.managers.asset.resolve(urlAsset, 'binary', { signal: this.reads.signal }),
+        this.plugin.managers.asset.resolve(urlAsset, 'binary', { signal: signal ?? this.reads.signal }),
       );
       // stopped while it was read (it ended before the abort) or parsed: nothing kept
       if (this.stopped) {
@@ -438,6 +653,7 @@ export namespace VolumeStreaming {
       const data = await this.parseCif(asset.data);
       if (!data || this.stopped) {
         asset.dispose();
+        if (this.beside && !this.stopped) throw new Error('The server sent no readable density');
         return;
       }
 
@@ -471,18 +687,24 @@ export namespace VolumeStreaming {
     private async updateParams(box: Box3D | undefined, autoIsSelection: boolean = false) {
       // a job that passed the queue's check before the stream went: its cell is gone
       if (this.stopped) return;
-      const newParams = copyParams(this.params);
-      const viewType = newParams.entry.params.view.name;
-      if (viewType !== 'off' && viewType !== 'cell') {
-        newParams.entry.params.view.params.bottomLeft = box?.min || Vec3.zero();
-        newParams.entry.params.view.params.topRight = box?.max || Vec3.zero();
-      }
-      if (viewType === 'auto') {
-        newParams.entry.params.view.params.isSelection = autoIsSelection;
-      }
+      await this.updateNode(({ entry: { params } }) => {
+        const { view } = params;
+        if (view.name !== 'off' && view.name !== 'cell') {
+          view.params.bottomLeft = box?.min || Vec3.zero();
+          view.params.topRight = box?.max || Vec3.zero();
+        }
+        if (view.name === 'auto') view.params.isSelection = autoIsSelection;
+      });
+    }
 
+    /** The node updated, `write` over its params as they are at the update's turn: an edit made since stays. */
+    private async updateNode(write: (params: Params) => void) {
       const state = this.plugin.state.data;
-      const update = state.build().to(this.ref).update(newParams);
+      const update = StateBuilder.atTurn(state, (root) => {
+        const params = copyParams(state.tree.transforms.get(this.ref).params as Params);
+        write(params);
+        return root.to(this.ref).update(params);
+      });
 
       try {
         await PluginCommands.State.Update(this.plugin, { state, tree: update, options: { doNotUpdateCurrent: true } });
@@ -500,6 +722,15 @@ export namespace VolumeStreaming {
 
     register(ref: string): void {
       this.ref = ref;
+
+      this.subscribeObservable(this.plugin.state.data.events.cell.stateUpdated, () => {
+        if (!this.beside || !this.wanted) return;
+        if (!this.isHidden()) return this.readWanted();
+        // nobody looks at it: read once it is shown
+        this.reading?.abort(new Error('Hidden'));
+        this.answer();
+      });
+      this.readWanted();
 
       this.subscribeObservable(this.plugin.state.events.object.removed, (o) => {
         if (!PluginStateObject.Molecule.Structure.is(o.obj) || !StructureElement.Loci.is(this.lastLoci)) return;
@@ -606,16 +837,18 @@ export namespace VolumeStreaming {
     }
 
     private updateCameraTarget(snapshot: Camera.Snapshot) {
-      this.enqueue(async () => {
-        const origManualReset = this.plugin.canvas3d?.props.camera.manualReset;
-        try {
-          if (!origManualReset) this.plugin.canvas3d?.setProps({ camera: { manualReset: true } });
-          const box = this.boxFromCameraTarget(snapshot, true);
-          await this.updateParams(box);
-        } finally {
-          if (!origManualReset) this.plugin.canvas3d?.setProps({ camera: { manualReset: origManualReset } });
-        }
-      });
+      this.enqueue(() => this.keepingCamera(() => this.updateParams(this.boxFromCameraTarget(snapshot, true))));
+    }
+
+    /** `work`, which draws, without the canvas framing what is new. */
+    private async keepingCamera(work: () => Promise<void>) {
+      const origManualReset = this.plugin.canvas3d?.props.camera.manualReset;
+      try {
+        if (!origManualReset) this.plugin.canvas3d?.setProps({ camera: { manualReset: true } });
+        await work();
+      } finally {
+        if (!origManualReset) this.plugin.canvas3d?.setProps({ camera: { manualReset: origManualReset } });
+      }
     }
 
     private boxFromCameraTarget(snapshot: Camera.Snapshot, boundByBoundarySize: boolean): Box3D {
@@ -672,8 +905,10 @@ export namespace VolumeStreaming {
         this.params.entry.params.view.name !== 'selection-box';
 
       this.params = params;
+      if (this.beside) BesideParams.add(params);
       let box: Box3D | undefined = void 0,
-        emptyData = false;
+        emptyData = false,
+        selection: Box3D | undefined = void 0;
 
       if (params.entry.params.view.name !== 'camera-target' && this.cameraTargetSubscription) {
         this.cameraTargetSubscription.unsubscribe();
@@ -691,14 +926,20 @@ export namespace VolumeStreaming {
         case 'selection-box': {
           if (switchedToSelection) {
             box = this.getBoxFromLoci(this.lastLoci) || Box3D();
+            if (this.beside) this.unwritten = Box3D.clone(box);
           } else {
             box = Box3D.create(
               Vec3.clone(params.entry.params.view.params.bottomLeft),
               Vec3.clone(params.entry.params.view.params.topRight),
             );
+            // another edit before the focus's box was written (`redraw`)
+            if (Box3D.volume(box) < 0.0001 && this.unwritten && !isEmptyLoci(this.lastLoci))
+              box = Box3D.clone(this.unwritten);
+            else this.unwritten = undefined;
           }
           const r = params.entry.params.view.params.radius;
           emptyData = Box3D.volume(box) < 0.0001;
+          selection = Box3D.clone(box);
           Box3D.expand(box, box, Vec3.create(r, r, r));
           break;
         }
@@ -737,7 +978,13 @@ export namespace VolumeStreaming {
           break;
       }
 
-      const data = emptyData ? {} : await this.queryData(box);
+      let data: ChannelsData | undefined = {};
+      this.region = emptyData ? undefined : this.regionUrl(box);
+      if (emptyData) {
+        this.unwant();
+        this.latest = undefined;
+      } else if (this.beside) data = this.readBeside(box, selection);
+      else data = await this.readData(this.regionUrl(box));
 
       if (!data) return false;
 
@@ -768,6 +1015,35 @@ export namespace VolumeStreaming {
       }
 
       return true;
+    }
+
+    /** What to draw now of a region read beside: it, when it is there, else the one before while it is read. */
+    private readBeside(box: Box3D | undefined, selection: Box3D | undefined): ChannelsData {
+      const url = this.regionUrl(box);
+      const there = LRUCache.get(this.cache, url)?.data;
+      if (there) {
+        this.unwant();
+        this.latest = there;
+      } else if (this.failure?.region.url !== url) {
+        // (one that failed is read again by `retry`: an edit of a channel is no wish for it)
+        this.failure = undefined;
+        const follows = this.params.entry.params.view.name === 'camera-target';
+        const region: Region = { url, box: selection, follows };
+        if (this.wanted?.url === url) this.wanted = region;
+        else {
+          if (!follows || !this.underWay?.follows) this.reading?.abort(new Error('Another region is asked for'));
+          this.want(region);
+        }
+      }
+      return this.latest ?? {};
+    }
+
+    private unwant() {
+      this.failure = undefined;
+      if (!this.wanted) return;
+      this.wanted = undefined;
+      this.reading?.abort(new Error('No longer asked for'));
+      this.answer();
     }
 
     private createChannel(data: Volume, info: ChannelsInfo['em'], stats: Grid['stats']): ChannelInfo {

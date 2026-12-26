@@ -78,6 +78,7 @@ export const ObjProvider = DataFormatProvider({
   description: 'OBJ',
   category: ShapeFormatCategory,
   stringExtensions: ['obj'],
+  transformers: [ParseObj, ShapeFromObj, ShapeRepresentation3D],
   parse: async (plugin, data) => {
     const format = plugin.state.data
       .build()

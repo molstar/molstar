@@ -41,6 +41,7 @@ const TrrProvider = DataFormatProvider({
   description: 'TRR',
   category: CoordinatesFormatCategory,
   binaryExtensions: ['trr'],
+  transformers: [CoordinatesFromTrr],
   parse: (plugin, data) => {
     const coordinates = plugin.state.data.build().to(data).apply(CoordinatesFromTrr);
 

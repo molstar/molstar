@@ -1,7 +1,8 @@
 /**
- * Copyright (c) 2021-2023 mol* contributors, licensed under MIT, See LICENSE file for more info.
+ * Copyright (c) 2021-2026 mol* contributors, licensed under MIT, See LICENSE file for more info.
  *
  * @author Alexander Rose <alexander.rose@weirdbyte.de>
+ * @author David Sehnal <david.sehnal@gmail.com>
  */
 
 import { Loci } from '@molstar/model/model/loci';
@@ -113,11 +114,16 @@ namespace Substance {
   }
 
   export type ScriptLayer = { script: Script; material: Material; clear: boolean };
-  export function ofScript(scriptLayers: ScriptLayer[], structure: Structure): Substance {
+  /** `lociOf`: what a layer's script selects, where it was asked before (`Script.lociInParts`). */
+  export function ofScript(
+    scriptLayers: ScriptLayer[],
+    structure: Structure,
+    lociOf: (script: Script, structure: Structure) => StructureElement.Loci = Script.toLoci,
+  ): Substance {
     const layers: Substance.Layer[] = [];
     for (let i = 0, il = scriptLayers.length; i < il; ++i) {
       const { script, material, clear } = scriptLayers[i];
-      const loci = Script.toLoci(script, structure);
+      const loci = lociOf(script, structure);
       if (!StructureElement.Loci.isEmpty(loci)) {
         layers.push({ loci, material, clear });
       }

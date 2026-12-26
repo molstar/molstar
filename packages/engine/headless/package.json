@@ -2,7 +2,14 @@
   "name": "@molstar/engine-headless",
   "version": "6.0.0-dev.1",
   "type": "module",
-  "description": "Mol* engine in Node: run a plugin without a browser and render screenshots",
+  "description": "Make images of molecules in Node, without a browser.",
+  "keywords": [
+    "molstar",
+    "headless",
+    "molecule",
+    "render",
+    "png"
+  ],
   "license": "MIT",
   "repository": {
     "type": "git",

@@ -68,6 +68,7 @@ export const PlyProvider = DataFormatProvider({
   category: ShapeFormatCategory,
   stringExtensions: ['ply'],
   binaryExtensions: ['ply'], // binary files have same extension
+  transformers: [ParsePly, ShapeFromPly, ShapeRepresentation3D],
   parse: async (plugin, data) => {
     const format = plugin.state.data
       .build()

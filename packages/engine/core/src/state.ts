@@ -175,6 +175,12 @@ class PluginState extends PluginComponent {
    */
   readonly snapshotApplied = this.ev<PluginState.Snapshot>();
 
+  /**
+   * A snapshot's, a step's or a transition frame's canvas is about to be written, as it says it: told at the write
+   * itself, which may come long after it was asked for. An app that reads the images it names as somebody's needs it.
+   */
+  readonly snapshotCanvas = this.ev<NonNullable<PluginState.Snapshot['canvas3d']>>();
+
   setSnapshotParams = (params?: PluginState.SnapshotParams) => {
     this.snapshotParams.next({ ...PluginState.DefaultSnapshotParams, ...params });
   };
@@ -242,6 +248,12 @@ class PluginState extends PluginComponent {
   }
 
   /**
+   * What a plugin loads at its first use, told the transformers a snapshot names before it is set: a promise of what is
+   * missing, or none. A part that fails to load fails the snapshot.
+   */
+  readonly snapshotParts = new Set<(transformers: ReadonlySet<string>) => Promise<unknown> | undefined>();
+
+  /**
    * Throws one error listing every transformer id used by the snapshot (behavior tree, data tree, and
    * transition frame data trees) that is not registered. Reads ids only; resolves and imports nothing.
    * Call before applying a snapshot so a failing snapshot leaves the plugin unchanged.
@@ -291,9 +303,17 @@ class PluginState extends PluginComponent {
     }
   }
 
-  async setSnapshot(snapshot: PluginState.Snapshot) {
+  /** `signal`: aborted while the data is made, it rejects there, and the rest of the snapshot is not applied. */
+  async setSnapshot(
+    snapshot: PluginState.Snapshot,
+    options?: { keepErrors?: boolean; isPublished?: boolean; signal?: AbortSignal },
+  ) {
+    for (const part of this.snapshotParts)
+      for (const names of [treeNames(snapshot.data), frameNames(snapshot)]) await part(names.transformers);
     PluginState.validateSnapshotTransformers(snapshot);
     await this.animation.stop();
+    // a transition's frames that wait would be applied after this snapshot, over it (the last step's scene again)
+    await this.plugin.managers.snapshot.dropFrames();
 
     // this needs to go 1st since these changes are already baked into the behavior and data state
     if (snapshot.structureComponentManager?.options)
@@ -301,16 +321,18 @@ class PluginState extends PluginComponent {
     if (snapshot.behaviour) await this.plugin.runTask(this.behaviors.setSnapshot(snapshot.behaviour));
     // behaviors have registered their providers by now
     this.reportUnregisteredNames(snapshot);
-    if (snapshot.data) await this.plugin.runTask(this.data.setSnapshot(snapshot.data));
+    if (snapshot.data) await this.plugin.runTask(this.data.setSnapshot(snapshot.data, options));
+    options?.signal?.throwIfAborted();
     await this.setCustomState(snapshot);
     if (snapshot.canvas3d?.props) {
-      const settings = withoutStats(normalizeCanvas3DProps(this.plugin.canvas3dEffects, snapshot.canvas3d.props));
+      const settings = withoutStats(PluginState.canvasPropsOf(this.plugin, snapshot.canvas3d));
       if (snapshot.camera?.current || snapshot.camera?.focus) {
         // Avoid multiple camera transitions (creates ugly cases when camera in old and new snapshot is the same)
         settings.camera = undefined;
         settings.cameraClipping = undefined;
         settings.cameraFog = undefined;
       }
+      this.snapshotCanvas.next(snapshot.canvas3d);
       await PluginCommands.Canvas3D.SetSettings(this.plugin, { settings });
     }
     if (snapshot.canvas3dContext?.props) {
@@ -391,11 +413,16 @@ class PluginState extends PluginComponent {
     const finalIndex = Math.min(frameIndex, transition.frames.length - 1);
     const frame = transition.frames[finalIndex] ?? snapshot.data;
     // scrubbed at the pointer's rate: the frames' timing would fill the log
-    if (frame.data) await this.plugin.runTask(this.data.setSnapshot(frame.data, { doNotLogTiming: true }));
+    if (frame.data) {
+      const task = this.data.setSnapshot(frame.data, { doNotLogTiming: true });
+      await this.plugin.queryWork.asFrame(() => this.plugin.runTask(task));
+      this.plugin.managers.snapshot.frameApplied();
+    }
     if (frame.canvas3d?.props && this.plugin.canvas3d) {
       // A scrubbed transition sets every frame's props silently and says so once the scrubbing settles: emitting per
       // frame would wake every settings reader at the scrub's rate.
-      const settings = withoutStats(normalizeCanvas3DProps(this.plugin.canvas3dEffects, frame.canvas3d.props));
+      const settings = withoutStats(PluginState.canvasPropsOf(this.plugin, frame.canvas3d));
+      this.snapshotCanvas.next(frame.canvas3d);
       this.plugin.canvas3d.setProps(settings);
       this.cancelSettingsUpdated?.();
       this.cancelSettingsUpdated = this.plugin.pendingWork.schedule(
@@ -405,6 +432,7 @@ class PluginState extends PluginComponent {
       );
     }
     if (frame.camera?.current) {
+      this.plugin.canvas3d?.camera.transition.complete(); // (§1.3, A frame's camera)
       PluginCommands.Camera.Reset(this.plugin, {
         snapshot: frame.camera.current,
         durationMs: frame.camera.transitionStyle === 'animate' ? frame.camera.transitionDurationInMs : undefined,
@@ -530,6 +558,13 @@ namespace PluginState {
     };
     canvas3d?: {
       props?: Canvas3DProps;
+      /**
+       * Whether the background color of `props` is the scene's own (a MolViewSpec step that names one), not a default an
+       * app may show another over. Not known: absent.
+       */
+      ownBackground?: boolean;
+      /** `props` name only what changes: what they leave out stays as the canvas has it, within a group too. */
+      isPartial?: boolean;
     };
     canvas3dContext?: {
       props?: Canvas3DContext.Props;
@@ -552,6 +587,11 @@ namespace PluginState {
     custom?: { [key: string]: unknown };
   }
 
+  /** The props a snapshot's canvas sets: whole groups, unless it says that it is partial. */
+  export function canvasPropsOf(plugin: PluginContext, { props, isPartial }: NonNullable<Snapshot['canvas3d']>) {
+    return normalizeCanvas3DProps(plugin.canvas3dEffects, props, isPartial ? 'skip' : 'children');
+  }
+
   export interface CustomStateEntry {
     get(): unknown;
     set(value: unknown | undefined): void | Promise<void>;
@@ -564,7 +604,7 @@ namespace PluginState {
       durationInMs: number;
       data: State.Snapshot;
       camera?: Snapshot['camera'];
-      canvas3d?: { props?: Canvas3DProps };
+      canvas3d?: Snapshot['canvas3d'];
     }[];
   }
 

@@ -2,6 +2,7 @@
  * Copyright (c) 2026 mol* contributors, licensed under MIT, See LICENSE file for more info.
  *
  * @author Alexander Rose <alexander.rose@weirdbyte.de>
+ * @author David Sehnal <david.sehnal@gmail.com>
  */
 
 import { Box3D } from '@molstar/core/math/geometry';
@@ -159,6 +160,8 @@ export interface VertexArena {
    */
   readonly triangles: ValueCell<StorageBuffer>;
   readonly triangleRanges: RangeAllocator;
+  /** its surfaces' ranges by their base: the size each was taken at, before its trim to the count (`trimTriangleBuffer`) */
+  readonly takenTriangles: Map<number, number>;
   pageCount: number;
   /** the most pages it grows to */
   readonly maxPages: number;
@@ -244,6 +247,7 @@ function createRanges(compute: ComputeContext) {
     tableRanges: createRangeAllocator(InitialTableWords, 1),
     triangles: ValueCell.create(compute.createBuffer(InitialTriangles * TriangleBytes, 'isosurface triangles')),
     triangleRanges: createRangeAllocator(InitialTriangles, 1),
+    takenTriangles: new Map<number, number>(),
   };
 }
 
@@ -289,17 +293,26 @@ function setTriangleBuffer(arena: VertexArena, grown: StorageBuffer, capacity: n
  * go: levels of detail a view left), to that end and the headroom a growth adds
  */
 const TrimTriangleShare = 0.5;
+/**
+ * Ranges as large as the largest its surfaces took that a triangle buffer made smaller has room for: a surface
+ * extracted again takes one beside its own, past the ones it left until those hold it (one would do for the next
+ * extraction, not for those after it: the buffer grown and made smaller over and over)
+ */
+const TrimTriangleRoom = 2;
 
 /**
  * `arena`'s triangle buffer made smaller, to where its last range in use ends and a growth's headroom
- * (`GrowthFactor`), where that is under `TrimTriangleShare` of it: the ranges stay where they are (what draws them
+ * (`GrowthFactor`, at least `TrimTriangleRoom`), where that is under `TrimTriangleShare` of it: the ranges stay where they are (what draws them
  * reads the buffer again, as after a growth), so what a range at its end holds stays. Not with an extraction pending
  * (its range reserved; its commands recorded with the buffer)
  */
 function trimTriangleBuffer(compute: ComputeContext, arena: VertexArena) {
   if (!arena.owner.list.includes(arena) || arena.reserved > 0) return;
   const ranges = arena.triangleRanges;
-  const capacity = Math.max(InitialTriangles, Math.ceil(ranges.end * GrowthFactor));
+  let largest = 0;
+  for (const taken of arena.takenTriangles.values()) largest = Math.max(largest, taken);
+  const room = Math.max(Math.ceil(ranges.end * (GrowthFactor - 1)), largest * TrimTriangleRoom);
+  const capacity = Math.max(InitialTriangles, ranges.end + room);
   if (capacity > ranges.capacity * TrimTriangleShare) return;
   setTriangleBuffer(arena, compute.createBuffer(capacity * TriangleBytes, 'isosurface triangles'), capacity);
 }
@@ -310,7 +323,7 @@ function scheduleTriangleTrim(compute: ComputeContext, arena: VertexArena) {
   clearTimeout(arena.trimTimer);
   arena.trimTimer = setTimeout(() => {
     arena.trimTimer = undefined;
-    // not with an extraction pending: looked at again where that trims its range to its count (a range freed)
+    // not with an extraction pending: scheduled again where the last returns its reservation (`removeReserved`)
     trimTriangleBuffer(compute, arena);
   }, ArenaTimes.idleMs);
   // not keeping Node (headless rendering, tests) alive: its timers are objects, browsers' numbers
@@ -535,6 +548,8 @@ function addReserved(arena: VertexArena, pages: number) {
 
 function removeReserved(arena: VertexArena, pages: number) {
   arena.reserved -= pages;
+  // the triangles' trim, if it came due with an extraction pending: its count may fill its range, none freed after it
+  if (arena.reserved === 0 && arena.trimTimer === undefined) scheduleTriangleTrim(arena.owner.compute, arena);
   updateIdle(arena);
 }
 
@@ -1039,7 +1054,14 @@ export function fitArenaDataPages(surface: ArenaAllocation, pages: number) {
 
 /** Frees the table and triangle ranges `surface` grew out of, once what draws it binds the current ones */
 export function releaseRetiredTables(surface: ArenaAllocation) {
-  for (const { ranges, base, size } of surface.retired) ranges.free(base, size);
+  if (surface.retired.length === 0) return;
+  const { owner } = surface.arena;
+  for (const { ranges, base, size } of surface.retired) {
+    ranges.free(base, size);
+    // (of the arena it left, where it moved)
+    const arena = owner.list.find((a) => a.triangleRanges === ranges);
+    if (arena) scheduleTriangleTrim(owner.compute, arena);
+  }
   surface.retired.length = 0;
 }
 
@@ -1203,12 +1225,14 @@ function placeArenaSurface(
     }
     if (triangles) {
       // another range: the old one drawn until what draws the surface rebinds
-      const ranges = (left ?? arena).triangleRanges;
+      const { triangleRanges: ranges, takenTriangles } = left ?? arena;
+      takenTriangles.delete(surface.triangleBase);
       surface.retired.push({ ranges, base: surface.triangleBase, size: surface.triangleCapacity });
       surface.triangleBase = triangles.base;
       surface.triangleCapacity = triangles.capacity;
     }
   }
+  if (triangles) arena.takenTriangles.set(triangles.base, triangles.capacity);
   // a vertex's index in the surface is its index in the extraction (its page's in the table): the data spans the pages
   // the vertices take, not the table's room beyond them
   surface.dataPages = expected
@@ -1756,6 +1780,7 @@ export function destroyArenaAllocation(compute: ComputeContext, surface: ArenaAl
   // its table's and triangles' ranges back (an arena of another context is gone with its buffers)
   surface.arena.tableRanges.free(surface.tableBase, surface.tableWords);
   surface.arena.triangleRanges.free(surface.triangleBase, surface.triangleCapacity);
+  surface.arena.takenTriangles.delete(surface.triangleBase);
   if (contexts.get(compute)?.list.includes(surface.arena)) scheduleTriangleTrim(compute, surface.arena);
   releaseRetiredTables(surface);
   surface.drawArgs.destroy();

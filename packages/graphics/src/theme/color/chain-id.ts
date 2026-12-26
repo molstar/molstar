@@ -20,7 +20,7 @@ import type { ColorTheme, LocationColor } from '../color.js';
 import { ParamDefinition as PD } from '@molstar/core/util/param-definition';
 import type { ThemeDataContext } from '../theme.js';
 import { getPaletteParams, getPalette } from '@molstar/core/util/color/palette';
-import type { TableLegend, ScaleLegend } from '@molstar/core/util/legend';
+import { type ScaleLegend, TableLegend } from '@molstar/core/util/legend';
 import { ColorThemeCategory } from './categories.js';
 
 const DefaultList = 'many-distinct';
@@ -61,11 +61,20 @@ function getKey(model: Model, asymId: string) {
   return `${asymId}|${(Model.Index.get(model).value || 0) + 1}`;
 }
 
-/** Cached on the structure: every theme created for it (one per representation) shares the map */
+/**
+ * Cached on the structure: every theme created for it (one per representation) shares the map, while its models keep
+ * their numbers (the engine may give them after the first pictures of an update are made: a map kept past that would
+ * hold the structure to the palette's start)
+ */
 function getAsymIdSerialMap(structure: Structure, type: AsymIdType): Map<string, number> {
   const prop = `__ChainIdColorTheme_AsymIdSerialMap_${type}__`;
-  const cached = structure.currentPropertyData[prop];
-  if (cached) return cached;
+  // (a single model's index is in no key)
+  const { models } = structure;
+  const numbers = models
+    .map((m) => `${models.length > 1 ? Model.Index.get(m).value : ''}|${Model.AsymIdOffset.get(m).value?.[type]}`)
+    .join();
+  const cached: { numbers: string; map: Map<string, number> } | undefined = structure.currentPropertyData[prop];
+  if (cached?.numbers === numbers) return cached.map;
 
   const map = new Map<string, number>();
   for (const m of structure.models) {
@@ -81,7 +90,7 @@ function getAsymIdSerialMap(structure: Structure, type: AsymIdType): Map<string,
       }
     });
   }
-  structure.currentPropertyData[prop] = map;
+  structure.currentPropertyData[prop] = { numbers, map };
   return map;
 }
 
@@ -101,6 +110,16 @@ export function ChainIdColorTheme(
 
     const palette = getPalette(asymIdSerialMap.size, props, { valueLabel });
     legend = palette.legend;
+    // a further structure's chains go on in the palette (`Model.AsymIdOffset`): the table says the colors they have
+    if (legend?.kind === 'table-legend') {
+      const labels = new Map<Color, string>();
+      asymIdSerialMap.forEach((serial, label) => {
+        const color = palette.color(serial);
+        const others = labels.get(color);
+        labels.set(color, others === undefined ? label : `${others}, ${label}`);
+      });
+      legend = TableLegend(Array.from(labels, ([color, label]) => [label, color]));
+    }
 
     color = (location: Location): Color => {
       let serial: number | undefined = undefined;

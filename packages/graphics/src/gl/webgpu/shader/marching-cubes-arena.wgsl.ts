@@ -2,6 +2,7 @@
  * Copyright (c) 2026 mol* contributors, licensed under MIT, See LICENSE file for more info.
  *
  * @author Alexander Rose <alexander.rose@weirdbyte.de>
+ * @author David Sehnal <david.sehnal@gmail.com>
  */
 
 import {
@@ -360,7 +361,11 @@ fn main(
  * instance count the render item's; of triangles indexed, the range's first index); the box of the positions, the
  * range's first triangle and the vertex capacity into the table
  */
-/** The allocation of a surface (\`mc-arena-allocate\`, of each unit of a batch), its drawn count returned */
+/**
+ * The allocation of a surface (\`mc-arena-allocate\`, of each unit of a batch), its drawn count returned. The free stack
+ * by atomics (all its kernels bind it): the units of a batch pop it in a loop, whose plain read of \`free[0]\` Apple's
+ * Metal compiler lifts out (units then share pages: \`wgsl-conventions.md\`, Control flow and loops)
+ */
 const mc_arena_allocate_table_wgsl = /* wgsl */ `
 fn allocateTable(
     vertexCapacity: u32,
@@ -379,16 +384,16 @@ fn allocateTable(
     let needVertices = min(wantedVertices, vertexCapacity);
     var status = select(0u, 1u, wantedVertices > vertexCapacity || triangleCount > triangleCapacity);
     var haveVertices = table[tableBase() + TablePages];
-    var freeCount = free[0];
+    var freeCount = atomicLoad(&free[0]);
     // the surplus back first
     for (var i = needVertices; i < haveVertices; i++) {
         freeCount += 1u;
-        free[freeCount] = table[tableBase() + TableHeader + i];
+        atomicStore(&free[freeCount], table[tableBase() + TableHeader + i]);
     }
     haveVertices = min(haveVertices, needVertices);
     let takeVertices = min(needVertices - haveVertices, freeCount);
     for (var i = 0u; i < takeVertices; i++) {
-        let page = free[freeCount - i];
+        let page = atomicLoad(&free[freeCount - i]);
         table[tableBase() + TableHeader + haveVertices + i] = page;
         // the inverse of the table: a vertex's index in its surface from its slot (\`iso_local_index_wgsl\`)
         pageIndex[page] = haveVertices + i;
@@ -398,7 +403,7 @@ fn allocateTable(
     if (haveVertices < needVertices) {
         status = 1u;
     }
-    free[0] = freeCount;
+    atomicStore(&free[0], freeCount);
     let itemVertices = u32(uParams.uItemVertices);
     var drawn = min(triangleCount, triangleCapacity) * itemVertices;
     if (haveVertices < wantedVertices) {
@@ -809,13 +814,13 @@ ${mc_arena_common_wgsl}
 
 @compute @workgroup_size(1)
 fn main() {
-    var freeCount = free[0];
+    var freeCount = atomicLoad(&free[0]);
     let vertexPages = table[tableBase() + TablePages];
     for (var i = 0u; i < vertexPages; i++) {
         freeCount += 1u;
-        free[freeCount] = table[tableBase() + TableHeader + i];
+        atomicStore(&free[freeCount], table[tableBase() + TableHeader + i]);
     }
-    free[0] = freeCount;
+    atomicStore(&free[0], freeCount);
     table[tableBase() + TableCount] = 0u;
     table[tableBase() + TablePages] = 0u;
     table[tableBase() + TableStatus] = 0u;
@@ -897,11 +902,11 @@ fn main(
 export const mc_arena_push_wgsl = /* wgsl */ `
 @compute @workgroup_size(1)
 fn main() {
-    var freeCount = free[0];
+    var freeCount = atomicLoad(&free[0]);
     for (var i = 0u; i < u32(uParams.uCount); i++) {
         freeCount += 1u;
-        free[freeCount] = u32(uParams.uFirst) + i;
+        atomicStore(&free[freeCount], u32(uParams.uFirst) + i);
     }
-    free[0] = freeCount;
+    atomicStore(&free[0], freeCount);
 }
 `;

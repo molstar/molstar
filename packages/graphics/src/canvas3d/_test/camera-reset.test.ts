@@ -2,6 +2,7 @@
  * Copyright (c) 2026 mol* contributors, licensed under MIT, See LICENSE file for more info.
  *
  * @author Alexander Rose <alexander.rose@weirdbyte.de>
+ * @author David Sehnal <david.sehnal@gmail.com>
  */
 
 import { describe, expect, it } from 'vitest';
@@ -10,7 +11,7 @@ import { Vec3 } from '@molstar/core/math/linear-algebra';
 import { CameraResetMargin, type Canvas3DCameraResetHost, createCanvas3DCameraReset } from '../camera-reset.js';
 
 type Renderable = {
-  state: { visible: boolean; partial?: boolean };
+  state: { visible: boolean; partial?: boolean; addition?: boolean };
   values: { boundingSphere: { ref: { value: Sphere3D } } };
 };
 
@@ -30,13 +31,15 @@ function setup(before: Renderable[], target: [number, number, number], radius: n
   const camera = {
     state: { radiusMax: 4200, target: Vec3.create(...target), radius },
     transition: { inTransition: false },
+    getSettledSnapshot: () => camera.state,
   };
   const host = {
-    parts: { camera, scene, props: { camera: { manualReset: false } } },
-    controls: {},
+    parts: { camera, scene, props: { camera: { manualReset: false } }, attribs: {} },
+    controls: { props: { autoAdjustMinMaxDistance: { name: 'off', params: {} } } },
     isXRPresenting: () => false,
     resetXRScale: () => {},
     getSceneRadius: () => 4200,
+    getContent: () => [],
   } as unknown as Canvas3DCameraResetHost;
   return { reset: createCanvas3DCameraReset(host), scene };
 }
@@ -86,6 +89,20 @@ describe('camera reset', () => {
     const { reset, scene } = setup([whole()], target, 690);
     reset.beforeCommit();
     scene.renderables.push(renderable([-1500, 1900, 0], 2500, true));
+    reset.afterCommit(false);
+    expect(reset.requested).toBe(false);
+  });
+
+  it('does not follow an addition (a density, a cell, a membrane, axes), however large, nor its going', () => {
+    const { reset, scene } = setup([whole()], target, 690);
+    reset.beforeCommit();
+    const cell = renderable([5000, 5000, 5000], 9000);
+    cell.state.addition = true;
+    scene.renderables.push(cell);
+    reset.afterCommit(false);
+    expect(reset.requested).toBe(false);
+    scene.renderables.pop();
+    reset.beforeCommit();
     reset.afterCommit(false);
     expect(reset.requested).toBe(false);
   });

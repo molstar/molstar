@@ -41,6 +41,7 @@ const DcdProvider = DataFormatProvider({
   description: 'DCD',
   category: CoordinatesFormatCategory,
   binaryExtensions: ['dcd'],
+  transformers: [CoordinatesFromDcd],
   parse: (plugin, data) => {
     const coordinates = plugin.state.data.build().to(data).apply(CoordinatesFromDcd);
 

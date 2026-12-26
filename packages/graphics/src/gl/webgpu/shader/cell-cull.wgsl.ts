@@ -2,6 +2,7 @@
  * Copyright (c) 2026 mol* contributors, licensed under MIT, See LICENSE file for more info.
  *
  * @author Alexander Rose <alexander.rose@weirdbyte.de>
+ * @author David Sehnal <david.sehnal@gmail.com>
  */
 
 import { clip_storage_wgsl } from './chunks/clip.wgsl.js';
@@ -253,6 +254,11 @@ ${CulledData.wgsl('data')}
 /** in an instance's cell: the first phase drew it */
 const DrawnBit = 0x80000000u;
 
+/**
+ * the segment of the workgroup's first instance (always valid), from its invocation: read after a barrier. Not from
+ * \`instanceCells\` by each: the first writes its cell there, a write to \`.x\` one to the whole \`vec2\` (a race)
+ */
+var<workgroup> wgSegment: u32;
 var<workgroup> wgCount: atomic<u32>;
 var<workgroup> wgBase: u32;
 var<workgroup> wgNearest: atomic<u32>;
@@ -420,9 +426,9 @@ fn main(
         copyInstance(instance | ${CulledRegionAnyLevel}u, u32(uParams.uGhostStart) + far * instanceCount + first + slot);
     }
     let rasterBase = u32(uParams.uRasterLevels);
-    // the segment of the workgroup's first instance (always valid)
-    let wgSegment = instanceCells[workgroup * WorkgroupSizeX].y;
-    let firstSegment = segment == wgSegment;
+    if (local == 0u) {
+        wgSegment = segment;
+    }
     var o = instance;
     // a region it has no room in: into the coarsest level's, the last (\`CulledRegionAnyLevel\`)
     var full = false;
@@ -438,7 +444,7 @@ fn main(
         }
         workgroupBarrier();
         if (near != 0u) {
-            if (firstSegment) {
+            if (segment == wgSegment) {
                 atomicMax(&wgNearest, near);
             } else {
                 atomicMax(&nearest[segment], near);
@@ -478,7 +484,7 @@ fn main(
         // those of the first segment's counter (others of its class too) by one global atomic
         let wgTarget = copyTarget(j, wgSegment);
         var copyTo = wgTarget;
-        if (drawn && !firstSegment) {
+        if (drawn && segment != wgSegment) {
             copyTo = copyTarget(j, segment);
         }
         let firstTarget = copyTo.x == wgTarget.x;

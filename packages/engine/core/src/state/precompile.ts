@@ -2,12 +2,14 @@
  * Copyright (c) 2026 mol* contributors, licensed under MIT, See LICENSE file for more info.
  *
  * @author Alexander Rose <alexander.rose@weirdbyte.de>
+ * @author David Sehnal <david.sehnal@gmail.com>
  */
 
 import { type StateTransform, type StateTransformer, StateTree } from '@molstar/core/state';
 import { isDebugMode } from '@molstar/core/util/debug';
+import { isPlainObject } from '@molstar/core/util/object';
 import { ParamDefinition as PD } from '@molstar/core/util/param-definition';
-import { type Canvas3DPrecompileProps, normalizeCanvas3DProps } from '@molstar/graphics/canvas3d/canvas3d';
+import { type Canvas3DPrecompileProps, DefaultCanvas3DParams } from '@molstar/graphics/canvas3d/canvas3d';
 import type { GraphicsContext } from '@molstar/graphics/gl/context';
 import type { ObjectSignature, PrecompileList } from '@molstar/graphics/gl/precompile';
 import type { GeometryUtils } from '@molstar/graphics/geo/geometry/geometry';
@@ -29,7 +31,7 @@ import { ColorTheme } from '@molstar/graphics/theme/color';
 import { SizeTheme } from '@molstar/graphics/theme/size';
 import type { Theme, ThemeRegistryContext } from '@molstar/graphics/theme/theme';
 import type { PluginContext } from '../context.js';
-import type { PluginState } from '../state.js';
+import { PluginState } from '../state.js';
 
 /** What a transform's signatures are derived in: the plugin (registries), the context and the transform's place */
 export interface TransformSignatureContext {
@@ -77,15 +79,43 @@ function getParams(transform: StateTransform, plugin: PluginContext) {
 }
 
 /**
+ * A number as far as signatures follow from it: none, a part (an opacity), one, more. Where a position, a size or a
+ * color goes along an animation nothing else compiles
+ */
+const numberClass = (x: number) => (x <= 0 ? 0 : x < 1 ? 0.5 : x === 1 ? 1 : 2);
+
+const keyed = (key: string, v: unknown) => {
+  if (typeof v === 'number') return numberClass(v);
+  // (a position, a mesh's numbers: their count; a level of detail fades or not by whether it has distances)
+  return Array.isArray(v) && typeof v[0] === 'number' && key !== 'lod' ? { numbers: v.length } : v;
+};
+
+/**
+ * What `getTreePrecompileList` derived, by the params it follows from. The frames of a transition share most params and
+ * differ in numbers, and deriving a shape's signatures builds it: each params object is made a text once, its numbers by
+ * class. A signature told apart by more is a miss: it compiles when first drawn
+ */
+export class SignatureCache {
+  readonly derived = new Map<string, ObjectSignature[]>();
+  private readonly texts = new WeakMap<object, string>();
+
+  textOf(value: object | undefined): string {
+    if (!value) return '';
+    let text = this.texts.get(value);
+    if (text === undefined) {
+      text = JSON.stringify(value, keyed);
+      this.texts.set(value, text);
+    }
+    return text;
+  }
+}
+
+/**
  * The signatures of the objects the representations of `tree` may create, from their params alone (no data, nothing
  * built): what `Canvas3D.precompile` prepares before the tree is applied. Transforms without registered signatures
  * (`registerTransformSignatures`) are left out; their objects compile when first drawn
  */
-export function getTreePrecompileList(
-  plugin: PluginContext,
-  tree: StateTree,
-  cache?: Map<string, ObjectSignature[]>,
-): PrecompileList {
+export function getTreePrecompileList(plugin: PluginContext, tree: StateTree, cache?: SignatureCache): PrecompileList {
   const graphics = plugin.canvas3d?.graphics;
   const signatures: ObjectSignature[] = [];
   StateTree.doPreOrder(tree, tree.root, undefined, (transform) => {
@@ -97,11 +127,12 @@ export function getTreePrecompileList(
       // what the signatures follow from (shapes also from their provider, the parent)
       const parent = tree.transforms.get(transform.parent);
       const key =
-        cache && JSON.stringify([transform.transformer.id, params, layers, parent?.transformer.id, parent?.params]);
-      let derived = key !== undefined ? cache!.get(key) : undefined;
+        cache &&
+        `${transform.transformer.id}|${cache.textOf(params)}|${cache.textOf(layers)}|${parent?.transformer.id}|${cache.textOf(parent?.params)}`;
+      let derived = key !== undefined ? cache!.derived.get(key) : undefined;
       if (!derived) {
         derived = derive(params, { plugin, graphics, layers, tree, transform });
-        if (key !== undefined) cache!.set(key, derived);
+        if (key !== undefined) cache!.derived.set(key, derived);
       }
       signatures.push(...derived);
     } catch (e) {
@@ -118,25 +149,36 @@ export function getTreePrecompileList(
 export function getSnapshotsPrecompileList(plugin: PluginContext, snapshots: readonly PluginState.Snapshot[]) {
   const signatures: ObjectSignature[] = [];
   // snapshots and their frames often share transforms and props: each distinct ones once
-  const cache = new Map<string, ObjectSignature[]>();
+  const cache = new SignatureCache();
   const props = new Map<string, Canvas3DPrecompileProps>();
+  let last: { canvas3d: PluginState.Snapshot['canvas3d']; transparency?: string } | undefined;
   const add = (
     data: { tree: StateTree.Serialized } | undefined,
-    canvasProps: object | undefined,
+    canvas3d: PluginState.Snapshot['canvas3d'],
     transparency?: string,
   ) => {
     if (data) signatures.push(...getTreePrecompileList(plugin, StateTree.fromJSON(data.tree), cache).objects);
+    // (most frames draw with their snapshot's)
+    if (last && last.canvas3d === canvas3d && last.transparency === transparency) return;
+    last = { canvas3d, transparency };
     // normalized as setting the snapshot does (`PluginState`'s): a session's of an older version lacks
     // props added since (the glow light), which planning reads
-    const normalized = canvasProps ? normalizeCanvas3DProps(plugin.canvas3dEffects, canvasProps) : undefined;
+    const normalized = canvas3d?.props ? { ...PluginState.canvasPropsOf(plugin, canvas3d) } : undefined;
+    // planned group by group: what a partial one leaves out is the canvas's, as when it is set
+    if (normalized && canvas3d!.isPartial) {
+      const live = plugin.canvas3d?.props ?? DefaultCanvas3DParams;
+      for (const k of Object.keys(normalized) as (keyof typeof normalized)[])
+        if (isPlainObject(normalized[k]))
+          Object.assign(normalized, { [k]: { ...(live[k] as object), ...(normalized[k] as object) } });
+    }
     const p = { ...normalized, ...(transparency ? { transparency } : {}) } as Canvas3DPrecompileProps;
     props.set(JSON.stringify(p), p);
   };
   for (const snapshot of snapshots) {
     const transparency = snapshot.canvas3dContext?.props?.transparency;
-    add(snapshot.data, snapshot.canvas3d?.props, transparency);
+    add(snapshot.data, snapshot.canvas3d, transparency);
     for (const frame of snapshot.transition?.frames ?? []) {
-      add(frame.data, frame.canvas3d?.props ?? snapshot.canvas3d?.props, transparency);
+      add(frame.data, frame.canvas3d?.props ? frame.canvas3d : snapshot.canvas3d, transparency);
     }
   }
   return { list: { objects: uniqueSignatures(signatures) } as PrecompileList, props: [...props.values()] };

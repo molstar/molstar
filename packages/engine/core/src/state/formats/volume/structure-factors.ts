@@ -100,6 +100,7 @@ export const SfcifProvider = DataFormatProvider({
   isApplicable: (info, data) => {
     return guessCifVariant(info, data) === 'sfcif' ? true : false;
   },
+  transformers: [ParseCif, VolumeFromStructureFactorsCif],
   parse: async (plugin, data, params?: SfcifParams) => {
     const cifCell = await plugin.build().to(data).apply(ParseCif).commit();
     const b = plugin.build().to(cifCell);

@@ -6,12 +6,10 @@
  */
 
 import { Task } from '@molstar/core/task';
-import { Sniffable } from '@molstar/core/util/sniffable';
 import { ParamDefinition as PD } from '@molstar/core/util/param-definition';
 import {
   createParticleListFromPack,
   type ParticlePackDocument,
-  ParticlePackMagic,
   readParticlePack,
 } from '@molstar/model/formats/particles/pack';
 import { PluginStateTransform, PluginStateObject as SO } from '@molstar/engine/state/objects';
@@ -34,7 +32,7 @@ import {
 import { canCullOnGpu } from '@molstar/graphics/gl/renderable/merged';
 import { ParticleTileSetFromPack, ParticleTilesView } from '@molstar/engine/state/transforms/particles/tiles';
 import { ParticlesRepresentation3D } from '@molstar/engine/state/transforms/particles/representation';
-import { ParticlesFormatCategory } from './category.js';
+import { ParticlePackDeclaration } from './declarations.js';
 import { type ParticleFormatData, complexVisuals, ComplexParticleVisuals } from './provider.js';
 
 export { ParticleListFromPack, ParticleListFromPackStream };
@@ -160,13 +158,8 @@ function syncPackStreams(plugin: PluginContext) {
 }
 
 export const ParticlePackProvider = DataFormatProvider({
-  name: 'particle_pack',
-  label: 'Particle Pack',
-  description: 'Particle Pack (a particle list and its targets, read as views)',
-  category: ParticlesFormatCategory,
-  binaryExtensions: ['mspk'],
-  sniffsResponse: true,
-  isApplicable: (_info, data) => Sniffable.of(data).sniffBytes(ParticlePackMagic, 0),
+  ...ParticlePackDeclaration,
+  transformers: [ParticleListFromPack, ParticleListFromPackStream, ParticleTileSetFromPack, ParticleTilesView],
   parse: async (plugin, data, params?: { label?: string }) => {
     const list = plugin.state.data.build().to(data).apply(ParticleListFromPack, { label: params?.label });
     await list.commit({ revertOnError: true });

@@ -7,6 +7,7 @@
  * @author Ludovic Autin <ludovic.autin@gmail.com>
  */
 
+import type { PluginContext } from '@molstar/engine/context';
 import { PluginStateTransform, PluginStateObject as SO } from '@molstar/engine/state/objects';
 import { ParamDefinition as PD } from '@molstar/core/util/param-definition';
 import { MolScriptBuilder } from '@molstar/struct-query-language/language/builder';
@@ -35,8 +36,8 @@ import { assertUnreachable } from '@molstar/core/util/type-helpers';
 import {
   type StructureComponentCache,
   StructureComponentParams,
-  createStructureComponent,
-  updateStructureComponent,
+  createStructureComponentInParts,
+  updateStructureComponentInParts,
 } from '@molstar/engine/state/helpers/structure-component';
 
 export { StructureSelectionFromExpression };
@@ -51,29 +52,33 @@ const StructureSelectionFromExpression = PluginStateTransform.BuiltIn({
     label: PD.Optional(PD.Text('', { isHidden: true })),
   }),
 })({
-  apply({ a, params, cache }) {
-    const { selection, entry } = StructureQueryHelper.createAndRun(a.data, params.expression);
-    (cache as any).entry = entry;
+  apply({ a, params, cache }, plugin: PluginContext) {
+    return plugin.queryWork.run(function* (turns) {
+      const { selection, entry } = yield* StructureQueryHelper.createAndRunInParts(a.data, params.expression, turns);
+      (cache as any).entry = entry;
 
-    if (Sel.isEmpty(selection)) return StateObject.Null;
-    const s = Sel.unionStructure(selection);
-    const props = { label: `${params.label || 'Selection'}`, description: Structure.elementDescription(s) };
-    return new SO.Molecule.Structure(s, props);
+      if (Sel.isEmpty(selection)) return StateObject.Null;
+      const s = Sel.unionStructure(selection);
+      const props = { label: `${params.label || 'Selection'}`, description: Structure.elementDescription(s) };
+      return new SO.Molecule.Structure(s, props);
+    });
   },
-  update: ({ a, b, oldParams, newParams, cache }) => {
-    if (oldParams.expression !== newParams.expression) return StateTransformer.UpdateResult.Recreate;
+  update: ({ a, b, oldParams, newParams, cache }, plugin: PluginContext) => {
+    return plugin.queryWork.run(function* (turns) {
+      if (oldParams.expression !== newParams.expression) return StateTransformer.UpdateResult.Recreate;
 
-    const entry = (cache as { entry: StructureQueryHelper.CacheEntry }).entry;
+      const entry = (cache as { entry: StructureQueryHelper.CacheEntry }).entry;
 
-    if (entry.currentStructure === a.data) {
-      return StateTransformer.UpdateResult.Unchanged;
-    }
+      if (entry.currentStructure === a.data) {
+        return StateTransformer.UpdateResult.Unchanged;
+      }
 
-    const selection = StructureQueryHelper.updateStructure(entry, a.data);
-    if (Sel.isEmpty(selection)) return StateTransformer.UpdateResult.Null;
+      const selection = yield* StructureQueryHelper.updateStructureInParts(entry, a.data, turns);
+      if (Sel.isEmpty(selection)) return StateTransformer.UpdateResult.Null;
 
-    StructureQueryHelper.updateStructureObject(b, selection, newParams.label);
-    return StateTransformer.UpdateResult.Updated;
+      StructureQueryHelper.updateStructureObject(b, selection, newParams.label);
+      return StateTransformer.UpdateResult.Updated;
+    });
   },
   dispose({ b }) {
     b?.data.customPropertyDescriptors.dispose();
@@ -110,118 +115,127 @@ const MultiStructureSelectionFromExpression = PluginStateTransform.BuiltIn({
     label: PD.Optional(PD.Text('', { isHidden: true })),
   }),
 })({
-  apply({ params, cache, dependencies }) {
-    const entries = new Map<string, StructureQueryHelper.CacheEntry>();
+  apply({ params, cache, dependencies }, plugin: PluginContext) {
+    return plugin.queryWork.run(function* (turns) {
+      const entries = new Map<string, StructureQueryHelper.CacheEntry>();
 
-    const selections: SO.Molecule.Structure.SelectionEntry[] = [];
-    let totalSize = 0;
+      const selections: SO.Molecule.Structure.SelectionEntry[] = [];
+      let totalSize = 0;
 
-    for (const sel of params.selections) {
-      const { selection, entry } = StructureQueryHelper.createAndRun(
-        dependencies![sel.ref].data as Structure,
-        sel.expression,
-      );
-      entries.set(sel.key, entry);
-      const loci = Sel.toLociWithSourceUnits(selection);
-      selections.push({ key: sel.key, structureRef: sel.ref, loci, groupId: sel.groupId });
-      totalSize += StructureElement.Loci.size(loci);
-    }
-
-    (cache as object as any).entries = entries;
-
-    const props = {
-      label: `${params.label || 'Multi-selection'}`,
-      description: `${params.selections.length} source(s), ${totalSize} element(s) total`,
-    };
-    return new SO.Molecule.Structure.Selections(selections, props);
-  },
-  update: ({ b, oldParams, newParams, cache, dependencies }) => {
-    if (!!oldParams.isTransitive !== !!newParams.isTransitive) return StateTransformer.UpdateResult.Recreate;
-
-    const cacheEntries = (cache as any).entries as Map<string, StructureQueryHelper.CacheEntry>;
-    const entries = new Map<string, StructureQueryHelper.CacheEntry>();
-
-    const current = new Map<string, SO.Molecule.Structure.SelectionEntry>();
-    for (const e of b.data) current.set(e.key, e);
-
-    let changed = false;
-    let totalSize = 0;
-
-    const selections: SO.Molecule.Structure.SelectionEntry[] = [];
-    for (const sel of newParams.selections) {
-      const structure = dependencies![sel.ref].data as Structure;
-
-      let recreate = false;
-
-      if (cacheEntries.has(sel.key)) {
-        const entry = cacheEntries.get(sel.key)!;
-        if (StructureQueryHelper.isUnchanged(entry, sel.expression, structure) && current.has(sel.key)) {
-          const loci = current.get(sel.key)!;
-          if (loci.groupId !== sel.groupId) {
-            loci.groupId = sel.groupId;
-            changed = true;
-          }
-          entries.set(sel.key, entry);
-          selections.push(loci);
-          totalSize += StructureElement.Loci.size(loci.loci);
-
-          continue;
-        }
-        if (entry.expression !== sel.expression) {
-          recreate = true;
-        } else {
-          // TODO: properly support "transitive" queries. For that Structure.areUnitAndIndicesEqual needs to be fixed;
-          let update = false;
-
-          if (!!newParams.isTransitive) {
-            if (Structure.areUnitIdsAndIndicesEqual(entry.originalStructure, structure)) {
-              const selection = StructureQueryHelper.run(entry, entry.originalStructure);
-              entry.currentStructure = structure;
-              entries.set(sel.key, entry);
-              const loci = StructureElement.Loci.remap(Sel.toLociWithSourceUnits(selection), structure);
-              selections.push({ key: sel.key, structureRef: sel.ref, loci, groupId: sel.groupId });
-              totalSize += StructureElement.Loci.size(loci);
-              changed = true;
-            } else {
-              update = true;
-            }
-          } else {
-            update = true;
-          }
-
-          if (update) {
-            changed = true;
-            const selection = StructureQueryHelper.updateStructure(entry, structure);
-            entries.set(sel.key, entry);
-            const loci = Sel.toLociWithSourceUnits(selection);
-            selections.push({ key: sel.key, structureRef: sel.ref, loci, groupId: sel.groupId });
-            totalSize += StructureElement.Loci.size(loci);
-          }
-        }
-      } else {
-        recreate = true;
-      }
-
-      if (recreate) {
-        changed = true;
-
-        // create new selection
-        const { selection, entry } = StructureQueryHelper.createAndRun(structure, sel.expression);
+      for (const sel of params.selections) {
+        const { selection, entry } = yield* StructureQueryHelper.createAndRunInParts(
+          dependencies![sel.ref].data as Structure,
+          sel.expression,
+          turns,
+        );
         entries.set(sel.key, entry);
         const loci = Sel.toLociWithSourceUnits(selection);
         selections.push({ key: sel.key, structureRef: sel.ref, loci, groupId: sel.groupId });
         totalSize += StructureElement.Loci.size(loci);
       }
-    }
 
-    if (!changed) return StateTransformer.UpdateResult.Unchanged;
+      (cache as object as any).entries = entries;
 
-    (cache as object as any).entries = entries;
-    b.data = selections;
-    b.label = `${newParams.label || 'Multi-selection'}`;
-    b.description = `${selections.length} source(s), ${totalSize} element(s) total`;
+      const props = {
+        label: `${params.label || 'Multi-selection'}`,
+        description: `${params.selections.length} source(s), ${totalSize} element(s) total`,
+      };
+      return new SO.Molecule.Structure.Selections(selections, props);
+    });
+  },
+  update: ({ b, oldParams, newParams, cache, dependencies }, plugin: PluginContext) => {
+    return plugin.queryWork.run(function* (turns) {
+      if (!!oldParams.isTransitive !== !!newParams.isTransitive) return StateTransformer.UpdateResult.Recreate;
 
-    return StateTransformer.UpdateResult.Updated;
+      const cacheEntries = (cache as any).entries as Map<string, StructureQueryHelper.CacheEntry>;
+      const entries = new Map<string, StructureQueryHelper.CacheEntry>();
+
+      const current = new Map<string, SO.Molecule.Structure.SelectionEntry>();
+      for (const e of b.data) current.set(e.key, e);
+
+      let changed = false;
+      let totalSize = 0;
+
+      const selections: SO.Molecule.Structure.SelectionEntry[] = [];
+      for (const sel of newParams.selections) {
+        const structure = dependencies![sel.ref].data as Structure;
+
+        let recreate = false;
+
+        if (cacheEntries.has(sel.key)) {
+          const entry = cacheEntries.get(sel.key)!;
+          if (StructureQueryHelper.isUnchanged(entry, sel.expression, structure) && current.has(sel.key)) {
+            const loci = current.get(sel.key)!;
+            if (loci.groupId !== sel.groupId) {
+              loci.groupId = sel.groupId;
+              changed = true;
+            }
+            entries.set(sel.key, entry);
+            selections.push(loci);
+            totalSize += StructureElement.Loci.size(loci.loci);
+
+            continue;
+          }
+          if (entry.expression !== sel.expression) {
+            recreate = true;
+          } else {
+            // TODO: properly support "transitive" queries. For that Structure.areUnitAndIndicesEqual needs to be fixed;
+            let update = false;
+
+            if (!!newParams.isTransitive) {
+              if (Structure.areUnitIdsAndIndicesEqual(entry.originalStructure, structure)) {
+                const selection = yield* StructureQueryHelper.runInParts(entry, entry.originalStructure, turns);
+                entry.currentStructure = structure;
+                entries.set(sel.key, entry);
+                const loci = StructureElement.Loci.remap(Sel.toLociWithSourceUnits(selection), structure);
+                selections.push({ key: sel.key, structureRef: sel.ref, loci, groupId: sel.groupId });
+                totalSize += StructureElement.Loci.size(loci);
+                changed = true;
+              } else {
+                update = true;
+              }
+            } else {
+              update = true;
+            }
+
+            if (update) {
+              changed = true;
+              const selection = yield* StructureQueryHelper.updateStructureInParts(entry, structure, turns);
+              entries.set(sel.key, entry);
+              const loci = Sel.toLociWithSourceUnits(selection);
+              selections.push({ key: sel.key, structureRef: sel.ref, loci, groupId: sel.groupId });
+              totalSize += StructureElement.Loci.size(loci);
+            }
+          }
+        } else {
+          recreate = true;
+        }
+
+        if (recreate) {
+          changed = true;
+
+          // create new selection
+          const { selection, entry } = yield* StructureQueryHelper.createAndRunInParts(
+            structure,
+            sel.expression,
+            turns,
+          );
+          entries.set(sel.key, entry);
+          const loci = Sel.toLociWithSourceUnits(selection);
+          selections.push({ key: sel.key, structureRef: sel.ref, loci, groupId: sel.groupId });
+          totalSize += StructureElement.Loci.size(loci);
+        }
+      }
+
+      if (!changed) return StateTransformer.UpdateResult.Unchanged;
+
+      (cache as object as any).entries = entries;
+      b.data = selections;
+      b.label = `${newParams.label || 'Multi-selection'}`;
+      b.description = `${selections.length} source(s), ${totalSize} element(s) total`;
+
+      return StateTransformer.UpdateResult.Updated;
+    });
   },
 });
 
@@ -361,28 +375,32 @@ const StructureSelectionFromScript = PluginStateTransform.BuiltIn({
     label: PD.Optional(PD.Text('')),
   }),
 })({
-  apply({ a, params, cache }) {
-    const { selection, entry } = StructureQueryHelper.createAndRun(a.data, params.script);
-    (cache as any).entry = entry;
+  apply({ a, params, cache }, plugin: PluginContext) {
+    return plugin.queryWork.run(function* (turns) {
+      const { selection, entry } = yield* StructureQueryHelper.createAndRunInParts(a.data, params.script, turns);
+      (cache as any).entry = entry;
 
-    const s = Sel.unionStructure(selection);
-    const props = { label: `${params.label || 'Selection'}`, description: Structure.elementDescription(s) };
-    return new SO.Molecule.Structure(s, props);
+      const s = Sel.unionStructure(selection);
+      const props = { label: `${params.label || 'Selection'}`, description: Structure.elementDescription(s) };
+      return new SO.Molecule.Structure(s, props);
+    });
   },
-  update: ({ a, b, oldParams, newParams, cache }) => {
-    if (!Script.areEqual(oldParams.script, newParams.script)) {
-      return StateTransformer.UpdateResult.Recreate;
-    }
+  update: ({ a, b, oldParams, newParams, cache }, plugin: PluginContext) => {
+    return plugin.queryWork.run(function* (turns) {
+      if (!Script.areEqual(oldParams.script, newParams.script)) {
+        return StateTransformer.UpdateResult.Recreate;
+      }
 
-    const entry = (cache as { entry: StructureQueryHelper.CacheEntry }).entry;
+      const entry = (cache as { entry: StructureQueryHelper.CacheEntry }).entry;
 
-    if (entry.currentStructure === a.data) {
-      return StateTransformer.UpdateResult.Unchanged;
-    }
+      if (entry.currentStructure === a.data) {
+        return StateTransformer.UpdateResult.Unchanged;
+      }
 
-    const selection = StructureQueryHelper.updateStructure(entry, a.data);
-    StructureQueryHelper.updateStructureObject(b, selection, newParams.label);
-    return StateTransformer.UpdateResult.Updated;
+      const selection = yield* StructureQueryHelper.updateStructureInParts(entry, a.data, turns);
+      StructureQueryHelper.updateStructureObject(b, selection, newParams.label);
+      return StateTransformer.UpdateResult.Updated;
+    });
   },
   dispose({ b }) {
     b?.data.customPropertyDescriptors.dispose();
@@ -559,11 +577,13 @@ const StructureComponent = PluginStateTransform.BuiltIn({
   to: SO.Molecule.Structure,
   params: StructureComponentParams,
 })({
-  apply({ a, params, cache }) {
-    return createStructureComponent(a.data, params, cache as any);
+  apply({ a, params, cache }, plugin: PluginContext) {
+    return plugin.queryWork.run((turns) => createStructureComponentInParts(a.data, params, cache as any, turns));
   },
-  update: ({ a, b, oldParams, newParams, cache }) => {
-    return updateStructureComponent(a.data, b, oldParams, newParams, cache as any);
+  update: ({ a, b, oldParams, newParams, cache }, plugin: PluginContext) => {
+    return plugin.queryWork.run((turns) =>
+      updateStructureComponentInParts(a.data, b, oldParams, newParams, cache as any, turns),
+    );
   },
   dispose({ b, cache }) {
     // A component which is the whole source structure (e.g. every element satisfies an `element-schema`) is not an own structure: its properties

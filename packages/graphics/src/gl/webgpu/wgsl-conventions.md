@@ -123,3 +123,6 @@ storage buffers follow the textures of their group; they are not part of that la
   of uniform arrays, and constant bounds can be unrolled by the compiler).
 - Derivatives (`dpdx`, `dpdy`, `fwidth`) only in uniform control flow; `discard` is fine.
 - No implicit conversions: write `f32(i)`, `i32(x)`; use `select(f, t, cond)` where GLSL used a ternary on values.
+- A value a loop writes to a storage buffer and reads back in a later iteration (a stack's size) is `atomic<u32>`, or
+  carried in a private variable: WGSL orders plain accesses of one invocation, but Apple's Metal compiler lifts the read
+  out of the loop. CI's software Vulkan does not show it.

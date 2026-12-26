@@ -229,7 +229,12 @@ export class CameraManager {
     }
   }
 
-  private focusSnapshot(snapshot: Partial<Camera.Snapshot> | undefined, options?: Partial<CameraFocusOptions>) {
+  /** `fits`: the whole scene, no view chosen of it (`Canvas3DCameraResetOptions.fits`) */
+  private focusSnapshot(
+    snapshot: Partial<Camera.Snapshot> | undefined,
+    options?: Partial<CameraFocusOptions>,
+    fits = false,
+  ) {
     if (!this.plugin.canvas3d || !snapshot) return;
 
     const durationMs = options?.durationMs ?? DefaultCameraFocusOptions.durationMs;
@@ -239,6 +244,7 @@ export class CameraManager {
         durationMs,
         easing: options?.easing,
         trajectory: options?.trajectory,
+        fits,
       });
       return;
     }
@@ -260,6 +266,7 @@ export class CameraManager {
       durationMs: df * durationMs,
       easing: options.easing,
       trajectory: options.trajectory,
+      fits,
       keyframes:
         t > 0.05
           ? [
@@ -296,7 +303,7 @@ export class CameraManager {
       })),
       minRadius: options.minRadius ?? DefaultCameraFocusOptions.minRadius,
     });
-    this.focusSnapshot(snapshot, options);
+    this.focusSnapshot(snapshot, options, !options.targets?.length);
   }
 
   /** Align PCA axes of `structures` (default: all loaded structures) to the screen axes. */

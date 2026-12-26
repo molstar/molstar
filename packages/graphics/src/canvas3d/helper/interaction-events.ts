@@ -49,7 +49,14 @@ export interface Canvas3dClickEvent {
   position?: Vec3;
   /** the id `current` was made from, where a pick found one */
   pickingId?: PickingId;
+  /** when the press ended (`performance.now()`), the pick read after it */
+  time?: number;
+  /** a finger's */
+  touch?: true;
 }
+
+/** What a click's event says of its press */
+type ClickOf = Pick<Canvas3dClickEvent, 'time' | 'touch'>;
 
 const tmpPosA = Vec3();
 const tmpPos = Vec3();
@@ -96,6 +103,7 @@ export class Canvas3dInteractionHelper {
         modifiers: ModifiersKeys;
         x: number;
         y: number;
+        of: ClickOf;
       }
     | undefined = void 0;
   private position: Vec3 | undefined = void 0;
@@ -163,10 +171,10 @@ export class Canvas3dInteractionHelper {
     this.prevLoci = loci;
   }
 
-  private handleClick() {
+  private handleClick(of: ClickOf) {
     const { buttons, button, modifiers, endX: x, endY: y } = this;
     if (this.props.picking === 'off') {
-      this.emitClick(undefined, buttons, button, modifiers, x, y);
+      this.emitClick(undefined, buttons, button, modifiers, x, y, of);
       return;
     }
     const target = this.getTarget();
@@ -175,11 +183,11 @@ export class Canvas3dInteractionHelper {
     if (pickData === 'pending') {
       const pending = this.canvasAsyncIdentify(target);
       if (pending) {
-        this.pendingClick = { pickData: pending, buttons, button, modifiers, x, y };
+        this.pendingClick = { pickData: pending, buttons, button, modifiers, x, y, of };
         return;
       }
     }
-    this.emitClick(pickData === 'pending' ? undefined : pickData, buttons, button, modifiers, x, y);
+    this.emitClick(pickData === 'pending' ? undefined : pickData, buttons, button, modifiers, x, y, of);
   }
 
   private emitClick(
@@ -189,9 +197,11 @@ export class Canvas3dInteractionHelper {
     modifiers: ModifiersKeys,
     x: number,
     y: number,
+    of: ClickOf,
   ) {
     const loci = this.getLoci(pickData?.id, pickData?.position);
     this.events.click.next({
+      ...of,
       current: loci,
       buttons,
       button,
@@ -205,11 +215,11 @@ export class Canvas3dInteractionHelper {
 
   private tickPendingClick() {
     if (!this.pendingClick) return;
-    const { pickData, buttons, button, modifiers, x, y } = this.pendingClick;
+    const { pickData, buttons, button, modifiers, x, y, of } = this.pendingClick;
     const data = pickData.tryGet();
     if (data === 'pending') return;
     this.pendingClick = undefined;
-    this.emitClick(data, buttons, button, modifiers, x, y);
+    this.emitClick(data, buttons, button, modifiers, x, y, of);
   }
 
   private handleDrag() {
@@ -301,7 +311,8 @@ export class Canvas3dInteractionHelper {
     buttons: ButtonsType,
     button: ButtonsType.Flag,
     modifiers: ModifiersKeys,
-    ray?: Ray3D,
+    ray: Ray3D | undefined,
+    of: ClickOf,
   ) {
     this.endX = x;
     this.endY = y;
@@ -309,7 +320,7 @@ export class Canvas3dInteractionHelper {
     this.button = button;
     this.modifiers = modifiers;
     this.ray = ray;
-    this.handleClick();
+    this.handleClick(of);
   }
 
   private drag(x: number, y: number, buttons: ButtonsType, button: ButtonsType.Flag, modifiers: ModifiersKeys) {
@@ -411,7 +422,8 @@ export class Canvas3dInteractionHelper {
     });
 
     input.move.subscribe(({ x, y, inside, buttons, button, modifiers, onElement, ray }) => {
-      if (!inside || this.isInteracting) return;
+      // a press under way is not a hover: what it went down on stays until it is a drag or let go
+      if (!inside || this.isInteracting || (buttons && !ray)) return;
       if (!onElement) {
         this.leave();
         return;
@@ -425,10 +437,13 @@ export class Canvas3dInteractionHelper {
       this.leave();
     });
 
-    input.click.subscribe(({ x, y, buttons, button, modifiers, ray }) => {
+    input.click.subscribe(({ x, y, buttons, button, modifiers, ray, time, touch }) => {
       if (this.outsideViewport(x, y, ray)) return;
       // console.log('click');
-      this.click(x, y, buttons, button, modifiers, ray);
+      this.click(x, y, buttons, button, modifiers, ray, {
+        ...(time === undefined ? {} : { time }),
+        ...(touch ? { touch } : {}),
+      });
     });
 
     input.interactionEnd.subscribe(() => {

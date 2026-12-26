@@ -182,13 +182,14 @@ export function Snapshots(ctx: PluginContext) {
     ctx.managers.snapshot.move(id, dir);
   });
 
-  PluginCommands.State.Snapshots.Apply.subscribe(ctx, ({ id }) => {
+  PluginCommands.State.Snapshots.Apply.subscribe(ctx, ({ id, keepErrors, isPublished }) => {
     const snapshot = ctx.managers.snapshot.setCurrent(id);
     if (!snapshot) return;
-    return ctx.state.setSnapshot(snapshot);
+    return ctx.state.setSnapshot(snapshot, { keepErrors, isPublished });
   });
 
   PluginCommands.State.Snapshots.Upload.subscribe(ctx, async ({ name, description, playOnLoad, serverUrl, params }) => {
+    // biome-ignore lint/style/noRestrictedGlobals: an upload the person asks for, to the server the host names
     return fetch(
       urlCombine(
         serverUrl,
@@ -199,7 +200,10 @@ export function Snapshots(ctx: PluginContext) {
         mode: 'cors',
         referrer: 'no-referrer',
         headers: { 'Content-Type': 'application/json; charset=utf-8' },
-        body: JSON.stringify(await ctx.managers.snapshot.getStateSnapshot({ name, description, playOnLoad })),
+        body: PluginStateSnapshotManager.toJson(
+          ctx,
+          await ctx.managers.snapshot.getStateSnapshot({ name, description, playOnLoad }),
+        ),
       },
     ) as unknown as Promise<void>;
   });

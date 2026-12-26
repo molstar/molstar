@@ -25,6 +25,7 @@ import { Asset } from '@molstar/core/util/assets';
 import { PluginConfig } from '@molstar/engine/config';
 import { getFileNameInfo } from '@molstar/core/util/file-info';
 import { assertUnreachable } from '@molstar/core/util/type-helpers';
+import { pdbId, shortPdbId } from '@molstar/core/util/pdb-id';
 import { TopologyFormatCategory } from '@molstar/engine/state/formats/topology/category';
 import { CoordinatesFormatCategory } from '@molstar/engine/state/formats/coordinates/category';
 
@@ -236,11 +237,11 @@ const DownloadStructure = StateAction.build({
         downloadParams = await getDownloadParams(
           src.params.provider.id,
           (id) => {
-            // 4 character PDB id, TODO: support extended PDB ID
-            if (id.match(/^[1-9][A-Z0-9]{3}$/i) !== null) {
+            const pdb = pdbId(id);
+            if (pdb) {
               return src.params.provider.encoding === 'bcif'
-                ? `https://pdb-ihm.org/bcif/${id.toLowerCase()}.bcif`
-                : `https://pdb-ihm.org/cif/${id.toLowerCase()}.cif`;
+                ? `https://pdb-ihm.org/bcif/${pdb}.bcif`
+                : `https://pdb-ihm.org/cif/${pdb}.cif`;
             }
             const nId = map(id.toUpperCase());
             return src.params.provider.encoding === 'bcif'
@@ -249,7 +250,7 @@ const DownloadStructure = StateAction.build({
           },
           (id) => {
             const nId = id.toUpperCase();
-            return nId.match(/^[1-9][A-Z0-9]{3}$/) ? `PDB-IHM: ${nId}` : map(nId);
+            return pdbId(id) ? `PDB-IHM: ${nId}` : map(nId);
           },
           src.params.provider.encoding === 'bcif',
         );
@@ -406,7 +407,7 @@ async function getPdbjDownloadParams(src: ReturnType<DownloadStructure['createDe
   return getDownloadParams(
     src.params.provider.id,
     (id) =>
-      `https://data.pdbjlc1.pdbj.org/pub/pdb/data/structures/divided/mmCIF/${id.toLowerCase().substring(1, 3)}/${id.toLowerCase()}.cif`,
+      `https://data.pdbjlc1.pdbj.org/pub/pdb/data/structures/divided/mmCIF/${id.toLowerCase().slice(-3, -1)}/${shortPdbId(id).toLowerCase()}.cif`,
     (id) => `PDBj: ${id} (cif)`,
     false,
   );

@@ -180,7 +180,7 @@ export async function createDirectVolume(
   directVolume?: DirectVolume,
 ) {
   const { runtime, graphics } = ctx;
-  if (graphics === undefined) throw new Error('DirectVolumeVisual requires `graphics` in VisualContext');
+  if (graphics === undefined) throw new Error('A direct volume needs a canvas, and there is none');
 
   return graphics.capabilities.texture3d
     ? createDirectVolume3d(runtime, graphics, volume, props, directVolume)

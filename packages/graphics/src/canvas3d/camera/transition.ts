@@ -18,6 +18,8 @@ export interface CameraTransitionOptions {
   easing?: EasingFunction;
   /** Defines shape of the camera trajectory during transition */
   trajectory?: TransitionTrajectory;
+  /** A frame of what runs on by itself (a spin, a rock): not a view chosen (`Camera.placements`) */
+  runsOn?: boolean;
 }
 
 class CameraTransitionManager {
@@ -100,6 +102,16 @@ class CameraTransitionManager {
   /** Ends a transition under way at its target (a cut: what `apply` with no duration does when none is under way). */
   complete() {
     if (this.inTransition) this.finish(this._target);
+  }
+
+  /**
+   * Stops a transition under way where it is (`controls.md §1`: a person's input wins); what is no view but a setting
+   * or the scene's reach (fov, fog, `radiusMax`) is the target's.
+   */
+  stop() {
+    if (!this.inTransition) return;
+    const { fov, fog, radiusMax } = this._target;
+    this.finish({ fov, fog, radiusMax });
   }
 
   private finish(to: Partial<Camera.Snapshot>) {

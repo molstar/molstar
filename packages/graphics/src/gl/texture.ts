@@ -2,6 +2,7 @@
  * Copyright (c) 2018-2026 mol* contributors, licensed under MIT, See LICENSE file for more info.
  *
  * @author Alexander Rose <alexander.rose@weirdbyte.de>
+ * @author David Sehnal <david.sehnal@gmail.com>
  */
 
 import { ValueCell } from '@molstar/core/util';
@@ -242,6 +243,7 @@ export function createNullTexture(): Texture {
  * This will not work on node.js without a polyfill for `HTMLImageElement`.
  */
 export async function decodeImage(source: string): Promise<HTMLImageElement> {
+  // biome-ignore lint/style/noRestrictedGlobals: decodes the bytes its caller resolved (a Blob, or their data URL)
   const img = new Image();
   img.src = source;
   await img.decode();

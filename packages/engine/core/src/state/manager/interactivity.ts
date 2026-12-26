@@ -134,6 +134,10 @@ namespace InteractivityManager {
     modifiers: ModifiersKeys;
     page?: Vec2;
     position?: Vec3;
+    /** When the press ended (`performance.now()`), the pick read after it. */
+    time?: number;
+    /** A finger's. */
+    touch?: true;
   }
 
   /**
