@@ -69,7 +69,8 @@
 - [5.x] A drag, a wheel, a pinch or a camera key during an eased camera move stops it where it is and goes on from there
   (the move went on and the turn was lost); `CameraTransitionManager.stop`
 - `colorWords` (`util/color/names`): a color by its name, else its hex
-- The canvas's scale line has a halo as its label has (`labelOutline`, `labelOutlineColor`), in an exported image too
+- The canvas's scale line has its corners, and a halo as its label has (`labelOutline`, `labelOutlineColor`), in an
+  exported image too
 - [5.x] `fileToDataUri` works in Node, and gives an SVG its type
 
 ## IO
@@ -318,6 +319,8 @@
   the author's numbers and as a MolViewSpec selector (no `at` on nothing); `view.ready` never rejects; over the picture
   the page scrolls until the person clicks in it (`{ scroll: 'picture' }`: never), and arrows turn it; `{ guide: true }`
   prints each problem; `view.describe()`, `view.plugin`, `view.dispose()`. Example: `examples/view-in-page`
+- A mounted scene fades in whole with its first frame: no black canvas with axes and a scale before it (nor in the
+  viewer), one "Loading…" that ends with it, and `ready` no longer waits for an image refined over many frames
 - A MolViewSpec selector with an unknown field (`{ chain: 'A' }`) selects nothing, and the message has the field to
   write; it selected the whole structure.
 - A MolViewSpec format or representation in another program's word is refused with MolViewSpec's (`cif`: `mmcif`)

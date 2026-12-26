@@ -22,6 +22,7 @@ import {
   type StructPluginSpec,
 } from '@molstar/struct-plugin';
 import {
+  drawnFrame,
   holdFrames,
   MolViewSpec,
   type MvsScene,
@@ -178,6 +179,8 @@ const Height = '320px';
 const Quiet = 300;
 /** The longest `ready` waits for the first frame (ms). */
 const FirstPicture = 3000;
+/** How long the first picture takes to appear (ms). */
+const Appears = 200;
 const Bindings = 'core.behavior.pointer-bindings';
 
 const refuse = (code: string, message: string) => codedError(code, message);
@@ -366,6 +369,8 @@ class MountedView<T> implements View<T> {
   /** The updates that wait, and the one line that says so. */
   #loads = 0;
   #line: HTMLElement | undefined;
+  /** The first scene is shown: until then its canvas is not seen, an empty or half made picture is nothing to look at. */
+  #isShown = false;
   #timer: ReturnType<typeof setTimeout> | undefined;
 
   constructor(
@@ -433,9 +438,31 @@ class MountedView<T> implements View<T> {
     });
     const asked = ++this.#asked;
     const quiet = this.#sayLoading();
-    let result: ViewResult;
     try {
-      result = await this.#scene.show(values, {
+      const result = await this.#shown(values, readAs, retry, restored);
+      if (this.#disposed) return Disposed;
+      const canvas = (await this.#noCanvas()) ?? this.#noWidth();
+      const all = canvas ? { ...result, ok: false, issues: [canvas, ...result.issues] } : result;
+      if (asked === this.#asked) await this.#say(all, !!canvas);
+      if (!this.#last && !canvas) await this.#firstPicture();
+      // (another view may be in the element by now)
+      if (this.#disposed) return Disposed;
+      if (!all.overtaken) {
+        this.#last = all;
+        // (with the line's end, so neither is over the other)
+        this.#appear();
+        this.#isReady(all);
+      }
+      return all;
+    } finally {
+      quiet();
+    }
+  }
+
+  /** What the scene's showing came to; never rejects. */
+  async #shown(values: readonly T[], readAs: SceneReads, retry: boolean, restored: boolean): Promise<ViewResult> {
+    try {
+      return await this.#scene!.show(values, {
         retry,
         ...(readAs === 'file' ? {} : { readAs }),
         ...(restored ? { restored } : {}),
@@ -447,20 +474,37 @@ class MountedView<T> implements View<T> {
         detail,
       } = e as { code?: string; message: string; detail?: string };
       // (the engine's own words: "could not be created" alone says nothing to act on)
-      result = { ok: false, issues: [{ code, message: detail ? `${message}: ${detail}` : message }] };
-    } finally {
-      quiet();
+      return { ok: false, issues: [{ code, message: detail ? `${message}: ${detail}` : message }] };
     }
-    if (this.#disposed) return Disposed;
-    const canvas = (await this.#noCanvas()) ?? this.#noWidth();
-    if (canvas) result = { ...result, ok: false, issues: [canvas, ...result.issues] };
-    if (asked === this.#asked) await this.#say(result, !!canvas);
-    if (!this.#last && !canvas) await this.#firstPicture();
-    if (!result.overtaken) {
-      this.#last = result;
-      this.#isReady(result);
-    }
-    return result;
+  }
+
+  /**
+   * The canvas not seen while the first scene is on its way. A scene of which a part takes long, or never comes, is seen
+   * as far as it is.
+   */
+  #hide(plugin: StructPlugin): void {
+    const canvas = this.element.querySelector('canvas');
+    if (!canvas || this.#isShown) return;
+    canvas.style.opacity = '0';
+    let timer: ReturnType<typeof setTimeout> | undefined;
+    this.#offs.push(
+      onState(plugin.models.scene.roots, (roots) => {
+        if (!this.#isShown && roots.some((n) => n.state === 'ok'))
+          timer ??= setTimeout(() => this.#appear(), FirstPicture);
+      }),
+      () => clearTimeout(timer),
+    );
+  }
+
+  /** The first picture seen, all of it at once. */
+  #appear(): void {
+    if (this.#isShown) return;
+    this.#isShown = true;
+    const canvas = this.element.querySelector('canvas');
+    if (!canvas) return;
+    const isReduced = typeof matchMedia === 'function' && matchMedia('(prefers-reduced-motion: reduce)')?.matches;
+    canvas.style.transition = isReduced ? '' : `opacity ${Appears}ms ease-out`;
+    canvas.style.opacity = '';
   }
 
   on(event: 'click', handler: (e: PickEvent) => void): () => void;
@@ -658,6 +702,7 @@ class MountedView<T> implements View<T> {
       onState(plugin.canvas, ({ status }) => {
         if (status !== 'ready') return;
         nameCanvas(this.element, this.options.name);
+        this.#hide(plugin);
         this.#touches();
       }),
       pageKeys(this.element, plugin),
@@ -693,7 +738,9 @@ class MountedView<T> implements View<T> {
     const canvas = await this.#canvas?.catch(() => undefined);
     if (!canvas || canvas.plugin.canvas.value.status !== 'ready') return;
     if (document.hidden || !element.clientWidth || !element.clientHeight) return;
-    await canvas.plugin.settle({ timeoutMs: FirstPicture, onTimeout: 'resolve' });
+    const start = performance.now();
+    await canvas.plugin.settle({ frames: false, timeoutMs: FirstPicture, onTimeout: 'resolve' });
+    await drawnFrame(canvas.plugin, FirstPicture - (performance.now() - start));
   }
 
   // --- What is said ---------------------------------------------------------------------------------------------
@@ -753,6 +800,7 @@ class MountedView<T> implements View<T> {
       // with something shown, what is missing is the page's to say
       const isShown = canvas?.plugin.models.scene.roots.value.some((n) => n.state === 'ok');
       if (!isShown && !this.#disposed) {
+        this.#quiet();
         this.#message = failed(issues[0].message, () => void this.#show(this.#spec!, true));
         this.element.append(this.#message);
       }

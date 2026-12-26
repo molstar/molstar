@@ -73,9 +73,7 @@ function nameOf(at: Place | undefined) {
 }
 
 export class PocketApp {
-  readonly status = new State<'loading' | 'ready' | 'failed'>('loading');
   readonly answer = new State<Answer>(undefined);
-  readonly error = new State('');
   /** What the pointer is on, in the picture or the sequence, in the lesson's words. */
   readonly named = new State('');
   /** What Mol* says of the picture's parts, for who builds the page. */
@@ -127,10 +125,6 @@ export class PocketApp {
     );
     if (this.gone || r.overtaken) return;
     this.said.set(r.issues.map(({ message, hint }) => (hint ? `${message}. ${hint}` : message)));
-    // (a part refused on purpose leaves the picture there)
-    const isDrawn = r.ok || !!state.wrong;
-    this.error.set(isDrawn ? '' : (r.issues[0]?.message ?? 'nothing was loaded'));
-    this.status.set(isDrawn ? 'ready' : 'failed');
     const text = await this.view.describe();
     if (this.gone || this.shown !== state) return;
     this.text.set(text);
@@ -173,7 +167,7 @@ export class PocketApp {
 
   /** A row or a button of the lesson pointed at: its residue lights up in the picture and the sequence. */
   point(resi: number | undefined) {
-    if (this.status.value !== 'ready' || this.gone) return;
+    if (!this.shown || this.gone) return;
     const target = resi === undefined ? null : `resi ${resi} and polymer`;
     void this.view.plugin.then((p) => p?.commands.run('hover.set', { surface: Lesson, target }));
   }

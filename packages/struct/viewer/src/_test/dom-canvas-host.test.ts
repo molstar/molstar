@@ -304,9 +304,9 @@ describe('domCanvasHost', () => {
         width.set!.call(canvas, v);
       },
     });
-    // the first size (made at create) drew; the same size again touches nothing
+    // the first size (made at create) draws nothing: the plugin has not said what yet; the same size again touches nothing
     expect(c3d.handleResize).toHaveBeenCalledTimes(1);
-    expect(c3d.tick).toHaveBeenCalledTimes(1);
+    expect(c3d.tick).not.toHaveBeenCalled();
     observers[0].fire();
     observers[0].fire();
     expect(widths).toEqual([]);

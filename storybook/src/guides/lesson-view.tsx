@@ -9,7 +9,7 @@
 // The lesson the guide builds, as its reader sees it, beside the slides.
 
 import { derive, type ReadonlyState } from '@molstar/core/reactive';
-import { type Child, onCleanup, Show } from '@molstar/ui/dom';
+import { type Child, onCleanup } from '@molstar/ui/dom';
 import { type AppState, hasSequence, type Holder, Holders, type PocketApp, type StepId, Steps } from './pocket-app.js';
 import { type SourceId, Sources } from './sources.js';
 
@@ -250,18 +250,7 @@ export function LessonFrame(props: {
         <span>Biology, lesson 4</span>
         <StepNames state={state} toStep={toStep} />
       </header>
-      <div class="pa-canvas">
-        {stage}
-        {derive(app.status, (status) => () => (
-          <Show when={status !== 'ready'}>
-            {() => (
-              <div class="pa-wait">
-                {status === 'loading' ? 'Opening the structure…' : `It did not open: ${app.error.value}`}
-              </div>
-            )}
-          </Show>
-        ))}
-      </div>
+      <div class="pa-canvas">{stage}</div>
       <aside>
         {derive(state, (s) => () => <Lesson app={app} state={s} />)}
         <button type="button" class="pa-next" hidden={derive(next, (n) => !n)} onClick={() => toStep(next.value!.id)}>

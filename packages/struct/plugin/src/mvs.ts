@@ -22,7 +22,7 @@ import type { StructPluginSpec } from './spec.js';
 import type { Scene, SceneHost, SceneSpec, ViewIssue, ViewResult } from './scene-spec.js';
 
 // here, not in `/extension`: a mount takes it at its start, and that entry brings much more with it
-export { holdFrames } from './engine/hold-frames.js';
+export { drawnFrame, holdFrames } from './engine/hold-frames.js';
 export type { ReadAs, Scene, SceneHost, SceneSpec, ShowWhen, ViewIssue, ViewResult } from './scene-spec.js';
 
 /** What any scene in a page is made of: the minimal plugin with every canvas part, and a pointer's acts. */

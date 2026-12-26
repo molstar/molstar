@@ -269,7 +269,9 @@ Occlusion row), a look's occlusion and outline listed and reaching the canvas; i
 resize is sized and drawn in the observer's callback** (`handleResize`, then a `tick`: the callback runs after layout
 and before paint), and a size the canvas has (the container's fractional box in device pixels: ratio and pixel scale in)
 sets nothing, and a hidden container (0 × 0) keeps the last size: sizing a canvas clears it, so a draw a frame later
-(`requestResize`) showed a blank frame at each step of a drag, the panels' blink. The sequence band's canvas (Seq*'s
+(`requestResize`) showed a blank frame at each step of a drag, the panels' blink. **The first size draws nothing**, and
+the canvas feature holds the frames (`Canvas3D.holdFrames`) until the look, the device's settings and the background are
+written: the engine's defaults (black, axes and a scale) showed for a moment. The sequence band's canvas (Seq*'s
 surface) does the same on its own. **A container with no position** (`static`) gets `position: relative` while the last
 canvas in it is there, else the canvas lies at the page's corner; **one with no width or height** is said in the
 console, naming the element the page gave (the viewer's host element for its stage) and the CSS, and draws once it has a
@@ -575,8 +577,10 @@ it.
   as it comes; one still without a size is the canvas's one line; one with a box and no width is an issue
   (`struct.view.nothing-drawn`): no height given would mend it. What stands in for the picture lies over the canvas.
   `role="img"` and `name` on the canvas (a blank one is none). "Loading…" in the middle after 300 ms, once for all
-  updates that wait. While nothing at all is shown, what failed stands in it with Retry; with something shown it is the
-  page's to say.
+  updates that wait. The first picture is seen whole: the canvas is transparent until the scene is shown and drawn, then
+  fades in (200 ms; at once with reduced motion) as the line ends; one whose scene does not end within 3 s of its first
+  structure is seen as far as it is. So a page needs no loading words of its own. While nothing at all is shown, what
+  failed stands in it with Retry; with something shown it is the page's to say.
 - **What is printed**: nothing, but one line at the first problem, once a page (a mark on `globalThis`, so for two
   copies too), which says how to see more; a hint (`isHint`: the scene is as said) has one of its own, and never takes
   the problem's. `guide: true` prints each problem, once each; `guide: false` none, nor a visitor's address. Why: a

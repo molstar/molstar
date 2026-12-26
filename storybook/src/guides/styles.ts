@@ -83,7 +83,6 @@ guide-slides { display: block; --ink: #14212b; --dim: #55646f; --paper: #fff; --
 .pa-next:hover { background: color-mix(in srgb, var(--pa-hot) 85%, var(--pa-ink)); }
 .pa-canvas { position: relative; min-height: 0; min-width: 0; }
 .pa-canvas > div { position: absolute; inset: 0; }
-.pa-wait { display: grid; place-items: center; text-align: center; padding: 1em; color: var(--pa-dim); pointer-events: none; }
 .pa aside { padding: 1.2em; overflow: auto; display: flex; flex-direction: column; gap: 0.9em; border-left: 1px solid var(--pa-line); }
 .pa aside h4 { margin: 0; font: 600 1.25em/1.2 var(--serif); text-wrap: balance; }
 .pa aside ul { list-style: none; margin: 0 -0.6em; padding: 0; }

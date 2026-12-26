@@ -572,6 +572,11 @@ function canvasFeature(options: CanvasOptions = {}): StructFeature {
             applyDeviceNow();
             place();
             draw();
+            // nothing is drawn with the engine's defaults: the first frame has the look, the device's settings, its background
+            views[0]?.canvas.canvas3d.holdFrames?.(
+              viewProps(() => {}),
+              10_000,
+            );
             loadParts();
           }
           if (views[0] !== drawnView) followDrawn();

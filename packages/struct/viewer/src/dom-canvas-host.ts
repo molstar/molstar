@@ -105,6 +105,7 @@ export function domCanvasHost(container: HTMLElement, options: DomCanvasOptions 
       // observer's callback runs after layout and before paint), so the cleared canvas is never shown (viewer › Ports ›
       // Canvas host).
       let last = '';
+      let isFirst = true;
       const resize = () => {
         if (!canvas3d) return;
         position.check();
@@ -120,7 +121,8 @@ export function domCanvasHost(container: HTMLElement, options: DomCanvasOptions 
         context.syncPixelScale();
         size.set([container.clientWidth, container.clientHeight]);
         canvas3d.handleResize();
-        canvas3d.tick(now());
+        // (not as it is made: what it draws and on what background is not told yet)
+        if (!isFirst) canvas3d.tick(now());
       };
       let context: Canvas3DContext;
       try {
@@ -178,6 +180,7 @@ export function domCanvasHost(container: HTMLElement, options: DomCanvasOptions 
       };
       listenRatio();
       resize();
+      isFirst = false;
       sayNoSize(container, createOptions?.warn);
       return {
         canvas3d,

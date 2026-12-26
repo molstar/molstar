@@ -8,6 +8,7 @@
 
 import { readFileSync } from 'node:fs';
 import { resolve } from 'node:path';
+import { Subject } from '@molstar/core/reactive';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import type { StructPlugin, StructPluginInternals } from '@molstar/struct-plugin';
 import { Measurement, Tools } from '@molstar/struct-plugin/default';
@@ -115,6 +116,129 @@ describe('mount', () => {
     expect((el as MountedElement).molstar).toBeUndefined();
     expect(warn).not.toHaveBeenCalled();
     expect(await v.update(scene())).toMatchObject({ ok: false, issues: [{ code: 'struct.mount.disposed' }] });
+  }, 30_000);
+
+  it('the first picture is seen whole: its canvas is hidden until the scene is shown, and the loading line ends with it', async () => {
+    let answer = () => {};
+    const waits = new Promise<void>((r) => (answer = r));
+    const fetchIt = vi.fn(async () => {
+      await waits;
+      return new Response(Cif);
+    });
+    vi.stubGlobal('fetch', fetchIt);
+    makes.push(() => el.append(document.createElement('canvas')));
+    const v = mount(el, scene('red', 'https://files.example/1crn.cif'), { readAs: 'host' });
+    await vi.waitFor(() => expect(el.querySelector('[role=status]')?.textContent).toBe('Loading…'), 10_000);
+    const canvas = await vi.waitFor(() => {
+      const c = el.querySelector('canvas');
+      if (c?.style.opacity !== '0') throw new Error('Not hidden');
+      return c;
+    }, 10_000);
+    answer();
+    await v.ready;
+    expect(canvas.style.opacity).toBe('');
+    expect(el.querySelector('[role=status]')).toBeNull();
+    // the next scene goes on over it
+    await v.update(scene('blue'));
+    expect(canvas.style.opacity).toBe('');
+  }, 30_000);
+
+  it('a scene that does not end is seen as far as it is', async () => {
+    const slow = {
+      ...MolViewSpec,
+      open: (host: Parameters<typeof MolViewSpec.open>[0]) => {
+        const all = MolViewSpec.open(host);
+        const show: typeof all.show = async (...said) => (await all.show(...said), new Promise(() => {}));
+        return { show };
+      },
+    };
+    const mountSlow = createMount([slow], {
+      canvasHost: () => {
+        const { host } = standInCanvasHost();
+        return { ...host, create: async () => (el.append(document.createElement('canvas')), host.create()) };
+      },
+    });
+    const v = mountSlow(el, scene('red'));
+    views.push(v);
+    const p = await pluginOf(v);
+    const opacity = () => el.querySelector('canvas')!.style.opacity;
+    await vi.waitFor(() => expect(opacity()).toBe('0'), 10_000);
+    await vi.waitFor(() => expect(roots(p)).toHaveLength(1), 10_000);
+    expect(opacity()).toBe('0');
+    await vi.waitFor(() => expect(opacity()).toBe(''), 10_000);
+    expect(el.querySelector('[role=status]')?.textContent).toBe('Loading…');
+  }, 30_000);
+
+  /** An element of a size, as a page's (jsdom lays nothing out): a frame is waited for in no other. */
+  const giveSize = () => {
+    for (const k of ['clientWidth', 'clientHeight']) Object.defineProperty(el, k, { value: 400, configurable: true });
+  };
+
+  it('`ready` comes with the first frame of the scene, not with the last of an image refined over many', async () => {
+    giveSize();
+    const didDraw = new Subject<number>();
+    let isDone = false;
+    const refines = createMount([MolViewSpec], {
+      canvasHost: () => {
+        const { host, canvas3d } = standInCanvasHost();
+        Object.defineProperty(canvas3d, 'isIdle', { get: () => isDone });
+        Object.assign(canvas3d, { didDraw });
+        return host;
+      },
+    });
+    const frames = setInterval(() => didDraw.next(0), 50);
+    const v = refines(el, scene('red'));
+    views.push(v);
+    const p = await pluginOf(v);
+    await vi.waitFor(() => expect(roots(p)).toHaveLength(1), 10_000);
+    const start = performance.now();
+    await v.ready;
+    clearInterval(frames);
+    isDone = true;
+    // (3 s is the limit)
+    expect(performance.now() - start).toBeLessThan(2500);
+  }, 30_000);
+
+  /** Mounts with a canvas that says it has work until `state.isIdle`, and never tells of a frame. */
+  const waitsFor = (state: { isIdle: boolean }) =>
+    createMount([MolViewSpec], {
+      canvasHost: () => {
+        const { host, canvas3d } = standInCanvasHost();
+        Object.defineProperty(canvas3d, 'isIdle', { get: () => state.isIdle });
+        Object.assign(canvas3d, { didDraw: new Subject<number>() });
+        return { ...host, create: async () => (el.append(document.createElement('canvas')), host.create()) };
+      },
+    });
+
+  it('a canvas that goes idle has drawn the scene: no other frame is waited for', async () => {
+    giveSize();
+    const state = { isIdle: false };
+    const v = waitsFor(state)(el, scene('red'));
+    views.push(v);
+    const p = await pluginOf(v);
+    await vi.waitFor(() => expect(roots(p)).toHaveLength(1), 10_000);
+    await new Promise((r) => setTimeout(r, 200));
+    state.isIdle = true;
+    const start = performance.now();
+    await v.ready;
+    expect(performance.now() - start).toBeLessThan(1000);
+  }, 30_000);
+
+  it('a view disposed while it waits for its frame shows nothing of the next one in the element', async () => {
+    giveSize();
+    const v = waitsFor({ isIdle: false })(el, scene('red'));
+    const p = await pluginOf(v);
+    await vi.waitFor(() => expect(roots(p)).toHaveLength(1), 10_000);
+    const update = v.update(scene('red'));
+    await new Promise((r) => setTimeout(r, 200));
+    await v.dispose();
+    el.replaceChildren();
+    const next = el.appendChild(document.createElement('canvas'));
+    next.style.opacity = '0';
+    const start = performance.now();
+    expect(await update).toMatchObject({ ok: false, issues: [{ code: 'struct.mount.disposed' }] });
+    expect(performance.now() - start).toBeLessThan(1000);
+    expect(next.style.opacity).toBe('0');
   }, 30_000);
 
   it('an undo takes back what a person did, never what the page said since; a redo likewise', async () => {
