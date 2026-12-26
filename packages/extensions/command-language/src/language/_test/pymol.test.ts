@@ -173,6 +173,12 @@ describe('PyMOL commands to IR', () => {
     expect(errorOf('distance A/45/CA, A/60/CA, mode=2').code).toBe('unsupported-argument');
   });
 
+  it('a transparency is of the representations its setting names, with nothing to warn of', () => {
+    for (const s of ['transparency', 'cartoon_transparency', 'stick_transparency', 'sphere_transparency']) {
+      expect(compile(`set ${s}, 0.5`).diagnostics, s).toEqual([]);
+    }
+  });
+
   it('warns about what it ignores, and still compiles', () => {
     const r = compile('png out.png, 800, 600, ray=1');
     expect(hasErrors(r.diagnostics)).toBe(false);

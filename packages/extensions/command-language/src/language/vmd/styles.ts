@@ -6,7 +6,7 @@
 
 import { vmdColor } from '../colors.js';
 import { fail, nearest, type Span, warning } from '../diagnostics.js';
-import type { ColorSpec, RepType, VmdRep } from '../ir.js';
+import type { RepType, VmdRep } from '../ir.js';
 import type { Compiler } from '../table.js';
 
 // VMD's drawing styles, coloring methods and materials as the IR's (vmd.md §2–3). Names are case-insensitive, as in
@@ -88,7 +88,7 @@ export function vmdStyle(text: string, at: Span, c: Compiler): RepType {
   );
 }
 
-const Methods: Readonly<Record<string, ColorSpec>> = {
+const Methods: Readonly<Record<string, VmdRep['color']>> = {
   name: { theme: 'element-symbol', params: { palette: 'vmd' } },
   element: { theme: 'element-symbol', params: { palette: 'vmd' } },
   type: { theme: 'element-symbol', params: { palette: 'vmd' } },
@@ -119,7 +119,7 @@ export const VmdColorMethodNames = [
 ];
 
 /** A coloring method and its arguments (`ColorID 1`, `Chain`, `Molecule` with the molecule's id). */
-export function vmdColorMethod(words: readonly string[], at: Span, molecule: number | undefined): ColorSpec {
+export function vmdColorMethod(words: readonly string[], at: Span, molecule: number | undefined): VmdRep['color'] {
   const t = (words[0] ?? '').trim().toLowerCase();
   if (t === 'colorid') {
     const id = words[1];

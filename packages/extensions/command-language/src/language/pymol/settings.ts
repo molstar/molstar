@@ -5,7 +5,7 @@
  */
 
 import { pymolColor } from '../colors.js';
-import { fail, nearest, type Span, warning } from '../diagnostics.js';
+import { fail, nearest, type Span } from '../diagnostics.js';
 import type { RepType } from '../ir.js';
 import type { Compiled, Compiler } from '../table.js';
 import { type PymolArgs, readBool } from './args.js';
@@ -29,20 +29,8 @@ function number(value: string, at: Span, min = -Infinity, max = Infinity): numbe
 }
 
 const transparency =
-  (reps: readonly RepType[] | undefined, what: string): PymolSetting['set'] =>
-  (value, at, a, c) => {
-    const transparency = number(value, at, 0, 1);
-    if (reps) {
-      c.report(
-        warning(
-          'unsupported-argument',
-          `Mol* makes the atoms transparent in every representation, not only ${what}.`,
-          at,
-        ),
-      );
-    }
-    return [{ kind: 'transparency', sel: a.sel('selection'), transparency, ...(reps ? { reps } : {}) }];
-  };
+  (reps: readonly RepType[]): PymolSetting['set'] =>
+  (value, at, a) => [{ kind: 'transparency', sel: a.sel('selection'), transparency: number(value, at, 0, 1), reps }];
 
 const size =
   (reps: readonly RepType[], pymolDefault: number): PymolSetting['set'] =>
@@ -80,22 +68,22 @@ export const PymolSettings: Readonly<Record<string, PymolSetting>> = {
   transparency: {
     summary: 'Transparency of surfaces, 0 (opaque) to 1.',
     default: '0',
-    set: transparency(['surface', 'mesh', 'gaussian-surface'], 'surfaces'),
+    set: transparency(['surface', 'mesh', 'gaussian-surface']),
   },
   cartoon_transparency: {
     summary: 'Transparency of cartoons, 0 to 1.',
     default: '0',
-    set: transparency(['cartoon', 'putty', 'tube'], 'cartoons'),
+    set: transparency(['cartoon', 'putty', 'tube']),
   },
   stick_transparency: {
     summary: 'Transparency of sticks, 0 to 1.',
     default: '0',
-    set: transparency(['sticks'], 'sticks'),
+    set: transparency(['sticks']),
   },
   sphere_transparency: {
     summary: 'Transparency of spheres, 0 to 1.',
     default: '0',
-    set: transparency(['spheres'], 'spheres'),
+    set: transparency(['spheres']),
   },
   sphere_scale: { summary: 'The size of spheres (PyMOL’s 1 is Mol*’s).', default: '1', set: size(['spheres'], 1) },
   stick_radius: {

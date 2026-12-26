@@ -8,7 +8,7 @@ import { StructureElement } from '@molstar/model/model/structure';
 import type { Ref } from '@molstar/struct-plugin';
 import type { Command, RepType } from '../language/ir.js';
 import { RepTypes } from '../language/ir.js';
-import { atomCount, polymerAtoms } from './atoms.js';
+import { atomCount, compactExpression, lociOfExpression, polymerAtoms } from './atoms.js';
 import { atomsTarget, HostFailure, type Ops, type TreeComponent, type Where } from './ops.js';
 import { MolstarReps, repTypeOf } from './reps.js';
 
@@ -134,6 +134,60 @@ async function hideType(ops: Ops, w: Where, type: RepType, atoms: Loci): Promise
   return changed;
 }
 
+/** The types that draw atoms: ChimeraX draws each atom as one of them. */
+const AtomTypes: readonly RepType[] = ['sticks', 'ball-and-stick', 'spheres', 'lines', 'points', 'ellipsoids'];
+
+/** The atoms of a set that are drawn as atoms now. */
+const drawnAsAtoms = (shown: readonly Shown[], w: Where, atoms: Loci) =>
+  StructureElement.Loci.intersect(
+    union(
+      shown.filter((x) => x.types.some((t) => AtomTypes.includes(t))).map((x) => x.loci),
+      w.data,
+    ),
+    atoms,
+  );
+
+/** `show atoms`: those not drawn yet, each in its style. */
+async function showAtoms(ops: Ops, w: Where, words: string): Promise<void> {
+  let left = StructureElement.Loci.subtract(w.loci, drawnAsAtoms(shownOf(ops, w), w, w.loci));
+  const styles = ops.names.value.styles[w.ref] ?? [];
+  for (const { style, atoms } of [...styles].reverse()) {
+    const own = StructureElement.Loci.intersect(left, lociOfExpression(atoms, w.data));
+    await addOwn(ops, w, shownOf(ops, w), style, own, words);
+    left = StructureElement.Loci.subtract(left, own);
+  }
+  await addOwn(ops, w, shownOf(ops, w), 'sticks', left, words);
+}
+
+/** ChimeraX's `style`: the atoms drawn now change, the others are drawn so when they are shown. */
+export async function style(ops: Ops, cmd: Extract<Command, { kind: 'style' }>): Promise<string> {
+  const where = ops.some(cmd.sel);
+  let changed = 0;
+  let atoms = 0;
+  for (const w of where) {
+    atoms += atomCount(w.loci);
+    const { styles } = ops.names.value;
+    // what the new one covers is dropped, so a script in a loop keeps one of each
+    const before = (styles[w.ref] ?? []).flatMap((s) => {
+      const rest = StructureElement.Loci.subtract(lociOfExpression(s.atoms, w.data), w.loci);
+      return atomCount(rest) ? [{ style: s.style, atoms: compactExpression(rest) }] : [];
+    });
+    const now = { style: cmd.style, atoms: compactExpression(w.loci) };
+    ops.names.update({ styles: { ...styles, [w.ref]: [...before, now] } });
+    const shown = shownOf(ops, w);
+    const done = shown.find((x) => x.own === cmd.style);
+    const drawn = drawnAsAtoms(shown, w, w.loci);
+    const todo = done ? StructureElement.Loci.subtract(drawn, done.loci) : drawn;
+    if (!atomCount(todo)) continue;
+    for (const t of AtomTypes) await hideType(ops, w, t, todo);
+    await addOwn(ops, w, shownOf(ops, w), cmd.style, todo, cmd.sel.text);
+    changed += atomCount(todo);
+  }
+  const what = cmd.style === 'ball-and-stick' ? 'balls and sticks' : cmd.style;
+  const n = `${atoms} atom${atoms === 1 ? '' : 's'}`;
+  return changed ? `Drew ${n} as ${what}.` : `${n} will be ${what} where shown: show ${cmd.sel.text} atoms.`;
+}
+
 /** The types a structure shows now (for `hide everything`). */
 function typesShown(shown: readonly Shown[]): RepType[] {
   return RepTypes.filter((t) => shown.some((x) => x.types.includes(t)));
@@ -143,7 +197,10 @@ function typesShown(shown: readonly Shown[]): RepType[] {
 export async function display(ops: Ops, cmd: Extract<Command, { kind: 'display' }>): Promise<string> {
   const where = cmd.mode === 'hide' ? ops.where(cmd.sel) : ops.some(cmd.sel);
   let atoms = 0;
-  for (const w of where) {
+  for (const found of where) {
+    // ChimeraX's surface is over a chain: what it holds, its waters and ligands, is out unless named alone
+    const chains = cmd.as === 'surfaces' && cmd.mode === 'show' ? polymerAtoms(found.loci) : found.loci;
+    const w = atomCount(chains) ? { ...found, loci: chains } : found;
     const shown = shownOf(ops, w);
     const hide = cmd.mode === 'show' ? [] : cmd.mode === 'only' || cmd.reps === 'all' ? typesShown(shown) : cmd.reps;
     for (const t of hide) {
@@ -165,11 +222,13 @@ export async function display(ops: Ops, cmd: Extract<Command, { kind: 'display' 
     if (cmd.mode !== 'hide') {
       if (cmd.reps === 'all')
         throw new HostFailure('Showing everything at once is not supported.', 'Name a representation.');
-      for (const t of cmd.reps) await addOwn(ops, w, shownOf(ops, w), t, w.loci, cmd.sel.text);
+      if (cmd.as === 'atoms') await showAtoms(ops, w, cmd.sel.text);
+      else for (const t of cmd.reps) await addOwn(ops, w, shownOf(ops, w), t, w.loci, cmd.sel.text);
     }
     atoms += atomCount(w.loci);
   }
-  const what = cmd.reps === 'all' ? 'everything' : cmd.reps.join(', ');
+  if (cmd.mode === 'hide' && !where.length) return `'${cmd.sel.text}' selects nothing: nothing was hidden.`;
+  const what = cmd.as ?? (cmd.reps === 'all' ? 'everything' : cmd.reps.join(', '));
   const verb = cmd.mode === 'hide' ? 'Hid' : 'Showed';
   const many = where.length > 1 ? ` in ${where.length} structures` : '';
   return `${verb} ${what} for ${atoms} atom${atoms === 1 ? '' : 's'}${many}.`;

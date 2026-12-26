@@ -5,9 +5,12 @@
  */
 
 import { all as PymolSymbols } from '@molstar/struct-query-language/transpilers/pymol/symbols';
+import { Classes as ChimeraXClasses } from '@molstar/struct-query-language/transpilers/chimerax/keywords';
 import { all as VmdSymbols } from '@molstar/struct-query-language/transpilers/vmd/symbols';
-import { PymolColorNames, pymolColor, VmdColorIds, vmdColor } from './colors.js';
+import { ChimeraXColorNames, chimeraxColor, PymolColorNames, pymolColor, VmdColorIds, vmdColor } from './colors.js';
 import type { ScriptEnv } from './env.js';
+import { ChimeraXCommands, ChimeraXCommandsByName } from './chimerax/commands.js';
+import { splitChimeraX } from './chimerax/line.js';
 import type { Dialect } from './ir.js';
 import { PymolReps } from './pymol/args.js';
 import { PymolCommands, PymolCommandsByName } from './pymol/commands.js';
@@ -17,6 +20,7 @@ import type { ArgKind, CommandHelp, ParamSpec } from './table.js';
 import { VmdCommands, VmdGroups, VmdCommandsByName } from './vmd/commands.js';
 import { VmdColorMethodNames, VmdStyleNames } from './vmd/styles.js';
 import { literal, splitTcl } from './vmd/tcl.js';
+import { wordHelp } from './words.js';
 
 // Completion at the cursor (_spec §8), from the tables: the command word, then by the argument's kind (rep names,
 // colors, settings, enums, files, molecules), and in a selection the dialect's keywords, properties and operators
@@ -90,6 +94,9 @@ function selectionItems(dialect: Dialect, before: string, env: ScriptEnv): Compl
           'object',
         )
       : []),
+    ...(env.words?.selections(dialect) ?? []).map(
+      (w): CompletionItem => ({ label: w.name, insert: w.name, kind: 'keyword', detail: w.about }),
+    ),
     ...items(symbols.Keywords, 'keyword', 'keyword'),
     ...items(symbols.Properties, 'keyword', 'property'),
     ...items(symbols.Operators, 'keyword', 'operator'),
@@ -165,6 +172,14 @@ function kindItems(dialect: Dialect, param: ParamSpec, env: ScriptEnv, before: s
   }
 }
 
+/** The commands added to a dialect, as its table has its own. */
+const added = (env: ScriptEnv, dialect: Dialect) =>
+  (env.words?.commands(dialect) ?? []).map((w) => wordHelp(w, dialect));
+const addedCommand = (env: ScriptEnv, dialect: Dialect, name: string) => {
+  const word = env.words?.command(dialect, name);
+  return word && wordHelp(word, dialect);
+};
+
 function pymolCompletion(text: string, env: ScriptEnv): Completion {
   const { calls } = splitPymol(text);
   const call = calls[calls.length - 1];
@@ -172,10 +187,10 @@ function pymolCompletion(text: string, env: ScriptEnv): Completion {
   if (!call || (call.args.length === 0 && !call.open && call.at.to === text.length)) {
     const word = call?.name ?? '';
     const from = call ? call.nameAt.from : text.length;
-    const commands = PymolCommands.map(
+    const commands = [...PymolCommands, ...added(env, 'pymol')].map(
       (c): CompletionItem => ({ label: c.name, insert: c.name, kind: 'command', detail: c.summary }),
     );
-    const named = call && PymolCommandsByName.get(call.name);
+    const named = call && (PymolCommandsByName.get(call.name) ?? addedCommand(env, 'pymol', call.name));
     return {
       from,
       to: text.length,
@@ -183,7 +198,10 @@ function pymolCompletion(text: string, env: ScriptEnv): Completion {
       ...(named && named.name === word ? { signature: signatureOf(named, -1) } : {}),
     };
   }
-  const command = PymolCommandsByName.get(call.name) ?? PymolCommandsByName.get(call.name.toLowerCase());
+  const command =
+    PymolCommandsByName.get(call.name) ??
+    PymolCommandsByName.get(call.name.toLowerCase()) ??
+    addedCommand(env, 'pymol', call.name);
   if (!command) return { from: text.length, to: text.length, items: [] };
   const last = call.args[call.args.length - 1];
   // A new argument after a comma (or the first after the name); else the last one goes on, a space inside it included.
@@ -221,8 +239,8 @@ function vmdCompletion(text: string, env: ScriptEnv): Completion {
   // Typing the first word.
   if (!words.length || (words.length === 1 && !open)) {
     const word = words[0] ?? '';
-    const list = firsts.map((f): CompletionItem => {
-      const own = VmdCommandsByName.get(f);
+    const list = [...firsts, ...added(env, 'vmd').map((c) => c.name)].map((f): CompletionItem => {
+      const own = VmdCommandsByName.get(f) ?? addedCommand(env, 'vmd', f);
       return { label: f, insert: f, kind: 'command', ...(own ? { detail: own.summary } : {}) };
     });
     return { from: text.length - word.length, to: text.length, items: match(word, list) };
@@ -242,7 +260,7 @@ function vmdCompletion(text: string, env: ScriptEnv): Completion {
     return { from: text.length - word.length, to: text.length, items: match(word, subs) };
   }
   const key = VmdGroups.has(group) ? `${group} ${words[1].toLowerCase()}` : group;
-  const command = VmdCommandsByName.get(key);
+  const command = VmdCommandsByName.get(key) ?? addedCommand(env, 'vmd', key);
   if (!command) return { from: text.length, to: text.length, items: [] };
   const args = words.slice(VmdGroups.has(group) ? 2 : 1);
   const index = open ? args.length : args.length - 1;
@@ -264,9 +282,78 @@ function vmdCompletion(text: string, env: ScriptEnv): Completion {
   };
 }
 
+/** What a specification may go on with: classes, names, numbers, chains, ligands. */
+function chimeraxSpecItems(env: ScriptEnv): CompletionItem[] {
+  const signed = (xs: readonly string[], sign: string, detail: string) =>
+    items(
+      [...new Set(xs)].map((x) => `${sign}${x}`),
+      'keyword',
+      detail,
+    );
+  return [
+    ...items([...Object.keys(ChimeraXClasses), 'sel'], 'keyword', 'atoms'),
+    ...items(env.names.keys(), 'name', 'selection'),
+    ...(env.words?.selections('chimerax') ?? []).map(
+      (w): CompletionItem => ({ label: w.name, insert: w.name, kind: 'keyword', detail: w.about }),
+    ),
+    ...env.objects.flatMap((o, i) => items([`#${o.number ?? i + 1}`], 'object', o.name)),
+    ...signed(
+      env.objects.flatMap((o) => o.chains ?? []),
+      '/',
+      'chain',
+    ),
+    ...signed(
+      env.objects.flatMap((o) => o.ligands ?? []),
+      ':',
+      'ligand',
+    ),
+  ];
+}
+
+function chimeraxCompletion(text: string, env: ScriptEnv): Completion {
+  const last = splitChimeraX(text).units.at(-1);
+  const unit = last && !/[;\n]\s*$/.test(text) ? last : undefined;
+  if (!unit?.rest) {
+    const word = unit?.word ?? '';
+    const list = [...ChimeraXCommands, ...added(env, 'chimerax')].map(
+      (c): CompletionItem => ({ label: c.name, insert: c.name, kind: 'command', detail: c.summary }),
+    );
+    return { from: text.length - word.length, to: text.length, items: match(word, list) };
+  }
+  const own = ChimeraXCommandsByName.get(unit.word.toLowerCase());
+  const command = own ?? addedCommand(env, 'chimerax', unit.word);
+  if (!command) return { from: text.length, to: text.length, items: [] };
+  const word = /[^\s&|()~]*$/.exec(unit.rest)![0];
+  const before = unit.rest.slice(0, unit.rest.length - word.length);
+  // at the specification still: nothing is before the word, or what goes on with it
+  const spec = command.params.findIndex((x) => x.kind === 'selection');
+  const inSpec = spec >= 0 && (!before.trim() || /[&|(~]\s*$/.test(before));
+  const color = own?.colors && !/(^|\s)target\s*$/.test(before);
+  return {
+    from: text.length - word.length,
+    to: text.length,
+    items: match(word, [
+      ...(inSpec ? chimeraxSpecItems(env) : []),
+      ...items(own?.words ?? [], 'enum'),
+      ...(color
+        ? ChimeraXColorNames.map(
+            (label): CompletionItem => ({ label, insert: label, kind: 'color', rgb: chimeraxColor(label)!.rgb }),
+          )
+        : []),
+    ]),
+    signature: signatureOf(command, inSpec ? spec : -1),
+  };
+}
+
+const Completers: Readonly<Record<Dialect, (text: string, env: ScriptEnv) => Completion>> = {
+  pymol: pymolCompletion,
+  vmd: vmdCompletion,
+  chimerax: chimeraxCompletion,
+};
+
 /** What may come at the end of `text` (a completion edits the text before the cursor). */
 export function complete(text: string, dialect: Dialect, env: ScriptEnv): Completion {
-  return dialect === 'pymol' ? pymolCompletion(text, env) : vmdCompletion(text, env);
+  return Completers[dialect](text, env);
 }
 
 /** The text with a completion applied (a space after a word that ends an argument). */

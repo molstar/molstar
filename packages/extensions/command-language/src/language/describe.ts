@@ -4,9 +4,12 @@
  * @author David Sehnal <david.sehnal@gmail.com>
  */
 
-import type { ColorSpec, Command, RepType, Sel } from './ir.js';
+import { locationName } from '@molstar/core/util/location-name';
+import { type ColorSpec, type Command, isSel, type Objects, type RepType, type Sel } from './ir.js';
 
 // One line per command, before it runs: what the menu's Run row says (_spec §11.3), in Mol*'s words.
+
+const objectsOf = (o: Objects) => (o === 'all' ? 'every structure' : isSel(o) ? sel(o) : o.join(', '));
 
 const sel = (s: Sel) => (s.text === 'all' ? 'everything' : `'${s.text}'`);
 
@@ -14,7 +17,7 @@ const reps = (r: readonly RepType[] | 'all') => (r === 'all' ? 'everything' : r.
 
 const hex = (rgb: number) => `#${rgb.toString(16).padStart(6, '0')}`;
 
-const color = (c: ColorSpec) => ('rgb' in c ? hex(c.rgb) : `by ${c.theme}`);
+const color = (c: ColorSpec) => ('rgb' in c ? hex(c.rgb) : 'byStructure' in c ? 'by structure' : `by ${c.theme}`);
 
 export function describeCommand(c: Command): string {
   switch (c.kind) {
@@ -22,12 +25,16 @@ export function describeCommand(c: Command): string {
       return 'entry' in c.from
         ? `Load ${c.from.entry.id.toUpperCase()} from ${c.from.entry.db === 'pdb' ? 'the PDB' : 'AlphaFold DB'} as ${c.name}`
         : 'url' in c.from
-          ? `Load ${c.from.url} as ${c.name}`
+          ? `Load ${locationName(c.from.url)} as ${c.name}`
           : `Load ${c.from.file} as ${c.name}`;
     case 'object.remove':
-      return c.objects === 'all' ? 'Remove everything' : `Remove ${c.objects.join(', ')}`;
+      return c.objects === 'all' ? 'Remove everything' : `Remove ${objectsOf(c.objects)}`;
     case 'object.visibility':
-      return `${c.visible ? 'Show' : 'Hide'} ${c.objects === 'all' ? 'every structure' : c.objects.join(', ')}`;
+      return `${c.visible ? 'Show' : 'Hide'} ${objectsOf(c.objects)}`;
+    case 'assembly':
+      return c.id === 'model'
+        ? `Show the file’s coordinates of ${objectsOf(c.objects)}`
+        : `Show assembly ${c.id} of ${objectsOf(c.objects)}`;
     case 'object.top':
       return `Make ${c.object} the top molecule`;
     case 'name.set':
@@ -36,12 +43,16 @@ export function describeCommand(c: Command): string {
       return c.names === 'all' ? 'Forget every named selection' : `Forget ${c.names.join(', ')}`;
     case 'select':
       return `Select ${sel(c.sel)}${c.mode === 'set' ? '' : ` (${c.mode})`}`;
+    case 'select.up':
+      return 'Grow the selection';
     case 'select.clear':
       return 'Clear the selection';
     case 'display':
       return c.mode === 'hide'
-        ? `Hide ${reps(c.reps)} for ${sel(c.sel)}`
-        : `Show ${sel(c.sel)} as ${c.mode === 'only' ? 'only ' : ''}${reps(c.reps)}`;
+        ? `Hide ${c.as ?? reps(c.reps)} for ${sel(c.sel)}`
+        : `Show ${sel(c.sel)} as ${c.mode === 'only' ? 'only ' : ''}${c.as ?? reps(c.reps)}`;
+    case 'style':
+      return `Draw the atoms of ${sel(c.sel)} as ${c.style}`;
     case 'cartoon':
       return `Draw the cartoon of ${sel(c.sel)} as ${c.style}`;
     case 'rep.add':
@@ -67,7 +78,7 @@ export function describeCommand(c: Command): string {
     case 'camera':
       return c.action === 'reset'
         ? 'Reset the camera'
-        : `${c.action === 'frame' ? 'Frame' : c.action === 'orient' ? 'Orient on' : 'Center on'} ${c.sel ? sel(c.sel) : 'everything'}`;
+        : `${c.action === 'frame' ? 'Frame' : c.action === 'orient' ? 'Orient on' : c.action === 'axes' ? 'Set the axes straight and frame' : 'Center on'} ${c.sel ? sel(c.sel) : 'everything'}`;
     case 'camera.zoom':
       return `Zoom by ${c.factor}`;
     case 'camera.turn':
@@ -77,13 +88,13 @@ export function describeCommand(c: Command): string {
     case 'measure':
       return `Measure the ${c.measure} of ${c.atoms.map(sel).join(', ')}`;
     case 'measure.clear':
-      return `Remove the ${c.measure} measurements`;
+      return `Remove the ${c.measure} measurements${c.atoms ? ` between ${c.atoms.map(sel).join(', ')}` : ''}`;
     case 'label':
-      return `Label ${sel(c.sel)}`;
+      return `Label ${sel(c.sel)}${c.each === 'residue' ? ', each residue' : ''}`;
     case 'label.clear':
       return c.sel ? `Remove the labels of ${sel(c.sel)}` : 'Remove the labels';
     case 'superpose':
-      return `Superpose ${sel(c.mobile)} on ${sel(c.target)} by ${c.method}`;
+      return `Superpose ${sel(c.mobile)} on ${sel(c.target)} by ${c.method === 'best-chains' ? 'the chains that align best' : c.method}`;
     case 'canvas': {
       const parts = [
         c.background !== undefined ? `background ${hex(c.background)}` : '',
@@ -100,7 +111,7 @@ export function describeCommand(c: Command): string {
           : 'Play the trajectory'
         : `Show frame ${c.frame === -1 ? 'last' : c.frame}`;
     case 'export.image':
-      return `Save an image${c.name ? ` ${c.name}.png` : ''}`;
+      return `Save an image${c.name ? ` ${c.name}.${c.format === 'jpeg' ? 'jpg' : 'png'}` : ''}`;
     case 'history':
       return c.action === 'undo' ? 'Undo' : 'Redo';
     case 'read':
@@ -111,6 +122,8 @@ export function describeCommand(c: Command): string {
           : c.read.kind === 'values'
             ? `Read ${c.read.properties.join(', ')}`
             : `List the ${c.read.kind}`;
+    case 'call':
+      return `Run ${c.name}`;
     case 'print':
       return c.text;
     case 'require':

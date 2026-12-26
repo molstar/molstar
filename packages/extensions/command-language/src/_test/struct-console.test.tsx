@@ -92,7 +92,7 @@ describe('the Console on Struct*', () => {
   it('its rail tab is at the top with the views (after them), never at the foot with History, Settings and Help', async () => {
     const { el } = await open({ load: false });
     const labels = [...el.querySelectorAll('nav button[aria-label]')].map((b) => b.getAttribute('aria-label'));
-    const at = labels.indexOf('PyMOL / VMD console');
+    const at = labels.indexOf('PyMOL / VMD / ChimeraX console');
     expect(at).toBeGreaterThan(labels.indexOf('Export'));
     expect(at).toBeLessThan(labels.indexOf('History'));
     // in the rail's part of the views (`strip`), not the foot's
@@ -101,12 +101,18 @@ describe('the Console on Struct*', () => {
         .querySelector(`nav button[aria-label="${label}"]`)
         ?.closest('[data-rail-section]')
         ?.getAttribute('data-rail-section');
-    expect([section('PyMOL / VMD console'), section('Export'), section('History')]).toEqual(['strip', 'strip', 'foot']);
+    expect([section('PyMOL / VMD / ChimeraX console'), section('Export'), section('History')]).toEqual([
+      'strip',
+      'strip',
+      'foot',
+    ]);
   });
 
-  it('is a rail tab named "PyMOL / VMD console"; empty, one muted line and the examples (a press fills the field, nothing runs)', async () => {
+  it('is a rail tab named "PyMOL / VMD / ChimeraX console"; empty, one muted line and the examples (a press fills the field, nothing runs)', async () => {
     const { el, q, input, model, live } = await open();
-    expect(el.querySelector(`[data-view-id="${ConsoleTabId}"], [aria-label="PyMOL / VMD console"]`)).toBeTruthy();
+    expect(
+      el.querySelector(`[data-view-id="${ConsoleTabId}"], [aria-label="PyMOL / VMD / ChimeraX console"]`),
+    ).toBeTruthy();
     expect(q('[data-console-empty]')?.textContent).toContain('Enter runs them as one step');
     const examples = [...el.querySelectorAll<HTMLButtonElement>('[data-console-empty] [role="listitem"] button')];
     expect(examples.map((b) => b.textContent)).toContain('as cartoon');
@@ -278,14 +284,16 @@ describe('the Console on Struct*', () => {
     await tick();
     expect(viewer.shell.mode.value).toBe('compact');
     const bar = el.querySelector<HTMLElement>('[role="tablist"][aria-label="Views"]')!;
-    expect([...bar.querySelectorAll('button')].map((b) => b.textContent)).not.toContain('PyMOL / VMD console');
+    expect([...bar.querySelectorAll('button')].map((b) => b.textContent)).not.toContain(
+      'PyMOL / VMD / ChimeraX console',
+    );
     const more = [...el.querySelectorAll<HTMLButtonElement>('button[aria-haspopup="menu"]')].find(
       (b) => b.parentElement === bar.parentElement,
     )!;
     more.click();
     flush();
     const item = [...document.querySelectorAll<HTMLElement>('[role="menuitem"]')].find((i) =>
-      i.textContent?.includes('PyMOL / VMD console'),
+      i.textContent?.includes('PyMOL / VMD / ChimeraX console'),
     )!;
     expect(item).toBeTruthy();
     item.click();

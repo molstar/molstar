@@ -4,11 +4,12 @@
  * @author David Sehnal <david.sehnal@gmail.com>
  */
 
+import type { Sphere3D } from '@molstar/core/math/geometry';
 import type { State as EngineState, StateObjectCell } from '@molstar/core/state';
 import type { Structure, StructureElement } from '@molstar/model/model/structure';
 import type { Ref, StructResult, StructRunOptions, Target } from '@molstar/struct-plugin';
-import { ensureLookNames } from '@molstar/struct-plugin/features/look/index';
-import type { StructSceneModel } from '@molstar/struct-plugin/models/scene';
+import { ensureLookNames, type StructSceneModel } from '@molstar/struct-plugin/extension';
+import { DialectFacts } from '../language/dialect.js';
 import type { Sel } from '../language/ir.js';
 import { selectionOn } from '../language/selection.js';
 import { atomCount, compactExpression, componentLoci, lociOf } from './atoms.js';
@@ -79,39 +80,61 @@ export function atomsTarget(ref: Ref, loci: StructureElement.Loci): Target {
   return { structures: [ref], select: { expression: compactExpression(loci) as never } };
 }
 
-/** The camera of the main view, as the plugin's camera model holds it. */
-export interface CameraNow {
-  readonly position: readonly number[];
-  readonly target: readonly number[];
-  readonly up: readonly number[];
-  readonly fov: number;
-  readonly projection: string;
-}
-
 export class Ops {
   constructor(
     readonly engine: EngineTree,
     readonly scene: StructSceneModel,
     readonly names: NamesModel,
     readonly runInGroup: RunInGroup,
-    /** The camera now (a read: `get_view`, `$sel` reads), none without a camera model. */
-    readonly cameraNow: () => CameraNow | undefined = () => undefined,
     /** The composed config: the look's registry is found by it. */
     readonly config?: object,
   ) {
     this.#cells = new Set(engine.state.data.cells.keys());
   }
 
+  /** What the runs warned of since the host last took them: the Console's warning lines. */
+  readonly warnings: string[] = [];
+
   /** The tree's cells as the last run left them. */
   #cells: ReadonlySet<Ref>;
 
   /** Runs a command in the group (its step); a failure stops the command with its message. */
-  async run<T = unknown>(id: string, args: object = {}): Promise<{ message: string; value: T | undefined }> {
+  async run<T = unknown>(
+    id: string,
+    args: object = {},
+    options?: StructRunOptions,
+  ): Promise<{ message: string; value: T | undefined }> {
     // quiet: the submission says what it did (its own run's message, the Console's transcript), not each command
-    const r = await this.runInGroup(id, args, { quiet: true });
+    const r = await this.runInGroup(id, args, { ...options, quiet: true });
     if (!r.ok) throw new HostFailure(r.message, r.hint);
     this.#derive();
-    return { message: r.message ?? '', value: r.value as T | undefined };
+    // what the run warned of is a line of its own (the message says the first of them again: cut)
+    const warnings = (r.value as { warnings?: readonly string[] } | undefined)?.warnings ?? [];
+    this.warnings.push(...warnings);
+    const said = r.message ?? '';
+    const at = warnings.length ? said.indexOf(`. ${warnings[0]}`) : -1;
+    return { message: at < 0 ? said : said.slice(0, at), value: r.value as T | undefined };
+  }
+
+  /** Where what is drawn is, each place once: what a view of everything frames. */
+  drawn(): Sphere3D[] {
+    const { cells } = this.engine.state.data;
+    const at = new Map<string, Sphere3D>();
+    for (const { state, transform } of cells.values()) {
+      if (transform.transformer.id !== RepresentationTransformer || state.isHidden || state.isGhost) continue;
+      const over = cells.get(transform.parent)?.obj?.data as Structure | undefined;
+      if (!over) continue;
+      const { sphere } = over.boundary;
+      at.set([...sphere.center, sphere.radius].join(), sphere);
+    }
+    return [...at.values()];
+  }
+
+  /** A run whose outcome is its caller's to read (an added function's): what it made is derived all the same. */
+  async outcome(id: string, args: object, options?: StructRunOptions): Promise<StructResult> {
+    const r = await this.runInGroup(id, args, { ...options, quiet: true });
+    this.#derive();
+    return r;
   }
 
   /**
@@ -126,6 +149,18 @@ export class Ops {
     for (const ref of this.#cells) if (!now.has(ref)) changed.push(ref);
     this.#cells = now;
     if (changed.length) this.scene.deriveNow(changed);
+  }
+
+  /** The document gone back to (a mark): what is other than it was derived into the scene, as after a run. */
+  async goBack(work: () => Promise<boolean>): Promise<boolean> {
+    const cells = () => new Map([...this.engine.state.data.cells].map(([ref, c]) => [ref as Ref, c.transform]));
+    const before = cells();
+    const isBack = await work();
+    const after = cells();
+    const changed = [...new Set([...before.keys(), ...after.keys()])].filter((r) => before.get(r) !== after.get(r));
+    this.#cells = new Set(after.keys());
+    if (changed.length) this.scene.deriveNow(changed);
+    return isBack;
   }
 
   /** Representation types and color themes registered on demand (the look's registry: plugin › Themes › On demand). */
@@ -173,13 +208,19 @@ export class Ops {
   some(sel: Sel): Where[] {
     const w = this.where(sel);
     if (!w.length) {
-      const loaded = this.objects().length > 0;
-      throw new HostFailure(
-        `'${sel.text}' selects nothing${loaded ? '' : ': nothing is loaded'}.`,
-        loaded ? 'Check the selection.' : 'Load a structure first: fetch 1cbs.',
-      );
+      this.needLoaded(sel);
+      throw new HostFailure(`'${sel.text}' selects nothing.`, 'Check the selection.');
     }
     return w;
+  }
+
+  /** Fails where nothing is loaded for a selection to be of, saying how to load. */
+  needLoaded(sel: Sel): void {
+    if (this.objects().length) return;
+    throw new HostFailure(
+      `'${sel.text}' selects nothing: nothing is loaded.`,
+      `Load a structure first: ${DialectFacts[sel.dialect].entry}.`,
+    );
   }
 
   /** A structure's components and their representations, in tree order (under it, through its decorators). */

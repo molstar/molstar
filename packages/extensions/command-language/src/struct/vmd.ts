@@ -7,7 +7,7 @@
 import { Color } from '@molstar/core/util/color';
 import { StructureElement } from '@molstar/model/model/structure';
 import type { Ref } from '@molstar/struct-plugin';
-import type { ColorSpec, Command, VmdRep } from '../language/ir.js';
+import type { Command, Sel, VmdRep } from '../language/ir.js';
 import { vmdSelection } from '../language/selection.js';
 import { atomCount, lociOf } from './atoms.js';
 import { addRepresentation } from './display.js';
@@ -47,23 +47,45 @@ function entry(ops: Ops, object: string, index: number): RepEntry {
 const TransparentAlpha = 0.5;
 
 /** A rep's coloring as a color theme. */
-const themeOf = (color: ColorSpec) =>
+const themeOf = (color: VmdRep['color']) =>
   'rgb' in color ? { name: 'uniform', params: { value: Color(color.rgb) } } : colorTheme(color);
 
+/** A rep's coloring on its representation; what was colored over it goes, there alone. */
+async function recolor(ops: Ops, color: VmdRep['color'], e: RepEntry): Promise<void> {
+  const value = themeOf(color);
+  await ops.ensureNames({ colorThemes: [value.name] });
+  await ops.run('representation.update', { ref: e.representation.ref, path: 'colorTheme', value });
+  const target = { select: { node: e.component.ref } };
+  await ops.run('representation.clear-layers', { target, kind: 'color', types: [e.representation.type] });
+}
+
 /** The rep's coloring and material on its representation. */
-async function paint(ops: Ops, rep: Pick<VmdRep, 'color' | 'material'>, node: Ref): Promise<void> {
-  await ops.ensureNames({ colorThemes: [themeOf(rep.color).name] });
-  await ops.run('representation.update', { ref: node, path: 'colorTheme', value: themeOf(rep.color) });
+async function paint(ops: Ops, rep: Pick<VmdRep, 'color' | 'material'>, e: RepEntry): Promise<void> {
+  await recolor(ops, rep.color, e);
   if (rep.material === 'transparent') {
-    await ops.run('representation.update', { ref: node, path: 'type.params.alpha', value: TransparentAlpha });
+    await ops.run('representation.update', {
+      ref: e.representation.ref,
+      path: 'type.params.alpha',
+      value: TransparentAlpha,
+    });
   }
+}
+
+/** What a rep selects on its molecule: as it was compiled, a rep kept from before from its text. */
+function selectionOf(
+  rep: Pick<VmdRep, 'selection' | 'molql' | 'live'>,
+  cmd: { object: string; at: Command['at'] },
+): Sel {
+  if (!rep.molql) return vmdSelection(rep.selection, cmd.object, cmd.at);
+  const { selection: text, molql, live } = rep;
+  return { text, dialect: 'vmd', parts: [{ scope: { object: cmd.object }, molql }], ...(live ? { live } : {}) };
 }
 
 export async function addRep(ops: Ops, cmd: Extract<Command, { kind: 'rep.add' }>): Promise<string> {
   const ref = ops.ref(cmd.object);
   const data = ops.structureData(ref);
   if (!data) throw new HostFailure(`${cmd.object} is not built yet.`);
-  const sel = vmdSelection(cmd.rep.selection, cmd.object, cmd.at);
+  const sel = selectionOf(cmd.rep, cmd);
   if (!atomCount(lociOf(sel, cmd.object, data))) {
     throw new HostFailure(
       `'${cmd.rep.selection}' selects nothing in ${cmd.object}.`,
@@ -81,7 +103,7 @@ export async function addRep(ops: Ops, cmd: Extract<Command, { kind: 'rep.add' }
   await addRepresentation(ops, ref, component, cmd.rep.style);
   const node = repsOf(ops, ref).find((r) => !before.has(r.representation.ref) && r.component.ref === component);
   if (!node) throw new HostFailure(`Could not add the rep to ${cmd.object}.`);
-  await paint(ops, cmd.rep, node.representation.ref);
+  await paint(ops, cmd.rep, node);
   const index = repsOf(ops, ref).findIndex((r) => r.representation.ref === node.representation.ref);
   return `Added rep ${index} to ${cmd.object}: ${cmd.rep.style} of '${cmd.rep.selection}'.`;
 }
@@ -114,7 +136,7 @@ export async function modifyRep(ops: Ops, cmd: Extract<Command, { kind: 'rep.mod
   if (cmd.patch.selection !== undefined) {
     const data = ops.structureData(ref);
     if (!data) throw new HostFailure(`${cmd.object} is not built yet.`);
-    const sel = vmdSelection(cmd.patch.selection, cmd.object, cmd.at);
+    const sel = selectionOf({ ...cmd.patch, selection: cmd.patch.selection }, cmd);
     const want = lociOf(sel, cmd.object, data);
     if (!atomCount(want)) throw new HostFailure(`'${cmd.patch.selection}' selects nothing in ${cmd.object}.`);
     const has = ops.componentAtoms(e.component, data);
@@ -150,12 +172,7 @@ export async function modifyRep(ops: Ops, cmd: Extract<Command, { kind: 'rep.mod
     return done(cmd, changed);
   }
   if (cmd.patch.color !== undefined) {
-    await ops.ensureNames({ colorThemes: [themeOf(cmd.patch.color).name] });
-    await ops.run('representation.update', {
-      ref: e.representation.ref,
-      path: 'colorTheme',
-      value: themeOf(cmd.patch.color),
-    });
+    await recolor(ops, cmd.patch.color, e);
     changed.push('coloring');
   }
   if (cmd.patch.material !== undefined) {
@@ -183,7 +200,7 @@ export async function vmdLook(ops: Ops, structure: Ref, object: string): Promise
   const component = made.value?.ref;
   if (!component) throw new HostFailure(`Could not give ${object} VMD's look.`);
   await addRepresentation(ops, structure, component, 'lines');
-  const node = ops.components(structure).find((c) => c.ref === component)?.representations[0];
+  const node = repsOf(ops, structure).find((r) => r.component.ref === component);
   if (node)
-    await paint(ops, { color: { theme: 'element-symbol', params: { palette: 'vmd' } }, material: 'opaque' }, node.ref);
+    await paint(ops, { color: { theme: 'element-symbol', params: { palette: 'vmd' } }, material: 'opaque' }, node);
 }
