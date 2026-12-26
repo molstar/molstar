@@ -10,7 +10,7 @@
 // with `config.presets.preview` (off by default) a pure one previews on its row's rest (a transient overlay,
 // `PresetPreviewModel`) and counts what it makes, else a row runs on pick; the mode
 // (keep mine, replace all, add) is the group's shared argument. Styles: color by, color, palette, layers, the quick
-// styles (`structure.apply-style.<id>`) and wiggle. A preset's row takes a target (what the menu was opened for: the
+// styles (`structure.apply-style.<id>`). A preset's row takes a target (what the menu was opened for: the
 // family's, the viewer's) and runs at once; without one it acts on the current structures.
 
 import { type ReadonlyState, State } from '@molstar/core/reactive';

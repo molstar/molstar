@@ -187,7 +187,7 @@ export function styleCommands(ctx: StructFeatureContext): StructCommand[] {
 
   const wiggle: StructCommand<{ target?: TargetInput; mode: WiggleMode; scale?: number }> = {
     id: 'representation.wiggle',
-    group: 'styles',
+    icon: 'clapperboard',
     needs: ['loaded-structure'],
     title: 'Wiggle',
     category: 'Representation',
@@ -216,7 +216,11 @@ export function styleCommands(ctx: StructFeatureContext): StructCommand[] {
       ),
     }),
     async run(args, _c, signal, options) {
-      const structures: readonly Ref[] = structuresFor(ctx, args.target);
+      // to stop with no target is to stop all of it, also in a structure hidden or not the current one
+      const structures: readonly Ref[] =
+        args.mode === 'clear' && args.target === undefined
+          ? structuresThatCame(ctx.models.scene)
+          : structuresFor(ctx, args.target);
       const animation = lookNow(await ctx.commands.run('look.get', {}, { signal: options.signal ?? signal })).animation;
       // a part, or some of the structures: by its own layer, the look's amplitude being every representation's
       const roots = structuresThatCame(ctx.models.scene);

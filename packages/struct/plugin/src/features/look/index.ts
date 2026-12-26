@@ -7,6 +7,7 @@
 // The `look` feature (plugin › Presets, plugin › Themes): the presets registry with the engine's presets wrapped, the
 // themes as providers and the scene's palette, style layers compiled into the engine, the look's defaults.
 
+import { derive, type ReadonlyState } from '@molstar/core/reactive';
 import { ParamDefinition as PD } from '@molstar/core/util/param-definition';
 import { ChainIdColorThemeProvider } from '@molstar/graphics/theme/color/chain-id';
 import { ElementSymbolColorThemeProvider } from '@molstar/graphics/theme/color/element-symbol';
@@ -59,6 +60,8 @@ export interface StructLooksModel {
   colorsOver(target: TargetInput): number;
   /** The look's values a representation has its own value of (F-LOOK-2). */
   overrides(representation: Ref): readonly string[];
+  /** Whether anything wiggles: by the look, or by a layer (plugin › Presets › Styles, Wiggle). */
+  readonly wiggles: ReadonlyState<boolean>;
 }
 
 declare module '../../commands/types.js' {
@@ -164,6 +167,15 @@ export function lookFeature(options: LookOptions = {}): StructFeature {
         editLayer: (ref) => layers.edit(ref),
         colorsOver: (target) => colorsOver(ctx, target, (s) => layers.committed(s).value),
         overrides: (r) => lookOverrides(ctx.engine, r),
+        wiggles: derive(
+          [look.options, scene.roots],
+          ({ animation: a }, roots) =>
+            a.wiggleAmplitude > 0 ||
+            a.tumbleAmplitude > 0 ||
+            roots.some((n) =>
+              layers.stored(n.id).some((l) => l.kind === 'wiggle' && l.value !== 'clear' && l.value !== 0),
+            ),
+        ),
       };
       return { presets, themes, looks };
     },

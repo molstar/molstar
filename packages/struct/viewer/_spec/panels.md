@@ -95,9 +95,9 @@ an animation is set beside the scene it plays, and is no place of its own.
   with their own params, played as the device's `animate` setting, `settings.set`, no step; Model frames with v5's
   trajectory options (mode, direction, timing and its rate), `trajectory.set-options` then `trajectory.play`, with the
   trajectory feature; Snapshots, `snapshot.play`, with the snapshots feature), its params under it, Play and Stop (Stop
-  stops everything that plays, the camera's and the frames alike, started here or elsewhere, and what Play is starting;
-  Play stops the others first); the footer says what plays. Every action a command run as the person's, each at work on
-  its own (`starting`, `stopping`); a refused run is the status line's to say.
+  stops everything that plays, the camera's, the frames and a wiggle alike, started here or elsewhere, and what Play is
+  starting; Play stops the others first, but a wiggle); the footer says what plays. Every action a command run as the
+  person's, each at work on its own (`starting`, `stopping`); a refused run is the status line's to say.
 - **State animations** (v5's, `animation.play`, plugin › Canvas › Animation): Unwind assembly (the duration, Loop, the
   structure, of those there are now), Spin structure (the duration, Loop, the axis as a vector or a principal axis A, B
   or C, the origin as the structure's center or a point), Explode units (the duration) and Interpolate snapshots (the
@@ -110,7 +110,11 @@ an animation is set beside the scene it plays, and is no place of its own.
 - **A tab of an app's own**: a `rail-tab` part whose view is `AnimationView`, under an id of the app's
   (`my.tab.animation`: a kept layout drops the retired one); `view.open { view: 'animation' }` then opens it. An app
   without Scene has no button and gets Animation that way; the commands are there either way.
-- **Wiggle** is a look, not an animation: `representation.wiggle` in the command menu's Styles (selection.md, Looks).
+- **Wiggle** (v5's; `representation.wiggle`, plugin › Presets › Styles) plays here: its mode, its amplitude
+  (Uncertainty), what moves (Of: everything, a structure, a component). It is kept with the scene, a step of its
+  history, so it plays beside the others: a Play of another leaves it be, and only Stop ends it, all of it
+  (`looks.wiggles`, `mode: clear`); one an undo or a session brings back is playing too. Why: in Styles nothing said it
+  was on or how to end it (the author, 2026-12-26).
 
 ## Settings
 

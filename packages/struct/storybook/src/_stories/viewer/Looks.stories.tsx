@@ -84,8 +84,7 @@ export const Preset = looksStory({ then: (v) => void v.menu.open({ group: 'prese
 
 /** Scene's Styles: the menu at the Styles group. */
 export const Styles = looksStory({ then: (v) => void v.menu.open({ group: 'styles' }) }, [
-  'check: Styles: Color by, Color, Set palette, Style a part, Wiggle, then the quick styles (Style: Default, Illustrative, Stylized) with their thumbnails; a quick style is one step (outline, occlusion and the light together).',
-  "check: Wiggle's sentence: Dynamics (v5's: the look's wiggle), Uncertainty (the B-factors as 8 wiggle layers), Clear.",
+  'check: Styles: Color by, Color, Set palette, Style a part, then the quick styles (Style: Default, Illustrative, Stylized) with their thumbnails; a quick style is one step (outline, occlusion and the light together).',
   ...common,
 ]);
 

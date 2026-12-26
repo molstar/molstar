@@ -414,11 +414,13 @@ The `look-menu` feature (`features/look/menu.ts`, the default spec's): the Prese
   and adds a wiggle layer `{ uncertainty: scale }` per structure, compiled as v5's (`features/look/wiggle.ts`): an
   atom's B-factor, a coarse sphere's RMSF, normalised on the structure's own range, in 256 levels, an entry per level
   over the target's atoms (the compile's `LayerValueEntries`, registered by the look menu: without it such a layer
-  compiles to nothing); `clear` sets the amplitudes to 0 and removes the wiggle layers. A structure with no spread gets
-  none, and the message says so. That is the whole scene's. **On a part** (a component, a representation, some of the
-  structures) it is a wiggle layer over that part (1; the uncertainty; for `clear` a layer that stops it), and an
-  amplitude the look had goes on as a layer per structure first. Why: the look's amplitude is every representation's and
-  adds to a layer's, so a part could neither move alone nor be still among the others.
+  compiles to nothing); `clear` sets the amplitudes to 0 and removes the wiggle layers, with no target every
+  structure's, hidden or not. `looks.wiggles`: whether anything does. Its place is Animation (viewer › Animation), no
+  menu group. A structure with no spread gets none, and the message says so. That is the whole scene's. **On a part** (a
+  component, a representation, some of the structures) it is a wiggle layer over that part (1; the uncertainty; for
+  `clear` a layer that stops it), and an amplitude the look had goes on as a layer per structure first. Why: the look's
+  amplitude is every representation's and adds to a layer's, so a part could neither move alone nor be still among the
+  others.
 - **Every theme** (`look.load-themes`, read): the engine's other color themes registered (plugin › Themes › On demand)
   and the catalog read again (`themes.refresh()`), so a picker lists v5's whole list.
 

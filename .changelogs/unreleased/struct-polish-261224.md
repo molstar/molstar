@@ -511,7 +511,7 @@
 - A double click in Select mode and in the sequence band no longer says "Selection cleared"
 - The camera's up and down keys are Page Up and Page Down (R and F are Reset camera and Frame, and did both at once);
   its letters no longer move it with ⌘ or Ctrl held. `config.camera.bindings` sets them
-- Styles opened with a component or a representation picked act on it alone, Wiggle too (they acted on its structure)
+- Styles opened with a component or a representation picked act on it alone (they acted on its structure)
 - The viewer can be used while its canvas is made: what needs the canvas waits for it. Without graphics the stage says
   why, with Retry, and the rest of the viewer works
 - [Breaking] `StructViewer.view` removed. Migration: `await viewer.settle()`, then `plugin.views.value[0]`, or follow
@@ -792,8 +792,13 @@
   while something plays the button says what. Kept layouts, `view.open { view: 'animation' }` and links are read as
   before. Migration: to leave it out, override `'core.scene-toolbar.animation': null` (was `'core.tab.animation': null`,
   still read, with a warning); to keep a tab, add a `rail-tab` part with the exported `AnimationView`
-- [Breaking] Wiggle is in Scene's Styles (it was in the Animation tab), its modes and amplitude as before. Migration:
-  none; the command is the same
+- Wiggle, in Animation, can be of a structure or a component (Of), and Stop ends it, the panel's and the canvas's; it
+  goes on beside a camera's spin. `plugin.models.looks.wiggles` says whether anything wiggles
+- The sequence eases to a focus and back with the camera (it jumped), a cut under reduced motion. `MotionPart` of
+  `@molstar/seq-viewer/headless` (the spec's `motion`) gives a headless Seq\* viewer its jumps' motion without stories,
+  and `viewer.hostReducedMotion` a host's own setting
+- A motion of Seq\* waits for a page held up by other work; it ran its time out unseen
+- The icons of a menu's rows are as far from its side as the keys at the rows' ends
 - [Breaking] A status message is one line, cut where it ends; the whole of it is its tip and in the log. `lines` of
   `StatusLine` and `StatusPill` is removed. Migration: drop it
 - The canvas toolbar has a Stop while an animation plays (`core.toolbar.stop`, leave it out by `overrides`), drawn as a

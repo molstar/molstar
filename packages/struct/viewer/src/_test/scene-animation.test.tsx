@@ -82,7 +82,6 @@ describe('the button', () => {
     expect(rows().length).toBeGreaterThan(3);
     expect(inspectorShown()).toBe(false);
     for (const n of ['Play', 'Stop']) expect(buttonOf(part()!, n)).toBeDefined();
-    expect(part()!.textContent).not.toContain('Wiggle');
   });
 
   it('pressed again, or Escape in the tree or on it, gives back what the inspector showed', async () => {

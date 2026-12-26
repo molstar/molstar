@@ -47,6 +47,7 @@ describe('Animation (viewer › Animation)', () => {
       'structure-spin',
       'explode',
       'interpolate',
+      'wiggle',
     ]);
     // v5's: the duration and loop (unwind, spin), the structure, the axis and origin
     expect(Object.keys(m.choice('unwind').form.params)).toEqual(['durationMs', 'loop', 'structure']);
@@ -220,17 +221,42 @@ describe('Animation (viewer › Animation)', () => {
     await plugin.commands.run('scene.remove', { node: plugin.models.scene.current.value.at(-1)! } as never);
   });
 
-  it('Wiggle is a style: the command menu’s Styles has it, v5’s modes and amplitude, one undo step', async () => {
-    const wiggle = plugin.commands.get('representation.wiggle' as never) as unknown as {
-      group: string;
-      params(c?: unknown, v?: unknown): Record<string, PD.Any>;
+  it('Wiggle: v5’s modes and amplitude, over everything or a part; what plays goes on, and Stop ends it all', async () => {
+    const m = new AnimationModel(plugin);
+    m.picked.set('wiggle');
+    const { mode, scale, target } = m.shown.value.form.params as unknown as {
+      mode: PD.Select<string>;
+      scale: PD.Numeric;
+      target: PD.Select<string>;
     };
-    expect(wiggle.group).toBe('styles');
-    const { mode, scale } = wiggle.params() as unknown as { mode: PD.Select<string>; scale: PD.Numeric };
-    expect(mode.options.map(([v]) => v)).toEqual(['dynamics', 'uncertainty', 'clear']);
-    expect(mode.defaultValue).toBe('dynamics');
-    expect(scale.label).toBe('Amplitude');
-    expect(scale.hideIf?.({ mode: 'dynamics' })).toBe(true);
-    expect([scale.defaultValue, scale.min, scale.max, scale.step]).toEqual([1, 0, 1, 0.01]);
+    expect(mode.options.map(([v]) => v)).toEqual(['dynamics', 'uncertainty']);
+    expect([scale.label, scale.defaultValue, scale.min, scale.max]).toEqual(['Amplitude', 1, 0, 1]);
+    expect([scale.hideIf?.({ mode: 'dynamics' }), scale.hideIf?.({ mode: 'uncertainty' })]).toEqual([true, false]);
+    const [ref] = plugin.models.scene.current.value;
+    expect(target.options.slice(0, 2).map(([v]) => v)).toEqual(['', `@${ref}`]);
+    const part = target.options[2][0];
+    await plugin.commands.run('camera.spin', { on: true });
+    for (const of of ['', part]) {
+      m.shown.value.form.set('target', of as never);
+      expect(await m.play()).toMatchObject({ ok: true });
+      expect(m.allPlaying.value).toEqual(['spin', 'wiggle']);
+    }
+    // one that only looks at the scene leaves the scene's wiggle be
+    m.picked.set('rock');
+    await m.play();
+    expect(m.allPlaying.value).toEqual(['rock', 'wiggle']);
+    // hidden, so not a current structure: Stop reaches it
+    await plugin.commands.run('scene.set-visibility', { node: ref, visible: false } as never);
+    await m.stop();
+    expect(m.allPlaying.value).toEqual([]);
+    // an undo of the Stop wiggles again, and says so
+    await plugin.commands.run('history.undo' as never);
+    expect(m.allPlaying.value).toEqual(['wiggle']);
+    await m.stop();
+    expect(m.allPlaying.value).toEqual([]);
+  });
+
+  it('Wiggle is no style: the command menu’s Styles leaves it to Animation', () => {
+    expect(plugin.commands.get('representation.wiggle' as never)).not.toHaveProperty('group');
   });
 });

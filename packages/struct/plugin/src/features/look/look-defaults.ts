@@ -9,6 +9,7 @@
 // engine's component options, so the engine's presets read them too; a changed default reaches the representations on
 // the old one and keeps the rest (an override is read from the representation's params, never stored apart).
 
+import { type ReadonlyState, State } from '@molstar/core/reactive';
 import { ParamDefinition as PD } from '@molstar/core/util/param-definition';
 import type { PluginContext } from '@molstar/engine/context';
 import { InteractivityManager } from '@molstar/engine/state/manager/interactivity';
@@ -99,10 +100,15 @@ export class LookLevel implements CheckpointLevel {
   #revision = 0;
   #last: Options;
   #own: Options;
+  readonly #options: State<Options>;
+  /** The look's options as they are now. */
+  readonly options: ReadonlyState<Options>;
   readonly #dispose: () => void;
 
   constructor(private readonly engine: PluginContext) {
     this.#last = this.#own = manager(engine).state.options;
+    this.#options = new State(this.#own);
+    this.options = this.#options.asReadonly;
     Levels.set(engine, this);
     const sub = manager(engine).events.optionsUpdated.subscribe((by) => {
       this.#revision++;
@@ -119,6 +125,7 @@ export class LookLevel implements CheckpointLevel {
         });
       }
       this.#last = options;
+      this.#options.set(options);
     });
     const props = engine.managers.interactivity.events.propsUpdated.subscribe(() => this.#revision++);
     this.#dispose = () => {

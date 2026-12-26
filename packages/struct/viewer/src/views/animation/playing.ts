@@ -5,7 +5,7 @@
  */
 
 // What a plugin plays now (viewer › Animation): the camera's spin and rock, the frames, the snapshots, the state
-// animations. Apart from the panel's chunk: Scene's button says it before the panel is ever opened.
+// animations, a wiggle. Apart from the panel's chunk: Scene's button says it before the panel is ever opened.
 
 import { derive, type ReadonlyState, State } from '@molstar/core/reactive';
 import { shallowEqualArrays } from '@molstar/core/util/object';
@@ -19,13 +19,14 @@ export const StateAnimations = ['unwind', 'structure-spin', 'explode', 'interpol
 export type StateAnimationId = (typeof StateAnimations)[number];
 
 /** What Play plays: the camera's spin and rock, a structure's frames, the snapshots, the state animations. */
-export type AnimationId = 'spin' | 'rock' | 'frames' | 'snapshots' | StateAnimationId;
+export type AnimationId = 'spin' | 'rock' | 'frames' | 'snapshots' | 'wiggle' | StateAnimationId;
 
 export const AnimationTitles: Readonly<Record<AnimationId, string>> = {
   spin: 'Camera spin',
   rock: 'Camera rock',
   frames: 'Model frames',
   snapshots: 'Snapshots',
+  wiggle: 'Wiggle',
   unwind: 'Unwind assembly',
   'structure-spin': 'Spin structure',
   explode: 'Explode units',
@@ -38,6 +39,7 @@ export function stopPlaying(plugin: StructPlugin, id: AnimationId): Promise<Stru
   if (id === 'spin' || id === 'rock')
     return run('settings.set', { area: 'device', values: { animate: { name: 'off', params: {} } } });
   if (id === 'frames') return run('trajectory.stop');
+  if (id === 'wiggle') return run('representation.wiggle', { mode: 'clear' });
   return run(id === 'snapshots' ? 'snapshot.stop' : 'animation.stop');
 }
 
@@ -63,6 +65,7 @@ export function playingNow(plugin: StructPlugin): ReadonlyState<readonly Animati
   const models = plugin.models as {
     trajectory?: ReadonlyState<TrajectoryState>;
     animation?: { playing: ReadonlyState<string | undefined> };
+    looks?: { wiggles: ReadonlyState<boolean> };
   };
   const animate = derive(plugin.models.settings.device, (d) => (d.animate as { name?: string } | undefined)?.name);
   const frames = models.trajectory ? derive(models.trajectory, (t) => t.playing !== undefined) : new State(false);
@@ -70,12 +73,14 @@ export function playingNow(plugin: StructPlugin): ReadonlyState<readonly Animati
   const state = models.animation
     ? derive(models.animation.playing, toId)
     : new State<AnimationId | undefined>(undefined);
-  return derive([animate, frames, snapshots, state], (a, f, s, st) => {
+  const wiggles = models.looks?.wiggles ?? new State(false);
+  return derive([animate, frames, snapshots, state, wiggles], (a, f, s, st, w) => {
     const all: AnimationId[] = [];
     if (a === 'spin' || a === 'rock') all.push(a);
     if (f) all.push('frames');
     if (s) all.push('snapshots');
     if (st) all.push(st);
+    if (w) all.push('wiggle');
     return all as readonly AnimationId[];
   });
 }

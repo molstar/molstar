@@ -518,8 +518,8 @@ Commands made from what is loaded (F-CMD-11; `src/commands/menu-generated.ts`), 
   (its count, as By chain's), never resolved to list it: listing costs nothing per structure size.
 - **The look's groups** (the `look-menu` feature's, plugin › Presets › Menu): Preset (its rows
   `structure.apply-preset.<id>`, `structure.apply-preset`, `preset.save-current`, `preset.remove-saved`; the mode its
-  shared argument) and Styles (`representation.color-by`, `.color`, `.set-palette`, `.add-layer`, `.wiggle`, the quick
-  styles' rows `structure.apply-style.<id>`), the families Scene's toolbar opens the menu at.
+  shared argument) and Styles (`representation.color-by`, `.color`, `.set-palette`, `.add-layer`, the quick styles' rows
+  `structure.apply-style.<id>`), the families Scene's toolbar opens the menu at.
 
 ### Links
 

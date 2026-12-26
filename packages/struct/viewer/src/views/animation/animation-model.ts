@@ -7,8 +7,8 @@
 // Animation's model (viewer › Animation), with no DOM: an animation of those this plugin plays, its params, Play and
 // Stop. Every action a command run as the person's:
 // the camera's spin and rock are the device's trackball (`settings.set { area: 'device', values: { animate } }`, no
-// step), the frames `trajectory.set-options` then `trajectory.play`, the snapshots `snapshot.play`; Stop stops what
-// plays.
+// step), the frames `trajectory.set-options` then `trajectory.play`, the snapshots `snapshot.play`, a wiggle
+// `representation.wiggle` (a step); Stop stops what plays.
 
 import { derive, type ReadonlyState, State } from '@molstar/core/reactive';
 import { ParamDefinition as PD } from '@molstar/core/util/param-definition';
@@ -91,6 +91,30 @@ function stateArgs(id: StateAnimationId, v: Record<string, unknown>): object {
   return args;
 }
 
+/** v5's wiggle: its mode and amplitude, and what of the scene moves (a structure or a component of one). */
+function wiggleParams(plugin: StructPlugin): PD.Params {
+  const { scene } = plugin.models;
+  const parts = scene.roots.value
+    .filter((n) => n.kind === 'structure')
+    .flatMap((s) => [
+      [`@${s.id}`, s.label] as [string, string],
+      ...scene.children(s.id, 'components').value.map((c): [string, string] => [`@${c.id}`, `${s.label}: ${c.label}`]),
+    ]);
+  const { mode, scale } = plugin.commands.get('representation.wiggle')!.params!(
+    undefined as never,
+    {} as never,
+  ) as unknown as {
+    mode: PD.Select<string>;
+    scale: PD.Base<number>;
+  };
+  return {
+    // (Stop is its Clear)
+    mode: { ...mode, options: mode.options.filter(([v]) => v !== 'clear') },
+    scale: { ...scale, isOptional: false },
+    target: PD.Select<string>('', [['', 'Everything'], ...parts], { label: 'Of' }),
+  } as unknown as PD.Params;
+}
+
 export interface AnimationChoice {
   readonly id: AnimationId;
   readonly title: string;
@@ -142,6 +166,8 @@ export class AnimationModel {
     if (plugin.commands.get('animation.play') && 'animation' in plugin.models)
       for (const id of StateAnimations)
         choices.push({ id, title: AnimationTitles[id], form: new ParamsFormModel(stateAnimationParams(plugin, id)) });
+    if (plugin.commands.get('representation.wiggle'))
+      choices.push({ id: 'wiggle', title: AnimationTitles.wiggle, form: new ParamsFormModel(wiggleParams(plugin)) });
     this.choices = choices;
     this.picked = new State<AnimationId>('spin');
     this.allPlaying = playingNow(plugin);
@@ -152,23 +178,24 @@ export class AnimationModel {
   /** The picked animation's choice. */
   choice(id: AnimationId = this.picked.value): AnimationChoice {
     const c = this.choices.find((x) => x.id === id) ?? this.choices[0];
-    return c.id === 'unwind' ? this.#ofStructures(c) : c;
+    return c.id === 'unwind' || c.id === 'wiggle' ? this.#ofScene(c, c.id) : c;
   }
 
-  #unwind: { readonly of: string; readonly choice: AnimationChoice } | undefined;
+  readonly #ofNow = new Map<AnimationId, { readonly of: string; readonly choice: AnimationChoice }>();
 
-  /** Unwind's form lists the scene's structures: made again as they change, what was set in it kept. */
-  #ofStructures(c: AnimationChoice): AnimationChoice {
-    const { scene } = this.plugin.models;
-    const refs = scene.current.value;
-    const of = JSON.stringify(refs.map((ref) => [ref, scene.get(ref)?.label]));
-    if (this.#unwind?.of !== of) {
-      const was = (this.#unwind?.choice ?? c).form.values.value as Record<string, unknown>;
-      const structure = refs.includes(was.structure as never) ? was.structure : '';
-      const form = new ParamsFormModel(stateAnimationParams(this.plugin, 'unwind'), { ...was, structure } as never);
-      this.#unwind = { of, choice: { ...c, form } };
-    }
-    return this.#unwind!.choice;
+  /** A form that lists parts of the scene: made again as they change, what was set in it kept. */
+  #ofScene(c: AnimationChoice, id: 'unwind' | 'wiggle'): AnimationChoice {
+    const params = id === 'unwind' ? stateAnimationParams(this.plugin, id) : wiggleParams(this.plugin);
+    const key = id === 'unwind' ? 'structure' : 'target';
+    const { options } = params[key] as PD.Select<string>;
+    const of = JSON.stringify(options);
+    const last = this.#ofNow.get(id);
+    if (last?.of === of) return last.choice;
+    const was = (last?.choice ?? c).form.values.value as Record<string, unknown>;
+    const part = options.some(([v]) => v === was[key]) ? was[key] : '';
+    const choice = { ...c, form: new ParamsFormModel(params, { ...was, [key]: part } as never) };
+    this.#ofNow.set(id, { of, choice });
+    return choice;
   }
 
   #run(id: string, args?: object) {
@@ -178,13 +205,16 @@ export class AnimationModel {
   /** The starts under way: a Stop ends each before its next command. */
   readonly #starts = new Set<{ stopped: boolean; done?: Promise<unknown> }>();
 
-  /** Plays the picked animation with its params (what played before stops: one at a time); a Stop meanwhile wins. */
+  /** Plays the picked animation with its params (what played before stops, but a wiggle); a Stop meanwhile wins. */
   play(): Promise<StructResult | undefined> {
     const c = this.choice();
     const values = c.form.values.value as Record<string, unknown>;
     const start: { stopped: boolean; done?: Promise<unknown> } = { stopped: false };
     const work = async (): Promise<StructResult | undefined> => {
-      for (const now of this.allPlaying.value) if (now !== c.id) await stopPlaying(this.plugin, now);
+      // a wiggle is the scene's, a step of its history: it plays beside the others, and only Stop ends it
+      if (c.id !== 'wiggle')
+        for (const now of this.allPlaying.value)
+          if (now !== c.id && now !== 'wiggle') await stopPlaying(this.plugin, now);
       if (start.stopped) return undefined;
       switch (c.id) {
         case 'spin':
@@ -196,6 +226,10 @@ export class AnimationModel {
         }
         case 'snapshots':
           return this.#run('snapshot.play', { restart: !!values.restart });
+        case 'wiggle': {
+          const { target, mode, scale } = values;
+          return this.#run('representation.wiggle', { mode, scale, ...(target ? { target } : {}) });
+        }
         default:
           return this.#run('animation.play', stateArgs(c.id, values));
       }
