@@ -13,7 +13,7 @@ import { QueryLanguages } from '../languages.js';
 // language itself is counted in model's `script/_test/vmd-counts.test.ts`.
 
 const page = readFileSync(
-  new URL('../../../../../../apps/docs/src/content/docs/v6/library/vmd-selections.md', import.meta.url),
+  new URL('../../../../../../apps/docs/src/content/docs/v6/selections/vmd.md', import.meta.url),
   'utf8',
 );
 

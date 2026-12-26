@@ -157,14 +157,14 @@ folder is Struct\*'s, but it is a library, not part of Struct\*'s beta.
 
 **The library**
 
-| Package                                | What                                                                                                                               |
-| -------------------------------------- | ---------------------------------------------------------------------------------------------------------------------------------- |
-| `@molstar/core`                        | utilities, data structures, maths, tasks, the state tree, colours                                                                  |
-| `@molstar/io`                          | readers and writers (CIF, BinaryCIF, PDB, CCP4 and others)                                                                         |
-| `@molstar/model`                       | structures, volumes, shapes, formats, properties, queries                                                                          |
-| `@molstar/graphics`                    | WebGL and WebGPU, geometry, themes, representations, `Canvas3D`                                                                    |
-| `@molstar/mvs-builder`, `@molstar/mvs` | MolViewSpec: the standalone builder, and the runtime that loads it into a plugin                                                   |
-| `@molstar/struct-query-language`       | the structure query languages: MolQL, MolScript and the PyMOL, VMD and Jmol transpilers ([page](/docs/v6/library/query-language/)) |
+| Package                                | What                                                                                                                                  |
+| -------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------- |
+| `@molstar/core`                        | utilities, data structures, maths, tasks, the state tree, colours                                                                     |
+| `@molstar/io`                          | readers and writers (CIF, BinaryCIF, PDB, CCP4 and others)                                                                            |
+| `@molstar/model`                       | structures, volumes, shapes, formats, properties, queries                                                                             |
+| `@molstar/graphics`                    | WebGL and WebGPU, geometry, themes, representations, `Canvas3D`                                                                       |
+| `@molstar/mvs-builder`, `@molstar/mvs` | MolViewSpec: the standalone builder, and the runtime that loads it into a plugin                                                      |
+| `@molstar/struct-query-language`       | the structure query languages: MolQL, MolScript and the PyMOL, VMD and Jmol transpilers ([page](/docs/v6/selections/query-language/)) |
 
 **Tools**: the command-line tools (`@molstar/<name>-cli`, [CLIs](/docs/v6/tools/command-line/)) and the servers
 (`@molstar/<name>-server`, [servers](/docs/v6/tools/servers/)), each installed on its own and run with `npx`.

@@ -108,7 +108,7 @@ mount('app', structure('1tup', show('cartoon', 'polymer'), show('sticks', read))
 
 Each symbol is called, one that takes nothing too (`MolScriptBuilder.struct.generator.all()`). A mistake in one, or an
 argument left out, is an issue that names it. What a text can say is shorter as a text; the languages are in the
-[docs](https://molstar.org/docs/v6/library/query-language/).
+[docs](https://molstar.org/docs/v6/selections/query-language/).
 
 ## A part of your own
 

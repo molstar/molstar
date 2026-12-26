@@ -39,7 +39,7 @@ A page made with it:
 | ChimeraX's selection in a PyMOL command   | `show sticks, "chimerax: ligand :<5"`                                                     |
 | a command none has, or one not done here  | `await plugin.targets.addWords('page', [{ name, about, args, run }])`                     |
 
-[Adding words](https://molstar.org/docs/v6/library/adding-words/) says what `args` and `run` take.
+[Adding words](https://molstar.org/docs/v6/selections/adding-words/) says what `args` and `run` take.
 
 ## Install
 

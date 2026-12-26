@@ -25,10 +25,10 @@ describe('a page as Markdown', () => {
     expect(page).toContain('molstar-view.global.js');
     expect(page).toContain('export const lesson');
     expect(page).not.toMatch(/@author|ExampleCode|ReadmeCode|\?raw/);
-    const story = texts.get('src/content/docs/v6/viewers/story-in-a-page.mdx')!;
+    const story = texts.get('src/content/docs/v6/molviewspec/story-in-a-page.mdx')!;
     for (const quoted of ['<iframe src="https://molstar.org/stories-viewer/', '<mvs-story', 'Show me the pocket'])
       expect(story).toContain(quoted);
-    expect(texts.get('src/content/docs/v6/library/query-language.mdx')).toContain('const { generator');
+    expect(texts.get('src/content/docs/v6/selections/query-language.mdx')).toContain('const { generator');
   });
 
   it('refuses what it cannot say', () => {

@@ -74,15 +74,16 @@ The error says where, and what to write:
 
 ## A word it does not have
 
-[Add it](/docs/v6/library/adding-words/): a name for a selection (`pocket`), or a value for each residue
+[Add it](/docs/v6/selections/adding-words/): a name for a selection (`pocket`), or a value for each residue
 (`conservation > 0.8`).
 
 ## Other languages
 
-MolScript, [VMD](/docs/v6/library/vmd-selections/) and Jmol are read when you name the language:
+MolScript, [VMD](/docs/v6/selections/vmd/) and Jmol are read when you name the language:
 
 ```ts
 plugin.targets.resolve({ select: { query: 'chain A and resid 45 to 60', language: 'vmd' } });
 ```
 
-Translating a selection outside a viewer is [`@molstar/struct-query-language`](/docs/v6/library/query-language/)'s job.
+Translating a selection outside a viewer is [`@molstar/struct-query-language`](/docs/v6/selections/query-language/)'s
+job.

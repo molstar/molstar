@@ -4,7 +4,7 @@ description: "Selecting atoms with VMD's selection language in Mol*: what is rea
 ---
 
 [Struct\*](/docs/v6/viewers/struct/) reads VMD's selections where you name the language; text alone is
-[PyMOL's](/docs/v6/library/pymol-selections/).
+[PyMOL's](/docs/v6/selections/pymol/).
 
 ```ts
 await plugin.commands.run('focus.set', {
@@ -95,6 +95,6 @@ nor are `sequence`, `phi`, `psi`, `user` and `type`.
 
 ## Other languages
 
-A word VMD's language does not have [can be added](/docs/v6/library/adding-words/).
-[PyMOL](/docs/v6/library/pymol-selections/) is what text is read as when you name no language. Translating a selection
-outside a viewer is [`@molstar/struct-query-language`](/docs/v6/library/query-language/)'s job.
+A word VMD's language does not have [can be added](/docs/v6/selections/adding-words/).
+[PyMOL](/docs/v6/selections/pymol/) is what text is read as when you name no language. Translating a selection outside a
+viewer is [`@molstar/struct-query-language`](/docs/v6/selections/query-language/)'s job.

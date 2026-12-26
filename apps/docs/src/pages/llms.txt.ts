@@ -16,14 +16,14 @@ const Needed = [
   'v6/start/in-a-page',
   'v6/start/installation',
   'v6/viewers/embedding-struct',
-  'v6/library/pymol-selections',
-  'v6/library/molviewspec',
+  'v6/selections/pymol',
+  'v6/molviewspec',
   'v6/viewers/seq',
   'v6/library/plugin-composition',
 ];
 /** One line for the languages a selection is written in. */
 const Languages = { PyMOL: 'pymol', VMD: 'vmd', ChimeraX: 'chimerax' };
-const languageId = (name: string) => `v6/library/${name}-selections`;
+const languageId = (name: string) => `v6/selections/${name}`;
 
 export const GET: APIRoute = async ({ site }) => {
   const pages = await textPages();

@@ -36,7 +36,7 @@ authors and for Node scripts that drive a structure plugin without a UI. In a pa
 | one slider, one color input: a value of the scene by a name | `plugin.value('density', 'isovalue')`, `plugin.value('ligand', 'color')`                       |
 | a described scene in a page                                 | `mount` of `@molstar/struct-viewer/mount`                                                      |
 
-[Adding words](https://molstar.org/docs/v6/library/adding-words/) has each form with an example.
+[Adding words](https://molstar.org/docs/v6/selections/adding-words/) has each form with an example.
 
 ## Entries without a contract
 

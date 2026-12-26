@@ -47,7 +47,7 @@ npm install @molstar/struct-viewer@dev
 | just a slider, just a color                        | [One control](#one-control)                                     |
 | your own panel beside the canvas                   | [Your own panel](#your-own-panel)                               |
 | the viewer in your colors                          | [Your own look](#your-own-look)                                 |
-| words of your own in its selections and commands   | [Adding words](/docs/v6/library/adding-words/)                  |
+| words of your own in its selections and commands   | [Adding words](/docs/v6/selections/adding-words/)               |
 | the viewer without a script                        | [the custom element](/docs/v6/viewers/struct/#embedding-struct) |
 
 **The element needs a height.** The canvas and the viewer fill the element they are given. One with no height draws
@@ -85,7 +85,7 @@ lesson, a list a step:
   (`{ chain: 'A', residue: 45 }`), a list of those, or `{ around: 'ligand', radius: 4 }`. Several residues are
   `{ chain: 'A', residues: [111, 132] }`, a range `{ chain: 'A', residues: { from: 45, to: 60 } }`. What a click gives
   as `at` is one too. Another program's text has its language before it (`'vmd: resname REA'`), and what no text says is
-  [MolQL in code](/docs/v6/library/query-language/#in-parts), as the lesson's `read`.
+  [MolQL in code](/docs/v6/selections/query-language/#in-parts), as the lesson's `read`.
 - **Copies**: where the assembly has several of a chain, `show` and `color` are of each, a label, a focus and a
   measurement of the first; `copy` in a place names another, and `s.copies` in a function has the names (`ASM-1`).
 - **Two structures** each lie at their file's coordinates, so two entries mostly lie over each other. Put one on the
@@ -149,7 +149,7 @@ command a line or separated by `;`. A practical whose students write on it:
 - **A selection with a name** is only named: `select pocket, resn REA around 5` draws nothing over your colors. PyMOL's
   `select` with no name and ChimeraX's `select` are drawn, until `deselect` or `select clear`.
 - **Words of your own** are given with the text: `pymol(text, { words: [{ name: 'pocket', about, select }] })`: see
-  [Adding words](/docs/v6/library/adding-words/).
+  [Adding words](/docs/v6/selections/adding-words/).
 - **Not every command is there**: what Mol\* cannot do is refused by its line; what would only adorn is a hint in
   `issues`.
 

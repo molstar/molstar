@@ -110,12 +110,12 @@ throws.
 
 PyMOL, VMD and Jmol are no longer enabled by default in a custom spec. Import
 `@molstar/struct-query-language/transpilers/pymol`, `.../vmd`, `.../jmol` or `.../all` to enable them; the default specs
-and the Viewer import `all`. MolScript is always there. See [the query language](/docs/v6/library/query-language/).
+and the Viewer import `all`. MolScript is always there. See [the query language](/docs/v6/selections/query-language/).
 
 ## Other moves
 
 - **Video export**: the MP4 extension is `@molstar/video-export-extension`, and its names use `Video` for `Mp4`
-  (`VideoExport`, `VideoHeadlessPluginContext`). See [Video export](/docs/v6/graphics/video-export/).
+  (`VideoExport`, `VideoHeadlessPluginContext`). See [Video export](/docs/v6/library/video-export/).
 - **Graphics backend**: the Viewer's `preferWebgl1` option still works, and is now `graphicsBackend` (`'auto'`,
   `'webgpu'`, `'webgl'`, `'webgl2'` or `'webgl1'`). `'auto'`, the default, picks WebGPU where the device supports what
   WebGL2 does. `plugin.canvas3d.webgl` is gone with every backend: `plugin.canvas3d.graphics` is the context, whichever

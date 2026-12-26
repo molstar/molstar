@@ -31,11 +31,20 @@ function v5Redirects(): Record<string, string> {
   return redirects;
 }
 
+/** The v6 pages that moved after they were on the site. */
+const MovedPages = {
+  '/v6/library/molviewspec': `${base}/v6/molviewspec/`,
+  '/v6/library/query-language': `${base}/v6/selections/query-language/`,
+  '/v6/graphics/video-export': `${base}/v6/library/video-export/`,
+  '/v6/representations/blob-surface': `${base}/v6/graphics/blob-surface/`,
+};
+
 export default defineConfig({
   site: 'https://molstar.org',
   base,
   redirects: {
     ...v5Redirects(),
+    ...MovedPages,
     '/': `${base}/${DEFAULT_VERSION}/`,
   },
   // The few images are served as they are: no native image library (sharp) in the workspace.
@@ -73,22 +82,34 @@ export default defineConfig({
               items: [
                 { slug: 'v6/viewers/struct', label: 'Struct*' },
                 { slug: 'v6/viewers/embedding-struct', label: 'Embedding Struct*' },
-                { slug: 'v6/viewers/story-in-a-page', label: 'A story in a web page' },
                 { slug: 'v6/viewers/seq', label: 'Seq*' },
                 { label: 'UI Storybook', link: 'https://molstar.org/ui-storybook/', attrs: { target: '_blank' } },
+              ],
+            },
+            {
+              label: 'Selections and commands',
+              items: [
+                { slug: 'v6/selections', label: 'Overview' },
+                { slug: 'v6/selections/pymol', label: 'PyMOL' },
+                { slug: 'v6/selections/vmd', label: 'VMD' },
+                { slug: 'v6/selections/chimerax', label: 'ChimeraX' },
+                { slug: 'v6/selections/adding-words', label: 'Adding words' },
+                { slug: 'v6/selections/query-language', label: 'Query languages in code' },
+              ],
+            },
+            {
+              label: 'MolViewSpec',
+              items: [
+                { slug: 'v6/molviewspec', label: 'Writing and loading' },
+                { slug: 'v6/molviewspec/story-in-a-page', label: 'A story in a web page' },
               ],
             },
             {
               label: 'Library',
               items: [
                 { slug: 'v6/library/plugin-composition', label: 'Plugin composition' },
-                { slug: 'v6/library/molviewspec', label: 'MolViewSpec' },
-                { slug: 'v6/library/pymol-selections', label: 'PyMOL selections' },
-                { slug: 'v6/library/vmd-selections', label: 'VMD selections' },
-                { slug: 'v6/library/chimerax-selections', label: 'ChimeraX selections' },
-                { slug: 'v6/library/adding-words', label: 'Adding words' },
-                { slug: 'v6/library/query-language', label: 'Structure query languages' },
                 { slug: 'v6/library/headless', label: 'Headless rendering' },
+                { slug: 'v6/library/video-export', label: 'Video export' },
               ],
             },
             {
@@ -99,11 +120,7 @@ export default defineConfig({
                 { slug: 'v6/graphics/composition', label: 'Composition with a host renderer' },
                 { slug: 'v6/graphics/effects', label: 'Writing a screen effect' },
                 { slug: 'v6/graphics/color-and-light', label: 'Colour and light' },
-                { slug: 'v6/graphics/video-export', label: 'Video export' },
-                {
-                  label: 'Representations',
-                  items: [{ slug: 'v6/representations/blob-surface', label: 'Blob surface' }],
-                },
+                { slug: 'v6/graphics/blob-surface', label: 'Blob surface' },
               ],
             },
             {

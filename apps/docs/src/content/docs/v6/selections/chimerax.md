@@ -4,7 +4,7 @@ description: "Selecting atoms with UCSF ChimeraX's atom specifications in Mol*: 
 ---
 
 [Struct\*](/docs/v6/viewers/struct/) reads ChimeraX's selections after `chimerax:`; text alone is
-[PyMOL's](/docs/v6/library/pymol-selections/).
+[PyMOL's](/docs/v6/selections/pymol/).
 
 ```ts
 await plugin.commands.run('focus.set', { target: 'chimerax: /A:45-60' });
@@ -167,6 +167,6 @@ They mean what they mean in any [target](/docs/v6/viewers/struct/), and ChimeraX
 
 ## Other languages
 
-A word ChimeraX's language does not have [can be added](/docs/v6/library/adding-words/); a value for each residue is
+A word ChimeraX's language does not have [can be added](/docs/v6/selections/adding-words/); a value for each residue is
 written `::conservation>0.8`. A MolViewSpec document holds no ChimeraX text: give it the compiled selection,
-[`compileScript('chimerax', …)`](/docs/v6/library/query-language/).
+[`compileScript('chimerax', …)`](/docs/v6/selections/query-language/).

@@ -172,8 +172,6 @@ These were reported as existing on master, rather than refactor regressions.
       `url-format=`), so the file can be loaded twice. Anchor the pattern to `[?&]` or use `URLSearchParams`.
 - [ ] Struct\* sessions: write a story's transition frames as patches. Each is written as a whole scene now, so a story of
       many frames ("terms-of-entrapment", 118 MB) is refused with `struct.session.too-large`. A change of the format.
-- [ ] Struct\*, the sequence band after a redo: a second structure loaded (1cbs, then 1tup) shows in the band; undone and
-  redone, the band stays on the first. The redo of a load should show what the load showed.
 - [ ] Core state: a dependent that comes before its dependency in the tree keeps the old value
       (`packages/core/src/state/_spec/dependencies.md` §4, with the fix). It changes the order of evaluation.
 - [x] Fix two GLSL clipping quirks: the clip functions test the bit `1 << i` of `Clipping.Groups.Flag` (was the

@@ -276,7 +276,7 @@ describe('words not of ChimeraX', () => {
 
 describe('the documentation page', () => {
   const page = readFileSync(
-    new URL('../../../../../../apps/docs/src/content/docs/v6/library/chimerax-selections.md', import.meta.url),
+    new URL('../../../../../../apps/docs/src/content/docs/v6/selections/chimerax.md', import.meta.url),
     'utf8',
   );
   const cells = (row: string) => row.replaceAll('\\|', '|');

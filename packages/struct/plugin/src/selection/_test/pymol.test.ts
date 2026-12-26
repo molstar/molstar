@@ -244,7 +244,7 @@ describe('what is not read says what to write', () => {
 
 describe('the documentation page', () => {
   const page = readFileSync(
-    new URL('../../../../../../apps/docs/src/content/docs/v6/library/pymol-selections.md', import.meta.url),
+    new URL('../../../../../../apps/docs/src/content/docs/v6/selections/pymol.md', import.meta.url),
     'utf8',
   );
 

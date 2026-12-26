@@ -876,7 +876,7 @@ A place as plain data (`src/selection/place.ts`): `event.place()` gives a pick a
   is MolScript where it compiles or its head is a MolScript symbol, else the default language's group. What PyMOL text
   cannot say is an error naming the place and what to write instead (`query-language`, `transpilers/pymol/explain.ts`).
   An object from untyped code that is no target is `struct.target.unreadable`, saying what one looks like. The page of
-  selections in the docs (`pymol-selections.md`) is run by `src/selection/_test/pymol.test.ts`.
+  selections in the docs (`selections/pymol.md`) is run by `src/selection/_test/pymol.test.ts`.
 - **A text may be another in each structure** (`QueryLanguageEntry.perStructure`: ChimeraX's `#1`, its `sel`): read
   whole for its mistakes, compiled for each structure where it is resolved or stored, the expression kept, never the
   number. Numbers a text names choose its structures, so a target of one is never ambiguous; a number nothing has is an
