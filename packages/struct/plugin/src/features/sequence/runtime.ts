@@ -362,12 +362,16 @@ export class SequenceRuntime {
    * A checkpoint restored (an undo, a redo, a failed run). A loaded SeqViewSpec and an edited description are the
    * document: their commit comes back. A description is the view's (`sequence.show` is no step): before the viewer
    * showed anything, or when the structure it described is gone, the band shows the structure it showed, else the
-   * first loaded, else nothing.
+   * first loaded, else nothing. `redone`: what the loads being redone show, which they show again.
    */
-  async restore(saved: SequenceSaved) {
+  async restore(saved: SequenceSaved, redone?: Ref) {
     const loaded = this.#structures();
     const still = (ref: Ref | undefined) => (ref && loaded.includes(ref) ? ref : undefined);
     const shown = this.#state.source.value === 'structure' ? this.#state.structure.value : undefined;
+    if (redone && this.#state.source.value !== 'svs' && (saved === 'none' || saved.source !== 'svs')) {
+      await this.show(redone);
+      return;
+    }
     // the document comes back: a SeqViewSpec, or the description of the structure shown now (its edits)
     if (saved !== 'none' && (saved.source === 'svs' || (saved.structure && saved.structure === still(shown)))) {
       ++this.#shown;

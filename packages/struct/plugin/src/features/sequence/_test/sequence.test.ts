@@ -597,6 +597,36 @@ describe('the sequence feature', () => {
     expect(factsOf(viewerOf(q)).units.map((u) => u.chain)).toEqual(['A']);
   });
 
+  it('a load redone shows what it did when it ran; an undone removal moves no band; the follow off, nothing does', async () => {
+    const q = await make();
+    const a = await load1tup(q);
+    const shown = () => q.models.sequence.structure.value;
+    const b = (await ok<LoadResult>(q.commands.run('data.load-files', { files: [file('1crn.cif')] }))).structures[0];
+    await q.settle();
+    expect(shown()).toBe(b);
+    const move = async (id: 'history.undo' | 'history.redo') => {
+      await ok(q.commands.run(id, {}));
+      await q.settle();
+      return shown();
+    };
+    expect(await move('history.undo')).toBe(a);
+    expect(await move('history.redo')).toBe(b);
+    // both loads undone, then both redone at once: the later one's
+    const [, first] = q.models.history.steps.value;
+    const last = q.models.history.steps.value[0].id;
+    expect(first).toBeDefined();
+    await ok(q.commands.run('history.go', { step: 0 }));
+    await q.settle();
+    expect(shown()).toBeUndefined();
+    await ok(q.commands.run('history.go', { step: last }));
+    await q.settle();
+    expect(shown()).toBe(b);
+    // a removal undone is no load: the band stays where the person put it
+    await ok(q.commands.run('sequence.show', { structure: a }));
+    await ok(q.commands.run('structure.remove', { structure: b }));
+    expect(await move('history.undo')).toBe(a);
+  });
+
   it('a structure removed clears the band; showing it is refused; undo shows it again, redo clears it', async () => {
     const q = await make();
     const ref = await load1tup(q);

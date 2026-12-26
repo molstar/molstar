@@ -258,7 +258,7 @@ export const SvsFormats: readonly StructFormat[] = [
 /**
  * `sequence.behavior.follow` (plugin › Sequence, Behaviors): the band shows the focused structure when the focus moves
  * to another one, and the first structure a load made. A SeqViewSpec keeps its own structure; a focus a replay restores
- * is skipped (`history.restoring`), and an undo or a redo is no load.
+ * is skipped (`history.restoring`); an undo is no load, and a load redone shows what it did (`SequenceRuntime.restore`).
  */
 export const FollowBehavior: StructBehavior<BehaviorParams<'sequence.behavior.follow'>> = {
   id: 'sequence.behavior.follow',
@@ -277,6 +277,7 @@ export const FollowBehavior: StructBehavior<BehaviorParams<'sequence.behavior.fo
     seq().followsLoads = p.load;
     ctx.event('loaded', (e) => {
       const first = e.structures[0];
+      if (p.load && first) seq().loadShows(first);
       if (!p.load || !first || seq().source.value === 'svs' || seq().asked.value === first) return seq().came();
       void ctx.run('sequence.show', { structure: first }).finally(() => seq().came());
     });
@@ -589,6 +590,25 @@ class SequenceModel implements StructSequenceModel {
     );
   }
 
+  /** What a load's band is, by the step the load was: a redo of it shows it again. */
+  readonly #byLoad = new Map<Ref, number>();
+
+  /** A load just done shows this structure. */
+  loadShows(ref: Ref): void {
+    const step = this.#ctx.models.history.steps.value[0]?.id;
+    if (step !== undefined) this.#byLoad.set(ref, step);
+  }
+
+  /** The structure the loads being redone show, the last one's: none in an undo, whose loads were not redoable. */
+  redoneLoad(): Ref | undefined {
+    const redone = new Set(this.#ctx.models.history.redoable.value.map((s) => s.id));
+    let last: Ref | undefined;
+    for (const [ref, step] of this.#byLoad)
+      if (redone.has(step) && this.#ctx.models.scene.structureData(ref) && !(step < (this.#byLoad.get(last!) ?? 0)))
+        last = ref;
+    return last;
+  }
+
   /** Synchronous unless a runtime is being made (a plugin that never used the feature disposes in the same tick). */
   dispose(): void | Promise<void> {
     this.#disposed = true;
@@ -776,7 +796,7 @@ export const Sequence: StructFeature = {
         restore: async (saved) => {
           // before the viewer exists there is nothing to restore
           if (saved === NoCheckpoint && !model.runtime) return;
-          await (await model.make()).restore(saved as SequenceSaved);
+          await (await model.make()).restore(saved as SequenceSaved, model.redoneLoad());
         },
         ofScene: () => model.runtime?.keepView() ?? (() => {}),
       }),

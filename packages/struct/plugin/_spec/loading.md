@@ -488,9 +488,10 @@ and SeqViewSpec loading work with no UI (a host, a test).
   change outside the history; one Seq\* makes outside any run invalidates the earlier steps (`invalidate`). A restore
   brings back a loaded SeqViewSpec, or the description of the structure the band shows now (its edits); otherwise the
   band keeps the structure it shows, else the one saved, else the first loaded, else nothing (an undo never moves the
-  band). An edit during a lane run (a slow load) joins that run's step (plugin › History, the runner's rule): undone
-  with it. An agent's turn or a gesture is the run's `gesture` (`sequence.edit` coalesces): one step; the plugin has no
-  `agent` origin, so an agent's edit runs as the person's.
+  band). A load redone shows its structure, as it did (`sequence.behavior.follow`). An edit during a lane run (a slow
+  load) joins that run's step (plugin › History, the runner's rule): undone with it. An agent's turn or a gesture is the
+  run's `gesture` (`sequence.edit` coalesces): one step; the plugin has no `agent` origin, so an agent's edit runs as
+  the person's.
 - **Band** (`band.ts`, eager and small; Seq\* loads only when the band shows something): per structure the chains shown
   (`label_asym_id`), apart (a section a chain, the chain a block of it: named on its ruler's line, as together; a
   section of a unit alone is a strip with no name) or together, the tracks in order (the built-in ones `ruler`,
