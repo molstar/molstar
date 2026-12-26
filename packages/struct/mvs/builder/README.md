@@ -1,6 +1,24 @@
 # @molstar/mvs-builder
 
-MolViewSpec builder for Mol*: build, validate and export MVS documents without a plugin
+Write MolViewSpec documents: molecular scenes and stories as JSON that Mol* shows.
+
+For a molecule in a web page, start with [`molstar`](https://molstar.org/docs/v6/start/in-a-page/); in an app, with
+[`@molstar/struct-viewer`](https://molstar.org/docs/v6/viewers/embedding-struct/).
+
+```js
+import { MVSData } from '@molstar/mvs-builder';
+
+const mvs = MVSData.createBuilder();
+const structure = mvs
+  .download({ url: 'https://models.rcsb.org/1cbs.bcif' })
+  .parse({ format: 'bcif' })
+  .assemblyStructure();
+structure.component({ selector: 'polymer' }).representation({ type: 'cartoon' }).color({ color: 'steelblue' });
+structure.component({ selector: 'ligand' }).representation({ type: 'ball_and_stick' });
+
+const data = mvs.getState();
+console.log(MVSData.validationIssues(data) ?? MVSData.toMVSJ(data)); // what is wrong, or the document
+```
 
 The standalone MolViewSpec package: the format's trees and schema, a builder for MVS documents, MolScript validation and
 export (MVSJ, MVSX). It has no plugin dependency and ships the `mvs-validate` and `mvs-print-schema` commands. Used by

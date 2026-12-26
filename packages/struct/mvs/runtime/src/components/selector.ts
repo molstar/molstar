@@ -6,11 +6,18 @@
  */
 
 import { SortedArray } from '@molstar/core/data/int';
-import { type ElementIndex, Structure, StructureElement } from '@molstar/model/model/structure';
+import {
+  type ElementIndex,
+  type QueryTurns,
+  type QueryWork,
+  Structure,
+  StructureElement,
+  StructureQuery,
+} from '@molstar/model/model/structure';
 import { structureIntersect } from '@molstar/model/model/structure/query/utils/structure-set';
 import {
   StaticStructureComponentTypes,
-  createStructureComponent,
+  createStructureComponentInParts,
 } from '@molstar/engine/state/helpers/structure-component';
 import { PluginStateObject } from '@molstar/engine/state/objects';
 import { MolScriptBuilder } from '@molstar/struct-query-language/language/builder';
@@ -86,16 +93,61 @@ export const ElementSet = {
   },
 };
 
-/** Return a substructure of `structure` defined by `selector` */
-export function substructureFromSelector(structure: Structure, selector: Selector): Structure {
+/** Return a substructure of `structure` defined by `selector`; `work`: what its query is part of, else the change being made */
+export function substructureFromSelector(structure: Structure, selector: Selector, work?: QueryWork): Structure {
+  return StructureQuery.through(substructureInParts(structure, selector, undefined, work));
+}
+
+/** `substructureFromSelector` in parts (`QueryWorkMeter.runIn`); `turns`: those of the page. */
+export function* substructureInParts(
+  structure: Structure,
+  selector: Selector,
+  turns: QueryTurns | undefined,
+  work?: QueryWork,
+): StructureQuery.Parts<Structure> {
   const pso =
     selector.name === 'annotation'
       ? createMVSAnnotationStructureComponent(structure, { ...selector.params, label: '', nullIfEmpty: false }, {})
-      : createStructureComponent(structure, { type: selector, label: '', nullIfEmpty: false }, { source: structure });
+      : yield* createStructureComponentInParts(
+          structure,
+          { type: selector, label: '', nullIfEmpty: false },
+          { source: structure, work },
+          turns,
+        );
   return PluginStateObject.Molecule.Structure.is(pso) ? pso.data : Structure.Empty;
+}
+
+/** What `askSelector` found, for the next that asks for it: by the selector's own params. */
+const Asked = new WeakMap<object, { root: Structure; found: Structure | Error }>();
+const keyOf = ({ name, params }: Selector) =>
+  name !== 'annotation' && typeof params === 'object' ? params : undefined;
+
+/** Asks beforehand what `substructureFromRootSelector` will, in parts: a theme is made in one go. */
+export function* askSelector(
+  { root }: Structure,
+  selector: Selector,
+  turns: QueryTurns | undefined,
+): Generator<void, void, void> {
+  const key = keyOf(selector);
+  if (!key) return;
+  let found: Structure | Error;
+  try {
+    found = yield* substructureInParts(root, selector, turns);
+  } catch (e) {
+    // (the theme says why not)
+    found = e instanceof Error ? e : new Error(String(e));
+  }
+  Asked.set(key, { root, found });
 }
 
 /** Select against the root structure, then restrict the result to the supplied substructure. */
 export function substructureFromRootSelector(structure: Structure, selector: Selector): Structure {
-  return structureIntersect(structure, substructureFromSelector(structure.root, selector));
+  const { root } = structure;
+  const key = keyOf(selector);
+  const asked = key && Asked.get(key);
+  // (once: what it was asked of may say more later)
+  if (key) Asked.delete(key);
+  const found = asked?.root === root ? asked.found : substructureFromSelector(root, selector);
+  if (found instanceof Error) throw found;
+  return structureIntersect(structure, found);
 }

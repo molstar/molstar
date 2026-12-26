@@ -56,7 +56,7 @@ import { MolstarLoadingContext } from '@molstar/mvs/load';
 import { UpdateTarget, mvsRefTags } from '@molstar/mvs/load-generic';
 import { type Subtree, getChildren } from '@molstar/mvs-builder/tree/generic/tree-schema';
 import { dfs } from '@molstar/mvs-builder/tree/generic/tree-utils';
-import { describeRows } from '@molstar/mvs/helpers/row-label';
+import { describeRows, MolQLSelectionName } from '@molstar/mvs/helpers/row-label';
 import type {
   MolstarKind,
   MolstarNode,
@@ -536,7 +536,7 @@ export function prettyNameFromSelector(selector?: MolstarNodeParams<'component'>
   } else if (Array.isArray(selector)) {
     return describeRows(selector);
   } else if (isMolQLExpression(selector)) {
-    return 'MolQL Selection';
+    return MolQLSelectionName;
   } else {
     return describeRows([selector]);
   }

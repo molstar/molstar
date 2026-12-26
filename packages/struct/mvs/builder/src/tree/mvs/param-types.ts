@@ -9,6 +9,7 @@ import * as iots from 'io-ts';
 import { Expression } from '@molstar/struct-query-language/language/expression';
 import { expressionValidationIssues } from '@molstar/struct-query-language/language/validation';
 import { ColorNames } from '@molstar/mvs-builder/color-names';
+import { hexOfCssColor } from '../../css-color.js';
 import {
   bool,
   dict,
@@ -214,6 +215,9 @@ export const ComponentExpressionT = new iots.Type<ComponentExpressionT>(
   (value) => value,
 );
 
+/** The fields of a component expression. The codec lets others pass: who reads one asks (`@molstar/mvs/selectors`). */
+export const ComponentExpressionFields: readonly string[] = Object.keys(_ComponentExpressionT.props);
+
 /** A MolQL expression serialized as JSON. Symbol and argument names are validated by MVSData and the runtime. */
 export interface MolQLExpressionT {
   molql: unknown;
@@ -343,6 +347,8 @@ const _PrimitiveComponentExpressionT = partial({
   expression_schema: SchemaT,
   expressions: list(ComponentExpressionT),
 });
+/** What a primitive's position has beside a component expression's fields. */
+export const PrimitivePositionFields: readonly string[] = Object.keys(_PrimitiveComponentExpressionT.props);
 /** Primitives-related types */
 export interface PrimitiveComponentExpressionT
   extends ComponentExpressionT,
@@ -559,7 +565,7 @@ export type ColorNameT =
   | 'yellowgreen';
 /** Decide if a string is a valid named color string */
 function isColorNameT(str: any): str is ColorNameT {
-  return str in ColorNames;
+  return typeof str === 'string' && Object.hasOwn(ColorNames, str);
 }
 
 /** `color` parameter values for `color` node in MVS tree */
@@ -569,10 +575,17 @@ export const ColorT = new iots.Type<ColorT>(
   (value, ctx) =>
     isColorT(value)
       ? { _tag: 'Right', right: value as ColorT }
-      : { _tag: 'Left', left: [{ value: value, context: ctx, message: `"${value}" is not a valid color name` }] },
+      : { _tag: 'Left', left: [{ value: value, context: ctx, message: colorProblem(value) }] },
   (value) => value,
 );
-export type ColorT = ColorNameT | HexColorT | `${string}/${string}`; // This is not ideal, but kinda enough for useful autocomplete and catching typos. Specifying the type more accurately would slow down intellisense (`${ColorNameT | HexColorT}/${ColorNameT | HexColorT}` would cause generating all combinations under the hood).
+export type ColorT = ColorNameT | HexColorT | `${string}/${string}` | CssColorT; // This is not ideal, but kinda enough for useful autocomplete and catching typos. Specifying the type more accurately would slow down intellisense (`${ColorNameT | HexColorT}/${ColorNameT | HexColorT}` would cause generating all combinations under the hood).
+/** A color as a page's CSS has it: the builder takes it and writes hex; a document has none. */
+export type CssColorT = `rgb(${string})` | `hsl(${string})`;
+
+function colorProblem(value: unknown): string {
+  const hex = typeof value === 'string' ? hexOfCssColor(value) : undefined;
+  return hex ? `"${value}" is a color of CSS: write "${hex}"` : `"${value}" is not a valid color name`;
+}
 PrimitiveFieldTypes.add(HexColorT);
 PrimitiveFieldTypes.add(ColorNameT);
 PrimitiveFieldTypes.add(ColorT);

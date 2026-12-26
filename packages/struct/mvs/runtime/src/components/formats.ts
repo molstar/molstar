@@ -19,6 +19,7 @@ import { unzip } from '@molstar/core/util/zip/zip';
 import { loadMVS, type MVSLoadOptions } from '@molstar/mvs/load';
 import { MVSData } from '@molstar/mvs-builder/mvs-data';
 import { MVSTransform } from './annotation-structure-component.js';
+import { mapCustomUrls } from '../tree/molstar/custom-urls.js';
 
 /** Plugin state object storing `MVSData` */
 export class Mvs extends SO.Create<{ mvsData: MVSData; sourceUrl?: string }>({ name: 'MVS Data', typeClass: 'Data' }) {}
@@ -135,8 +136,18 @@ export async function loadMVSX(
   plugin: PluginContext,
   runtimeCtx: RuntimeContext,
   data: Uint8Array<ArrayBuffer>,
-  mainFilePathOrOptions?: string | { mainFilePath?: string; doNotClearAssets?: boolean },
-): Promise<{ mvsData: MVSData; sourceUrl: string }> {
+  mainFilePathOrOptions?:
+    | string
+    | {
+        mainFilePath?: string;
+        doNotClearAssets?: boolean;
+        /**
+         * Each file is addressed by its own bytes and path, and the document names it so: one that is the same in the
+         * next archive is the same address, not read again. Default: every file by the bytes of the whole archive.
+         */
+        addressByFile?: boolean;
+      },
+): Promise<{ mvsData: MVSData; sourceUrl: string; urls: string[] }> {
   // TODO: on next major version, streamline mainFilePathOrOptions
   if (typeof mainFilePathOrOptions === 'string') {
     mainFilePathOrOptions = { mainFilePath: mainFilePathOrOptions };
@@ -157,16 +168,43 @@ export async function loadMVSX(
     plugin.log.error('Invalid MVSX file');
     throw err;
   }
+  const byFile = typeof mainFilePathOrOptions === 'object' && !!mainFilePathOrOptions.addressByFile;
+  const urls: string[] = [];
+  const addresses = new Map<string, string>();
   for (const path in files) {
-    const url = arcpUri(archiveId, path);
+    const id = byFile ? `ni,MurmurHash3_128;${murmurHash3_128_fromBytes(files[path], 42)}` : archiveId;
+    const url = arcpUri(id, path);
+    urls.push(url);
+    addresses.set(arcpUri(archiveId, path), url);
+    // (the document itself is read below: held too, a story of 100 MB would stay twice)
+    if (path === mainFilePath) continue;
     // Need to use static assets so they persist accross snapsho
-    ensureUrlAsset(plugin.managers.asset, url, files[path], { isFile: true });
+    await ensureUrlAsset(plugin.managers.asset, url, files[path], { isFile: true });
   }
   const mainFile = files[mainFilePath];
   if (!mainFile) throw new Error(`File ${mainFilePath} not found in the MVSX archive`);
   const mvsData = MVSData.fromMVSJ(decodeUtf8(mainFile));
   const sourceUrl = arcpUri(archiveId, mainFilePath);
-  return { mvsData, sourceUrl };
+  return { mvsData: byFile ? readdressed(mvsData, sourceUrl, addresses) : mvsData, sourceUrl, urls };
+}
+
+/** `data` with each address of a file in `addresses` (as `sourceUrl` resolves it) in its new form. */
+function readdressed(data: MVSData, sourceUrl: string, addresses: ReadonlyMap<string, string>): MVSData {
+  const at = (url: string) => {
+    try {
+      return addresses.get(new URL(url, sourceUrl).href) ?? url;
+    } catch {
+      return url;
+    }
+  };
+  const visit = (value: unknown, key?: string): unknown => {
+    if (typeof value === 'string') return key === 'url' || key === 'uri' ? at(value) : value;
+    if (key === 'custom') value = mapCustomUrls(value as { [key: string]: unknown }, at);
+    if (Array.isArray(value)) return value.map((v) => visit(v));
+    if (typeof value !== 'object' || value === null) return value;
+    return Object.fromEntries(Object.entries(value).map(([k, v]) => [k, visit(v, k)]));
+  };
+  return visit(data) as MVSData;
 }
 
 export async function loadMVSData(
@@ -234,20 +272,28 @@ function arcpUri(archiveId: string, path: string): string {
 }
 
 /** Add a URL asset to asset manager.
- * Skip if an asset with the same URL already exists. */
-function ensureUrlAsset(
+ * Skip if an asset with the same URL and bytes already exists (a session may hold others under an archive's address). */
+async function ensureUrlAsset(
   manager: AssetManager,
   url: string,
   data: Uint8Array<ArrayBuffer>,
   options?: { isFile?: boolean },
 ) {
   const asset = Asset.getUrlAsset(manager, url);
-  if (!manager.has(asset)) {
+  const held = manager.assets.find((a) => Asset.isUrl(a.asset) && a.asset.url === url)?.file;
+  if (!held || !(await hasBytes(held, data))) {
     const filename = url.split('/').pop() ?? 'file';
     // We need to mark files as static resources to prevent deleting them
     // when changing state snapshots.
     manager.set(asset, new File([data], filename), options?.isFile ? { isStatic: true, tag: 'mvsx-file' } : undefined);
   }
+}
+
+async function hasBytes(file: File, bytes: Uint8Array): Promise<boolean> {
+  if (file.size !== bytes.length) return false;
+  const held = new Uint8Array(await file.arrayBuffer());
+  for (let i = 0; i < held.length; i++) if (held[i] !== bytes[i]) return false;
+  return true;
 }
 
 /** Decode bytes to text using UTF-8 encoding */

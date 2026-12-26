@@ -2,7 +2,12 @@
   "name": "@molstar/mvs-builder",
   "version": "6.0.0-dev.1",
   "type": "module",
-  "description": "MolViewSpec builder for Mol*: build, validate and export MVS documents without a plugin",
+  "description": "Write MolViewSpec documents: molecular scenes and stories as JSON that Mol* shows.",
+  "keywords": [
+    "molstar",
+    "molviewspec",
+    "molecular-visualization"
+  ],
   "license": "MIT",
   "repository": {
     "type": "git",

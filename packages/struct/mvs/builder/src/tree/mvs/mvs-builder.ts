@@ -1,5 +1,5 @@
 /**
- * Copyright (c) 2023-2025 mol* contributors, licensed under MIT, See LICENSE file for more info.
+ * Copyright (c) 2023-2026 mol* contributors, licensed under MIT, See LICENSE file for more info.
  *
  * @author Adam Midlik <midlik@gmail.com>
  * @author David Sehnal <david.sehnal@gmail.com>
@@ -8,6 +8,7 @@
 import { deepClone, pickObjectKeys } from '@molstar/mvs-builder/object';
 import { GlobalMetadata } from '@molstar/mvs-builder/mvs-data';
 import type { MVSData_State, Snapshot, SnapshotMetadata } from '@molstar/mvs-builder/mvs-data';
+import { withHexColors } from '../../css-color.js';
 import type { MVSAnimationNodeParams, MVSAnimationSubtree } from '../animation/animation-tree.js';
 import type { CustomProps } from '../generic/tree-schema.js';
 import type { MVSKind, MVSNode, MVSNodeParams, MVSSubtree } from './mvs-tree.js';
@@ -35,7 +36,8 @@ class _Base<TKind extends MVSKind> {
   ) {}
   /** Create a new node, append as child to current _node, and return the new node */
   protected addChild<TChildKind extends MVSKind>(kind: TChildKind, params_: MVSNodeParams<TChildKind> & CustomAndRef) {
-    const { params, custom, ref } = splitParams<MVSNodeParams<TChildKind>>(params_);
+    // (a page's `rgb()` is written as hex)
+    const { params, custom, ref } = splitParams<MVSNodeParams<TChildKind>>(withHexColors(params_));
     const node = {
       kind,
       params,

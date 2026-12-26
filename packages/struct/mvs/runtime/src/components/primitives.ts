@@ -29,7 +29,7 @@ import { Box3D, Sphere3D } from '@molstar/core/math/geometry';
 import { Mat4, Vec3 } from '@molstar/core/math/linear-algebra';
 import { radToDeg } from '@molstar/core/math/misc';
 import { Shape } from '@molstar/model/model/shape';
-import { Structure, StructureElement, StructureSelection } from '@molstar/model/model/structure';
+import { type QueryTurns, Structure, StructureElement, StructureSelection } from '@molstar/model/model/structure';
 import { StructureQueryHelper } from '@molstar/engine/state/helpers/structure-query';
 import { PluginStateObject as SO } from '@molstar/engine/state/objects';
 import { PluginContext } from '@molstar/engine/context';
@@ -47,7 +47,7 @@ import { ParamDefinition as PD } from '@molstar/core/util/param-definition';
 import { capitalize } from '@molstar/core/util/string';
 import { substructureFromRows } from '@molstar/model/model/structure/structure/element/schema-selection/row-structure';
 import type { MVSAnnotationRow } from '@molstar/mvs/helpers/schemas';
-import { isDefined } from '@molstar/core/util/object';
+import { deepEqual, isDefined } from '@molstar/core/util/object';
 import { collectMVSReferences, decodeColor } from '@molstar/mvs/helpers/utils';
 import { addParamDefaults } from '@molstar/mvs-builder/tree/generic/params-schema';
 import { treeValidationIssues } from '@molstar/mvs-builder/tree/generic/tree-validation';
@@ -209,6 +209,51 @@ export const MVSInlinePrimitiveData = MVSTransform({
   },
 });
 
+/** The places a node's shapes found, for the structures they were found in: moved, they are others. */
+const Positions = new WeakMap<
+  PrimitiveBuilderContext,
+  { structures: Record<string, Structure> } & Pick<PrimitiveBuilderContext, 'positionCache' | 'found'>
+>();
+
+function positionsIn(data: PrimitiveBuilderContext, structures: Record<string, Structure>) {
+  const last = Positions.get(data);
+  const refs = Object.keys(structures);
+  if (
+    last &&
+    Object.keys(last.structures).length === refs.length &&
+    refs.every((r) => last.structures[r] === structures[r])
+  )
+    return last;
+  const now = { structures, positionCache: new Map(), found: new Map<string, StructureSelection | Error>() };
+  Positions.set(data, now);
+  return now;
+}
+
+/** The queries of the positions, asked beforehand in parts: a shape asks each when it is drawn, all in one go. */
+function* findPositions(context: PrimitiveBuilderContext, turns: QueryTurns | undefined): Generator<void, void, void> {
+  const { found } = context;
+  const asked: Parameters<typeof selectionAt>[1][] = [];
+  const visit = (x: unknown) => {
+    if (!x || typeof x !== 'object') return;
+    if (isPrimitiveMolQLExpression(x as PrimitivePositionT)) asked.push(x as never);
+    else for (const v of Object.values(x)) visit(v);
+  };
+  for (const { params } of context.primitives) visit(params);
+  for (const position of asked) {
+    const key = JSON.stringify(position);
+    // (one that failed is asked again: alone now, it may be run)
+    if (!found || (found.has(key) && !(found.get(key) instanceof Error))) continue;
+    try {
+      const { molql, structure_ref } = position as { molql: Expression; structure_ref?: string };
+      const pivot = pivotOf(context, structure_ref);
+      found.set(key, (yield* StructureQueryHelper.createAndRunInParts(pivot, molql, turns)).selection);
+    } catch (e) {
+      // (whoever needs it says why not)
+      found.set(key, e instanceof Error ? e : new Error(String(e)));
+    }
+  }
+}
+
 export type MVSBuildPrimitiveShape = typeof MVSBuildPrimitiveShape;
 export const MVSBuildPrimitiveShape = MVSTransform({
   name: 'mvs-build-primitive-shape',
@@ -220,95 +265,135 @@ export const MVSBuildPrimitiveShape = MVSTransform({
     clip: PD.Value<Clip.Props | undefined>(undefined, { isHidden: true }),
   },
 })({
-  apply({ a, params, dependencies }) {
+  // (a structure moved after is measured where it is)
+  followsDecorators: true,
+  apply({ a, params, dependencies }, plugin: PluginContext) {
     const structureRefs = dependencies ? collectMVSReferences([SO.Molecule.Structure], dependencies) : {};
-    const context: PrimitiveBuilderContext = { ...a.data, structureRefs };
-
-    const snapshotKey = { snapshotKey: { ...SnapshotKey, defaultValue: a.data.options?.snapshot_key ?? '' } };
-    const markdownCommands = {
-      markdownCommands: { ...MarkdownCommands, defaultValue: a.data.node?.custom?.molstar_markdown_commands },
-    };
-
-    const label = capitalize(params.kind);
-    if (params.kind === 'mesh') {
-      if (!hasPrimitiveKind(a.data, 'mesh')) return StateObject.Null;
-
-      const customMeshParams = a.data.node.custom?.molstar_mesh_params;
-      return new SO.Shape.Provider(
-        {
-          label,
-          data: context,
-          params: {
-            ...PD.withDefaults(Mesh.Params, {
-              alpha: a.data.options?.opacity ?? 1,
-              clip: params.clip,
-              ...customMeshParams,
-            }),
-            ...snapshotKey,
-            ...markdownCommands,
-          },
-          getShape: (_, data, __, prev: any) => buildPrimitiveMesh(data, prev?.geometry),
-          geometryUtils: Mesh.Utils,
-        },
-        { label },
-      );
-    } else if (params.kind === 'labels') {
-      if (!hasPrimitiveKind(a.data, 'label')) return StateObject.Null;
-
-      const options = a.data.options;
-      const bgColor = options?.label_background_color;
-      const customLabelParams = a.data.node.custom?.molstar_label_params;
-      return new SO.Shape.Provider(
-        {
-          label,
-          data: context,
-          params: {
-            ...PD.withDefaults(DefaultLabelParams, {
-              alpha: a.data.options?.label_opacity ?? 1,
-              attachment: options?.label_attachment ?? 'middle-center',
-              tether: options?.label_show_tether ?? false,
-              tetherLength: options?.label_tether_length ?? 1,
-              background: isDefined(bgColor),
-              backgroundColor: isDefined(bgColor) ? decodeColor(bgColor) : undefined,
-              clip: params.clip,
-              ...customLabelParams,
-            }),
-            ...snapshotKey,
-            ...markdownCommands,
-          },
-          getShape: (_, data, props, prev: any) =>
-            withFontAtlasFonts(props, () => buildPrimitiveLabels(data, prev?.geometry, props)),
-          geometryUtils: Text.Utils,
-        },
-        { label },
-      );
-    } else if (params.kind === 'lines') {
-      if (!hasPrimitiveKind(a.data, 'line')) return StateObject.Null;
-
-      const customLineParams = a.data.node.custom?.molstar_line_params;
-      return new SO.Shape.Provider(
-        {
-          label,
-          data: context,
-          params: {
-            ...PD.withDefaults(Lines.Params, {
-              alpha: a.data.options?.opacity ?? 1,
-              clip: params.clip,
-              ...customLineParams,
-            }),
-            ...snapshotKey,
-            ...markdownCommands,
-          },
-          getShape: (_, data, __, prev: any) => buildPrimitiveLines(data, prev?.geometry),
-          geometryUtils: Lines.Utils,
-        },
-        { label },
-      );
-    }
-
-    return StateObject.Null;
+    const { positionCache, found } = positionsIn(a.data, structureRefs);
+    const context: PrimitiveBuilderContext = { ...a.data, structureRefs, positionCache, found };
+    return plugin.queryWork.run(function* (turns) {
+      yield* findPositions(context, turns);
+      return shapeOf(a, params, context);
+    });
   },
 });
+
+function shapeOf(
+  a: MVSPrimitivesData,
+  params: { kind: 'mesh' | 'labels' | 'lines'; clip?: Clip.Props },
+  context: PrimitiveBuilderContext,
+): SO.Shape.Provider | typeof StateObject.Null {
+  const snapshotKey = { snapshotKey: { ...SnapshotKey, defaultValue: a.data.options?.snapshot_key ?? '' } };
+  const markdownCommands = {
+    markdownCommands: { ...MarkdownCommands, defaultValue: a.data.node?.custom?.molstar_markdown_commands },
+  };
+
+  const label = capitalize(params.kind);
+  if (params.kind === 'mesh') {
+    if (!hasPrimitiveKind(a.data, 'mesh')) return StateObject.Null;
+
+    const customMeshParams = a.data.node.custom?.molstar_mesh_params;
+    return new SO.Shape.Provider(
+      {
+        label,
+        data: context,
+        params: {
+          ...PD.withDefaults(Mesh.Params, {
+            alpha: a.data.options?.opacity ?? 1,
+            clip: params.clip,
+            ...customMeshParams,
+          }),
+          ...snapshotKey,
+          ...markdownCommands,
+        },
+        getShape: (_, data, __, prev: any) => buildPrimitiveMesh(data, prev?.geometry),
+        geometryUtils: Mesh.Utils,
+      },
+      { label },
+    );
+  } else if (params.kind === 'labels') {
+    if (!hasPrimitiveKind(a.data, 'label')) return StateObject.Null;
+
+    const options = a.data.options;
+    const bgColor = options?.label_background_color;
+    const customLabelParams = a.data.node.custom?.molstar_label_params;
+    return new SO.Shape.Provider(
+      {
+        label,
+        data: context,
+        params: {
+          ...PD.withDefaults(DefaultLabelParams, {
+            alpha: a.data.options?.label_opacity ?? 1,
+            attachment: options?.label_attachment ?? 'middle-center',
+            tether: options?.label_show_tether ?? false,
+            tetherLength: options?.label_tether_length ?? 1,
+            background: isDefined(bgColor),
+            backgroundColor: isDefined(bgColor) ? decodeColor(bgColor) : undefined,
+            clip: params.clip,
+            ...customLabelParams,
+          }),
+          ...snapshotKey,
+          ...markdownCommands,
+        },
+        getShape: (_, data, props, prev: any) =>
+          withFontAtlasFonts(props, () => buildPrimitiveLabels(data, prev?.geometry, props)),
+        geometryUtils: Text.Utils,
+      },
+      { label },
+    );
+  } else if (params.kind === 'lines') {
+    if (!hasPrimitiveKind(a.data, 'line')) return StateObject.Null;
+
+    const customLineParams = a.data.node.custom?.molstar_line_params;
+    return new SO.Shape.Provider(
+      {
+        label,
+        data: context,
+        params: {
+          ...PD.withDefaults(Lines.Params, {
+            alpha: a.data.options?.opacity ?? 1,
+            clip: params.clip,
+            ...customLineParams,
+          }),
+          ...snapshotKey,
+          ...markdownCommands,
+        },
+        getShape: (_, data, __, prev: any) => buildPrimitiveLines(data, prev?.geometry),
+        geometryUtils: Lines.Utils,
+      },
+      { label },
+    );
+  }
+
+  return StateObject.Null;
+}
+
+/** The defaults a representation's params were filled with: what of them a document's update changes. */
+const FilledWith = new WeakMap<object, PD.Values>();
+
+/** What is drawn: `params`, those left at the defaults they were filled with at the defaults `provider` has now. */
+function shapeProps(provider: SO.Shape.Provider['data'], params: PD.Values, before?: PD.Values): PD.Values {
+  const defaults = PD.getDefaultValues(provider.params);
+  const filled = FilledWith.get(params) ?? (before && FilledWith.get(before)) ?? defaults;
+  FilledWith.set(params, filled);
+  const props: PD.Values = { ...defaults };
+  for (const [k, v] of Object.entries(params)) if (!(k in filled && deepEqual(v, filled[k]))) props[k] = v;
+  return props;
+}
+
+/** Picked where it has something to do on a click; no longer, as its geometry is (a text is not). */
+function setShapePickable(
+  repr: ShapeRepresentation<any, any, any>,
+  provider: SO.Shape.Provider['data'],
+  props: PD.Values,
+) {
+  if (props.snapshotKey?.trim() || props.markdownCommands)
+    repr.setState({ pickable: true, markerActions: MarkerActions.Highlighting });
+  else if (repr.state.markerActions === MarkerActions.Highlighting) {
+    const { pickable } = provider.geometryUtils.createRenderableState(props as never);
+    repr.setState({ pickable, markerActions: MarkerActions.All });
+  }
+}
 
 export const MVSShapeRepresentation3D = MVSTransform({
   name: 'shape-representation-3d',
@@ -324,28 +409,22 @@ export const MVSShapeRepresentation3D = MVSTransform({
   },
   apply({ a, params }) {
     return Task.create('Shape Representation', async (ctx) => {
-      const props = { ...PD.getDefaultValues(a.data.params), ...params };
+      const props = shapeProps(a.data, params);
       const repr = ShapeRepresentation(a.data.getShape, a.data.geometryUtils);
       await repr.createOrUpdate(props, a.data.data).runInContext(ctx);
 
-      const pickable = !!(params as any).snapshotKey?.trim() || !!(params as any).markdownCommands;
-      if (pickable) {
-        repr.setState({ pickable, markerActions: MarkerActions.Highlighting });
-      }
+      setShapePickable(repr, a.data, props);
 
       return new SO.Shape.Representation3D({ repr, sourceData: a.data }, { label: a.data.label });
     });
   },
-  update({ a, b, newParams }) {
+  update({ a, b, oldParams, newParams }) {
     return Task.create('Shape Representation', async (ctx) => {
-      const props = { ...b.data.repr.props, ...newParams };
+      const props = shapeProps(a.data, newParams, oldParams);
       await b.data.repr.createOrUpdate(props, a.data.data).runInContext(ctx);
       b.data.sourceData = a.data;
 
-      const pickable = !!(newParams as any).snapshotKey?.trim() || !!(newParams as any).markdownCommands;
-      if (pickable) {
-        b.data.repr.setState({ pickable, markerActions: MarkerActions.Highlighting });
-      }
+      setShapePickable(b.data.repr, a.data, props);
 
       return StateTransformer.UpdateResult.Updated;
     });
@@ -368,13 +447,15 @@ const MarkdownCommands = PD.Value<any>(undefined, { isHidden: true });
 
 /* **************************************************** */
 
-interface PrimitiveBuilderContext {
+export interface PrimitiveBuilderContext {
   node: MolstarNode<'primitives'>;
   defaultStructure?: Structure;
   structureRefs: Record<string, Structure | undefined>;
   primitives: MolstarNode<'primitive'>[];
   options: PrimitivesParams;
   positionCache: Map<string, [isDefined: boolean, Sphere3D, Box3D]>;
+  /** What the queries among the positions found (`findPositions`). */
+  found?: Map<string, StructureSelection | Error>;
   instances: Mat4[] | undefined;
   emptySelectionWarningPrinted?: boolean;
 }
@@ -561,26 +642,14 @@ function resolveBasePosition(
 const _EmptySphere = Sphere3D.zero();
 const _EmptyBox = Box3D.zero();
 
-/** Save resolved position into `targetPosition`, `targetSphere`, `targetBox`.
- * Return `true` if the resolved position is defined (i.e. vector or non-empty selection);
- * return `false` if the resolved position is not defined (i.e. empty selection). */
-function resolvePosition(
+/** The atoms a position names, in the structure it is of. */
+function selectionAt(
   context: PrimitiveBuilderContext,
-  position: PrimitivePositionT,
-  targetPosition: Vec3 | undefined,
-  targetSphere: Sphere3D | undefined,
-  targetBox: Box3D | undefined,
-): boolean {
+  position: Exclude<PrimitivePositionT, readonly number[]>,
+): StructureSelection {
   let expr: Expression | undefined;
   let rows: readonly MVSAnnotationRow[] | undefined;
   let pivotRef: string | undefined;
-
-  if (isVector3(position)) {
-    if (targetPosition) Vec3.copy(targetPosition, position as any);
-    if (targetSphere) Sphere3D.set(targetSphere, position as any, 0);
-    if (targetBox) Box3D.set(targetBox, position as any, position as any);
-    return true;
-  }
 
   if (isPrimitiveComponentExpression(position)) {
     rows = position.expressions ?? [position];
@@ -597,9 +666,35 @@ function resolvePosition(
     throw new Error('Invalid primitive potition expression, see console for details.');
   }
 
-  const pivot = !pivotRef ? context.defaultStructure : context.structureRefs[pivotRef];
-  if (!pivot) {
-    throw new Error(`Structure with ref '${pivotRef ?? '<default>'}' not found.`);
+  const pivot = pivotOf(context, pivotRef);
+  // (rows are resolved through the model indices, not by running a MolScript query on every atom)
+  if (rows) return StructureSelection.Singletons(pivot, substructureFromRows(pivot, rows));
+  const found = context.found?.get(JSON.stringify(position));
+  if (found instanceof Error) throw found;
+  return found ?? StructureQueryHelper.createAndRun(pivot, expr!).selection;
+}
+
+function pivotOf(context: PrimitiveBuilderContext, ref: string | undefined): Structure {
+  const pivot = !ref ? context.defaultStructure : context.structureRefs[ref];
+  if (!pivot) throw new Error(`Structure with ref '${ref ?? '<default>'}' not found.`);
+  return pivot;
+}
+
+/** Save resolved position into `targetPosition`, `targetSphere`, `targetBox`.
+ * Return `true` if the resolved position is defined (i.e. vector or non-empty selection);
+ * return `false` if the resolved position is not defined (i.e. empty selection). */
+function resolvePosition(
+  context: PrimitiveBuilderContext,
+  position: PrimitivePositionT,
+  targetPosition: Vec3 | undefined,
+  targetSphere: Sphere3D | undefined,
+  targetBox: Box3D | undefined,
+): boolean {
+  if (isVector3(position)) {
+    if (targetPosition) Vec3.copy(targetPosition, position as any);
+    if (targetSphere) Sphere3D.set(targetSphere, position as any, 0);
+    if (targetBox) Box3D.set(targetBox, position as any, position as any);
+    return true;
   }
 
   const cacheKey = JSON.stringify(position);
@@ -611,10 +706,7 @@ function resolvePosition(
     return isDefined;
   }
 
-  // (rows are resolved through the model indices, not by running a MolScript query on every atom)
-  const selection = rows
-    ? StructureSelection.Singletons(pivot, substructureFromRows(pivot, rows))
-    : StructureQueryHelper.createAndRun(pivot, expr!).selection;
+  const selection = selectionAt(context, position);
 
   let box: Box3D;
   let sphere: Sphere3D;
@@ -1000,11 +1092,26 @@ function computeDistance(
   else return undefined;
 }
 
+/** A measured value as its text: up to 2 decimals, or exactly `custom.molstar_label_digits`. */
+function measured(value: number, node: Pick<MVSNode<'primitive'>, 'custom'>): string {
+  const digits = node.custom?.molstar_label_digits;
+  const text = Number.isInteger(digits) && digits >= 0 && digits <= 6 ? value.toFixed(digits) : `${round(value, 2)}`;
+  // (rounded to nothing it has no sign: "0°", never "-0°")
+  return /^-0(\.0*)?$/.test(text) ? text.slice(1) : text;
+}
+
+/** What is written at a measurement: its value, or the document's own text around it or in its place. */
+const labelText = (template: unknown, name: 'distance' | 'angle', value: string) =>
+  typeof template === 'string' ? template.replace(`{{${name}}}`, () => value) : value;
+
 // /** Return text for distance measurement label/tooltip. */
-function distanceLabel(distance: number, params: PrimitiveParams<'distance_measurement'>): string {
-  const distStr = `${round(distance, 2)} Å`;
-  if (typeof params.label_template === 'string') return params.label_template.replace('{{distance}}', distStr);
-  else return distStr;
+function distanceLabel(
+  distance: number,
+  params: PrimitiveParams<'distance_measurement'>,
+  node: MVSNode<'primitive'>,
+): string {
+  const distStr = `${measured(distance, node)} Å`;
+  return labelText(params.label_template, 'distance', distStr);
 }
 
 function addDistanceMesh(
@@ -1015,7 +1122,7 @@ function addDistanceMesh(
 ) {
   const distance = computeDistance(context, params.start, params.end); // sets lStart, lEnd
   if (distance === undefined) return; // empty substructure in measurement
-  const tooltip = distanceLabel(distance, params);
+  const tooltip = distanceLabel(distance, params, node);
   addTubeMesh(context, state, node, { ...params, tooltip } as any, { skipResolvePosition: true });
 }
 
@@ -1045,7 +1152,7 @@ function addDistanceLabel(
   groups.updateColor(group, params.label_color);
   groups.updateSize(group, size);
 
-  labels.add(distanceLabel(dist, params), labelPos[0], labelPos[1], labelPos[2], 1.05 * params.radius, 1, group);
+  labels.add(distanceLabel(dist, params, node), labelPos[0], labelPos[1], labelPos[2], 1.05 * params.radius, 1, group);
 }
 
 const AngleState = {
@@ -1061,7 +1168,11 @@ const AngleState = {
   label: '',
 };
 
-function syncAngleState(context: PrimitiveBuilderContext, params: PrimitiveParams<'angle_measurement'>): void {
+function syncAngleState(
+  context: PrimitiveBuilderContext,
+  params: PrimitiveParams<'angle_measurement'>,
+  node: MVSNode<'primitive'>,
+): void {
   const aDefined = resolveBasePosition(context, params.a, AngleState.a);
   const bDefined = resolveBasePosition(context, params.b, AngleState.b);
   const cDefined = resolveBasePosition(context, params.c, AngleState.c);
@@ -1072,9 +1183,8 @@ function syncAngleState(context: PrimitiveBuilderContext, params: PrimitiveParam
   Vec3.sub(AngleState.bc, AngleState.c, AngleState.b);
   const value = radToDeg(Vec3.angle(AngleState.ba, AngleState.bc));
 
-  const angle = `${round(value, 2)}\u00B0`;
-  AngleState.label =
-    typeof params.label_template === 'string' ? params.label_template.replace('{{angle}}', angle) : angle;
+  const angle = `${measured(value, node)}\u00B0`;
+  AngleState.label = labelText(params.label_template, 'angle', angle);
 
   if (typeof params.section_radius === 'number') {
     AngleState.radius = params.section_radius;
@@ -1092,7 +1202,7 @@ function addAngleMesh(
   node: MVSNode<'primitive'>,
   params: PrimitiveParams<'angle_measurement'>,
 ) {
-  syncAngleState(context, params);
+  syncAngleState(context, params, node);
   if (!AngleState.isDefined) return; // empty substructure in measurement
 
   const { groups, mesh } = state;
@@ -1148,7 +1258,7 @@ function addAngleLabel(
   params: PrimitiveParams<'angle_measurement'>,
 ) {
   const { labels, groups } = state;
-  syncAngleState(context, params);
+  syncAngleState(context, params, node);
   if (!AngleState.isDefined) return; // empty substructure in measurement
 
   Vec3.normalize(AngleState.ba, AngleState.ba);
@@ -1462,4 +1572,129 @@ function addBoxMesh(
     groups.updateTooltip(mesh.currentGroup, params.tooltip);
     MeshBuilder.addCage(mesh, BoxState.xform, BoxCage(), params.edge_radius, 2, 8);
   }
+}
+
+/* **************************************************** */
+
+/** Where a primitive is: the atoms it is placed by, a point, or `undefined`: atoms that are not there (it is not drawn). */
+export type PrimitivePoint = StructureElement.Loci | Vec3 | undefined;
+
+/** A shape a `primitives` node becomes, as `MVSBuildPrimitiveShape`'s `kind` says it. */
+export type PrimitiveShapeKind = 'mesh' | 'labels' | 'lines';
+const ShapeKinds = { mesh: 'mesh', label: 'labels', line: 'lines' } as const;
+
+function shapesOf(params: PrimitiveParams): PrimitiveShapeKind[] {
+  const { builders, isApplicable } = Builders[params.kind];
+  return (['mesh', 'line', 'label'] as const)
+    .filter(
+      (k) => builders[k] && (isApplicable?.[k] as ((p: PrimitiveParams) => boolean) | undefined)?.(params) !== false,
+    )
+    .map((k) => ShapeKinds[k]);
+}
+
+/** A primitive as a reader's words need it (`_spec/load.md`, Primitives read). */
+export interface PrimitiveReading {
+  readonly kind: PrimitiveKind | 'dihedral_measurement';
+  /** A measurement's, as it is drawn: "2.6 Å", "98°". */
+  readonly value?: string;
+  /** A label's; a measurement's where another than its value is drawn there (`label_template`). */
+  readonly text?: string;
+  /** Which shapes of its node draw it: a measurement's line is the mesh's, its text the labels'. */
+  readonly shapes: readonly PrimitiveShapeKind[];
+  /** A measurement's ends in their order, a line's two, the place of anything else; none of a mesh or lines. */
+  readonly points: readonly PrimitivePoint[];
+  /** The triangles of a mesh, the lines of lines. */
+  readonly count?: number;
+}
+
+/** What measures how many points. */
+const MeasuredPoints = { distance: 2, angle: 3, dihedral: 4 } as const;
+type Measured = keyof typeof MeasuredPoints;
+
+/**
+ * What `custom.molstar_measurement` of a `primitives` node says that its children draw together: a measurement
+ * MolViewSpec has no primitive for (a dihedral of tubes and a label). A document is anybody's: one that does not read is
+ * none.
+ */
+function measurementOf(node: MolstarNode<'primitives'>) {
+  const said = node.custom?.molstar_measurement as { kind?: unknown; points?: unknown } | undefined;
+  if (!said || typeof said !== 'object' || !Array.isArray(said.points)) return undefined;
+  if (typeof said.kind !== 'string' || !Object.hasOwn(MeasuredPoints, said.kind)) return undefined;
+  const kind = said.kind as Measured;
+  if (said.points.length !== MeasuredPoints[kind] || !said.points.every((p) => p && typeof p === 'object')) return;
+  return { kind, points: said.points as PrimitivePositionT[] };
+}
+
+/** The primitives of a node, read: what each is, what it measures and between what. `context`: a shape provider's data. */
+export function readPrimitives(context: PrimitiveBuilderContext): PrimitiveReading[] {
+  const point = (position: PrimitivePositionT): PrimitivePoint => {
+    if (isVector3(position)) return Vec3.fromArray(Vec3(), position as unknown as number[], 0);
+    const selection = selectionAt(context, position);
+    return StructureSelection.isEmpty(selection) ? undefined : StructureSelection.toLociWithSourceUnits(selection);
+  };
+  const measure = (
+    kind: Measured,
+    positions: readonly PrimitivePositionT[],
+    node: Pick<MVSNode<'primitive'>, 'custom'>,
+    shapes: readonly PrimitiveShapeKind[],
+    written?: (value: string) => string,
+  ): PrimitiveReading => {
+    // (measured as it is drawn: from the same places)
+    const at = positions.map((p) => {
+      const v = Vec3();
+      return resolveBasePosition(context, p, v) ? v : undefined;
+    });
+    const reading = { kind: `${kind}_measurement` as const, points: positions.map(point), shapes };
+    if (!at.every(isDefined)) return reading;
+    const [a, b, c, d] = at;
+    let value: string;
+    if (kind === 'distance') value = `${measured(Vec3.distance(a, b), node)} Å`;
+    else {
+      const radians =
+        kind === 'angle' ? Vec3.angle(Vec3.sub(Vec3(), a, b), Vec3.sub(Vec3(), c, b)) : Vec3.dihedralAngle(a, b, c, d);
+      value = `${measured(radToDeg(radians), node)}\u00B0`;
+    }
+    const text = written?.(value) ?? value;
+    return { ...reading, value, ...(text === value ? {} : { text }) };
+  };
+
+  const together = measurementOf(context.node);
+  if (together) {
+    try {
+      const shapes = new Set(context.primitives.flatMap((node) => shapesOf(node.params)));
+      const label = context.primitives.find((node) => node.params.kind === 'label')?.params;
+      const text = label?.kind === 'label' ? label.text : undefined;
+      return [measure(together.kind, together.points, context.node, [...shapes], (value) => text ?? value)];
+    } catch {
+      // (its points are no positions: what is drawn is read)
+    }
+  }
+  return context.primitives.map((node): PrimitiveReading => {
+    const p = node.params;
+    const shapes = shapesOf(p);
+    switch (p.kind) {
+      case 'distance_measurement':
+        return measure('distance', [p.start, p.end], node, shapes, (v) => labelText(p.label_template, 'distance', v));
+      case 'angle_measurement':
+        return measure('angle', [p.a, p.b, p.c], node, shapes, (v) => labelText(p.label_template, 'angle', v));
+      case 'label':
+        return { kind: p.kind, shapes, text: p.text, points: [point(p.position)] };
+      case 'tube':
+        return { kind: p.kind, shapes, points: [point(p.start), point(p.end)] };
+      case 'arrow': {
+        const start = point(p.start);
+        if (p.end) return { kind: p.kind, shapes, points: [start, point(p.end)] };
+        const end = Vec3();
+        const isThere = resolveBasePosition(context, p.start, end);
+        if (p.direction) Vec3.add(end, end, p.direction as unknown as Vec3);
+        return { kind: p.kind, shapes, points: [start, isThere ? end : undefined] };
+      }
+      case 'mesh':
+        return { kind: p.kind, shapes, points: [], count: Math.floor(p.indices.length / 3) };
+      case 'lines':
+        return { kind: p.kind, shapes, points: [], count: Math.floor(p.indices.length / 2) };
+      default:
+        return { kind: p.kind, shapes, points: [point(p.center)] };
+    }
+  });
 }

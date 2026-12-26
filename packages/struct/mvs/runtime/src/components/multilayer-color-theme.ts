@@ -3,21 +3,23 @@
  *
  * @author Adam Midlik <midlik@gmail.com>
  * @author Alexander Rose <alexander.rose@weirdbyte.de>
+ * @author David Sehnal <david.sehnal@gmail.com>
  */
 
 import type { ColorTypeLocation } from '@molstar/graphics/theme/color';
 import type { Location } from '@molstar/model/model/location';
-import { Bond, Structure, StructureElement } from '@molstar/model/model/structure';
+import { Bond, queryMeterOf, Structure, StructureElement } from '@molstar/model/model/structure';
 import { ColorTheme, type LocationColor } from '@molstar/graphics/theme/color';
 import { ColorThemeCategory } from '@molstar/graphics/theme/color/categories';
 import type { ThemeDataContext } from '@molstar/graphics/theme/theme';
+import { Task } from '@molstar/core/task';
 import { deepEqual } from '@molstar/core/util';
 import { Color } from '@molstar/core/util/color';
 import { ColorNames } from '@molstar/core/util/color/names';
 import { ParamDefinition as PD } from '@molstar/core/util/param-definition';
 import { stringToWords } from '@molstar/core/util/string';
 import { isMVSStructure } from './is-mvs-model-prop.js';
-import { ElementSet, SelectorParams, isSelectorAll, substructureFromRootSelector } from './selector.js';
+import { askSelector, ElementSet, SelectorParams, isSelectorAll, substructureFromRootSelector } from './selector.js';
 
 /** Special value that can be used as color with null-like semantic (i.e. "no color provided").
  * By some lucky coincidence, Mol* treats -1 as white. */
@@ -78,8 +80,7 @@ export const DefaultMultilayerColorThemeProps: MultilayerColorThemeProps = {
 /** Return color theme that assigns colors based on a list of nested color themes (layers).
  * The last layer in the list whose selection covers the given location
  * and which provides a valid (non-negative) color value will be used.
- * If a nested theme provider has `ensureCustomProperties` methods, these will not be called automatically
- * (the caller must ensure that any required custom properties be attached). */
+ * What the nested themes read is attached by the provider's `ensureCustomProperties`, given the theme's props. */
 function makeMultilayerColorTheme(
   ctx: ThemeDataContext,
   props: MultilayerColorThemeProps,
@@ -160,11 +161,6 @@ function makeLayers(ctx: ThemeDataContext, props: MultilayerColorThemeProps, col
     if (!themeProvider) {
       console.warn(`Skipping color theme '${layer.theme.name}', cannot find it in registry.`);
       continue;
-    }
-    if (themeProvider.ensureCustomProperties?.attach) {
-      console.warn(
-        `Multilayer color theme: layer "${themeProvider.name}" has ensureCustomProperties.attach method, but Multilayer color theme does not call it. If the layer does not work, make sure you call ensureCustomProperties.attach somewhere.`,
-      );
     }
     const theme = themeProvider.factory(ctx, layer.theme.params);
     switch (theme.granularity) {
@@ -255,7 +251,44 @@ export function makeMultilayerColorThemeProvider(
     defaultValues: DefaultMultilayerColorThemeProps,
     isApplicable: (ctx: ThemeDataContext) => !!ctx.structure && isMVSStructure(ctx.structure),
     getSignatureGranularities: (props) => getSignatureGranularities(props, colorThemeRegistry),
+    ensureCustomProperties: {
+      attach: async (ctx, data, props) => {
+        for (const { provider, params } of layerProviders(props, colorThemeRegistry)) {
+          try {
+            await provider.ensureCustomProperties?.attach(ctx, data, params);
+          } catch (e) {
+            if (Task.isAbort(e)) throw e;
+            // one layer without its data draws nothing over the ones below; the others stay
+            console.warn(`Multilayer color theme: the data of layer "${provider.name}" cannot be read.`, e);
+          }
+        }
+        const { structure } = data;
+        const meter = structure && queryMeterOf(structure);
+        if (!meter) return;
+        await meter.runIn(ctx.runtime, function* (turns) {
+          for (const { selection } of props?.layers ?? []) {
+            if (!isSelectorAll(selection)) yield* askSelector(structure, selection, turns);
+          }
+        });
+      },
+      detach: (data, props) => {
+        for (const { provider, params } of layerProviders(props, colorThemeRegistry)) {
+          provider.ensureCustomProperties?.detach(data, params);
+        }
+      },
+    },
   };
+}
+
+/** The registered providers of the layers' themes, once for each params (they may say what the theme reads). */
+function layerProviders(props: MultilayerColorThemeProps | undefined, registry: ColorTheme.Registry) {
+  const out: { provider: ColorTheme.Provider<any>; params: any }[] = [];
+  for (const { theme } of props?.layers ?? []) {
+    if (!registry.has(theme.name)) continue;
+    if (out.some((o) => o.provider.name === theme.name && deepEqual(o.params, theme.params))) continue;
+    out.push({ provider: registry.get(theme.name) as ColorTheme.Provider<any>, params: theme.params });
+  }
+  return out;
 }
 
 /**
