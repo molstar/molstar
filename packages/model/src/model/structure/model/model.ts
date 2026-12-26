@@ -162,11 +162,26 @@ export namespace Model {
 
       TrajectoryInfo.set(m, { index: i, size: frames.length });
       FrameTime.set(m, { ...f.time, ...(f.step !== undefined ? { step: f.step } : {}) });
+      if (f.velocities) Velocities.set(m, orderedWhenAsked(f.velocities, srcIndexArray));
+      if (f.forces) Forces.set(m, orderedWhenAsked(f.forces, srcIndexArray));
       CoarseGrained.set(m, coarseGrained);
 
       trajectory.push(m);
     }
     return { trajectory, srcIndexArray };
+  }
+
+  /** A frame's vectors in the model's order of atoms, made when first asked: a copy only where the file's differs. */
+  function orderedWhenAsked<T extends { readonly [component: string]: ArrayLike<number> }>(
+    vectors: T,
+    index: ArrayLike<number> | undefined,
+  ): () => T {
+    if (!index) return () => vectors;
+    let made: T | undefined;
+    return () =>
+      (made ??= Object.fromEntries(
+        Object.entries(vectors).map(([k, v]) => [k, Coordinates.getOrderedCoords(v, index)]),
+      ) as unknown as T);
   }
 
   function getSourceIndexArray(model: Model): ArrayLike<number> | undefined {
@@ -288,6 +303,30 @@ export namespace Model {
     },
     set(model: Model, time: FrameTime) {
       return (model._dynamicPropertyData[FrameTimeProp] = time);
+    },
+  };
+
+  const VelocitiesProp = '__Velocities__';
+  export type Velocities = NonNullable<Frame['velocities']>;
+  /** The atoms' velocities in a frame from coordinates, in Å/ps, when its file has them (`Frame.velocities`). */
+  export const Velocities = {
+    get(model: Model): Velocities | undefined {
+      return (model._dynamicPropertyData[VelocitiesProp] as (() => Velocities) | undefined)?.();
+    },
+    set(model: Model, get: () => Velocities) {
+      model._dynamicPropertyData[VelocitiesProp] = get;
+    },
+  };
+
+  const ForcesProp = '__Forces__';
+  export type Forces = NonNullable<Frame['forces']>;
+  /** The forces on the atoms in a frame from coordinates, in kcal/mol/Å, when its file has them (`Frame.forces`). */
+  export const Forces = {
+    get(model: Model): Forces | undefined {
+      return (model._dynamicPropertyData[ForcesProp] as (() => Forces) | undefined)?.();
+    },
+    set(model: Model, get: () => Forces) {
+      model._dynamicPropertyData[ForcesProp] = get;
     },
   };
 

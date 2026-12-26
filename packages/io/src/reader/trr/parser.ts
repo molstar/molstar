@@ -10,14 +10,52 @@
 import { Task } from '@molstar/core/task';
 import { ReaderResult as Result } from '../result.js';
 
+export interface TrrFrame {
+  count: number;
+  /** Å */
+  x: Float32Array;
+  y: Float32Array;
+  z: Float32Array;
+  /** Å/ps, when the frame has them */
+  velocities?: { vx: Float32Array; vy: Float32Array; vz: Float32Array };
+  /** kcal/mol/Å, when the frame has them */
+  forces?: { fx: Float32Array; fy: Float32Array; fz: Float32Array };
+}
+
 export interface TrrFile {
-  frames: { count: number; x: Float32Array; y: Float32Array; z: Float32Array }[];
+  frames: TrrFrame[];
   /** Per frame; undefined for a frame without a box */
   boxes: (number[] | undefined)[];
   /** Per frame, in picoseconds */
   times: number[];
   timeOffset: number;
   deltaTime: number;
+}
+
+/** 1 kJ/mol/nm (GROMACS's unit of force) in kcal/mol/Å */
+const KjPerNmInKcalPerA = 1 / 41.84;
+
+/** A block of three numbers an atom by component, times `scale`; the file's bytes stay as they are, not swapped in place. */
+function readVectors(dv: DataView, offset: number, natoms: number, floatSize: number, scale: number) {
+  const x = new Float32Array(natoms);
+  const y = new Float32Array(natoms);
+  const z = new Float32Array(natoms);
+  if (floatSize === 8) {
+    for (let i = 0; i < natoms; ++i) {
+      x[i] = dv.getFloat64(offset) * scale;
+      y[i] = dv.getFloat64(offset + 8) * scale;
+      z[i] = dv.getFloat64(offset + 16) * scale;
+      offset += 24;
+    }
+  } else {
+    for (let i = 0; i < natoms; ++i) {
+      x[i] = dv.getFloat32(offset) * scale;
+      y[i] = dv.getFloat32(offset + 4) * scale;
+      z[i] = dv.getFloat32(offset + 8) * scale;
+      offset += 12;
+    }
+  }
+  return [x, y, z];
 }
 
 async function parseInternal(data: Uint8Array) {
@@ -92,37 +130,23 @@ async function parseInternal(data: Uint8Array) {
     // ignore, unused
     offset += presSize;
 
+    // a record without positions (velocities or forces saved more often) is no frame: its time and box go with it
     if (coordSize) {
-      const x = new Float32Array(natoms);
-      const y = new Float32Array(natoms);
-      const z = new Float32Array(natoms);
-      if (floatSize === 8) {
-        for (let i = 0; i < natoms; ++i) {
-          x[i] = dv.getFloat64(offset) * 10;
-          y[i] = dv.getFloat64(offset + 8) * 10;
-          z[i] = dv.getFloat64(offset + 16) * 10;
-          offset += 24;
-        }
-      } else {
-        // read, not swapped in place: the file's bytes stay as they are (they are saved, and may be read again)
-        for (let i = 0; i < natoms; ++i) {
-          x[i] = dv.getFloat32(offset) * 10;
-          y[i] = dv.getFloat32(offset + 4) * 10;
-          z[i] = dv.getFloat32(offset + 8) * 10;
-          offset += 12;
-        }
+      const [x, y, z] = readVectors(dv, offset, natoms, floatSize, 10);
+      const frame: TrrFrame = { count: natoms, x, y, z };
+      if (velocitySize) {
+        const [vx, vy, vz] = readVectors(dv, offset + coordSize, natoms, floatSize, 10);
+        frame.velocities = { vx, vy, vz };
       }
-      // a record without positions (velocities or forces saved more often) is no frame: its time and box go with it
-      coordinates.push({ count: natoms, x, y, z });
+      if (forceSize) {
+        const [fx, fy, fz] = readVectors(dv, offset + coordSize + velocitySize, natoms, floatSize, KjPerNmInKcalPerA);
+        frame.forces = { fx, fy, fz };
+      }
+      coordinates.push(frame);
       boxes.push(box as number[] | undefined);
       times.push(time);
     }
-
-    // ignore, unused
-    offset += velocitySize;
-
-    // ignore, unused
-    offset += forceSize;
+    offset += coordSize + velocitySize + forceSize;
 
     if (offset >= data.byteLength) break;
   }

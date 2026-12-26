@@ -43,14 +43,14 @@ export interface Frame {
     readonly xyzOrdering: Frame['xyzOrdering'];
   };
 
-  // optional velocities
+  /** In Å/ps, when the file has them (of a run in reduced units, as in the file); the file's order of atoms */
   readonly velocities?: {
     readonly vx: ArrayLike<number>;
     readonly vy: ArrayLike<number>;
     readonly vz: ArrayLike<number>;
   };
 
-  // optional forces
+  /** In kcal/mol/Å, when the file has them (of a run in reduced units, as in the file); the file's order of atoms */
   readonly forces?: {
     readonly fx: ArrayLike<number>;
     readonly fy: ArrayLike<number>;
@@ -201,7 +201,8 @@ namespace Coordinates {
     return ret;
   }
 
-  function getOrderedCoords(xs: ArrayLike<number>, index: ArrayLike<number>) {
+  /** A copy of values per atom of the file in the order `index` gives (`atomSourceIndex`). */
+  export function getOrderedCoords(xs: ArrayLike<number>, index: ArrayLike<number>) {
     const ret = new Float32Array(xs.length);
 
     for (let i = 0, _i = xs.length; i < _i; i++) {

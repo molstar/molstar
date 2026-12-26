@@ -77,17 +77,24 @@ export interface NetcdfOptions {
   frames?: number;
   timeUnits?: string;
   timeScale?: number;
+  /** 3 values an atom, the same in every frame; the atoms are at the origin */
+  velocities?: number[];
+  velocityUnits?: string;
+  velocityScale?: number;
+  forces?: number[];
+  forceUnits?: string;
   /** per frame, Å and degrees */
   cellLengths?: number[];
   cellAngles?: number[];
 }
 
-/** An AMBER NetCDF trajectory (version 3, classic) of one atom at the origin. */
+/** An AMBER NetCDF trajectory (version 3, classic) of atoms at the origin: one, or as many as have velocities or forces. */
 export function netcdf(o: NetcdfOptions) {
   const Char = 2;
   const Float = 5;
   const Double = 6;
   const frames = o.times?.length ?? o.frames ?? 1;
+  const atoms = (o.velocities ?? o.forces ?? [0, 0, 0]).length / 3;
   type Attribute = [name: string, value: string | number];
   interface Variable {
     name: string;
@@ -108,9 +115,18 @@ export function netcdf(o: NetcdfOptions) {
     dimensions: [0, 1, 2],
     attributes: [['units', 'angstrom']],
     type: Float,
-    size: 12,
-    values: () => [0, 0, 0],
+    size: atoms * 12,
+    values: () => new Array(atoms * 3).fill(0),
   });
+  for (const [name, value, units, scale] of [
+    ['velocities', o.velocities, o.velocityUnits ?? 'angstrom/picosecond', o.velocityScale],
+    ['forces', o.forces, o.forceUnits ?? 'kilocalorie/mole/angstrom', undefined],
+  ] as const) {
+    if (!value) continue;
+    const attributes: Attribute[] = [['units', units]];
+    if (scale !== undefined) attributes.push(['scale_factor', scale]);
+    variables.push({ name, dimensions: [0, 1, 2], attributes, type: Float, size: atoms * 12, values: () => value });
+  }
   for (const [name, value] of [
     ['cell_lengths', o.cellLengths],
     ['cell_angles', o.cellAngles],
@@ -127,7 +143,7 @@ export function netcdf(o: NetcdfOptions) {
     w.int(10, 3);
     for (const [name, size] of [
       ['frame', 0],
-      ['atom', 1],
+      ['atom', atoms],
       ['spatial', 3],
     ] as const) {
       w.int(name.length);

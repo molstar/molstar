@@ -35,6 +35,8 @@ export function coordinatesFromTrr(file: TrrFile): Task<Coordinates> {
         x: file.frames[i].x,
         y: file.frames[i].y,
         z: file.frames[i].z,
+        velocities: file.frames[i].velocities,
+        forces: file.frames[i].forces,
         xyzOrdering: { isIdentity: true },
         time: Time(file.times[i], 'ps'),
       });

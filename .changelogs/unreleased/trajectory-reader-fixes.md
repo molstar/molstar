@@ -25,6 +25,8 @@
 - [5.x] AMBER topologies: elements from the file's atomic numbers (`PrmtopFile.atomicNumber`), not guessed from the
   names
 - [5.x] Show the bonds a coarse-grained (Martini) topology lists: the distance limits of atoms hid them; up to 10 Å now
+- Add `Model.Velocities` (Å/ps) and `Model.Forces` (kcal/mol/Å): those of a trajectory's frame, whenever its TRR or
+  AMBER NetCDF file has them; they were dropped
 - Add `Model.FrameTime`: when a trajectory's frame was saved, with its simulation step when the file has it
 
 ## Graphics

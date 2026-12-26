@@ -62,8 +62,11 @@ whose atom, residue and chain tables equal the previous one's (`createModels`).
   each frame's own from the file, never rebuilt from the first interval (runs pause, are joined, change stride), in `ps`
   (DCD, XTC, TRR, NetCDF) or, where the file has no time, in `step` (LAMMPS dumps); `step` when the file says which
   simulation step a frame is (DCD, LAMMPS dumps), to match box files by; a frame's model has both (`Model.FrameTime`,
-  dynamic); `coordinatesWithXsc` (`formats/structure/namd-xsc.ts`) gives frames a NAMD `.xsc`/`.xst` file's boxes, the
-  last entry at or before their step, the corner the file's center less half of a + b + c.
+  dynamic). Velocities (Å/ps) and forces (kcal/mol/Å) are kept whenever the file has them (TRR, NetCDF), on the frame's
+  model too (`Model.Velocities`, `Model.Forces`, dynamic, in the model's order of atoms, made when first asked): behind
+  an option they would be missing without a message. `coordinatesWithXsc` (`formats/structure/namd-xsc.ts`) gives frames
+  a NAMD `.xsc`/`.xst` file's boxes, the last entry at or before their step, the corner the file's center less half of
+  a + b + c.
 - `Topology` (`topology/topology.ts`): `BasicData` plus bonds as index pairs; combined with coordinates into a
   trajectory whose frames share one `IndexPairBonds`, limited by the elements' distances, or for a coarse-grained model
   (`Model.isCoarseGrained`) by 10 Å: beads are bonded further apart than atoms, and a limit keeps the bonds of a
