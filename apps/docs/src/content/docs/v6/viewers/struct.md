@@ -101,5 +101,33 @@ A typed range reads the author's numbers whatever the ruler shows (`A:100-102`);
 answer says which it took where the two differ, and which chain where the letter is another chain's in the file. One
 copy of a chain in an assembly is named by its operator: `A (ASM-2):100`.
 
+### What the browser keeps
+
+A viewer you embed keeps nothing between visits unless you give it a storage. With one it keeps the settings a person
+changed and the layout (panels, theme), and nothing of what they looked at: no structure, no scene.
+`config.persist.keep` chooses, one switch for each:
+
+| `keep`     | What                                                                            | Default |
+| ---------- | ------------------------------------------------------------------------------- | ------- |
+| `settings` | the settings changed; `['device']` keeps those areas only                       | on      |
+| `layout`   | the panels and their sizes, the theme                                           | on      |
+| `presets`  | the looks saved by `preset.save-current`                                        | off     |
+| `sessions` | sessions saved in the browser                                                   | off     |
+| `restore`  | the scene after each step (written only: the viewer does not open it again yet) | off     |
+
+```ts
+import { createStructPlugin } from '@molstar/struct-plugin';
+import { DefaultStructPluginSpec } from '@molstar/struct-plugin/default';
+import { browserStorage, domPorts } from '@molstar/struct-viewer';
+
+const spec = DefaultStructPluginSpec();
+const plugin = await createStructPlugin(
+  { ...spec, config: { ...spec.config, persist: { keep: { layout: false, presets: true } } } },
+  { ...domPorts(), storage: browserStorage(), persistKey: 'my-app' },
+);
+```
+
+What is not kept still works until the page closes. Settings › Storage lists what is kept, and forgets it.
+
 The full documentation (concepts, features, extending, embedding, performance) is in the
 [UI Storybook](https://molstar.org/ui-storybook/), under **Struct\* › Viewer › Docs**.

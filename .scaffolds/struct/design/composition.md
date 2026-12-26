@@ -425,7 +425,7 @@ config item now its params. Each has a Configuration row in that design.
 | `look.behavior.background-follows-ui` | state `settings` (`uiTheme`) | `canvas.set-shown-background` (view: the color drawn over the look's own, never saved, no undo step) | `light`: white, `dark`: black | off | themes.md |
 | `audio.behavior.stop-on-step` | event `snapshot`, `applied` (the snapshots feature's, once per step shown, whichever path showed it) | `audio.stop` while audio plays or loads | none | off | markdown.md |
 | `annotation.behavior.offer-on-load` | event `loaded`, origin `person` | `annotation.offer` | none | on | formats.md |
-| `core.behavior.keep-light` | event `history` (committed, undone, redone) | `session.keep-light` (`safe`, `view`: writes the restore slot only; the store debounces) | none | off; the app's `?restore` on | persistence.md |
+| `core.behavior.keep-light` | event `history` (committed, undone, redone) | `session.keep-light` (`safe`, `view`: writes the restore slot only; the store debounces) | none | with `config.persist.keep.restore` | persistence.md |
 | `snapshots.behavior.click-links` | gesture `canvas.click-link` (a click on a visual whose props link: `snapshotKey`, `markdownCommands`), plain, Interact mode | `snapshot.follow-link`: its step, else its link commands through the link table, each as `link` | none | on | markdown.md |
 | `core.behavior.pointer-bindings` | gestures `*`: every surface, before the event | the table's command for the gesture, surface, modifiers and click mode | `table`: the interaction matrix | on | events.md |
 | `core.behavior.keys` | keys `*`: every scope | the keymap's command for the key in the nearest scope | `table`: none over the commands' `shortcut`s | on | commands.md |

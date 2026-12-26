@@ -122,9 +122,10 @@ an animation is set beside the scene it plays, and is no place of its own.
 (`settings-model.ts`, tested in Node). One tab for the canvas and the preferences (the author, 2026-11-30): two parts,
 each headed with what it is (hidden, heading too, while the search finds nothing in it). **The canvas** first (Looks ›
 Canvas settings), "Part of the scene: undone step by step, saved in snapshots and sessions"; then **the preferences**,
-"Yours: kept between visits, never in a snapshot or a session". Opened at `canvas` or a canvas section
-(`view.open { section }`, the toolbar's Canvas settings; `lookFocus`'s `<section>|<words>` sets the search too), it
-scrolls to the canvas's part. `core.card.canvas` and `canvas` are retired names for it (`RetiredParts`).
+"Yours: kept between visits, never in a snapshot or a session" (without "kept between visits" where not all of it is).
+Opened at `canvas` or a canvas section (`view.open { section }`, the toolbar's Canvas settings; `lookFocus`'s
+`<section>|<words>` sets the search too), it scrolls to the canvas's part. `core.card.canvas` and `canvas` are retired
+names for it (`RetiredParts`).
 
 - **Search**: one field over everything (ui's `searchParams` per form, a group's title taking its words first; a
   behavior by its category, label, description and id; Storage by its stores): only what matches shows, its sections
@@ -889,7 +890,8 @@ database ids (v5's order), any URL.
 
 `apps/struct-viewer`: `compose.ts` is the composition root (`appPluginSpec`: `FullStructPluginSpec` with the canvas
 parts the first picture draws with in the start and loaders for those off by default, plugin › Canvas › Parts;
-`appPorts`: `domPorts()`, `browserStorage()` and `persistKey: 'struct-viewer'`, `domPorts()` alone when embedded;
+`appPorts`: `domPorts()`, `browserStorage()` and `persistKey: 'struct-viewer'`, `domPorts()` alone when embedded; what
+is kept there is the plugin's default, plugin › Persistence, or `composeApp`'s `keep`, without `layout` no theme either;
 `appViewerSpec`: the default viewer spec with the extensions' parts (`appViewerParts`), embedded by `?embedded=1` only;
 `composeApp`: the URL's options over them, Hosts; `createViewer`: the embedding call over the same composition, Hosts ›
 Embedding), `url.ts` the URL (Hosts › Parameters: options, the loads after ready in F-URL-1's order as origin `url`,

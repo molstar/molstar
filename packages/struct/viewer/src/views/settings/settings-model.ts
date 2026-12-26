@@ -443,7 +443,10 @@ export class SettingsViewModel {
     const r = await this.#run('storage.list', {});
     if (!r.ok) return;
     // no store that keeps between visits composed (the settings model says): what it holds is the visit's only
-    this.storage.set(this.plugin.models.settings.keeps ? (r.value as readonly StoredRow[]) : 'none');
+    // (or nothing kept by the host's choice, and nothing left from before)
+    const { keeps, keepsAny } = this.plugin.models.settings;
+    const rows = r.value as readonly StoredRow[];
+    this.storage.set(keeps && (keepsAny || rows.length) ? rows : 'none');
     // a list read again (a reload, after a Forget) asks again before Forget everything
     this.confirming.set(false);
   }

@@ -7,7 +7,7 @@
 // The core feature (plugin › Composition, Built-in features): always first, never removed. The plugin makes what it
 // stands for (the context, the commands, the history, the log); its commands are undo, redo and the move to a step,
 // refused with their reason and code (`when`) while there is nothing to move (plugin › History). Its behaviors:
-// `core.behavior.keep-light` (off) keeps the scene for the next visit after each step; `core.behavior.pointer-bindings`
+// `core.behavior.keep-light` (with `config.persist.keep.restore`) keeps the scene for the next visit after each step; `core.behavior.pointer-bindings`
 // runs a gesture's command (plugin › Events › Bindings). The keys are the `keys` feature's (plugin › Keys), the tools
 // the `tools` feature's (plugin › Tools › Tool mode).
 
@@ -120,7 +120,7 @@ export function historyCommands(history: HistoryModel<Checkpoint>, loads: LoadsM
 
 declare module '../../behaviors/types.js' {
   interface StructBehaviorTable {
-    /** Off (the app's `?restore` on): each history step runs `session.keep-light` (safe). */
+    /** Composed with `config.persist.keep.restore` only: each history step runs `session.keep-light` (safe). */
     'core.behavior.keep-light': Record<never, never>;
   }
 }
@@ -132,7 +132,7 @@ export function historyMark(history: HistoryModel<Checkpoint>): string {
 }
 
 /**
- * `core.behavior.keep-light` (off): each step committed, undone or redone runs `session.keep-light`, as the step's
+ * `core.behavior.keep-light` (composed with `config.persist.keep.restore` only, on then): each step committed, undone or redone runs `session.keep-light`, as the step's
  * origin (the command is `safe`, so a link's step is kept too).
  */
 export const KeepLight: StructBehavior<BehaviorParams<'core.behavior.keep-light'>> = {
@@ -140,7 +140,7 @@ export const KeepLight: StructBehavior<BehaviorParams<'core.behavior.keep-light'
   label: 'Keep the scene for the next visit',
   description: 'After each step, keep the scene (without held files) to restore on the next visit',
   params: {},
-  enabled: false,
+  enabled: true,
   triggers: [{ event: 'history' }],
   register(ctx) {
     // debounced: steps while a keep runs are kept once after it, and only when the keep read an older history (as the

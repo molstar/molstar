@@ -457,7 +457,11 @@ export function presetCommands(ctx: StructFeatureContext, deps: ApplyDeps): Stru
       const data: SavedPresetData = { id, title, components };
       await stores.writeItem('presets', id, data);
       await loadSaved(deps);
-      return { data: { id }, message: `Saved '${title}'`, changed: true };
+      return {
+        data: { id },
+        message: `Saved '${title}'${stores.keepsStore('presets') ? '' : ' for this visit'}`,
+        changed: true,
+      };
     },
   };
 
@@ -474,7 +478,7 @@ export function presetCommands(ctx: StructFeatureContext, deps: ApplyDeps): Stru
         throw codedError('struct.preset.not-saved', `No saved preset '${args.id}' of yours`);
       }
       const stores = deps.stores()!;
-      await stores.forget('presets', args.id);
+      await stores.removeItem('presets', args.id);
       await loadSaved(deps);
       return { message: `Removed '${saved.title}'`, changed: true };
     },

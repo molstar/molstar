@@ -402,7 +402,11 @@ export const SettingsPanel = domView<StructViewContext>(({ ctx }) => {
         <PartHeading
           id="preferences"
           title="Preferences"
-          note="Yours: kept between visits, never in a snapshot or a session."
+          note={
+            ctx.plugin.models.settings.keepsAll
+              ? 'Yours: kept between visits, never in a snapshot or a session.'
+              : 'Yours: never in a snapshot or a session.'
+          }
           shown={prefsShown}
         />
         {/* by the group itself: a device group is made again when what the canvas draws changes its rows */}

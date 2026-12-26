@@ -302,15 +302,25 @@ opening a session never changes a preference.
 
 ### Stores
 
-| Store      | What                                                                                    | Budget (`config.persist.*`) |
-| ---------- | --------------------------------------------------------------------------------------- | --------------------------- |
-| `settings` | the settings areas' differences from their defaults, by area                            | 64 KB                       |
-| `keymap`   | nothing the plugin keeps: the keys are `settings`' (`behaviors.core.behavior.keys`)     | 16 KB                       |
-| `layout`   | the `layout` area                                                                       | 16 KB                       |
-| `presets`  | saved looks, by id under an index                                                       | 100 items, 2 MB             |
-| `sessions` | sessions kept in the browser, by id under an index (`sessions.enabled`, off by default) | 20 items, 500 MB            |
-| `restore`  | the light restore, replaced                                                             | 10 MB                       |
+| Store      | What                                                                                | Budget (`config.persist.*`) |
+| ---------- | ----------------------------------------------------------------------------------- | --------------------------- |
+| `settings` | the settings areas' differences from their defaults, by area                        | 64 KB                       |
+| `keymap`   | nothing the plugin keeps: the keys are `settings`' (`behaviors.core.behavior.keys`) | 16 KB                       |
+| `layout`   | the `layout` area                                                                   | 16 KB                       |
+| `presets`  | saved looks, by id under an index                                                   | 100 items, 2 MB             |
+| `sessions` | sessions kept in the browser, by id under an index                                  | 20 items, 500 MB            |
+| `restore`  | the light restore, replaced                                                         | 10 MB                       |
 
+- **What is kept is `config.persist.keep`**, a switch a store: `settings` (every area's, none, or the areas named:
+  `['device']`), `layout`, `presets`, `sessions`, `restore`. By default the settings and the layout: what is the same
+  for any structure. Why: a viewer opens on what it is asked for, not on what the last visit had; what a person looked
+  at stays on the machine only where the host says so. What is not kept works for the visit (a saved look "for this
+  visit"), is neither read nor written, and an area not kept is left as it is by another tab's write; a session is
+  refused (it is only for the next visit), the scene is not written. What an earlier composition kept of it is still
+  listed and can be forgotten (which resets no value of the visit), and an area not kept here is written back as it was.
+  An override that turns `core.behavior.keep-light` on without `keep.restore` fails the creation.
+- **`keep.restore` is the light restore's one switch**: `core.behavior.keep-light` is composed (and on) with it only, so
+  Settings offers no switch that keeps the scene in a viewer that does not. Nothing opens the kept scene yet.
 - A value carries its version and time. A reader migrates a known older version (`migrations[store][from]`), items too,
   and drops a newer or unknown one, or one whose migration throws, with one info line (`struct.storage.dropped`), the
   defaults used; a read never rejects for it.

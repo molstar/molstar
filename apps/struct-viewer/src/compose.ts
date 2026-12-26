@@ -14,6 +14,7 @@ import {
   type StructPluginOptions,
   type StructPluginSpec,
 } from '@molstar/struct-plugin';
+import type { PersistKeep } from '@molstar/struct-plugin/persistence/stores';
 import { Anvil } from '@molstar/anvil-extension/struct-plugin';
 import { AnvilViews } from '@molstar/anvil-extension/struct-viewer';
 import { AssemblySymmetry } from '@molstar/assembly-symmetry-extension/struct-plugin';
@@ -151,8 +152,8 @@ export function appPluginSpec(): StructPluginSpec {
 }
 
 /**
- * The app's ports: the page's, the browser's storage and the app's key in it (the settings, the layout and what the
- * person saved are the app's to keep). An embedded viewer keeps nothing: several sit on one page.
+ * The app's ports: the page's, the browser's storage and the app's key in it (what is kept there is the plugin's
+ * `config.persist.keep`: the settings and the layout). An embedded viewer keeps nothing: several sit on one page.
  */
 export function appPorts(url: Partial<Pick<UrlOptions, 'embedded'>> = {}): StructPluginOptions {
   return url.embedded ? domPorts() : { ...domPorts(), storage: browserStorage(), persistKey: 'struct-viewer' };
@@ -209,6 +210,11 @@ export interface ComposeOptions {
   readonly ports?: StructPluginOptions;
   /** The canvas host for the stage; default the page's (`domCanvasHost`), `null` none (a test in jsdom). */
   readonly canvasHost?: CanvasHostMaker | null;
+  /**
+   * What the browser keeps, over the default (`config.persist.keep`: the settings and the layout, nothing of the scene);
+   * without `layout` not the theme either.
+   */
+  readonly keep?: Partial<PersistKeep>;
   /** Where the theme is kept; default the page's `localStorage` (a test's own). */
   readonly themeStorage?: ThemeStorage;
   /** What Reload reloads and keeps the scene in; default the page (viewer › The app › Reload). */
@@ -272,10 +278,18 @@ export async function composeApp(
   options: ComposeOptions = {},
 ): Promise<{ plugin: StructPlugin; viewer: StructViewer; loaded: Promise<boolean> }> {
   const url = readUrlOptions(search);
-  const plugin = await createStructPlugin(hostPluginSpec(appPluginSpec(), url.options), options.ports ?? appPorts(url));
+  const base = appPluginSpec();
+  const pluginSpec: StructPluginSpec = options.keep
+    ? { ...base, config: { ...base.config, persist: { ...base.config?.persist, keep: options.keep } } }
+    : base;
+  const plugin = await createStructPlugin(hostPluginSpec(pluginSpec, url.options), options.ports ?? appPorts(url));
+  // the theme is the layout's, kept beside it for the first paint
+  const keepsTheme = !url.embedded && plugin.config.persist.keep.layout;
   // (a test's jsdom has no marks)
   performance.mark?.('struct-viewer:plugin');
   const store = themeStore(ThemeStorageKey, options.themeStorage);
+  // one kept before would still be painted first, by the page's early script
+  if (!url.embedded && !keepsTheme) store.forget();
   let viewer: StructViewer | undefined;
   // an embedded viewer's page is another's to reload
   const page = url.embedded ? undefined : (options.page ?? thisPage());
@@ -283,7 +297,7 @@ export async function composeApp(
   try {
     // the theme the browser kept is the person's pick (the page's inline script has set the same one before the first
     // paint); a theme the URL names is this visit's, over it; an embedded viewer neither reads nor writes the key
-    const stored = url.embedded || url.options.theme ? undefined : store.read();
+    const stored = !keepsTheme || url.options.theme ? undefined : store.read();
     if (stored) await plugin.commands.run('settings.set', { area: 'layout', values: { theme: stored } });
     const kept = new State<readonly KeptItem[]>([]);
     const canvasHost = options.canvasHost === undefined ? hostCanvasHost(url.options) : options.canvasHost;
@@ -299,7 +313,7 @@ export async function composeApp(
       if (c.status === 'ready') performance.mark?.('struct-viewer:canvas');
     });
     // a theme the URL names is this visit's: the page follows it, the kept one stays as the person left it
-    if (!url.embedded) followTheme(viewer, store, !url.options.theme, kept);
+    if (!url.embedded) followTheme(viewer, store, keepsTheme && !url.options.theme, kept);
     const { status } = viewer;
     let stopFetch: (() => void) | undefined;
     const releaseReload = reload && setPageReload(() => reload.run(plugin, status));

@@ -151,7 +151,8 @@ export function sessionCommands(ctx: StructFeatureContext, part: SessionPart): S
     record: false,
     async run() {
       const stores = storesOf(config);
-      if (!stores) return { changed: false, message: 'This viewer keeps nothing between visits' };
+      if (!stores?.config.keep.restore)
+        return { changed: false, message: 'This viewer does not keep the scene between visits' };
       // a tree in JSON, held files left out (they are not kept between visits)
       const json = { ...config, session: { ...config.session, encoding: 'json' as const } };
       const { saveSession } = await io();

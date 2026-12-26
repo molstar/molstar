@@ -14,7 +14,7 @@ import { DefaultStructViewerSpec } from '@molstar/struct-viewer';
 import { ThemeNames as Themes, type ThemeStorage, themeStore } from '@molstar/ui/styles/theme';
 import { memoryStorage } from '@molstar/struct-plugin';
 import { fixtureAssets, manualClock } from '@molstar/struct-plugin/testing';
-import { appViewerSpec, composeApp, ThemeStorageKey } from '../compose.js';
+import { appViewerSpec, type ComposeOptions, composeApp, ThemeStorageKey } from '../compose.js';
 import { readUrlOptions } from '../url.js';
 
 // The kept theme (viewer › Themes): the viewer side over a throwing storage, and the page's inline script (read by
@@ -118,13 +118,19 @@ describe('the app follows the theme', () => {
     root.removeAttribute('data-msui-theme');
     root.style.background = '';
   });
-  const compose = async (search: string, storage: ThemeStorage, kept = memoryStorage()) => {
+  const compose = async (
+    search: string,
+    storage: ThemeStorage,
+    kept = memoryStorage(),
+    keep?: ComposeOptions['keep'],
+  ) => {
     const el = document.createElement('div');
     document.body.append(el);
     const app = await composeApp(el, search, {
       ports: { assets: fixtureAssets(), clock: manualClock(), persistKey: 'struct-viewer-theme-test', storage: kept },
       canvasHost: null,
       themeStorage: storage,
+      ...(keep ? { keep } : {}),
     });
     return { ...app, el };
   };
@@ -140,6 +146,24 @@ describe('the app follows the theme', () => {
     await plugin.dispose();
     el.remove();
     root.setAttribute('data-msui-theme', 'x');
+  });
+
+  it('with a layout not kept (`keep`) the theme is not either: one kept before is cleared, a pick not written', async () => {
+    const storage = memory({ [ThemeStorageKey]: 'blue' });
+    const stores = memoryStorage();
+    const { viewer, plugin, el } = await compose('', storage, stores, { layout: false });
+    try {
+      expect(plugin.config.persist.keep).toMatchObject({ settings: true, layout: false });
+      expect(viewer.theme.value).toBe(DefaultStructViewerSpec().theme);
+      await plugin.commands.run('settings.set', { area: 'layout', values: { theme: 'dark' } }, { origin: 'person' });
+      expect(viewer.theme.value).toBe('dark');
+      expect(storage.map.has(ThemeStorageKey)).toBe(false);
+    } finally {
+      await viewer.dispose();
+      await plugin.dispose();
+      el.remove();
+    }
+    expect(await stores.keys('')).toEqual([]);
   });
 
   it('Storage lists the kept theme ("Theme · Dark"); Forget clears the key and the spec\'s theme shows', async () => {

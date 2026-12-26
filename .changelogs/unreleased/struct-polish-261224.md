@@ -585,6 +585,9 @@
   `@molstar/core/util/location-name`)
 - A stopped load says "Stopping…" at once; a command that ignores its stop is given up after 5 s, and no longer keeps
   `plugin.dispose()` from ending
+- What the browser keeps is the host's choice: `config.persist.keep` (`settings`, all or by area; `layout`, `presets`,
+  `sessions`, `restore`), and the app's `composeApp` takes `keep`. By default the settings and the layout only: a saved
+  look lasts the visit, and Settings no longer offers to keep the scene
 - Settings offers Reset for a behavior only when the person changed it, not when the page or the viewer set it up
   (`BehaviorInfo.defaults`: the composition's under the host's, what `behavior.reset` goes back to)
 - `data.load-files` opens gzipped files (`a.pdb.gz`, `.cif.gz`, `.star.gz`) as `data.load-url` does; a particle or

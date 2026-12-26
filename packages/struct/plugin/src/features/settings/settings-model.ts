@@ -92,6 +92,8 @@ export class SettingsModel {
   readonly uiTheme: ReadonlyState<'light' | 'dark'> = this.#uiTheme.asReadonly;
   private readonly empty = new State<Values>({});
   private readonly unlisten: () => void;
+  /** By store, what it holds of areas not kept here (another composition's): written back as it was read. */
+  private readonly others = new Map<PreferenceStore, Record<string, Values>>();
 
   constructor(
     areas: readonly SettingsArea[],
@@ -132,6 +134,18 @@ export class SettingsModel {
   /** Whether a store that keeps between visits is composed (`options.storage`): Settings' Storage says so. */
   get keeps(): boolean {
     return this.stores.keeps;
+  }
+
+  /** Whether anything written outlives the visit (`config.persist.keep`). */
+  get keepsAny(): boolean {
+    return this.stores.keepsAny;
+  }
+
+  /** Whether what the person sets in every area outlives the visit. */
+  get keepsAll(): boolean {
+    return (
+      this.keeps && [...this.areas.values()].every((a) => this.stores.isAreaKept(a.def.store ?? 'settings', a.def.id))
+    );
   }
 
   /** The area ids, in the order composed. */
@@ -216,10 +230,14 @@ export class SettingsModel {
     for (const store of ['settings', 'keymap', 'layout'] as const) await this.reload(store);
   }
 
-  /** The areas kept in `store` back to their defaults (the host's over them): forgetting a store resets what is shown. */
+  /**
+   * The areas kept in `store` back to their defaults (the host's over them): forgetting a store resets what is shown.
+   * One not kept is the visit's, and stays.
+   */
   reset(store: PreferenceStore): void {
+    this.others.delete(store);
     for (const a of this.areas.values())
-      if ((a.def.store ?? 'settings') === store) {
+      if ((a.def.store ?? 'settings') === store && this.stores.isAreaKept(store, a.def.id)) {
         a.person.set(a.defaults);
         a.set = {};
         a.state.set(this.shown(a));
@@ -242,8 +260,15 @@ export class SettingsModel {
 
   private async reload(store: PreferenceStore) {
     const kept = await this.stores.read<Record<string, Values>>(store);
+    this.others.set(
+      store,
+      Object.fromEntries(
+        Object.entries(kept ?? {}).filter(([id]) => this.areas.has(id) && !this.stores.isAreaKept(store, id)),
+      ),
+    );
     for (const a of this.areas.values()) {
-      if ((a.def.store ?? 'settings') !== store) continue;
+      // (an area not kept is the visit's: another tab's write is not its)
+      if ((a.def.store ?? 'settings') !== store || !this.stores.isAreaKept(store, a.def.id)) continue;
       const v = kept?.[a.def.id];
       const problem = v === undefined ? undefined : this.check(a.def.id, v);
       if (problem)
@@ -258,9 +283,9 @@ export class SettingsModel {
   }
 
   private keep(store: PreferenceStore) {
-    const kept: Record<string, Values> = {};
+    const kept: Record<string, Values> = { ...this.others.get(store) };
     for (const [id, a] of this.areas) {
-      if ((a.def.store ?? 'settings') !== store) continue;
+      if ((a.def.store ?? 'settings') !== store || !this.stores.isAreaKept(store, id)) continue;
       // the person's values only: the host's never reach the store
       const d = diff(a.person.value, a.defaults);
       if (Object.keys(d).length) kept[id] = d;

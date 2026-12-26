@@ -51,6 +51,7 @@ import { isSceneEdit } from './models/overlay.js';
 import type { StructSceneModel } from './models/scene.js';
 import { StructValues } from './values/value.js';
 import { SceneFormats } from './commands/structure-format.js';
+import { KeepLight } from './features/core/index.js';
 import type { SettingsModel } from './features/settings/settings-model.js';
 import { runTaskOf, StructTasks } from './models/tasks.js';
 import type { ImageResult } from './features/export/plan.js';
@@ -875,7 +876,19 @@ export async function createStructPlugin(
         listen: (fn) => kept.group(area).listen(fn),
       });
     }
-    addComposed(registry, composition.behaviors, (owner) => composition.extensions.has(owner), { engine: host.engine });
+    const keepLight = composition.behaviors.find((b) => b.behavior.id === KeepLight.id);
+    if (keepLight?.patch.enabled && !config.persist.keep.restore) {
+      const code = 'struct.compose.invalid-options';
+      const problem = 'the scene is kept with config.persist.keep.restore, which is off';
+      throw codedError(code, codeMessage(code, { id: KeepLight.id, problem }), undefined, undefined, {
+        id: KeepLight.id,
+      });
+    }
+    // a scene not kept has no behavior that keeps it, nor a switch for it
+    const behaviors = config.persist.keep.restore
+      ? composition.behaviors
+      : composition.behaviors.filter((b) => b.behavior.id !== KeepLight.id);
+    addComposed(registry, behaviors, (owner) => composition.extensions.has(owner), { engine: host.engine });
     for (const go of early.splice(0)) go();
     early = undefined;
 

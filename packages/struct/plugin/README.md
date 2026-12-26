@@ -25,16 +25,17 @@ authors and for Node scripts that drive a structure plugin without a UI. In a pa
 
 ## You need this, use that
 
-| You need                                                    | Use                                                                                            |
-| ----------------------------------------------------------- | ---------------------------------------------------------------------------------------------- |
-| what a selection's text selects                             | `plugin.targets.resolve('chain A and resi 45-60')`                                             |
-| the same in ChimeraX's words, or VMD's                      | `plugin.targets.resolve('chimerax: /A:45-60')`, `'vmd: …'`                                     |
-| a structure's number in them (`#1`)                         | `plugin.models.scene.numberOf(ref)`                                                            |
-| a name for a selection, a value for each residue, a command | `await plugin.targets.addWords('page', [{ name, about, select }])`; `words` in an extension    |
-| what was clicked, as plain data                             | `plugin.on('click', (e) => e.place())`: the author's numbers and a MolViewSpec selector        |
-| such a place, what is around it, MolQL, or a list of those  | a command's target as it is: `{ chain: 'A', residue: 111 }`, `{ around: 'ligand', radius: 5 }` |
-| one slider, one color input: a value of the scene by a name | `plugin.value('density', 'isovalue')`, `plugin.value('ligand', 'color')`                       |
-| a described scene in a page                                 | `mount` of `@molstar/struct-viewer/mount`                                                      |
+| You need                                                    | Use                                                                                                                        |
+| ----------------------------------------------------------- | -------------------------------------------------------------------------------------------------------------------------- |
+| what a selection's text selects                             | `plugin.targets.resolve('chain A and resi 45-60')`                                                                         |
+| the same in ChimeraX's words, or VMD's                      | `plugin.targets.resolve('chimerax: /A:45-60')`, `'vmd: …'`                                                                 |
+| a structure's number in them (`#1`)                         | `plugin.models.scene.numberOf(ref)`                                                                                        |
+| a name for a selection, a value for each residue, a command | `await plugin.targets.addWords('page', [{ name, about, select }])`; `words` in an extension                                |
+| what was clicked, as plain data                             | `plugin.on('click', (e) => e.place())`: the author's numbers and a MolViewSpec selector                                    |
+| such a place, what is around it, MolQL, or a list of those  | a command's target as it is: `{ chain: 'A', residue: 111 }`, `{ around: 'ligand', radius: 5 }`                             |
+| one slider, one color input: a value of the scene by a name | `plugin.value('density', 'isovalue')`, `plugin.value('ligand', 'color')`                                                   |
+| the settings kept between visits, or more, or less          | a `storage` and `config.persist.keep` ([what is kept](https://molstar.org/docs/v6/viewers/struct/#what-the-browser-keeps)) |
+| a described scene in a page                                 | `mount` of `@molstar/struct-viewer/mount`                                                                                  |
 
 [Adding words](https://molstar.org/docs/v6/selections/adding-words/) has each form with an example.
 

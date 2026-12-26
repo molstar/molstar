@@ -665,7 +665,6 @@ describe('the built reactions as behaviors', () => {
   it('the minimal composition lists the built features’ behaviors, each with its default', async () => {
     const p = await make();
     expect(p.behaviors.list().map((b) => [b.id, b.owner, b.enabled])).toEqual([
-      ['core.behavior.keep-light', 'core', false],
       ['core.behavior.pointer-bindings', 'core', true],
       ['scene.behavior.properties-on-load', 'scene', false],
       ['look.behavior.background-follows-ui', 'canvas', false],
@@ -673,10 +672,24 @@ describe('the built reactions as behaviors', () => {
     ]);
   });
 
+  it('the scene is not kept by default: no behavior that keeps it, its command writes nothing', async () => {
+    const p = await make({ features: [testFeature()] });
+    await p.commands.run('test.add', { label: 'a' });
+    expect(info(p, 'core.behavior.keep-light')).toBeUndefined();
+    expect(await p.commands.run('session.keep-light')).toMatchObject({
+      ok: true,
+      result: { changed: false },
+    });
+    expect(await storesOf(p.config)!.read('restore')).toBeUndefined();
+    // turned on without it: said, never ignored
+    const on = { overrides: { 'core.behavior.keep-light': { enabled: true } } };
+    await expect(make(on)).rejects.toMatchObject({ code: 'struct.compose.invalid-options' });
+  });
+
   it('`core.behavior.keep-light` keeps the scene after each step through `session.keep-light`', async () => {
     const p = await make({
       features: [testFeature()],
-      overrides: { 'core.behavior.keep-light': { enabled: true } },
+      config: { persist: { keep: { restore: true } } },
     });
     await p.commands.run('test.add', { label: 'a' });
     await p.settle();
@@ -705,7 +718,7 @@ describe('the built reactions as behaviors', () => {
     );
     const p = await make({
       features: [testFeature(), probeFeature([watch])],
-      overrides: { 'core.behavior.keep-light': { enabled: true } },
+      config: { persist: { keep: { restore: true } } },
     });
     await p.commands.run('test.bump', { by: 1 }, { gesture: 'slider' });
     await p.commands.run('test.bump', { by: 2 }, { gesture: 'slider' });
