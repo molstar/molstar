@@ -1,8 +1,9 @@
 /**
- * Copyright (c) 2017-2022 mol* contributors, licensed under MIT, See LICENSE file for more info.
+ * Copyright (c) 2017-2026 mol* contributors, licensed under MIT, See LICENSE file for more info.
  *
  * @author Alexander Rose <alexander.rose@weirdbyte.de>
  * @author Panagiotis Tourlas <panagiot_tourlov@hotmail.com>
+ * @author David Sehnal <david.sehnal@gmail.com>
  *
  * Adapted from MolQL project
  */
@@ -43,6 +44,17 @@ const ResDict = {
   ],
   solvent: ['HOH', 'WAT', 'H20', 'TIP', 'SOL'],
 };
+
+// biome-ignore format: a row a kind
+const Metals = [
+  'LI', 'NA', 'K', 'RB', 'CS', 'FR',
+  'BE', 'MG', 'CA', 'SR', 'BA', 'RA',
+  'SC', 'TI', 'V', 'CR', 'MN', 'FE', 'CO', 'NI', 'CU', 'ZN', 'Y', 'ZR', 'NB', 'MO', 'TC', 'RU', 'RH', 'PD', 'AG', 'CD',
+  'HF', 'TA', 'W', 'RE', 'OS', 'IR', 'PT', 'AU', 'HG',
+  'AL', 'GA', 'IN', 'SN', 'TL', 'PB', 'BI', 'PO',
+  'LA', 'CE', 'PR', 'ND', 'PM', 'SM', 'EU', 'GD', 'TB', 'DY', 'HO', 'ER', 'TM', 'YB', 'LU',
+  'AC', 'TH', 'PA', 'U', 'NP', 'PU', 'AM', 'CM',
+];
 
 const Backbone = {
   nucleic: [
@@ -268,6 +280,10 @@ export const keywords: KeywordDict = {
   },
   metals: {
     '@desc': 'All metal atoms (new in PyMOL 1.6.1)',
+    map: () =>
+      B.struct.generator.atomGroups({
+        'atom-test': B.core.set.has([B.core.type.set(Metals.map(B.es)), B.acp('elementSymbol')]),
+      }),
   },
   backbone: {
     '@desc': 'Polymer backbone atoms (new in PyMOL 1.6.1)',

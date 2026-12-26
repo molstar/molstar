@@ -192,6 +192,10 @@ export type ClickInput = {
   pageX: number;
   pageY: number;
   ray?: Ray3D;
+  /** When the press ended (`performance.now()`): what is under it may be read later */
+  time?: number;
+  /** A finger's */
+  touch?: true;
 } & BaseInput;
 
 export type MoveInput = {
@@ -240,6 +244,10 @@ export type KeyInput = {
   y: number;
   pageX: number;
   pageY: number;
+  /** A held key's repeat (`KeyboardEvent.repeat`), not its press. */
+  repeat?: true;
+  /** The focus was on a container of the element (a stage around a canvas), whose own handlers heard the key first. */
+  around?: true;
   /** for overwriting browser shortcuts like `ctrl+s` as needed */
   preventDefault: () => void;
 };
@@ -431,6 +439,22 @@ namespace InputObserver {
     function getKeyOnElement(event: Event): boolean {
       const target = originalTarget(event);
       return target === document.body || target === element;
+    }
+
+    /**
+     * The focus on a container of the element itself (a stage that takes it at a press on its canvas), so on nothing
+     * that types or has keys of its own; a key its handlers took is theirs
+     */
+    function getKeyAround(event: Event): boolean {
+      const target = originalTarget(event);
+      return (
+        !event.defaultPrevented &&
+        target instanceof HTMLElement &&
+        target !== element &&
+        target !== document.body &&
+        target.contains(element) &&
+        !target.isContentEditable
+      );
     }
 
     /**
@@ -629,13 +653,16 @@ namespace InputObserver {
 
       if (changed && isInside) modifiers.next(getModifierKeys());
 
-      if (getKeyOnElement(event) && isInside) {
+      const around = isInside && getKeyAround(event);
+      if (isInside && (around || getKeyOnElement(event))) {
         heldKeys.set(event.code, event.key);
         keyDown.next({
           key: event.key,
           code: event.code,
           modifiers: getModifierKeys(),
           ...position,
+          ...(event.repeat ? { repeat: true as const } : {}),
+          ...(around ? { around: true as const } : {}),
           preventDefault: () => event.preventDefault(),
         });
       }
@@ -1039,7 +1066,8 @@ namespace InputObserver {
         const { pageX, pageY } = getPagePosition(t);
         const [x, y] = singleTouchTmp;
 
-        click.next({ x, y, pageX, pageY, buttons, button, modifiers: getModifierKeys() });
+        const time = performance.now();
+        click.next({ x, y, pageX, pageY, buttons, button, modifiers: getModifierKeys(), time, touch: true });
       }
       lastSingleTouch = undefined;
       firstTouchStartSet = false;
@@ -1099,6 +1127,7 @@ namespace InputObserver {
     }
 
     function onMouseDown(ev: MouseEvent) {
+      singleTouchDistance = -1;
       updateModifierKeys(ev);
       buttons = getButtons(ev);
       button = getButton(ev);
@@ -1133,9 +1162,17 @@ namespace InputObserver {
       eventOffset(pointerStart, ev);
       Vec2.copy(pointerDown, pointerStart);
 
+      hasMoved = false;
       if (insideBounds(pointerStart)) {
         dragging = DraggingState.Started;
       }
+    }
+
+    /** Whether the press, let go now, is a click: a finger's by the length of its path, as `onTouchEnd` */
+    function isClickNow() {
+      return singleTouchDistance >= 0
+        ? isClickMove('touch', singleTouchDistance, clickSlop)
+        : isClickMove('pointer', Vec2.distance(pointerEnd, pointerDown), clickSlop);
     }
 
     function onPointerUp(ev: PointerEvent) {
@@ -1147,7 +1184,7 @@ namespace InputObserver {
         const { pageX, pageY } = getPagePosition(ev);
         const [x, y] = pointerEnd;
 
-        click.next({ x, y, pageX, pageY, buttons, button, modifiers: getModifierKeys() });
+        click.next({ x, y, pageX, pageY, buttons, button, modifiers: getModifierKeys(), time: performance.now() });
       }
       hasMoved = false;
     }
@@ -1197,9 +1234,9 @@ namespace InputObserver {
       const isStart = dragging === DraggingState.Started;
       if (isStart && !mask(ev.clientX, ev.clientY)) return;
 
-      if (!isClickMove('pointer', Vec2.distance(pointerEnd, pointerDown), clickSlop)) {
-        hasMoved = true;
-      }
+      // a press is no drag until it can be no click: one that slipped a pixel turns nothing
+      if (isStart && isClickNow()) return;
+      hasMoved = true;
 
       const [dx, dy] = pointerDelta;
       drag.next({ x, y, dx, dy, pageX, pageY, buttons, button, modifiers: getModifierKeys(), isStart });

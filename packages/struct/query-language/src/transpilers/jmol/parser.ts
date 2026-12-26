@@ -1,23 +1,94 @@
 /**
- * Copyright (c) 2017-2022 mol* contributors, licensed under MIT, See LICENSE file for more info.
+ * Copyright (c) 2017-2026 mol* contributors, licensed under MIT, See LICENSE file for more info.
  *
  * @author Koya Sakuma < koya.sakuma.work@gmail.com>
  * @author Alexander Rose <alexander.rose@weirdbyte.de>
+ * @author David Sehnal <david.sehnal@gmail.com>
  *
  * Adapted from MolQL project
  */
 
 import * as P from '@molstar/core/util/monadic-parser';
 import * as h from '../helper.js';
+import { readQueryText, remembered } from '../../language/bounds.js';
 import { MolScriptBuilder } from '../../language/builder.js';
 const B = MolScriptBuilder;
-import { properties, structureMap } from './properties.js';
+import { properties, structureTest } from './properties.js';
 import { operators } from './operators.js';
 import { keywords } from './keywords.js';
+import { explain, NotCompared, OwnWords } from './explain.js';
+import { addedWord, type LanguageWords } from '../words.js';
+import { backwardsRange } from '../../language/residue-range.js';
 import type { AtomGroupArgs } from '../types.js';
 import type { Transpiler } from '../transpiler.js';
 import type { OperatorList } from '../types.js';
 import type { Expression } from '../../language/expression.js';
+
+/** A value in quotes: text, with `*` and `?` for letters left open. */
+interface Quoted {
+  readonly quoted: string;
+}
+const isQuoted = (x: any): x is Quoted => typeof x?.quoted === 'string';
+
+/** The properties whose values are numbers: `resno = "5"` is `resno = 5`. */
+const Numeric: ReadonlySet<unknown> = new Set(
+  Object.values(properties)
+    .filter((p) => p.property && typeof p.map('1') === 'number')
+    .map((p) => p.property),
+);
+
+/**
+ * Text against a value in quotes, as Jmol's `=` (`javajs/util/PT.java`, `isMatch`): in any case; `*` at an end is the
+ * rest of it, `?` one letter, at an end one at most.
+ */
+function matches(property: Expression, value: string): Expression {
+  const body = /^(\*?)(\?*)(.*?)(\?*)(\*?)$/s.exec(value === '*' ? '**' : value)!;
+  const [, start, first, middle, last, end] = body;
+  const inner = [...middle].map((c) => (c === '?' ? '.' : h.escapeRegExp(c))).join('');
+  const some = (marks: string) => (marks ? `.{0,${marks.length}}` : '');
+  const pattern = `^${start ? '.*' : some(first)}${inner}${end ? '.*' : some(last)}$`;
+  return B.core.str.match([B.core.type.regex([pattern, 'i']), B.core.type.str([property])]);
+}
+
+/** Text against `LIKE`'s value (`isLike`): case counts, `*` at an end is the rest of it. */
+function isLike(property: Expression, value: string): Expression {
+  const [, start, middle, end] = /^(\*?)(.*?)(\*?)$/s.exec(value)!;
+  const pattern = `^${start ? '.*' : ''}${h.escapeRegExp(middle)}${end ? '.*' : ''}$`;
+  return B.core.str.match([B.core.type.regex([pattern]), B.core.type.str([property])]);
+}
+
+const Relations: Record<string, (args: any) => Expression> = {
+  '=': B.core.rel.eq,
+  '!=': B.core.rel.neq,
+  '>': B.core.rel.gr,
+  '<': B.core.rel.lt,
+  '>=': B.core.rel.gre,
+  '<=': B.core.rel.lte,
+};
+const Mirrored: Record<string, string> = { '>': '<', '<': '>', '>=': '<=', '<=': '>=' };
+
+/** `a op b`: each a property (an expression, or `'structure'`) or a value. */
+function compared(op: string, a: any, b: any): Expression {
+  const isProperty = (x: any) => x?.head !== undefined || x === 'structure';
+  if (!isProperty(a) && isProperty(b)) return compared(Mirrored[op] ?? op, b, a);
+  if (a === 'structure') {
+    if (op !== '=' && op !== '!=') throw new Error(`'structure' is compared with = or !=, not '${op}'`);
+    const test = structureTest(isQuoted(b) ? b.quoted : b);
+    return op === '!=' ? B.core.logic.not([test]) : test;
+  }
+  if (op === 'LIKE') return isLike(a, isQuoted(b) ? b.quoted : String(b));
+  if (isQuoted(b)) {
+    if (Numeric.has(a)) {
+      const n = Number(b.quoted);
+      if (!b.quoted.trim() || Number.isNaN(n)) throw new Error(`"${b.quoted}" is not a number`);
+      return Relations[op]([a, n]);
+    }
+    if (op !== '=' && op !== '!=') throw new Error(`text is compared with =, != or LIKE, not '${op}'`);
+    const test = matches(a, b.quoted);
+    return op === '!=' ? B.core.logic.not([test]) : test;
+  }
+  return Relations[op]([a, isProperty(a) && !isProperty(b) ? h.wrapValue(a, b) : b]);
+}
 
 // <, <=, =, >=, >, !=, and LIKE
 const valueOperators: OperatorList = [
@@ -27,56 +98,10 @@ const valueOperators: OperatorList = [
     name: '=',
     abbr: ['=='],
     type: h.binaryLeft,
-    rule: P.MonadicParser.regexp(/\s*(LIKE|>=|<=|=|!=|>|<)\s*/i, 1),
-    map: (op, e1, e2) => {
-      let expr;
-      if (e1 === 'structure') {
-        expr = B.core.flags.hasAny([B.ammp('secondaryStructureFlags'), structureMap(e2)]);
-      } else if (e2 === 'structure') {
-        expr = B.core.flags.hasAny([B.ammp('secondaryStructureFlags'), structureMap(e1)]);
-      } else if (e1.head !== undefined) {
-        if (e1.head.name === 'core.type.regex') {
-          expr = B.core.str.match([e1, B.core.type.str([e2])]);
-        }
-      } else if (e2.head !== undefined) {
-        if (e2.head.name === 'core.type.regex') {
-          expr = B.core.str.match([e2, B.core.type.str([e1])]);
-        }
-      } else if (op.toUpperCase() === 'LIKE') {
-        if (e1.head) {
-          expr = B.core.str.match([B.core.type.regex([`^${e2}$`, 'i']), B.core.type.str([e1])]);
-        } else {
-          expr = B.core.str.match([B.core.type.regex([`^${e1}$`, 'i']), B.core.type.str([e2])]);
-        }
-      }
-      if (!expr) {
-        if (e1.head) e2 = h.wrapValue(e1, e2);
-        if (e2.head) e1 = h.wrapValue(e2, e1);
-        switch (op) {
-          case '=':
-            expr = B.core.rel.eq([e1, e2]);
-            break;
-          case '!=':
-            expr = B.core.rel.neq([e1, e2]);
-            break;
-          case '>':
-            expr = B.core.rel.gr([e1, e2]);
-            break;
-          case '<':
-            expr = B.core.rel.lt([e1, e2]);
-            break;
-          case '>=':
-            expr = B.core.rel.gre([e1, e2]);
-            break;
-          case '<=':
-            expr = B.core.rel.lte([e1, e2]);
-            break;
-          default:
-            throw new Error(`value operator '${op}' not supported`);
-        }
-      }
-      return B.struct.generator.atomGroups({ 'atom-test': expr });
-    },
+    rule: P.MonadicParser.regexp(/\s*(LIKE(?![A-Z0-9_])|>=|<=|==|=|!=|>|<)\s*/i, 1).map((op: string) =>
+      op === '==' ? '=' : op.toUpperCase(),
+    ),
+    map: (op, e1, e2) => B.struct.generator.atomGroups({ 'atom-test': compared(op, e1, e2) }),
   },
 ];
 
@@ -91,14 +116,17 @@ function atomExpressionQuery(x: any[]) {
 
   const resProps = [];
   if (resname) resProps.push(B.core.rel.eq([B.ammp('label_comp_id'), resname]));
-  if (resnoRange)
+  if (resnoRange) {
+    if (resnoRange[1] < resnoRange[0]) throw backwardsRange(resnoRange[0], resnoRange[1], '-');
     resProps.push(
       B.core.logic.and([
         B.core.rel.gre([B.ammp('auth_seq_id'), resnoRange[0]]),
         B.core.rel.lte([B.ammp('auth_seq_id'), resnoRange[1]]),
       ]),
     );
-  if (resno) resProps.push(B.core.rel.eq([B.ammp('auth_seq_id'), resno]));
+  }
+  // 0 is a number of a residue
+  if (resno !== null) resProps.push(B.core.rel.eq([B.ammp('auth_seq_id'), resno]));
   if (inscode) resProps.push(B.core.rel.eq([B.ammp('pdbx_PDB_ins_code'), inscode]));
   if (resProps.length) tests['residue-test'] = h.andExpr(resProps);
 
@@ -110,6 +138,14 @@ function atomExpressionQuery(x: any[]) {
   return B.struct.generator.atomGroups(tests);
 }
 
+/** The words added to the call being read: the grammar is made once. */
+let current: LanguageWords | undefined;
+/** But what Jmol has itself. */
+const words = () => {
+  const added = current;
+  return added && { get: (name: string) => (OwnWords.has(name.toLowerCase()) ? undefined : added.get(name)) };
+};
+
 const lang = P.MonadicParser.createLanguage({
   Integer: () =>
     P.MonadicParser.regexp(/-?[0-9]+/)
@@ -117,14 +153,19 @@ const lang = P.MonadicParser.createLanguage({
       .desc('integer'),
 
   Parens: function (r: any) {
-    return P.MonadicParser.alt(r.Parens, r.Operator, r.Expression).wrap(
-      P.MonadicParser.regexp(/\(\s*/),
-      P.MonadicParser.regexp(/\s*\)/),
-    );
+    // The operator chain holds a lone group or expression too: one alternative, so an unclosed group is read once per
+    // level, not once per alternative (exponential in the depth).
+    return r.Operator.wrap(P.MonadicParser.regexp(/\(\s*/), P.MonadicParser.regexp(/\s*\)/));
   },
 
   Expression: function (r: any) {
     return P.MonadicParser.alt(
+      // what the caller added selects by itself; its values are compared in PyMOL's and VMD's text
+      addedWord(words, 'select').map(({ word }) => word.select()),
+      P.MonadicParser.alt(addedWord(words, 'compare') as any, addedWord(words, 'of') as any).map(({ name }: any) => {
+        throw new Error(`'${name}' is read alone in Jmol's text: write it in PyMOL's (pymol: ${name} …)`);
+      }),
+
       r.Keywords,
 
       r.AtomExpression.map(atomExpressionQuery),
@@ -146,7 +187,7 @@ const lang = P.MonadicParser.createLanguage({
   },
 
   Operator: function (r: any) {
-    return h.combineOperators(operators, P.MonadicParser.alt(r.Parens, r.Expression));
+    return remembered(h.combineOperators(operators, P.MonadicParser.alt(r.Parens, r.Expression)));
   },
 
   AtomExpression: function (r: any) {
@@ -177,7 +218,8 @@ const lang = P.MonadicParser.createLanguage({
     P.MonadicParser.regexp(/\.([a-zA-Z0-9]{1,4})/, 1)
       .map(B.atomName)
       .desc('atomname'),
-  Resname: () => P.MonadicParser.regexp(/[a-zA-Z0-9]{1,4}/).desc('resname'),
+  // a residue named as a word that joins or negates goes in brackets: [AND]
+  Resname: () => P.MonadicParser.regexp(/(?!(?:not|and|or)(?![A-Za-z0-9_]))[a-zA-Z0-9]{1,4}/i).desc('resname'),
   Resno: (r: any) => r.Integer.desc('resno'),
   Altloc: () => P.MonadicParser.regexp(/%([a-zA-Z0-9])/, 1).desc('altloc'),
   Inscode: () => P.MonadicParser.regexp(/\^([a-zA-Z0-9])/, 1).desc('inscode'),
@@ -194,14 +236,21 @@ const lang = P.MonadicParser.createLanguage({
   Within: (r: any) => {
     return P.MonadicParser.regexp(/within/i)
       .skip(P.MonadicParser.regexp(/\s*\(\s*/))
-      .then(P.MonadicParser.seq(r.Integer.skip(P.MonadicParser.regexp(/\s*,\s*/)), r.Query))
+      .then(
+        P.MonadicParser.seq(
+          P.MonadicParser.regexp(/\d+(?:\.\d*)?|\.\d+/)
+            .map(Number)
+            .skip(P.MonadicParser.regexp(/\s*,\s*/)),
+          r.Query,
+        ),
+      )
       .skip(P.MonadicParser.regexp(/\)/));
   },
 
   Keywords: () => P.MonadicParser.alt(...h.getKeywordRules(keywords)).desc('keyword'),
 
   Query: function (r: any) {
-    return P.MonadicParser.alt(r.Operator, r.Parens, r.Expression).trim(P.MonadicParser.optWhitespace);
+    return r.Operator.trim(P.MonadicParser.optWhitespace);
   },
 
   Number: function () {
@@ -214,8 +263,8 @@ const lang = P.MonadicParser.createLanguage({
     const w = h.getReservedWords(properties, keywords, operators).sort(h.strLenSortFn).map(h.escapeRegExp).join('|');
     return P.MonadicParser.alt(
       P.MonadicParser.regexp(new RegExp(`(?!(${w}))[A-Z0-9_]+`, 'i')),
-      P.MonadicParser.regexp(/'((?:[^"\\]|\\.)*)'/, 1),
-      P.MonadicParser.regexp(/"((?:[^"\\]|\\.)*)"/, 1).map((x) => B.core.type.regex([`^${x}$`, 'i'])),
+      P.MonadicParser.regexp(/'((?:[^'\\]|\\.)*)'/, 1).map((x: string) => ({ quoted: x.replace(/\\(.)/g, '$1') })),
+      P.MonadicParser.regexp(/"((?:[^"\\]|\\.)*)"/, 1).map((x: string) => ({ quoted: x.replace(/\\(.)/g, '$1') })),
     ).desc('string');
   },
 
@@ -224,10 +273,8 @@ const lang = P.MonadicParser.createLanguage({
   },
 
   ValueParens: function (r: any) {
-    return P.MonadicParser.alt(r.ValueParens, r.ValueOperator, r.ValueExpressions).wrap(
-      P.MonadicParser.string('('),
-      P.MonadicParser.string(')'),
-    );
+    // As `Parens`: one alternative a level.
+    return r.ValueOperator.wrap(P.MonadicParser.string('('), P.MonadicParser.string(')'));
   },
 
   ValuePropertyNames: function () {
@@ -235,7 +282,7 @@ const lang = P.MonadicParser.createLanguage({
   },
 
   ValueOperator: function (r: any) {
-    return h.combineOperators(valueOperators, P.MonadicParser.alt(r.ValueParens, r.ValueExpressions));
+    return remembered(h.combineOperators(valueOperators, P.MonadicParser.alt(r.ValueParens, r.ValueExpressions)));
   },
 
   ValueExpressions: function (r: any) {
@@ -254,10 +301,32 @@ const lang = P.MonadicParser.createLanguage({
             });
           }
         }
-        throw new Error(`values must be part of an comparison, value '${x}'`);
+        throw new Error(NotCompared);
       }),
     );
   },
 });
 
-export const transpiler: Transpiler = (str) => lang.Query.tryParse(str);
+/** Whether a text is a selection: an error tells to write only what is. */
+const reads = (text: string) => {
+  try {
+    lang.Query.tryParse(text);
+    return true;
+  } catch {
+    return false;
+  }
+};
+
+export const transpiler: Transpiler = (str, options) => {
+  const previous = current;
+  current = options?.words;
+  try {
+    return readQueryText(
+      str,
+      () => lang.Query.tryParse(str),
+      (e) => explain(str, e, reads, options?.words),
+    );
+  } finally {
+    current = previous;
+  }
+};

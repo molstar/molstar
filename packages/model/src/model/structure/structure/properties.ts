@@ -1,5 +1,5 @@
 /**
- * Copyright (c) 2017-2025 mol* contributors, licensed under MIT, See LICENSE file for more info.
+ * Copyright (c) 2017-2026 mol* contributors, licensed under MIT, See LICENSE file for more info.
  *
  * @author David Sehnal <david.sehnal@gmail.com>
  * @author Alexander Rose <alexander.rose@weirdbyte.de>
@@ -8,7 +8,7 @@
 import type { StructureElement } from './element.js';
 import { Unit } from './unit.js';
 import { VdwRadius } from '../model/properties/atomic.js';
-import { SecondaryStructureType } from '../model/types.js';
+import { getComponentType, getDefaultChemicalComponent, SecondaryStructureType } from '../model/types.js';
 import { SecondaryStructureProvider } from '@molstar/model/props/computed/secondary-structure';
 import { SymmetryOperator } from '@molstar/core/math/geometry';
 
@@ -137,7 +137,9 @@ const residue = {
     !Unit.isAtomic(l.unit)
       ? notAtomic()
       : microheterogeneityCompIds(l).some(
-          (c) => l.unit.model.properties.chemicalComponentMap.get(c)!.mon_nstd_flag[0] === 'n',
+          (c) =>
+            (l.unit.model.properties.chemicalComponentMap.get(c) ?? getDefaultChemicalComponent(c)).mon_nstd_flag[0] ===
+            'n',
         ),
   ),
   hasMicroheterogeneity: p(hasMicroheterogeneity),
@@ -153,7 +155,10 @@ const residue = {
     return secStruc ? secStruc.key[secStruc.getIndex(l.unit.residueIndex[l.element])] : -1;
   }),
   chem_comp_type: p((l) =>
-    !Unit.isAtomic(l.unit) ? notAtomic() : l.unit.model.properties.chemicalComponentMap.get(compId(l))!.type,
+    !Unit.isAtomic(l.unit)
+      ? notAtomic()
+      : // (a file's `chem_comp` need not list every component: as the derived molecule types are read)
+        (l.unit.model.properties.chemicalComponentMap.get(compId(l))?.type ?? getComponentType(compId(l))),
   ),
   residueSourceIndex: p((l) =>
     !Unit.isAtomic(l.unit)

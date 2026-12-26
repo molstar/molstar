@@ -187,6 +187,9 @@ it by address, with arguments by name and overrides. The surface and the exposed
 - **Every issue**, capped by `maxIssues` ([README.md](README.md) "Configuration"), then a `repr.schema.limit_exceeded`
   warning. Unknown params, missing required ones, types, enums, patterns, ranges, ids (missing, forbidden, duplicate
   among siblings), parents, slots (language, kind), refs' spelling, data forms' arity, columns' element types, tables.
+- **What an issue says**: the name or value written, in backticks, cut at 40 characters and without control characters
+  (`quoted`), and for an unknown kind, param or enum value the nearest one ("did you mean", `util/nearest.ts`); the
+  names there are go in the hint. Why: the message alone is often all that is shown, and its reader has a typo to find.
 - **An unknown kind in a foreign namespace** is `repr.schema.kind.extension`, a warning: kept, reported, skipped. An
   unknown kind without one is an error. Either way its children are checked with the language's kinds, with no parent
   rule for them (what sits under it is the extension's); normalization goes on below it too. Why: a spec with one

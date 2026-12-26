@@ -1,5 +1,5 @@
 /**
- * Copyright (c) 2017-2023 mol* contributors, licensed under MIT, See LICENSE file for more info.
+ * Copyright (c) 2017-2026 mol* contributors, licensed under MIT, See LICENSE file for more info.
  *
  * @author David Sehnal <david.sehnal@gmail.com>
  * @author Alexander Rose <alexander.rose@weirdbyte.de>
@@ -7,7 +7,7 @@
 
 import { Segmentation, SortedArray } from '@molstar/core/data/int';
 import { type Structure, Unit } from '../../structure.js';
-import type { StructureQuery } from '../query.js';
+import { StructureQuery } from '../query.js';
 import { StructureSelection } from '../selection.js';
 import { UniqueStructuresBuilder } from '../utils/builders.js';
 import { StructureUniqueSubsetBuilder } from '../../structure/util/unique-subset-builder.js';
@@ -53,8 +53,8 @@ function getWholeResidues(ctx: QueryContext, source: Structure, structure: Struc
 }
 
 export function wholeResidues(query: StructureQuery): StructureQuery {
-  return function query_wholeResidues(ctx) {
-    const inner = query(ctx);
+  return StructureQuery.ofParts(function* query_wholeResidues(ctx) {
+    const inner = yield* StructureQuery.parts(query, ctx);
     if (StructureSelection.isSingleton(inner)) {
       return StructureSelection.Singletons(
         ctx.inputStructure,
@@ -64,10 +64,11 @@ export function wholeResidues(query: StructureQuery): StructureQuery {
       const builder = new UniqueStructuresBuilder(ctx.inputStructure);
       for (const s of inner.structures) {
         builder.add(getWholeResidues(ctx, ctx.inputStructure, s));
+        if (ctx.isDue(100)) yield;
       }
       return builder.getSelection();
     }
-  };
+  });
 }
 
 export interface IncludeSurroundingsParams {
@@ -76,7 +77,7 @@ export interface IncludeSurroundingsParams {
   wholeResidues?: boolean;
 }
 
-function getIncludeSurroundings(
+function* getIncludeSurroundings(
   ctx: QueryContext,
   source: Structure,
   structure: Structure,
@@ -92,6 +93,7 @@ function getIncludeSurroundings(
     for (let i = 0, _i = elements.length; i < _i; i++) {
       const e = elements[i];
       lookup.findIntoBuilder(c.x(e), c.y(e), c.z(e), r, builder);
+      if (ctx.turns?.tick(150)) yield;
     }
 
     ctx.throwIfTimedOut();
@@ -105,7 +107,7 @@ interface IncludeSurroundingsParamsWithRadius extends IncludeSurroundingsParams 
   sourceMaxRadius: number;
 }
 
-function getIncludeSurroundingsWithRadius(
+function* getIncludeSurroundingsWithRadius(
   ctx: QueryContext,
   source: Structure,
   structure: Structure,
@@ -136,6 +138,7 @@ function getIncludeSurroundingsWithRadius(
         elementRadiusClosure,
         builder,
       );
+      if (ctx.turns?.tick(150)) yield;
     }
 
     ctx.throwIfTimedOut();
@@ -173,8 +176,8 @@ function findStructureRadius(ctx: QueryContext, eRadius: QueryFn<number>) {
 }
 
 export function includeSurroundings(query: StructureQuery, params: IncludeSurroundingsParams): StructureQuery {
-  return function query_includeSurroundings(ctx) {
-    const inner = query(ctx);
+  return StructureQuery.ofParts(function* query_includeSurroundings(ctx) {
+    const inner = yield* StructureQuery.parts(query, ctx);
 
     if (params.elementRadius) {
       const prms: IncludeSurroundingsParamsWithRadius = {
@@ -185,106 +188,115 @@ export function includeSurroundings(query: StructureQuery, params: IncludeSurrou
       };
 
       if (StructureSelection.isSingleton(inner)) {
-        const surr = getIncludeSurroundingsWithRadius(ctx, ctx.inputStructure, inner.structure, prms);
+        const surr = yield* getIncludeSurroundingsWithRadius(ctx, ctx.inputStructure, inner.structure, prms);
         const ret = StructureSelection.Singletons(ctx.inputStructure, surr);
         return ret;
       } else {
         const builder = new UniqueStructuresBuilder(ctx.inputStructure);
         for (const s of inner.structures) {
-          builder.add(getIncludeSurroundingsWithRadius(ctx, ctx.inputStructure, s, prms));
+          builder.add(yield* getIncludeSurroundingsWithRadius(ctx, ctx.inputStructure, s, prms));
         }
         return builder.getSelection();
       }
     }
 
     if (StructureSelection.isSingleton(inner)) {
-      const surr = getIncludeSurroundings(ctx, ctx.inputStructure, inner.structure, params);
+      const surr = yield* getIncludeSurroundings(ctx, ctx.inputStructure, inner.structure, params);
       const ret = StructureSelection.Singletons(ctx.inputStructure, surr);
       return ret;
     } else {
       const builder = new UniqueStructuresBuilder(ctx.inputStructure);
       for (const s of inner.structures) {
-        builder.add(getIncludeSurroundings(ctx, ctx.inputStructure, s, params));
+        builder.add(yield* getIncludeSurroundings(ctx, ctx.inputStructure, s, params));
       }
       return builder.getSelection();
     }
-  };
+  });
 }
 
 export function querySelection(selection: StructureQuery, query: StructureQuery): StructureQuery {
-  return function query_querySelection(ctx) {
-    const targetSel = selection(ctx);
+  return StructureQuery.ofParts(function* query_querySelection(ctx) {
+    const targetSel = yield* StructureQuery.parts(selection, ctx);
     if (StructureSelection.structureCount(targetSel) === 0) return targetSel;
 
     const ret = StructureSelection.UniqueBuilder(ctx.inputStructure);
-    const add = (s: Structure) => ret.add(s);
 
-    StructureSelection.forEach(targetSel, (s, sI) => {
+    for (const s of StructureSelection.sets(targetSel)) {
       ctx.pushInputStructure(s);
-      StructureSelection.forEach(query(ctx), add);
+      const found = yield* StructureQuery.parts(query, ctx);
       ctx.popInputStructure();
-      if (sI % 10 === 0) ctx.throwIfTimedOut();
-    });
+      for (const f of StructureSelection.sets(found)) {
+        ret.add(f);
+        if (ctx.isDue(100)) yield;
+      }
+      if (ctx.isDue(100)) yield;
+    }
     return ret.getSelection();
-  };
+  });
 }
 
 export function intersectBy(query: StructureQuery, by: StructureQuery): StructureQuery {
-  return function query_intersectBy(ctx) {
-    const selection = query(ctx);
+  return StructureQuery.ofParts(function* query_intersectBy(ctx) {
+    const selection = yield* StructureQuery.parts(query, ctx);
     if (StructureSelection.structureCount(selection) === 0) return selection;
 
-    const bySel = by(ctx);
+    const bySel = yield* StructureQuery.parts(by, ctx);
     if (StructureSelection.structureCount(bySel) === 0) return StructureSelection.Empty(ctx.inputStructure);
     const unionBy = StructureSelection.unionStructure(bySel);
+    // atoms, each a set of its own: in one go, with no set made for each
+    if (StructureSelection.isSingleton(selection))
+      return StructureSelection.Singletons(ctx.inputStructure, structureIntersect(selection.structure, unionBy));
 
     const ret = StructureSelection.UniqueBuilder(ctx.inputStructure);
-    StructureSelection.forEach(selection, (s, sI) => {
+    for (const s of StructureSelection.sets(selection)) {
       const ii = structureIntersect(unionBy, s);
       if (ii.elementCount !== 0) ret.add(ii);
-      if (sI % 50 === 0) ctx.throwIfTimedOut();
-    });
+      if (ctx.isDue(100)) yield;
+    }
 
     return ret.getSelection();
-  };
+  });
 }
 
 export function exceptBy(query: StructureQuery, by: StructureQuery): StructureQuery {
-  return function query_exceptBy(ctx) {
-    const selection = query(ctx);
+  return StructureQuery.ofParts(function* query_exceptBy(ctx) {
+    const selection = yield* StructureQuery.parts(query, ctx);
     if (StructureSelection.structureCount(selection) === 0) return selection;
 
-    const bySel = by(ctx);
+    const bySel = yield* StructureQuery.parts(by, ctx);
     if (StructureSelection.structureCount(bySel) === 0) return selection;
     const subtractBy = StructureSelection.unionStructure(bySel);
+    if (StructureSelection.isSingleton(selection))
+      return StructureSelection.Singletons(ctx.inputStructure, structureSubtract(selection.structure, subtractBy));
 
     const ret = StructureSelection.UniqueBuilder(ctx.inputStructure);
-    StructureSelection.forEach(selection, (s, sI) => {
+    for (const s of StructureSelection.sets(selection)) {
       const diff = structureSubtract(s, subtractBy);
       if (diff.elementCount !== 0) ret.add(diff);
-      if (sI % 50 === 0) ctx.throwIfTimedOut();
-    });
+      if (ctx.isDue(100)) yield;
+    }
 
     return ret.getSelection();
-  };
+  });
 }
 
 export function union(query: StructureQuery): StructureQuery {
-  return function query_union(ctx) {
+  return StructureQuery.ofParts(function* query_union(ctx) {
     const ret = StructureSelection.LinearBuilder(ctx.inputStructure);
-    ret.add(StructureSelection.unionStructure(query(ctx)));
+    ret.add(StructureSelection.unionStructure(yield* StructureQuery.parts(query, ctx)));
     return ret.getSelection();
-  };
+  });
 }
 
 export function expandProperty(query: StructureQuery, property: QueryFn): StructureQuery {
-  return function query_expandProperty(ctx) {
-    const src = query(ctx);
+  return StructureQuery.ofParts(function* query_expandProperty(ctx) {
+    const src = yield* StructureQuery.parts(query, ctx);
     const propertyToStructureIndexMap = new Map<any, UniqueArray<number>>();
 
     const builders: StructureSubsetBuilder[] = [];
     ctx.pushCurrentElement();
-    StructureSelection.forEach(src, (s, sI) => {
+    for (const s of StructureSelection.sets(src)) {
+      const sI = builders.length;
       ctx.element.structure = s;
       for (const unit of s.units) {
         ctx.element.unit = unit;
@@ -299,12 +311,12 @@ export function expandProperty(query: StructureQuery, property: QueryFn): Struct
             propertyToStructureIndexMap.set(p, arr);
           }
           UniqueArray.add(arr, sI, sI);
+          if (ctx.turns?.isDue) yield;
         }
       }
       builders[sI] = ctx.inputStructure.subsetBuilder(true);
-
-      if (sI % 10 === 0) ctx.throwIfTimedOut();
-    });
+      if (ctx.isDue(100)) yield;
+    }
 
     ctx.element.structure = ctx.inputStructure;
     for (const unit of ctx.inputStructure.units) {
@@ -313,9 +325,11 @@ export function expandProperty(query: StructureQuery, property: QueryFn): Struct
       for (let i = 0, _i = elements.length; i < _i; i++) {
         ctx.element.element = elements[i];
         const p = property(ctx);
+        if (ctx.turns?.isDue) yield;
         if (!propertyToStructureIndexMap.has(p)) continue;
         const indices = propertyToStructureIndexMap.get(p)!.array;
-
+        // (an atom may go to each of the sets)
+        ctx.spend(indices.length * 5);
         for (let _sI = 0, __sI = indices.length; _sI < __sI; _sI++) {
           builders[indices[_sI]].addToUnit(unit.id, elements[i]);
         }
@@ -325,10 +339,13 @@ export function expandProperty(query: StructureQuery, property: QueryFn): Struct
     ctx.popCurrentElement();
 
     const ret = StructureSelection.UniqueBuilder(ctx.inputStructure);
-    for (const b of builders) ret.add(b.getStructure());
+    for (const b of builders) {
+      ret.add(b.getStructure());
+      if (ctx.isDue(100)) yield;
+    }
 
     return ret.getSelection();
-  };
+  });
 }
 
 export interface IncludeConnectedParams {
@@ -347,41 +364,44 @@ export function includeConnected({
   fixedPoint,
 }: IncludeConnectedParams): StructureQuery {
   const lc = Math.max(layerCount, 0);
-  return function query_includeConnected(ctx) {
+  return StructureQuery.ofParts(function* query_includeConnected(ctx) {
     const builder = StructureSelection.UniqueBuilder(ctx.inputStructure);
-    const src = query(ctx);
+    const src = yield* StructureQuery.parts(query, ctx);
     ctx.pushCurrentBond();
     ctx.atomicBond.setTestFn(bondTest);
-    StructureSelection.forEach(src, (s, sI) => {
+    for (const s of StructureSelection.sets(src)) {
       let incl = s;
 
       if (fixedPoint) {
         while (true) {
           const prevCount = incl.elementCount;
-          incl = includeConnectedStep(ctx, wholeResidues, incl);
+          incl = yield* includeConnectedStep(ctx, wholeResidues, incl);
           if (incl.elementCount === prevCount) break;
         }
       } else {
         for (let i = 0; i < lc; i++) {
-          incl = includeConnectedStep(ctx, wholeResidues, incl);
+          const prevCount = incl.elementCount;
+          incl = yield* includeConnectedStep(ctx, wholeResidues, incl);
+          if (incl.elementCount === prevCount) break;
         }
       }
       builder.add(incl);
-      if (sI % 10 === 0) ctx.throwIfTimedOut();
-    });
+      if (ctx.isDue(100)) yield;
+    }
     ctx.popCurrentBond();
 
     return builder.getSelection();
-  };
+  });
 }
 
-function includeConnectedStep(ctx: QueryContext, wholeResidues: boolean, structure: Structure) {
-  const expanded = expandConnected(ctx, structure);
+function* includeConnectedStep(ctx: QueryContext, wholeResidues: boolean, structure: Structure) {
+  ctx.foresee(structure.elementCount * 20);
+  const expanded = yield* expandConnected(ctx, structure);
   if (wholeResidues) return getWholeResidues(ctx, ctx.inputStructure, expanded);
   return expanded;
 }
 
-function expandConnected(ctx: QueryContext, structure: Structure) {
+function* expandConnected(ctx: QueryContext, structure: Structure) {
   const inputStructure = ctx.inputStructure;
   const interBonds = inputStructure.interUnitBonds;
   const builder = new StructureUniqueSubsetBuilder(inputStructure);
@@ -413,6 +433,7 @@ function expandConnected(ctx: QueryContext, structure: Structure) {
     atomicBond.a.unit = inputUnitA;
     atomicBond.b.unit = inputUnitA;
     for (let i = 0, _i = unit.elements.length; i < _i; i++) {
+      if (ctx.turns?.tick(20)) yield;
       // add the current element
       builder.addToUnit(unit.id, unit.elements[i]);
 
@@ -495,12 +516,12 @@ export function surroundingLigands({ query, radius, includeWater }: SurroundingL
     return _ent_type(l) === 'water';
   }
 
-  return function query_surroundingLigands(ctx) {
-    const inner = StructureSelection.unionStructure(query(ctx));
+  return StructureQuery.ofParts(function* query_surroundingLigands(ctx) {
+    const inner = StructureSelection.unionStructure(yield* StructureQuery.parts(query, ctx));
     const surroundings = getWholeResidues(
       ctx,
       ctx.inputStructure,
-      getIncludeSurroundings(ctx, ctx.inputStructure, inner, { radius }),
+      yield* getIncludeSurroundings(ctx, ctx.inputStructure, inner, { radius }),
     );
 
     const prd = getPrdAsymIdx(ctx.inputStructure);
@@ -625,7 +646,7 @@ export function surroundingLigands({ query, radius, includeWater }: SurroundingL
     } else {
       return StructureSelection.Sequence(ctx.inputStructure, [components]);
     }
-  };
+  });
 }
 
 function getPrdAsymIdx(structure: Structure) {

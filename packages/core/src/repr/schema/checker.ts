@@ -38,7 +38,7 @@ import { addressValue, type DefResolver } from './definitions.js';
 import { type Code, SchemaIssues } from './issues.js';
 import type { ColumnSpec, DataSpec, Fields, KindSpec, Language, ParamType, TableSpec, UnitsHook } from './language.js';
 import { isPatchLanguage, slotLanguage } from './ops.js';
-import { columnHint, refHint, typeName } from './type-names.js';
+import { columnHint, quoted, refHint, typeName, unknownName } from './type-names.js';
 import { type Body, type DefsChecker, defsChecker } from './validate-defs.js';
 
 export interface ValidateOptions {
@@ -164,7 +164,10 @@ export function checker(language: Language | undefined, options: ValidateOptions
       // language's, checked with no parent rule (what may sit under it is the extension's)
       if (kindNamespace(n.kind) !== undefined && kindNamespace(n.kind) !== lang.id)
         report('repr.schema.kind.extension', 'A kind of an extension this reader lacks', undefined, 'kind');
-      else report('repr.schema.kind.unknown', `Not a kind of ${lang.id}`, list(Object.keys(lang.kinds)), 'kind');
+      else {
+        const kinds = Object.keys(lang.kinds);
+        report('repr.schema.kind.unknown', unknownName(n.kind, `a kind of ${lang.id}`, kinds), list(kinds), 'kind');
+      }
       children(lang, n, undefined);
       return;
     }
@@ -271,8 +274,9 @@ export function checker(language: Language | undefined, options: ValidateOptions
       if (!own(specs, key)) {
         if (lang !== undefined && (open || foreignKey(lang, key))) continue;
         // a table's extra columns are its custom fields, checked by `table`
-        if (what !== 'column')
-          report('repr.schema.param.unknown', `Not a ${what} it has`, list(Object.keys(specs)) || 'none', key);
+        if (what === 'column') continue;
+        const names = Object.keys(specs);
+        report('repr.schema.param.unknown', unknownName(key, `a ${what} it has`, names), list(names) || 'none', key);
       }
     }
     for (const [key, spec] of Object.entries(specs)) {
@@ -322,7 +326,7 @@ export function checker(language: Language | undefined, options: ValidateOptions
           return report('repr.schema.param.type', `Expected ${typeName(t)}`, hint), false;
         }
         if (t.enum && !t.enum.includes(text))
-          return report('repr.schema.param.enum', 'Not an allowed value', list(t.enum)), false;
+          return report('repr.schema.param.enum', unknownName(text, 'an allowed value', t.enum), list(t.enum)), false;
         if (t.pattern !== undefined && !pattern(t.pattern).test(text))
           return report('repr.schema.param.pattern', `Does not match ${t.pattern}`), false;
         return true;
@@ -427,10 +431,8 @@ export function checker(language: Language | undefined, options: ValidateOptions
         const isAddress = (x: string) =>
           (x.startsWith('/') || isRelativeWord(x)) && parseAddress(x, { relative: true }).pattern !== undefined;
         if (t.in !== undefined ? IdPattern.test(r) : isAddress(r)) return t.in !== undefined || refPlace(v);
-        return (
-          report('repr.schema.ref.address', t.in !== undefined ? 'Expected an id' : 'Expected an address', refHint(t)),
-          false
-        );
+        const message = `${quoted(r)} is not ${t.in !== undefined ? 'an id' : 'an address'}`;
+        return report('repr.schema.ref.address', message, refHint(t)), false;
       }
       case 'node': {
         if (!isNode(v)) return wrong();

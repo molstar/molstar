@@ -1,8 +1,9 @@
 /**
- * Copyright (c) 2017-2022 mol* contributors, licensed under MIT, See LICENSE file for more info.
+ * Copyright (c) 2017-2026 mol* contributors, licensed under MIT, See LICENSE file for more info.
  *
  * @author Koya Sakuma <koya.sakuma.work@gmail.com>
  * @author Alexander Rose <alexander.rose@weirdbyte.de>
+ * @author David Sehnal <david.sehnal@gmail.com>
  *
  * Adapted from MolQL project
  */
@@ -87,7 +88,7 @@ function nucleicExpr() {
       }),
       test: B.core.logic.and([
         B.core.rel.eq([B.struct.atomSet.atomCount(), 1]),
-        B.core.rel.eq([B.ammp('label_atom_id'), B.atomName('P')]),
+        B.core.set.isSubset([h.atomNameSet(['P']), B.ammpSet('label_atom_id')]),
       ]),
     }),
     B.struct.filter.pick({
@@ -135,6 +136,16 @@ function backboneExpr() {
       }),
     }),
   ]);
+}
+
+/** The residues that have every flag of a type (a 3-10 helix is a helix too, not the other way round). */
+function secStrucExpr(type: string) {
+  return B.struct.generator.atomGroups({
+    'residue-test': B.core.flags.hasAll([
+      B.ammp('secondaryStructureFlags'),
+      B.struct.type.secondaryStructureFlags([type]),
+    ]),
+  });
 }
 
 export const keywords: KeywordDict = {
@@ -506,43 +517,19 @@ export const keywords: KeywordDict = {
   },
   helix: {
     '@desc': 'secondary structure-related.',
-    map: () =>
-      B.struct.generator.atomGroups({
-        'residue-test': B.core.flags.hasAny([
-          B.struct.type.secondaryStructureFlags(['helix']),
-          B.ammp('secondaryStructureFlags'),
-        ]),
-      }),
+    map: () => secStrucExpr('helix'),
   },
   helixalpha: {
     '@desc': 'secondary structure-related.',
-    map: () =>
-      B.struct.generator.atomGroups({
-        'residue-test': B.core.flags.hasAny([
-          B.struct.type.secondaryStructureFlags(['alpha']),
-          B.ammp('secondaryStructureFlags'),
-        ]),
-      }),
+    map: () => secStrucExpr('alpha'),
   },
   helix310: {
     '@desc': 'secondary structure-related.',
-    map: () =>
-      B.struct.generator.atomGroups({
-        'residue-test': B.core.flags.hasAny([
-          B.struct.type.secondaryStructureFlags(['3-10']),
-          B.ammp('secondaryStructureFlags'),
-        ]),
-      }),
+    map: () => secStrucExpr('3-10'),
   },
   helixpi: {
     '@desc': 'secondary structure-related.',
-    map: () =>
-      B.struct.generator.atomGroups({
-        'residue-test': B.core.flags.hasAny([
-          B.struct.type.secondaryStructureFlags(['pi']),
-          B.ammp('secondaryStructureFlags'),
-        ]),
-      }),
+    map: () => secStrucExpr('pi'),
   },
   hetero: {
     '@desc': 'PDB atoms designated as HETATM',
@@ -589,13 +576,7 @@ export const keywords: KeywordDict = {
   },
   sheet: {
     '@desc': 'secondary structure-related',
-    map: () =>
-      B.struct.generator.atomGroups({
-        'residue-test': B.core.flags.hasAny([
-          B.struct.type.secondaryStructureFlags(['sheet']),
-          B.ammp('secondaryStructureFlags'),
-        ]),
-      }),
+    map: () => secStrucExpr('beta'),
   },
   small: {
     '@desc': 'ALA GLY SER',
@@ -611,13 +592,7 @@ export const keywords: KeywordDict = {
   },
   turn: {
     '@desc': 'secondary structure-related',
-    map: () =>
-      B.struct.generator.atomGroups({
-        'residue-test': B.core.flags.hasAny([
-          B.struct.type.secondaryStructureFlags(['turn']),
-          B.ammp('secondaryStructureFlags'),
-        ]),
-      }),
+    map: () => secStrucExpr('turn'),
   },
   alpha: {
     '@desc': '(*.CA)',

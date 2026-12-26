@@ -402,3 +402,236 @@ describe('State dependencies - deferred resolution', () => {
     expect(b.errorText).toMatch(/Unresolved dependency|missing dep|intentional/);
   });
 });
+
+describe('State dependencies - at the end of decorators', () => {
+  /** Adds to the leaf it decorates. */
+  const plus = () =>
+    StateTransformer.create<Leaf, Leaf, { value: number }>(NS, {
+      name: uniq('plus'),
+      from: [Leaf],
+      to: [Leaf],
+      isDecorator: true,
+      display: { name: 'Plus' },
+      params: () => ({ value: PD.Numeric(0) }) as any,
+      apply: ({ a, params }) => new Leaf({ value: a.data.value + params.value }),
+    });
+  /** Leaf of the one it depends on, and its tags. */
+  const follower = (followsDecorators?: true) =>
+    StateTransformer.create<Root, Leaf, {}>(NS, {
+      name: uniq('follower'),
+      from: [Root],
+      to: [Leaf],
+      display: { name: 'Follower' },
+      params: () => ({}) as any,
+      ...(followsDecorators ? { followsDecorators } : {}),
+      apply({ dependencies }) {
+        const [[ref, dep]] = Object.entries(dependencies!) as [string, Leaf][];
+        return new Leaf({ value: dep.data.value, ref, tags: dep.tags } as never);
+      },
+    });
+
+  async function make(follows = true) {
+    const state = newState();
+    const b = state.build();
+    const node = b.toRoot().apply(constLeaf(), { value: 1 } as never, { tags: ['named'] });
+    const by = b.toRoot().apply(follower(follows || undefined), {}, { dependsOn: [node.ref] });
+    await state.runTask(state.updateTree(b));
+    const read = () => state.cells.get(by.ref)!.obj!.data as { value: number; ref: string; tags: string[] };
+    const insert = async (value: number, at = node.ref) => {
+      const c = state.build();
+      const { ref } = c.to(at).insert(plus() as never, { value } as never);
+      await state.runTask(state.updateTree(c));
+      return ref;
+    };
+    return { state, node: node.ref, by: by.ref, read, insert };
+  }
+
+  it('one inserted, updated, put between and removed is followed; the ref and the tags are the named ones', async () => {
+    const { state, node, by, read, insert } = await make();
+    expect(read()).toEqual({ value: 1, ref: node, tags: ['named'] });
+    const first = await insert(10);
+    expect(read()).toEqual({ value: 11, ref: node, tags: ['named'] });
+    expect(state.cells.get(first)!.obj!.tags).toBeUndefined();
+    await state.runTask(
+      state.updateTree(
+        state
+          .build()
+          .to(first)
+          .update({ value: 20 } as never),
+      ),
+    );
+    expect(read().value).toBe(21);
+    const last = await insert(100, first);
+    expect(read().value).toBe(121);
+    await insert(1000, node);
+    expect(read().value).toBe(1121);
+    await state.runTask(state.updateTree(state.build().delete(last)));
+    expect(state.cells.get(by)!.status).toBe('ok');
+    expect(read().value).toBe(1021);
+    await state.runTask(
+      state.updateTree(
+        state
+          .build()
+          .to(node)
+          .update({ value: 2 } as never),
+      ),
+    );
+    expect(read().value).toBe(1022);
+  });
+
+  it('a tree set back and forth is followed', async () => {
+    const { state, read, insert } = await make();
+    const before = state.tree;
+    await insert(10);
+    const after = state.tree;
+    await state.runTask(state.updateTree(before));
+    expect(read().value).toBe(1);
+    await state.runTask(state.updateTree(after));
+    expect(read().value).toBe(11);
+  });
+
+  /** Follows the node its params name: it stays when that is deleted. */
+  const byParams = (followsDecorators?: true) =>
+    StateTransformer.create<Root, Leaf, { of: string }>(NS, {
+      name: uniq('by-params'),
+      from: [Root],
+      to: [Leaf],
+      display: { name: 'By Params' },
+      params: () => ({ of: PD.Text('') }) as any,
+      ...(followsDecorators ? { followsDecorators } : {}),
+      getDependencies: ({ of }) => [of],
+      apply: ({ params, dependencies }) => {
+        const dep = dependencies![params.of] as Leaf;
+        return new Leaf({ value: dep === StateObject.Null ? -1 : dep.data.value });
+      },
+    });
+  /** `mode`: adds ten, throws, is aborted or gives nothing. */
+  type Mode = 'ten' | 'throw' | 'abort' | 'null';
+  const moody = () =>
+    StateTransformer.create<Leaf, Leaf, { mode: Mode }>(NS, {
+      name: uniq('moody'),
+      from: [Leaf],
+      to: [Leaf],
+      isDecorator: true,
+      display: { name: 'Moody' },
+      params: () => ({ mode: PD.Text('ten') }) as any,
+      apply({ a, params: { mode } }) {
+        if (mode === 'throw') throw new Error('decorator failed');
+        if (mode === 'abort') throw Task.Aborted('stopped');
+        return mode === 'null' ? (StateObject.Null as never) : new Leaf({ value: a.data.value + 10 });
+      },
+    });
+
+  async function makeByParams(follows: boolean) {
+    const state = newState();
+    const said: string[] = [];
+    state.events.log.subscribe((e) => void (e.type === 'error' && said.push(e.message)));
+    const Node = constLeaf();
+    const Decorator = moody();
+    const run = (b: { getTree(): StateTree }) => state.runTask(state.updateTree(b as never));
+    const node = async (value: number) => {
+      const b = state.build();
+      b.toRoot().apply(Node, { value } as never, { ref: 'node' });
+      await run(b);
+    };
+    const decorate = async () => {
+      const b = state.build();
+      b.to('node').insert(Decorator as never, { mode: 'ten' } as never, { ref: 'decorator' });
+      await run(b);
+    };
+    const mode = async (to: Mode) => {
+      const b = state.build();
+      b.to('decorator').update({ mode: to } as never);
+      await run(b);
+    };
+    await node(1);
+    const b = state.build();
+    b.toRoot().apply(byParams(follows || undefined), { of: 'node' } as never, { ref: 'by' });
+    await run(b);
+    await decorate();
+    const by = () => {
+      const cell = state.cells.get('by')!;
+      return cell.status === 'ok' ? (cell.obj!.data as { value: number }).value : cell.errorText;
+    };
+    return { state, said, run, node, decorate, mode, by };
+  }
+
+  it('the decorated node deleted: its follower alone waits for it, as without the flag, and is back with it', async () => {
+    for (const follows of [false, true]) {
+      const { state, run, node, decorate, by } = await makeByParams(follows);
+      expect(by()).toBe(follows ? 11 : 1);
+      const b = state.build();
+      b.toRoot().apply(constLeaf(), { value: 7 } as never, { ref: 'beside' });
+      b.delete('node');
+      await run(b);
+      expect(by()).toMatch(/Unresolved dependency/);
+      expect(state.cells.get('by')!.obj).toBeUndefined();
+      expect(state.cells.get('beside')!.status).toBe('ok');
+      await node(5);
+      expect(by()).toBe(5);
+      await decorate();
+      expect(by()).toBe(follows ? 15 : 5);
+    }
+  });
+
+  it('a decorator that failed or was aborted: its follower has the node, with no message of its own', async () => {
+    for (const mode of ['throw', 'abort'] as const) {
+      const it = await makeByParams(true);
+      await it.mode(mode);
+      expect(it.by()).toBe(1);
+      expect(it.said).toEqual(mode === 'throw' ? ['Error: decorator failed'] : []);
+      await it.mode('ten');
+      expect(it.by()).toBe(11);
+    }
+  });
+
+  it('a decorator that is Null is Null itself; so is a node that is, whatever is under it', async () => {
+    const it = await makeByParams(true);
+    await it.mode('null');
+    expect(it.by()).toBe(-1);
+    await it.mode('ten');
+    expect(it.by()).toBe(11);
+
+    const state = newState();
+    const b = state.build();
+    const node = b.toRoot().apply(maybeNull(), { isNull: true } as never, { ref: 'node' });
+    node.insert(moody() as never, { mode: 'ten' } as never);
+    b.toRoot().apply(byParams(true), { of: 'node' } as never, { ref: 'by' });
+    await state.runTask(state.updateTree(b));
+    const value = () => (state.cells.get('by')!.obj?.data as { value: number } | undefined)?.value;
+    expect(value()).toBe(-1);
+    await state.runTask(
+      state.updateTree(
+        state
+          .build()
+          .to('node')
+          .update({ isNull: false } as never),
+      ),
+    );
+    expect(value()).toBe(11);
+  });
+
+  /** One, or nothing. */
+  const maybeNull = () =>
+    StateTransformer.create<Root, Leaf, { isNull: boolean }>(NS, {
+      name: uniq('maybe-null'),
+      from: [Root],
+      to: [Leaf],
+      display: { name: 'Maybe Null' },
+      params: () => ({ isNull: PD.Boolean(false) }) as any,
+      apply: ({ params }) => (params.isNull ? (StateObject.Null as never) : new Leaf({ value: 1 })),
+    });
+
+  it('a decorator that depends on a follower of the node it decorates is a cycle', async () => {
+    const { state, by, node } = await make();
+    const b = state.build();
+    b.to(node).insert(plus() as never, { value: 1 } as never, { dependsOn: [by] });
+    await expect(state.runTask(state.updateTree(b))).rejects.toThrow(StateTreeCycleError);
+  });
+
+  it('one that does not follow is of the node itself', async () => {
+    const { read, insert } = await make(false);
+    await insert(10);
+    expect(read().value).toBe(1);
+  });
+});

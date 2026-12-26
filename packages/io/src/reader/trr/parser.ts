@@ -1,9 +1,10 @@
 /**
- * Copyright (c) 2022 mol* contributors, licensed under MIT, See LICENSE file for more info.
+ * Copyright (c) 2022-2026 mol* contributors, licensed under MIT, See LICENSE file for more info.
  *
  * Adapted from NGL.
  *
  * @author Alexander Rose <alexander.rose@weirdbyte.de>
+ * @author David Sehnal <david.sehnal@gmail.com>
  */
 
 import { Task } from '@molstar/core/task';
@@ -20,7 +21,7 @@ export interface TrrFile {
 async function parseInternal(data: Uint8Array) {
   // https://github.com/gromacs/gromacs/blob/master/src/gromacs/fileio/trrio.cpp
 
-  const dv = new DataView(data.buffer);
+  const dv = new DataView(data.buffer, data.byteOffset, data.byteLength);
 
   const f: TrrFile = {
     frames: [],
@@ -60,7 +61,6 @@ async function parseInternal(data: Uint8Array) {
     offset += 52;
 
     const floatSize = boxSize / 9;
-    const natoms3 = natoms * 3;
 
     // let lambda
     if (floatSize === 8) {
@@ -106,16 +106,11 @@ async function parseInternal(data: Uint8Array) {
           offset += 24;
         }
       } else {
-        const tmp = new Uint32Array(data.buffer, offset, natoms3);
-        for (let i = 0; i < natoms3; ++i) {
-          const value = tmp[i];
-          tmp[i] = ((value & 0xff) << 24) | ((value & 0xff00) << 8) | ((value >> 8) & 0xff00) | ((value >> 24) & 0xff);
-        }
-        const frameCoords = new Float32Array(data.buffer, offset, natoms3);
+        // read, not swapped in place: the file's bytes stay as they are (they are saved, and may be read again)
         for (let i = 0; i < natoms; ++i) {
-          x[i] = frameCoords[i * 3] * 10;
-          y[i] = frameCoords[i * 3 + 1] * 10;
-          z[i] = frameCoords[i * 3 + 2] * 10;
+          x[i] = dv.getFloat32(offset) * 10;
+          y[i] = dv.getFloat32(offset + 4) * 10;
+          z[i] = dv.getFloat32(offset + 8) * 10;
           offset += 12;
         }
       }

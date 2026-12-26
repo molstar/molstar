@@ -292,6 +292,31 @@ describe('classification and bounds a layer above reuses', () => {
     expect(dispose).toHaveBeenCalledOnce();
   });
 
+  it('bounded: an abort ends it at once though the work is deaf to it, and lets the late result go', async () => {
+    const dispose = vi.fn();
+    let resolve!: (v: { dispose(): void }) => void;
+    const work = new Promise<{ dispose(): void }>((r) => (resolve = r));
+    const stop = new AbortController();
+    const read = bounded('u', stop.signal, () => work, { timeoutMs: 60_000 });
+    const why = new Error('Stopped');
+    stop.abort(why);
+    await expect(read).rejects.toBe(why);
+    resolve({ dispose });
+    await work;
+    await Promise.resolve();
+    expect(dispose).toHaveBeenCalledOnce();
+  });
+
+  it('bounded: an abort in the turn its result came does not let the result go', async () => {
+    const dispose = vi.fn();
+    const stop = new AbortController();
+    const read = bounded('u', stop.signal, async () => ({ dispose }));
+    void read.then(() => stop.abort());
+    expect(await read).toEqual({ dispose });
+    await Promise.resolve();
+    expect(dispose).not.toHaveBeenCalled();
+  });
+
   it('bounded: a size limit maps to the given refusal', async () => {
     const refuse = (why: string) => new Error(`coded: ${why}`);
     await expect(

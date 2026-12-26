@@ -315,10 +315,16 @@ describe('range reads of a URL', () => {
   it('credentials, redirect and the asset’s headers reach the requests; no If-Range (not CORS-safelisted)', async () => {
     const log = serve({ [url]: { body: data, etag: '"v1"' } });
     const asset = Asset.Url(url, { headers: { Accept: 'application/octet-stream' } });
-    const r = await open(new DefaultAssetManager(), asset, { ...opts, credentials: 'include', redirect: 'error' });
+    const r = await open(new DefaultAssetManager(), asset, {
+      ...opts,
+      credentials: 'include',
+      redirect: 'error',
+      referrerPolicy: 'no-referrer',
+    });
     await r.read([{ offset: 3 * Page, length: 1 }]);
     for (const l of log) {
       expect(l.init.credentials).toBe('include');
+      expect(l.init.referrerPolicy).toBe('no-referrer');
       expect(l.init.redirect).toBe('error');
       expect((l.init.headers as Record<string, string>).Accept).toBe('application/octet-stream');
     }

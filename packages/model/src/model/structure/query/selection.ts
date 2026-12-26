@@ -1,5 +1,5 @@
 /**
- * Copyright (c) 2017 mol* contributors, licensed under MIT, See LICENSE file for more info.
+ * Copyright (c) 2017-2026 mol* contributors, licensed under MIT, See LICENSE file for more info.
  *
  * @author David Sehnal <david.sehnal@gmail.com>
  */
@@ -158,6 +158,20 @@ namespace StructureSelection {
   }
   export function UniqueBuilder(structure: Structure): Builder {
     return new HashBuilderImpl(structure);
+  }
+
+  /** The sets one after another, that of an atom made as it is asked for. */
+  export function sets(sel: StructureSelection): Iterable<Structure> {
+    return isSingleton(sel) ? setsOfAtoms(sel) : sel.structures;
+  }
+
+  function* setsOfAtoms({ structure, source }: Singletons) {
+    for (const unit of structure.units) {
+      const { elements } = unit;
+      for (let i = 0, _i = elements.length; i < _i; i++) {
+        yield Structure.create([unit.getChild(SortedArray.ofSingleton(elements[i]))], { parent: source });
+      }
+    }
   }
 
   // TODO: build timeout checking into this?

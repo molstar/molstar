@@ -102,6 +102,30 @@ describe('input-observer keys held and let go', () => {
     observer.dispose();
   });
 
+  it('a key with the focus on a container of the element is heard; a field’s, a menu’s and one it took are not', () => {
+    const stage = document.createElement('div');
+    stage.tabIndex = 0;
+    const menu = document.createElement('div');
+    const { element, field, observer } = keys();
+    document.body.append(stage);
+    stage.append(element, menu, field);
+    const down: [string, boolean | undefined][] = [];
+    observer.keyDown.subscribe((k) => down.push([k.code, k.around]));
+    const press = (on: Element, code: string) =>
+      on.dispatchEvent(new KeyboardEvent('keydown', { code, key: code, bubbles: true, cancelable: true }));
+    stage.addEventListener('keydown', (e) => e.code === 'KeyF' && e.preventDefault());
+    press(stage, 'KeyW');
+    press(stage, 'KeyF');
+    press(menu, 'KeyA');
+    press(field, 'KeyS');
+    press(element, 'KeyD');
+    expect(down).toEqual([
+      ['KeyW', true],
+      ['KeyD', undefined],
+    ]);
+    observer.dispose();
+  });
+
   it('a keyup in a field for a key never pressed on the element is not heard', () => {
     const { field, observer, ups } = keys();
     field.dispatchEvent(key('keydown', 'KeyP', 'p'));
@@ -187,6 +211,48 @@ describe('input-observer click slop', () => {
         [13, 10],
       ]),
     ).toEqual([]);
+    observer.dispose();
+  });
+
+  it('a press that is a click drags nothing; one past the slop drags from where it is, told from its press', () => {
+    const e = element();
+    for (const k of ['clientWidth', 'clientHeight']) Object.defineProperty(e, k, { value: 100 });
+    const observer = InputObserver.fromElement(e);
+    const drags: [number, boolean, number][] = [];
+    const clicks: number[] = [];
+    observer.drag.subscribe((d) => drags.push([d.x, d.isStart, Math.round(d.dx * 100)]));
+    observer.click.subscribe((c) => clicks.push(c.x));
+    const mouse = (type: string, x: number, buttons: number, on: EventTarget = window) =>
+      on.dispatchEvent(new MouseEvent(type, { clientX: x, clientY: 10, buttons, button: 0, bubbles: true }));
+    mouse('mousedown', 10, 1, e);
+    for (const x of [11, 12, 13, 12]) mouse('mousemove', x, 1);
+    mouse('mouseup', 12, 0);
+    expect([drags, clicks]).toEqual([[], [12]]);
+    mouse('mousedown', 10, 1, e);
+    for (const x of [12, 15, 17, 11]) mouse('mousemove', x, 1);
+    mouse('mouseup', 11, 0);
+    // back within the slop: a drag still
+    expect(clicks).toEqual([12]);
+    expect(drags).toEqual([
+      [15, true, 5],
+      [17, false, 2],
+      [11, false, -6],
+    ]);
+    drags.length = 0;
+    // a finger's by its path
+    observer.clickSlop = { ...observer.clickSlop, touch: 10 };
+    touchAlong(observer, e, [
+      [10, 10],
+      [16, 10],
+      [12, 10],
+    ]);
+    expect(drags).toEqual([]);
+    touchAlong(observer, e, [
+      [10, 10],
+      [16, 10],
+      [11, 10],
+    ]);
+    expect(drags).toEqual([[11, true, 1]]);
     observer.dispose();
   });
 

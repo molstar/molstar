@@ -1,5 +1,5 @@
 /**
- * Copyright (c) 2019-2023 mol* contributors, licensed under MIT, See LICENSE file for more info.
+ * Copyright (c) 2019-2026 mol* contributors, licensed under MIT, See LICENSE file for more info.
  *
  * @author David Sehnal <david.sehnal@gmail.com>
  * @author Alexander Rose <alexander.rose@weirdbyte.de>
@@ -31,7 +31,11 @@ export function superpose(xs: StructureElement.Loci[]): MinimizeRmsd.Result[] {
   return ret;
 }
 
-type AlignAndSuperposeResult = MinimizeRmsd.Result & { alignmentScore: number };
+type AlignAndSuperposeResult = MinimizeRmsd.Result & {
+  alignmentScore: number;
+  /** The atoms paired, in order. */
+  positions: Pick<MinimizeRmsd.Input, 'a' | 'b'>;
+};
 const reProtein = /(polypeptide|cyclic-pseudo-peptide)/i;
 
 export function alignAndSuperpose(xs: StructureElement.Loci[]): AlignAndSuperposeResult[] {
@@ -55,13 +59,8 @@ export function alignAndSuperpose(xs: StructureElement.Loci[]): AlignAndSuperpos
     const lociB = StructureElement.Loci(xs[i].structure, [b]);
     const n = OrderedSet.size(a.indices);
 
-    ret.push({
-      ...MinimizeRmsd.compute({
-        a: getPositionTable(lociA, n),
-        b: getPositionTable(lociB, n),
-      }),
-      alignmentScore: score,
-    });
+    const positions = { a: getPositionTable(lociA, n), b: getPositionTable(lociB, n) };
+    ret.push({ ...MinimizeRmsd.compute(positions), alignmentScore: score, positions });
   }
 
   return ret;

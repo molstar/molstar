@@ -1,9 +1,10 @@
 /**
- * Copyright (c) 2020-2021 mol* contributors, licensed under MIT, See LICENSE file for more info.
+ * Copyright (c) 2020-2026 mol* contributors, licensed under MIT, See LICENSE file for more info.
  *
  * @author Alexander Rose <alexander.rose@weirdbyte.de>
  * @author Panagiotis Tourlas <panagiot_tourlov@hotmail.com>
  * @author Koya Sakuma <koya.sakuma.work@gmail.com>
+ * @author David Sehnal <david.sehnal@gmail.com>
  */
 
 import { describe, expect, it } from 'vitest';
@@ -19,6 +20,10 @@ const general = {
     '10/cb',
     'a/10-12/ca',
     'lig/b/6+8/c+o',
+    'a/lys/ca',
+    'a/lys`10/ca`b',
+    'a/*/ca',
+    '//',
 
     // trimming
     '    name CA   ',

@@ -81,6 +81,7 @@ function handleNumberOfAtoms(state: State) {
   while (s < tokenEnd && (data[s] === 32 || data[s] === 9)) s++;
   const d = data[s] === 45 || data[s] === 43 ? s + 1 : s;
   state.numberOfAtoms = d < tokenEnd && data[d] >= 48 && data[d] <= 57 ? parseIntBytes(data, s, tokenEnd) : NaN;
+  if (!(state.numberOfAtoms >= 0)) throw new GroError('The second line of a GRO file is its number of atoms');
 }
 
 /**
@@ -165,6 +166,12 @@ function decimalPlaces(data: ReadonlyUint8Array, start: number, end: number) {
   return ret;
 }
 
+/** Whether only white space is left from `start`: after a frame, the file's end. */
+function isBlank(data: ReadonlyUint8Array, start: number) {
+  for (let i = start; i < data.length; i++) if (data[i] > 32) return false;
+  return true;
+}
+
 async function parseInternal(data: ReadonlyUint8Array, ctx: RuntimeContext): Promise<Result<Schema.GroFile>> {
   const tokenizer = TextByteTokenizer(data);
 
@@ -177,6 +184,7 @@ async function parseInternal(data: ReadonlyUint8Array, ctx: RuntimeContext): Pro
     const atoms = await handleAtoms(state);
     handleBoxVectors(state);
     structures.push({ header: state.header, atoms });
+    if (isBlank(data, tokenizer.position)) break;
   }
 
   const result: Schema.GroFile = { structures };

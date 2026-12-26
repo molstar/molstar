@@ -8,6 +8,7 @@ import { Column } from '@molstar/core/data/db';
 import { Vec3 } from '@molstar/core/math/linear-algebra';
 import { Cell } from '@molstar/core/math/geometry/spacegroup/cell';
 import { GridPositions } from '@molstar/core/math/geometry/grid-positions';
+import { ParticlePackMagic } from './pack-magic.js';
 import type { ModelFormat } from '../format.js';
 import { CustomProperties } from '../../model/custom-property.js';
 import { ParticlePageCache } from '../../model/particles/particle-page-cache.js';
@@ -65,7 +66,7 @@ import type {
  * (positions and radii, chains as runs), a template (version 7, `template`: a list of `templates`, a document of its own
  * whose blocks are of the same file, placed whole at each of the target's particles) or has none.
  */
-export const ParticlePackMagic = 'MSPK';
+export { ParticlePackMagic };
 /** The version written: 7 where the list has templates (a reader before it refuses what it would draw wrong), else 6 */
 export const ParticlePackVersion = 7;
 const ParticlePackVersionWithoutTemplates = 6;

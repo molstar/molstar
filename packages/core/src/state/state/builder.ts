@@ -133,6 +133,26 @@ namespace StateBuilder {
     return ret;
   }
 
+  /**
+   * An edit made when its update gets its turn (`updateTree` queues it): `edit` reads the tree as it is then. Why: a
+   * builder's params are taken when it is made, and its replay on a newer tree writes them over an edit made since.
+   */
+  export function atTurn(state: State, edit: (root: Root) => StateBuilder): StateBuilder {
+    let editInfo: EditInfo = { applied: false, sourceTree: state.tree, count: 0 };
+    return {
+      // the made builder's own, once there is one: the state knows by it which flags were written since (tree.md §4)
+      get editInfo() {
+        return editInfo;
+      },
+      getTree() {
+        const made = edit(state.build());
+        editInfo = made.editInfo;
+        editInfo.applied = true;
+        return made.getTree();
+      },
+    };
+  }
+
   export function is(obj: any): obj is StateBuilder {
     return !!obj && typeof (obj as StateBuilder).getTree === 'function';
   }

@@ -3,6 +3,9 @@
   "version": "6.0.0-dev.1",
   "type": "module",
   "description": "Mol* core: data structures, math, tasks, reactive state and the state tree, shared by every layer",
+  "keywords": [
+    "molstar"
+  ],
   "license": "MIT",
   "repository": {
     "type": "git",

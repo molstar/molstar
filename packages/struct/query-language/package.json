@@ -2,7 +2,15 @@
   "name": "@molstar/struct-query-language",
   "version": "6.0.0-dev.1",
   "type": "module",
-  "description": "MolScript for Mol*: expression builders, parsers, validation, and PyMOL, VMD and Jmol transpilers",
+  "description": "Read PyMOL, VMD, ChimeraX, Jmol and MolScript selections in JavaScript.",
+  "keywords": [
+    "molstar",
+    "pymol",
+    "vmd",
+    "chimerax",
+    "jmol",
+    "molql"
+  ],
   "license": "MIT",
   "repository": {
     "type": "git",

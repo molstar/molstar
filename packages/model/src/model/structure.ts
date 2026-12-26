@@ -1,5 +1,5 @@
 /**
- * Copyright (c) 2017-2019 mol* contributors, licensed under MIT, See LICENSE file for more info.
+ * Copyright (c) 2017-2026 mol* contributors, licensed under MIT, See LICENSE file for more info.
  *
  * @author David Sehnal <david.sehnal@gmail.com>
  * @author Alexander Rose <alexander.rose@weirdbyte.de>
@@ -38,9 +38,17 @@ export {
   QueryContext,
   StructureQuery,
   StructureSelection,
+  queryMeterOf,
+  QueryTurns,
+  QueryWork,
+  QueryWorkMeter,
+  TooMuchWork,
+  isTooMuchTogether,
+  queryWorkOf,
   type QueryContextOptions,
   type QueryContextView,
   type QueryFn,
   type QueryPredicate,
+  type QueryProgress,
 } from './structure/query.js';
 export * from './structure/trajectory.js';

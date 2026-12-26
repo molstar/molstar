@@ -1,8 +1,9 @@
 /**
- * Copyright (c) 2017-2022 mol* contributors, licensed under MIT, See LICENSE file for more info.
+ * Copyright (c) 2017-2026 mol* contributors, licensed under MIT, See LICENSE file for more info.
  *
  * @author Alexander Rose <alexander.rose@weirdbyte.de>
  * @author Panagiotis Tourlas <panagiot_tourlov@hotmail.com>
+ * @author David Sehnal <david.sehnal@gmail.com>
  *
  * Adapted from MolQL project
  */
@@ -60,6 +61,25 @@ function secStrucExpr(flags: string[]) {
       B.struct.type.secondaryStructureFlags(flags),
     ]),
   });
+}
+
+/** A protein's residue that is in no helix, strand or turn. A set of no flags asks the opposite (`flags.hasAny`). */
+export function coilExpr() {
+  return B.struct.modifier.intersectBy({
+    0: proteinExpr(),
+    by: B.struct.generator.atomGroups({
+      'residue-test': B.core.logic.not([
+        B.core.flags.hasAny([
+          B.ammp('secondaryStructureFlags'),
+          B.struct.type.secondaryStructureFlags(['helix', 'beta', 'turn']),
+        ]),
+      ]),
+    }),
+  });
+}
+
+function hydrogenTest() {
+  return B.core.str.match([B.core.type.regex(['^[0-9]?[H].*$', 'i']), B.core.type.str([B.ammp('label_atom_id')])]);
 }
 
 const Backbone = {
@@ -190,13 +210,11 @@ export const keywords: KeywordDict = {
   },
   hydrogen: {
     '@desc': 'name "[0-9]?H.*"',
-    map: () =>
-      B.struct.generator.atomGroups({
-        'atom-test': B.core.str.match([
-          B.core.type.regex(['^[0-9]?[H].*$', 'i']),
-          B.core.type.str([B.ammp('label_atom_id')]),
-        ]),
-      }),
+    map: () => B.struct.generator.atomGroups({ 'atom-test': hydrogenTest() }),
+  },
+  noh: {
+    '@desc': 'everything but hydrogen',
+    map: () => B.struct.generator.atomGroups({ 'atom-test': B.core.logic.not([hydrogenTest()]) }),
   },
   large: {
     '@desc': '"protein and not (small or medium)"',
@@ -264,10 +282,10 @@ export const keywords: KeywordDict = {
   },
   extended_beta: {
     '@desc': "atom's residue is a beta sheet",
-    map: () => secStrucExpr(['sheet']),
+    map: () => secStrucExpr(['beta']),
   },
   bridge_beta: {
-    '@desc': "atom's residue is a beta sheet",
+    '@desc': "atom's residue is an isolated bridge",
     map: () => secStrucExpr(['strand']),
   },
   sheet: {
@@ -280,10 +298,6 @@ export const keywords: KeywordDict = {
   },
   coil: {
     '@desc': "atom's residue is in a coil conformation",
-    map: () =>
-      B.struct.modifier.intersectBy({
-        0: proteinExpr(),
-        by: secStrucExpr(['none']),
-      }),
+    map: () => coilExpr(),
   },
 };

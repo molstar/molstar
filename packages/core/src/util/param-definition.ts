@@ -29,6 +29,8 @@ export namespace ParamDefinition {
     legend?: Legend;
     fieldLabels?: { [name: string]: string };
     isHidden?: boolean;
+    /** What reads it must be given a value: `defaultValue` is what a form starts with, never used in its place. */
+    isRequired?: boolean;
     shortLabel?: boolean;
     twoColumns?: boolean;
     isEssential?: boolean;
@@ -47,6 +49,7 @@ export namespace ParamDefinition {
     if (info.legend) param.legend = info.legend;
     if (info.fieldLabels) param.fieldLabels = info.fieldLabels;
     if (info.isHidden) param.isHidden = info.isHidden;
+    if (info.isRequired) param.isRequired = info.isRequired;
     if (info.shortLabel) param.shortLabel = info.shortLabel;
     if (info.twoColumns) param.twoColumns = info.twoColumns;
     if (info.isEssential) param.isEssential = info.isEssential;

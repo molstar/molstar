@@ -12,6 +12,7 @@ import type { StringLike } from './string-like.js';
 import { utf8Read, utf8ReadLong } from './utf8.js';
 import { type RuntimeContext, Task } from '@molstar/core/task';
 import { Asset, AssetManager } from './assets.js';
+import { locationName } from './location-name.js';
 import { RUNNING_IN_NODEJS } from './nodejs-shims.js';
 import { ungzip, unzip } from './zip/zip.js';
 import { fileUrlPath, getFS, setFS } from './internal/fs.js';
@@ -50,6 +51,8 @@ export interface FetchDataParams<T extends DataType = 'string'> {
   signal?: AbortSignal;
   /** Whether cookies and HTTP authentication go with the request: `fetch`'s `credentials` (its default when absent). */
   credentials?: RequestCredentials;
+  /** What the server is told of the page that asks: `fetch`'s `referrerPolicy` (the page's own when absent). */
+  referrerPolicy?: 'no-referrer';
   /** What a redirect does: `'follow'` it, or fail (`'error'`): `fetch`'s `redirect` (`'follow'` when absent). */
   redirect?: 'follow' | 'error';
   /**
@@ -100,10 +103,10 @@ export class NetworkError extends Error {
 export class SizeLimitExceeded extends Error {
   constructor(
     readonly limit: number,
-    /** The URL of the download, or the name of the file. */
+    /** The URL of the download, or the name of the file: whole here, by its name in the message (it may hold a key). */
     readonly source?: string,
   ) {
-    super(`${source ?? 'The data'} is larger than the limit of ${limit} bytes`);
+    super(`${source === undefined ? 'The data' : locationName(source)} is larger than the limit of ${limit} bytes`);
     this.name = 'SizeLimitExceeded';
   }
 }
@@ -310,7 +313,7 @@ function fetchDataInternal<T extends DataType>(
   body?: string,
   headers?: Record<string, string>,
   signal?: AbortSignal,
-  limits?: Pick<FetchDataParams, 'credentials' | 'redirect' | 'maxBytes'>,
+  limits?: Pick<FetchDataParams, 'credentials' | 'redirect' | 'referrerPolicy' | 'maxBytes'>,
 ): Task<DataResponse<T>> {
   // Node.js's `fetch` has no `file:` scheme
   if (RUNNING_IN_NODEJS && url.startsWith('file://'))
@@ -335,9 +338,11 @@ function fetchDataInternal<T extends DataType>(
         // only what is asked for: an option left out is `fetch`'s own default
         ...(limits?.credentials !== undefined ? { credentials: limits.credentials } : {}),
         ...(limits?.redirect !== undefined ? { redirect: limits.redirect } : {}),
+        ...(limits?.referrerPolicy !== undefined ? { referrerPolicy: limits.referrerPolicy } : {}),
       };
       let response: Response;
       try {
+        // biome-ignore lint/style/noRestrictedGlobals: the default asset manager's own read, below the policy
         response = await fetch(url, init);
       } catch (e) {
         throw signal?.aborted ? signalAborted(signal) : requestError(e, url, init);
@@ -569,7 +574,7 @@ export async function fetchDataMany(
     done++;
     if (r.kind === 'error' && !src.canFail) {
       // TODO: cancel other downloads
-      throw new Error(`${src.url}: ${r.error}`);
+      throw new Error(`${locationName(Asset.getUrl(src.url))}: ${r.error}`);
     }
     if (ctx.shouldUpdate) {
       await ctx.update({ message: 'Downloading files...', current: done, max: len });

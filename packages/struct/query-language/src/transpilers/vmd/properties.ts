@@ -1,43 +1,32 @@
 /**
- * Copyright (c) 2017-2022 mol* contributors, licensed under MIT, See LICENSE file for more info.
+ * Copyright (c) 2017-2026 mol* contributors, licensed under MIT, See LICENSE file for more info.
  *
  * @author Alexander Rose <alexander.rose@weirdbyte.de>
  * @author Panagiotis Tourlas <panagiot_tourlov@hotmail.com>
+ * @author David Sehnal <david.sehnal@gmail.com>
  *
  * Adapted from MolQL project
  */
 
 import { MolScriptBuilder } from '../../language/builder.js';
 const B = MolScriptBuilder;
-import type { PropertyDict } from '../types.js';
+import type { PropertyEntries } from '../types.js';
 
-const reFloat = /[-+]?[0-9]*\.?[0-9]+/;
-const rePosInt = /[+]?[0-9]+/;
-const reInt = /[-+]?[0-9]+/;
-
-function str(x: string) {
-  return x;
-}
-
+/** A residue's secondary structure by VMD's letters. `C` is what has none of them: `coilExpr` (keywords). */
 export const sstrucDict: { [key: string]: string } = {
   T: 'turn', // Turn
-  E: 'sheet', // Extended conformation ($\beta$ sheets)
+  // Extended conformation: any strand. Files, AlphaFold's among them, do not say which strands are in a sheet.
+  E: 'beta',
   B: 'strand', // Isolated bridge
   H: 'alpha', // Alpha helix
   G: '3-10', // 3-10 helix
   I: 'pi', // Pi helix
-  C: 'none', // Coil
 };
-export function sstrucMap(x: string) {
-  return B.struct.type.secondaryStructureFlags([sstrucDict[x.toUpperCase()] || 'none']);
-}
 
-export const properties: PropertyDict = {
+export const properties: PropertyEntries = {
   name: {
     '@desc': 'str    atom name',
     '@examples': ['name CA'],
-    regex: /[a-zA-Z0-9]+/,
-    map: B.atomName,
     level: 'atom-test',
     property: B.ammp('label_atom_id'),
   },
@@ -45,25 +34,19 @@ export const properties: PropertyDict = {
     '@desc': 'str    atom type',
     '@examples': ['type C3'],
     isUnsupported: true,
-    regex: /[a-zA-Z0-9]+/,
-    map: str,
     level: 'atom-test',
   },
   index: {
     '@desc': 'num    the atom number, starting at 0',
     '@examples': ['index 10'],
     isNumeric: true,
-    regex: rePosInt,
-    map: (x) => parseInt(x) - 1,
     level: 'atom-test',
-    property: B.ammp('id'),
+    property: B.acp('sourceIndex'),
   },
   serial: {
     '@desc': 'num    the atom number, starting at 1',
     '@examples': ['serial 11'],
     isNumeric: true,
-    regex: rePosInt,
-    map: (x) => parseInt(x),
     level: 'atom-test',
     property: B.ammp('id'),
   },
@@ -71,51 +54,39 @@ export const properties: PropertyDict = {
     '@desc': 'num    atomic number (0 if undefined)',
     '@examples': ['atomicnumber 13'],
     isNumeric: true,
-    regex: rePosInt,
-    map: (x) => parseInt(x),
     level: 'atom-test',
     property: B.acp('atomicNumber'),
   },
   element: {
     '@desc': 'str  atomic element symbol string ("X" if undefined)',
     '@examples': ['element N'],
-    regex: /[a-zA-Z0-9]{1,3}/,
-    map: (x) => B.es(x),
     level: 'atom-test',
     property: B.acp('elementSymbol'),
   },
   altloc: {
     '@desc': 'str  alternate location/conformation identifier',
     '@examples': ['altloc C'],
-    regex: /[a-zA-Z0-9]+/,
-    map: str,
     level: 'atom-test',
     property: B.ammp('label_alt_id'),
   },
   chain: {
     '@desc': 'str  the one-character chain identifier',
     '@examples': ['chain A'],
-    regex: /[a-zA-Z0-9]+/,
-    map: str,
     level: 'residue-test',
     property: B.ammp('auth_asym_id'),
   },
   residue: {
-    '@desc': 'num  a set of connected atoms with the same residue number',
+    '@desc': "num  VMD's own count of the residues, from 0 (not read: resid is the residue number)",
     '@examples': ['residue < 11', 'residue 11'],
+    isUnsupported: true,
     isNumeric: true,
-    regex: reInt,
-    map: (x) => parseInt(x),
     level: 'residue-test',
-    property: B.ammp('auth_seq_id'),
   },
   fragment: {
     '@desc': 'num  a set of connected residues',
     '@examples': ['fragment 42'],
     isUnsupported: true,
     isNumeric: true,
-    regex: reInt,
-    map: (x) => parseInt(x),
     level: 'residue-test',
   },
   pfrag: {
@@ -123,8 +94,6 @@ export const properties: PropertyDict = {
     '@examples': ['pfrag 42'],
     isUnsupported: true,
     isNumeric: true,
-    regex: reInt,
-    map: (x) => parseInt(x),
     level: 'residue-test',
   },
   nfrag: {
@@ -132,32 +101,24 @@ export const properties: PropertyDict = {
     '@examples': ['nfrag 42'],
     isUnsupported: true,
     isNumeric: true,
-    regex: reInt,
-    map: (x) => parseInt(x),
     level: 'residue-test',
   },
   sequence: {
     '@desc': 'str  a sequence given by one letter names',
     '@examples': ['sequence PGATTACA'],
     isUnsupported: true,
-    regex: /[a-zA-Z0-9]+/,
-    map: str,
     level: 'residue-test',
   },
   numbonds: {
     '@desc': 'num  number of bonds',
     '@examples': ['numbonds = 2', 'numbonds >= 3'],
     isNumeric: true,
-    regex: rePosInt,
-    map: (x) => parseInt(x),
     level: 'atom-test',
     property: B.acp('bondCount'),
   },
   resname: {
     '@desc': 'str  residue name',
     '@examples': ['resname ALA'],
-    regex: /[a-zA-Z0-9]+/,
-    map: str,
     level: 'residue-test',
     property: B.ammp('auth_comp_id'),
   },
@@ -165,16 +126,18 @@ export const properties: PropertyDict = {
     '@desc': 'num  residue id',
     '@examples': ['resid 42'],
     isNumeric: true,
-    regex: reInt,
-    map: (x) => parseInt(x),
     level: 'residue-test',
     property: B.ammp('auth_seq_id'),
+  },
+  insertion: {
+    '@desc': 'str  insertion code of a residue number',
+    '@examples': ['resid 52 and insertion A'],
+    level: 'residue-test',
+    property: B.ammp('pdbx_PDB_ins_code'),
   },
   segname: {
     '@desc': 'str  segment name',
     '@examples': ['segname B'],
-    regex: /[a-zA-Z0-9]+/,
-    map: str,
     level: 'residue-test',
     property: B.ammp('label_asym_id'),
   },
@@ -182,8 +145,6 @@ export const properties: PropertyDict = {
     '@desc': 'float  x coordinate',
     '@examples': ['x 42'],
     isNumeric: true,
-    regex: reFloat,
-    map: (x) => parseFloat(x),
     level: 'atom-test',
     property: B.acp('x'),
   },
@@ -191,8 +152,6 @@ export const properties: PropertyDict = {
     '@desc': 'float  y coordinate',
     '@examples': ['y > 1.7'],
     isNumeric: true,
-    regex: reFloat,
-    map: (x) => parseFloat(x),
     level: 'atom-test',
     property: B.acp('y'),
   },
@@ -200,8 +159,6 @@ export const properties: PropertyDict = {
     '@desc': 'float  z coordinate',
     '@examples': ['z < 11', 'z > -21'],
     isNumeric: true,
-    regex: reFloat,
-    map: (x) => parseFloat(x),
     level: 'atom-test',
     property: B.acp('z'),
   },
@@ -209,8 +166,6 @@ export const properties: PropertyDict = {
     '@desc': 'float  atomic radius',
     '@examples': ['radius > 1.3'],
     isNumeric: true,
-    regex: reFloat,
-    map: (x) => parseFloat(x),
     level: 'atom-test',
     property: B.acp('vdw'),
   },
@@ -218,8 +173,6 @@ export const properties: PropertyDict = {
     '@desc': 'float  atomic mass',
     '@examples': ['mass > 2'],
     isNumeric: true,
-    regex: reFloat,
-    map: (x) => parseFloat(x),
     level: 'atom-test',
     property: B.acp('mass'),
   },
@@ -227,8 +180,6 @@ export const properties: PropertyDict = {
     '@desc': 'float  atomic charge',
     '@examples': ['charge > 0', 'charge 1'],
     isNumeric: true,
-    regex: reFloat,
-    map: (x) => parseFloat(x),
     level: 'atom-test',
     property: B.ammp('pdbx_formal_charge'),
   },
@@ -236,8 +187,6 @@ export const properties: PropertyDict = {
     '@desc': 'float  temperature factor',
     '@examples': ['beta < 20', 'beta > 35'],
     isNumeric: true,
-    regex: reFloat,
-    map: (x) => parseFloat(x),
     level: 'atom-test',
     property: B.ammp('B_iso_or_equiv'),
   },
@@ -245,8 +194,6 @@ export const properties: PropertyDict = {
     '@desc': 'float  occupancy',
     '@examples': ['occupancy 1', 'occupancy < 1'],
     isNumeric: true,
-    regex: reFloat,
-    map: (x) => parseFloat(x),
     level: 'atom-test',
     property: B.ammp('occupancy'),
   },
@@ -255,23 +202,17 @@ export const properties: PropertyDict = {
     '@examples': ['user < 0.1'],
     isUnsupported: true,
     isNumeric: true,
-    regex: reFloat,
-    map: (x) => parseFloat(x),
     level: 'atom-test',
   },
   rasmol: {
     '@desc': 'str  translates Rasmol selection string to VMD',
     '@examples': ["rasmol 'all'"],
     isUnsupported: true,
-    regex: /[^']*/,
-    map: str,
     level: 'atom-test',
   },
   structure: {
     '@desc': 'str  single letter name for the secondary structure',
     '@examples': ['structure H', 'structure H E'],
-    regex: /T|E|B|H|G|I|C/i,
-    map: sstrucMap,
     level: 'atom-test',
     property: B.ammp('secondaryStructureFlags'),
   },
@@ -280,8 +221,6 @@ export const properties: PropertyDict = {
     '@examples': ['phi < 160'],
     isUnsupported: true,
     isNumeric: true,
-    regex: reFloat,
-    map: (x) => parseFloat(x),
     level: 'residue-test',
   },
   psi: {
@@ -289,8 +228,6 @@ export const properties: PropertyDict = {
     '@examples': ['psi < 160'],
     isUnsupported: true,
     isNumeric: true,
-    regex: reFloat,
-    map: (x) => parseFloat(x),
     level: 'residue-test',
   },
   ufx: {
@@ -298,8 +235,6 @@ export const properties: PropertyDict = {
     '@examples': ['ufx 1'],
     isUnsupported: true,
     isNumeric: true,
-    regex: reFloat,
-    map: (x) => parseInt(x),
     level: 'atom-test',
   },
   ufy: {
@@ -307,8 +242,6 @@ export const properties: PropertyDict = {
     '@examples': ['ufy 1'],
     isUnsupported: true,
     isNumeric: true,
-    regex: reFloat,
-    map: (x) => parseInt(x),
     level: 'atom-test',
   },
   ufz: {
@@ -316,8 +249,6 @@ export const properties: PropertyDict = {
     '@examples': ['ufz 1'],
     isUnsupported: true,
     isNumeric: true,
-    regex: reFloat,
-    map: (x) => parseInt(x),
     level: 'atom-test',
   },
 };

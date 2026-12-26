@@ -72,6 +72,25 @@ describe('frames applied with setSnapshot', () => {
     expect(b.update).toHaveBeenCalledTimes(3);
   });
 
+  it('give a node its other tags without making it again: it is found by the new ones only', async () => {
+    const state = newState();
+    const { transformer, update } = valueTransformer(Root);
+    const root = { transformer: StateTransformer.ROOT.id, ref: StateTransform.RootRef, parent: StateTransform.RootRef };
+    const frame = (tags: string[]): State.Snapshot => ({
+      tree: { transforms: [root as any, { ...serialized(transformer, 'a', StateTransform.RootRef, 1), tags }] },
+    });
+    await state.setSnapshot(frame(['mine'])).run();
+    const changed = vi.fn();
+    const sub = state.events.cell.stateUpdated.subscribe((e) => changed(e.ref));
+    await state.setSnapshot(frame(['other'])).run();
+    sub.unsubscribe();
+    const withTag = (tag: string) => state.selectQ((q) => q.root.subtree().withTag(tag)).length;
+    expect([withTag('mine'), withTag('other')]).toEqual([0, 1]);
+    expect(state.cells.get('a')!.obj!.tags).toEqual(['other']);
+    expect(changed.mock.calls).toEqual([['a']]);
+    expect(update).not.toHaveBeenCalled();
+  });
+
   it('build the default param definition of a transformer once', async () => {
     const state = newState();
     const { a, b, snapshots } = frames(4);

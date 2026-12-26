@@ -27,6 +27,8 @@ namespace HalfOpenRanges {
   export function normalize(ranges: ArrayLike<number>): HalfOpenRanges {
     const n = ranges.length >> 1;
     if (ranges.length % 2 !== 0) throw new Error('Ranges are [start, end] pairs');
+    // normalized already (what is asked of it most: one range, a set read before): a copy, no list made on the way
+    if (isNormal(ranges)) return new Int32Array(ranges);
     const order: number[] = [];
     for (let i = 0; i < n; i++) {
       const s = ranges[2 * i];
@@ -43,7 +45,14 @@ namespace HalfOpenRanges {
       if (last > 0 && s <= out[last]) out[last] = Math.max(out[last], e);
       else out.push(s, e);
     }
-    return Int32Array.from(out);
+    return new Int32Array(out);
+  }
+
+  /** Whether they are int32, none empty, in order and apart. */
+  function isNormal(ranges: ArrayLike<number>): boolean {
+    for (let i = 0; i < ranges.length; i++)
+      if (!isInt32(ranges[i]) || (i > 0 && ranges[i] <= ranges[i - 1])) return false;
+    return true;
   }
 
   /**

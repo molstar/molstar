@@ -226,6 +226,22 @@ namespace Transform {
     return schema;
   }
 
+  /** The dependencies its author gives: `dependsOn` and the transformer's `getDependencies`, not those in values. */
+  export function getGivenDependsOn(t: Transform): Ref[] {
+    const out: Ref[] = [];
+    if (t.dependsOn) for (const r of t.dependsOn) arraySetAdd(out, r);
+    const def = t.transformer.definition;
+    const params = t.params as any;
+    if (def.getDependencies && params) {
+      try {
+        for (const r of def.getDependencies(params) ?? []) arraySetAdd(out, r);
+      } catch {
+        // Keep reconciliation robust if a user hook misbehaves.
+      }
+    }
+    return out;
+  }
+
   /**
    * Compute the effective set of sibling-like dependencies for a transform.
    *
@@ -236,33 +252,11 @@ namespace Transform {
    *
    * Self-references and the root ref are filtered out. If the param schema
    * can't be obtained, auto-derivation falls back to a structural scan of
-   * parameter values for `{ ref, getValue }` shaped objects.
+   * parameter values for `{ ref, getValue }` shaped objects, or `{ ref }` alone: a value from JSON, or not evaluated yet.
    */
   export function getEffectiveDependsOn(t: Transform): Ref[] {
-    const out: string[] = [];
-
-    if (t.dependsOn) {
-      for (const r of t.dependsOn) {
-        arraySetAdd(out, r);
-      }
-    }
-
-    const def = t.transformer.definition;
+    const out = getGivenDependsOn(t);
     const params = t.params as any;
-
-    if (def.getDependencies && params) {
-      try {
-        const extra = def.getDependencies(params);
-        if (extra) {
-          for (const r of extra) {
-            arraySetAdd(out, r);
-          }
-        }
-      } catch {
-        // Keep reconciliation robust if a user hook misbehaves.
-      }
-    }
-
     if (params) {
       const schema = tryGetDefaultParamDefinition(t);
       if (schema) {
@@ -279,7 +273,7 @@ namespace Transform {
   }
 
   function collectStructuralRefs(value: any, out: string[], depth = 0): string[] {
-    if (!value || typeof value !== 'object' || depth > 6) return out;
+    if (!value || typeof value !== 'object' || depth > 10) return out;
     if (Array.isArray(value)) {
       for (const v of value) {
         collectStructuralRefs(v, out, depth + 1);
@@ -287,11 +281,12 @@ namespace Transform {
       return out;
     }
     const ref = (value as any).ref;
-    if (typeof ref === 'string' && typeof (value as any).getValue === 'function') {
-      arraySetAdd(out, ref);
+    const keys = Object.keys(value);
+    if (typeof ref === 'string' && (typeof (value as any).getValue === 'function' || keys.length === 1)) {
+      if (ref) arraySetAdd(out, ref);
       return out;
     }
-    for (const k of Object.keys(value)) {
+    for (const k of keys) {
       collectStructuralRefs(value[k], out, depth + 1);
     }
     return out;

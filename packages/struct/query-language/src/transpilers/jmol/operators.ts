@@ -1,8 +1,9 @@
 /**
- * Copyright (c) 2017-2022 mol* contributors, licensed under MIT, See LICENSE file for more info.
+ * Copyright (c) 2017-2026 mol* contributors, licensed under MIT, See LICENSE file for more info.
  *
  * @author Koya Sakuma <koya.sakuma.work@gmail.com>
  * @author Alexander Rose <alexander.rose@weirdbyte.de>
+ * @author David Sehnal <david.sehnal@gmail.com>
  *
  * Adapted from MolQL project
  */
@@ -20,7 +21,7 @@ export const operators: OperatorList = [
     name: 'not',
     type: h.prefix,
     rule: P.MonadicParser.alt(
-      P.MonadicParser.regex(/NOT/i).skip(P.MonadicParser.whitespace),
+      h.prefixOp(/NOT(?![A-Z0-9_])/i),
       P.MonadicParser.string('!').skip(P.MonadicParser.optWhitespace),
     ),
     map: (op, selection) => h.invertExpr(selection),
@@ -30,15 +31,17 @@ export const operators: OperatorList = [
     '@examples': ['ASP and .CA'],
     name: 'and',
     type: h.binaryLeft,
-    rule: h.infixOp(/AND|&/i),
+    rule: h.infixOp(/AND(?![A-Z0-9_])|&/i),
     map: (op, selection, by) => B.struct.modifier.intersectBy({ 0: selection, by }),
+    mapAll: h.everySelection,
   },
   {
     '@desc': 'Selects atoms included in either s1 or s2.',
     '@examples': ['ASP or GLU'],
     name: 'or',
     type: h.binaryLeft,
-    rule: h.infixOp(/OR|\||,/i),
+    rule: h.infixOp(/OR(?![A-Z0-9_])|\||,/i),
     map: (op, s1, s2) => B.struct.combinator.merge([s1, s2]),
+    mapAll: h.anySelection,
   },
 ];

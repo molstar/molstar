@@ -93,6 +93,124 @@ describe('MolQL syntax and field names', () => {
     expect(issues(B.core.math.add({ 0: 1, 1: 2 }))).toBeUndefined();
   });
 
+  it('checks required arguments where asked', () => {
+    const needs = (e: unknown) => issues(e, { requiredArguments: true })?.join('\n');
+    expect(needs(B.struct.filter.pick({ 0: B.struct.generator.all() }))).toContain("pick' needs 'test'");
+    expect(needs(B.struct.generator.atomGroups({ 'atom-test': B.core.rel.eq([1]) }))).toContain("needs '1'");
+    expect(needs(B.core.logic.and([]))).toContain('needs an argument');
+    expect(needs(B.struct.generator.atomGroups())).toBeUndefined();
+    expect(needs(B.struct.combinator.merge([]))).toBeUndefined();
+  });
+
+  it('says the name that was meant, and the argument that is undefined', () => {
+    expect(issues(B.struct.generator.atomGroups({ 'atom-tset': true } as any))).toEqual([
+      expect.stringMatching(/Did you mean 'atom-test'\?$/),
+    ]);
+    expect(issues(B.struct.generator.atomGroups({ 'atom-test': undefined }))?.[0]).toContain("'atom-test' of symbol");
+  });
+
+  describe('argument types, where asked', () => {
+    const wrong = (e: unknown) => issues(e, { argumentTypes: true });
+    const G = B.struct.generator;
+    const residues = (test: any) => G.atomGroups({ 'residue-test': test });
+    const seq = B.ammp('auth_seq_id');
+
+    it.each([
+      ['a number for a test', residues(seq), "'residue-test'", 'is a test, not a number: MS.core.rel.eq('],
+      ['a literal number for a test', residues(5), "'residue-test'", 'is a test, not a number'],
+      ['a text for a test', residues('x'), "'residue-test'", 'is a test, not a text'],
+      ['a selection for a test', residues(G.all()), "'residue-test'", 'is a test, not a selection'],
+      [
+        'a text for a number',
+        B.struct.modifier.includeSurroundings({ 0: G.all(), radius: '5' }),
+        "'radius'",
+        'is a number, not a text: 5',
+      ],
+      [
+        'a value for a query',
+        B.struct.modifier.union([seq]),
+        "'0'",
+        'is a selection, not a number: MS.struct.generator.all()',
+      ],
+      [
+        'a text for a regular expression',
+        residues(B.core.str.match(['^C', B.ammp('label_atom_id')])),
+        "'0'",
+        "is a regular expression, not a text: MS.re('^C')",
+      ],
+      ['a list for a set', residues(B.core.set.has([B.list(1, 2), seq])), "'0'", 'is a set, not a list: MS.set(1, 2)'],
+      ['a list of values for a set', residues(B.core.set.has([[1, 2] as any, seq])), "'0'", 'is a set, not a list'],
+      ['a selection for a value', residues(B.core.rel.eq([G.all(), 1])), "'0'", 'is a value, not a selection'],
+      [
+        'a text beside a number',
+        residues(B.core.rel.eq([seq, '45'])),
+        "'1'",
+        "is a text and '0' a number: they are never the same",
+      ],
+      ['a number among texts', residues(B.core.set.has([B.set('45', '46'), seq])), "'1'", "is a number and '0' a text"],
+    ])('%s', (_, e, key, why) => {
+      expect(wrong(e)).toHaveLength(1);
+      expect(wrong(e)![0]).toContain(`Argument ${key} of symbol '`);
+      expect(wrong(e)![0]).toContain(why);
+      expect(issues(e)).toBeUndefined();
+    });
+
+    it('says nothing where a type is not certain, or fits', () => {
+      const custom = CustomPropSymbol('custom', 'any', Type.Any);
+      const getSymbol = (name: string) => (name === custom.id ? custom : SymbolMap[name]);
+      for (const e of [
+        residues(custom()),
+        residues(true),
+        residues(B.core.ctrl.if([true, false, true])),
+        residues(B.core.rel.eq([B.ammp('label_atom_id'), 'CA'])),
+        residues(B.core.rel.eq([B.ammp('label_atom_id'), B.atomName('CA')])),
+        residues(B.core.rel.eq([B.ammp('label_comp_id'), Expression.Symbol('ALA')])),
+        residues(B.core.rel.eq([B.ammp('label_comp_id'), B.core.type.empty()])),
+        residues(B.core.rel.gr([B.ammp('auth_asym_id'), 'A'])),
+        residues(B.core.rel.eq(['any', 1])),
+        residues(B.core.set.has([B.set(1, 'A'), seq])),
+        residues(B.core.set.has([B.set(), seq])),
+        G.atomGroups({ 'group-by': 0 }),
+        G.atomGroups({ 'group-by': B.ammp('residueKey') }),
+        G.atomGroups({
+          'atom-test': B.core.flags.hasAny([B.ammp('secondaryStructureFlags'), B.core.type.bitflags([2])]),
+        }),
+        B.struct.type.schemaItem({ label_seq_id: [1, null], label_asym_id: null, auth_asym_id: 'A' }),
+        B.struct.combinator.merge([G.all(), B.struct.modifier.wholeResidues([G.rings()])]),
+        B.struct.filter.withSameAtomProperties({ 0: G.all(), source: G.all(), property: seq }),
+      ])
+        expect(issues(e, { argumentTypes: true, getSymbol }), JSON.stringify(e)).toBeUndefined();
+    });
+  });
+
+  it('says a nesting nothing could follow, before anything recurses', () => {
+    const nested = (depth: number) => {
+      let e = B.struct.generator.all();
+      for (let i = 1; i < depth; i++) e = B.struct.modifier.wholeResidues([e]);
+      return e;
+    };
+    expect(issues(nested(1000))).toBeUndefined();
+    for (const depth of [1001, 100_000])
+      expect(issues(nested(depth))).toEqual(['expression: It is nested more than 1000 calls deep.']);
+    // (met first where it is not deep)
+    const shared = nested(700);
+    let deep: any = shared;
+    for (let i = 0; i < 700; i++) deep = B.struct.modifier.wholeResidues([deep]);
+    expect(issues(B.struct.combinator.merge([shared, deep]))?.[0]).toContain('nested more than');
+  });
+
+  it('reads an object used many times once, and refuses one that is run without end', () => {
+    const doubled = (levels: number) => {
+      let e = B.struct.generator.atomGroups({ 'atom-tset': true } as any);
+      for (let i = 0; i < levels; i++) e = B.struct.combinator.merge([e, e]);
+      return e;
+    };
+    expect(issues(doubled(10))).toHaveLength(1);
+    expect(issues(doubled(60))?.[0]).toContain('uses its own parts again so often');
+    const many = Array.from({ length: 30_000 }, () => B.struct.generator.all());
+    expect(issues(B.struct.combinator.merge(many))).toBeUndefined();
+  });
+
   it('does not check required arguments, value types, result types, or runtime support', () => {
     expect(issues(B.struct.filter.pick({}))).toBeUndefined();
     expect(issues(B.struct.generator.atomGroups({ 'atom-test': 'a string' }))).toBeUndefined();
@@ -112,7 +230,7 @@ describe('MolQL syntax and field names', () => {
   it('rejects cycles without rejecting shared expression objects', () => {
     const expression: any = B.core.math.add([]);
     expression.args.push(expression);
-    expect(issues(expression)?.join('\n')).toContain('Cyclic expression');
+    expect(issues(expression)?.join('\n')).toContain('It contains itself');
     const shared = B.ammp('label_asym_id');
     expect(issues(B.core.rel.eq([shared, shared]))).toBeUndefined();
   });
@@ -122,5 +240,16 @@ describe('MolQL syntax and field names', () => {
     const args: any = [1];
     args.typo = 2;
     expect(issues(B.core.math.add(args), { syntaxOnly: true })?.join('\n')).toContain("Unknown array field 'typo'");
+  });
+});
+
+describe('a text that a property has as a list', () => {
+  it('is matched and joined, as the engine runs it', () => {
+    const description = B.ammp('entityDescription');
+    const check = (test: Expression) =>
+      issues(B.struct.generator.atomGroups({ 'entity-test': test }), { requiredArguments: true, argumentTypes: true });
+    expect(check(B.core.str.match([B.re('RETINOIC'), description]))).toBeUndefined();
+    expect(check(B.core.str.match([B.re('R'), B.core.str.concat([description])]))).toBeUndefined();
+    expect(check(B.core.str.match([B.re('R'), 5 as any]))?.join()).toContain('not a number');
   });
 });

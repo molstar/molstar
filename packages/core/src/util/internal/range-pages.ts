@@ -7,7 +7,13 @@
 
 import { Task } from '@molstar/core/task';
 import type { Asset, AssetManager } from '../assets.js';
-import { type AssetRange, AssetRangeError, type AssetRangeReader, type RangeReadOptions } from '../assets-range.js';
+import {
+  type AssetRange,
+  AssetRangeError,
+  type AssetRangeReader,
+  type AssetRequests,
+  type RangeReadOptions,
+} from '../assets-range.js';
 import { checkMaxBytes, HttpStatusError, SizeLimitExceeded } from '../data-source.js';
 import { RUNNING_IN_NODEJS } from '../nodejs-shims.js';
 import { fileUrlPath, getFS } from './fs.js';
@@ -52,12 +58,13 @@ const Concurrency = 4;
 
 export function wholeReader(manager: AssetManager, asset: Asset, options: RangeReadOptions): Task<AssetRangeReader> {
   return Task.create(`Open ${nameOf(asset)}`, async (ctx) => {
-    const { credentials, redirect, signal, maxBytes } = options;
+    const { credentials, redirect, referrerPolicy, signal, maxBytes } = options;
     const held = await manager
       .resolve(asset, 'binary', {
         shared: true,
         ...(credentials !== undefined ? { credentials } : {}),
         ...(redirect !== undefined ? { redirect } : {}),
+        ...(referrerPolicy !== undefined ? { referrerPolicy } : {}),
         ...(signal !== undefined ? { signal } : {}),
         ...(maxBytes !== undefined ? { maxBytes } : {}),
       })
@@ -399,7 +406,7 @@ function contentRange(header: string | null): { a: number; b: number; total: num
   return Number.isSafeInteger(total) && a <= b && b < total ? { a, b, total } : undefined;
 }
 
-type Net = Pick<RangeReadOptions, 'credentials' | 'redirect' | 'maxBytes'>;
+type Net = Pick<RangeReadOptions, 'credentials' | 'redirect' | 'referrerPolicy' | 'maxBytes' | 'partition'>;
 
 /**
  * Opens a URL's store over HTTP: the first page is the probe, which says the size and the validator (a strong `ETag`,
@@ -422,7 +429,9 @@ function httpStore(asset: Asset.Url, net: Net, pageSize: number, maxPages: numbe
       headers,
       ...(net.credentials !== undefined ? { credentials: net.credentials } : {}),
       ...(net.redirect !== undefined ? { redirect: net.redirect } : {}),
+      ...(net.referrerPolicy !== undefined ? { referrerPolicy: net.referrerPolicy } : {}),
     };
+    // biome-ignore lint/style/noRestrictedGlobals: the default asset manager's own read, below the policy
     return fetch(url, init).catch((e) => {
       throw signal.aborted ? e : requestError(e, url, init);
     });
@@ -572,6 +581,44 @@ function fileStore(name: string, file: Blob, pageSize: number, maxPages: number,
   return store;
 }
 
+/** `DefaultAssetManager.openRequests` (§10): each request a `fetch` of its own, its body read for a 206 alone. */
+export function httpRequests(
+  asset: Asset.Url,
+  net: Pick<Net, 'credentials' | 'redirect' | 'referrerPolicy'> = {},
+): AssetRequests {
+  const { url } = asset;
+  return async ({ range, signal }) => {
+    const init: RequestInit = {
+      method: range ? 'GET' : 'HEAD',
+      headers: {
+        ...asset.headers,
+        ...(range ? { Range: `bytes=${range.offset}-${range.offset + range.length - 1}` } : {}),
+      },
+      ...(signal ? { signal } : {}),
+      ...(net.credentials !== undefined ? { credentials: net.credentials } : {}),
+      ...(net.redirect !== undefined ? { redirect: net.redirect } : {}),
+      ...(net.referrerPolicy !== undefined ? { referrerPolicy: net.referrerPolicy } : {}),
+    };
+    // biome-ignore lint/style/noRestrictedGlobals: the default asset manager's own read, below the policy
+    const response = await fetch(url, init).catch((e) => {
+      throw signal?.aborted ? e : requestError(e, url, init);
+    });
+    const { status, headers } = response;
+    if (!range || status !== 206) {
+      // (a server that ignores ranges sends the asset whole)
+      await response.body?.cancel().catch(() => {});
+      return { status, headers, bytes: new Uint8Array(0) };
+    }
+    const bytes = await readBody(
+      response,
+      range.length,
+      () => new AssetRangeError('a body longer than its range', url),
+      (e) => (signal?.aborted ? e : networkError(e, url)),
+    );
+    return { status, headers, bytes };
+  };
+}
+
 /** What `defaultRanges` reads of its manager. */
 interface RangeHost {
   readonly manager: AssetManager;
@@ -590,7 +637,7 @@ export function defaultRanges(host: RangeHost) {
 
   function open(asset: Asset, options: RangeReadOptions = {}): Task<AssetRangeReader> {
     return Task.create(`Open ${nameOf(asset)}`, async () => {
-      const { credentials, redirect, signal, maxBytes } = options;
+      const { credentials, redirect, referrerPolicy, signal, maxBytes } = options;
       checkMaxBytes(maxBytes);
       const pageSize = options.pageSize ?? DefaultPageSize;
       const maxPages = options.maxPages ?? DefaultMaxPages;
@@ -600,8 +647,10 @@ export function defaultRanges(host: RangeHost) {
         throw new Error(`maxPages must be a whole number of pages, not ${maxPages}`);
       if (signal?.aborted) throw abortedBy(signal);
       const net: Net = {
+        ...(options.partition !== undefined ? { partition: options.partition } : {}),
         ...(credentials !== undefined ? { credentials } : {}),
         ...(redirect !== undefined ? { redirect } : {}),
+        ...(referrerPolicy !== undefined ? { referrerPolicy } : {}),
         ...(maxBytes !== undefined ? { maxBytes } : {}),
       };
 
@@ -611,7 +660,8 @@ export function defaultRanges(host: RangeHost) {
         const urlKey = host.urlKey(asset, net);
         // a request with a body is not a resource of bytes to range over: read whole, as `resolve` reads it
         if (urlKey === undefined) return wholeReader(host.manager, asset, options).run();
-        key = `${urlKey}|${pageSize}|${maxPages}`;
+        // (the bound too: a page store's first request answers for it)
+        key = `${urlKey}|${maxBytes ?? ''}|${pageSize}|${maxPages}`;
         make =
           RUNNING_IN_NODEJS && asset.url.startsWith('file://')
             ? (onEmpty) => nodeFileStore(asset, net, pageSize, maxPages, onEmpty)

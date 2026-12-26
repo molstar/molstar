@@ -1,7 +1,8 @@
 /**
- * Copyright (c) 2019-2020 mol* contributors, licensed under MIT, See LICENSE file for more info.
+ * Copyright (c) 2019-2026 mol* contributors, licensed under MIT, See LICENSE file for more info.
  *
  * @author Alexander Rose <alexander.rose@weirdbyte.de>
+ * @author David Sehnal <david.sehnal@gmail.com>
  */
 
 import { ReaderResult as Result } from '../result.js';
@@ -59,7 +60,12 @@ export function _parseDcd(data: Uint8Array): DcdFile {
   // Z(I), I=1,NATOM
   // ==========================================================================
 
-  const dv = new DataView(data.buffer);
+  // the bytes may be a view (a file inside an archive) at any offset: the coordinates below are views on them in turn
+  // (`new`, not `slice`: a Node `Buffer`'s is a view)
+  if (data.byteOffset % 4 !== 0) data = new Uint8Array(data);
+  /** The file as it is: its text in its own order, its doubles in the file's. */
+  const file = data;
+  let dv = new DataView(data.buffer, data.byteOffset, data.byteLength);
 
   const header: Mutable<DcdHeader> = Object.create(null);
   const frames: DcdFrame[] = [];
@@ -68,21 +74,29 @@ export function _parseDcd(data: Uint8Array): DcdFile {
 
   // header block
 
-  const intView = new Int32Array(data.buffer, 0, 23);
+  let intView = new Int32Array(data.buffer, data.byteOffset, 23);
   const ef = intView[0] !== dv.getInt32(0); // endianess flag
   // swap byte order when big endian (84 indicates little endian)
   if (intView[0] !== 84) {
-    const n = data.byteLength;
+    // in a copy: the file's bytes stay as they are
+    data = new Uint8Array(data);
+    dv = new DataView(data.buffer, data.byteOffset, data.byteLength);
+    intView = new Int32Array(data.buffer, data.byteOffset, 23);
+    const n = data.byteLength - 3;
     for (let i = 0; i < n; i += 4) {
-      dv.setFloat32(i, dv.getFloat32(i), true);
+      dv.setUint32(i, dv.getUint32(i), true);
     }
   }
+  // (a double is two words: swapped word by word, its halves would change places)
+  const fileView = new DataView(file.buffer, file.byteOffset, file.byteLength);
+  const isLittle = fileView.getInt32(0, true) === 84;
+  const float64 = (at: number) => fileView.getFloat64(at, isLittle);
   if (intView[0] !== 84) {
     throw new Error('dcd bad format, header block start');
   }
 
   // format indicator, should read 'CORD'
-  const formatString = String.fromCharCode(dv.getUint8(4), dv.getUint8(5), dv.getUint8(6), dv.getUint8(7));
+  const formatString = String.fromCharCode(file[4], file[5], file[6], file[7]);
   if (formatString !== 'CORD') {
     throw new Error('dcd bad format, format string');
   }
@@ -90,7 +104,7 @@ export function _parseDcd(data: Uint8Array): DcdFile {
   let extraBlock = false;
   let fourDims = false;
   // version field in charmm, unused in X-PLOR
-  if (intView[22] !== 0) {
+  if (intView[21] !== 0) {
     isCharmm = true;
     if (intView[12] !== 0) extraBlock = true;
     if (intView[13] === 1) fourDims = true;
@@ -103,7 +117,7 @@ export function _parseDcd(data: Uint8Array): DcdFile {
   if (isCharmm) {
     header.DELTA = dv.getFloat32(44, ef);
   } else {
-    header.DELTA = dv.getFloat64(44, ef);
+    header.DELTA = float64(44);
   }
 
   if (intView[22] !== 84) {
@@ -118,7 +132,7 @@ export function _parseDcd(data: Uint8Array): DcdFile {
   if ((titleEnd - 4) % 80 !== 0) {
     throw new Error('dcd bad format, title block start');
   }
-  header.TITLE = uint8ToString(data.subarray(titleStart, titleEnd));
+  header.TITLE = uint8ToString(file.subarray(nextPos + 8, nextPos + 4 + titleEnd));
   if (dv.getInt32(titleStart + titleEnd + 4 - 1, ef) !== titleEnd) {
     throw new Error('dcd bad format, title block end');
   }
@@ -154,12 +168,12 @@ export function _parseDcd(data: Uint8Array): DcdFile {
     if (extraBlock) {
       nextPos += 4; // block start
       frame.cell = [
-        dv.getFloat64(nextPos, ef),
-        dv.getFloat64(nextPos + 1, ef),
-        dv.getFloat64(nextPos + 2 * 8, ef),
-        dv.getFloat64(nextPos + 3 * 8, ef),
-        dv.getFloat64(nextPos + 4 * 8, ef),
-        dv.getFloat64(nextPos + 5 * 8, ef),
+        float64(nextPos),
+        float64(nextPos + 8),
+        float64(nextPos + 2 * 8),
+        float64(nextPos + 3 * 8),
+        float64(nextPos + 4 * 8),
+        float64(nextPos + 5 * 8),
       ] as const;
       nextPos += 48;
       nextPos += 4; // block end
@@ -171,7 +185,7 @@ export function _parseDcd(data: Uint8Array): DcdFile {
         throw new Error(`dcd bad format, coord block start: ${i}, ${j}`);
       }
       nextPos += 4; // block start
-      const c = new Float32Array(data.buffer, nextPos, natom);
+      const c = new Float32Array(data.buffer, data.byteOffset + nextPos, natom);
       if (j === 0) frame.x = c;
       else if (j === 1) frame.y = c;
       else frame.z = c;

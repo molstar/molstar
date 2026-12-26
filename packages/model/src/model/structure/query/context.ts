@@ -1,15 +1,24 @@
 /**
- * Copyright (c) 2018-2022 mol* contributors, licensed under MIT, See LICENSE file for more info.
+ * Copyright (c) 2018-2026 mol* contributors, licensed under MIT, See LICENSE file for more info.
  *
  * @author David Sehnal <david.sehnal@gmail.com>
  * @author Alexander Rose <alexander.rose@weirdbyte.de>
  */
 
 import { type Structure, StructureElement, type Unit } from '../structure.js';
+import { PatternAnswers, type QueryTurns, type QueryWork, TooMuchWork } from './query-work.js';
 import { now } from '@molstar/core/util/now';
 import { BondType } from '../model/types.js';
 import type { StructureSelection } from './selection.js';
 import { defaultBondTest } from './queries/internal.js';
+
+/** About 0.15 s, and what a part of a large structure takes, ten times. */
+const MaxSteps = 10_000_000;
+const StepsPerAtom = 150;
+/** A query of so few steps, and one for four atoms, is run however much the others of its load took. */
+const LightSteps = 20_000;
+/** Calls are counted in fours of a step, and spent so many at a time. */
+const CallsAtOnce = 40_000;
 
 export interface QueryContextView {
   readonly element: Readonly<StructureElement.Location>;
@@ -23,6 +32,14 @@ export class QueryContext implements QueryContextView {
   private inputStructureStack: Structure[] = [];
 
   private timeCreated = now();
+  private readonly maxSteps: number;
+  private stepsLeft: number;
+  /** The fourths of a step that calls may take until they are spent (`called`). */
+  private callsLeft = CallsAtOnce;
+  private readonly work: QueryWork | undefined;
+  private ownAnswers: PatternAnswers | undefined;
+  /** The turns of the page, where this run is one in parts (`StructureQuery.ofParts`). */
+  readonly turns: QueryTurns | undefined;
 
   readonly timeoutMs: number;
   readonly inputStructure: Structure;
@@ -87,6 +104,48 @@ export class QueryContext implements QueryContextView {
     }
   }
 
+  /**
+   * The work of this run, in steps (`query-work.ts`): past its bound, or that of its load, the query ends. The bound is
+   * what a page can wait for, and a part of what the query takes anyway for so many atoms.
+   */
+  spend(steps: number) {
+    this.foresee(steps);
+    this.turns?.tick(steps);
+  }
+
+  /** `steps` of a loop were done that nothing counted: whether the page is due its turn. A run out of time ends. */
+  isDue(steps: number): boolean {
+    this.throwIfTimedOut();
+    return this.turns !== undefined && this.turns.tick(steps);
+  }
+
+  /** As `spend`, of what is yet to be done, or was just now by what tells the page's turns itself. */
+  foresee(steps: number) {
+    this.stepsLeft -= steps;
+    if (this.stepsLeft < 0) throw new TooMuchWork(false);
+    const { elementCount } = this.inputStructure;
+    const isLight = this.maxSteps - this.stepsLeft <= LightSteps + elementCount / 4;
+    this.work?.spend(steps, elementCount, isLight);
+  }
+
+  /** A symbol was called: `fourths` of a step. */
+  called(fourths: number) {
+    if ((this.callsLeft -= fourths) < 0) {
+      this.callsLeft += CallsAtOnce;
+      this.spend(CallsAtOnce / 4);
+    }
+  }
+
+  /** Ends the query now where the calls it will make at the least are past what it has left. */
+  expectCalls(fourths: number) {
+    if (fourths / 4 > this.stepsLeft) throw new TooMuchWork(false);
+  }
+
+  /** The patterns read, with their answers: those of the load, where it is part of one. */
+  get answers(): PatternAnswers {
+    return this.work?.patterns ?? (this.ownAnswers ??= new PatternAnswers());
+  }
+
   tryGetCurrentSelection() {
     if (!this.currentSelection) throw new Error('The current selection is not assigned.');
     return this.currentSelection;
@@ -96,15 +155,29 @@ export class QueryContext implements QueryContextView {
     this.inputStructure = structure;
     this.timeoutMs = (options && options.timeoutMs) || 0;
     this.currentSelection = options && options.currentSelection;
+    this.maxSteps = options?.maxSteps ?? MaxSteps + StepsPerAtom * structure.elementCount;
+    this.stepsLeft = this.maxSteps;
+    this.work = options?.work;
+    this.turns = options?.turns;
   }
 }
 
 export interface QueryContextOptions {
   timeoutMs?: number;
   currentSelection?: StructureSelection;
+  /** The bound of `spend`; else by the size of the structure. */
+  maxSteps?: number;
+  /** The load, or the change of a scene, it is part of: its queries have one bound together. */
+  work?: QueryWork;
+  /** Of a run in parts: when it is to make room for the page. */
+  turns?: QueryTurns;
 }
 
 export interface QueryPredicate {
+  /** The calls it makes at the least, in fourths of a step, where they are known (`QueryContext.called`). */
+  readonly least?: number;
+  /** It says the same of all the atoms of a chain or of a residue. */
+  readonly over?: 'chain' | 'residue';
   (ctx: QueryContext): boolean;
 }
 export interface QueryFn<T = any> {

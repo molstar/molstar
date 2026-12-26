@@ -6,6 +6,7 @@
 
 // A param type as people read it (_spec/schema.md "Validation"): the names and hints an issue's message gives.
 
+import { nearest } from '../../util/nearest.js';
 import type { ColumnSpec, ParamType, RefType } from './language.js';
 
 export function columnHint(t: ColumnSpec): string {
@@ -58,4 +59,13 @@ export function typeName(t: ParamType): string {
     default:
       return t.type;
   }
+}
+
+/** A name or a value of the tree in a message: 40 characters at most, no control characters (a tree is untrusted). */
+export const quoted = (v: string) => `\`${v.length > 40 ? `${v.slice(0, 39)}…` : v}\``.replace(/[\p{Cc}\p{Cf}]/gu, '');
+
+/** What an unknown name is not ("a param it has"), with the nearest of the names there are. */
+export function unknownName(name: string, what: string, names: readonly string[]): string {
+  const near = nearest(name.slice(0, 80), names);
+  return `${quoted(name)} is not ${what}${near === undefined ? '' : `: did you mean ${quoted(near)}?`}`;
 }

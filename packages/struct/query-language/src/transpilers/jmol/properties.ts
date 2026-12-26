@@ -1,8 +1,9 @@
 /**
- * Copyright (c) 2017-2022 mol* contributors, licensed under MIT, See LICENSE file for more info.
+ * Copyright (c) 2017-2026 mol* contributors, licensed under MIT, See LICENSE file for more info.
  *
  * @author Alexander Rose <alexander.rose@weirdbyte.de>
  * @author Koya Sakuma <koya.sakuma.work@gmail.com>
+ * @author David Sehnal <david.sehnal@gmail.com>
  *
  * Adapted from MolQL project
  */
@@ -11,7 +12,7 @@ import { MolScriptBuilder } from '../../language/builder.js';
 const B = MolScriptBuilder;
 import type { PropertyDict } from '../types.js';
 
-const reFloat = /[-+]?[0-9]*\.?[0-9]+/;
+const reFloat = /[-+]?(?:[0-9]+(?:\.[0-9]+)?|\.[0-9]+)/;
 const rePosInt = /[0-9]+/;
 
 function str(x: string) {
@@ -28,6 +29,7 @@ const structureDict: { [key: string]: string } = {
   carbohydrate: 'carbohydrate',
   helix310: '3-10',
   helixalpha: 'alpha',
+  alphahelix: 'alpha',
   helixpi: 'pi',
 
   0: 'none',
@@ -41,16 +43,21 @@ const structureDict: { [key: string]: string } = {
   8: 'alpha',
   9: 'pi',
 };
-export function structureMap(x: any) {
-  if (x.head) {
-    if (x.head.name && x.head.name === 'core.type.regex') x = x.args[0].replace(/^\^|\$$/g, '');
-    x = structureDict[x.toString().toLowerCase()] || 'none';
-    if (['dna', 'rna', 'carbohydrate'].indexOf(x) !== -1) {
-      throw new Error("values 'dna', 'rna', 'carbohydrate' not yet supported for 'structure' property");
-    } else {
-      return B.struct.type.secondaryStructureFlags([x]);
-    }
+/** `structure = x`: x is a number or a word. */
+export function structureTest(x: any) {
+  const text = String(x).toLowerCase();
+  const name = Object.hasOwn(structureDict, text) ? structureDict[text] : undefined;
+  if (!name) throw new Error(`'${text}' is not a structure: "none", "turn", "sheet", "helix", or a number from 0`);
+  if (name === 'dna' || name === 'rna' || name === 'carbohydrate') {
+    throw new Error("values 'dna', 'rna', 'carbohydrate' not yet supported for 'structure' property");
   }
+  const flags = B.ammp('secondaryStructureFlags');
+  if (name !== 'none') return B.core.flags.hasAll([flags, B.struct.type.secondaryStructureFlags([name])]);
+  // a polymer's residue that is neither: a set of no flags asks the opposite (`flags.hasAny`)
+  return B.core.logic.and([
+    B.core.logic.not([B.core.flags.hasAny([flags, B.struct.type.secondaryStructureFlags(['helix', 'beta', 'turn'])])]),
+    B.core.rel.eq([B.ammp('entityType'), 'polymer']),
+  ]);
 }
 
 export const properties: PropertyDict = {

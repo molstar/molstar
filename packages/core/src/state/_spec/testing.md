@@ -4,15 +4,17 @@
 (`StateTransformer.create` under a namespace of the file's own); a state runs tasks directly
 (`runTask: (t) => t.run()`).
 
-| File                     | What it checks                                                                         |
-| ------------------------ | -------------------------------------------------------------------------------------- |
-| `state.test.ts`          | `State.dispose` runs every transformer's `dispose`                                     |
-| `dependencies.test.ts`   | links from the three sources, relinking, cycles, deferral                              |
-| `cell-less.test.ts`      | cells below Null objects, waiters, deleted dependencies, stalls (dependencies.md §3-4) |
-| `action-manager.test.ts` | the action registry                                                                    |
-| `cell-state.test.ts`     | state flags in the tree with builders outstanding; `asImmutable` (tree.md §2, §4)      |
-| `diff.test.ts`           | the diff from edits against the whole-tree diff: random builders, twin states (§2)     |
-| `transient.test.ts`      | a builder's edits after removals stay out of the state's tree; random builders (§2)    |
+| File                       | What it checks                                                                         |
+| -------------------------- | -------------------------------------------------------------------------------------- |
+| `state.test.ts`            | `State.dispose` runs every transformer's `dispose`                                     |
+| `dependencies.test.ts`     | links from the three sources, relinking, cycles, deferral                              |
+| `dependent-chains.test.ts` | dependents of dependents: order, once, only for a change (dependencies.md §4)          |
+| `dependency-names.test.ts` | dependencies by a name, and those in values (dependencies.md §1-2)                     |
+| `cell-less.test.ts`        | cells below Null objects, waiters, deleted dependencies, stalls (dependencies.md §3-4) |
+| `action-manager.test.ts`   | the action registry                                                                    |
+| `cell-state.test.ts`       | state flags in the tree with builders outstanding; `asImmutable` (tree.md §2, §4)      |
+| `diff.test.ts`             | the diff from edits against the whole-tree diff: random builders, twin states (§2)     |
+| `transient.test.ts`        | a builder's edits after removals stay out of the state's tree; random builders (§2)    |
 
 ## How to test a change
 

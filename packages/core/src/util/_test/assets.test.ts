@@ -55,6 +55,53 @@ describe('DefaultAssetManager URL cache', () => {
     expect(m.urlCacheSize).toBe(1);
   });
 
+  it('the bound of a reader is no part of what was asked: one download, refused to who takes less (§8)', async () => {
+    serve('abcdef');
+    const m = new DefaultAssetManager();
+    const read = (maxBytes?: number) => m.resolve(Asset.Url('https://x.org/a'), 'string', { maxBytes }).run();
+    const held = [await read(100), await read(), await read(6)];
+    await expect(read(5)).rejects.toThrow('larger than the limit of 5');
+    expect(fetchMock).toHaveBeenCalledTimes(1);
+    for (const h of held) h.dispose();
+    expect(m.urlCacheSize).toBe(0);
+  });
+
+  it('a download under way: joined by who takes as much or less, not by who takes more (§8)', async () => {
+    let go = () => {};
+    const gate = new Promise<void>((resolve) => (go = resolve));
+    fetchMock.mockImplementation((params: any) =>
+      Task.create(`Download ${params.url}`, async () => {
+        await gate;
+        if (params.maxBytes < 6) throw new Error('over');
+        return enc.encode('abcdef');
+      }),
+    );
+    const m = new DefaultAssetManager();
+    const read = (maxBytes?: number) =>
+      m
+        .resolve(Asset.Url('https://x.org/a'), 'string', { maxBytes })
+        .run()
+        .then(
+          (w) => w,
+          (e: Error) => e.message,
+        );
+    const all = [read(5), read(4), read(100), read(10), read(3), read()];
+    go();
+    const [five, four, hundred, ten, three, any] = await Promise.all(all);
+    expect([five, four]).toEqual(['over', 'over']);
+    expect(three).toMatch(/larger than the limit of 3/);
+    const held = [hundred, ten, any].map((w) => {
+      if (typeof w === 'string') throw new Error(w);
+      expect(`${w.data}`).toBe('abcdef');
+      return w;
+    });
+    expect(fetchMock.mock.calls.map(([q]) => (q as { maxBytes?: number }).maxBytes)).toEqual([5, 100, undefined]);
+    // the ones whose place was taken are let go of too
+    for (const h of held) h.dispose();
+    expect(m.urlCacheSize).toBe(0);
+    expect(m.assets).toHaveLength(0);
+  });
+
   it('the same Asset.Url resolved twice counts two references', async () => {
     serve('abc');
     const m = new DefaultAssetManager();
@@ -466,4 +513,21 @@ describe('DefaultAssetManager letGoOfBytes (util/_spec/assets.md §6)', () => {
     expect(m.urlCacheSize).toBe(1);
     expect((await m.resolve(b, 'binary', { shared: true }).run()).data).toBe(bytes);
   });
+});
+
+it('what a read says of itself has no credentials and no query', async () => {
+  serve('abc');
+  const m = new DefaultAssetManager();
+  const url = 'https://user:PASS@x.org/a.cif?token=SECRET#f';
+  const said: string[] = [];
+  const read = () => {
+    const task = m.resolve(Asset.Url(url), 'string');
+    said.push(task.name);
+    return task.run((p) => void said.push(p.root.progress.message), 0);
+  };
+  const [a, b] = await Promise.all([read(), read()]);
+  expect(said.join()).toContain('Waiting for a.cif');
+  expect(said.join()).not.toMatch(/PASS|SECRET/);
+  a.dispose();
+  b.dispose();
 });

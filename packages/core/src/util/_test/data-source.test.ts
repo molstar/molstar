@@ -375,12 +375,13 @@ describe('fetchData', () => {
   it('refuses a maxBytes that is not a size, and names the source of a body over the bound', async () => {
     stubFetch(() => streamed([encode('aaaa')]));
     await expect(fetchData({ url: 'https://example.org/x', maxBytes: -1 }).run()).rejects.toThrow('maxBytes');
-    const e = await fetchData({ url: 'https://example.org/x', maxBytes: 2 })
+    const url = 'https://example.org/x.cif?token=SECRET';
+    const e = await fetchData({ url, maxBytes: 2 })
       .run()
       .catch((x) => x);
     expect(e).toBeInstanceOf(SizeLimitExceeded);
-    expect(e.source).toBe('https://example.org/x');
-    expect(e.message).toContain('https://example.org/x');
+    expect(e.source).toBe(url);
+    expect(e.message).toBe('x.cif is larger than the limit of 2 bytes');
   });
 });
 

@@ -12,15 +12,20 @@ import {
   StructureProperties,
   StructureElement,
   type QueryContext,
+  StructureQuery,
+  StructureSelection,
   UnitRing,
   Unit,
 } from '@molstar/model/model/structure';
 import { ElementSymbol, BondType, SecondaryStructureType } from '@molstar/model/model/structure/model/types';
+import { isTrusted } from '@molstar/struct-query-language/language/regex';
+import { Pattern } from '@molstar/core/util/pattern';
 import { SetUtils } from '@molstar/core/util/set';
 import { upperCaseAny } from '@molstar/core/util/string';
 import { VdwRadius, AtomWeight, AtomNumber } from '@molstar/model/model/structure/model/properties/atomic';
 import { cantorPairing, invertCantorPairing, sortedCantorPairing } from '@molstar/core/data/util/hash-functions';
 import { bundleElementImpl, bundleGenerator } from '@molstar/model/model/structure/query/queries/internal';
+import { SortedArray } from '@molstar/core/data/int/sorted-array';
 import { arrayEqual } from '@molstar/core/util/array';
 import type { SchemaItem } from '@molstar/model/model/structure/structure/element/schema';
 import {
@@ -30,6 +35,52 @@ import {
 
 const C = QuerySymbolRuntime.Const;
 const D = QuerySymbolRuntime.Dynamic;
+
+/** A text that was put together, what it took counted. */
+function joined(ctx: QueryContext, text: string): string {
+  if (text.length > 7) ctx.spend(text.length >> 3);
+  return text;
+}
+
+/** A longer text is no name: comparing it counts, a step for 32 letters. */
+const LongCompared = 64;
+function spendCompared(ctx: QueryContext, a: string, b: unknown): void {
+  if (typeof b === 'string') ctx.spend(Math.min(a.length, b.length) >> 5);
+}
+
+/** `query`, whose sets are then made and looked at one by one: a set for each atom, where it gives atoms. */
+const eachSet = (query: unknown, stepsOfAtom = 100): StructureQuery =>
+  StructureQuery.then(query as StructureQuery, (ctx, sets) => {
+    const isAtoms = StructureSelection.isSingleton(sets);
+    ctx.foresee(StructureSelection.structureCount(sets) * (isAtoms ? stepsOfAtom : 20));
+  });
+
+/** `query`, the surroundings of whose atoms are then looked up: about as many as are packed in so large a sphere. */
+const around = (query: unknown, radius: number): StructureQuery =>
+  StructureQuery.then(query as StructureQuery, (ctx, sets) => {
+    const near = Math.min(0.4 * Math.max(radius, 0) ** 3, ctx.inputStructure.elementCount);
+    let atoms = 0;
+    if (StructureSelection.isSingleton(sets)) atoms = sets.structure.elementCount;
+    else for (const s of sets.structures) atoms += s.elementCount;
+    ctx.foresee(atoms * (150 + near));
+  });
+
+type Regex = RegExp | Pattern;
+/** Code's own pattern is JavaScript's; any other core's, which ends (`struct-query-language`'s `language/regex.ts`). */
+const regexWith = (make: (ctx: QueryContext, source: string, flags: string) => Regex) =>
+  C(MolScript.core.type.regex, function core_type_regex(ctx, v) {
+    // without `g` and `y`: one with them matches from where its last match, of another atom, ended
+    return make(ctx, `${v[0](ctx)}`, `${(v[1] && v[1](ctx)) || ''}`.replace(/[gy]/g, ''));
+  });
+const TrustedRegex = regexWith((_, source, flags) => new RegExp(source, flags));
+const BoundedRegex = regexWith((ctx, source, flags) => {
+  // (it may be another for each atom; one of many queries is read once)
+  return ctx.answers.get(`${flags}/${source}`, () => new Pattern(source, flags, ctx));
+});
+const RegexRuntime: QuerySymbolRuntime = {
+  symbol: MolScript.core.type.regex,
+  compile: (ctx, args) => (isTrusted(args) ? TrustedRegex : BoundedRegex).compile(ctx, args),
+};
 
 const symbols = [
   // ============= TYPES =============
@@ -41,7 +92,7 @@ const symbols = [
     return +v[0](ctx);
   }),
   C(MolScript.core.type.str, function core_type_str(ctx, v) {
-    return '' + v[0](ctx);
+    return joined(ctx, '' + v[0](ctx));
   }),
   C(MolScript.core.type.empty, function core_type_empty() {
     return undefined;
@@ -59,14 +110,15 @@ const symbols = [
       new Set<any>(),
     );
   }),
-  C(MolScript.core.type.regex, function core_type_regex(ctx, v) {
-    return new RegExp(v[0](ctx), (v[1] && v[1](ctx)) || '');
-  }),
+  RegexRuntime,
   C(MolScript.core.type.bitflags, function core_type_bitflags(ctx, v) {
     return +v[0](ctx);
   }),
   C(MolScript.core.type.compositeKey, function core_type_compositeKey(ctx, xs) {
-    return QueryRuntimeArguments.forEachEval(xs, ctx, (v, i, list) => (list[i] = '' + v), [] as string[]).join('-');
+    return joined(
+      ctx,
+      QueryRuntimeArguments.forEachEval(xs, ctx, (v, i, list) => (list[i] = '' + v), [] as string[]).join('-'),
+    );
   }),
 
   // ============= LOGIC ================
@@ -89,15 +141,51 @@ const symbols = [
   }),
 
   // ============= RELATIONAL ================
-  C(MolScript.core.rel.eq, (ctx, v) => v[0](ctx) === v[1](ctx)),
-  C(MolScript.core.rel.neq, (ctx, v) => v[0](ctx) !== v[1](ctx)),
-  C(MolScript.core.rel.lt, (ctx, v) => v[0](ctx) < v[1](ctx)),
-  C(MolScript.core.rel.lte, (ctx, v) => v[0](ctx) <= v[1](ctx)),
-  C(MolScript.core.rel.gr, (ctx, v) => v[0](ctx) > v[1](ctx)),
-  C(MolScript.core.rel.gre, (ctx, v) => v[0](ctx) >= v[1](ctx)),
+  C(MolScript.core.rel.eq, (ctx, v) => {
+    const a: unknown = v[0](ctx);
+    const b: unknown = v[1](ctx);
+    if (typeof a === 'string' && a.length > LongCompared) spendCompared(ctx, a, b);
+    return a === b;
+  }),
+  C(MolScript.core.rel.neq, (ctx, v) => {
+    const a: unknown = v[0](ctx);
+    const b: unknown = v[1](ctx);
+    if (typeof a === 'string' && a.length > LongCompared) spendCompared(ctx, a, b);
+    return a !== b;
+  }),
+  C(MolScript.core.rel.lt, (ctx, v) => {
+    const a = v[0](ctx) as unknown as number | string;
+    const b = v[1](ctx) as unknown as number | string;
+    if (typeof a === 'string' && a.length > LongCompared) spendCompared(ctx, a, b);
+    return a < b;
+  }),
+  C(MolScript.core.rel.lte, (ctx, v) => {
+    const a = v[0](ctx) as unknown as number | string;
+    const b = v[1](ctx) as unknown as number | string;
+    if (typeof a === 'string' && a.length > LongCompared) spendCompared(ctx, a, b);
+    return a <= b;
+  }),
+  C(MolScript.core.rel.gr, (ctx, v) => {
+    const a = v[0](ctx) as unknown as number | string;
+    const b = v[1](ctx) as unknown as number | string;
+    if (typeof a === 'string' && a.length > LongCompared) spendCompared(ctx, a, b);
+    return a > b;
+  }),
+  C(MolScript.core.rel.gre, (ctx, v) => {
+    const a = v[0](ctx) as unknown as number | string;
+    const b = v[1](ctx) as unknown as number | string;
+    if (typeof a === 'string' && a.length > LongCompared) spendCompared(ctx, a, b);
+    return a >= b;
+  }),
   C(MolScript.core.rel.inRange, (ctx, v) => {
-    const x = v[0](ctx);
-    return x >= v[1](ctx) && x <= v[2](ctx);
+    const x = v[0](ctx) as unknown as number | string;
+    const from = v[1](ctx) as unknown as number | string;
+    const to = v[2](ctx) as unknown as number | string;
+    if (typeof x === 'string' && x.length > LongCompared) {
+      spendCompared(ctx, x, from);
+      spendCompared(ctx, x, to);
+    }
+    return x >= from && x <= to;
   }),
 
   // ============= ARITHMETIC ================
@@ -183,7 +271,7 @@ const symbols = [
   C(MolScript.core.math.atan2, (ctx, v) => Math.atan2(v[0](ctx), v[1](ctx))),
 
   // ============= STRING ================
-  C(MolScript.core.str.match, (ctx, v) => v[0](ctx).test(v[1](ctx))),
+  C(MolScript.core.str.match, (ctx, v) => matches(ctx, v[0](ctx), v[1](ctx))),
   C(MolScript.core.str.concat, (ctx, xs) => {
     const ret: string[] = [];
     if (typeof xs.length === 'number') {
@@ -191,7 +279,7 @@ const symbols = [
     } else {
       for (const k of Object.keys(xs)) ret.push(xs[k](ctx).toString());
     }
-    return ret.join('');
+    return joined(ctx, ret.join(''));
   }),
 
   // ============= LIST ================
@@ -200,7 +288,9 @@ const symbols = [
 
   // ============= SET ================
   C(MolScript.core.set.has, function core_set_has(ctx, v) {
-    return v[0](ctx).has(v[1](ctx));
+    const x = v[1](ctx);
+    if (typeof x === 'string' && x.length > LongCompared) spendCompared(ctx, x, x);
+    return v[0](ctx).has(x);
   }),
   C(MolScript.core.set.isSubset, function core_set_isSubset(ctx, v) {
     return SetUtils.isSuperset(v[1](ctx) as Set<any>, v[0](ctx) as Set<any>);
@@ -257,32 +347,32 @@ const symbols = [
   // C(MolScript.structureQuery.slot.elementSetReduce, (ctx, _) => ctx_.element),
 
   // ============= FILTERS ================
-  D(MolScript.structureQuery.filter.pick, (ctx, xs) => Queries.filters.pick(xs[0] as any, xs['test'])(ctx)),
-  D(MolScript.structureQuery.filter.first, (ctx, xs) => Queries.filters.first(xs[0] as any)(ctx)),
+  D(MolScript.structureQuery.filter.pick, (ctx, xs) => Queries.filters.pick(eachSet(xs[0]), xs['test'])),
+  D(MolScript.structureQuery.filter.first, (ctx, xs) => Queries.filters.first(xs[0] as any)),
   D(MolScript.structureQuery.filter.withSameAtomProperties, (ctx, xs) =>
-    Queries.filters.withSameAtomProperties(xs[0] as any, xs['source'] as any, xs['property'])(ctx),
+    Queries.filters.withSameAtomProperties(eachSet(xs[0]), eachSet(xs['source']), xs['property']),
   ),
   D(MolScript.structureQuery.filter.intersectedBy, (ctx, xs) =>
-    Queries.filters.areIntersectedBy(xs[0] as any, xs['by'] as any)(ctx),
+    Queries.filters.areIntersectedBy(eachSet(xs[0]), xs['by'] as any),
   ),
   D(MolScript.structureQuery.filter.within, (ctx, xs) =>
     Queries.filters.within({
-      query: xs[0] as any,
-      target: xs['target'] as any,
+      query: eachSet(xs[0], 15),
+      target: eachSet(xs['target'], 30),
       minRadius: xs['min-radius']?.(ctx) as any,
       maxRadius: xs['max-radius']?.(ctx) as any,
       elementRadius: xs['atom-radius'] as any,
       invert: xs['invert']?.(ctx) as any,
-    })(ctx),
+    }),
   ),
   D(MolScript.structureQuery.filter.isConnectedTo, (ctx, xs) =>
     Queries.filters.isConnectedTo({
-      query: xs[0] as any,
+      query: eachSet(xs[0]),
       target: xs['target'] as any,
       disjunct: xs['disjunct']?.(ctx) as any,
       invert: xs['invert']?.(ctx) as any,
       bondTest: xs['bond-test'],
-    })(ctx),
+    }),
   ),
 
   C(MolScript.structureQuery.type.schemaItem, function structureQuery_type_schemaItem(ctx, xs) {
@@ -293,20 +383,22 @@ const symbols = [
 
   // ============= GENERATORS ================
   D(MolScript.structureQuery.generator.atomGroups, function structureQuery_generator_atomGroups(ctx, xs) {
-    return Queries.generators.atoms({
+    const made = Queries.generators.atoms({
       entityTest: xs['entity-test'],
       chainTest: xs['chain-test'],
       residueTest: xs['residue-test'],
       atomTest: xs['atom-test'],
       groupBy: xs['group-by'],
-    })(ctx);
+    });
+    if (!xs['group-by']) return made;
+    return StructureQuery.then(made, (_, sets) => ctx.foresee(StructureSelection.structureCount(sets) * 30));
   }),
 
   D(MolScript.structureQuery.generator.all, function structureQuery_generator_all(ctx) {
-    return Queries.generators.all(ctx);
+    return Queries.generators.all;
   }),
   D(MolScript.structureQuery.generator.empty, function structureQuery_generator_empty(ctx) {
-    return Queries.generators.none(ctx);
+    return Queries.generators.none;
   }),
   D(MolScript.structureQuery.generator.elementSchema, function structureQuery_generator_elementSchema(ctx, xs) {
     const rows: SchemaItem[] = [];
@@ -323,16 +415,16 @@ const symbols = [
         undefined,
       );
     }
-    return Queries.generators.elementSchema(rows)(ctx);
+    return Queries.generators.elementSchema(rows);
   }),
   D(MolScript.structureQuery.generator.bondedAtomicPairs, function structureQuery_generator_bondedAtomicPairs(ctx, xs) {
-    return Queries.generators.bondedAtomicPairs(xs && xs[0])(ctx);
+    return Queries.generators.bondedAtomicPairs(xs && xs[0]);
   }),
   D(MolScript.structureQuery.generator.rings, function structureQuery_generator_rings(ctx, xs) {
-    return Queries.generators.rings(xs?.['fingerprint']?.(ctx) as any, xs?.['only-aromatic']?.(ctx))(ctx);
+    return Queries.generators.rings(xs?.['fingerprint']?.(ctx) as any, xs?.['only-aromatic']?.(ctx));
   }),
   D(MolScript.structureQuery.generator.queryInSelection, function structureQuery_generator_queryInSelection(ctx, xs) {
-    return Queries.generators.querySelection(xs[0] as any, xs['query'] as any, xs['in-complement']?.(ctx) as any)(ctx);
+    return Queries.generators.querySelection(xs[0] as any, xs['query'] as any, xs['in-complement']?.(ctx) as any);
   }),
 
   // ============= MODIFIERS ================
@@ -340,11 +432,12 @@ const symbols = [
   D(
     MolScript.structureQuery.modifier.includeSurroundings,
     function structureQuery_modifier_includeSurroundings(ctx, xs) {
-      return Queries.modifiers.includeSurroundings(xs[0] as any, {
-        radius: xs['radius'](ctx),
+      const radius = xs['radius'](ctx);
+      return Queries.modifiers.includeSurroundings(around(xs[0], radius), {
+        radius,
         wholeResidues: !!(xs['as-whole-residues'] && xs['as-whole-residues'](ctx)),
         elementRadius: xs['atom-radius'],
-      })(ctx);
+      });
     },
   ),
   D(
@@ -354,42 +447,45 @@ const symbols = [
         query: xs[0] as any,
         radius: xs['radius'](ctx),
         includeWater: !!(xs['include-water'] && xs['include-water'](ctx)),
-      })(ctx);
+      });
     },
   ),
   D(MolScript.structureQuery.modifier.wholeResidues, function structureQuery_modifier_wholeResidues(ctx, xs) {
-    return Queries.modifiers.wholeResidues(xs[0] as any)(ctx);
+    return Queries.modifiers.wholeResidues(xs[0] as any);
   }),
   D(MolScript.structureQuery.modifier.union, function structureQuery_modifier_union(ctx, xs) {
-    return Queries.modifiers.union(xs[0] as any)(ctx);
+    return Queries.modifiers.union(xs[0] as any);
   }),
   D(MolScript.structureQuery.modifier.expandProperty, function structureQuery_modifier_expandProperty(ctx, xs) {
-    return Queries.modifiers.expandProperty(xs[0] as any, xs['property'])(ctx);
+    ctx.foresee(ctx.inputStructure.elementCount * 10);
+    return Queries.modifiers.expandProperty(eachSet(xs[0]), xs['property']);
   }),
   D(MolScript.structureQuery.modifier.exceptBy, function structureQuery_modifier_exceptBy(ctx, xs) {
-    return Queries.modifiers.exceptBy(xs[0] as any, xs['by'] as any)(ctx);
+    return Queries.modifiers.exceptBy(xs[0] as any, xs['by'] as any);
   }),
   D(MolScript.structureQuery.modifier.includeConnected, function structureQuery_modifier_includeConnected(ctx, xs) {
     return Queries.modifiers.includeConnected({
-      query: xs[0] as any,
+      query: eachSet(xs[0]),
       bondTest: xs['bond-test'],
       wholeResidues: !!(xs['as-whole-residues'] && xs['as-whole-residues'](ctx)),
       layerCount: (xs['layer-count'] && xs['layer-count'](ctx)) || 1,
       fixedPoint: xs['fixed-point']?.(ctx) ?? false,
-    })(ctx);
+    });
   }),
   D(MolScript.structureQuery.modifier.intersectBy, function structureQuery_modifier_intersectBy(ctx, xs) {
-    return Queries.modifiers.intersectBy(xs[0] as any, xs['by'] as any)(ctx);
+    return Queries.modifiers.intersectBy(xs[0] as any, xs['by'] as any);
   }),
 
   // ============= COMBINATORS ================
 
-  D(MolScript.structureQuery.combinator.merge, (ctx, xs) => Queries.combinators.merge(xs as any)(ctx)),
+  D(MolScript.structureQuery.combinator.merge, (ctx, xs) => Queries.combinators.merge(xs as any)),
 
   // ============= ATOM PROPERTIES ================
 
   // ~~~ CORE ~~~
-  D(MolScript.structureQuery.atomProperty.core.elementSymbol, atomProp(StructureProperties.atom.type_symbol)),
+  D(MolScript.structureQuery.atomProperty.core.elementSymbol, atomProp(StructureProperties.atom.type_symbol), {
+    atom: (a) => a.type_symbol,
+  }),
   D(MolScript.structureQuery.atomProperty.core.vdw, (ctx, xs) =>
     VdwRadius(StructureProperties.atom.type_symbol((xs && xs[0] && (xs[0](ctx) as any)) || ctx.element)),
   ),
@@ -414,8 +510,12 @@ const symbols = [
     return cantorPairing(e.unit.id, e.element);
   }),
 
-  // TODO:
-  // D(MolScript.structureQuery.atomProperty.core.bondCount, (ctx, _) => ),
+  D(MolScript.structureQuery.atomProperty.core.bondCount, (ctx, xs) =>
+    bondCount(
+      (xs && xs[0] && (xs[0](ctx) as any)) || ctx.element,
+      xs && xs.flags ? (xs.flags(ctx) as BondType) : BondType.Flag.Covalent,
+    ),
+  ),
 
   // ~~~ TOPOLOGY ~~~
 
@@ -449,36 +549,59 @@ const symbols = [
   D(
     MolScript.structureQuery.atomProperty.macromolecular.label_atom_id,
     atomProp(StructureProperties.atom.label_atom_id),
+    { atom: (a) => a.label_atom_id },
   ),
-  D(MolScript.structureQuery.atomProperty.macromolecular.label_alt_id, atomProp(StructureProperties.atom.label_alt_id)),
+  D(
+    MolScript.structureQuery.atomProperty.macromolecular.label_alt_id,
+    atomProp(StructureProperties.atom.label_alt_id),
+    { atom: (a) => a.label_alt_id },
+  ),
   D(
     MolScript.structureQuery.atomProperty.macromolecular.label_comp_id,
     atomProp(StructureProperties.atom.label_comp_id),
+    { atom: (a) => a.label_comp_id },
   ),
   D(
     MolScript.structureQuery.atomProperty.macromolecular.label_seq_id,
     atomProp(StructureProperties.residue.label_seq_id),
+    { residue: (r) => r.label_seq_id },
   ),
   D(
     MolScript.structureQuery.atomProperty.macromolecular.label_asym_id,
     atomProp(StructureProperties.chain.label_asym_id),
+    'chain',
   ),
-  D(MolScript.structureQuery.atomProperty.macromolecular.label_entity_id, atomProp(StructureProperties.entity.id)),
+  D(
+    MolScript.structureQuery.atomProperty.macromolecular.label_entity_id,
+    atomProp(StructureProperties.entity.id),
+    'chain',
+  ),
 
-  D(MolScript.structureQuery.atomProperty.macromolecular.auth_atom_id, atomProp(StructureProperties.atom.auth_atom_id)),
-  D(MolScript.structureQuery.atomProperty.macromolecular.auth_comp_id, atomProp(StructureProperties.atom.auth_comp_id)),
+  D(
+    MolScript.structureQuery.atomProperty.macromolecular.auth_atom_id,
+    atomProp(StructureProperties.atom.auth_atom_id),
+    { atom: (a) => a.auth_atom_id },
+  ),
+  D(
+    MolScript.structureQuery.atomProperty.macromolecular.auth_comp_id,
+    atomProp(StructureProperties.atom.auth_comp_id),
+    { atom: (a) => a.auth_comp_id },
+  ),
   D(
     MolScript.structureQuery.atomProperty.macromolecular.auth_seq_id,
     atomProp(StructureProperties.residue.auth_seq_id),
+    { residue: (r) => r.auth_seq_id },
   ),
   D(
     MolScript.structureQuery.atomProperty.macromolecular.auth_asym_id,
     atomProp(StructureProperties.chain.auth_asym_id),
+    'chain',
   ),
 
   D(
     MolScript.structureQuery.atomProperty.macromolecular.pdbx_PDB_ins_code,
     atomProp(StructureProperties.residue.pdbx_PDB_ins_code),
+    'residue',
   ),
   D(
     MolScript.structureQuery.atomProperty.macromolecular.pdbx_formal_charge,
@@ -490,13 +613,22 @@ const symbols = [
     atomProp(StructureProperties.atom.B_iso_or_equiv),
   ),
 
-  D(MolScript.structureQuery.atomProperty.macromolecular.entityType, atomProp(StructureProperties.entity.type)),
-  D(MolScript.structureQuery.atomProperty.macromolecular.entitySubtype, atomProp(StructureProperties.entity.subtype)),
-  D(MolScript.structureQuery.atomProperty.macromolecular.entityPrdId, atomProp(StructureProperties.entity.prd_id)),
   D(
-    MolScript.structureQuery.atomProperty.macromolecular.entityDescription,
-    atomProp(StructureProperties.entity.pdbx_description),
+    MolScript.structureQuery.atomProperty.macromolecular.entityType,
+    atomProp(StructureProperties.entity.type),
+    'chain',
   ),
+  D(
+    MolScript.structureQuery.atomProperty.macromolecular.entitySubtype,
+    atomProp(StructureProperties.entity.subtype),
+    'chain',
+  ),
+  D(
+    MolScript.structureQuery.atomProperty.macromolecular.entityPrdId,
+    atomProp(StructureProperties.entity.prd_id),
+    'chain',
+  ),
+  D(MolScript.structureQuery.atomProperty.macromolecular.entityDescription, atomProp(entityDescription), 'chain'),
   D(
     MolScript.structureQuery.atomProperty.macromolecular.objectPrimitive,
     atomProp(StructureProperties.unit.object_primitive),
@@ -521,6 +653,7 @@ const symbols = [
   D(
     MolScript.structureQuery.atomProperty.macromolecular.residueSourceIndex,
     atomProp(StructureProperties.residue.residueSourceIndex),
+    'residue',
   ),
 
   D(MolScript.structureQuery.atomProperty.ihm.hasSeqId, function structureQuery_atomProperty_ihm_hasSeqId(ctx, xs) {
@@ -587,12 +720,64 @@ const symbols = [
   }),
 ];
 
+/** A shorter text (an atom's name, its id) `RegExp` matches sooner than it is looked up. */
+const LongText = 16;
+/** A longer one a pattern that is not code's own does not look through. */
+const MaxText = 100_000;
+
+/** Whether `regex` matches: asked once of each text, for an entity's description is that of thousands of atoms. */
+function matches(ctx: QueryContext, regex: Regex, value: unknown): boolean {
+  const text = `${value}`;
+  if (regex instanceof RegExp) {
+    if (text.length < LongText) return regex.test(text);
+    return ctx.answers.matches(regex, text, () => regex.test(text));
+  }
+  // (what finding its answer takes: the text is hashed and compared)
+  if (text.length > 31) ctx.spend(text.length >> 5);
+  if (text.length > MaxText)
+    throw new Error(`A text of ${text.length} letters is too long for a pattern: ${MaxText} at most.`);
+  return ctx.answers.matches(regex, text, () => regex.test(text, ctx));
+}
+
+const Descriptions = new WeakMap<object, string[][]>();
+/** The names of an atom's entity; read once for each entity, for a file's text is taken apart at every read. */
+function entityDescription(e: StructureElement.Location): string[] {
+  const column = e.unit.model.entities.data.pdbx_description;
+  let read = Descriptions.get(column);
+  if (!read) Descriptions.set(column, (read = []));
+  const row = StructureProperties.entity.key(e);
+  return (read[row] ??= StructureProperties.entity.pdbx_description(e) as string[]);
+}
+
 function atomProp(p: (e: StructureElement.Location) => any): (ctx: QueryContext, xs: any) => any {
   return (ctx, xs) => p((xs && xs[0] && (xs[0](ctx) as any)) || ctx.element);
 }
 
+/** The bonds of an atom that have one of the flags; of any kind where no flag is given (`bondFlags()`). */
+function bondCount(e: StructureElement.Location, flags: BondType) {
+  if (!Unit.isAtomic(e.unit)) return 0;
+  const { unit } = e;
+  const index = SortedArray.indexOf(unit.elements, e.element) as StructureElement.UnitIndex;
+  if (index < 0) return 0;
+  const has = (flag: number) => !flags || (flag & flags) !== 0;
+  let count = 0;
+  const { offset, edgeProps } = unit.bonds;
+  for (let i = offset[index], end = offset[index + 1]; i < end; i++) if (has(edgeProps.flags[i])) count++;
+  const { interUnitBonds } = e.structure;
+  for (const i of interUnitBonds.getEdgeIndices(index, unit.id)) if (has(interUnitBonds.edges[i].props.flag)) count++;
+  return count;
+}
+
+/** MolQL's own names of the bond types that the model calls otherwise. */
+const BondFlagAliases: Record<string, BondType.Names> = {
+  metallic: 'metal-coordination',
+  hydrogen: 'hydrogen-bond',
+  sulfide: 'disulfide',
+};
+
 function bondFlag(current: BondType, f: string): BondType {
-  return current | (BondType.isName(f) ? BondType.fromName(f) : BondType.Flag.None);
+  const name = BondFlagAliases[f] ?? f;
+  return current | (BondType.isName(name) ? BondType.fromName(name) : BondType.Flag.None);
 }
 
 function secondaryStructureFlag(current: SecondaryStructureType, f: string): SecondaryStructureType {
@@ -603,6 +788,7 @@ function secondaryStructureFlag(current: SecondaryStructureType, f: string): Sec
       return current | SecondaryStructureType.Flag.Helix | SecondaryStructureType.Flag.HelixAlpha;
     case 'pi':
       return current | SecondaryStructureType.Flag.Helix | SecondaryStructureType.Flag.HelixPi;
+    case '3-10':
     case '310':
       return current | SecondaryStructureType.Flag.Helix | SecondaryStructureType.Flag.Helix3Ten;
     case 'beta':
@@ -617,8 +803,11 @@ function secondaryStructureFlag(current: SecondaryStructureType, f: string): Sec
       return current | SecondaryStructureType.Flag.Bend;
     case 'coil':
       return current | SecondaryStructureType.Flag.NA;
-    default:
+    case 'none':
       return current;
+    default:
+      // ignored, it would be a set of no flags, which selects the opposite
+      throw new Error(`'${f}' is not a secondary structure`);
   }
 }
 

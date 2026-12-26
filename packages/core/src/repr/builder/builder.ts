@@ -18,6 +18,7 @@ import {
   type Language,
   normalize,
   type ParamValues,
+  quoted,
   type UnitsHook,
   validate,
 } from '../schema/index.js';
@@ -202,7 +203,7 @@ export function createBuilder(language: Language, options: BuilderOptions = {}):
     const ids = spec.ids ?? 'optional';
     if (typeof argv[0] === 'string') {
       if (ids === 'forbidden') throw new Error(`The kind ${kind} takes no id`);
-      if (!IdPattern.test(argv[0])) throw new Error(`The id of ${kind} is not an id: ${IdHint}`);
+      if (!IdPattern.test(argv[0])) throw new Error(`${quoted(argv[0])} is not an id for ${kind}: ${IdHint}`);
       draft.id = argv[0];
       i = 1;
     } else if (ids === 'required') throw new Error(`The kind ${kind} needs an id`);

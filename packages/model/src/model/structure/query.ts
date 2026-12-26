@@ -1,5 +1,5 @@
 /**
- * Copyright (c) 2017 mol* contributors, licensed under MIT, See LICENSE file for more info.
+ * Copyright (c) 2017-2026 mol* contributors, licensed under MIT, See LICENSE file for more info.
  *
  * @author David Sehnal <david.sehnal@gmail.com>
  */
@@ -13,6 +13,16 @@ export {
   type QueryFn,
   type QueryPredicate,
 } from './query/context.js';
+export {
+  isTooMuchTogether,
+  queryMeterOf,
+  type QueryProgress,
+  QueryTurns,
+  QueryWork,
+  QueryWorkMeter,
+  queryWorkOf,
+  TooMuchWork,
+} from './query/query-work.js';
 import * as generators from './query/queries/generators.js';
 import * as modifiers from './query/queries/modifiers.js';
 import * as filters from './query/queries/filters.js';

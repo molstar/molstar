@@ -120,4 +120,14 @@ describe('gro reader', () => {
     const parsed = await parseGRO('title\n    1\n    1SOL     OW    1   0   0   0\n   1 1 1\n').run();
     expect(parsed.isError).toBe(true);
   });
+
+  it('says what a file that is none lacks, and reads past empty lines at the end', async () => {
+    for (const text of ['x', 'x\n', 'a title\nno count\n', 'title\n  -3\n']) {
+      const parsed = await parseGRO(text).run();
+      expect(parsed).toMatchObject({ isError: true, message: 'The second line of a GRO file is its number of atoms' });
+    }
+    const parsed = await parseGRO(groString + '\n\n  \n').run();
+    if (parsed.isError) throw new Error(parsed.message);
+    expect(parsed.result.structures).toHaveLength(1);
+  });
 });

@@ -17,9 +17,18 @@
   - generators: `all`, `none`, `atoms` (atom, residue, chain, entity tests, optional grouping), `rings`,
     `querySelection`, `bondedAtomicPairs`, `elementSchema`;
   - filters: `pick`, `first`, `withSameAtomProperties`, `areIntersectedBy`, `within`, `isConnectedTo`;
+  - `within` measures from atom center to atom center, both ends of the range included; radii count only when an
+    `elementRadius` is given (from surface to surface). Nothing is within a distance of an empty target. Why: "within 5
+    Å" means the distance people measure, and the lookup's padding by radius took in atoms farther away;
   - modifiers: `wholeResidues`, `includeSurroundings`, `includeConnected`, `surroundingLigands`, `intersectBy`,
     `exceptBy`, `union`, `expandProperty`, `querySelection`;
   - combinators: `merge`, `intersect`; plus `internal` (polymer, water, het, spheres, bundles) and predicates.
+- **In parts**: a query over many atoms is written as a generator (`StructureQuery.ofParts`) that stops where the page
+  is due its turn (`ctx.turns?.isDue`, `ctx.isDue(steps)` where nothing counts its steps). Called, it runs through; one
+  that asks another goes by `yield* StructureQuery.parts(query, ctx)`, so the turn passes up. A plugin runs them by
+  `plugin.queryWork.run` in a transform (the value at once where no turn fell due, else a task) or `runIn` in a task.
+  Only such a run is given `turns`. Why generators: one body serves both, with the same order and the same answer. The
+  bounds and why: plugin `_spec/security.md`, Bounds.
 
 ## 2. MolScript and languages
 

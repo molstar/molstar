@@ -5,7 +5,7 @@
  */
 
 import { describe, expect, it } from 'vitest';
-import { State, StateObject, StateTransformer } from '../index.js';
+import { State, StateBuilder, StateObject, StateTransformer } from '../index.js';
 import type { Task } from '@molstar/core/task';
 import { ParamDefinition as PD } from '@molstar/core/util/param-definition';
 
@@ -42,6 +42,49 @@ describe('applyOrUpdateTagged', () => {
     expect(cell.transform.tags).toEqual(['a', 'extra']);
     expect(cell.obj?.data.value).toBe(2);
     expect(cell.obj?.tags).toEqual(['a', 'extra']);
+  });
+});
+
+describe('an edit made at its turn', () => {
+  it('reads the tree as it is then: an edit queued before it stays', async () => {
+    const state = State.create(new Root({}), { runTask: <T>(t: Task<T>) => t.run() });
+    await state.build().toRoot().apply(Node, { value: 1 }, { ref: 'a' }).commit();
+    const first = state.build().to('a').update({ value: 5 }).commit();
+    const second = state
+      .updateTree(
+        StateBuilder.atTurn(state, (root) =>
+          root.to('a').update({ value: (state.tree.transforms.get('a').params as { value: number }).value + 1 }),
+        ),
+      )
+      .run();
+    await Promise.all([first, second]);
+    expect(state.cells.get('a')!.obj?.data.value).toBe(6);
+  });
+
+  it('writes no flag another edit changed since, and keeps its own', async () => {
+    const state = State.create(new Root({}), { runTask: <T>(t: Task<T>) => t.run() });
+    const b = state.build();
+    b.toRoot().apply(Node, { value: 1 }, { ref: 'a' });
+    b.toRoot().apply(Node, { value: 1 }, { ref: 'b' });
+    await b.commit();
+    const hidden = () =>
+      [state.tree.transforms.get('b').state.isHidden, state.cells.get('b')!.state.isHidden].map(Boolean);
+    // hidden, then a session that says it shown
+    const saved = state.getSnapshot();
+    state.updateCellState('b', { isHidden: true });
+    await state.setSnapshot(saved).run();
+    expect(hidden()).toEqual([false, false]);
+    await state.updateTree(StateBuilder.atTurn(state, (root) => root.to('a').update({ value: 2 }))).run();
+    expect(hidden()).toEqual([false, false]);
+    // its own
+    state.updateCellState('b', { isHidden: true });
+    const shows = StateBuilder.atTurn(state, (root) => {
+      root.to('b').updateState({ isHidden: false });
+      return root;
+    });
+    await state.updateTree(shows).run();
+    expect(hidden()[0]).toBe(false);
+    await expect(state.updateTree(shows).run()).rejects.toThrow('already been applied');
   });
 });
 
