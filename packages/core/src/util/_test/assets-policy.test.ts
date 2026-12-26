@@ -317,6 +317,19 @@ describe('classification and bounds a layer above reuses', () => {
     expect(dispose).not.toHaveBeenCalled();
   });
 
+  it('bounded: work that throws at once leaves no timer to reject later, heard by nobody', async () => {
+    vi.useFakeTimers();
+    try {
+      const work = () => {
+        throw new Error('no such reader');
+      };
+      await expect(bounded('u', undefined, work, { timeoutMs: 60_000 })).rejects.toThrow('no such reader');
+      expect(vi.getTimerCount()).toBe(0);
+    } finally {
+      vi.useRealTimers();
+    }
+  });
+
   it('bounded: a size limit maps to the given refusal', async () => {
     const refuse = (why: string) => new Error(`coded: ${why}`);
     await expect(

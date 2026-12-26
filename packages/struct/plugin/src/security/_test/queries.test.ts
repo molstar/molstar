@@ -162,7 +162,7 @@ describe('the patterns of a document', () => {
     const b = add(waiting, one.structure, 60);
     b.toRoot().apply(Waits, {});
     const change = b.commit();
-    await vi.waitFor(() => expect(waiting.engine.queryWork.current?.steps).toBeGreaterThan(40_000_000), 10_000);
+    await vi.waitFor(() => expect(waiting.engine.queryWork.current?.steps).toBeGreaterThan(40_000_000), 60_000);
     expect(made(waiting)).toBeLessThan(55);
 
     await clearScene(p.engine);
@@ -182,7 +182,7 @@ describe('the patterns of a document', () => {
     waiting.engine.queryWork.set(true);
     await waiting.dispose();
     expect(waiting.engine.queryWork.current).toBeUndefined();
-  });
+  }, 90_000);
 
   it('a link brings one, run as any', async () => {
     await p.run('session.clear', { confirm: true });

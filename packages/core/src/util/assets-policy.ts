@@ -366,7 +366,8 @@ export async function bounded<T>(
       reject(late);
     }, options.timeoutMs);
   });
-  const work = f(stop.signal);
+  // (work that throws at once rejects like any other: else the timer stays, and rejects with nobody listening)
+  const work = (async () => f(stop.signal))();
   let given = false;
   try {
     const result = await Promise.race([work, limit]);
