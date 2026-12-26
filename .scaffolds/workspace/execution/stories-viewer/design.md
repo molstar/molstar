@@ -147,8 +147,8 @@ position with a vertical field of view: the author's word in every MolViewSpec v
 
 - `apps/stories-viewer` (`@molstar/stories-viewer-app`, private, not in `molstar`'s distribution):
   `address.ts`, `page.tsx` (what is the page's; the story is `@molstar/mvs-stories`' view), `index.html` (the theme before the first paint).
-- `scripts/deploy.js` copies it to `stories-viewer/v2/` (`--stories-v2-prefix`); `stories` stays v1's. Pushed
-  only with `--stories-v2` until the author passes the page. `--out <folder> --only <app,…>` prepares a part elsewhere, to compare.
+- `scripts/deploy.js` copies it to `stories-viewer/v2/` (`--stories-v2-prefix`); `stories` stays v1's. Every
+  deploy has both. `--out <folder> --only <app,…>` prepares a part elsewhere, to compare.
 
 ### 8.1 Size
 

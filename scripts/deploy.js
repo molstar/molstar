@@ -135,23 +135,13 @@ const parts = {
 };
 function copyFiles(only) {
   console.log('\n### copy apps and demos');
-  for (const [name, copy] of Object.entries(parts)) if (!isHeld(name) && (!only || only.includes(name))) copy();
-}
-/** Not published until its author says so: on the site only with its flag, always in a folder that is not pushed. */
-const heldParts = { 'stories-v2': '--stories-v2' };
-const isHeld = (name) => name in heldParts && !args.has('--local') && !args.has(heldParts[name]);
-/** What an earlier `--local` left in deploy/data of a held part is not pushed either. */
-function isPushed(file) {
-  const folder = path.relative(localPath, file).split(path.sep).join('/');
-  return !Object.keys(heldParts).some(
-    (name) => isHeld(name) && (folder === prefixes[name] || folder.startsWith(`${prefixes[name]}/`)),
-  );
+  for (const [name, copy] of Object.entries(parts)) if (!only || only.includes(name)) copy();
 }
 function copyToRepository() {
   console.log('\n### copy repository files');
   // Over what is there, the old chunks (`chunks/x-<hash>.js`) kept on purpose: a page opened before the deploy asks for
   // its lazy ones after it (viewer › The app › The start)
-  fsExtra.copySync(localPath, repositoryPath, { overwrite: true, filter: isPushed });
+  fsExtra.copySync(localPath, repositoryPath, { overwrite: true });
 }
 function log(command, stdout, stderr) {
   if (!command) return;
@@ -178,7 +168,7 @@ async function syncRepository() {
   console.log('\n### commit changes');
   await repoGit.add(['-A']);
   await repoGit.commit(
-    `Updated Apps and Demos\n- Mol* version: ${VERSION}\n- MVS Stories version: ${MVS_STORIES_VERSION}${isHeld('stories-v2') ? '' : `\n- Stories viewer on Struct*: ${prefixes['stories-v2']}/`}`,
+    `Updated Apps and Demos\n- Mol* version: ${VERSION}\n- MVS Stories version: ${MVS_STORIES_VERSION}\n- Stories viewer on Struct*: ${prefixes['stories-v2']}/`,
   );
   await repoGit.push();
 }
@@ -188,7 +178,6 @@ const usage = [
   '  --local    prepare deploy/data only (serve it to check: npx http-server deploy/data)',
   `  --dry-run  prepare deploy/data and print what would be pushed to ${remoteUrl}`,
   `  (none)     prepare deploy/data, commit it into deploy/molstar.github.io and push it`,
-  "  --stories-v2  publish the stories viewer on Struct* too (without it, it is in --local's folder only)",
   '  --out <folder>  prepare that folder instead of deploy/data, never pushed',
   `  --only <app,...>  with --out: these alone (${Object.keys(parts).join(', ')})`,
   '  --<app>-prefix <folder>  where an app goes (relative, no ..): ' +
@@ -225,7 +214,7 @@ if (flags.has('--help') || flags.has('-h')) {
   console.log(usage);
   process.exit(0);
 }
-const unknown = [...flags].filter((arg) => arg !== '--local' && arg !== '--dry-run' && arg !== '--stories-v2');
+const unknown = [...flags].filter((arg) => arg !== '--local' && arg !== '--dry-run');
 if (unknown.length) throw new Error(`Unknown deploy option(s): ${unknown.join(', ')}\n${usage}`);
 const args = flags;
 // (part of the site, pushed, would take what an earlier run left in deploy/data with it)
@@ -245,8 +234,6 @@ if (args.has('--local')) process.exit(0);
 if (args.has('--dry-run')) {
   console.log(`\n### dry run: would sync ${path.relative(root, localPath)} into ${remoteUrl} (master) and push`);
   for (const entry of fs.readdirSync(localPath).sort()) console.log(`  ${entry}/`);
-  for (const name in heldParts)
-    if (isHeld(name)) console.log(`  (not ${prefixes[name]}/: ${heldParts[name]} publishes it)`);
   process.exit(0);
 }
 fs.mkdirSync(repositoryPath, { recursive: true });

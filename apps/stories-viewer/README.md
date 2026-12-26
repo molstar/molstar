@@ -40,8 +40,8 @@ pnpm dev:apps -- stories-viewer
 pnpm test:unit apps/stories-viewer
 ```
 
-`pnpm deploy:local` puts it into `deploy/data/stories-viewer/v2/`. `pnpm deploy:remote` leaves it out until it is given
-its flag: `pnpm deploy:remote -- --stories-v2`.
+A deploy puts it at `stories-viewer/v2/`, and the first viewer (`apps/mvs-stories`) at `stories-viewer/v1/` as before
+(`pnpm deploy:local`: under `deploy/data/`).
 
 What it does by default where a story does not say (the background, pictures in the text, steps that go round) is in
 `src/choices.ts`. In Storybook: `Struct*/Viewer/Stories viewer`.
