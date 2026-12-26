@@ -255,8 +255,8 @@
 - `molstar`'s types beside its module on a CDN, whole and without npm: `build/view/molstar-view.d.ts` (and for the
   document builder, MolQL and the sequence alone, files of their own). A page is checked with them: the readme, "Check a
   page". `build/view/molstar-view.md` lists every part, word and command; the readme says what to use for what
-- [Breaking] A command given a target that is `undefined` (`{ target: e.at }` of a click on nothing) is refused, not run
-  on the selection or on everything. Migration: run it only where there is a target, or leave the key out
+- A command given a target that is `undefined` (`{ target: e.at }` of a click on nothing) is refused, not run on the
+  selection or on everything.
 - A malformed GRO or MOL2 file says what it lacks, where it said "Invalid array length"; empty lines after a GRO file's
   last frame are read past [5.x]
 - A color theme or a preset that is not there names the nearest or all, or the extension that brings the theme
@@ -281,13 +281,9 @@
   They opened empty, "not in this composition". One saved before opens now too: its data is in it
 - `DataFormatProvider.transformers`: what a format's reader makes its cells with. A format that lists them is kept in
   sessions with no more to do; saving a cell that no part lists says so (`struct.session.unlisted-kind`)
-- [Breaking] The particles are loaded at their first use: a particle file, a command, a session with particles. The
-  start is smaller by 212 kB gzipped. The formats are listed from the start; `lazyDataFormat` does the same for an app's
-  own format. `engine.state.setSnapshot` with particles loads them too. Migration: until that use the engine's
-  registries hold no particle representations, themes of their scope, actions or animations (they were there right after
-  creation). An app that reads them earlier, or sets a data tree alone (`engine.state.data.setSnapshot`), registers them
-  first, all but the formats, whose names are taken (both from `@molstar/engine/particles-registry`):
-  `for (const e of ParticlesRegistry) if (e !== ParticleFormats) engine.register(e)`
+- The particles are loaded at their first use: a particle file, a command, a session with particles. The start is
+  smaller by 212 kB gzipped. The formats are listed from the start; `lazyDataFormat` does the same for an app's own
+  format. `engine.state.setSnapshot` with particles loads them too.
 - [5.x] Extended PDB ids (`pdb_00001cbs`) load wherever `1cbs` does: PDB-IHM and PDBj entries, PDBe's X-ray densities. A
   file whose own id is extended gets its density stream, PDBe's validation and preferred assembly, ChannelsDB's tunnels
   and PDBe's assembly symmetry
@@ -298,10 +294,9 @@
   document has it
 - Superposing by chains or TM-align with only a ligand selected in a structure uses its first polymer chain and says so
   (it failed). What a superposition passed over is in its message, under Superpose's result and in the Console
-- [Breaking] Superposing by chains or TM-align with nothing selected takes the two chains whose sequences align best,
-  proteins with proteins; it took the first polymer chain of each, so 1TUP's DNA was laid on 2OCJ's protein. The chains
-  used are in the result (`chains`) and the message. Migration: to have certain chains, select them or name them in
-  `targets`
+- Superposing by chains or TM-align with nothing selected takes the two chains whose sequences align best, proteins with
+  proteins; it took the first polymer chain of each, so 1TUP's DNA was laid on 2OCJ's protein. The chains used are in
+  the result (`chains`) and the message.
 - A superposition says two RMSDs, over all pairs and with those over 2 Å left out as ChimeraX does (`pruned`): "RMSD
   0.42 Å over 193 of 196, 0.97 Å over all". `fit: 'pruned'` places the structure by the second; ChimeraX's `matchmaker`
   does. TM-align gives the TM-score by either chain's length (`tmScore`, `tmScoreOwn`)
@@ -323,9 +318,8 @@
   the author's numbers and as a MolViewSpec selector (no `at` on nothing); `view.ready` never rejects; over the picture
   the page scrolls until the person clicks in it (`{ scroll: 'picture' }`: never), and arrows turn it; `{ guide: true }`
   prints each problem; `view.describe()`, `view.plugin`, `view.dispose()`. Example: `examples/view-in-page`
-- [Breaking] A MolViewSpec selector with an unknown field (`{ chain: 'A' }`) selects nothing, and the message has the
-  field to write; it selected the whole structure. Migration: write the field it names (`auth_asym_id`). In a document
-  of an app a selector that matches no atom is told too
+- A MolViewSpec selector with an unknown field (`{ chain: 'A' }`) selects nothing, and the message has the field to
+  write; it selected the whole structure.
 - A MolViewSpec format or representation in another program's word is refused with MolViewSpec's (`cif`: `mmcif`)
 - `createMVSBuilder` takes a color as a page has it, `rgb(128, 80, 128)` or `hsl(…)`, and writes hex; a document with
   one is refused with the hex to write
@@ -392,11 +386,10 @@
 - A pointer event's `place()` gives what was picked as plain data, and a command's `target` takes such a place as it is,
   as it does whatever a part takes for one: a text, `{ around: 'ligand', radius: 5 }`, MolQL, a list of them. Its
   `residues` are a list of residues (`[45, 60, 72]`) or a range (`{ from: 45, to: 60 }`, `'45-60'`)
-- [Breaking] The images a canvas background names by address are read through the plugin's read policy, each as who
-  named it (they were read past it); so is what a story's step holds, whoever shows the step. Migration: an image from
-  your own page may be a `blob:` or `http:` address when you say it as the host (`{ origin: 'host' }`,
-  `readAs: 'host'`). Refused: those two from a person, a link or a file; an image on the private network that a file
-  names
+- The images a canvas background names by address are read through the plugin's read policy, each as who named it (they
+  were read past it); so is what a story's step holds, whoever shows the step. Your own page may name a `blob:` or
+  `http:` address as the host (`{ origin: 'host' }`, `readAs: 'host'`); a person, a link or a file may not, nor a file
+  an image on the private network
 - The sounds and pictures a story's text and on-load commands name are found in its `.mvsx`, by their whole path (`./`,
   folders, percent-encoding), for as long as the story, an Undo step or a session has it: a story whose structures are
   on the web was silent. One the archive lacks says so (`struct.mvs.not-in-archive`). Of a story read from an address
@@ -477,9 +470,8 @@
   not hold is grey and "Not in the report", not "No Issues"
 - The confidence track and the 3D label say a pLDDT in one way ("92.3", "Very high"); a predicted complex has a track a
   chain
-- [Breaking] `SequenceTrackProvider.layer` gives its data as a function of a residue (`values`, `ranges`), not a map of
-  lists. Migration: `values: (at) => number | undefined`. New: `cell`, `applies`, `prepare`, `version`,
-  `readsPositions`; `models.sequence.tracksOf(structure)`
+- `SequenceTrackProvider.layer` gives its data as a function of a residue (`values`, `ranges`), not a map of lists. New:
+  `cell`, `applies`, `prepare`, `version`, `readsPositions`; `models.sequence.tracksOf(structure)`
 - "Select residues in the membrane" is right for a structure that was moved
 - DNATCO: a nucleotide's NtC class and confal score in the 3D label, once its track or view is used
 - Move: ending it while it starts ends it
@@ -487,9 +479,8 @@
   the camera and the sequence band both go back to where they were before it, unless they were moved on purpose since
   (by you, a camera command, a load; a spin does not count); "Focus cleared · Restore" takes it back. The focused
   residue is marked in the band; a button beside the ruler shows the whole sequence while zoomed
-- [Breaking] `canvas.click@interact` is bound to `focus.toggle` and `canvas.click-empty@interact` to `focus.leave` (were
-  `focus.set`, `camera.reset`: a click on nothing resets the camera once nothing is focused). Migration: bind them as
-  they were in `core.behavior.pointer-bindings`' `table`
+- `canvas.click@interact` is bound to `focus.toggle` and `canvas.click-empty@interact` to `focus.leave` (were
+  `focus.set`, `camera.reset`: a click on nothing resets the camera once nothing is focused).
 - The camera's move to a focus is one Previous view goes back from
 - A camera somebody placed (a story step's, a saved view, a focus, your own turn) stays as the picture changes: an
   animation's frame or a second load no longer frames everything. A first load and a scene replaced whole are framed as
@@ -514,10 +505,8 @@
 - Styles opened with a component or a representation picked act on it alone (they acted on its structure)
 - The viewer can be used while its canvas is made: what needs the canvas waits for it. Without graphics the stage says
   why, with Retry, and the rest of the viewer works
-- [Breaking] `StructViewer.view` removed. Migration: `await viewer.settle()`, then `plugin.views.value[0]`, or follow
-  `plugin.canvas`
-- [Breaking] `createStructViewer` resolves before its canvas is made, and no longer rejects without graphics. Migration:
-  read `plugin.canvas`
+- `StructViewer.view` removed.
+- `createStructViewer` resolves before its canvas is made, and no longer rejects without graphics.
 - A MolViewSpec loaded without a canvas keeps its camera and canvas settings for one attached later
 - `createStructCanvas` (`@molstar/struct-viewer/canvas`): a structure in an element with one call, no viewer UI
 - A page's viewer reads from its own server, by a relative or a full address, `http:` included; a link, the page's URL
@@ -542,9 +531,9 @@
   "Loading 1TQN" with its size and a ✕, and Home's Load is free for the next one meanwhile. Loads land in the order they
   were asked for; Undo stops one that is read when nothing was done since. The same for what a validation report,
   tunnels, an assembly's symmetry, a computed property or a color theme fetches
-- [Breaking] An edit by code that names no structure (`load(); color('A', 'red')`, not awaited) waits for the loads the
-  same code asked before it, and is refused (`struct.load.missed`) when one of them fails: it changed the structure that
-  was there before. Migration: name the structure to change another
+- An edit by code that names no structure (`load(); color('A', 'red')`, not awaited) waits for the loads the same code
+  asked before it, and is refused (`struct.load.missed`) when one of them fails: it changed the structure that was there
+  before.
 - An edit that names a structure being loaded (`structure: '1cbs'`, `/1cbs//A`) waits for that load, any command's; it
   was refused or read the scene without it
 - A load's ✕ stays under the pointer until the load is over, in Scene and in the status line: what it builds shows in
@@ -604,12 +593,9 @@
 - A preset or a style is told once: what it runs inside ("Removed 'Ion'") is no message
 - Preset, Styles, a structure's Source and Export in a reader's words: "Style a part" (was "Add style layer"), "Build
   as" (was "Hierarchy preset"); ids are as they were
-- [Breaking] A view of an `export-section`, `export-output`, `selection-section`, `inspector-section`, `scene-row-part`
-  or `scene-other-row` part gets a `StructPanelContext`, so that it works in a panel alone too: its `viewer` has
-  `plugin`, `run`, `load`, `status` and `theme`, and the context no `shell` and no `pane`. Migration: such a section
-  takes `badge`, `controls` and `xr` from your own code, opens a view by `view.open` in place of `shell.show`, and
-  measures its own element in place of `pane`; type its view with `StructPanelContext`: `domView<StructViewContext>(…)`
-  → `domView<StructPanelContext>(…)`
+- A view of an `export-section`, `export-output`, `selection-section`, `inspector-section`, `scene-row-part` or
+  `scene-other-row` part gets a `StructPanelContext`, so that it works in a panel alone too: its `viewer` has `plugin`,
+  `run`, `load`, `status` and `theme`, and the context no `shell` and no `pane`.
 - A section of Selection (Measure, Move, Clipping, Superpose) whose feature is not composed is gone, in the viewer too
   (it was there, grey); a tab left out for want of its feature is no longer offered by `view.open`
 - Undo in a page with panels of `createStructUi` ends at what the page made before the person's first step: it no longer
@@ -634,15 +620,12 @@
 - `background` on the viewer (`viewerSpec`, the host's options, `<struct-viewer background background-dark>`, the URL):
   what is behind the structure, one color or `{ light, dark }`; a color of the page's own (`var(--page)`) is followed.
   `setTheme`, and `readBackground` of `createStructCanvas`, read it again after a style sheet changed
-- [Breaking] `StructHostOptions.backgroundColor` removed. Migration: `background`
-- [Breaking] The parts' callbacks (`ToolbarPart`, `RailItemPart`, `StageTopPart`) get a `StructViewHost`, as views do.
-  Migration: `viewer.badge`, `viewer.controls` and `viewer.load` for what was read of the spec, the shell and the host.
-  Neither has `places` and `editors` any more. Migration: a part of your own in `viewerSpec.add`
-- [Breaking] What the viewer is made of is off `@molstar/struct-viewer`: `StructStage`, `bindStage`, `toolbarGroups`,
+- `StructHostOptions.backgroundColor` removed.
+- The parts' callbacks (`ToolbarPart`, `RailItemPart`, `StageTopPart`) get a `StructViewHost`, as views do.
+- What the viewer is made of is off `@molstar/struct-viewer`: `StructStage`, `bindStage`, `toolbarGroups`,
   `storyBarShown`, `StagePanes`, `statusBridge`, `viewerExtension`, `ViewCommandHost`, `composePlaces`, `resolvePlaces`,
   `layoutStore`, `menuRows`, `placeEntries`, `partIdsOf`, `panelState`, `loadSequenceBand`, `loadSnapshotsPanel`,
-  `loadSelectionPanel`, `loadStoryCard`, `loadCommandMenu`. Migration: in a test, `@molstar/struct-viewer/testing`; in
-  an app, `createStructViewer`
+  `loadSelectionPanel`, `loadStoryCard`, `loadCommandMenu`.
 - A page that loads something opens the viewer on Scene, not on Home's "Load structure" (embedded: behind its button);
   `layout.start` still wins and works over loaded content too
 - The page moves the sidebar: `view` and `panelWidth` (options), `view` and `panel-width` (`<struct-viewer>`, the URL),
@@ -658,8 +641,7 @@
   view shown again does not go back to a section, a step or a log entry it was asked for before (`onAsked`)
 - UI: the button that brings the panels back sits at the content's corner, below a band, and the stage's top line ends
   before it (`StageInsets.topRight`)
-- [Breaking] UI: `color-scheme` is set only on an element with `data-msui-theme`, no longer on the page's `:root`.
-  Migration: a full-page app puts the theme on its `<html>`
+- UI: `color-scheme` is set only on an element with `data-msui-theme`, no longer on the page's `:root`.
 - Ten example projects of embedding Struct\* (`examples/struct-canvas`, `struct-in-page`, `struct-less-tabs`,
   `struct-react-panel`, `struct-own-look`, `struct-parts`, `struct-panel`, `struct-mutants`, `struct-notebook`,
   `struct-density`), run in Storybook under Embedding and quoted by the docs' new page
@@ -696,25 +678,18 @@
 - UI: `SectionList` needs three members of the shell only (`SectionSource`), so it works without one
 - UI: a command says where it leads (`CommandDefinition.offers`), an action that leads nowhere is not drawn;
   `Stage.hoverLabel` replaces the hover label
-- [Breaking] What a page passes to the viewer (the spec, the options, the loads, the arguments of `setPanel`, `show`,
-  `load`) is checked as it is given: an unknown name or value is refused with the nearest one, and so is a field that
-  does nothing where it is (`controls` with `embedded`). Migration: take out what the message names
+- What a page passes to the viewer (the spec, the options, the loads, the arguments of `setPanel`, `show`, `load`) is
+  checked as it is given: an unknown name or value is refused with the nearest one, and so is a field that does nothing
+  where it is (`controls` with `embedded`).
 - A host's or an extension's callback that throws (`when`, `run`, a view) takes nothing else down: the Log names it, the
   error is in the console
 - `when` of a part or an action takes `true`, `false`, a state, or a function that gives one, in every place
 - A theme the person picks is kept, also when the page shows it already
 - `<struct-viewer>`: `theme` or `panel-width` taken away gives the default again
-- [Breaking] `viewerSpec.overrides` is typed by the parts' ids (`StructParts`): an unknown id or field no longer
-  compiles. Migration: fix it; for an extension's part, add its id with `declare module '@molstar/struct-viewer'`
-- [Breaking] A part's view no longer gets the shell, the stage or the layout (`StructViewContext`). Migration: use
-  `ctx.compact` for `ctx.shell.mode`, `ctx.viewer.run('view.open-commands', …)` for `ctx.viewer.menu.open(…)`, and the
-  `view.*` commands to move panels
-- [Breaking] `CardPart.persistent` and `CardPart.widthPx` removed; they did nothing. Migration: delete them
-- [Breaking] `@molstar/struct-plugin` and `@molstar/struct-viewer` export named entries only, no other subpath.
-  Migration: import from the root first; then, in an extension, from `@molstar/struct-plugin/extension`
-  (`StructEngineContext`, `propertiesNodeOf`, `updateCellParams`, `ensureLookNames`, …) or `/image-frame` (`drawnCrop`,
-  `autoRegion`, …); `ExportableEngineAnimations` from `/animations`; `browserPorts` from
-  `@molstar/struct-viewer/browser-ports`; the views' loaders from `@molstar/struct-viewer/testing`
+- `viewerSpec.overrides` is typed by the parts' ids (`StructParts`): an unknown id or field no longer compiles.
+- A part's view no longer gets the shell, the stage or the layout (`StructViewContext`).
+- `CardPart.persistent` and `CardPart.widthPx` removed; they did nothing.
+- `@molstar/struct-plugin` and `@molstar/struct-viewer` export named entries only, no other subpath.
 - An embedded viewer leaves the page's focus alone (`viewerSpec.autofocus`), stays in a container without a position and
   says when one has no size
 - What a composed extension adds (load actions, presets, keywords, settings, formats) is read; a format of an unknown
@@ -723,8 +698,7 @@
   wants it; images keep the canvas's
 - The stage's bottom row (axes, scale, selection bar, toolbar) is level, its bars one height; the axes a little shorter,
   in images too
-- [Breaking] `viewerSpec.bottomRow.reservePx` removed. Migration: delete it; `bottomRow.scale: false` turns the scale
-  off
+- `viewerSpec.bottomRow.reservePx` removed.
 - A press shows before its work starts (`createStructPlugin`'s `painted` port, in `domPorts()`)
 - Undo, redo and the rollback of a failed run read again what a run let a structure read: a structure loaded from an
   address its own files may not name came back empty. What could not be read is said (`struct.history.not-restored`, the
@@ -749,11 +723,9 @@
 - Home, Scene, Selection, Export, Snapshots and Animation show their work on the button pressed and take no second press
 - Home: files picked or dropped while others open wait their turn, each shown with its own Cancel
 - Scene: a density or a node's settings that could not be read say why, with Retry, instead of "Loading…" for ever
-- [Breaking] The State tree is a toggle in Scene's toolbar, in the place of Scene's rows, and no longer a tab of the
-  rail; what is picked is carried both ways, Back returns to the row it was opened from. Kept layouts and
-  `view.open { view: 'state-tree' }` are read as before. Migration: to leave it out, override
-  `'core.scene-toolbar.state-tree': null` (was `'core.tab.state-tree': null`, still read, with a warning); take
-  `core.tab.state-tree` out of a `tabs` list
+- The State tree is a toggle in Scene's toolbar, in the place of Scene's rows, and no longer a tab of the rail; what is
+  picked is carried both ways, Back returns to the row it was opened from. Kept layouts and
+  `view.open { view: 'state-tree' }` are read as before.
 - Scene: an entry whose density could not be asked for keeps its Density row, with the reason and Retry
 - The story's audio bar and an extension's row draw their icon where it changes (its name was shown as text)
 - The canvas and Scene say what is loading ("Loading 1TQN…") instead of "Nothing loaded"
@@ -783,25 +755,23 @@
 - A selected volume cell, shape or particle has Remove from selection in its menu
 - `mountCanvasMenus(plugin, element)` (`@molstar/struct-viewer/ui`): the canvas's menus over `createStructCanvas`
 - A place for rows of the band's menu, `sequence-menu`
-- [Breaking] `scene.pick` answers a volume, a shape or a particle list with its `part` and `kind` and no `target` (was
-  `null`), and a bond with its atoms. Migration: check `pick.target` before you read it (`ScenePick` is `PickedAtoms` or
-  `PickedPart`)
-- [Breaking] A menu row's id may be new (`core.atom.hide`, `core.canvas.mode`, …), and Clear selection is in the
-  canvas's menu only with a selection. Migration: none, unless you read the menus' rows by position
-- [Breaking] Animation is a button in Scene's toolbar and shows in the inspector's place, no longer a tab of the rail;
-  while something plays the button says what. Kept layouts, `view.open { view: 'animation' }` and links are read as
-  before. Migration: to leave it out, override `'core.scene-toolbar.animation': null` (was `'core.tab.animation': null`,
-  still read, with a warning); to keep a tab, add a `rail-tab` part with the exported `AnimationView`
+- `scene.pick` answers a volume, a shape or a particle list with its `part` and `kind` and no `target` (was `null`), and
+  a bond with its atoms.
+- A menu row's id may be new (`core.atom.hide`, `core.canvas.mode`, …), and Clear selection is in the canvas's menu only
+  with a selection.
+- Animation is a button in Scene's toolbar and shows in the inspector's place, no longer a tab of the rail; while
+  something plays the button says what. Kept layouts, `view.open { view: 'animation' }` and links are read as before.
 - Wiggle, in Animation, can be of a structure or a component (Of), and Stop ends it, the panel's and the canvas's; it
   goes on beside a camera's spin, and takes also what a representation, v5's controls or a session wiggle by.
   `plugin.models.looks.wiggles` says whether anything wiggles
+- Redo of a load shows its structure's sequence again (it stayed on the one before)
 - The sequence eases to a focus and back with the camera (it jumped), a cut under reduced motion. `MotionPart` of
   `@molstar/seq-viewer/headless` (the spec's `motion`) gives a headless Seq\* viewer its jumps' motion without stories,
   and `viewer.hostReducedMotion` a host's own setting
 - A motion of Seq\* waits for a page held up by other work; it ran its time out unseen
 - The icons of a menu's rows are as far from its side as the keys at the rows' ends
-- [Breaking] A status message is one line, cut where it ends; the whole of it is its tip and in the log. `lines` of
-  `StatusLine` and `StatusPill` is removed. Migration: drop it
+- A status message is one line, cut where it ends; the whole of it is its tip and in the log. `lines` of `StatusLine`
+  and `StatusPill` is removed.
 - The canvas toolbar has a Stop while an animation plays (`core.toolbar.stop`, leave it out by `overrides`), drawn as a
   filled square
 - A component or structure a command is about is named in the command menu and in History ("Polymer"), not by its ref
@@ -912,10 +882,10 @@
 - `mountSequence(element, letters | spec)` of `@molstar/seq-viewer/mount-sequence`: a sequence in one call
 - Clearing a host's focus returns the view to where it was (`focus.cleared`: `back`, `fit`, `keep`)
 - A button shows the whole sequence while zoomed (`ui.fitControl`; `mountNavigator`'s `fitControl`)
-- [Breaking] `HostSide.onFocus` may pass `null` (the focus cleared). Migration: handle `null` if you type the callback
-- [Breaking] `HostSide.pick` gets `null` for a click on nothing (with `clicks: 'pick'`), which no longer clears Seq\*'s
-  own selection. Migration: clear the host's selection on `null`; it comes back through `onSelect`
-- [Breaking] `density.letterMinPx` and `density.dotMinPx` removed; they did nothing. Migration: delete them
+- `HostSide.onFocus` may pass `null` (the focus cleared).
+- `HostSide.pick` gets `null` for a click on nothing (with `clicks: 'pick'`), which no longer clears Seq\*'s own
+  selection.
+- `density.letterMinPx` and `density.dotMinPx` removed; they did nothing.
 - Lenses (`createLenses`): small viewers over another's data, following the pointer (`lensPopover`) or in the page
   (`lensIn`), any number pinned (P); off by default. `SeqViewerSpec.over`: a second viewer over one document
 - `viewer.setRulerNumbering(id)`: the rulers that name no numbering count by one of their sequence's own (an author's
@@ -925,9 +895,8 @@
   says the same
 - Error messages give what was written and the nearest name that fits (`colour` is not a param it has: did you mean
   `color`?); `load` says why a spec is refused, and a view that is not in the spec is an issue
-- [Breaking] A host link that ends (`linkHost`, `linkStructure`) no longer sends `select(null)`: the selection stays the
-  host's, and Seq\*'s own stays lit too. Migration: clear them yourself after the disposer if they should go. `onSelect`
-  may tell the selection at once
+- A host link that ends (`linkHost`, `linkStructure`) no longer sends `select(null)`: the selection stays the host's,
+  and Seq\*'s own stays lit too.
 - `SeqViewer.update(root)`: a new version of the spec shown, the view, zoom and legends kept (`load` starts anew);
   `SeqPatchOptions` checks the edits a host puts on it itself
 - Data in memory is drawn in the frame that shows it, in a view, a lens and a pin (`RegionRead.now`, `inMemory`,

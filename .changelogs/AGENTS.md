@@ -27,7 +27,8 @@ never conflict.
 - `[Breaking]` first, for a break of a published API. A breaking bullet carries its migration note under a
   `### Migration` heading after the bullets: what a consumer changes, and why.
 - `[5.x]` marks a fix the v5 branch should port (the bug exists in 5.x).
-- Struct\*, Seq\* and `@molstar/ui` are published from 6.0.0-dev.1 on: their changes get entries as every package's do.
+- Struct\*, Seq\* and `@molstar/ui` get entries as every package does, but no `[Breaking]` and no migration note until
+  they are on npm: nobody has the API that changed.
 
 ```md
 ## Graphics: direct volumes
