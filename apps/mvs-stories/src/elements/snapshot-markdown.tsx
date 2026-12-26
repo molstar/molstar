@@ -6,7 +6,7 @@
 
 import { BehaviorSubject, distinctUntilChanged, map } from 'rxjs';
 import { PluginComponent } from '@molstar/engine/state/component';
-import { getMVSStoriesContext, MVSStoriesContext } from '@molstar/mvs-stories/context';
+import { getMVSStoriesContext, MVSStoriesContext } from '@molstar/mvs-stories-app/context';
 import { MVSStoriesViewerModel } from './viewer.js';
 import { useBehavior } from '@molstar/plugin-ui-v5/hooks/use-behavior';
 import { createRoot } from 'react-dom/client';

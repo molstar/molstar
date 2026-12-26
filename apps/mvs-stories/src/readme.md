@@ -14,8 +14,15 @@ See the [mvs-stories](../../examples/mvs-stories) example that includes specific
 <script type="text/javascript" src="mvs-stories.js"></script>
 ```
 
-Can also use `https://cdn.jsdelivr.net/npm/molstar@latest/build/mvs-stories/mvs-stories.js` (and `.css`). `latest` can
-be substituted by specific version.
+or from a CDN, both files at the same version:
+
+```html
+<!-- Mol* 6, at the version this readme came with. Which one to write: https://molstar.org/docs/v6/start/installation/#which-version-to-write -->
+<link rel="stylesheet" type="text/css" href="https://cdn.jsdelivr.net/npm/molstar@6.0.0-dev.1/build/mvs-stories/mvs-stories.css" />
+<script type="text/javascript" src="https://cdn.jsdelivr.net/npm/molstar@6.0.0-dev.1/build/mvs-stories/mvs-stories.js"></script>
+```
+
+Mol\* 6 is not on npm yet. Until it is, use `molstar@5` in both lines: the files have the same names there.
 
 - Place the components in your page wrapper in `<div>` elements to set up positioning:
 
@@ -38,11 +45,11 @@ mvsStories.loadFromURL('https://raw.githubusercontent.com/molstar/molstar/master
 
 - See [index.html](./index.html) for full example of how to embed the app.
 
-- For interactive development build (for production use `npm run build`) of the example that immediately reflects
+- For interactive development build (for production use `pnpm build:apps`) of the example that immediately reflects
   changes use:
 
 ```bash
-npm run dev -- -a mvs-stories
+pnpm dev:apps -- mvs-stories
 ```
 
 ### Multiple Stories on a Single Page

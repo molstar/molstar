@@ -45,7 +45,7 @@
     "@molstar/core": "workspace:^",
     "@molstar/mvs": "workspace:^",
     "@molstar/mvs-builder": "workspace:^",
-    "@molstar/mvs-stories": "workspace:^",
+    "@molstar/mvs-stories-app": "workspace:^",
     "@molstar/plugin-ui-v5": "workspace:^",
     "@molstar/struct-query-language": "workspace:^",
     "@types/react": "catalog:",

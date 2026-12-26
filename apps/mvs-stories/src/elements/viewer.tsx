@@ -16,7 +16,7 @@ import { PluginCommands } from '@molstar/engine/commands';
 import { PluginConfig } from '@molstar/engine/config';
 import { PluginContext } from '@molstar/engine/context';
 import { PluginSpec } from '@molstar/engine/spec';
-import { getMVSStoriesContext, MVSStoriesContext } from '@molstar/mvs-stories/context';
+import { getMVSStoriesContext, MVSStoriesContext } from '@molstar/mvs-stories-app/context';
 
 export class MVSStoriesViewerModel extends PluginComponent {
   readonly context: MVSStoriesContext;

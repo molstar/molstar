@@ -1,5 +1,5 @@
 {
-  "name": "@molstar/mvs-stories",
+  "name": "@molstar/mvs-stories-app",
   "version": "6.0.0-dev.0",
   "private": true,
   "type": "module",

@@ -4,8 +4,8 @@
  * @author David Sehnal <david.sehnal@gmail.com>
  */
 
-import { getMVSStoriesContext } from '@molstar/mvs-stories/context';
-import '@molstar/mvs-stories/elements';
+import { getMVSStoriesContext } from '@molstar/mvs-stories-app/context';
+import '@molstar/mvs-stories-app/elements';
 import { MVSData } from '@molstar/mvs-builder/mvs-data';
 import { download } from '@molstar/core/util/download';
 

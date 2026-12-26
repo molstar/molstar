@@ -1,0 +1,102 @@
+{
+  "name": "@molstar/mvs-stories",
+  "version": "6.0.0-dev.1",
+  "type": "module",
+  "description": "A MolViewSpec story in a web page: <mvs-story src=\"story.mvsj\">. The scene in 3D, its text and its steps, from a CDN or npm.",
+  "keywords": [
+    "molstar",
+    "mvs-story",
+    "molviewspec",
+    "molecule",
+    "protein",
+    "3d",
+    "story",
+    "custom-element",
+    "web-component",
+    "cdn"
+  ],
+  "license": "MIT",
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/molstar/molstar.git",
+    "directory": "packages/struct/mvs/stories"
+  },
+  "engines": {
+    "node": ">=22.13.0"
+  },
+  "exports": {
+    ".": {
+      "molstar-src": "./src/index.ts",
+      "types": "./lib/index.d.ts",
+      "import": "./lib/index.js"
+    },
+    "./element": {
+      "molstar-src": "./src/element.ts",
+      "types": "./lib/element.d.ts",
+      "import": "./lib/element.js"
+    },
+    "./view": {
+      "molstar-src": "./src/view.tsx",
+      "types": "./lib/view.d.ts",
+      "import": "./lib/view.js"
+    },
+    "./testing": {
+      "molstar-src": "./src/testing.ts",
+      "types": "./lib/testing.d.ts",
+      "import": "./lib/testing.js"
+    },
+    "./build/*": "./build/*",
+    "./package.json": "./package.json",
+    "./_test/*": null
+  },
+  "files": [
+    "build",
+    "lib",
+    "src",
+    "!**/_test/**",
+    "!**/*.tsbuildinfo",
+    "!build/*.meta.json"
+  ],
+  "scripts": {
+    "build": "node ../../../../scripts/esbuild/app.mjs packages/struct/mvs/stories --prd",
+    "typecheck": "tsc -b"
+  },
+  "dependencies": {
+    "@molstar/core": "workspace:^",
+    "@molstar/engine": "workspace:^",
+    "@molstar/geo-export-extension": "workspace:^",
+    "@molstar/graphics": "workspace:^",
+    "@molstar/io": "workspace:^",
+    "@molstar/struct-plugin": "workspace:^",
+    "@molstar/struct-viewer": "workspace:^",
+    "@molstar/ui": "workspace:^",
+    "@molstar/video-export-extension": "workspace:^",
+    "tslib": "catalog:"
+  },
+  "devDependencies": {
+    "@molstar/test-harness": "workspace:^",
+    "@types/node": "catalog:",
+    "axe-core": "catalog:",
+    "typescript": "catalog:",
+    "vitest": "catalog:"
+  },
+  "homepage": "https://molstar.org",
+  "bugs": {
+    "url": "https://github.com/molstar/molstar/issues"
+  },
+  "publishConfig": {
+    "access": "public",
+    "tag": "dev"
+  },
+  "main": "./lib/index.js",
+  "types": "./lib/index.d.ts",
+  "jsdelivr": "./build/any-address.js",
+  "unpkg": "./build/mvs-story.js",
+  "molstar": {
+    "entry": "src/index.ts",
+    "format": "esm",
+    "filename": "mvs-story.js",
+    "mergeStart": "src/mount-inline.tsx",
+    "bareAddress": "any-address.js"
+  }
+}

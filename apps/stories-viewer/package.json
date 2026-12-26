@@ -1,0 +1,65 @@
+{
+  "name": "@molstar/stories-viewer-app",
+  "version": "6.0.0-dev.0",
+  "private": true,
+  "type": "module",
+  "description": "MolViewSpec stories: a page that reads one published story, on Struct*.",
+  "license": "MIT",
+  "engines": {
+    "node": ">=22.13.0"
+  },
+  "exports": {
+    "./*": {
+      "molstar-src": "./src/*.ts",
+      "types": "./lib/*.d.ts",
+      "import": "./lib/*.js"
+    },
+    "./page": {
+      "molstar-src": "./src/page.tsx",
+      "types": "./lib/page.d.ts",
+      "import": "./lib/page.js"
+    },
+    "./_test/*": null
+  },
+  "files": [
+    "lib",
+    "src",
+    "!**/_test/**",
+    "build",
+    "!**/*.tsbuildinfo"
+  ],
+  "scripts": {
+    "build": "node ../../scripts/esbuild/app.mjs apps/stories-viewer --prd",
+    "typecheck": "tsc -b",
+    "dev": "node ../../scripts/esbuild/app.mjs apps/stories-viewer --dev"
+  },
+  "dependencies": {
+    "@molstar/core": "workspace:^",
+    "@molstar/engine": "workspace:^",
+    "@molstar/geo-export-extension": "workspace:^",
+    "@molstar/graphics": "workspace:^",
+    "@molstar/io": "workspace:^",
+    "@molstar/mvs-stories": "workspace:^",
+    "@molstar/mvs-stories-example": "workspace:^",
+    "@molstar/plugin-ui-v5": "workspace:^",
+    "@molstar/struct-plugin": "workspace:^",
+    "@molstar/struct-viewer": "workspace:^",
+    "@molstar/ui": "workspace:^",
+    "@molstar/video-export-extension": "workspace:^",
+    "tslib": "catalog:"
+  },
+  "devDependencies": {
+    "@molstar/test-harness": "workspace:^",
+    "@types/node": "catalog:",
+    "axe-core": "catalog:",
+    "typescript": "catalog:",
+    "vitest": "catalog:"
+  },
+  "molstar": {
+    "entry": "src/index.ts",
+    "format": "esm",
+    "filename": "index.js",
+    "mergeStart": true,
+    "preload": []
+  }
+}

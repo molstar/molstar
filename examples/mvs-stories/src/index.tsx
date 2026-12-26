@@ -9,12 +9,12 @@ import { BehaviorSubject } from 'rxjs';
 import { Stories } from '@molstar/mvs-stories-example/stories';
 import { useBehavior } from '@molstar/plugin-ui-v5/hooks/use-behavior';
 import { createRoot } from 'react-dom/client';
-import { getMVSStoriesContext } from '@molstar/mvs-stories/context';
-import '@molstar/mvs-stories/elements';
+import { getMVSStoriesContext } from '@molstar/mvs-stories-app/context';
+import '@molstar/mvs-stories-app/elements';
 
 import './favicon.ico';
 import '@molstar/plugin-ui-v5/skin/light.scss';
-import '@molstar/mvs-stories/styles.scss';
+import '@molstar/mvs-stories-app/styles.scss';
 import './index.html';
 
 function getContext(name?: string) {

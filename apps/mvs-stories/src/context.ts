@@ -6,7 +6,7 @@
 
 import { BehaviorSubject } from 'rxjs';
 import { MVSData } from '@molstar/mvs-builder/mvs-data';
-import type { MVSStoriesViewerModel } from '@molstar/mvs-stories/elements/viewer';
+import type { MVSStoriesViewerModel } from '@molstar/mvs-stories-app/elements/viewer';
 
 export type MVSStoriesCommand = {
   kind: 'load-mvs';
