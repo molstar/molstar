@@ -25,6 +25,19 @@ import { lammpsPeriodicBox } from './common/lammps-box.js';
 import { getElementSymbolFromMass } from './common/element-mass.js';
 import { AtomicNumbers } from '@molstar/model/model/structure/model/properties/atomic';
 
+/**
+ * Whether the masses can tell elements: not in reduced (`lj`) units or units of bulk matter, nor when all are exactly 1,
+ * a bead model's (also opened with the default units: the file does not name its own).
+ */
+function hasAtomicMasses(masses: NonNullable<LammpsDataFile['masses']>, unitsStyle: UnitStyle) {
+  const unit = lammpsUnitStyles[unitsStyle].mass;
+  if (unit !== 'grams/mole' && unit !== 'atomic mass units') return false;
+  for (let m = 0; m < masses.count; m++) {
+    if (masses.mass.value(m) !== 1) return true;
+  }
+  return false;
+}
+
 async function getModels(mol: LammpsDataFile, ctx: RuntimeContext, unitsStyle: UnitStyle = 'real') {
   const { atoms, bonds, masses } = mol;
   const models: Model[] = [];
@@ -38,6 +51,7 @@ async function getModels(mol: LammpsDataFile, ctx: RuntimeContext, unitsStyle: U
 
   const typeToElement: (string | undefined)[] = [];
   if (masses && masses.count > 0) {
+    const isAtomic = hasAtomicMasses(masses, unitsStyle);
     for (let m = 0; m < masses.count; m++) {
       const aType = masses.atomType.value(m);
       const mass = masses.mass.value(m);
@@ -45,7 +59,9 @@ async function getModels(mol: LammpsDataFile, ctx: RuntimeContext, unitsStyle: U
       const elem =
         parsed && AtomicNumbers[parsed.toUpperCase()] !== undefined
           ? parsed.toUpperCase()
-          : getElementSymbolFromMass(mass, 5.0);
+          : isAtomic
+            ? getElementSymbolFromMass(mass)
+            : undefined;
       if (elem) {
         typeToElement[aType] = elem;
       }
