@@ -1,3 +1,9 @@
+/**
+ * Copyright (c) 2018-2026 mol* contributors, licensed under MIT, See LICENSE file for more info.
+ *
+ * @author David Sehnal <david.sehnal@gmail.com>
+ */
+
 import { MolScriptBuilder } from '@molstar/struct-query-language/language/builder';
 import { compile, QuerySymbolRuntime, DefaultQueryRuntimeTable } from '@molstar/model/script/runtime/query/compiler';
 import { QueryContext, Structure, StructureQuery } from '@molstar/model/model/structure';
