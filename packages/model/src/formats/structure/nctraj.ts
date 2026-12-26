@@ -10,6 +10,7 @@ import type { NctrajFile } from '@molstar/io/reader/nctraj/parser';
 import { Coordinates, type Frame, Time } from '@molstar/model/model/structure/coordinates';
 import { Cell } from '@molstar/core/math/geometry/spacegroup/cell';
 import { Vec3 } from '@molstar/core/math/linear-algebra';
+import { degToRad } from '@molstar/core/math/misc';
 import type { Mutable } from '@molstar/core/util/type-helpers';
 
 const isFemtoseconds = (units?: string) => !!units && /^(fs|femtoseconds?)$/i.test(units);
@@ -49,13 +50,16 @@ export function coordinatesFromNctraj(file: NctrajFile): Task<Coordinates> {
         xyzOrdering: { isIdentity: true },
         time: Time(file.time ? file.time[i] * toUnit : i, unit),
       };
-      // TODO: handle case where cell_lengths and cell_angles are set, i.e., angles not 90deg
-      if (file.cell_lengths) {
-        const lengths = file.cell_lengths[i];
-        const x = Vec3.scale(Vec3(), Vec3.unitX, lengths[0]);
-        const y = Vec3.scale(Vec3(), Vec3.unitY, lengths[1]);
-        const z = Vec3.scale(Vec3(), Vec3.unitZ, lengths[2]);
-        frame.cell = Cell.fromBasis(x, y, z);
+      const lengths = file.cell_lengths?.[i];
+      // a run without a box may be written with lengths of 0
+      if (lengths && lengths[0] > 0 && lengths[1] > 0 && lengths[2] > 0) {
+        const angles = file.cell_angles?.[i];
+        // alpha, beta, gamma in degrees; 90 when missing or 0
+        const angle = (k: number) => degToRad(angles?.[k] || 90);
+        frame.cell = Cell.create(
+          Vec3.create(lengths[0], lengths[1], lengths[2]),
+          Vec3.create(angle(0), angle(1), angle(2)),
+        );
       }
       frames.push(frame);
     }

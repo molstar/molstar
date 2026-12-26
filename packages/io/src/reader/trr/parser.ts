@@ -62,7 +62,9 @@ async function parseInternal(data: Uint8Array) {
     // const nre = dv.getInt32(offset + 48)
     offset += 52;
 
-    const floatSize = boxSize / 9;
+    // the size of a number, from the first block the record has (GROMACS's `nFloatSize`): a run may have no box
+    const floatSize = boxSize ? boxSize / 9 : (coordSize || velocitySize || forceSize) / (natoms * 3);
+    if (floatSize !== 4 && floatSize !== 8) throw new Error('cannot tell the precision of the TRR file');
 
     const time = floatSize === 8 ? dv.getFloat64(offset) : dv.getFloat32(offset);
     // const lambda = floatSize === 8 ? dv.getFloat64(offset + 8) : dv.getFloat32(offset + 4)
