@@ -146,7 +146,8 @@ export function coordinatesFromLammpsTrajectory(
         ...(periodic ? { cell: periodic.cell, box: periodic.box } : {}),
         ...(periodic && unwrapped ? { unwrapped: { ...unwrapped, xyzOrdering: { isIdentity: true } } } : {}),
         xyzOrdering: { isIdentity: true },
-        time: Time(offsetTime.value + deltaTime.value * i, deltaTime.unit),
+        time: Time(file.times[i], deltaTime.unit),
+        step: file.times[i],
       });
     }
 

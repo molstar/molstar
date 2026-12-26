@@ -16,7 +16,10 @@ export interface NctrajFile {
   forces?: number[][];
   cell_lengths?: number[][];
   cell_angles?: number[][];
+  /** Its `scale_factor` applied, in `timeUnits` */
   time?: number[];
+  /** The unit the file names, `picosecond` by the AMBER convention */
+  timeUnits?: string;
   timeOffset: number;
   deltaTime: number;
 }
@@ -28,7 +31,6 @@ async function parseInternal(data: Uint8Array) {
 
   const f: Mutable<NctrajFile> = {
     coordinates: [],
-    time: [],
     timeOffset: 0,
     deltaTime: 1,
   };
@@ -61,8 +63,13 @@ async function parseInternal(data: Uint8Array) {
 
   if (nc.hasDataVariable('time')) {
     const time: number[] = [];
-    for (const t of nc.getDataVariable('time')) time.push(t);
+    const attributes = nc.variables?.find((v) => v.name === 'time')?.attributes;
+    const attribute = (name: string) => attributes?.find((a) => a.name === name)?.value;
+    const scale = attribute('scale_factor') ?? 1;
+    for (const t of nc.getDataVariable('time')) time.push(t * scale);
     f.time = time;
+    const units = attribute('units');
+    if (units) f.timeUnits = units;
   }
 
   if (f.time) {

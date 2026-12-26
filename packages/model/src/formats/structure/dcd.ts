@@ -14,7 +14,8 @@ import { Cell } from '@molstar/core/math/geometry/spacegroup/cell';
 import type { Mutable } from '@molstar/core/util/type-helpers';
 import { EPSILON, equalEps } from '@molstar/core/math/linear-algebra/3d/common';
 
-const charmmTimeUnitFactor = 20.45482949774598;
+/** The time unit of a DCD's header (AKMA: Å, kcal/mol, amu) in picoseconds: 1 ps is 20.4548 of them. */
+const AkmaTimeInPs = 1 / 20.45482949774598;
 
 export function coordinatesFromDcd(dcdFile: DcdFile): Task<Coordinates> {
   return Task.create('Parse DCD', async (ctx) => {
@@ -22,17 +23,18 @@ export function coordinatesFromDcd(dcdFile: DcdFile): Task<Coordinates> {
 
     const { header } = dcdFile;
 
-    const deltaTime = header.DELTA ? Time(header.DELTA * charmmTimeUnitFactor, 'ps') : Time(1, 'step');
-
-    const offsetTime =
-      header.ISTART >= 1 ? Time((header.ISTART - 1) * deltaTime.value, deltaTime.unit) : Time(0, deltaTime.unit);
+    // DELTA is the integration step; frames are NSAVC steps apart, the first at step ISTART
+    const stepTime = header.DELTA ? Time(header.DELTA * AkmaTimeInPs, 'ps') : Time(1, 'step');
+    const stepsPerFrame = header.NSAVC > 0 ? header.NSAVC : 1;
+    const deltaTime = Time(stepsPerFrame * stepTime.value, stepTime.unit);
+    const offsetTime = Time(header.ISTART * stepTime.value, stepTime.unit);
 
     const frames: Frame[] = [];
     for (let i = 0, il = dcdFile.frames.length; i < il; ++i) {
       const dcdFrame = dcdFile.frames[i];
       const frame: Mutable<Frame> = {
         elementCount: dcdFrame.elementCount,
-        time: Time(offsetTime.value + deltaTime.value * i, deltaTime.unit),
+        time: Time((header.ISTART + i * stepsPerFrame) * stepTime.value, stepTime.unit),
         // the step it was saved at: the first saved step, then every NSAVC steps (NAMD's and CHARMM's header)
         ...(header.NSAVC > 0 ? { step: header.ISTART + i * header.NSAVC } : {}),
 

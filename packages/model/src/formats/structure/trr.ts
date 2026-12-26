@@ -1,7 +1,8 @@
 /**
- * Copyright (c) 2022 mol* contributors, licensed under MIT, See LICENSE file for more info.
+ * Copyright (c) 2022-2026 mol* contributors, licensed under MIT, See LICENSE file for more info.
  *
  * @author Alexander Rose <alexander.rose@weirdbyte.de>
+ * @author David Sehnal <david.sehnal@gmail.com>
  */
 
 import { Task } from '@molstar/core/task';
@@ -14,23 +15,28 @@ export function coordinatesFromTrr(file: TrrFile): Task<Coordinates> {
   return Task.create('Parse TRR', async (ctx) => {
     await ctx.update('Converting to coordinates');
 
-    const deltaTime = Time(file.deltaTime, 'step');
+    const deltaTime = Time(file.deltaTime, 'ps');
     const offsetTime = Time(file.timeOffset, deltaTime.unit);
 
     const frames: Frame[] = [];
     for (let i = 0, il = file.frames.length; i < il; ++i) {
       const box = file.boxes[i];
-      const x = Vec3.fromArray(Vec3(), box, 0);
-      const y = Vec3.fromArray(Vec3(), box, 3);
-      const z = Vec3.fromArray(Vec3(), box, 6);
       frames.push({
         elementCount: file.frames[i].count,
-        cell: Cell.fromBasis(x, y, z),
+        ...(box
+          ? {
+              cell: Cell.fromBasis(
+                Vec3.fromArray(Vec3(), box, 0),
+                Vec3.fromArray(Vec3(), box, 3),
+                Vec3.fromArray(Vec3(), box, 6),
+              ),
+            }
+          : {}),
         x: file.frames[i].x,
         y: file.frames[i].y,
         z: file.frames[i].z,
         xyzOrdering: { isIdentity: true },
-        time: Time(offsetTime.value + deltaTime.value * i, deltaTime.unit),
+        time: Time(file.times[i], 'ps'),
       });
     }
 

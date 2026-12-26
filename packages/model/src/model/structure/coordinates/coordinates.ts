@@ -13,8 +13,12 @@ import { Column } from '@molstar/core/data/db';
 
 export interface Frame {
   readonly elementCount: number;
+  /** When it was saved, as the file says: frames need not be evenly apart (pauses, joined runs) */
   readonly time: Time;
-  /** The simulation step it was saved at, when the file says (DCD: `ISTART` and `NSAVC`): to match box files by */
+  /**
+   * The simulation step it was saved at, when the file says (DCD: `ISTART` and `NSAVC`; LAMMPS dumps): to match box
+   * files by
+   */
   readonly step?: number;
 
   // positions
@@ -92,6 +96,7 @@ interface Coordinates {
   readonly hasVelocities: boolean;
   readonly hasForces: boolean;
 
+  /** Between the first two frames; the others may be further apart (`Frame.time`) */
   readonly deltaTime: Time;
   readonly timeOffset: Time;
 }

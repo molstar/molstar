@@ -12,7 +12,9 @@ import { ReaderResult as Result } from '../result.js';
 
 export interface TrrFile {
   frames: { count: number; x: Float32Array; y: Float32Array; z: Float32Array }[];
-  boxes: number[][];
+  /** Per frame; undefined for a frame without a box */
+  boxes: (number[] | undefined)[];
+  /** Per frame, in picoseconds */
   times: number[];
   timeOffset: number;
   deltaTime: number;
@@ -62,18 +64,13 @@ async function parseInternal(data: Uint8Array) {
 
     const floatSize = boxSize / 9;
 
-    // let lambda
-    if (floatSize === 8) {
-      times.push(dv.getFloat64(offset));
-      // lambda = dv.getFloat64(offset + 8)
-    } else {
-      times.push(dv.getFloat32(offset));
-      // lambda = dv.getFloat32(offset + 4)
-    }
+    const time = floatSize === 8 ? dv.getFloat64(offset) : dv.getFloat32(offset);
+    // const lambda = floatSize === 8 ? dv.getFloat64(offset + 8) : dv.getFloat32(offset + 4)
     offset += 2 * floatSize;
 
+    let box: Float32Array | undefined;
     if (boxSize) {
-      const box = new Float32Array(9);
+      box = new Float32Array(9);
       if (floatSize === 8) {
         for (let i = 0; i < 9; ++i) {
           box[i] = dv.getFloat64(offset) * 10;
@@ -85,7 +82,6 @@ async function parseInternal(data: Uint8Array) {
           offset += 4;
         }
       }
-      boxes.push(box as unknown as number[]);
     }
 
     // ignore, unused
@@ -114,7 +110,10 @@ async function parseInternal(data: Uint8Array) {
           offset += 12;
         }
       }
+      // a record without positions (velocities or forces saved more often) is no frame: its time and box go with it
       coordinates.push({ count: natoms, x, y, z });
+      boxes.push(box as number[] | undefined);
+      times.push(time);
     }
 
     // ignore, unused

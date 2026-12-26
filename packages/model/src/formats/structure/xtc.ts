@@ -1,5 +1,5 @@
 /**
- * Copyright (c) 2020 mol* contributors, licensed under MIT, See LICENSE file for more info.
+ * Copyright (c) 2020-2026 mol* contributors, licensed under MIT, See LICENSE file for more info.
  *
  * @author David Sehnal <david.sehnal@gmail.com>
  * @author Alexander Rose <alexander.rose@weirdbyte.de>
@@ -15,7 +15,7 @@ export function coordinatesFromXtc(file: XtcFile): Task<Coordinates> {
   return Task.create('Parse XTC', async (ctx) => {
     await ctx.update('Converting to coordinates');
 
-    const deltaTime = Time(file.deltaTime, 'step');
+    const deltaTime = Time(file.deltaTime, 'ps');
     const offsetTime = Time(file.timeOffset, deltaTime.unit);
 
     const frames: Frame[] = [];
@@ -31,7 +31,7 @@ export function coordinatesFromXtc(file: XtcFile): Task<Coordinates> {
         y: file.frames[i].y,
         z: file.frames[i].z,
         xyzOrdering: { isIdentity: true },
-        time: Time(offsetTime.value + deltaTime.value * i, deltaTime.unit),
+        time: Time(file.times[i], 'ps'),
       });
     }
 
