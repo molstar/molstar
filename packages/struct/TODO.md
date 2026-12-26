@@ -15,11 +15,26 @@
   catalogue tells them `unloaded`. Each part's params move beside its stub; `apps/struct-viewer/src/_test/stubs.test.ts`
   names the parts left.
 - **`struct.command.confirm-required`** back in the catalog once a destructive command raises it.
+- **A component moved apart is not rigid with its structure** (v5's order): its matrix `C` acts after the structure's
+  `S`, about a center in the scene as it was then, so a component turned in place flies off once the structure is moved
+  (it is drawn at `C S x`; rigid is `S C x`). Steps: (1) the component's cell holds its matrix in the structure's own
+  frame and says so (a param beside `transform`, `frame: 'parent'`); (2) `TransformStructureConformation.apply` with it
+  conjugates by the structure's placement, `S C S⁻¹`, `S` from the root's transform cells, handed down with the
+  structure (the coordinate system holds only the last operator: check), and runs again when `S` changes, as it does by
+  its input; (3) `placementOfNode`, `writePlacement`, the pose and the handles work in that frame, `move.pose`'s matrix
+  with them; (4) a component's `transform` of a MolViewSpec document stays in the scene's frame, as the format's other
+  readers have it. 5.x states and sessions: a cell without the param keeps today's order, so they look the same, and
+  only a component moved from then on is rigid; changing the default instead would move every saved component under a
+  moved structure. A state with the param opened in 5.x draws the component elsewhere when its structure is moved.
+- **A shape turned about its centroid** (`TransformShapeProvider`'s `components`) reads as not turned in `move.pose`.
 - **Per-args `coalesce` keys** (`representation.update`: one undo step per ref and path).
-- **Selection followups (SEL)**: EC-261 (a hash-mismatched bundle in a measurement cell) first, then EC-277 (off-frame
-  resolution with a task) and EC-272 (naming the extension); the focus surroundings drawn; a dev-mode assertion that the
-  engine's selection matches the model; faster slow keywords (ligand, backbone, sidechain: precomputed per-residue flags
-  need an engine change); ambiguity's `allowed` at the outcome's top level (a `CommandRefusal` field in ui).
+- **Selection followups (SEL)**: EC-277 (off-frame resolution with a task) and EC-272 (naming the extension); the focus
+  surroundings drawn; a dev-mode assertion that the engine's selection matches the model; faster slow keywords (ligand,
+  backbone, sidechain: precomputed per-residue flags need an engine change); ambiguity's `allowed` at the outcome's top
+  level (a `CommandRefusal` field in ui).
+- **The engine's selection and focus managers take another entry's atoms** (`StructureSelectionManager`,
+  `StructureFocusManager`: remapped by unit id and atom index alone); left as it is for 5.x's users, the plugin writes
+  its own over it (`sameStructure`).
 - **Behaviors followups (BEHAVIORS-CODE)**: EC-390 for keys (a key naming a command the composition lacks) with
   `core.behavior.keys`; the code mocks' `config.scene.switch.focus`, `properties.autoAttach` and
   `config.persist.restore.enabled` removed, `plugin.behaviors`'s `reset` worded as the person's layer forgotten,
@@ -187,10 +202,22 @@
   a reset leaves the layout a load gives.
 - **`camera.frame` with no canvas aims at the old place** of a structure moved by a decorator (`frameSpheres` skips a
   structure made of another; a volume's is right). Done when the last of a chain is framed, by a test.
+- **A document of an app: its work follows the document's size**, not the change's: one color of 5,000 parts takes 0.37
+  s, of which the collection 137 ms, the tree 51, the cells 49, the identity 44. And what waits for a canvas is written
+  beside the lane, once it is idle: a run that starts in that moment is not kept out (a lane run of the plugin's own,
+  with no step, would).
+- A particle pack by address reads past the policy (`packages/engine/core/src/state/helpers/particle-pack-source.ts`:
+  its own `fetch` for the first bytes, each range and the length): `AssetManager.openRange` in its place, which first
+  needs the pack's own length where a server exposes no `Content-Range` (a presigned address), else such a pack is read
+  whole.
 - **Commands that load their code inside their own run** (`lazyChunk`: data loads, volume, particles, MolViewSpec) do
   not look at the signal while it loads, as `lazyRuns`' do. Done when a cancel in that time changes nothing, by a test.
 - **Own actions that are no commands**: Measure's bar, Illumination, the pane toggles: no key, not in the command menu.
-- **The axes and the scale line raised by wrapping the canvas's props** (`features/canvas/helper-raise.ts`) until the
-  canvas takes such an inset itself (`@molstar/graphics`').
+- **The axes raised, and the scale line off, by wrapping the canvas's props** (`features/canvas/helper-raise.ts`) until
+  the canvas takes such an inset itself (`@molstar/graphics`').
 - **A built-in keyword asked again on a million atoms takes 16 ms**, its bound 0.5 (`selection/_test/scale.test.ts`, the
   heavy lane): a lookup, or the bound says what it costs.
+- **Extended PDB ids in particles**: a target set by its PDB id reads four characters only (`pdbOfUrl` in
+  `plugin/src/features/particles/model.ts`, `isPdbId` in the viewer's `particle-inspector.ts`,
+  `particleTargetSourceFromPdbIdOrUrl` in the engine): use core's `util/pdb-id.ts`. A MolQL `atom.model-entry-id` test
+  compares the file's id as written.

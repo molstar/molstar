@@ -2,6 +2,9 @@
 
 Command-line tool that generates Mol* schemas from CIF dictionaries (`cifschema`)
 
+For a molecule in a web page, start with [`molstar`](https://molstar.org/docs/v6/start/in-a-page/); in an app, with
+[`@molstar/struct-viewer`](https://molstar.org/docs/v6/viewers/embedding-struct/).
+
 Provides the `cifschema` command, which reads a CIF dictionary and writes a schema, using the dictionary's version and
 namespace. For maintainers and tool authors who need CIF schemas for custom categories.
 

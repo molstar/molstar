@@ -2,6 +2,9 @@
 
 Command-line tool that converts CIF files to BinaryCIF (`cif2bcif`)
 
+For a molecule in a web page, start with [`molstar`](https://molstar.org/docs/v6/start/in-a-page/); in an app, with
+[`@molstar/struct-viewer`](https://molstar.org/docs/v6/viewers/embedding-struct/).
+
 Provides the `cif2bcif` command, which converts a CIF file to BinaryCIF (or recompresses a BinaryCIF one), with an
 optional configuration and filter file. For Node scripts and data pipelines.
 

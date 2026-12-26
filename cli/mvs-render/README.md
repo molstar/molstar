@@ -2,6 +2,9 @@
 
 Command-line tool that renders images from MolViewSpec files (`mvs-render`)
 
+For a molecule in a web page, start with [`molstar`](https://molstar.org/docs/v6/start/in-a-page/); in an app, with
+[`@molstar/struct-viewer`](https://molstar.org/docs/v6/viewers/embedding-struct/).
+
 Provides the `mvs-render` command, which renders images from MolViewSpec files in Node, and a converter from MVSJ to
 MVSX. It needs the native `gl` and `canvas` packages installed alongside. For scripts and pipelines that produce images
 without a browser.

@@ -16,8 +16,23 @@ import { DefaultViewerOptions, type ViewerOptions } from '@molstar/viewer-v5/opt
 import { NoPrimaryFocusLociBindings } from '@molstar/engine/behavior/dynamic/camera';
 import { ParticleTilesFollowCamera } from '@molstar/engine/behavior/dynamic/particle-tiles';
 import { PluginSpec } from '@molstar/engine/spec';
+import { PreferWebGl1 } from '@molstar/viewer-v5/prefer-webgl1';
 import { createViewerRegistry } from '@molstar/viewer-v5/registry';
 import { ViewerAutoPreset } from '@molstar/viewer-v5/presets';
+
+const extensionsOf = (names: readonly string[]) =>
+  names
+    .filter((name) => Object.hasOwn(ExtensionMap, name))
+    .map((name) => ExtensionMap[name as keyof typeof ExtensionMap]);
+
+/** A page's own code is seldom type checked: what it asks for and does not get is said once, on the console. */
+function warnOfUnknown(kind: 'option' | 'extension', names: readonly string[], known: object) {
+  const unknown = names.filter((name) => !Object.hasOwn(known, name)).map((name) => `'${name}'`);
+  if (!unknown.length) return;
+  console.warn(
+    `Mol* Viewer: there is no ${kind} ${unknown.join(', ')}, so nothing came of it. The ${kind}s: ${Object.keys(known).join(', ')}.`,
+  );
+}
 
 export function createViewerSpec(options: Partial<ViewerOptions> = {}): PluginUISpec {
   const definedOptions = {} as any;
@@ -28,9 +43,15 @@ export function createViewerSpec(options: Partial<ViewerOptions> = {}): PluginUI
   }
 
   const o: ViewerOptions = { ...DefaultViewerOptions, ...definedOptions };
+  const isWebgl1 = o.preferWebgl1 || o.config?.some(([item, value]) => item === PreferWebGl1 && value);
+  if (isWebgl1 && !definedOptions.graphicsBackend) o.graphicsBackend = 'webgl1';
+  warnOfUnknown('option', Object.keys(definedOptions), DefaultViewerOptions);
+  warnOfUnknown('extension', o.extensions, ExtensionMap);
   const defaultSpec = DefaultPluginUISpec();
 
-  const disabledExtension = new Set(o.disabledExtensions ?? []);
+  // by what a name stands for: an extension with two names is there once, and goes by either
+  const disabledExtensions = new Set(extensionsOf(o.disabledExtensions ?? []));
+  const extensions = new Set(extensionsOf(o.extensions).filter((e) => !disabledExtensions.has(e)));
   let baseBehaviors = defaultSpec.behaviors;
 
   if (o.viewportFocusBehavior === 'disabled') {
@@ -56,14 +77,11 @@ export function createViewerSpec(options: Partial<ViewerOptions> = {}): PluginUI
   const spec: PluginUISpec = {
     canvas3d: {
       ...defaultSpec.canvas3d,
+      ...(o.pickPadding === undefined ? {} : { pickPadding: o.pickPadding }),
     },
     registry: createViewerRegistry(o.customFormats),
     // particle tile views by the camera following it (the Viewer reads particles: `ParticlesRegistry`)
-    behaviors: [
-      ...baseBehaviors,
-      PluginSpec.Behavior(ParticleTilesFollowCamera),
-      ...o.extensions.filter((e) => !disabledExtension.has(e)).map((e) => ExtensionMap[e]),
-    ],
+    behaviors: [...baseBehaviors, PluginSpec.Behavior(ParticleTilesFollowCamera), ...extensions],
     customParamEditors: defaultSpec.customParamEditors,
     layout: {
       initial: {

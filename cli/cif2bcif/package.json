@@ -3,6 +3,12 @@
   "version": "6.0.0-dev.1",
   "type": "module",
   "description": "Command-line tool that converts CIF files to BinaryCIF (`cif2bcif`)",
+  "keywords": [
+    "molstar",
+    "cli",
+    "cif",
+    "bcif"
+  ],
   "license": "MIT",
   "repository": {
     "type": "git",

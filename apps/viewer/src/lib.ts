@@ -12,6 +12,7 @@ import * as LinearAlgebra3D from '@molstar/core/math/linear-algebra/3d';
 import { PluginContext } from '@molstar/engine/context';
 import { PluginUIContext } from '@molstar/plugin-ui-v5/context';
 import { PluginConfig } from '@molstar/engine/config';
+import { PreferWebGl1 } from '@molstar/viewer-v5/prefer-webgl1';
 import { PluginBehavior } from '@molstar/engine/behavior/behavior';
 import { DefaultPluginSpec } from '@molstar/engine/default-spec';
 import { DefaultRegistry } from '@molstar/engine/default-registry';
@@ -46,7 +47,7 @@ export const lib = {
   plugin: {
     PluginContext,
     PluginUIContext,
-    PluginConfig,
+    PluginConfig: { ...PluginConfig, General: { ...PluginConfig.General, PreferWebGl1 } },
     PluginBehavior,
     PluginSpec,
     PluginStateObject,

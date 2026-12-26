@@ -3,6 +3,11 @@
   "version": "6.0.0-dev.1",
   "type": "module",
   "description": "Server that stores and serves Mol* plugin states for the Viewer's state sharing",
+  "keywords": [
+    "molstar",
+    "server",
+    "session"
+  ],
   "license": "MIT",
   "repository": {
     "type": "git",

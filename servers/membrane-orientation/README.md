@@ -2,6 +2,9 @@
 
 Server that computes membrane orientations with the ANVIL algorithm over HTTP
 
+For a molecule in a web page, start with [`molstar`](https://molstar.org/docs/v6/start/in-a-page/); in an app, with
+[`@molstar/struct-viewer`](https://molstar.org/docs/v6/viewers/embedding-struct/).
+
 An HTTP server for membrane orientation, using the ANVIL algorithm from `@molstar/anvil-extension`. The package has no
 command; run `lib/server.js` with Node (`--help` lists the options). For deployments that want orientations computed
 server-side.

@@ -5,6 +5,7 @@
  * @author Alexander Rose <alexander.rose@weirdbyte.de>
  */
 
+import './former-global.js';
 import './mvs.html';
 import './embedded.html';
 import './favicon.ico';

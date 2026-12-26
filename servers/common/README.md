@@ -2,6 +2,9 @@
 
 Shared helpers for the Mol* servers: file access, id normalisation, cloud storage and Swagger UI
 
+For a molecule in a web page, start with [`molstar`](https://molstar.org/docs/v6/start/in-a-page/); in an app, with
+[`@molstar/struct-viewer`](https://molstar.org/docs/v6/viewers/embedding-struct/).
+
 Code the Mol* data servers have in common: file handles and reading, id normalisation, Google Cloud Storage access, and
 a Swagger UI entry (`@molstar/common-server/swagger-ui`). Used by the server packages, not an end-user tool.
 
