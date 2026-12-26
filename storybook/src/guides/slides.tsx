@@ -476,15 +476,12 @@ mount('picture', lesson)`}</Code>
 
 <script type="module">
   import { mount, mountSequence, structure, show } from
-    'https://cdn.jsdelivr.net/npm/molstar@6.0.0-dev.1/build/view/molstar-view.js'
+    '…/molstar-view.js'
 
   const view = mount('picture', [ /* …the lesson */ ])
   mountSequence('letters', view)
 </script>`}</Code>
-        <p>
-          Any place that hosts a web page will do. The address of Mol* in it is not there yet: version 6 is not
-          released.
-        </p>
+        <p>Any place that hosts a web page will do. The full address of Mol* goes in once version 6 is released.</p>
       </>
     ),
     notes:
@@ -507,8 +504,7 @@ mount('picture', lesson)`}</Code>
     <li>Answer in a copy of this file…</li>
     …
   </ol>
-  <a href="https://cdn.jsdelivr.net/npm/molstar@6.0.0-dev.1/README.md">
-    How to use Mol*</a>
+  <a href="…/README.md">How to use Mol*</a>
 </details>`}</Code>
         <p>It is plain text on the page, so the students can read it too.</p>
       </>
