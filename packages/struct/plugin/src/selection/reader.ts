@@ -308,6 +308,7 @@ export class StructTargetReader implements TargetReader {
   read(text: string, options?: { language?: QueryLanguage }): Target {
     const t = text.trim();
     for (const h of this.#heard) h.add(t);
+    if (!t) throw codedError('struct.target.unreadable', 'Nothing to read: give a target');
     return readText(this.#source, t, options);
   }
 
