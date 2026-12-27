@@ -4,6 +4,7 @@
  * @author Alexander Rose <alexander.rose@weirdbyte.de>
  * @author David Sehnal <david.sehnal@gmail.com>
  * @author Adam Midlik <midlik@gmail.com>
+ * @author Mikhail Nezhinsky <103121580+Nezhinskiy@users.noreply.github.com>
  */
 
 import { type Color, ColorMap } from '@molstar/core/util/color';
@@ -254,7 +255,7 @@ const Monosaccharides: SaccharideComponent[] = [
     type: SaccharideType.Unknown,
   }, // from GLYCAM
 
-  { abbr: 'Api', name: 'Apicose', color: SaccharideColors.Green, type: SaccharideType.Assigned },
+  { abbr: 'Api', name: 'Apiose', color: SaccharideColors.Blue, type: SaccharideType.Assigned },
   { abbr: 'Fru', name: 'Fructose', color: SaccharideColors.Green, type: SaccharideType.Assigned },
   { abbr: 'Tag', name: 'Tagatose', color: SaccharideColors.Yellow, type: SaccharideType.Assigned },
   { abbr: 'Sor', name: 'Sorbose', color: SaccharideColors.Orange, type: SaccharideType.Assigned },
