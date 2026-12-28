@@ -1,5 +1,5 @@
 /**
- * Copyright (c) 2019-2025 mol* contributors, licensed under MIT, See LICENSE file for more info.
+ * Copyright (c) 2019-2026 mol* contributors, licensed under MIT, See LICENSE file for more info.
  *
  * @author Fred Ludlow <Fred.Ludlow@astx.com>
  * @author Alexander Rose <alexander.rose@weirdbyte.de>
@@ -10,7 +10,7 @@
 import { type Structure, type StructureElement, Unit, Bond } from '@molstar/model/model/structure';
 import { Elements, isMetal } from '@molstar/model/model/structure/model/properties/atomic/types';
 import { AtomGeometry, assignGeometry } from './geometry.js';
-import { bondCount, typeSymbol, formalCharge, bondToElementCount } from './util.js';
+import { bondCount, typeSymbol, formalCharge, bondToElementCount, bondToHydrogenCount, isHydrogen } from './util.js';
 import { ParamDefinition as PD } from '@molstar/core/util/param-definition';
 import type { RuntimeContext } from '@molstar/core/task';
 import { isDebugMode } from '@molstar/core/util/debug';
@@ -108,8 +108,9 @@ export function calculateHydrogensCharge(
   props: ValenceModelProps,
   hasExplicitH: boolean,
 ) {
-  const hydrogenCount = bondToElementCount(structure, unit, index, Elements.H);
-  const element = typeSymbol(unit, index);
+  const hydrogenCount = bondToHydrogenCount(structure, unit, index);
+  // D and T go through the hydrogen case
+  const element = isHydrogen(unit, index) ? Elements.H : typeSymbol(unit, index);
   let charge = formalCharge(unit, index);
 
   const assignCharge = props.assignCharge === 'always' || (props.assignCharge === 'auto' && charge === 0);
@@ -323,7 +324,7 @@ function calcUnitValenceModel(structure: Structure, unit: Unit.Atomic, props: Va
   let hasExplicitH = false;
   for (let i = 0; i < n; ++i) {
     const j = (hasParent ? mapping![i] : i) as StructureElement.UnitIndex;
-    if (typeSymbol(unit, j) === Elements.H) {
+    if (isHydrogen(unit, j)) {
       hasExplicitH = true;
       break;
     }

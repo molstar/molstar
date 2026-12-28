@@ -2,6 +2,7 @@
  * Copyright (c) 2026 mol* contributors, licensed under MIT, See LICENSE file for more info.
  *
  * @author David Sehnal <david.sehnal@gmail.com>
+ * @author Paul Pillot <paul.pillot@tandemai.com>
  */
 
 import fs from 'node:fs';
@@ -12,7 +13,9 @@ import { SymmetryOperator } from '@molstar/core/math/geometry/symmetry-operator'
 import { Mat4, Vec3 } from '@molstar/core/math/linear-algebra';
 import { SyncRuntimeContext } from '@molstar/core/task/execution/synchronous';
 import { DefaultAssetManager } from '@molstar/core/util/assets';
+import { CIF } from '@molstar/io/reader/cif';
 import { parsePDB } from '@molstar/io/reader/pdb/parser';
+import { trajectoryFromMmCIF } from '@molstar/model/formats/structure/mmcif';
 import { trajectoryFromPDB } from '@molstar/model/formats/structure/pdb';
 import { Structure, type StructureElement, Unit } from '@molstar/model/model/structure';
 import type { ElementIndex } from '@molstar/model/model/structure/model/indexing';
@@ -125,5 +128,36 @@ describe('hydrogen bonds', async () => {
     const expected = await hydrogenBonds(joined);
     expect(expected).toContain(`${donor}-${acceptor}`);
     expect(await hydrogenBonds(split)).toEqual(expected);
+  });
+});
+
+describe('hydrogen bonds with deuterium (3CWH)', () => {
+  // GLU A 181 and XUL 401: 5 H (on the glutamate's carbons) and 10 D
+  const data = fs.readFileSync(path.join(examples, '3cwh-xul-glu181.cif'), 'utf8');
+  const retype = (from: string, to: string) =>
+    data.replace(new RegExp(`^((?:ATOM|HETATM) +\\d+ +)${from} `, 'gm'), `$1${to} `);
+
+  async function load(cif: string) {
+    const parsed = await CIF.parse(cif).run();
+    if (parsed.isError) throw new Error(parsed.message);
+    return Structure.ofModel((await trajectoryFromMmCIF(parsed.result.blocks[0], parsed.result).run()).representative);
+  }
+
+  /** The element index of an atom by residue and atom name */
+  function atom(structure: Structure, comp: string, name: string) {
+    const { label_comp_id, label_atom_id } = structure.model.atomicHierarchy.atoms;
+    for (let i = 0; i < label_atom_id.rowCount; i++) {
+      if (label_comp_id.value(i) === comp && label_atom_id.value(i) === name) return i;
+    }
+    throw new Error(`no ${comp} ${name}`);
+  }
+
+  it('finds XUL O4 to GLU 181 OE1 with D, as with H', async () => {
+    const mixed = await load(data);
+    const donorAcceptor = `${atom(mixed, 'XUL', 'O4')}-${atom(mixed, 'GLU', 'OE1')}`;
+    const allH = await hydrogenBonds(await load(retype('D', 'H')));
+    expect(allH).toContain(donorAcceptor);
+    expect(await hydrogenBonds(mixed)).toEqual(allH);
+    expect(await hydrogenBonds(await load(retype('H', 'D')))).toEqual(allH);
   });
 });

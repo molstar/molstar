@@ -7,3 +7,8 @@ with the SIFTS categories (wwPDB CC0 1.0, SIFTS via PDBe), recorded 2026-10-12 f
 the pipeline benchmarks' sources (`tests/src/pipeline`). `ins1.cif`: synthetic, written by hand (no source, no license):
 one chain H of nine residues numbered 50, 51, 52, 52A, 52B, 53, 54, 55, 55A, a CA atom per observed residue; a CIF
 parser case.
+
+`3cwh-xul-glu181.cif`: the atom_site rows of GLU A 181 and XUL 401 of PDB 3CWH (wwPDB CC0 1.0), recorded 2026-12-28 from
+`https://files.rcsb.org/download/3CWH.cif`: a neutron structure, the protein's hydrogens on carbon typed H and its
+exchangeable ones D, the ligand's all D (5 H, 10 D); the deuterium cases of the chemistry, interaction and selection
+tests.
