@@ -1,6 +1,7 @@
 /**
  * Copyright (c) 2026 mol* contributors, licensed under MIT, See LICENSE file for more info.
  *
+ * @author Terry <186405119+tlq5l@users.noreply.github.com>
  * @author Paul Pillot <paul.pillot@tandemai.com>
  */
 

@@ -5,6 +5,7 @@
  * @author Alexander Rose <alexander.rose@weirdbyte.de>
  * @author Paul Pillot <paul.pillot@tandemai.com>
  * @author David Sehnal <david.sehnal@gmail.com>
+ * @author Terry <186405119+tlq5l@users.noreply.github.com>
  */
 
 import { type Structure, type StructureElement, Unit, Bond } from '@molstar/model/model/structure';
