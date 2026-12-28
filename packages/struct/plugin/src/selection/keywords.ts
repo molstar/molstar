@@ -2,6 +2,7 @@
  * Copyright (c) 2026 mol* contributors, licensed under MIT, See LICENSE file for more info.
  *
  * @author David Sehnal <david.sehnal@gmail.com>
+ * @author Paul Pillot <paul.pillot@tandemai.com>
  */
 
 // The keyword registry's built-in set (plugin › Targets › Resolution): each a name, a description and an expression,
@@ -101,9 +102,9 @@ export const BuiltInKeywords: readonly TargetKeyword[] = [
   kw('whole-residues', 'The selection as whole residues', wholeResidues),
   {
     name: 'hydrogens',
-    description: 'Hydrogen atoms',
+    description: 'Hydrogen atoms (H, D and T)',
     expression: MS.struct.generator.atomGroups({
-      'atom-test': MS.core.rel.eq([MS.acp('elementSymbol'), MS.es('H')]),
+      'atom-test': MS.core.rel.eq([MS.acp('atomicNumber'), 1]),
     }) as ScriptExpression,
   },
 ];

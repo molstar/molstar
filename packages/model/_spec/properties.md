@@ -47,3 +47,17 @@
 
 `interactions/params.ts` has no computation, so state and UI code can describe the parameters without loading the
 providers.
+
+**Hydrogen is tested by atomic number, never by symbol.** Structures may type hydrogens as `D` or `T` (3CWH: D on the
+exchangeable sites and the ligand, H on the protein's carbons), and `type_symbol` is kept as read, so `=== 'H'` makes D
+and T heavy atoms: no donor on an N–D, a D-only structure given implicit hydrogens. `AtomicNumbers` and the bond code's
+element index map H, D and T to hydrogen; the entry points, by what the caller has:
+
+| Input          | Test                                                                       |
+| -------------- | -------------------------------------------------------------------------- |
+| unit and index | `isHydrogen(unit, index)`, `bondToHydrogenCount` (`chemistry/util.ts`)     |
+| `Location`     | `StructureProperties.atom.atomic_number(loc) === 1`                        |
+| element symbol | `isHydrogenElement(symbol)` (`model/properties/atomic/types.ts`)           |
+| MolScript      | `(= atom.atomic-number 1)`; `atom.el` stays the symbol: `H` selects H only |
+
+`bondToElementCount` refuses `Elements.H` by type (`D` or `T` asked by name is an isotope).

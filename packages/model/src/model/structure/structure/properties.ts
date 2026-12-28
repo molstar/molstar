@@ -3,6 +3,7 @@
  *
  * @author David Sehnal <david.sehnal@gmail.com>
  * @author Alexander Rose <alexander.rose@weirdbyte.de>
+ * @author Paul Pillot <paul.pillot@tandemai.com>
  */
 
 import type { StructureElement } from './element.js';
@@ -76,6 +77,10 @@ const atom = {
   ),
 
   // Derived
+  /** 1 for every hydrogen isotope (H, D, T): test hydrogen by this, not by `type_symbol` (`properties.md` §2) */
+  atomic_number: p((l) =>
+    !Unit.isAtomic(l.unit) ? notAtomic() : l.unit.model.atomicHierarchy.derived.atom.atomicNumber[l.element],
+  ),
   vdw_radius: p((l) =>
     !Unit.isAtomic(l.unit) ? notAtomic() : VdwRadius(l.unit.model.atomicHierarchy.atoms.type_symbol.value(l.element)),
   ),

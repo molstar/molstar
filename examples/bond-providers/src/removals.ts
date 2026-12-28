@@ -10,6 +10,8 @@ import { createAndFillArray } from '@molstar/core/data/db/column-helpers';
 import { ParamDefinition as PD } from '@molstar/core/util/param-definition';
 import { CIF } from '@molstar/io/reader/cif';
 import { CifBlock, CifCategory, type CifField, CifFile } from '@molstar/io/reader/cif/data-model';
+import { isHydrogenElement } from '@molstar/model/model/structure/model/properties/atomic/types';
+import { ElementSymbol } from '@molstar/model/model/structure/model/types';
 import { PluginStateTransform, PluginStateObject as SO } from '@molstar/engine/state/objects';
 
 // What the bond-order benchmark's perception does not see (the benchmark's plan §3.3, §7), for the right viewer: the
@@ -63,7 +65,7 @@ function ccdInput(block: CifBlock, removals: Removals): CifBlock {
   const atomId = atoms.getField('atom_id')!;
   const typeSymbol = atoms.getField('type_symbol')!;
   for (let i = 0; i < atoms.rowCount; i++) {
-    if (removals.hydrogens && isHydrogen(typeSymbol.str(i))) continue;
+    if (removals.hydrogens && isHydrogenElement(ElementSymbol(typeSymbol.str(i)))) continue;
     atomRows.push(i);
     kept.add(atomId.str(i));
   }
@@ -100,7 +102,7 @@ function entryInput(block: CifBlock, removals: Removals): CifBlock {
   const rows: number[] = [];
   for (let i = 0; i < atoms.rowCount; i++) {
     if (model && model.str(i) !== firstModel) continue;
-    if (removals.hydrogens && isHydrogen(typeSymbol.str(i))) continue;
+    if (removals.hydrogens && isHydrogenElement(ElementSymbol(typeSymbol.str(i)))) continue;
     const a = alt?.str(i) ?? '';
     if (a && a !== '.' && a !== '?') {
       const residue = `${asym.str(i)} ${seq?.str(i)} ${ins?.str(i)}`;
@@ -113,11 +115,6 @@ function entryInput(block: CifBlock, removals: Removals): CifBlock {
   const categories: { [name: string]: CifCategory } = { ...block.categories };
   categories.atom_site = viewCategory(atoms, rows, removals.charges ? ['pdbx_formal_charge'] : []);
   return CifBlock([...block.categoryNames], categories, block.header, block.saveFrames);
-}
-
-function isHydrogen(typeSymbol: string) {
-  const s = typeSymbol.toUpperCase();
-  return s === 'H' || s === 'D';
 }
 
 /** `category` restricted to `rows`, without the fields `drop` (read as absent). */

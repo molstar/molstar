@@ -19,6 +19,9 @@ decided or fixed. Spec: [\_spec](_spec/README.md).
   `customProperties`, so `cifExport` skips values a reader set (CCD `ComponentBond`); the volume provider registers.
 - **`focus-first-residue.ts` reads `unit.props.polymerElements`** (plugin core), so it sees only units whose polymer
   elements happen to be computed; `unit.polymerElements` was likely meant.
+- **The mass of D and T.** `AtomWeight` (MolScript `mass`, `script/runtime/query/table.ts`) gives them hydrogen's 1.008,
+  as it looks up by atomic number. Their own masses (2.014, 3.016) would be right, but would make VMD's usual heavy-atom
+  filter `mass > 2` (the VMD transpiler's own example) select them ([properties.md](_spec/properties.md) §2).
 
 ## Defects
 

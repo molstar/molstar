@@ -6,6 +6,8 @@
 
 import { createAndFillArray } from '@molstar/core/data/db/column-helpers';
 import { CifBlock, CifCategory, type CifField } from '@molstar/io/reader/cif/data-model';
+import { isHydrogenElement } from '@molstar/model/model/structure/model/properties/atomic/types';
+import { ElementSymbol } from '@molstar/model/model/structure/model/types';
 
 /** What perception must not see (plan §3.3), removed on the parsed block, never on the file. */
 export interface Removals {
@@ -22,7 +24,7 @@ export function ccdInput(block: CifBlock, removals: Removals): CifBlock {
   const atomId = atoms.getField('atom_id')!;
   const typeSymbol = atoms.getField('type_symbol')!;
   for (let i = 0; i < atoms.rowCount; i++) {
-    if (removals.hydrogens && isHydrogen(typeSymbol.str(i))) continue;
+    if (removals.hydrogens && isHydrogenElement(ElementSymbol(typeSymbol.str(i)))) continue;
     atomRows.push(i);
     heavy.add(atomId.str(i));
   }
@@ -61,7 +63,7 @@ export function entryInput(block: CifBlock, removals: Removals): CifBlock {
   const rows: number[] = [];
   for (let i = 0; i < atoms.rowCount; i++) {
     if (model && model.str(i) !== firstModel) continue;
-    if (removals.hydrogens && isHydrogen(typeSymbol.str(i))) continue;
+    if (removals.hydrogens && isHydrogenElement(ElementSymbol(typeSymbol.str(i)))) continue;
     const a = alt?.str(i) ?? '';
     if (a && a !== '.' && a !== '?') {
       const residue = `${asym.str(i)} ${seq?.str(i)} ${ins?.str(i)}`;
@@ -74,11 +76,6 @@ export function entryInput(block: CifBlock, removals: Removals): CifBlock {
   const categories: { [name: string]: CifCategory } = { ...block.categories };
   categories.atom_site = viewCategory(atoms, rows, removals.charges ? ['pdbx_formal_charge'] : []);
   return CifBlock([...block.categoryNames], categories, block.header, block.saveFrames);
-}
-
-export function isHydrogen(typeSymbol: string) {
-  const s = typeSymbol.toUpperCase();
-  return s === 'H' || s === 'D';
 }
 
 /** `category` restricted to `rows`, without the fields `drop` (read as absent). */

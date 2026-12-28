@@ -12,9 +12,10 @@ import { trajectoryFromMmCIF } from '@molstar/model/formats/structure/mmcif';
 import { Structure, Unit } from '@molstar/model/model/structure';
 import type { Model } from '@molstar/model/model/structure/model';
 import type { ElementIndex } from '@molstar/model/model/structure/model/indexing';
-import { BondType } from '@molstar/model/model/structure/model/types';
+import { BondType, ElementSymbol } from '@molstar/model/model/structure/model/types';
+import { isHydrogenElement } from '@molstar/model/model/structure/model/properties/atomic/types';
 import { bondRows, diagnostics, orderDiff } from './diagnostics.ts';
-import { entryInput, isHydrogen } from './input.ts';
+import { entryInput } from './input.ts';
 import type { Perceived } from './perceive.ts';
 import { toMolBlock } from './sdf.ts';
 import type { Tier } from './tiers.ts';
@@ -75,7 +76,8 @@ function dictionaryDifference(id: string, ccd: CifBlock, block: CifBlock): strin
   const heavy = new Set<string>();
   const atoms = ccd.categories.chem_comp_atom;
   for (let i = 0; i < atoms.rowCount; i++) {
-    if (!isHydrogen(atoms.getField('type_symbol')!.str(i))) heavy.add(atoms.getField('atom_id')!.str(i));
+    if (!isHydrogenElement(ElementSymbol(atoms.getField('type_symbol')!.str(i))))
+      heavy.add(atoms.getField('atom_id')!.str(i));
   }
   const pairs = (category: CifBlock['categories'][string] | undefined, compId?: string) => {
     const set = new Set<string>();
@@ -126,7 +128,7 @@ function findCopy(id: string, ccd: CifBlock, structure: Structure, linkedOnly: b
   const atoms = ccd.categories.chem_comp_atom;
   const leaving = atoms.getField('pdbx_leaving_atom_flag');
   for (let i = 0; i < atoms.rowCount; i++) {
-    if (isHydrogen(atoms.getField('type_symbol')!.str(i))) continue;
+    if (isHydrogenElement(ElementSymbol(atoms.getField('type_symbol')!.str(i)))) continue;
     if (leaving?.str(i).toUpperCase() === 'Y') continue;
     required.push(atoms.getField('atom_id')!.str(i));
   }
@@ -197,7 +199,7 @@ function substituentsByAtom(ccd: CifBlock) {
   const leavingFlag = atoms.getField('pdbx_leaving_atom_flag');
   for (let i = 0; i < atoms.rowCount; i++) {
     const name = atoms.getField('atom_id')!.str(i);
-    if (isHydrogen(atoms.getField('type_symbol')!.str(i))) hydrogen.add(name);
+    if (isHydrogenElement(ElementSymbol(atoms.getField('type_symbol')!.str(i)))) hydrogen.add(name);
     else if (leavingFlag?.str(i).toUpperCase() === 'Y') leaving.add(name);
   }
   const byAtom = new Map<string, { substitutable: number; leaving: string[] }>();
@@ -261,7 +263,7 @@ function linkPartners(structure: Structure, unit: Unit.Atomic, start: number, en
   const partners = new Map<string, LinkPartner>();
   const { type_symbol } = unit.model.atomicHierarchy.atoms;
   const add = (inner: ElementIndex, u: Unit, e: ElementIndex, flags: number) => {
-    if (!BondType.isCovalent(flags) || isHydrogen(type_symbol.value(e))) return;
+    if (!BondType.isCovalent(flags) || isHydrogenElement(type_symbol.value(e))) return;
     partners.set(`${inner}-${u.id}:${e}`, { unitId: u.id, e, inner });
   };
   const { offset, b, edgeProps } = unit.bonds;

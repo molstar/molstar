@@ -8,7 +8,6 @@ import fs from 'node:fs';
 import path from 'node:path';
 import { describe, expect, it } from 'vitest';
 import { SyncRuntimeContext } from '@molstar/core/task/execution/synchronous';
-import { DefaultAssetManager } from '@molstar/core/util/assets';
 import { CIF } from '@molstar/io/reader/cif';
 import { trajectoryFromMmCIF } from '@molstar/model/formats/structure/mmcif';
 import { Structure, type StructureElement, Unit } from '@molstar/model/model/structure';
@@ -16,7 +15,7 @@ import { atomId, compId, isHydrogen } from '../util.js';
 import { calcValenceModel } from '../valence-model.js';
 
 const examples = path.resolve(import.meta.dirname, '../../../../../../../data/examples');
-const ctx = { runtime: SyncRuntimeContext, assetManager: new DefaultAssetManager() };
+const ctx = { runtime: SyncRuntimeContext };
 
 /** 3CWH, GLU A 181 and XUL 401: 5 H (on the glutamate's carbons) and 10 D */
 const data = fs.readFileSync(path.join(examples, '3cwh-xul-glu181.cif'), 'utf8');
@@ -33,7 +32,7 @@ async function load(cif: string) {
 /** Charge, implicit and total hydrogens and geometry of every heavy atom, by residue and atom name */
 async function heavyAtomValences(cif: string) {
   const structure = await load(cif);
-  const valences = await calcValenceModel(ctx, structure, {});
+  const valences = await calcValenceModel(ctx.runtime, structure, {});
   const ret: Record<string, [number, number, number, number]> = {};
   for (const unit of structure.units) {
     if (!Unit.isAtomic(unit)) continue;

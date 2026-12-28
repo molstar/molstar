@@ -109,7 +109,6 @@ export function calculateHydrogensCharge(
   hasExplicitH: boolean,
 ) {
   const hydrogenCount = bondToHydrogenCount(structure, unit, index);
-  // D and T go through the hydrogen case
   const element = isHydrogen(unit, index) ? Elements.H : typeSymbol(unit, index);
   let charge = formalCharge(unit, index);
 
