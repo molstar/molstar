@@ -12,8 +12,9 @@ import { builtinModules } from 'node:module';
 import ts from '@typescript/typescript6';
 import { expandExports, exportTargets, exportFiles, tsxBehindTsWildcard, tsxExportMessage } from './exports.mjs';
 import { importsFrom } from './imports.mjs';
-import { checkImportGraph, isOtherWorkspace } from './import-graph.mjs';
+import { checkImportGraph } from './import-graph.mjs';
 import { checkMigrationRecords } from './migration-records.mjs';
+import { packageManifestPaths } from './manifest-paths.mjs';
 
 const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '../..');
 const inventory = JSON.parse(fs.readFileSync(path.join(root, 'scripts/workspace/inventory.json'), 'utf8'));
@@ -43,22 +44,6 @@ for (const pkg of packages) {
   const manifest = manifestFor(pkg);
   if (manifest && manifest.name !== pkg.name)
     errors.push(`${pkg.path}: manifest name ${manifest.name} != inventory name ${pkg.name}`);
-}
-function packageManifestPaths(dir, results = []) {
-  for (const ent of fs.readdirSync(dir, { withFileTypes: true })) {
-    // `.claude`: Claude Code's worktrees, other checkouts of this repository.
-    if (
-      ent.isDirectory() &&
-      ['node_modules', '.git', '.pnpm-store', '.cache', 'build', 'lib', '.claude'].includes(ent.name)
-    )
-      continue;
-    const abs = path.join(dir, ent.name);
-    if (ent.isDirectory() && isOtherWorkspace(abs)) continue;
-    if (ent.isDirectory()) packageManifestPaths(abs, results);
-    else if (ent.isFile() && ent.name === 'package.json' && abs !== path.join(root, 'package.json'))
-      results.push(path.relative(root, path.dirname(abs)).split(path.sep).join('/'));
-  }
-  return results;
 }
 const inventoryPaths = new Set(packages.map((pkg) => pkg.path));
 for (const manifestDir of packageManifestPaths(root))
@@ -101,7 +86,7 @@ function sourceCounterpart(pkg, target) {
 function listFiles(dir, collected = []) {
   if (!fs.existsSync(dir)) return collected;
   for (const ent of fs.readdirSync(dir, { withFileTypes: true })) {
-    if (['node_modules', '.git'].includes(ent.name)) continue;
+    if (['node_modules', '.git', '.venv'].includes(ent.name)) continue;
     const abs = path.join(dir, ent.name);
     if (ent.isDirectory()) listFiles(abs, collected);
     else collected.push(abs);
@@ -162,7 +147,7 @@ const sourceFiles = new Map();
 function scan(dir, pkg) {
   if (!fs.existsSync(dir)) return;
   for (const ent of fs.readdirSync(dir, { withFileTypes: true })) {
-    const skipped = /^(node_modules|lib|dist|build|tests?|_test|__tests__|fixtures?)$/i.test(ent.name);
+    const skipped = /^(node_modules|\.venv|lib|dist|build|tests?|_test|__tests__|fixtures?)$/i.test(ent.name);
     if (ent.isDirectory() && skipped) continue;
     const abs = path.join(dir, ent.name);
     if (ent.isDirectory()) scan(abs, pkg);
