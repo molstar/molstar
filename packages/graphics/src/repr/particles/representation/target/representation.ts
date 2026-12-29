@@ -23,6 +23,7 @@ import {
 } from '@molstar/model/model/particles/particle-list';
 import { ParticleNesting } from '@molstar/model/model/particles/particle-nesting';
 import type { GraphicsContext } from '@molstar/graphics/gl/context';
+import { ColorTheme } from '@molstar/graphics/theme/color';
 import { Theme } from '@molstar/graphics/theme/theme';
 import { type GraphicsRenderObject, getNextMaterialId, isMergedRenderObject } from '@molstar/graphics/gl/render-object';
 import { Subject } from 'rxjs';
@@ -52,7 +53,6 @@ import type { LodLevelsValue } from '@molstar/graphics/geo/geometry/lod-levels';
 import { Visual } from '../../../visual.js';
 import { getTargetLodMemory } from './params.js';
 import { canCullOnGpu } from '@molstar/graphics/gl/renderable/merged';
-import { MergedWantsTimes } from '@molstar/graphics/gl/renderable/merged-wants';
 import {
   ParticleTargetRepresentationParams,
   type ParticleTargetRepresentationProps,
@@ -61,6 +61,7 @@ import {
   getTargetLodFirst,
   type ParticleTargetProps,
   type TargetVisual,
+  isTargetOccluder,
   isTargetOccluderOff,
 } from './common.js';
 import {
@@ -71,6 +72,7 @@ import {
   TargetFarOnly,
 } from './geometry.js';
 import { mapTargetLayers, type TargetLayers } from './layers.js';
+import { setColorThemeList } from './list-levels.js';
 import type { SignatureContext } from '../../../signatures.js';
 import { createResidentSurfaceLevels } from './resident-levels.js';
 import {
@@ -81,7 +83,9 @@ import {
 } from './representation-support.js';
 import { createTargetNearSlots } from './representation-near.js';
 import { createTargetFarStage, FarGroup, FarMakeAhead, isNearGroup } from './representation-far.js';
+import { BallsGroup, createTargetSticksStage, isSticksGroup } from './representation-sticks.js';
 import { createTargetLoci } from './representation-loci.js';
+import { createTargetViewWants, ResidentGroup } from './representation-wants.js';
 import {
   applyState,
   type ExpandedVisual,
@@ -91,6 +95,7 @@ import {
   type TargetEntry,
 } from './representation-entries.js';
 import { createTargetPagedObject } from './paged.js';
+import { getTargetGpuCulling } from './particle-transform.js';
 import type { TargetSlotsObject } from './paged-object.js';
 import { isNestedPagedDrawable, isPagedDrawable } from './paged-targets.js';
 import {
@@ -120,9 +125,6 @@ import {
 import { Mat4 } from '@molstar/core/math/linear-algebra/3d/mat4';
 
 export { ParticleTargetRepresentationParams };
-
-/** the merged group of the targets whose GPU surfaces' levels their one member draws (`resident-levels.ts`) */
-const ResidentGroup = 'resident';
 
 /** The levels a view tells a GPU surface's targets by (`getSurfaceViewLevels`'s), the octahedron's last */
 function withFarLevel(levels: LodLevelsValue | undefined) {
@@ -160,7 +162,8 @@ export function ParticleTargetRepresentation(
   const geometryState = new Representation.GeometryState();
   const renderObjects: GraphicsRenderObject[] = [];
   const _state = Representation.createState();
-  let _theme = Theme.createEmpty();
+  // a color theme of its own: its list is known by it (`setColorThemeList`), the empty one is every representation's
+  let _theme: Theme = { ...Theme.createEmpty(), color: { ...ColorTheme.Empty } };
 
   // shared across all target visuals of this representation so mergeable ones can actually be merged
   // (canMergeRenderObjects requires equal materialId; a per-visual id would never match)
@@ -230,6 +233,7 @@ export function ParticleTargetRepresentation(
     levelsOf.set(id, levels);
     return levels;
   }
+  const residentRecords = ValueCell.create(0);
   /** a coarsest level's merged object's members told by a view, by the object's group */
   const levelWants = new Map<string, LevelWants>();
   /** the marks set, for the visuals a level is given later (made unmarked) */
@@ -376,8 +380,7 @@ export function ParticleTargetRepresentation(
     written: levelWritten,
     told,
     retell() {
-      if (lateTimer !== undefined) clearTimeout(lateTimer);
-      lateTimer = undefined;
+      viewWants.clearLate();
       for (const wants of levelWants.values()) wants.version += 1;
       levelWritten(levelCount - 1);
       told();
@@ -406,19 +409,6 @@ export function ParticleTargetRepresentation(
     isLive: () => !destroyed && !!drawn,
   });
 
-  let lateTimer: ReturnType<typeof setTimeout> | undefined;
-  /** a view not looked at for its wants (a moving one's once a while) told again, if no later one is */
-  function retellSoon() {
-    lateTimer ??= setTimeout(() => {
-      lateTimer = undefined;
-      if (destroyed || (levelCount < 2 && resident.size === 0)) return;
-      for (const wants of levelWants.values()) wants.version += 1;
-      if (levelCount > 1) levelWritten(levelCount - 1);
-      if (resident.size > 0) groupWritten(ResidentGroup);
-      told();
-    }, MergedWantsTimes.retellMs);
-  }
-
   /** no target in levels: a list not drawn flat by its targets' visuals */
   function clearLevels() {
     levelCount = 1;
@@ -432,7 +422,12 @@ export function ParticleTargetRepresentation(
     levelMarks.clear();
     viewLevels = undefined;
     near.clearNear();
+    // what is still wanted of the list before: nothing made of it any more, among the next one's objects
+    far.beginUpdate(undefined);
+    sticks.beginUpdate(undefined);
   }
+  /** whether visuals are made later of what is drawn: the marks kept for them */
+  const keepsMarks = () => levelCount > 1 || far.farOnly.size > 0 || sticks.targets.size > 0;
 
   const far = createTargetFarStage({
     materialId,
@@ -459,98 +454,47 @@ export function ParticleTargetRepresentation(
     toVisualLayers,
   });
 
-  /** the members of a merged object of resident surfaces told by a view (`resident-levels.ts`), as `getLevelWants` */
-  function getResidentWants(key: string, entries: readonly MergeableEntry<TargetVisual>[]) {
-    let wants = levelWants.get(key);
-    if (!wants) {
-      const ids: number[] = [];
-      const items: number[] = [];
-      wants = {
-        finest: new Uint8Array(0),
-        count: 0,
-        version: 0,
-        made: false,
-        byInstance: true,
-        ids,
-        used: true,
-        drawn: true,
-        records: residentRecords,
-        memberLevels: (i) => getResidentLevels(ids[i]),
-        late: retellSoon,
-        want(members, levels, distances) {
-          if (lateTimer !== undefined) clearTimeout(lateTimer);
-          lateTimer = undefined;
-          items.length = 0;
-          for (let i = 0, il = members.length; i < il; ++i) items.push(ids[members[i]] ?? -1);
-          resident.tell(items, levels, distances);
-        },
-        whenMade: () => resident.whenMade(),
-        letGoAll: () => resident.letGoAll(),
-        finestValues: (i) => resident.getFinestValues(ids[i]),
-      };
-      levelWants.set(key, wants);
-    }
-    const n = entries.length;
-    wants.ids.length = 0;
-    for (let i = 0; i < n; ++i) wants.ids.push((entries[i] as TargetEntry).id);
-    if (wants.finest.length < n) wants.finest = new Uint8Array(n);
-    wants.count = n;
-    wants.levels = getResidentLevels(wants.ids[0]);
-    wants.version += 1;
-    wants.used = true;
-    return wants;
-  }
-  function getResidentLevels(id: number) {
-    let levels = levelsOf.get(id);
-    if (!levels && (levels = resident.getWantedLevels(id, FarMakeAhead))) levelsOf.set(id, levels);
-    return levels;
-  }
-  /**
-   * The members of a coarsest level's merged object (of the group `key`) told by a view (`MergedWants`): every one it
-   * draws a copy of and its level by the nearest, its finer levels objects of their own
-   */
-  function getLevelWants(key: string, entries: readonly MergeableEntry<TargetVisual>[]) {
-    if (entries[0]?.group === FarGroup) return far.getFarWants(key, entries);
-    if (entries[0]?.group === ResidentGroup) return getResidentWants(key, entries);
-    if (levelCount < 2 || !viewLevels || entries[0].group !== levelGroup(levelCount - 1)) return undefined;
-    let wants = levelWants.get(key);
-    if (!wants) {
-      const ids: number[] = [];
-      const items: number[] = [];
-      wants = {
-        finest: new Uint8Array(0),
-        count: 0,
-        version: 0,
-        made: false,
-        byInstance: true,
-        ids,
-        used: true,
-        memberLevels: (i) => getMemberLevels(ids[i]),
-        late: retellSoon,
-        view: near.tellNearView,
-        want(members, levels, distances) {
-          if (lateTimer !== undefined) clearTimeout(lateTimer);
-          lateTimer = undefined;
-          items.length = 0;
-          for (let i = 0, il = members.length; i < il; ++i) items.push(ids[members[i]] ?? -1);
-          onDemand.tell(items, levels, distances);
-        },
-        whenMade: near.whenLevelsMade,
-        letGoAll: () => onDemand.letGoAll(),
-      };
-      levelWants.set(key, wants);
-    }
-    const n = entries.length;
-    wants.ids.length = 0;
-    for (let i = 0; i < n; ++i) wants.ids.push((entries[i] as TargetEntry).id);
-    // every member told (its finer levels held elsewhere): none of its own
-    if (wants.finest.length < n) wants.finest = new Uint8Array(n);
-    wants.count = n;
-    wants.levels = viewLevels;
-    wants.version += 1;
-    wants.used = true;
-    return wants;
-  }
+  const sticks = createTargetSticksStage({
+    materialId,
+    targetVisuals,
+    levelWants,
+    levelMarks,
+    getGraphics: () => graphics,
+    getTheme: () => _theme,
+    getProps: () => _props,
+    getState: () => _state,
+    getDrawn: () => drawn,
+    isDestroyed: () => destroyed,
+    getLevelCount: () => levelCount,
+    getBaseEntries: () => baseEntries,
+    setBaseEntries: (entries) => {
+      baseEntries = entries;
+    },
+    commitLevels,
+    told,
+    serialize: (task) => serialize(task),
+    withClip,
+    toVisualLayers,
+  });
+
+  const viewWants = createTargetViewWants({
+    levelWants,
+    levelsOf,
+    residentRecords,
+    onDemand,
+    resident,
+    near,
+    far,
+    sticks,
+    getMemberLevels,
+    getLevelCount: () => levelCount,
+    getViewLevels: () => viewLevels,
+    getLevelGroup: levelGroup,
+    isDestroyed: () => destroyed,
+    levelWritten,
+    groupWritten,
+    told,
+  });
   /**
    * a list with templates drawn by its copies' poses (`expanded.ts`): the visuals of its templates' leaf targets, by
    * target id (the flattened list's), each its template and copies
@@ -676,6 +620,7 @@ export function ParticleTargetRepresentation(
       const ordered = toBeOrdered ? ParticleTiles.getOrderedByTiles(_list) : undefined;
       toOrder = toBeOrdered && !ordered ? _list : undefined;
       setReordered(ordered);
+      setColorThemeList(_theme.color, _list);
     }
     // how it draws a tile view (its clip objects, its opacity): what the view's picks go by, a moved cut too (a
     // clipping gizmo's drag updates the representation alone, not the state)
@@ -886,6 +831,7 @@ export function ParticleTargetRepresentation(
           break;
         }
         far.beginUpdate(particles.targetMapping);
+        sticks.beginUpdate(particles.targetMapping);
         // the levels made of other props (a structure's: its grids, their ranges, their fade, the far start) made again
         // as a view wants them, as on a first update: what the ones held hold and the near regions they are of are the
         // old ranges' (kept, a target's levels draw nothing where its new ranges are); their fade's place a prop of the
@@ -966,6 +912,9 @@ export function ParticleTargetRepresentation(
               !ofGpu &&
               ((base as { lodTolerance?: number }).lodTolerance ?? 0) > 0 &&
               isFarOnlyChoice(getTargetGeometryChoice(target, base, graphics));
+            // ball & stick: its balls, its sticks of their own once a view drew it near
+            const isBalls = !!(base as { lodBalls?: number }).lodBalls;
+            if (isBalls) sticks.targets.set(targetId, { target, indices, props: base });
             if (isFar) far.farOnly.set(targetId, { target, indices, props: base });
             const props = levels ? levels[j] : (ofGpu ?? (isFar ? far.getFarProps(base) : base));
             // a finer level's of the copies near the view alone
@@ -980,8 +929,16 @@ export function ParticleTargetRepresentation(
               const entry: TargetEntry = {
                 visual: made,
                 renderObject: made.renderObject,
-                group: levels ? levelGroup(j) : isFar ? FarGroup : ofGpu ? ResidentGroup : undefined,
-                gpuCulling: ofGpu?.gpuCulling,
+                group: levels
+                  ? levelGroup(j)
+                  : isFar
+                    ? FarGroup
+                    : isBalls
+                      ? BallsGroup
+                      : ofGpu
+                        ? ResidentGroup
+                        : undefined,
+                gpuCulling: ofGpu?.gpuCulling ?? getTargetGpuCulling(made.renderObject.type, base.gpuCulling),
                 id: targetId,
                 level: Math.min(j, coarsest),
               };
@@ -1002,6 +959,16 @@ export function ParticleTargetRepresentation(
               await made.createOrUpdate({ graphics, runtime }, _theme, props, particles, own, target);
               finish();
               if (before !== made.renderObject) await batches.step();
+            }
+          }
+          if (sticks.targets.has(targetId) && sticks.isMade(targetId)) {
+            await batches.flush();
+            if (destroyed) return;
+            const entry = await sticks.update(runtime, particles, targetId);
+            if (entry) {
+              presentTargets.add(sticks.sticksKey(targetId));
+              entries.push(entry);
+              geometryState.add(entry.renderObject.id, entry.visual.geometryVersion);
             }
           }
           if (far.farOnly.has(targetId)) {
@@ -1029,7 +996,7 @@ export function ParticleTargetRepresentation(
         if (destroyed) return;
         resident.retain(residents);
         baseEntries = entries.filter((e) => e.level === coarsest);
-        if (count < 2) levelMarks.clear();
+        if (!keepsMarks()) levelMarks.clear();
 
         // Remove visuals for targets no longer present.
         for (const [tid, visual] of targetVisuals) {
@@ -1180,7 +1147,7 @@ export function ParticleTargetRepresentation(
       canCullOnGpu(graphics),
       graphics,
       _state.previewTransform,
-      getLevelWants,
+      viewWants.getLevelWants,
     );
     for (const [key, wants] of levelWants) if (!wants.used) levelWants.delete(key);
     markPartial();
@@ -1194,7 +1161,7 @@ export function ParticleTargetRepresentation(
     const finer = new Set<number>();
     for (const e of levelEntries.values()) finer.add(e.renderObject.id);
     // a far-only target's surface: of copies its far octahedron holds too
-    for (const e of baseEntries) if (isNearGroup(e.group)) finer.add(e.renderObject.id);
+    for (const e of baseEntries) if (isNearGroup(e.group) || isSticksGroup(e.group)) finer.add(e.renderObject.id);
     const merged = new Set<number>();
     for (const m of mergedByType.values()) {
       merged.add(m.object.id);
@@ -1211,10 +1178,10 @@ export function ParticleTargetRepresentation(
 
   /**
    * the list as what every object draws, a store's and one without a grid too: its representations by distance are one
-   * occluder (`getSceneOccluder`); none moved (the grid in the list's frame)
+   * occluder (`getSceneOccluder`); none moved (the grid in the list's frame), none of a cartoon or ball & stick (`isTargetOccluder`)
    */
   function setOccluderContents() {
-    const content = Mat4.isIdentity(_state.transform) ? _list : undefined;
+    const content = Mat4.isIdentity(_state.transform) && isTargetOccluder(_props) ? _list : undefined;
     for (const ro of renderObjects) setOccluderContent(ro.state, content);
   }
 
@@ -1244,7 +1211,6 @@ export function ParticleTargetRepresentation(
    * the members of the merged object of resident surfaces written but their markers and levels (`MergedWants.records`):
    * by an update, its end (a frame in between reads the rest then), and by the state (layers, the transform)
    */
-  const residentRecords = ValueCell.create(0);
   function recordsWritten() {
     ValueCell.update(residentRecords, residentRecords.ref.value + 1);
   }
@@ -1382,7 +1348,7 @@ export function ParticleTargetRepresentation(
     getSlots: () => slots,
     getMergedByType: () => mergedByType,
     getState: () => _state,
-    getLevelCount: () => levelCount,
+    keepsMarks,
   });
 
   function destroy() {
@@ -1391,8 +1357,9 @@ export function ParticleTargetRepresentation(
     resident.dispose();
     near.checkNearMade();
     near.clearTimer();
-    if (lateTimer !== undefined) clearTimeout(lateTimer);
+    viewWants.clearLate();
     far.clearTimers();
+    sticks.clearTimers();
     ParticleTileDrawings.set(self, undefined, undefined);
     for (const visual of targetVisuals.values()) {
       visual.destroy();
@@ -1457,6 +1424,7 @@ export function ParticleTargetRepresentation(
       // released: the view told again, its wants and the copies about it made then
       onDemand.setHeld(held);
       resident.setHeld(held);
+      sticks.setHeld(held);
       slots?.setLevelsHeld(held);
       makingSlots?.setLevelsHeld(held);
     },

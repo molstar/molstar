@@ -18,6 +18,7 @@ import {
   PagedRelayHeader,
   PagedRelayoutSlack,
 } from '../../compute/paged-cull.js';
+import { NoPageMember } from '../../compute/page-members.js';
 import { PagedCopyShift, PagedSegmentMask } from '../../culled-data.js';
 import { hiz_occlusion_wgsl } from './cell-cull.wgsl.js';
 import { clip_storage_wgsl } from './chunks/clip.wgsl.js';
@@ -39,53 +40,49 @@ const common_wgsl = /* wgsl */ `
 const PageSize = ${PagedCullPageSize}u;
 const WgKeys = ${PagedCullWorkgroupKeys}u;
 const NoIndex = 0xffffffffu;
-const PerParticle = 0x80000000u;
 
-/** a particle's member, its scale, its run (NoIndex where its members are a particle); member NoIndex between runs */
+/** a page's place (\`uPlacesBase\`): its first pose slot, its particles' and its members' first word in \`values\` */
+fn placeOf(page: u32) -> vec4<u32> {
+    return tables[u32(uParams.uPlacesBase) + page];
+}
+
+/** a particle's member (NoIndex: left out), its scale, its run's word in \`values\` (NoIndex: a member a particle) */
 struct Membership {
     member: u32,
     scale: f32,
     run: u32,
 };
 
-/** word k of the extras (two a particle: its member, its scale), in the tables' section from \`uExtrasBase\` */
-fn extraWord(k: u32) -> u32 {
-    return tables[u32(uParams.uExtrasBase) + k / 4u][k % 4u];
-}
-
-/** particle j of a page (its record's info, its extras' first): its run by a binary search of the page's, or its extras' */
-fn membershipOf(info: vec4<u32>, extras: u32, j: u32) -> Membership {
+/** particle j of a page of record info \`info\`, its members from \`at\` (\`PageMembers\`): its run by a binary search */
+fn membershipOf(info: vec4<u32>, at: u32, j: u32) -> Membership {
     var m: Membership;
-    m.member = NoIndex;
-    m.scale = 1.0;
     m.run = NoIndex;
-    if (info.y == PerParticle) {
-        m.member = extraWord((extras + j) * 2u);
-        m.scale = bitcast<f32>(extraWord((extras + j) * 2u + 1u));
-    } else if (info.y > 0u) {
-        // the run holding j: the last whose first is at most j
-        let base = u32(uParams.uRunsBase);
-        var lo = info.x;
-        var hi = info.x + info.y - 1u;
+    m.scale = 1.0;
+    var scaleAt = j;
+    if (info.y == 0u) {
+        m.member = (values[at + j / 2u] >> (16u * (j % 2u))) & 0xffffu;
+    } else {
+        // the last run whose first is at most j
+        var lo = at;
+        var hi = at + info.y - 1u;
         while (lo < hi) {
             let mid = (lo + hi + 1u) / 2u;
-            if (tables[base + mid].x <= j) { lo = mid; } else { hi = mid - 1u; }
+            if ((values[mid] >> 16u) <= j) { lo = mid; } else { hi = mid - 1u; }
         }
-        let r = tables[base + lo];
         m.run = lo;
-        // before the first run or between runs: a target the store's placement left out
-        if (j >= r.x && j < r.x + r.y) {
-            m.member = r.z;
-            m.scale = bitcast<f32>(r.w);
-            if (m.scale < 0.0) {
-                m.scale = bitcast<f32>(extraWord((extras + j) * 2u + 1u));
-            }
-        }
+        m.member = runMember(lo);
+        scaleAt = lo - at;
     }
-    if (!(m.scale > 0.0)) {
-        m.scale = 1.0;
+    if (m.member == ${NoPageMember}u) {
+        m.member = NoIndex;
+    }
+    if (info.x > 0u) {
+        m.scale = bitcast<f32>(values[at + info.x + scaleAt]);
     }
     return m;
+}
+fn runMember(run: u32) -> u32 {
+    return values[run] & 0xffffu;
 }
 
 /**
@@ -99,39 +96,31 @@ fn rotationWords() -> u32 {
     return select(select(0u, 4u, uParams.uRotations == 1), 2u, uParams.uRotations == 2);
 }
 
-/**
- * store index \`index\`'s first word of its page's block in \`positions\` (a page its positions, then its rotations):
- * the block a written page has (the tables' section from \`uValueBlocksBase\`, a word a page), not the page's own place
- */
-fn pageBase(index: u32) -> u32 {
-    let page = index / PageSize;
-    let block = tables[u32(uParams.uValueBlocksBase) + page / 4u][page % 4u];
-    return block * PageSize * (positionWords() + rotationWords());
-}
-
-/** the position of store index \`index\` (its page's grid \`grid\`), as stored */
-fn positionOf(index: u32, grid: vec4<f32>) -> vec3<f32> {
-    let j = index % PageSize;
+/** the position of particle j of a page, its values from \`at\` and its grid \`grid\`, as stored */
+fn positionOf(at: u32, j: u32, grid: vec4<f32>) -> vec3<f32> {
     if (uParams.uPositions == 0) {
         // on a grid (\`GridPositions\`): 21 bits an axis in two words
-        let o = pageBase(index) + j * 2u;
-        let w0 = positions[o];
-        let w1 = positions[o + 1u];
+        let o = at + j * 2u;
+        let w0 = values[o];
+        let w1 = values[o + 1u];
         let steps = vec3<u32>(w0 & 0x1fffffu, (w0 >> 21u) | ((w1 & 0x3ffu) << 11u), (w1 >> 10u) & 0x1fffffu);
         return grid.xyz + grid.w * vec3<f32>(steps);
     }
-    let o = pageBase(index) + j * 3u;
-    return bitcast<vec3<f32>>(vec3<u32>(positions[o], positions[o + 1u], positions[o + 2u]));
+    let o = at + j * 3u;
+    return bitcast<vec3<f32>>(vec3<u32>(values[o], values[o + 1u], values[o + 2u]));
 }
 
 /** the unit rotation of store index \`index\`, as stored (the identity where none) */
 fn rotationOf(index: u32) -> vec4<f32> {
-    let o = pageBase(index) + PageSize * positionWords() + (index % PageSize) * rotationWords();
+    let page = index / PageSize;
+    // (a page its particles' positions, then their rotations)
+    let count = tables[page * 4u + 1u].z;
+    let o = placeOf(page).y + count * positionWords() + (index % PageSize) * rotationWords();
     var q = vec4<f32>(0.0, 0.0, 0.0, 1.0);
     if (uParams.uRotations == 1) {
-        q = bitcast<vec4<f32>>(vec4<u32>(positions[o], positions[o + 1u], positions[o + 2u], positions[o + 3u]));
+        q = bitcast<vec4<f32>>(vec4<u32>(values[o], values[o + 1u], values[o + 2u], values[o + 3u]));
     } else if (uParams.uRotations == 2) {
-        q = vec4<f32>(unpack2x16snorm(positions[o]), unpack2x16snorm(positions[o + 1u]));
+        q = vec4<f32>(unpack2x16snorm(values[o]), unpack2x16snorm(values[o + 1u]));
     }
     let n = length(q);
     return select(vec4<f32>(0.0, 0.0, 0.0, 1.0), q / n, n > 0.0);
@@ -139,11 +128,11 @@ fn rotationOf(index: u32) -> vec4<f32> {
 `;
 
 /**
- * A page store's particle composed (see `paged-cull.ts`), when its page is written: its run by a binary search of the
- * page's (or its member a particle, its extras'), its position and rotation as stored (`composePages`: a page and its
- * first pose slot each, \`NoIndex\` none: a template's page, its copies' poses composed by the cull from its values),
+ * A page store's particle composed (see `paged-cull.ts`), when its page is written: its member
+ * (`membershipOf`), its position and rotation as stored (`composePages`; one without pose slots a template's page, its
+ * copies' poses composed by the cull from its values),
  * its pose (`t = p - s R c`, the unit quaternion) at its slot: `t` and the scale, the quaternion snorm16, its store
- * index, its member (`NoIndex` none: a slot past its page's count, a target the placement left out); a workgroup a
+ * index, its member (a target the placement left out: none of its own, its slot not written); a workgroup a
  * group of a page's particles (`WorkgroupSizeX`, the cull's), its instances' centers' box into `groupBoxes` (two vec4s
  * a group; none: min above max), a page's with pose slots or not
  */
@@ -158,8 +147,9 @@ fn compose(g: u32) -> vec4<f32> {
     if (b >= u32(uParams.uComposeCount)) {
         return vec4<f32>(0.0);
     }
-    let page = composePages[b * 2u];
-    let poseFirst = composePages[b * 2u + 1u];
+    let page = composePages[b];
+    let place = placeOf(page);
+    let poseFirst = place.x;
     let j = g % PageSize;
     let info = tables[page * 4u + 1u];
     if (j >= info.z) {
@@ -169,16 +159,14 @@ fn compose(g: u32) -> vec4<f32> {
     let o = u32(uParams.uPoseBase) + (poseFirst + j) * 2u;
     let index = page * PageSize + j;
     let grid = bitcast<vec4<f32>>(tables[page * 4u]);
-    let m = membershipOf(info, tables[page * 4u + 2u].w, j);
+    let m = membershipOf(info, place.z, j);
     let member = m.member;
     let scale = m.scale;
+    // no instance of its own: its slot not written (another culler of the poses may draw it)
     if (member == NoIndex) {
-        if (posed) {
-            poses[o + 1u] = vec4<u32>(0u, 0u, index, NoIndex);
-        }
         return vec4<f32>(0.0);
     }
-    let p = positionOf(index, grid);
+    let p = positionOf(place.y, j, grid);
     if (!posed) {
         return vec4<f32>(p, scale);
     }
@@ -215,7 +203,7 @@ fn main(@builtin(global_invocation_id) gid: vec3<u32>, @builtin(local_invocation
     }
     let b = g / PageSize;
     if (lid == 0u && b < u32(uParams.uComposeCount)) {
-        let group = composePages[b * 2u] * (PageSize / WorkgroupSizeX) + (g % PageSize) / WorkgroupSizeX;
+        let group = composePages[b] * (PageSize / WorkgroupSizeX) + (g % PageSize) / WorkgroupSizeX;
         // its largest scale in w: its sphere padded by the largest reach times it (\`groupState\`)
         groupBoxes[group * 2u] = vec4<f32>(wgLo[0], wgScale[0]);
         groupBoxes[group * 2u + 1u] = vec4<f32>(wgHi[0], 0.0);
@@ -256,7 +244,7 @@ fn copyQ(c: u32) -> vec4<f32> {
 fn copySphere(c: u32) -> vec4<f32> {
     return bitcast<vec4<f32>>(tables[u32(uParams.uCopiesBase) + 4u * c + 2u]);
 }
-/** copy c's template's radius about its center and its block's largest scale (below 0: none known) */
+/** copy c's template's radius about its center and its block's largest scale */
 fn copyBounds(c: u32) -> vec2<f32> {
     return bitcast<vec4<f32>>(tables[u32(uParams.uCopiesBase) + 4u * c + 3u]).xy;
 }
@@ -274,9 +262,9 @@ fn copyGroup(c: u32) -> u32 {
     return u32(bitcast<vec4<f32>>(tables[u32(uParams.uCopiesBase) + 4u * c + 3u]).w);
 }
 
-/** page p's value block (\`NoIndex\` none: not written, a leaf page not resident) */
-fn valueBlockOf(p: u32) -> u32 {
-    return tables[u32(uParams.uValueBlocksBase) + p / 4u][p % 4u];
+/** whether page p's values are written (a leaf page's: resident) */
+fn isPageWritten(p: u32) -> bool {
+    return tables[u32(uParams.uPlacesBase) + p].y != NoIndex;
 }
 
 /** v turned by the unit quaternion q: v + 2 w (q × v) + 2 q × (q × v) */
@@ -325,7 +313,7 @@ fn copyLevel(c: u32, levels: u32) -> u32 {
     // spread by the copy's placement (\`levelSpreadAt\`): the copies at one distance change level over a range of
     // distances
     let allowance = copyAllowance(dot(uParams.uCameraPlane.xyz, center.xyz) + uParams.uCameraPlane.w,
-        levelSpreadAt(copyT(c)));
+        levelSpreadAt(copyT(c), uParams.uLevelSpread));
     // a budget's bias (\`uCoarseBias\`): a copy at level 1 or coarser a level coarser a step, its coarsest at most; one
     // at level 0 whole, split and wanting its leaves under any. Why: a copy filling the view drawn coarse is the error a
     // budget must not make; the far copies hold most of the primitives
@@ -342,7 +330,7 @@ fn copyLevel(c: u32, levels: u32) -> u32 {
  */
 fn isNear(c: u32, p: vec3<f32>) -> bool {
     let spacing = copySphere(c).w * uParams.uObjectScale;
-    let allowance = copyAllowance(dot(uParams.uCameraPlane.xyz, p) + uParams.uCameraPlane.w, levelSpreadAt(copyT(c)));
+    let allowance = copyAllowance(dot(uParams.uCameraPlane.xyz, p) + uParams.uCameraPlane.w, levelSpreadAt(copyT(c), uParams.uLevelSpread));
     return !(2.0 * spacing <= allowance);
 }
 
@@ -407,8 +395,8 @@ fn secondPhase() -> bool {
 
 /**
  * Group \`local\` of selected entry \`k\` (a page's group of \`WgKeys\` particles, its centers' box \`groupBoxes\`, the
- * compose's) tested whole, its sphere padded by the largest particle sphere (\`uMaxReach\`): outside the frustum none
- * of its particles tested (1); against the pyramid in the first phase occluded none (1), the group marked (a bit a
+ * compose's) tested whole, its sphere padded by the largest particle sphere (\`uMaxReach\`): outside the frustum or the
+ * object's distance range none of its particles tested (1); against the pyramid in the first phase occluded none (1), the group marked (a bit a
  * group after the particles'); in the second a marked group occluded again none (1), else all its particles tested (2:
  * none of them marked in the first), one not occluded whole none where none of its particles is marked (1). Not with
  * the ghost (what the clip objects remove drawn whatever the frustum). A group's box, not its page's: a page a tile's
@@ -439,6 +427,8 @@ fn groupState(k: u32, local: u32) -> u32 {
         let entryGroup = k * (PageSize / WgKeys) + local;
         let word = u32(uParams.uPageBitsBase) + entryGroup / 32u;
         let bit = 1u << (entryGroup % 32u);
+        // its distances from the camera's plane, against the object's range (\`uBand\`)
+        let d = dot(uParams.uCameraPlane.xyz, sphere.xyz) + uParams.uCameraPlane.w;
         var marked = false;
         if (tested) {
             marked = (atomicLoad(&occludedBits[word]) & bit) != 0u;
@@ -446,8 +436,9 @@ fn groupState(k: u32, local: u32) -> u32 {
         if (all(lo <= hi) && (outside(uParams.uPlane0, sphere.xyz, sphere.w) ||
             outside(uParams.uPlane1, sphere.xyz, sphere.w) || outside(uParams.uPlane2, sphere.xyz, sphere.w) ||
             outside(uParams.uPlane3, sphere.xyz, sphere.w) || outside(uParams.uPlane4, sphere.xyz, sphere.w) ||
-            outside(uParams.uPlane5, sphere.xyz, sphere.w))) {
-            // outside the frustum whole
+            outside(uParams.uPlane5, sphere.xyz, sphere.w) ||
+            d + sphere.w < uParams.uBand.x || d - sphere.w > uParams.uBand.y)) {
+            // outside the frustum or the range whole: a layer whose range nothing in view reaches tests no particle
             state = 1u;
         } else if (secondPhase() && k >= firstSelected()) {
             // a copy the first phase left out (occluded whole), shown by the frame's pyramid: its groups tested
@@ -501,12 +492,8 @@ ${entries_wgsl}
 ${phases_wgsl}
 ${paged_stages_wgsl}
 
-fn poseFirst(page: u32) -> u32 {
-    return tables[u32(uParams.uPoseFirstsBase) + page / 4u][page % 4u];
-}
-
 struct Instance {
-    /** its run's index in the runs' section (the workgroup's keys), NoIndex where its members are a particle */
+    /** its run's word in \`values\` (the workgroup's keys), NoIndex where its members are a particle */
     run: u32,
     /** at its level (\`level\`) */
     visible: bool,
@@ -580,6 +567,22 @@ fn stageBefore(first: u32, s: u32) -> u32 {
         b--;
     }
     return b;
+}
+
+/**
+ * the sphere an instance's level is picked by (\`pickStage\`), as drawn: its bounding sphere where its particle turns it
+ * (\`MemberOffset\`), whatever point of it the particle places; \`s\`, about its particle, where the two are one. \`stored\` its particle before the transient transform
+ */
+fn levelSphere(member: u32, index: u32, copy: u32, stored: vec3<f32>, reach: f32, s: vec4<f32>) -> vec4<f32> {
+    let r = memberRow(member);
+    if (r.count < 2u || all(r.offset == vec3<f32>(0.0))) {
+        return s;
+    }
+    var o = turnByQuat(rotationOf(index), r.offset);
+    if (copy != NoIndex) {
+        o = turnByQuat(copyQ(copy), o);
+    }
+    return moved(vec4<f32>(stored + reach * o, reach * max(1.0 - length(r.offset), 0.0)));
 }
 
 /**
@@ -687,13 +690,14 @@ fn setBand(p: ptr<function, Picked>, first: u32, b: u32, end: f32, share: f32, s
 /**
  * Whether the sphere raster draws an instance at \`p\` of reach \`radius\` (its scale \`scale\`) at its stage (\`picked\`,
  * uRasterRadius above 0, as the merged culler's \`rasterized\`): in front of the near plane, its stage's largest sphere at
- * its scale (its row's) at most uRasterRadius pixels across at its nearest point
+ * its scale and the object's (its row's) at most uRasterRadius pixels across at its nearest point. As the records'
+ * prediction (\`predictStoreRecords\`), which leaves out the impostors of a member all the raster's
  */
 fn rasterized(p: vec3<f32>, radius: f32, scale: f32, picked: Picked, spread: f32) -> bool {
     if (uParams.uRasterRadius <= 0.0) {
         return false;
     }
-    let r = scale * stageFloat(picked.row, ${StageLargest}u);
+    let r = scale * uParams.uObjectScale * stageFloat(picked.row, ${StageLargest}u);
     if (!(r > 0.0)) {
         return false;
     }
@@ -767,12 +771,13 @@ fn instance(g: u32, pageOf: u32) -> Instance {
     let copy = activeCopy(a);
     let j = g % PageSize;
     let info = tables[page * 4u + 1u];
-    let first = poseFirst(page);
+    let place = placeOf(page);
+    let first = place.x;
     // a page drawn as it is by its pose slots; a template's (a copy's) none: composed from its values (\`composeCopy\`)
     if (j >= info.z || (copy == NoIndex && (first == NoIndex || first + j >= u32(uParams.uPoseRoom)))) {
         return r;
     }
-    let m = membershipOf(info, tables[page * 4u + 2u].w, j);
+    let m = membershipOf(info, place.z, j);
     r.run = m.run;
     let member = m.member;
     if (member == NoIndex) {
@@ -787,7 +792,7 @@ fn instance(g: u32, pageOf: u32) -> Instance {
         return r;
     }
     // a template's particle where its copy places it
-    var stored = positionOf(index, bitcast<vec4<f32>>(tables[page * 4u]));
+    var stored = positionOf(place.y, j, bitcast<vec4<f32>>(tables[page * 4u]));
     r.local = stored;
     r.scale = scale;
     if (copy != NoIndex) {
@@ -799,11 +804,12 @@ fn instance(g: u32, pageOf: u32) -> Instance {
     let radius = s.w;
     // its stage (\`pickStage\`: its member's ranges; none: drawn at none), by its distance spread by its own
     // placement (\`levelSpreadAt\`; a copy's particle where its copy places it, without the transient transform): the
-    // particles of a copy at one distance (a membrane's lipids) change level over a range of distances too. By the
-    // member's reach; the frustum, the clips, the pyramid and the raster's size test by the stage's corrected reach (its
-    // larger spheres, \`getStageReach\`), the member's where the rows have none
-    let spread = levelSpreadAt(stored);
-    let picked = pickStage(member, dot(uParams.uCameraPlane.xyz, p) + uParams.uCameraPlane.w, radius, spread);
+    // particles of a copy at one distance (a membrane's lipids) change level over a range of distances too. By its
+    // bounding sphere (\`levelSphere\`); the frustum, the clips, the pyramid and the raster's size test by the stage's
+    // corrected reach (its larger spheres, \`getStageReach\`), the member's where the rows have none
+    let spread = levelSpreadAt(stored, uParams.uLevelSpread);
+    let ls = levelSphere(member, index, copy, stored, md.w * scale, s);
+    let picked = pickStage(member, dot(uParams.uCameraPlane.xyz, ls.xyz) + uParams.uCameraPlane.w, ls.w, spread);
     var reach = radius;
     if (picked.stage < levelCount()) {
         reach = max(radius, stageFloat(picked.row, ${StageReach}u) * scale * uParams.uObjectScale);
@@ -897,15 +903,13 @@ fn workgroupKey(r: Instance, first: u32) -> u32 {
 /** the stage row's region of a workgroup's key (\`member * levels + level\`): its run's member and its level */
 fn keyRow(first: u32, key: u32) -> u32 {
     let k = key / 2u;
-    let run = tables[u32(uParams.uRunsBase) + first + k / levelCount()];
-    return run.z * levelCount() + k % levelCount();
+    return runMember(first + k / levelCount()) * levelCount() + k % levelCount();
 }
 
 /** the region of a workgroup's key: its run's member and its level, the raster's or not */
 fn keyRegion(first: u32, key: u32) -> u32 {
     let k = key / 2u;
-    let run = tables[u32(uParams.uRunsBase) + first + k / levelCount()];
-    return regionOf(key % 2u == 1u, run.z, k % levelCount());
+    return regionOf(key % 2u == 1u, runMember(first + k / levelCount()), k % levelCount());
 }
 `;
 
@@ -1126,7 +1130,7 @@ fn main(@builtin(global_invocation_id) gid: vec3<u32>) {
     if (c != NoIndex) {
         let w = activeWord(a);
         // a leaf page not written: not drawn (its copy split or held coarse where it lacks it in view, below)
-        if (valueBlockOf(w & ${PagedEntryPageMask}u) == NoIndex) {
+        if (!isPageWritten(w & ${PagedEntryPageMask}u)) {
             return;
         }
         let levels = (w >> ${PagedEntryLevelsShift}u) & 7u;
@@ -1157,7 +1161,7 @@ fn main(@builtin(global_invocation_id) gid: vec3<u32>) {
             return;
         }
         let b = copyBounds(c);
-        let known = uParams.uGhost == 0 && b.x >= 0.0 && b.y >= 0.0;
+        let known = uParams.uGhost == 0 && b.x >= 0.0;
         if (uParams.uSelectAppend != 0 && !known) {
             return;
         }
@@ -1233,14 +1237,14 @@ fn main(@builtin(global_invocation_id) gid: vec3<u32>) {
     }
     let page = w & ${PagedEntryPageMask}u;
     // a page written wanted too (kept: \`PagedLeafReleaseMs\`), its copy lacking none
-    let written = valueBlockOf(page) != NoIndex;
+    let written = isPageWritten(page);
     let lo = bitcast<vec4<f32>>(tables[page * 4u + 2u]).xyz;
     let hi = bitcast<vec4<f32>>(tables[page * 4u + 3u]).xyz;
     if (!all(lo <= hi)) {
         return;
     }
     let scale = copyBounds(c).y;
-    let pad = uParams.uMaxReach * select(1.0, max(scale, 1.0), scale >= 0.0);
+    let pad = uParams.uMaxReach * max(scale, 1.0);
     let s = moved(vec4<f32>(copyPoint(c, (lo + hi) * 0.5), length(hi - lo) * 0.5 + pad));
     let bit = 1u << (page % 32u);
     if (inFrustum(s)) {

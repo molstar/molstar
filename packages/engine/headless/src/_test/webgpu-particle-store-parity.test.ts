@@ -5,14 +5,10 @@
  */
 
 import { afterAll, beforeAll, describe, expect, it, vi } from 'vitest';
-import { OrderedSet } from '@molstar/core/data/int';
-import { PCG } from '@molstar/core/data/util/hash-functions';
 import { Box3D } from '@molstar/core/math/geometry';
-import { Mat4, Vec3 } from '@molstar/core/math/linear-algebra';
+import { Mat4, Quat, Vec3 } from '@molstar/core/math/linear-algebra';
 import { Task } from '@molstar/core/task';
-import { Color } from '@molstar/core/util/color';
 import { now } from '@molstar/core/util/now';
-import { ParamDefinition as PD } from '@molstar/core/util/param-definition';
 import type { ValueCell } from '@molstar/core/util/value-cell';
 import { BoundingSphereHelper } from '@molstar/debug-helpers-extension/bounding-sphere-helper';
 import { ObjExporter } from '@molstar/geo-export-extension/obj-exporter';
@@ -21,82 +17,35 @@ import { Renderer } from '@molstar/graphics/gl/renderer';
 import { Scene } from '@molstar/graphics/gl/scene';
 import type { WebGPUContext } from '@molstar/graphics/gl/webgpu/context';
 import { getMergedMembers, isMergedRenderObject } from '@molstar/graphics/gl/render-object';
-import { ParticleTargetRepresentationProvider } from '@molstar/graphics/repr/particles/representation/target/representation';
-import { ColorTheme } from '@molstar/graphics/theme/color';
-import { BuiltInColorThemes } from '@molstar/graphics/theme/color/catalog';
-import { SizeTheme } from '@molstar/graphics/theme/size';
+import { getTargetBoundarySphere } from '@molstar/graphics/repr/particles/representation/target/values';
 import { Particle, type ParticleList, type ParticleTarget } from '@molstar/model/model/particles/particle-list';
 import { ParticleNesting } from '@molstar/model/model/particles/particle-nesting';
 import { ParticleSlots } from '@molstar/model/model/particles/particle-slots';
 import { ParticleTiles } from '@molstar/model/model/particles/particle-tiles';
 import { DefaultPluginSpec } from '@molstar/engine/default-spec';
 import { drawSettled } from './level-change.js';
+import {
+  countDiffering,
+  createMolecule,
+  createNested,
+  createSheet,
+  getSheetCenter,
+  isOnStore,
+  readImage,
+  SheetStep,
+  stubImageData,
+  type TargetRepr,
+  type TargetReprOptions,
+  withTargetRepr,
+} from './target-sheet.js';
 import { WebGPU } from './webgpu-module.js';
 import { createWebGPUPlugin } from './webgpu-plugin.js';
 
 // What a page store's list shares with one off it beyond its plain picture (particle-store.md §5): the layers of a loci,
 // the caps of cut surfaces, its copies as the geometry export and the debug helpers read them.
 
-const Side = 4;
-const Step = 45;
 const Size = 200;
-const Center = Vec3.create(1.5 * Step, 1.5 * Step, 0);
-
-/** a wound chain with a trace: spheres, a ribbon, a closed surface */
-function createMolecule(k: number, count = 80): ParticleTarget {
-  const n = 24;
-  const pcg = new PCG(3 + k);
-  const at = Float32Array.from({ length: n * 3 }, (_, v) => {
-    const i = Math.floor(v / 3);
-    const a = i * 0.55 + k;
-    return [(i - n / 2) * 0.9, Math.sin(a) * (5 + k * 2), Math.cos(a) * 6][v % 3];
-  });
-  return {
-    kind: 'sites',
-    sites: {
-      count,
-      positions: Float32Array.from(
-        { length: count * 3 },
-        (_, v) => at[(Math.floor(v / 3) % n) * 3 + (v % 3)] + (pcg.float() - 0.5) * 6,
-      ),
-      radii: new Float32Array(count).fill(1.8),
-      elements: Uint8Array.from({ length: count }, (_, i) => [6, 7, 8][i % 3]),
-      trace: {
-        count: n,
-        positions: at,
-        directions: Float32Array.from({ length: n * 3 }, (_, v) => [0, 1, 0][v % 3]),
-        kinds: Uint8Array.from({ length: n }, (_, i) => (i < 12 ? 1 : 0)),
-        caps: Uint8Array.from({ length: n }, (_, i) => (i === 0 ? 1 : i === n - 1 ? 2 : 0)),
-        before: Uint8Array.from({ length: n }, (_, i) => Math.min(2, i)),
-        after: Uint8Array.from({ length: n }, (_, i) => Math.min(2, n - 1 - i)),
-      },
-    },
-    center: Vec3.create(1, 2, 0),
-  } as ParticleTarget;
-}
-
-/** a sheet of turned copies of two targets, in no order of their place */
-function createSheet(spheres?: number): ParticleList {
-  const count = Side * Side;
-  const coordinates = new Float32Array(count * 3);
-  const rotations = new Float32Array(count * 4);
-  const targets = new Int32Array(count);
-  for (let i = 0; i < count; ++i) {
-    const c = (i * 7) % count;
-    coordinates.set([(c % Side) * Step, Math.floor(c / Side) * Step, 0], i * 3);
-    rotations.set([0, 0, Math.sin(c), Math.cos(c)], i * 4);
-    targets[i] = c % 2;
-  }
-  return Particle.create({
-    label: 'sheet',
-    coordinates,
-    rotations: rotations as never,
-    targets,
-    entities: targets,
-    entityInfo: new Map([0, 1].map((k) => [k, { name: `${k}` }])),
-    targetMapping: new Map([0, 1].map((k) => [k, createMolecule(k, spheres)])),
-  } as never);
-}
+const Center = getSheetCenter(4);
 
 /** a wall of spheres that hides the sheet from below */
 function createWall(): ParticleList {
@@ -132,20 +81,6 @@ function createSlots(sheet: ParticleList) {
   ]);
 }
 
-/** two copies of the sheet, the second turned, and a molecule by itself */
-function createNested(sheet: ParticleList) {
-  return Particle.create({
-    label: 'nested',
-    coordinates: Float32Array.of(0, 0, 0, 260, 0, 0, 130, 130, 0),
-    rotations: Float32Array.of(0, 0, 0, 1, 0, 0, Math.SQRT1_2, Math.SQRT1_2, 0, 0, 0, 1) as never,
-    targets: Int32Array.of(0, 0, 1),
-    targetMapping: new Map<number, ParticleTarget>([
-      [0, { kind: 'particles', particles: sheet, center: Vec3.clone(Center) }],
-      [1, createMolecule(0, 6)],
-    ]),
-  } as never);
-}
-
 const PixelCut = {
   variant: 'pixel',
   objects: [
@@ -167,18 +102,7 @@ describe.skipIf(!WebGPU.module)('a page store against the list off it on WebGPU'
   /** the canvas's */
   let renderer: Renderer;
   beforeAll(async () => {
-    if (typeof ImageData === 'undefined') {
-      vi.stubGlobal(
-        'ImageData',
-        class {
-          constructor(
-            readonly data: Uint8ClampedArray,
-            readonly width: number,
-            readonly height: number,
-          ) {}
-        },
-      );
-    }
+    stubImageData();
     const create = vi.spyOn(Renderer, 'create');
     plugin = await createWebGPUPlugin(DefaultPluginSpec(), { width: Size, height: Size });
     await plugin.init();
@@ -192,89 +116,32 @@ describe.skipIf(!WebGPU.module)('a page store against the list off it on WebGPU'
   const sheet = createSheet();
   const some = [1, 4, 6, 9, 11, 14];
 
-  interface Options {
-    list?: ParticleList;
-    pageStore: 'auto' | 'on';
-    type: string;
-    props?: object;
-    structure?: object;
-    /** levels of detail, as by default; else none */
-    levels?: boolean;
-    /** the particles overpainted green */
-    overpaint?: readonly number[];
-    /** the list they are of, `list` by default */
-    lociList?: ParticleList;
-    color?: 'particle-entity' | 'particle-index';
-    transform?: Mat4;
-    /** what the view is about, and how far around it */
-    target?: Vec3;
-    radius?: number;
-  }
-  type Repr = ReturnType<typeof ParticleTargetRepresentationProvider.factory>;
-
-  async function withRepr<T>(o: Options, f: (repr: Repr) => Promise<T>) {
-    const canvas = plugin.canvas3d!;
-    const graphics = canvas.graphics as WebGPUContext;
-    const list = o.list ?? sheet;
-    const themes = {
-      colorThemeRegistry: ColorTheme.createRegistry(),
-      sizeThemeRegistry: SizeTheme.createRegistry(),
-    };
-    const provider = ParticleTargetRepresentationProvider;
-    const repr = provider.factory({ graphics, ...themes } as never, provider.getParams);
-    try {
-      const name = o.color ?? 'particle-index';
-      themes.colorThemeRegistry.add(BuiltInColorThemes[name] as never);
-      const ctx = { particles: list } as never;
-      const params = PD.getDefaultValues(themes.colorThemeRegistry.get(name).getParams(ctx));
-      repr.setTheme({ ...repr.theme, color: themes.colorThemeRegistry.create(name, ctx, params) });
-      const props = PD.getDefaultValues(provider.getParams(themes as never, list));
-      await repr
-        .createOrUpdate(
-          {
-            ...props,
-            ...(o.levels ? {} : { lodPixelSize: 0 }),
-            ...o.props,
-            pageStore: o.pageStore,
-            structure: { ...props.structure, type: o.type, ...(o.levels ? {} : { lodTolerance: 0 }), ...o.structure },
-          } as never,
-          list,
-        )
-        .run();
-      const state: { transform?: Mat4; overpaint?: object } = {};
-      if (o.transform) state.transform = o.transform;
-      if (o.overpaint) {
-        const loci = Particle.Loci(o.lociList ?? list, OrderedSet.ofSortedArray(o.overpaint as never));
-        state.overpaint = { kind: 'particle-loci', layers: [{ loci, color: Color(0x00ff00), clear: false }] };
-      }
-      repr.setState(state as never);
-      canvas.add(repr);
-      canvas.commit(true);
-      canvas.camera.setState(canvas.camera.getFocus(o.target ?? Center, o.radius ?? 90), 0);
-      return await f(repr);
-    } finally {
-      canvas.remove(repr);
-      canvas.commit(true);
-      repr.destroy();
-    }
-  }
-  const onStore = (repr: Repr) => repr.renderObjects.every((r) => isMergedRenderObject(r) && !!r.merged.source?.paged);
+  type Options = Omit<TargetReprOptions, 'list' | 'target'> & Partial<TargetReprOptions>;
+  const withRepr = <T>(o: Options, f: (repr: TargetRepr) => Promise<T>) =>
+    withTargetRepr(plugin.canvas3d!, { list: sheet, target: Center, ...o }, f);
+  const onStore = isOnStore;
 
   async function draw(o: Options) {
     return withRepr(o, async (repr) => {
       const canvas = plugin.canvas3d!;
       await canvas.whenLevelsMade();
       await drawSettled(canvas, 5);
-      const data = new Uint8Array((await (canvas.graphics as WebGPUContext).readDrawingBuffer()).data);
-      return { data, onStore: onStore(repr) };
+      return { data: await readImage(canvas), onStore: onStore(repr) };
     });
   }
-  function countDiffering(a: Uint8Array, b: Uint8Array) {
-    let n = 0;
-    for (let i = 0; i < a.length; i += 4) {
-      if (Math.max(...[0, 1, 2].map((c) => Math.abs(a[i + c] - b[i + c]))) > 16) n += 1;
+  /** the hues of the pixels drawn (levels tinted), those of a few pixels left out */
+  function getTints(data: Uint8Array) {
+    const counts = new Map<number, number>();
+    for (let i = 0; i < data.length; i += 4) {
+      const [r, g, b] = [data[i], data[i + 1], data[i + 2]];
+      const max = Math.max(r, g, b);
+      const range = max - Math.min(r, g, b);
+      if (range < 60) continue;
+      const h = max === r ? (g - b) / range : max === g ? 2 + (b - r) / range : 4 + (r - g) / range;
+      const hue = Math.round(((h + 6) % 6) * 2) % 12;
+      counts.set(hue, (counts.get(hue) ?? 0) + 1);
     }
-    return n;
+    return [...counts].filter(([, n]) => n > 20).length;
   }
   /** `o` drawn the same on the store as off it, and otherwise than `than` (what it shows is seen) */
   async function expectSame(o: Omit<Options, 'pageStore'>, than: Partial<Options>, seen = 100) {
@@ -286,6 +153,182 @@ describe.skipIf(!WebGPU.module)('a page store against the list off it on WebGPU'
     // spheres and surfaces overlapping at one depth: a few pixels either way
     expect(countDiffering(off.data, on.data)).toBeLessThan(40);
   }
+
+  it('changes the level of its copies at once where the spread is set off, the camera still', async () => {
+    const canvas = plugin.canvas3d!;
+    const setRenderer = (props: object) => canvas.setProps({ renderer: { ...canvas.props.renderer, ...props } });
+    const image = async () => {
+      await canvas.whenLevelsMade();
+      await drawSettled(canvas, 5);
+      return new Uint8Array((await (canvas.graphics as WebGPUContext).readDrawingBuffer()).data);
+    };
+    const { mode } = canvas.props.camera;
+    // of one size on screen everywhere in an orthographic view: no distance to spread
+    canvas.setProps({ camera: { ...canvas.props.camera, mode: 'perspective' } });
+    // each draw tinted by its level
+    setRenderer({ debugLevels: true });
+    const list = createSheet(3000);
+    try {
+      const drawn = [];
+      for (const pageStore of ['auto', 'on'] as const) {
+        const o = { list, type: 'spacefill', levels: true, pageStore, radius: 170 };
+        drawn.push(
+          await withRepr(o, async (repr) => {
+            expect(onStore(repr)).toBe(pageStore === 'on');
+            const spread = await image();
+            setRenderer({ levelSpread: 0 });
+            const still = await image();
+            // as a view culled anew
+            const state = canvas.camera.getSnapshot();
+            canvas.camera.setState({ ...state, radius: state.radius * 1.5 }, 0);
+            await image();
+            canvas.camera.setState(state, 0);
+            const again = await image();
+            setRenderer({ levelSpread: 0.5 });
+            return { spread, still, again };
+          }),
+        );
+      }
+      for (const { spread, still, again } of drawn) {
+        expect(countDiffering(spread, still)).toBeGreaterThan(30);
+        expect(countDiffering(still, again)).toBe(0);
+        // one level
+        expect(getTints(still)).toBe(1);
+        expect(getTints(spread)).toBe(2);
+      }
+    } finally {
+      setRenderer({ debugLevels: false, levelSpread: 0.5 });
+      canvas.setProps({ camera: { ...canvas.props.camera, mode } });
+    }
+  });
+
+  it('changes the level of a copy placed far off its middle at the same distance', Medium, async () => {
+    const canvas = plugin.canvas3d!;
+    const setRenderer = (props: object) => canvas.setProps({ renderer: { ...canvas.props.renderer, ...props } });
+    const { mode } = canvas.props.camera;
+    canvas.setProps({ camera: { ...canvas.props.camera, mode: 'perspective' } });
+    setRenderer({ debugLevels: true, levelSpread: 0 });
+    // each copy its middle 30 Å to another side of its particle, toward the view and away from it too
+    const list = createSheet();
+    const rotations = new Float32Array(list.count * 4);
+    for (let i = 0; i < list.count; ++i) rotations.set([0, Math.sin(i * 0.7), 0, Math.cos(i * 0.7)], i * 4);
+    const targets = new Map([0, 1].map((k) => [k, { ...createMolecule(k), center: Vec3.create(30, 0, 0) }]));
+    const turned = Particle.create({ ...list, rotations, targets: list.targets, targetMapping: targets } as never);
+    try {
+      const drawn = [];
+      for (const pageStore of ['auto', 'on'] as const) {
+        const o = { list: turned, type: 'cartoon', levels: true, pageStore };
+        drawn.push(
+          await withRepr(o, async (repr) => {
+            expect(onStore(repr)).toBe(pageStore === 'on');
+            const images = [];
+            for (let radius = 100; radius < 1000; radius *= 1.12) {
+              canvas.camera.setState(canvas.camera.getFocus(Center, radius), 0);
+              await canvas.whenLevelsMade();
+              await drawSettled(canvas, 5);
+              images.push(new Uint8Array((await (canvas.graphics as WebGPUContext).readDrawingBuffer()).data));
+            }
+            return images;
+          }),
+        );
+      }
+      const [off, on] = drawn;
+      // drawn at more than one level over the distances
+      expect(getTints(Uint8Array.from(off.flatMap((d) => [...d])))).toBeGreaterThan(1);
+      for (let i = 0; i < off.length; ++i) expect(countDiffering(off[i], on[i])).toBeLessThan(20);
+    } finally {
+      setRenderer({ debugLevels: false, levelSpread: 0.5 });
+      canvas.setProps({ camera: { ...canvas.props.camera, mode } });
+    }
+  });
+
+  it.each([
+    ['spacefill', false],
+    ['cartoon', false],
+    ['spacefill', true],
+  ] as const)(
+    'changes the level of a copy whatever point of it places it: %s, of a template: %s',
+    Medium,
+    async (type, nested) => {
+      const canvas = plugin.canvas3d!;
+      const setRenderer = (props: object) => canvas.setProps({ renderer: { ...canvas.props.renderer, ...props } });
+      const { mode } = canvas.props.camera;
+      canvas.setProps({ camera: { ...canvas.props.camera, mode: 'perspective' } });
+      setRenderer({ debugLevels: true, levelSpread: 0 });
+      // the same copies placed by their spheres' centers and by points 30 Å off them
+      const rotations = new Float32Array(sheet.count * 4);
+      for (let i = 0; i < sheet.count; ++i) rotations.set([0, Math.sin(i * 0.7), 0, Math.cos(i * 0.7)], i * 4);
+      const place = (offset: number) => {
+        const list = createSheet(3000);
+        const coordinates = Float32Array.from(list.coordinates);
+        const targets = [0, 1].map((k) => createMolecule(k, 3000));
+        const targetMapping = new Map(
+          targets.map((t, k) => {
+            const center = Vec3.clone(getTargetBoundarySphere(t)!.center);
+            center[0] += offset;
+            return [k, { ...t, center }];
+          }),
+        );
+        for (let i = 0; i < list.count; ++i) {
+          const by = Vec3.create(offset, 0, 0);
+          Vec3.transformQuat(by, by, Quat.fromArray(Quat(), rotations, i * 4));
+          for (let a = 0; a < 3; ++a) coordinates[i * 3 + a] += by[a];
+        }
+        const placed = Particle.create({ ...list, coordinates, rotations, targetMapping } as never);
+        return nested ? createNested(placed) : placed;
+      };
+      try {
+        const drawn = [];
+        for (const offset of [0, 30]) {
+          const o = { list: place(offset), type, levels: true, pageStore: 'on' as const };
+          drawn.push(
+            await withRepr(o, async (repr) => {
+              expect(onStore(repr)).toBe(true);
+              const images = [];
+              for (let radius = 120; radius < 420; radius *= 1.06) {
+                canvas.camera.setState(canvas.camera.getFocus(Center, radius), 0);
+                await canvas.whenLevelsMade();
+                await drawSettled(canvas, 5);
+                images.push(new Uint8Array((await (canvas.graphics as WebGPUContext).readDrawingBuffer()).data));
+              }
+              return images;
+            }),
+          );
+        }
+        const [middle, off] = drawn;
+        expect(getTints(Uint8Array.from(middle.flatMap((d) => [...d])))).toBeGreaterThan(1);
+        for (let i = 0; i < off.length; ++i) expect(countDiffering(middle[i], off[i])).toBeLessThan(20);
+      } finally {
+        setRenderer({ debugLevels: false, levelSpread: 0.5 });
+        canvas.setProps({ camera: { ...canvas.props.camera, mode } });
+      }
+    },
+  );
+
+  it.each(['spacefill', 'cartoon', 'gaussian-surface'])(
+    'draws the sides of each copy by the quality of its target: %s',
+    Medium,
+    async (type) => {
+      // a small target and one of many atoms, of a lower quality
+      const small = createMolecule(0);
+      const large = createMolecule(1, 100_001);
+      const targetMapping = new Map([small, large].map((t, k) => [k, t]));
+      const list = Particle.create({ ...createSheet(), targetMapping } as never);
+      for (const pageStore of ['auto', 'on'] as const) {
+        const sides = await withRepr({ list, type, pageStore }, async (repr) => {
+          expect(onStore(repr)).toBe(pageStore === 'on');
+          await plugin.canvas3d!.whenLevelsMade();
+          return repr.renderObjects.map(
+            (r) => (r.values as { uDoubleSided: ValueCell<boolean> }).uDoubleSided.ref.value,
+          );
+        });
+        expect(sides.sort(), pageStore).toEqual([false, true]);
+      }
+      // cut open, by pixel: the insides of the one seen, not of the other (of spheres their caps are)
+      if (type === 'cartoon')
+        await expectSame({ list, type, props: { clip: PixelCut } }, { structure: { quality: 'highest' } }, 20);
+    },
+  );
 
   it('draws the layers of a loci: an overpaint of some spheres', async () => {
     await expectSame({ type: 'spacefill', overpaint: some }, { overpaint: undefined });
@@ -326,16 +369,149 @@ describe.skipIf(!WebGPU.module)('a page store against the list off it on WebGPU'
 
   it('caps a surface the near plane cuts', Medium, async () => {
     await expectSame(
-      { type: 'gaussian-surface', target: Vec3.create(Step, Step, 0), radius: 5 },
+      { type: 'gaussian-surface', target: Vec3.create(SheetStep, SheetStep, 0), radius: 5 },
       { structure: { solidInterior: false } },
     );
+  });
+
+  it('draws no caps where the near plane cuts no copy but their sphere', Medium, async () => {
+    const canvas = plugin.canvas3d!;
+    const { calls } = canvas.graphics.stats;
+    const drawn = () => calls.indirect + calls.replayedIndirect;
+    const snapshot = canvas.camera.getSnapshot();
+    /** the draws of a frame at rest, the near plane `front` before the sheet, all of it in a sphere of about 120 */
+    const count = (front: number, solidInterior: boolean) =>
+      withRepr({ type: 'gaussian-surface', pageStore: 'on', structure: { solidInterior } }, async (repr) => {
+        const position = Vec3.create(Center[0], Center[1], 200);
+        canvas.camera.setState({ position, target: Center, radius: front, radiusMax: front }, 0);
+        expect(onStore(repr)).toBe(true);
+        await canvas.whenLevelsMade();
+        await drawSettled(canvas, 5);
+        // the least of several frames: until a cull's records are read back, at no set frame, the empty ones are drawn
+        // too
+        let least = Infinity;
+        for (let i = 0; i < 8; ++i) {
+          const before = drawn();
+          await drawSettled(canvas, 1);
+          least = Math.min(least, drawn() - before);
+        }
+        expect(least).toBeGreaterThan(0);
+        return least;
+      });
+    try {
+      expect(await count(60, true)).toBe(await count(60, false));
+      expect(await count(5, true)).toBeGreaterThan(await count(5, false));
+    } finally {
+      canvas.camera.setState(snapshot, 0);
+    }
+  });
+
+  it('caps by the near plane as the camera has it, the levels frozen or not', Medium, async () => {
+    const canvas = plugin.canvas3d!;
+    const { calls } = canvas.graphics.stats;
+    const snapshot = canvas.camera.getSnapshot();
+    const freeze = (freezeLevels: boolean) => canvas.setProps({ renderer: { ...canvas.props.renderer, freezeLevels } });
+    const look = (z: number) => {
+      const position = Vec3.create(Center[0], Center[1], z);
+      canvas.camera.setState({ position, target: Center, radius: 5, radiusMax: 5 }, 0);
+    };
+    const count = (solidInterior: boolean) =>
+      withRepr({ type: 'gaussian-surface', pageStore: 'on', structure: { solidInterior } }, async () => {
+        await canvas.whenLevelsMade();
+        look(260);
+        await drawSettled(canvas, 3);
+        freeze(true);
+        look(200);
+        await drawSettled(canvas, 5);
+        const before = calls.indirect + calls.replayedIndirect;
+        await drawSettled(canvas, 1);
+        freeze(false);
+        return calls.indirect + calls.replayedIndirect - before;
+      });
+    try {
+      expect(await count(true)).toBeGreaterThan(await count(false));
+    } finally {
+      freeze(false);
+      canvas.camera.setState(snapshot, 0);
+    }
+  });
+
+  it('caps the copies still drawn while an update moves them away', Medium, async () => {
+    const canvas = plugin.canvas3d!;
+    const { calls } = canvas.graphics.stats;
+    const snapshot = canvas.camera.getSnapshot();
+    const list = createSlots(sheet);
+    // both pages far behind, some of a target the store has no surface of yet: the update waits for it
+    const count = sheet.count;
+    const coordinates = Float32Array.from(sheet.coordinates as ArrayLike<number>);
+    for (let i = 0; i < count; ++i) coordinates[i * 3 + 2] = -300;
+    const away = Particle.create({
+      ...sheet,
+      coordinates,
+      targets: Int32Array.from({ length: count }, (_, i) => i % 3),
+      targetMapping: new Map([0, 1, 2].map((k) => [k, createMolecule(k)])),
+    } as never);
+    const page = (k: number) =>
+      Particle.subset(
+        away,
+        Int32Array.from({ length: count / 2 }, (_, i) => (k * count) / 2 + i),
+      );
+    const moved = ParticleSlots.update(
+      list,
+      [
+        { start: 0, list: page(0) },
+        { start: 32, list: page(1) },
+      ],
+      [0, 32],
+    );
+    try {
+      await withRepr({ list, type: 'gaussian-surface', pageStore: 'on' }, async (repr) => {
+        expect(onStore(repr)).toBe(true);
+        await canvas.whenLevelsMade();
+        let x = 0;
+        let time = now();
+        /** the draws of a frame, the camera moved a little each */
+        const frame = () => {
+          x += 0.01;
+          const position = Vec3.create(Center[0] + x, Center[1], 200);
+          canvas.camera.setState({ position, target: Center, radius: 5, radiusMax: 5 }, 0);
+          const before = calls.indirect + calls.replayedIndirect;
+          canvas.requestDraw();
+          canvas.tick((time += 100) as now.Timestamp, { isSynchronous: true });
+          return calls.indirect + calls.replayedIndirect - before;
+        };
+        let rest = 0;
+        for (let i = 0; i < 6; ++i) {
+          rest = frame();
+          await drawSettled(canvas, 1);
+        }
+        let done = false;
+        const update = repr
+          .createOrUpdate({}, moved)
+          .run()
+          .then(() => (done = true));
+        const during: number[] = [];
+        // at each of its steps: the store's pages changed at one, uploaded after the last
+        while (!done) {
+          during.push(frame());
+          await Promise.resolve();
+        }
+        await update;
+        // the copies with their caps till they are gone, the second with the store's pages moved already
+        const drawn = during.filter((n) => n > 0);
+        expect(drawn.length).toBeGreaterThan(1);
+        expect(new Set(drawn)).toEqual(new Set([rest]));
+      });
+    } finally {
+      canvas.camera.setState(snapshot, 0);
+    }
   });
 
   /** the exported faces: a face its material and its corners to 0.1 Å, sorted */
   async function exportFaces(
     o: Options,
-    before?: (repr: Repr) => unknown,
-    more?: { others: () => Repr['renderObjects']; onObject: (index: number) => void },
+    before?: (repr: TargetRepr) => unknown,
+    more?: { others: () => TargetRepr['renderObjects']; onObject: (index: number) => void },
   ) {
     return withRepr(o, async (repr) => {
       const graphics = plugin.canvas3d!.graphics;
@@ -540,11 +716,12 @@ describe.skipIf(!WebGPU.module)('a page store against the list off it on WebGPU'
   });
 
   /** the members' colors, a copy each */
-  const colorsOf = (repr: Repr) =>
+  const colorsOf = (repr: TargetRepr, layer: 'tColor' | 'tCopyColor' = 'tColor') =>
     repr.renderObjects.flatMap((r) =>
       isMergedRenderObject(r)
         ? getMergedMembers(r).map((m) => {
-            const { array } = m.values.tColor.ref.value;
+            const { array } = (m.values as unknown as Record<typeof layer, ValueCell<{ array: Uint8Array }>>)[layer].ref
+              .value;
             const n = m.values.instanceCount.ref.value;
             return Array.from({ length: n }, (_, i) => array.slice(i * 4, i * 4 + 3).join());
           })
@@ -564,9 +741,42 @@ describe.skipIf(!WebGPU.module)('a page store against the list off it on WebGPU'
     });
   });
 
+  it(
+    "colors by a level of the list's as by its theme, templates and tiles too, its copies read so",
+    Medium,
+    async () => {
+      const coloring = 'particle-index';
+      const structure = {
+        colorLevels: [
+          { coloring: 'particle-hierarchy', until: 1e3, carbonColor: 'next' },
+          { coloring, until: 1e4, carbonColor: 'next' },
+        ],
+      };
+      const lists: [string, ParticleList][] = [
+        ['nested', createNested(small)],
+        ['tiled', ParticleTiles.orderByTiles(sheet, 2).list],
+        ['flat', sheet],
+      ];
+      for (const [name, list] of lists) {
+        const o = { list, type: 'spacefill', pageStore: 'on' } as const;
+        const theme = await draw({ ...o, color: coloring });
+        const plain = await draw({ ...o, color: 'particle-entity' });
+        const level = await draw({ ...o, color: 'particle-entity', structure });
+        expect(level.onStore, name).toBe(true);
+        expect(countDiffering(theme.data, plain.data), name).toBeGreaterThan(100);
+        expect(countDiffering(theme.data, level.data), name).toBe(0);
+        const own = await withRepr({ ...o, color: coloring }, async (repr) => colorsOf(repr));
+        const read = await withRepr({ ...o, color: 'particle-entity', structure }, async (repr) =>
+          colorsOf(repr, 'tCopyColor'),
+        );
+        expect(read, name).toEqual(own);
+      }
+    },
+  );
+
   it('leaves out the layers of a loci of another list, as drawn', async () => {
     const o = { type: 'spacefill', overpaint: some, pageStore: 'on' } as const;
-    const overpainted = (repr: Repr) =>
+    const overpainted = (repr: TargetRepr) =>
       repr.renderObjects.flatMap((r) =>
         isMergedRenderObject(r) ? getMergedMembers(r).map((m) => m.values.dOverpaint.ref.value) : [],
       );

@@ -193,12 +193,22 @@ export namespace ParticleNesting {
     readonly compartmentInfo: ReadonlyMap<number, ParticleCompartmentInfo>;
   }
 
+  /** `info`, the entity and compartment it names moved (none, -1, kept) */
+  function moveTargetInfo(info: ParticleTargetInfo, entity: number, compartment: number): ParticleTargetInfo {
+    const move = (id: number | undefined, by: number) => (id !== undefined && id >= 0 ? id + by : id);
+    if (move(info.entity, entity) === info.entity && move(info.compartment, compartment) === info.compartment) {
+      return info;
+    }
+    return { ...info, entity: move(info.entity, entity), compartment: move(info.compartment, compartment) };
+  }
+
   const IdSpaceDescriptor = CustomPropertyDescriptor({ name: 'particle-nesting-ids' });
 
   /**
    * The ids of `list`'s flattened list (cached on it): the top list's leaves keep their target ids; a template's moved
    * past every id of the top list (its templates' too: no id of the nested list reused for another target), once a
-   * template (shared by its targets), the templates in the order of their first copy; its infos at the same moved ids;
+   * template (shared by its targets), the templates in the order of their first copy; its infos at the same moved ids,
+   * the entities and compartments they name moved too;
    * its entities and compartments alike. What `flatten` writes, and what draws a list's templates by their own lists
    * keys their targets by (the themes, of the flattened list, agree)
    */
@@ -230,15 +240,15 @@ export namespace ParticleNesting {
       const template = getTemplate(list, id)?.particles;
       if (!template || moves.has(template)) return;
       const target = nextTarget;
-      for (const [id, info] of template.targetInfo) takeTarget(target + id, undefined, info);
+      const entity = entityIds.move(template.entityInfo);
+      const compartment = compartmentIds.move(template.compartmentInfo);
+      for (const [id, info] of template.targetInfo) {
+        takeTarget(target + id, undefined, moveTargetInfo(info, entity, compartment));
+      }
       if (template.targetMapping) for (const [id, t] of template.targetMapping) takeTarget(target + id, t, undefined);
       // a template without infos or targets still moves its ids past the top list's
       nextTarget = Math.max(nextTarget, target + 1);
-      moves.set(template, {
-        target,
-        entity: entityIds.move(template.entityInfo),
-        compartment: compartmentIds.move(template.compartmentInfo),
-      });
+      moves.set(template, { target, entity, compartment });
     });
     const space: IdSpace = {
       moves,

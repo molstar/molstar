@@ -36,7 +36,7 @@ import { SizeTheme } from '@molstar/graphics/theme/size';
 import { UniformSizeTheme } from '@molstar/graphics/theme/size/uniform';
 import { type VolumeTargetProps } from './volume.js';
 
-import { type ParticleTargetRepresentationProps, type ParticleTargetProps } from './params.js';
+import { getTargetMaterialId, type ParticleTargetRepresentationProps, type ParticleTargetProps } from './params.js';
 import { createTargetParticleTransform, isPosesGeometry, isTargetCulledOnGpu } from './particle-transform.js';
 import {
   createTargetGeometry,
@@ -50,14 +50,16 @@ import {
 import {
   fitTargetInvariantSphere,
   createElementSizes,
+  hasElementSizes,
   createElementTargetSizes,
   createTargetColors,
   getTargetDrawProps,
   getTargetTheme,
-  isTargetColorConstant,
   setTargetSiteColor,
   siteColorPropsChanged,
 } from './values.js';
+import { isTargetColorConstant } from '@molstar/graphics/theme/color/particle-pages';
+import { attachColorLevels, type ColorLevelsProps } from './color-levels.js';
 import { createTargetLociApply, setTargetLayers, type TargetLayers } from './layers.js';
 
 export {
@@ -73,12 +75,20 @@ export {
   getTargetLodFirst,
 } from './params.js';
 
+/** Whether targets drawn by `props` hide what their atoms' densities do: not a cartoon or ball & stick, mostly gaps */
+export function isTargetOccluder(props: { readonly structure: { readonly type: string } }) {
+  return props.structure.type !== 'cartoon' && props.structure.type !== 'ball-and-stick';
+}
+
 /**
- * Whether the occluder grid (the GPU's occlusion primed from the particles' densities, `occluder`) is off: as asked.
- * With clip objects it is on: the grid's rays skip what they cut away (the object's clip objects, `HiZPass.setOccluder`)
+ * Whether the occluder grid (the GPU's occlusion primed from the particles' densities, `occluder`) is off: as asked,
+ * and of what does not hide by them (`isTargetOccluder`: copies seen through a cartoon would be culled). With clip
+ * objects it is on: the grid's rays skip what they cut away (the object's clip objects, `HiZPass.setOccluder`)
  */
-export function isTargetOccluderOff(props: Pick<ParticleTargetRepresentationProps, 'occluder'>) {
-  return props.occluder === 'off';
+export function isTargetOccluderOff(
+  props: Pick<ParticleTargetRepresentationProps, 'occluder'> & Parameters<typeof isTargetOccluder>[0],
+) {
+  return props.occluder === 'off' || !isTargetOccluder(props);
 }
 
 /** whether colors or sizes of this granularity are read at positions (per vertex, from a volume): a move changes them */
@@ -282,7 +292,7 @@ export function createTargetVisual(
     // made first, the values with one uniform size, their largest (the bounds' padding as the final one, no bounds
     // computed twice), not the representation's size a particle (31.5 M of a pack) made and overwritten
     const elementSizes =
-      isElementTarget(target) && geom.kind === 'spheres' ? createElementSizes(target, theme, geom) : undefined;
+      isElementTarget(target) && hasElementSizes(geom) ? createElementSizes(target, theme, geom) : undefined;
     let valuesTheme = getTargetTheme(theme, particleIndices);
     if (elementSizes)
       valuesTheme = { ...valuesTheme, size: UniformSizeTheme({} as any, { value: getMaxSize(elementSizes) }) };
@@ -291,7 +301,7 @@ export function createTargetVisual(
     const state = createRenderableState(drawProps as any);
     positionIt = Geometry.getUtils(geom).createPositionIterator(geom, values as any);
     // a color constant over the particles: filled per instance (the values' first one uniform, `getTargetTheme`)
-    if (isTargetColorConstant(theme, particleIndices)) {
+    if (isTargetColorConstant(theme.color, particleIndices)) {
       createTargetColors(locationIt, positionIt, theme, particleIndices, values as any);
     }
     if (elementSizes && 'uSize' in values) {
@@ -307,9 +317,9 @@ export function createTargetVisual(
     }
     // one center for every kind of a copy (its fade by the copy's distance), the bounds of the instances by it
     fitTargetInvariantSphere(values as any, target);
-    setTargetSiteColor(target, geom, props, values);
+    setTargetSiteColor(target, geom, props, values, theme.color, locationIt);
     setCartoonTargetLevel(geom, props as unknown as CartoonTargetProps, values);
-    return createRenderObject(geom.kind, values, state, materialId);
+    return createRenderObject(geom.kind, values, state, getTargetMaterialId(props, materialId));
   }
 
   async function createOrUpdate(
@@ -399,7 +409,14 @@ export function createTargetVisual(
         geometryPropsChanged ||
         (sizeThemeChanged && targetSizeThemeAffectsGeometry(target, props, graphics));
       updateState.updateMatrix =
-        particlesChanged || posed || targetChanged || targetScaleByRadius(target, currentProps!) !== scaleByRadius;
+        particlesChanged ||
+        posed ||
+        targetChanged ||
+        targetScaleByRadius(target, currentProps!) !== scaleByRadius ||
+        // culled by the other: its grid's cells, coarse for the GPU, are what the CPU draws whole (`getTargetCellSize`)
+        (currentProps!.gpuCulling !== props.gpuCulling &&
+          isTargetCulledOnGpu(particles, currentProps!, graphics, geometry!.kind) !==
+            isTargetCulledOnGpu(particles, props, graphics, geometry!.kind));
       // colors/sizes are keyed by instance (via `locationIt`/`positionIt`, built from `particleIndices`),
       // so a changed particle set requires rebuilding them even if the theme itself is unchanged; a moved one only
       // where they read positions
@@ -423,10 +440,16 @@ export function createTargetVisual(
       updateState.updateMatrix = true;
     }
 
+    const before = destroys;
+    const attached = attachColorLevels(ctx.runtime, target, props as unknown as Partial<ColorLevelsProps>);
+    if (attached) {
+      await attached;
+      if (before !== destroys) return;
+    }
+
     let newGeom: Geometry | undefined;
     if (updateState.createGeometry) {
       const built = createTargetGeometry(ctx, target, theme, props, graphics, geometry);
-      const before = destroys;
       newGeom = isPromiseLike(built) ? await built : built;
       if (turn) await turn();
       // destroyed meanwhile: what was made for it too
@@ -486,7 +509,7 @@ export function createTargetVisual(
       geomUtils.updateRenderableState(renderObject.state, drawProps as any);
       // a color update may have made the colors uniform again
       if (!currentProps || siteColorPropsChanged(currentProps, props) || updateState.updateColor) {
-        setTargetSiteColor(target, geometry!, props, renderObject.values);
+        setTargetSiteColor(target, geometry!, props, renderObject.values, theme.color, locationIt);
       }
       // the grid drawn is its quality's: another by a change of that alone (nothing made again, no level ranges)
       setCartoonTargetLevel(geometry!, props as unknown as CartoonTargetProps, renderObject.values);

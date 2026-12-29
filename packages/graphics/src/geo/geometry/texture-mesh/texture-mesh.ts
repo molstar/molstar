@@ -33,6 +33,7 @@ import { ArenaSurface } from '../arena-surface.js';
 import type { LodLevelsValue } from '../lod-levels.js';
 import { createInteriorValues, getInteriorParam, updateInteriorValues } from '../interior.js';
 import { getAnimationParam, createAnimationValues, updateAnimationValues } from '../animation.js';
+import { createSiteColorMemberValues, createSiteColorPropValues } from '@molstar/graphics/gl/renderable/site-color';
 
 export interface TextureMesh {
   readonly kind: 'texture-mesh';
@@ -414,6 +415,8 @@ export namespace TextureMesh {
       ...color,
       ...marker,
       ...createEmptyLayersMember(),
+      // set by a particle target (`setTargetSiteColor`)
+      ...createSiteColorMemberValues(),
       ...transform,
 
       ...BaseGeometry.createCountValues(props, counts),
@@ -452,6 +455,7 @@ export namespace TextureMesh {
       uBumpAmplitude: ValueCell.create(props.bumpAmplitude),
       ...createInteriorValues(props.interior),
       ...createAnimationValues(props.animation),
+      ...createSiteColorPropValues(),
     };
   }
 

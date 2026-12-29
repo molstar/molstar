@@ -32,7 +32,7 @@ Regions hold a 4-byte index into the instances' data, stored once, instead of co
   after the segments (a pose slot a particle, composed as its page is written; `aInstance` its store index and the
   segment in its last words, the quaternion snorm16), its regions' indices the pose slots, the readers branching on
   the header (one address for all).
-- **The culled program variant** (`dCulled`, `CulledSchema` in `merged.ts`, WebGPU): the merged schema's instanced
+- **The culled program variant** (`dCulled`, `CulledSchema` in `culled-schema.ts`, WebGPU): the merged schema's instanced
   attributes are used `!dCulled`; the culled programs read the index from storage at `instance_index` (which includes
   the record's first instance; a `u32` vertex input would need an attribute kind of its own, WebGL's too), then the
   instance's data (`sCulledData`, the blocks found from its header), into the program's `VertexInput` by a

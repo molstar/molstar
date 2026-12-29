@@ -22,9 +22,18 @@ fn invariantBoundingSphere(in: VertexInput) -> vec4<f32> {
 }
 
 #if defined(dSegmented)
-    /** the segment's group count, groupInstance offset and group offset */
+    /**
+     * the segment's group count, groupInstance offset and group offset; a page store's surface's group offset the
+     * object's own (\`tSegment\`): the store's segment data is one for all its objects, a member drawn by several (its
+     * levels in several arenas), each with its groups elsewhere; and so a page store's sticks', drawn beside their balls
+     */
     fn segmentGroups(in: VertexInput) -> vec3<i32> {
-        return in.aSegment.xyz;
+        #if defined(dCulledPaged) && (defined(dIsoArena) || defined(dGeometryType_cylinders))
+            let b = read_tSegment(i32(in.aSegment.w) * ${SegmentTexels} + 4);
+            return vec3<i32>(in.aSegment.xy, i32(b.x) * 65536 + i32(b.y));
+        #else
+            return in.aSegment.xyz;
+        #endif
     }
 
     /**
@@ -90,7 +99,7 @@ fn invariantBoundingSphere(in: VertexInput) -> vec4<f32> {
         return i32(read_tSegment(i32(in.aSegment.w) * ${SegmentTexels} + 3).z);
     }
 
-    /** the segment's first entry of the merged second color table (spheres' \`dSiteColor\` 'siteType') */
+    /** the segment's first texel of the merged table of colors by type (\`isSiteColorTable\`) */
     fn segmentSiteColorBase(in: VertexInput) -> i32 {
         return i32(read_tSegment(i32(in.aSegment.w) * ${SegmentTexels} + 3).w);
     }
@@ -98,6 +107,11 @@ fn invariantBoundingSphere(in: VertexInput) -> vec4<f32> {
     /** the segment's quantized centers' origin (xyz) and scale (spheres' \`dSites\`) */
     fn segmentSites(in: VertexInput) -> vec4<f32> {
         return read_tSegment(i32(in.aSegment.w) * ${SegmentTexels} + 4);
+    }
+
+    /** as \`segmentSites\`, of the centers the segment's cylinders are between */
+    fn segmentCylinderSites(in: VertexInput) -> vec4<f32> {
+        return read_tSegment(i32(in.aSegment.w) * ${SegmentTexels} + 9);
     }
 
     /**

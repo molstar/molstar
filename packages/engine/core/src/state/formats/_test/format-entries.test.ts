@@ -61,6 +61,7 @@ import { LammpsData, LammpsTrajectoryData } from '../trajectory/lammps.js';
 import { Mol } from '../trajectory/mol.js';
 import { Sdf } from '../trajectory/sdf.js';
 import { Mol2 } from '../trajectory/mol2.js';
+import { ShowParticleDetail } from '../particles/detail.js';
 import { ComplexParticleVisuals, SimpleParticleVisuals } from '../particles/provider.js';
 
 type Spec = {
@@ -134,19 +135,19 @@ const Particles: Spec[] = [
   {
     entry: MmcifParticles,
     provider: BuiltInParticlesFormats[4],
-    actions: [ParticleListFromMmcifAssembly],
+    actions: [ParticleListFromMmcifAssembly, ShowParticleDetail],
     visuals: ComplexParticleVisuals,
   },
   {
     entry: SimulariumParticles,
     provider: BuiltInParticlesFormats[5],
-    actions: [ParticleTrajectoryFromSimularium],
+    actions: [ParticleTrajectoryFromSimularium, ShowParticleDetail],
     visuals: ComplexParticleVisuals,
   },
   {
     entry: ParticlePack,
     provider: BuiltInParticlesFormats[6],
-    actions: [ParticleListFromPack],
+    actions: [ParticleListFromPack, ShowParticleDetail],
     visuals: ComplexParticleVisuals,
   },
 ];

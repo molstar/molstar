@@ -228,7 +228,7 @@ export function getCopyBuckets(
     if (levelCount > 0 && scale > 0) {
       // spread by the copy's placement (its pose's translation, `getLevelSpread`), as the page store's copies
       const p = copies.poses;
-      const f = lod.spread ? getLevelSpread(p[i * 12 + 3], p[i * 12 + 7], p[i * 12 + 11]) : 1;
+      const f = lod.spread > 0 ? getLevelSpread(p[i * 12 + 3], p[i * 12 + 7], p[i * 12 + 11], lod.spread) : 1;
       const d = (ortho ? 1 : Math.max(distance, 1e-3)) * f;
       level = getSpacingHalvings(spacing, d / scale, ExpansionCoarsePixels, base, levelCount);
     }

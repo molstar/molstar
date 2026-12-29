@@ -25,7 +25,7 @@ import { Points } from '@molstar/graphics/geo/geometry/points/points';
 import { ValueCell } from '@molstar/core/util';
 import { Color } from '@molstar/core/util/color/color';
 import { createObjectColor, createTextureColor } from '../../geo/geometry/color-data.js';
-import { createDataArray } from '../renderable/util.js';
+import { createDataArray, type DataArray, isSharedZeros } from '../renderable/util.js';
 import { NullLocation } from '@molstar/model/model/location';
 import { BaseGeometry } from '@molstar/graphics/geo/geometry/base';
 import { Cylinders, CylinderStride } from '@molstar/graphics/geo/geometry/cylinders/cylinders';
@@ -204,6 +204,40 @@ describe('merged', () => {
     // a member without the second color does not merge with them
     const [c] = createMembers();
     expect(canMergeRenderObjects([a, c])).toBe(false);
+  });
+
+  it("packs the members' levels of color: their tables one after another, and each group's type", () => {
+    const set = (m: { values: unknown }, type: string, texels: number, first: number, types?: number[]) => {
+      const v = m.values as any;
+      ValueCell.update(v.dSiteColor, type);
+      ValueCell.update(v.dSiteColorLevels, 2);
+      ValueCell.update(v.tSiteColor, {
+        array: new Uint8Array(texels * 4).map((_, i) => first + (i >> 2)),
+        count: texels,
+      });
+      if (types) ValueCell.update(v.tSiteType, { array: Uint8Array.from(types), count: types.length });
+    };
+    const texels = (cell: any, itemSize: number) => {
+      const flat = SegmentedArray.flatten(cell.ref.value.array) as unknown as Uint8Array;
+      return Array.from(flat.subarray(0, cell.ref.value.count * itemSize)).filter((_, i) => i % itemSize === 0);
+    };
+    // the members' groups: 3 and 2
+    const [c, d] = createMembers();
+    set(c, 'groupType', 4, 10, [0, 0, 1, 0, 0, 1]);
+    set(d, 'groupType', 6, 50, [2, 0, 1, 0]);
+    expect(canMergeRenderObjects([c, d])).toBe(true);
+    // not with one of another count of levels
+    const [e] = createMembers();
+    set(e, 'groupType', 4, 10, [0, 0, 1, 0, 0, 1]);
+    ValueCell.update((e.values as any).dSiteColorLevels, 1);
+    expect(canMergeRenderObjects([e, d])).toBe(false);
+    const byType = createMergedRenderObject([c, d]).values as any;
+    expect(texels(byType.tSiteColor, 4)).toEqual([10, 11, 12, 13, 50, 51, 52, 53, 54, 55]);
+    expect(texels(byType.tSiteType, 1).slice(0, 10)).toEqual([0, 0, 1, 0, 0, 1, 2, 0, 1, 0]);
+    // a member's first texel in its segment data
+    const segment = byType.tSegment.ref.value.array as Float32Array;
+    expect(segment[(0 * SegmentTexels + 1) * 4 + 11]).toBe(0);
+    expect(segment[(1 * SegmentTexels + 1) * 4 + 11]).toBe(4);
   });
 
   it('sync', () => {
@@ -695,9 +729,11 @@ describe('merged', () => {
     const mark = (i: number, layer: number[], average: number, status: number) => {
       for (const o of [observed, full]) {
         const r = o.merged.records[i] as MergeRecord;
-        const marker = r.tMarker!.ref.value as { array: Uint8Array };
-        marker.array.set(layer);
-        if (status === -1) ValueCell.update(r.tMarker!, marker);
+        const marker = r.tMarker!.ref.value as DataArray<Uint8Array>;
+        // its own array at its first mark
+        if (isSharedZeros(marker.array)) ValueCell.update(r.tMarker!, createDataArray(marker.count, 1, Uint8Array));
+        (r.tMarker!.ref.value as DataArray<Uint8Array>).array.set(layer);
+        if (status === -1) ValueCell.update(r.tMarker!, r.tMarker!.ref.value);
         ValueCell.update(r.markerAverage, average);
         ValueCell.update(r.markerStatus, status);
       }
@@ -706,7 +742,14 @@ describe('merged', () => {
       expect(markers(observed)).toEqual(markers(full));
     };
 
+    // none marked yet: an element, no part of a member
+    const layer = () => observed.values.tMarker.ref.value as { array: unknown; count: number };
+    expect(layer().count).toBe(1);
+    expect((layer().array as SegmentedArray).parts).toHaveLength(0);
     mark(2, [1, 1], 1, 1);
+    // the first: every member's part (a marker a member, whole words)
+    expect(layer().count).toBe(6);
+    expect(Array.from(SegmentedArray.flatten(layer().array as SegmentedArray))).toEqual([0, 0, 1, 0, 0, 0, 0, 0]);
     mark(4, [1, 0], 0.5, -1);
     expect(markers(observed).marked).toEqual([2, 4]);
     expect(markers(observed).status).toBe(-1);

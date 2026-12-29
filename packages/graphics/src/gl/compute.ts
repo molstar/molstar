@@ -94,9 +94,13 @@ export type KernelValues<S extends KernelSchema> = {
   readonly [k in keyof S]: ValueCell<KernelKindValue[S[k]['kind']]>;
 };
 
+/** What a view's offset is a multiple of (`ComputeContext.createBufferView`): WebGPU's guaranteed binding alignment */
+export const StorageViewAlignment = 256;
+
 /** GPU memory for kernels; a multiple of 4 bytes */
 export interface StorageBuffer {
   readonly id: number;
+  readonly label?: string;
   readonly byteLength: number;
   /** Writes `data` at `byteOffset`, before the commands of the current submission run (a multiple of 4 bytes) */
   write: (data: ArrayBufferView, byteOffset?: number) => void;
@@ -104,9 +108,10 @@ export interface StorageBuffer {
   clear: (byteOffset?: number, byteLength?: number) => void;
   /** Copies a range into `target`, in command order */
   copyTo: (target: StorageBuffer, srcByteOffset?: number, dstByteOffset?: number, byteLength?: number) => void;
-  /** The contents after the commands recorded so far; tracked as pending work */
-  readAsync: (byteOffset?: number, byteLength?: number) => Promise<ArrayBuffer>;
+  /** The contents after the commands recorded so far; tracked as pending work (`quiet`: `PendingWork.track`) */
+  readAsync: (byteOffset?: number, byteLength?: number, quiet?: boolean) => Promise<ArrayBuffer>;
   getByteCount: () => number;
+  readonly isDestroyed: boolean;
   destroy: () => void;
 }
 
@@ -178,6 +183,12 @@ export interface ComputeContext {
   hasKernels: (requests: Iterable<KernelRequest>) => boolean;
   createBuffer: (byteLength: number, label?: string) => StorageBuffer;
   /**
+   * The bytes of `buffer` from `byteOffset` on (a multiple of `StorageViewAlignment`) as a buffer: bound, written, copied
+   * and read from there, so that objects read each its own part of one buffer. No memory of its own: its `destroy` does
+   * nothing, `buffer`'s ends it
+   */
+  createBufferView: (buffer: StorageBuffer, byteOffset: number) => StorageBuffer;
+  /**
    * As `createBuffer`, resolving once the device created it, or to `undefined` when it ran out of memory (WebGPU: an
    * error scope): a buffer that failed would invalidate the commands using it, those recorded with them too
    */
@@ -199,6 +210,8 @@ export interface ComputeContext {
    * (`StorageBuffer.write` goes ahead of commands not yet submitted)
    */
   submit: () => void;
+  /** Advances with each submission, a frame's in a host's encoder too: what was recorded at this count has not run yet */
+  readonly submitCount: number;
   /**
    * Writes `data` into a range of a storage buffer shared by the writes of the current submission, for the commands
    * recorded until the next submit to read (a kernel's inputs of one dispatch, by an offset of its own): a write goes

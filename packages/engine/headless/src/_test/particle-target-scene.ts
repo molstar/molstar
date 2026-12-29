@@ -488,7 +488,8 @@ export async function createScene(particles?: number) {
   };
   /**
    * The targets drawn as `type` with `structure`, seen from outside the copy at `particle`, then with `change` of the
-   * structure's params: the pixels filled before, by each of the canvas' frames while the update runs, and after
+   * structure's params: the pixels filled before, by each of the canvas' frames while the update runs, and after, in the
+   * middle of the image (half its width and height), that copy's alone
    */
   const updating = async (type: string, structure: object, change: object, particle: number) => {
     const typeParams = (s: object) => ({ name: 'target', params: { structure: { type, ...Blob, ...s } } });
@@ -515,7 +516,10 @@ export async function createScene(particles?: number) {
       canvas.commit(true);
       canvas.requestDraw();
       canvas.tick((time += 1000) as now.Timestamp, { isSynchronous: true });
-      return filled(Array.from(await canvas.graphics.readRenderTarget(passes.draw.drawTarget, 0, 0, Size, Size)));
+      const { drawTarget } = passes.draw;
+      return filled(
+        Array.from(await canvas.graphics.readRenderTarget(drawTarget, Size / 4, Size / 4, Size / 2, Size / 2)),
+      );
     };
     const before = await frame();
     let done = false;

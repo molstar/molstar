@@ -5,6 +5,7 @@
  */
 
 import { createEmptyHiZ, createHiZValues, HiZSchema, type OcclusionPyramid, setHiZValues } from './cell-cull.js';
+import { createCullReads, type CullKind } from './latest-reads.js';
 import type { GraphicsResources } from '../context.js';
 import { Clip } from '@molstar/core/util/clip';
 import {
@@ -37,6 +38,7 @@ import { CulledData, CulledRegionAnyLevel } from '../culled-data.js';
 import { ReversedZeroToOne } from '../depth-range.js';
 import { getScratchBuffer } from './scratch.js';
 import { createPrefixSum, getDispatchSize, type PrefixSum, PrefixSumKernels } from './prefix-sum.js';
+import { SerialInstances } from '../serial-instances.js';
 
 /**
  * Small opaque spheres drawn by kernels instead of quads: a pass appends the chunks of 64
@@ -80,6 +82,8 @@ const SphereRasterParams = {
   uProjection: UniformSpec('m4'),
   /** the camera plane in model space, as `uGlobal.uCameraPlane` */
   uCameraPlane: UniformSpec('v4'),
+  /** the share of the instances' distances they are spread over (`LodView.spread`) */
+  uLevelSpread: UniformSpec('f'),
   uModelScale: UniformSpec('f'),
   /** the target's size in pixels */
   uViewport: UniformSpec('v2'),
@@ -546,7 +550,7 @@ export function createSphereRaster(compute: ComputeContext, resources: GraphicsR
   }
   /** the objects of the last `draw` */
   const prepared: { k: ObjectKernels; threads: number; index: number; culled?: MergedRasterInput }[] = [];
-  let readCounts: (() => void) | undefined;
+  let offerCounts: (() => void) | undefined;
 
   function getKernels(object: SphereRasterObject, vis: StorageBuffer, chunks: StorageBuffer) {
     const { item, culled } = object;
@@ -558,6 +562,7 @@ export function createSphereRaster(compute: ComputeContext, resources: GraphicsR
       uObjectTransform: ValueCell.create(Mat4.identity()),
       uProjection: ValueCell.create(Mat4()),
       uCameraPlane: ValueCell.create(Vec4()),
+      uLevelSpread: ValueCell.create(0),
       uModelScale: ValueCell.create(1),
       uViewport: ValueCell.create(Vec2()),
       uNear: ValueCell.create(0),
@@ -577,7 +582,7 @@ export function createSphereRaster(compute: ComputeContext, resources: GraphicsR
     const transforms = culled ? undefined : compute.createBuffer(16 * 3, 'sphere raster transforms');
     const instances = culled ? undefined : compute.createBuffer(16, 'sphere raster instances');
     const clipObjects = compute.createBuffer(Clip.MaxObjectCount * ClipStorageVec4s * 16, 'sphere raster clip objects');
-    // a culler's data: its transforms first, three vec4s an instance as the raster's own (the chunks' slots its indices)
+    // a culler's data (`CulledData`) or the raster's own transforms, read by the chunks' slots
     const transformsCell = ValueCell.create(culled ? culled.data : transforms!);
     const chunkValues = culled
       ? {
@@ -711,7 +716,7 @@ export function createSphereRaster(compute: ComputeContext, resources: GraphicsR
       instanceBases: parts.map((p) => p.first),
       instanceCounts: parts.map((p) => p.transforms.count),
     };
-    const layout = CulledData.layout(parts, aInstance.ref.value as Uint32Array, segments, undefined, count, 1 << 18);
+    const layout = CulledData.layout(parts, SerialInstances.getOrder(aInstance), segments, undefined, count, 1 << 18);
     if (k.transforms!.byteLength < layout.vec4s * 16) {
       k.transforms!.destroy();
       k.transforms = compute.createBuffer(layout.vec4s * 16, 'sphere raster transforms');
@@ -774,48 +779,55 @@ export function createSphereRaster(compute: ComputeContext, resources: GraphicsR
   /**
    * Merged objects' chunks: every instance at its finest in view would be gigabytes, where views use a fraction. They
    * start with room for each instance at the coarsest level (`getInitialChunkCapacity`) and follow the counts read back
-   * after a dispatch (`readChunkCounts`), never fewer again: a jump out needs near all instances for a frame, none
-   * known hidden. A view leaving less free than `getChunkRoom` gets more for the next frame; in one needing more than
-   * all, the instances without room for their level's are drawn at the coarsest for that frame, none left out, the read
-   * being pending work (the canvas draws again, an image pass renders again)
+   * after a dispatch (`offerChunkCounts`), never fewer again: a jump out needs near all instances for a frame, none
+   * known hidden. A view leaving less free than `getChunkRoom` gets more for the next frame, asked for; in one needing
+   * more than all, the instances without room for their level's are drawn at the coarsest for that frame, none left out
    */
   const chunkCapacities = new Map<string, number>();
   const chunkDispatches = new Map<string, number>();
-  let chunkCountsRead = false;
+  /** the chunks the draws asked for (`counter`), read back */
+  const chunkReads = createCullReads(compute, resources.pending, { label: 'sphere raster chunk counts' });
   const getObjectKey = ({ item, culled }: SphereRasterObject) => `${item.id}${culled ? ':merged' : ''}`;
-  function readChunkCounts(objects: readonly SphereRasterObject[], capacities: readonly number[]) {
-    // a dispatch is not marked as read: the frame drawn as the read in flight settles reads it, the view's last too
-    if (chunkCountsRead) return;
-    let dispatched = false;
+  /**
+   * What a draw of `objects` asked for, to be read back where some were culled anew since the last one read (a culled
+   * view drawn again asks for the same); `wanted`: their chunks by `getCapacity`, `capacities`: those there was room for
+   */
+  function offerChunkCounts(
+    kind: CullKind,
+    objects: readonly SphereRasterObject[],
+    wanted: readonly number[],
+    capacities: readonly number[],
+  ) {
+    let isCulled = false;
     for (const o of objects) {
       if (!o.culled) continue;
       const key = getObjectKey(o);
       if (chunkDispatches.get(key) === o.culled.dispatchVersion) continue;
       chunkDispatches.set(key, o.culled.dispatchVersion);
-      dispatched = true;
+      isCulled = true;
     }
-    if (!dispatched) return;
-    chunkCountsRead = true;
-    const read = counter!.readAsync().then((data) => {
+    if (!isCulled) return;
+    const range = { buffer: counter!, byteOffset: 0, byteLength: objects.length * CounterWords * 4 };
+    chunkReads.offer(kind, [range], ([data]) => {
       const counts = new Uint32Array(data);
+      let isGrown = false;
       for (let i = 0; i < objects.length; ++i) {
         const { culled } = objects[i];
-        if (!culled) continue;
+        const key = getObjectKey(objects[i]);
+        // released since
+        if (!culled || !kernels.has(key)) continue;
         // with room for all at the least, as the kernel keeps it: what more was asked for, given or not
         const o = i * CounterWords;
         const need = Math.max(culled.leastChunks, counts[o + 6]) + counts[o + 7];
         if (getChunkRoom(need) <= capacities[i]) continue;
         // an eighth more than that: a need growing slowly not a larger buffer a frame
-        const capacity = Math.ceil(getChunkRoom(need) * 1.125);
-        chunkCapacities.set(getObjectKey(objects[i]), Math.min(capacity, culled.chunkCapacity));
+        const capacity = Math.min(Math.ceil(getChunkRoom(need) * 1.125), culled.chunkCapacity);
+        chunkCapacities.set(key, Math.max(capacity, chunkCapacities.get(key) ?? 0));
+        // not where it was drawn with as many (its most, or shared with others within the largest buffer)
+        if (getCapacity(objects[i]) > wanted[i]) isGrown = true;
       }
+      if (isGrown) void resources.pending.track(Promise.resolve(), 'sphere raster chunks grown');
     });
-    // a failed read too: the counts of a later dispatch are read
-    const settled = () => {
-      chunkCountsRead = false;
-    };
-    read.then(settled, settled);
-    resources.pending.track(read, 'sphere raster chunks');
   }
 
   /** the chunks of `object`: with each instance at each level it can be drawn at, merged objects' as they need */
@@ -833,6 +845,8 @@ export function createSphereRaster(compute: ComputeContext, resources: GraphicsR
 
   return {
     draw: (objects, view, vis, twoPhase = false) => {
+      // the counts of the draw before not read yet
+      chunkReads.keep();
       const words = Math.max(1, objects.length) * CounterWords;
       if (!counter || counter.byteLength < words * 4) {
         counter?.destroy();
@@ -898,6 +912,7 @@ export function createSphereRaster(compute: ComputeContext, resources: GraphicsR
         );
         ValueCell.update(c.uProjection, ReversedZeroToOne.projection(c.uProjection.ref.value, view.projection));
         ValueCell.update(c.uCameraPlane, Vec4.copy(c.uCameraPlane.ref.value, view.cameraPlane));
+        ValueCell.updateIfChanged(c.uLevelSpread, view.lod.spread);
         ValueCell.updateIfChanged(c.uModelScale, view.modelScale);
         ValueCell.update(c.uViewport, Vec2.set(c.uViewport.ref.value, view.width, view.height));
         ValueCell.updateIfChanged(c.uNear, view.near);
@@ -1012,20 +1027,21 @@ export function createSphereRaster(compute: ComputeContext, resources: GraphicsR
       }
       compute.endComputePass();
       const drawnObjects = objects.slice();
-      readCounts = () => readChunkCounts(drawnObjects, capacities);
+      const kind = view.lod.still ? 'image' : 'frame';
+      offerCounts = () => offerChunkCounts(kind, drawnObjects, wanted, capacities);
       if (!twoPhase) {
         // a view culled before (not again): its second phase's records still the culler's, drawn by its impostors
         // outside the raster's regions; inside them the raster's, as `second` draws them
         drawSecond();
-        readCounts();
+        offerCounts();
       }
       return { ranges, chunks };
     },
     second: () => {
       drawSecond();
-      readCounts?.();
+      offerCounts?.();
     },
-    skipSecond: () => readCounts?.(),
+    skipSecond: () => offerCounts?.(),
     release: (itemId) => {
       for (const key of [`${itemId}`, `${itemId}:merged`]) {
         const k = kernels.get(key);
@@ -1038,6 +1054,7 @@ export function createSphereRaster(compute: ComputeContext, resources: GraphicsR
     destroy: () => {
       for (const k of kernels.values()) destroyKernels(k);
       kernels.clear();
+      chunkReads.destroy();
       emptyHiZ.destroy();
       counter?.destroy();
       args?.destroy();

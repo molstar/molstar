@@ -142,7 +142,7 @@ export const assign_lod_factor_wgsl = /* wgsl */ `
             // the distance unscaled, as the instances are culled (any camera scale); spread by the instance's
             // placement (\`levelSpreadAt\`): the instances at one distance change level over a range of distances
             let d = (dot(uGlobal.uCameraPlane.xyz, out.vModelPosition) + uGlobal.uCameraPlane.w) / uGlobal.uModelScale *
-                levelSpreadAt(aTransform[3].xyz);
+                levelSpreadAt(aTransform[3].xyz, uGlobal.uLevelSpread);
             var levelRange = lod.xy;
             #if defined(dSegmented)
                 // a member's own ranges where its levels start elsewhere than the object's (all members' together)
@@ -205,7 +205,7 @@ export const cull_level_instance_wgsl = /* wgsl */ `
         // unscaled, as the instances are culled (any camera scale)
         let levelCenterDistance = (dot(uGlobal.uCameraPlane.xyz, levelCenter) + uGlobal.uCameraPlane.w) / uGlobal.uModelScale;
         // spread by the instance's placement (\`levelSpreadAt\`), as the quads' (\`assign_lod_factor_wgsl\`)
-        let levelSpread = levelSpreadAt(aTransform[3].xyz);
+        let levelSpread = levelSpreadAt(aTransform[3].xyz, uGlobal.uLevelSpread);
         let levelDistance = max(levelCenterDistance - levelSphere.w * levelScale, 0.0) * levelSpread;
         var levelRange = levelLod.xy;
         #if defined(dSegmented) && !defined(dCulledPaged)
@@ -216,8 +216,8 @@ export const cull_level_instance_wgsl = /* wgsl */ `
                 levelRange = memberLodRange(levelStarts, uDraw.uLodLevel, uDraw.uLodView, levelLod.z);
             }
         #endif
-        // a page store's cull picked the instance's one level (\`paged-cull.ts\`, by another sphere of it: its reach from
-        // its particle): not tested again, an instance the two place either side of a boundary would be drawn by none
+        // a page store's cull picked the instance's one level (\`paged-cull.ts\`): not tested again, an instance the two
+        // place either side of a boundary (by their rounding) would be drawn by none
         #if defined(dCulledPaged)
             let levelPicked = true;
         #elif defined(dCulled)
@@ -531,7 +531,7 @@ export const assign_size_wgsl = /* wgsl */ `
         var sizeDataIndex = sizeIndex(
             uObject.uSizeIndexType, instanceIndex, groupIndex, groupInstanceIndex, sizeVertexId, vertexInstanceIndex
         );
-        #if defined(dSites)
+        #if defined(dSites) || defined(dSecondGroup)
             if (uObject.uSizeIndexType == 5) { sizeDataIndex = siteSizeIndex; }
         #endif
         var size = unpackSize(read_tSize(sizeDataIndex));

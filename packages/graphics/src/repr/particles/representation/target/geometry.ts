@@ -87,7 +87,9 @@ import {
 } from './volume.js';
 import type { GeometryUtils } from '@molstar/graphics/geo/geometry/geometry';
 
-import { type ParticleTargetProps } from './params.js';
+import { isTargetBeads, type ParticleTargetProps } from './params.js';
+import { Cylinders } from '@molstar/graphics/geo/geometry/cylinders/cylinders';
+import { createTargetSticks, getSticksEnd, isTargetSticks } from './sticks.js';
 
 // ---- Per-target geometry dispatch ------------------------------------------
 
@@ -106,6 +108,7 @@ export function isElementTarget(
 export type TargetGeometryChoice =
   | 'structure-spheres'
   | 'structure-mesh'
+  | 'sticks'
   | 'blob-surface'
   | 'blob-surface-gpu'
   | 'gaussian-surface'
@@ -136,6 +139,7 @@ export function getTargetGeometryChoice(
     case 'structure':
     case 'sites': {
       const { type } = props as StructureTargetProps;
+      if (isTargetSticks(props)) return 'sticks';
       if (type === 'gaussian-surface') {
         return gaussianSurfaceTargetUseGpu(props as GaussianSurfaceTargetProps, graphics)
           ? 'gaussian-surface-gpu'
@@ -213,6 +217,8 @@ export function getTargetGeometryUtils(target: ParticleTarget, choice: TargetGeo
       return TextureMesh.Utils;
     case 'cartoon':
       return Tubes.Utils;
+    case 'sticks':
+      return Cylinders.Utils;
     default:
       return Mesh.Utils;
   }
@@ -228,6 +234,14 @@ export function createTargetGeometry(
 ): Geometry | Promise<Geometry> {
   // the choice the precompile signatures take too (`getTargetGeometryChoice`)
   const choice = getTargetGeometryChoice(target, props, graphics);
+  if (choice === 'sticks' && isElementTarget(target)) {
+    return createTargetSticks(
+      target,
+      props,
+      graphics,
+      existing?.kind === 'cylinders' ? (existing as Cylinders) : undefined,
+    );
+  }
   // a surface made on the CPU of its far level alone (`TargetFarOnly`): its octahedron, no grid, standing in before
   // its far level till its surface is made (`setTargetFarStandIn`); its surface then without it (`TargetNearOnly`).
   // One made on the GPU the same: its coarsest level the octahedron, a grid's level ended at its far start
@@ -484,6 +498,20 @@ export function targetGeometryPropsChanged(
       // the props hold every type's params side by side: another type is another geometry whatever they hold
       if ((oldProps as StructureTargetProps).type !== (newProps as StructureTargetProps).type) return true;
       const choice = getTargetGeometryChoice(target, newProps, graphics);
+      // their thickness a uniform; their level by their end, the pixel size and the least width (`setSticksLevels`)
+      if (choice === 'sticks') {
+        const [a, b] = [oldProps, newProps] as unknown as {
+          stickSize: number;
+          stickMinPixels: number;
+          lodPixelSize?: number;
+        }[];
+        return (
+          getSticksEnd(a as never) !== getSticksEnd(b as never) ||
+          a.stickSize !== b.stickSize ||
+          a.stickMinPixels !== b.stickMinPixels ||
+          a.lodPixelSize !== b.lodPixelSize
+        );
+      }
       if (choice === 'cartoon' || choice === 'cartoon-mesh') {
         const before = oldProps as unknown as CartoonTargetProps;
         const now = newProps as unknown as CartoonTargetProps;
@@ -538,6 +566,8 @@ export function targetMustRecreate(
     case 'sites':
       return (
         structureTargetMustRecreate(oldProps as StructureTargetProps, newProps as StructureTargetProps) ||
+        // another material
+        isTargetBeads(oldProps) !== isTargetBeads(newProps) ||
         // another kind of geometry: a mesh or a surface in the vertex arena
         !!(oldProps as GaussianSurfaceTargetProps).tryUseGpu !== !!(newProps as GaussianSurfaceTargetProps).tryUseGpu ||
         // its far level alone or its surface (`TargetFarOnly`)

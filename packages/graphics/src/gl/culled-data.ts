@@ -10,7 +10,6 @@ import type { Mat4 } from '@molstar/core/math/linear-algebra/3d/mat4';
 import { Quat } from '@molstar/core/math/linear-algebra/3d/quat';
 import type { TransformPart } from './transform-parts.js';
 import type { U32Run } from './compute/u32-runs.js';
-import { isSharedSerial } from '@molstar/core/util/array';
 import { SegmentTexels } from './renderable/schema.js';
 
 /**
@@ -44,6 +43,8 @@ export interface CulledDataLayout {
   readonly vec4s: number;
   /** the slots' first vec4 */
   readonly slotFirst: number;
+  /** no slot words nor `aInstance` held (`CulledSlotsFlag`) */
+  readonly serial: boolean;
   /** the parts of poses, their slots from `slotFirst + base` */
   readonly poseSlots: readonly CulledPoseSlots[];
   /**
@@ -81,14 +82,16 @@ export interface CulledPoseSlots {
  * The instances' data of a GPU culler (`merged-culler.ts`, `sCulledData`) and of the sphere raster (`transforms`), read
  * by index: vec4s in one buffer (one binding: the vertex stage's storage buffers are few), for `n` instances of
  * `segmentCount` segments, `q = ceil(n / 4)`:
- * - 0: the header, u32s: `n`, `segmentCount`, the slots' first vec4, 0 (`CulledPagedFlag`: a page store's)
+ * - 0: the header, u32s: the first vec4 of the instances' segment indices, of the segments' rows and of the slots, 0
+ *   (`CulledPagedFlag`: a page store's; `CulledSlotsFlag`: see below)
  * - from 1: each instance's slot word (u32, four a vec4): its slot's vec4 from the slots' first, `PoseBit` for a pose
  * - from 1 + q: `aInstance` (four a vec4, u32 bits), from 1 + 2 q: each instance's segment index (four a vec4)
- * - from 1 + 3 q: each segment's data, five vec4s (`CulledSegmentVec4s`): its groups (`aSegment.xyz`, the same for its
- *   instances, i32 bits) and its first item (u32 bits, spheres' and points'); its quantized centers' origin (xyz) and scale
- *   (spheres' `dSites`); its first entries of the size table (spheres' `siteType` sizes) and of the second color's
- *   (spheres' `dSiteColor` 'siteType'); its own starts of levels 1 to 3 (xyz) and 4 to 7 (the fifth vec4; a merged
- *   sphere member's, `tSegment`'s; 0 for the object's ranges)
+ * - from 1 + 3 q: each segment's row, five vec4s (`CulledSegmentVec4s`): its groups and its index (`aSegment`, the same
+ *   for its instances, i32 bits); its quantized centers' origin (xyz) and scale (spheres' `dSites`); its first entries of
+ *   the size table (spheres' `siteType` sizes) and of the colors by type's (spheres' `dSiteColor` 'siteType'), its first
+ *   item (u32 bits, spheres' and points') and what its slots' numbers are above its instances' (u32 bits, `CulledSlotsFlag`);
+ *   its own starts of levels 1 to 3 (xyz) and 4 to 7 (the fifth vec4; a merged sphere member's, `tSegment`'s; 0 for the
+ *   object's ranges)
  * - the slots: an instance of matrices its affine rows (three vec4s, `affine-rows.ts`); an id of poses (its element of
  *   the particle list, by the part's `indices` or `first`; an instance's slot by its id, `order`) two vec4s:
  *   `t = p - s R c` and `s`, and `R`'s quaternion, its part's matrix folded in (a similarity: `k Rm` and `m`, so
@@ -98,12 +101,21 @@ export interface CulledPoseSlots {
  * The reader builds a pose's rows, `[s R | t]` (`InstanceTransforms`): 12 B an instance and 32 B a particle, where rows
  * were 56 B an instance, and a read a vertex more than rows (the slot word; the header is one address for all)
  *
- * A page store's (`paged-cull.ts`, the header's last word `CulledPagedFlag`, `n` 0): no instance arrays, the segments
+ * Where all instances are poses in their own order (`CulledSlotsFlag`; a list's targets culled on the GPU), it is read by
+ * slot, not by instance: slot `i` its pose at the slots' first plus `2 i`, its row's number the `i`th of those from the
+ * header's first on, its instance `i` less what the row holds. No slot words nor `aInstance`: 8 B an instance less
+ * (755 MB of the yeast cell's layers), and a read less. Of its own the numbers are from 1 on, the rows after them by
+ * segment; held with other objects (`compute/pose-sets.ts`) the rows are from 1 on, by the numbers of the parts there,
+ * the numbers and poses past every object's block
+ *
+ * A page store's (`paged-cull.ts`, the header's last word `CulledPagedFlag`): no instance arrays, the segments' rows
  * from 1, instance `i` (a pose slot, the culler's regions hold) its composed pose at the slots' first plus `2 i`
  * (`PagedPoseWords`: `t` and the scale f32, the quaternion snorm16, `aInstance` its store index, its segment)
  */
 /** the header's last word of a page store's `CulledData` */
 export const CulledPagedFlag = 1;
+/** the header's last word where the data is read by the poses' slots: no slot words nor `aInstance` */
+export const CulledSlotsFlag = 2;
 /**
  * a page store's pose's last word: its segment (a member: below 2^16, `PagedSegmentMask`) and, a copy's instance, the
  * copy plus one above it (`PagedCopyShift`: a pick's copy, gathered from the slot it drew, `paged-pick.ts`)
@@ -121,18 +133,21 @@ export const CulledSegmentVec4s = 5;
 export const CulledData = {
   /** vec4s of `n` instances' values: four a vec4 */
   quarter: (n: number) => Math.ceil(n / 4),
-  /** the byte offset of the segments' data in the data of `n` instances */
-  segmentByteOffset: (n: number) => (1 + 3 * Math.ceil(n / 4)) * 16,
+  /** the byte offset of the segments' rows in the data of `n` instances (`serial`: `CulledSlotsFlag`) */
+  segmentByteOffset: (n: number, serial: boolean) => (1 + (serial ? 1 : 3) * Math.ceil(n / 4)) * 16,
   /**
-   * WGSL readers of instance `i` (`u32`) of `data` (an `array<vec4<f32>>`), named by `prefix`: `<prefix>Rows` (the
-   * transform's affine rows, `mat3x4<f32>` a row each), `<prefix>Instance`, `<prefix>Segment` (as `aSegment`: the
-   * segment's groups, its index), and of segment `s` (`u32`) `<prefix>SegmentItem` (its first item), `<prefix>SegmentSites`
-   * (its quantized centers' origin and scale), `<prefix>SegmentSizeBase` (its first entry of the size table),
-   * `<prefix>SegmentSiteColorBase` (of the second color's) and `<prefix>SegmentLevelStarts` (its own starts of levels)
+   * WGSL readers of `i` (`u32`: an instance, or a slot by `CulledSlotsFlag`) of `data` (an `array<vec4<f32>>`), named by
+   * `prefix`: `<prefix>Rows` (the transform's affine rows, `mat3x4<f32>` a row each), `<prefix>Part` (the number of its
+   * segment's row `p`) and `<prefix>Instance` (its `aInstance`, `p` its row); of row `p` `<prefix>Segment` (as `aSegment`:
+   * the segment's groups, its index), `<prefix>SegmentItem` (its first item), `<prefix>SegmentSites` (its quantized
+   * centers' origin and scale), `<prefix>SegmentSizeBase` (its first entry of the size table),
+   * `<prefix>SegmentSiteColorBase` (of the colors by type's) and `<prefix>SegmentLevelStarts` (its own starts of levels)
    */
   wgsl: (data: string, prefix = 'culled') => /* wgsl */ `
-fn ${prefix}Quarter() -> u32 { return (bitcast<u32>(${data}[0].x) + 3u) / 4u; }
 fn ${prefix}Paged() -> bool { return bitcast<u32>(${data}[0].w) == ${CulledPagedFlag}u; }
+fn ${prefix}Slots() -> bool { return bitcast<u32>(${data}[0].w) == ${CulledSlotsFlag}u; }
+/** the first vec4 of row \`p\` */
+fn ${prefix}Row(p: u32) -> u32 { return bitcast<u32>(${data}[0].y) + ${CulledSegmentVec4s}u * p; }
 /**
  * a page store's pose i: its second vec4's words (the quaternion snorm16, aInstance, the segment in the low 16 bits
  * and a copy's plus one in the high 16: \`PagedCopyShift\`)
@@ -140,39 +155,32 @@ fn ${prefix}Paged() -> bool { return bitcast<u32>(${data}[0].w) == ${CulledPaged
 fn ${prefix}PagedWords(i: u32) -> vec4<u32> {
     return bitcast<vec4<u32>>(${data}[bitcast<u32>(${data}[0].z) + 2u * i + 1u]);
 }
-fn ${prefix}Instance(i: u32) -> u32 {
+fn ${prefix}Part(i: u32) -> u32 {
+    if (${prefix}Paged()) { return ${prefix}PagedWords(i).w & ${PagedSegmentMask}u; }
+    return u32(${data}[bitcast<u32>(${data}[0].x) + i / 4u][i % 4u]);
+}
+fn ${prefix}Instance(i: u32, p: u32) -> u32 {
     if (${prefix}Paged()) { return ${prefix}PagedWords(i).z; }
-    return bitcast<u32>(${data}[1u + ${prefix}Quarter() + i / 4u][i % 4u]);
+    if (${prefix}Slots()) { return i - bitcast<u32>(${data}[${prefix}Row(p) + 2u].w); }
+    // between the slot words (from 1) and the segment indices, as many vec4s as either
+    return bitcast<u32>(${data}[(bitcast<u32>(${data}[0].x) + 1u) / 2u + i / 4u][i % 4u]);
 }
-fn ${prefix}Segment(i: u32) -> vec4<i32> {
-    let q = ${prefix}Quarter();
-    var s: u32;
-    if (${prefix}Paged()) { s = ${prefix}PagedWords(i).w & ${PagedSegmentMask}u; } else { s = u32(${data}[1u + 2u * q + i / 4u][i % 4u]); }
-    return vec4<i32>(bitcast<vec3<i32>>(${data}[1u + 3u * q + ${CulledSegmentVec4s}u * s].xyz), i32(s));
-}
-fn ${prefix}SegmentItem(s: u32) -> u32 {
-    return bitcast<u32>(${data}[1u + 3u * ${prefix}Quarter() + ${CulledSegmentVec4s}u * s].w);
-}
-fn ${prefix}SegmentSites(s: u32) -> vec4<f32> {
-    return ${data}[1u + 3u * ${prefix}Quarter() + ${CulledSegmentVec4s}u * s + 1u];
-}
-fn ${prefix}SegmentSizeBase(s: u32) -> u32 {
-    return u32(${data}[1u + 3u * ${prefix}Quarter() + ${CulledSegmentVec4s}u * s + 2u].x);
-}
-fn ${prefix}SegmentSiteColorBase(s: u32) -> u32 {
-    return u32(${data}[1u + 3u * ${prefix}Quarter() + ${CulledSegmentVec4s}u * s + 2u].y);
-}
-fn ${prefix}SegmentLevelStarts(s: u32) -> array<f32, 7> {
-    let o = 1u + 3u * ${prefix}Quarter() + ${CulledSegmentVec4s}u * s;
+fn ${prefix}Segment(p: u32) -> vec4<i32> { return bitcast<vec4<i32>>(${data}[${prefix}Row(p)]); }
+fn ${prefix}SegmentItem(p: u32) -> u32 { return bitcast<u32>(${data}[${prefix}Row(p) + 2u].z); }
+fn ${prefix}SegmentSites(p: u32) -> vec4<f32> { return ${data}[${prefix}Row(p) + 1u]; }
+fn ${prefix}SegmentSizeBase(p: u32) -> u32 { return u32(${data}[${prefix}Row(p) + 2u].x); }
+fn ${prefix}SegmentSiteColorBase(p: u32) -> u32 { return u32(${data}[${prefix}Row(p) + 2u].y); }
+fn ${prefix}SegmentLevelStarts(p: u32) -> array<f32, 7> {
+    let o = ${prefix}Row(p);
     let a = ${data}[o + 3u];
     let b = ${data}[o + 4u];
     return array<f32, 7>(a.x, a.y, a.z, b.x, b.y, b.z, b.w);
 }
 fn ${prefix}Rows(i: u32) -> mat3x4<f32> {
     let paged = ${prefix}Paged();
-    // a page store's: no slot word, its pose at 2 i
+    // a page store's, or by slots: no slot word, its pose at 2 i
     var word = 0x80000000u | (2u * i);
-    if (!paged) { word = bitcast<u32>(${data}[1u + i / 4u][i % 4u]); }
+    if (!paged && !${prefix}Slots()) { word = bitcast<u32>(${data}[1u + i / 4u][i % 4u]); }
     let o = bitcast<u32>(${data}[0].z) + (word & 0x7fffffffu);
     if ((word & 0x80000000u) == 0u) { return mat3x4<f32>(${data}[o], ${data}[o + 1u], ${data}[o + 2u]); }
     // the pose: [s R | t], R from the unit quaternion (\`Mat4.fromQuat\`; a page store's snorm16)
@@ -197,13 +205,14 @@ fn ${prefix}Rows(i: u32) -> mat3x4<f32> {
 `,
 
   /**
-   * The data of the first `n` instances of `parts` (`getTransformParts`, each one segment's) with their `aInstance`,
-   * `segmentData` the segments' (`CulledSegmentVec4s` vec4s each; zero without), written `block` instances at a time:
-   * not composed into one array first (millions of instances)
+   * The data of the first `n` instances of `parts` (`getTransformParts`, each one segment's) with their `aInstance`
+   * (none: in their own order, `SerialInstances.getOrder`),
+   * `segmentData` the segments' rows (`CulledSegmentVec4s` vec4s each; their indices alone without), written `block`
+   * instances at a time: not composed into one array first (millions of instances)
    */
   layout(
     parts: readonly TransformPart[],
-    aInstance: Uint32Array,
+    aInstance: Uint32Array | undefined,
     segments: CulledSegments,
     segmentData: Float32Array | undefined,
     n: number,
@@ -211,8 +220,6 @@ fn ${prefix}Rows(i: u32) -> mat3x4<f32> {
   ): CulledDataLayout {
     const q = Math.ceil(n / 4);
     const segmentCount = segments.count;
-    const segmentBase = 1 + 3 * q;
-    const slotFirst = segmentBase + CulledSegmentVec4s * segmentCount;
 
     // each part's slots: rows of matrices (or of poses whose matrix is not a similarity), else its ids' poses
     const partBases: number[] = [];
@@ -231,6 +238,15 @@ fn ${prefix}Rows(i: u32) -> mat3x4<f32> {
       partPoses.push({ poses: t, similarity, ids, base: slots });
       slots += 2 * ids;
     }
+    // every instance a pose at twice its index: the parts one after another from the first, each in its own order
+    const serial =
+      n > 0 &&
+      !aInstance &&
+      parts.every((p, k) => !!partPoses[k] && !partPoses[k].poses.order && partBases[k] === 2 * p.first);
+    /** the vec4s before the segment indices, and before the segments' data */
+    const indexBase = serial ? 1 : 1 + 2 * q;
+    const segmentBase = indexBase + q;
+    const slotFirst = segmentBase + CulledSegmentVec4s * segmentCount;
 
     // the words that are runs: a part's slot words but where in an order of its own, a segment's `aInstance` where serial
     // (all of them in one run where they continue), every segment's indices
@@ -240,7 +256,7 @@ fn ${prefix}Rows(i: u32) -> mat3x4<f32> {
     const getRuns = () => {
       if (runs) return runs;
       runs = [];
-      for (let k = 0; k < parts.length; ++k) {
+      for (let k = 0; k < parts.length && !serial; ++k) {
         const p = parts[k];
         const t = p.transforms;
         const poses = partPoses[k];
@@ -253,33 +269,32 @@ fn ${prefix}Rows(i: u32) -> mat3x4<f32> {
         );
       }
       let instanceRun: { word: number; count: number; start: number; step: number; bits: number } | undefined;
-      const serialInstances = isSharedSerial(aInstance);
-      for (let s = 0; s < segmentCount; ++s) {
+      for (let s = 0; s < segmentCount && !serial; ++s) {
         const first = segments.instanceBases[s];
         const count = Math.min(segments.instanceCounts[s], n - first);
-        // a shared serial array's view known serial, not scanned (millions of instances)
-        instanceRuns[s] = count <= 0 || serialInstances || isSerial(aInstance, first, count);
+        instanceRuns[s] = count <= 0 || !aInstance || isSerial(aInstance, first, count);
         if (count <= 0) continue;
         if (!instanceRuns[s]) {
           instanceRun = undefined;
           continue;
         }
         const word = (1 + q) * 4 + first;
+        const start = aInstance ? aInstance[first] : first;
         if (
           instanceRun &&
           instanceRun.word + instanceRun.count === word &&
-          (instanceRun.start + instanceRun.count) >>> 0 === aInstance[first]
+          (instanceRun.start + instanceRun.count) >>> 0 === start
         ) {
           instanceRun.count += count;
         } else {
-          instanceRun = { word, count, start: aInstance[first], step: 1, bits: 0 };
+          instanceRun = { word, count, start, step: 1, bits: 0 };
           runs.push(instanceRun);
         }
       }
       for (let s = 0; s < segmentCount; ++s) {
         const first = segments.instanceBases[s];
         const count = Math.min(segments.instanceCounts[s], n - first);
-        if (count > 0) runs.push({ word: (1 + 2 * q) * 4 + first, count, start: floatBits(s), step: 0, bits: 0 });
+        if (count > 0) runs.push({ word: indexBase * 4 + first, count, start: floatBits(s), step: 0, bits: 0 });
       }
       return runs;
     };
@@ -287,18 +302,19 @@ fn ${prefix}Rows(i: u32) -> mat3x4<f32> {
     return {
       vec4s: slotFirst + slots,
       slotFirst,
+      serial,
       poseSlots: partPoses.filter((p): p is CulledPoseSlots => !!p),
       get runs() {
         return getRuns();
       },
       write(write, options) {
-        write(new Uint32Array([n, segmentCount, slotFirst, 0]), 0);
+        write(new Uint32Array([indexBase, segmentBase, slotFirst, serial ? CulledSlotsFlag : 0]), 0);
         const asRuns = options?.runs === false;
         if (asRuns) getRuns();
 
         // the instances' slot words
         const words = new Uint32Array(Math.max(1, Math.min(n, block)));
-        for (let k = 0; k < parts.length; ++k) {
+        for (let k = 0; k < parts.length && !serial; ++k) {
           const p = parts[k];
           const t = p.transforms;
           const poses = partPoses[k];
@@ -316,7 +332,15 @@ fn ${prefix}Rows(i: u32) -> mat3x4<f32> {
             write(words.subarray(0, m), 16 + (p.first + b) * 4);
           }
         }
-        if (!asRuns) write(aInstance.subarray(0, n), (1 + q) * 16);
+        if (serial) {
+          // none: an instance's its index
+        } else if (!aInstance) {
+          for (let b = 0; b < n && !asRuns; b += block) {
+            const m = Math.min(block, n - b);
+            for (let i = 0; i < m; ++i) words[i] = b + i;
+            write(words.subarray(0, m), (1 + q) * 16 + b * 4);
+          }
+        } else if (!asRuns) write(aInstance.subarray(0, n), (1 + q) * 16);
         else {
           // the segments' not serial (instances of no segment: none, as `getRuns` holds them)
           for (let s = 0; s < segmentCount; ++s) {
@@ -328,7 +352,6 @@ fn ${prefix}Rows(i: u32) -> mat3x4<f32> {
         }
 
         // the instances' segment indices (a float each, exact for 16 M segments)
-        const indexBase = (1 + 2 * q) * 16;
         const index = new Float32Array(Math.max(1, Math.min(n, block)));
         for (let s = 0; s < segmentCount && !asRuns; ++s) {
           const first = segments.instanceBases[s];
@@ -336,11 +359,11 @@ fn ${prefix}Rows(i: u32) -> mat3x4<f32> {
           index.fill(s, 0, Math.min(block, count));
           for (let k = 0; k < count; k += block) {
             const m = Math.min(block, count - k);
-            write(index.subarray(0, m), indexBase + (first + k) * 4);
+            write(index.subarray(0, m), indexBase * 16 + (first + k) * 4);
           }
         }
         if (segmentCount > 0) {
-          write(segmentData ?? new Float32Array(segmentCount * CulledSegmentVec4s * 4), segmentBase * 16);
+          write(segmentData ?? getEmptySegmentRows(segmentCount), segmentBase * 16);
         }
 
         // the slots: rows, the particle lists' poses
@@ -369,12 +392,19 @@ fn ${prefix}Rows(i: u32) -> mat3x4<f32> {
   },
 };
 
+/** rows of `count` segments of no groups, their indices alone */
+function getEmptySegmentRows(count: number) {
+  const out = new Uint32Array(count * CulledSegmentVec4s * 4);
+  for (let s = 0; s < count; ++s) out[s * CulledSegmentVec4s * 4 + 3] = s;
+  return out;
+}
+
 const m3 = Mat3();
 
 const bitsFloat = new Float32Array(1);
 const bitsUint = new Uint32Array(bitsFloat.buffer);
 /** a float32's bits */
-function floatBits(v: number) {
+export function floatBits(v: number) {
   bitsFloat[0] = v;
   return bitsUint[0];
 }
@@ -505,8 +535,9 @@ function writePoses(slots: CulledPoseSlots, first: number, count: number, out: F
 }
 
 /**
- * The segments' data of `CulledData` (`CulledSegmentVec4s` a segment): their groups and first item (u32 bits), their
- * quantized centers' origin and scale, their own starts of levels (from `tSegment`'s, `SegmentTexels`)
+ * The segments' rows of `CulledData` (`CulledSegmentVec4s` a segment): their groups and index (i32 bits), their
+ * quantized centers' origin and scale (spheres'; a surface's there not read), their first item (u32 bits), their own
+ * starts of levels (from `tSegment`'s, `SegmentTexels`)
  */
 export function getCulledSegmentData(
   segments: CulledSegmentGroups,
@@ -567,13 +598,14 @@ export function writeCulledSegmentRow(
     signed[o] !== segments.groupCounts[s] ||
     signed[o + 1] !== segments.groupInstanceOffsets[s] ||
     signed[o + 2] !== segments.groupBases[s] ||
-    bits[o + 3] !== draw ||
+    signed[o + 3] !== s ||
     !Object.is(out[o + 4], Math.fround(f4)) ||
     !Object.is(out[o + 5], Math.fround(f5)) ||
     !Object.is(out[o + 6], Math.fround(f6)) ||
     !Object.is(out[o + 7], Math.fround(f7)) ||
     !Object.is(out[o + 8], Math.fround(f8)) ||
     !Object.is(out[o + 9], Math.fround(f9)) ||
+    bits[o + 10] !== draw ||
     !Object.is(out[o + 12], Math.fround(f12)) ||
     !Object.is(out[o + 13], Math.fround(f13)) ||
     !Object.is(out[o + 14], Math.fround(f14)) ||
@@ -583,13 +615,14 @@ export function writeCulledSegmentRow(
   signed[o] = segments.groupCounts[s];
   signed[o + 1] = segments.groupInstanceOffsets[s];
   signed[o + 2] = segments.groupBases[s];
-  bits[o + 3] = draw;
+  signed[o + 3] = s;
   out[o + 4] = f4;
   out[o + 5] = f5;
   out[o + 6] = f6;
   out[o + 7] = f7;
   out[o + 8] = f8;
   out[o + 9] = f9;
+  bits[o + 10] = draw;
   out[o + 12] = f12;
   out[o + 13] = f13;
   out[o + 14] = f14;

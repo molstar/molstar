@@ -2,6 +2,7 @@
  * Copyright (c) 2026 mol* contributors, licensed under MIT, See LICENSE file for more info.
  *
  * @author David Sehnal <david.sehnal@gmail.com>
+ * @author Alexander Rose <alexander.rose@weirdbyte.de>
  */
 
 import { describe, expect, it, vi } from 'vitest';
@@ -203,18 +204,46 @@ describe('cartoon geometry', () => {
     out.degenerate = `${d.vertexCount}v ${d.triangleCount}t curve=${d.curve} v=${d.vertices} n=${d.normals} i=${d.indices} g=${d.groups}`;
     expect(out).toMatchInlineSnapshot(`
       {
-        "coil tube": "3016v 5248t curve=22430911 v=607549172 n=1795098989 i=2528217029 g=3823400037",
-        "degenerate": "3016v 5248t curve=281995042 v=3482627721 n=3611377989 i=2528217029 g=3823400037",
-        "helix elliptical": "3016v 5248t curve=3662355717 v=981845174 n=1525901127 i=2528217029 g=3823400037",
-        "helix rounded": "2024v 3456t curve=3749712538 v=1711728876 n=1683080486 i=1912354837 g=2503719653",
-        "nucleic tube": "896v 1488t curve=3214162229 v=3865116821 n=3567090349 i=2968838797 g=2020398021",
-        "one linear segment": "200v 192t curve=4068756566 v=2239648245 n=1270629583 i=239117461 g=3150690405",
-        "ribbon with arrows": "400v 320t curve=3092466637 v=2628284509 n=1848946621 i=1027626085 g=1653499653",
-        "rounded, flat": "1288v 2080t curve=979255584 v=177480482 n=955150066 i=526155157 g=2695361893",
-        "sheet with arrows": "1488v 1304t curve=22430911 v=810127339 n=2760085901 i=910468645 g=3331605509",
-        "sheet, square": "672v 496t curve=3886727563 v=679132635 n=2103513057 i=3034569877 g=2020009541",
-        "tubular helix, round caps": "3135v 5360t curve=22430911 v=4244870438 n=95562765 i=961893269 g=206096711",
+        "coil tube": "3016v 5248t curve=2284106207 v=889890600 n=1811546477 i=2528217029 g=3823400037",
+        "degenerate": "3016v 5248t curve=4104490064 v=2450059385 n=1937029941 i=2528217029 g=3823400037",
+        "helix elliptical": "3016v 5248t curve=2836916650 v=2893288567 n=137538839 i=2528217029 g=3823400037",
+        "helix rounded": "2024v 3456t curve=4163692863 v=3003919648 n=669067302 i=1912354837 g=2503719653",
+        "nucleic tube": "896v 1488t curve=3303984491 v=2896115970 n=3140289887 i=2968838797 g=2020398021",
+        "one linear segment": "200v 192t curve=3112858949 v=1594871055 n=2534913207 i=239117461 g=3150690405",
+        "ribbon with arrows": "400v 320t curve=1349188971 v=864412773 n=1055234865 i=1027626085 g=1653499653",
+        "rounded, flat": "1288v 2080t curve=2630125175 v=2709742881 n=185383238 i=526155157 g=2695361893",
+        "sheet with arrows": "1488v 1304t curve=2284106207 v=3515140399 n=2352467989 i=910468645 g=3331605509",
+        "sheet, square": "672v 496t curve=3525278650 v=205847409 n=2805845613 i=3034569877 g=2020009541",
+        "tubular helix, round caps": "3135v 5360t curve=2284106207 v=2251291606 n=2465307947 i=961893269 g=206096711",
       }
     `);
+  });
+
+  it('turns its normals evenly through a tight turn whose directions pass by the curve between them', () => {
+    const tilt = 0.15;
+    const state = createCurveSegmentState(16);
+    const controls: CurveSegmentControls = {
+      secStrucFirst: false,
+      secStrucLast: false,
+      p0: Vec3.create(0, 0, 0),
+      p1: Vec3.create(1, 0, 0),
+      p2: Vec3.create(2, 0, 0),
+      p3: Vec3.create(2, 1, 0),
+      p4: Vec3.create(2, 2, 0),
+      // across x before the turn and across y after it: halfway from one to the other is along the curve
+      d12: Vec3.create(0, Math.cos(tilt), Math.sin(tilt)),
+      d23: Vec3.create(Math.cos(tilt), 0, Math.sin(tilt)),
+    };
+    interpolateCurveSegment(state, controls, 0.5, 0.5);
+    const { normalVectors, tangentVectors, binormalVectors } = state;
+    const at = (a: ArrayLike<number>, i: number) => Vec3.fromArray(Vec3(), a, i * 3);
+    for (let i = 0; i <= 16; ++i) {
+      const n = at(normalVectors, i);
+      expect(Vec3.magnitude(n)).toBeCloseTo(1, 5);
+      expect(Vec3.dot(n, at(tangentVectors, i))).toBeCloseTo(0, 5);
+      expect(Vec3.dot(n, at(binormalVectors, i))).toBeCloseTo(0, 5);
+      // 90 degrees of curve over the points, no snap
+      if (i > 0) expect(Vec3.angle(n, at(normalVectors, i - 1))).toBeLessThan((20 / 180) * Math.PI);
+    }
   });
 });

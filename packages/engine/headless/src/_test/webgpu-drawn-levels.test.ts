@@ -11,9 +11,10 @@ import { PCG } from '@molstar/core/data/util/hash-functions';
 import { arraySum } from '@molstar/core/util/array';
 import { Sphere3D } from '@molstar/core/math/geometry';
 import { Frustum3D } from '@molstar/core/math/geometry/primitives/frustum3d';
-import { Vec3, Vec4 } from '@molstar/core/math/linear-algebra';
+import { Mat4, Vec3, Vec4 } from '@molstar/core/math/linear-algebra';
 import type { DrawnLevels } from '@molstar/graphics/gl/drawn-levels';
 import { ParticleTargetRepresentationProvider } from '@molstar/graphics/repr/particles/representation/target/representation';
+import { MeshLevelsOnDemand } from '@molstar/graphics/repr/structure/units-visual';
 import { ColorTheme } from '@molstar/graphics/theme/color';
 import { SizeTheme } from '@molstar/graphics/theme/size';
 import { ParamDefinition as PD } from '@molstar/core/util/param-definition';
@@ -21,9 +22,20 @@ import { Particle, type ParticleTarget } from '@molstar/model/model/particles/pa
 import { DefaultPluginSpec } from '@molstar/engine/default-spec';
 import { now } from '@molstar/core/util/now';
 import type { WebGPUContext } from '@molstar/graphics/gl/webgpu/context';
+import { getPoseSetStats } from '@molstar/graphics/gl/compute/pose-sets';
+import { MergedCullerLimits } from '@molstar/graphics/gl/renderable/merged-culler';
 import { drawSettled, getLuma } from './level-change.js';
 import { createWebGPUPlugin } from './webgpu-plugin.js';
 import { WebGPU } from './webgpu-module.js';
+
+// a small structure's levels made as a view wants them too
+const { minResidues } = MeshLevelsOnDemand;
+beforeAll(() => {
+  MeshLevelsOnDemand.minResidues = 0;
+});
+afterAll(() => {
+  MeshLevelsOnDemand.minResidues = minResidues;
+});
 
 const Side = 40;
 const Step = 60;
@@ -140,9 +152,11 @@ describe.skipIf(!WebGPU.module)("a view's copies by level", () => {
       images.push((canvas.graphics as WebGPUContext).readDrawingBuffer());
     };
     const { setTimeout } = globalThis;
+    // a timer set meanwhile may go off after (a scratch buffer's, let go once idle), the canvas gone by then
+    let isWatching = true;
     const spy = vi.spyOn(globalThis, 'setTimeout').mockImplementation(((f: () => void, ms?: number) =>
       setTimeout(() => {
-        draw();
+        if (isWatching) draw();
         f();
       }, ms)) as typeof setTimeout);
     try {
@@ -152,6 +166,7 @@ describe.skipIf(!WebGPU.module)("a view's copies by level", () => {
       draw();
       expect(await canvas.whenLevelsMade()).toBe(true);
     } finally {
+      isWatching = false;
       spy.mockRestore();
     }
     return (await Promise.all(images)).map(({ data }) => getLuma(data));
@@ -304,6 +319,111 @@ describe.skipIf(!WebGPU.module)("a view's copies by level", () => {
     );
   });
 
+  /**
+   * lists of copies of molecules of different sizes (a range of the distance drawn at a level of its own by each):
+   * `counts` a molecule's, one after another over the sheet, `idOf` its target's number
+   */
+  const createMixedLists = () => {
+    const pcg = new PCG(2);
+    const molecules = [1500, 100, 30].map(
+      (count): ParticleTarget => ({
+        kind: 'sites',
+        sites: {
+          count,
+          positions: Float32Array.from({ length: count * 3 }, () => (pcg.float() - 0.5) * 6 * Math.cbrt(count)),
+          radii: new Float32Array(count).fill(1.7),
+        },
+        center: Vec3(),
+      }),
+    );
+    const coordinates = Float32Array.from({ length: 1200 * 3 }, (_, v) => {
+      const i = Math.floor(v / 3);
+      return [(i % Side) * Step, Math.floor(i / Side) * Step, 0][v % 3];
+    });
+    return (counts: readonly number[], idOf = (k: number) => k) =>
+      Particle.create({
+        label: 'Sheet',
+        coordinates,
+        targets: Int32Array.from(counts.flatMap((n, k) => new Array<number>(n).fill(idOf(k)))),
+        targetMapping: new Map(molecules.map((molecule, k) => [idOf(k), molecule])),
+      });
+  };
+
+  it('counts the copies of a layer that shares their poses with another as with poses of its own', async () => {
+    stubImageData();
+    const createList = createMixedLists();
+    const each = [400, 400, 400];
+    const list = createList(each);
+    // the same particles (as `Particle.withTargets` tells), their targets numbered (what a layer's objects are in the
+    // order of) the other way
+    const reversed = { ...createList(each, (k) => 2 - k), movedFrom: { particles: list, transform: Mat4.identity() } };
+    const canvas = plugin.canvas3d!;
+    const surface = { type: 'gaussian-surface' };
+    /** what a layer of the second draws, `sets` the sets of poses there are then */
+    const count = async (sets: object[]) => {
+      let counts: readonly number[] = [];
+      await withSheet(
+        {},
+        surface,
+        async () => {
+          look(600);
+          expect(await canvas.whenLevelsMade()).toBe(true);
+          await drawSettled(canvas, 5);
+          expect(getPoseSetStats(canvas.graphics.compute!)).toMatchObject(sets);
+          counts = (await canvas.readDrawnLevels()).textureMesh;
+        },
+        reversed,
+      );
+      return counts;
+    };
+    await withSheet(
+      { gpuCulling: true },
+      { type: 'spacefill' },
+      async () => {
+        const shared = await count([{ holders: 2, parts: 3 }]);
+        MergedCullerLimits.sharePoses = false;
+        const own = await count([{ holders: 1, parts: 3 }]).finally(() => {
+          MergedCullerLimits.sharePoses = true;
+        });
+        expect(own.filter((n) => n > 0).length).toBeGreaterThan(1);
+        expect(shared).toEqual(own);
+      },
+      list,
+    );
+  });
+
+  it("counts each target's copies by the poses it has now, once another has more of them", async () => {
+    stubImageData();
+    const createList = createMixedLists();
+    // each its poses one after another in the order of the targets: as many above a copy's number before and after
+    const [few, many] = [createList([200, 300, 700]), createList([700, 300, 200])];
+    const canvas = plugin.canvas3d!;
+    const count = async () => {
+      look(600);
+      expect(await canvas.whenLevelsMade()).toBe(true);
+      await drawSettled(canvas, 5);
+      return (await canvas.readDrawnLevels()).textureMesh;
+    };
+    const surface = { type: 'gaussian-surface' };
+    const alone: (readonly number[])[] = [];
+    for (const list of [few, many]) {
+      await withSheet({ gpuCulling: true }, surface, async () => void alone.push(await count()), list);
+    }
+    expect(alone[0]).not.toEqual(alone[1]);
+    await withSheet(
+      { gpuCulling: true },
+      surface,
+      async ({ update }) => {
+        expect(await count()).toEqual(alone[0]);
+        await update(many);
+        expect(await count()).toEqual(alone[1]);
+        await update(few);
+        expect(await count()).toEqual(alone[0]);
+      },
+      few,
+    );
+  });
+
   it('waits for the levels a view wants, within its time', async () => {
     const canvas = plugin.canvas3d!;
     await withSheet({}, { type: 'gaussian-surface' }, async () => {
@@ -403,7 +523,15 @@ describe.skipIf(!WebGPU.module)("a view's copies by level", () => {
         await plugin.builders.structure.createModel(trajectory),
       );
       const levels = { lodTolerance: 2, lodOnDemand: true };
-      const typeParams = { quality: 'custom', linearSegments: 8, radialSegments: 16, resolution: 1, ...levels };
+      const typeParams = {
+        quality: 'custom',
+        linearSegments: 8,
+        radialSegments: 16,
+        resolution: 1,
+        // the built trace: one drawn from control points has no levels to make
+        ...(type === 'cartoon' ? { tryUseGpu: false } : {}),
+        ...levels,
+      };
       await plugin.builders.structure.representation.addRepresentation(structure, { type, typeParams } as never);
       canvas.commit(true);
       const { center } = structure.data!.boundary.sphere;

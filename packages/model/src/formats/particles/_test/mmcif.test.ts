@@ -8,10 +8,10 @@
 import * as fs from 'node:fs';
 import * as path from 'node:path';
 import { fileURLToPath } from 'node:url';
-import { Structure } from '../../../model/structure.js';
-import { ParticleSiteTrace } from '../../../model/particles/particle-list.js';
+import { Structure, type Unit } from '../../../model/structure.js';
+import { ParticleSites, ParticleSiteTrace } from '../../../model/particles/particle-list.js';
 import { trajectoryFromMmCIF } from '../../structure/mmcif.js';
-import { createStructureSiteTrace } from '../site-trace.js';
+import { createStructureSiteTrace, withStructureSiteTrace } from '../site-trace.js';
 import { describe, expect, it, vi } from 'vitest';
 import { CIF, CifBlock } from '@molstar/io/reader/cif';
 import { toDatabase } from '@molstar/io/reader/cif/schema';
@@ -545,6 +545,20 @@ describe('mmCIF particle targets', () => {
     expect(kinds).toContain(ParticleSiteTrace.Kind.Helix);
     expect(kinds).toContain(ParticleSiteTrace.Kind.Sheet);
     expect(kinds).toContain(ParticleSiteTrace.Kind.Coil);
+    // told apart as the theme's, drawn as the frames'
+    const { Kind } = ParticleSiteTrace;
+    const drawnAs = {
+      [Kind.Coil]: [Kind.Coil, Kind.Turn, Kind.Bend],
+      [Kind.Helix]: [Kind.Helix, Kind.Helix3Ten, Kind.HelixPi],
+      [Kind.Sheet]: [Kind.Sheet],
+      [Kind.Nucleic]: [Kind.Nucleic, Kind.Dna],
+      [Kind.Coarse]: [Kind.Coarse],
+    };
+    expect(Object.values(drawnAs).flat().sort()).toEqual(Object.values(Kind).sort());
+    for (const [shape, of] of Object.entries(drawnAs)) {
+      const shapes = ParticleSiteTrace.getShapes({ ...trace, count: of.length, kinds: Uint8Array.from(of) });
+      expect(Array.from(shapes)).toEqual(of.map(() => Number(shape)));
+    }
     expect(Array.from(trace.before).filter((b) => b === 0)).toHaveLength(1);
     expect(Array.from(trace.after).filter((a) => a === 0)).toHaveLength(1);
     const trajectory = await trajectoryFromMmCIF(parsed.result.blocks[0], parsed.result).run();
@@ -552,6 +566,39 @@ describe('mmCIF particle targets', () => {
     const whole = await createStructureSiteTrace(RuntimeContext.Synchronous, structure);
     expect(Array.from(trace.positions)).toEqual(Array.from(whole.positions));
     expect(Array.from(trace.caps)).toEqual(Array.from(whole.caps));
+    // the sites' and the points' residues by name, as the file's
+    const { label_comp_id, label_seq_id } = parsed.result.blocks[0].categories['atom_site'].fieldNames.reduce(
+      (o, name) => ({ ...o, [name]: parsed.result.blocks[0].categories['atom_site'].getField(name)! }),
+      {} as Record<string, any>,
+    );
+    const names = Array.from({ length: sites.count }, (_, i) => ParticleSites.getResidueName(sites, i));
+    expect(names).toEqual(Array.from({ length: sites.count }, (_, i) => label_comp_id.str(i)));
+    const sequence = new Map(names.map((name, i) => [label_seq_id.int(i), name]));
+    expect(Array.from({ length: trace.count }, (_, i) => ParticleSiteTrace.getResidueName(trace, i))).toEqual([
+      ...sequence.values(),
+    ]);
+    // a site's kind its residue's point's, in the sites' own order; the ligand's and the water's none
+    const kindOf = new Map([...sequence.keys()].map((seq, i) => [seq, trace.kinds[i]]));
+    expect(Array.from({ length: sites.count }, (_, i) => ParticleSites.getKind(sites, i))).toEqual(
+      Array.from({ length: sites.count }, (_, i) => kindOf.get(label_seq_id.int(i))),
+    );
+    for (const t of list.targetMapping!.values()) {
+      if (t !== target && t.kind === 'sites') expect(ParticleSites.getKind(t.sites, 0)).toBeUndefined();
+    }
+    const spatial = await createParticleListFromMmcifAssembly(RuntimeContext.Synchronous, parsed.result, {
+      ...options,
+      traces: true,
+      spatialOrder: true,
+    });
+    const ordered = [...spatial.targetMapping!.values()].find((t) => t.kind === 'sites' && t.sites.trace);
+    const placesOf = (s: ParticleSites) =>
+      Array.from(
+        { length: s.count },
+        (_, i) => `${s.positions.subarray(i * 3, i * 3 + 3)} ${ParticleSites.getKind(s, i)}`,
+      );
+    if (ordered?.kind !== 'sites') throw new Error('expected a sites target');
+    expect(placesOf(ordered.sites)).not.toEqual(placesOf(sites));
+    expect(placesOf(ordered.sites).sort()).toEqual(placesOf(sites).sort());
     // in the sites' frame: a coil's point is its residue's trace atom, one of the sites
     const k = kinds.indexOf(ParticleSiteTrace.Kind.Coil);
     let nearest = Infinity;
@@ -564,6 +611,33 @@ describe('mmCIF particle targets', () => {
       nearest = Math.min(nearest, d);
     }
     expect(nearest).toBeLessThan(1e-3);
+  });
+
+  it("have each its own chain's kind where the target is of several, all or some of the structure's", async () => {
+    const file = path.resolve(__dirname, '../../../../../../data/examples/1tup.bcif');
+    const parsed = await CIF.parseBinary(new Uint8Array(fs.readFileSync(file))).run();
+    if (parsed.isError) throw new Error(parsed.message);
+    const trajectory = await trajectoryFromMmCIF(parsed.result.blocks[0], parsed.result).run();
+    const structure = Structure.ofModel(trajectory.representative);
+    const sitesOf = (units: readonly Unit[]): ParticleSites => {
+      const positions = units.flatMap((u) =>
+        Array.from(u.elements).flatMap((e) => [u.conformation.x(e), u.conformation.y(e), u.conformation.z(e)]),
+      );
+      const count = positions.length / 3;
+      return { count, positions: Float32Array.from(positions), radii: new Float32Array(count).fill(1) };
+    };
+    const kindsOf = async (units: readonly Unit[]) => {
+      const sites = await withStructureSiteTrace(RuntimeContext.Synchronous, sitesOf(units), structure, units);
+      return Array.from({ length: sites.count }, (_, i) => ParticleSites.getKind(sites, i));
+    };
+    const polymers = structure.units.filter((u) => u.polymerElements.length > 0);
+    expect(polymers.length).toBeGreaterThan(3);
+    const each: Awaited<ReturnType<typeof kindsOf>> = [];
+    for (const unit of polymers) each.push(...(await kindsOf([unit])));
+    expect(await kindsOf(polymers)).toEqual(each);
+    expect(new Set(each).size).toBeGreaterThan(3);
+    const some = [polymers[3], polymers[1]];
+    expect(await kindsOf(some)).toEqual([...(await kindsOf([some[0]])), ...(await kindsOf([some[1]]))]);
   });
 
   it("have their own model's trace where the assembly names some of the models: a target's id not a frame's", async () => {

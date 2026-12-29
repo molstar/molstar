@@ -18,6 +18,7 @@ import { LocationIterator } from '@molstar/graphics/geo/util/location-iterator';
 import type { VisualContext } from '../../../visual.js';
 import type { Theme } from '@molstar/graphics/theme/theme';
 import { Spheres } from '@molstar/graphics/geo/geometry/spheres/spheres';
+import { SizeTheme } from '@molstar/graphics/theme/size';
 import { SpheresBuilder } from '@molstar/graphics/geo/geometry/spheres/spheres-builder';
 import { isTrace, type StructureGroup, isHydrogen } from './common.js';
 import { Sphere3D } from '@molstar/core/math/geometry';
@@ -39,7 +40,9 @@ export type ElementSphereMeshProps = {
 
 export type ElementSphereImpostorProps = {
   sizeFactor: number;
-} & ElementProps;
+  lodPixelSize?: number;
+} & ElementProps &
+  Spheres.LodBallsProps;
 
 export function makeElementIgnoreTest(
   structure: Structure,
@@ -116,14 +119,71 @@ export function createElementSphereMesh(
   // re-use boundingSphere if it has not changed much
   let boundingSphere: Sphere3D;
   Vec3.scale(center, center, 1 / count);
-  if (oldBoundingSphere && Vec3.distance(center, oldBoundingSphere.center) / oldBoundingSphere.radius < 0.1) {
+  const boundsProps = getSphereBoundsProps(sizeFactor, theme, props);
+  if (keepsSphereBounds(mesh, oldBoundingSphere, boundsProps, center, 0.1)) {
     boundingSphere = oldBoundingSphere;
   } else {
     boundingSphere = Sphere3D.expand(Sphere3D(), (childUnit ?? unit).boundary.sphere, maxSize * sizeFactor + 0.05);
   }
-  m.setBoundingSphere(boundingSphere);
+  setSphereBounds(m, boundingSphere, boundsProps);
 
   return m;
+}
+
+/**
+ * The size factor the bounds of the spheres of `props`, and by them the instance grid, hold: that of every atom drawn
+ * solid (1) for the balls of a ball & stick with levels, whose spheres past their sticks' end are spacefill's. Not the
+ * larger ones of the levels of fewer atoms, as spacefill's bounds do not
+ */
+export function getBoundsSizeFactor(props: { sizeFactor: number; lodPixelSize?: number } & Spheres.LodBallsProps) {
+  const { sizeFactor, lodPixelSize = 0, lodBalls } = props;
+  return lodBalls && lodPixelSize > 0 ? Math.max(1, sizeFactor) : sizeFactor;
+}
+
+/** What the bounds of spheres are made by besides their places: their sizes, and which there are (the largest of them) */
+type SphereBoundsProps = {
+  sizeFactor: number;
+  size: Theme['size'];
+  filter: string;
+};
+
+function getSphereBoundsProps(
+  sizeFactor: number,
+  theme: Theme,
+  props: { ignoreHydrogens: boolean; ignoreHydrogensVariant: string; traceOnly: boolean; stride?: number },
+): SphereBoundsProps {
+  const { ignoreHydrogens, ignoreHydrogensVariant, traceOnly, stride } = props;
+  return {
+    sizeFactor,
+    size: theme.size,
+    filter: `${ignoreHydrogens}|${ignoreHydrogensVariant}|${traceOnly}|${stride}`,
+  };
+}
+
+/** what the bounds of a geometry were made by (`setSphereBounds`) */
+const boundsOf = new WeakMap<Spheres | Mesh, SphereBoundsProps>();
+
+/** Whether the bounds `old` of `geometry` hold spheres about `center` by `props`: made by the same, near it */
+function keepsSphereBounds(
+  geometry: Spheres | Mesh | undefined,
+  old: Sphere3D | undefined,
+  props: SphereBoundsProps,
+  center: Vec3,
+  near: number,
+): old is Sphere3D {
+  const by = geometry && boundsOf.get(geometry);
+  return (
+    !!old &&
+    by?.sizeFactor === props.sizeFactor &&
+    by.filter === props.filter &&
+    SizeTheme.areEqual(by.size, props.size) &&
+    Vec3.distance(center, old.center) / old.radius < near
+  );
+}
+
+function setSphereBounds(geometry: Spheres | Mesh, bounds: Sphere3D, props: SphereBoundsProps) {
+  geometry.setBoundingSphere(bounds);
+  boundsOf.set(geometry, props);
 }
 
 export function createElementSphereImpostor(
@@ -138,7 +198,8 @@ export function createElementSphereImpostor(
   const childUnit = child?.unitMap.get(unit.id);
   if (child && !childUnit) return Spheres.createEmpty(spheres);
 
-  const { sizeFactor, stride } = props;
+  const { stride } = props;
+  const sizeFactor = getBoundsSizeFactor(props);
 
   const oldBoundingSphere = spheres?.hasBoundingSphere() ? Sphere3D.clone(spheres.boundingSphere) : undefined;
 
@@ -181,7 +242,8 @@ export function createElementSphereImpostor(
   // re-use boundingSphere if it has not changed much
   let boundingSphere: Sphere3D;
   Vec3.scale(center, center, 1 / count);
-  if (oldBoundingSphere && Vec3.distance(center, oldBoundingSphere.center) / oldBoundingSphere.radius < 0.1) {
+  const boundsProps = getSphereBoundsProps(sizeFactor, theme, props);
+  if (keepsSphereBounds(spheres, oldBoundingSphere, boundsProps, center, 0.1)) {
     boundingSphere = oldBoundingSphere;
   } else {
     // the largest size only for a new sphere: a reused one needs no size per atom (perf-audit-2 07/P18)
@@ -198,7 +260,7 @@ export function createElementSphereImpostor(
     }
     boundingSphere = Sphere3D.expand(Sphere3D(), (childUnit ?? unit).boundary.sphere, maxSize * sizeFactor + 0.05);
   }
-  s.setBoundingSphere(boundingSphere);
+  setSphereBounds(s, boundingSphere, boundsProps);
 
   return s;
 }
@@ -316,12 +378,13 @@ export function createStructureElementSphereMesh(
   // re-use boundingSphere if it has not changed much
   let boundingSphere: Sphere3D;
   Vec3.scale(center, center, 1 / count);
-  if (oldBoundingSphere && Vec3.distance(center, oldBoundingSphere.center) / oldBoundingSphere.radius < 1.0) {
+  const boundsProps = getSphereBoundsProps(sizeFactor, theme, props);
+  if (keepsSphereBounds(mesh, oldBoundingSphere, boundsProps, center, 1)) {
     boundingSphere = oldBoundingSphere;
   } else {
     boundingSphere = Sphere3D.expand(Sphere3D(), (child ?? structure).boundary.sphere, maxSize * sizeFactor + 0.05);
   }
-  m.setBoundingSphere(boundingSphere);
+  setSphereBounds(m, boundingSphere, boundsProps);
 
   return m;
 }
@@ -389,7 +452,8 @@ export function createStructureElementSphereImpostor(
   // re-use boundingSphere if it has not changed much
   let boundingSphere: Sphere3D;
   Vec3.scale(center, center, 1 / count);
-  if (oldBoundingSphere && Vec3.distance(center, oldBoundingSphere.center) / oldBoundingSphere.radius < 1.0) {
+  const boundsProps = getSphereBoundsProps(sizeFactor, theme, props);
+  if (keepsSphereBounds(spheres, oldBoundingSphere, boundsProps, center, 1)) {
     boundingSphere = oldBoundingSphere;
   } else {
     // the largest size only for a new sphere: a reused one needs no size per atom (perf-audit-2 07/P18)
@@ -412,7 +476,7 @@ export function createStructureElementSphereImpostor(
     }
     boundingSphere = Sphere3D.expand(Sphere3D(), (child ?? structure).boundary.sphere, maxSize * sizeFactor + 0.05);
   }
-  s.setBoundingSphere(boundingSphere);
+  setSphereBounds(s, boundingSphere, boundsProps);
 
   return s;
 }

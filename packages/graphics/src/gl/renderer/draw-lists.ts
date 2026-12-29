@@ -34,8 +34,8 @@ export const WholePass: PassPart = { begin: 0, end: Infinity, objects: true, cap
 export interface DrawListHost {
   readonly ctx: GraphicsContext;
   readonly globals: GlobalBindings;
-  /** the culling view's planes, as the renderer compares them (`isSameView`) */
-  readonly viewPlanes: Float64Array;
+  /** the culling view's number (`LodView.version`) */
+  readonly view: number;
   /** per cap of the last `getSolidInteriorCaps` the segments it cuts */
   readonly capSegments: readonly (readonly number[])[];
   readonly modelScale: number;
@@ -60,7 +60,6 @@ export interface DrawListHost {
   getSolidInteriorCaps: (r: GraphicsRenderable, mode: SolidInteriorMode, out: number[]) => readonly number[];
   /** a version of the instances `cap` (-1 the near plane's, else a clip object's) draws of `r`'s `segments`, 0: all */
   getCapVersion: (r: GraphicsRenderable, cap: number, segments: readonly number[]) => number;
-  isSameView: (planes: Float64Array) => boolean;
   /** set while a pass draws from a draw list (its rows unculled while the view moves) */
   setDrawingFromList: (value: boolean) => void;
 }
@@ -76,7 +75,6 @@ export function createRendererDrawLists(host: DrawListHost): RendererDrawLists {
   const {
     ctx,
     globals,
-    viewPlanes,
     capSegments,
     renderPassRows,
     getRowVisibility,
@@ -86,7 +84,6 @@ export function createRendererDrawLists(host: DrawListHost): RendererDrawLists {
     hasSolidInteriorCap,
     getSolidInteriorCaps,
     getCapVersion,
-    isSameView,
   } = host;
 
   /**
@@ -100,10 +97,12 @@ export function createRendererDrawLists(host: DrawListHost): RendererDrawLists {
     valid: boolean;
     tableVersion: number;
     valuesEpoch: number;
-    readonly view: Float64Array;
+    view: number;
     modelScale: number;
     near: number;
     caps: boolean;
+    /** walked with an occlusion test: it lacks what that hid */
+    occlusionTest: boolean;
     /** `DrawLists.resourcesVersion` */
     drawResources: number;
     cullRecords: number;
@@ -121,10 +120,11 @@ export function createRendererDrawLists(host: DrawListHost): RendererDrawLists {
     valid: false,
     tableVersion: -1,
     valuesEpoch: -1,
-    view: new Float64Array(28).fill(NaN),
+    view: 0,
     modelScale: NaN,
     near: NaN,
     caps: false,
+    occlusionTest: false,
     drawResources: -1,
     cullRecords: 0,
     count: 0,
@@ -152,17 +152,18 @@ export function createRendererDrawLists(host: DrawListHost): RendererDrawLists {
   const setSnapshotInputs = (snap: Snapshot, table: DrawTable) => {
     snap.tableVersion = table.version;
     snap.valuesEpoch = table.valuesEpoch;
-    snap.view.set(viewPlanes);
+    snap.view = host.view;
     snap.modelScale = host.modelScale;
     snap.near = host.near;
     snap.caps = isCapsDrawn();
+    snap.occlusionTest = host.occlusionTest;
     snap.drawResources = ctx.drawLists?.resourcesVersion ?? 0;
     snap.cullRecords = host.cullRecords;
   };
   /**
    * Whether nothing the walk read changed (the rows and order, values, programs, the view and model scale, the near
    * plane, whether caps are drawn): the snapshot holds without walking. Not with an occlusion test (Hi-Z changes
-   * between frames)
+   * between frames), nor after one: what that hid is missing in it
    */
   const isSnapshotCurrent = (snap: Snapshot, table: DrawTable) => {
     if (!snap.valid || host.occlusionTest) return false;
@@ -172,8 +173,8 @@ export function createRendererDrawLists(host: DrawListHost): RendererDrawLists {
   };
   /** Whether what the walk read besides the table is unchanged (see `isSnapshotCurrent`) */
   const isSameInputs = (snap: Snapshot) =>
-    isSameView(snap.view) &&
-    snap.modelScale === host.modelScale &&
+    !snap.occlusionTest &&
+    snap.view === host.view &&
     snap.near === host.near &&
     snap.caps === isCapsDrawn() &&
     snap.drawResources === (ctx.drawLists?.resourcesVersion ?? 0) &&
@@ -683,7 +684,7 @@ export function createRendererDrawLists(host: DrawListHost): RendererDrawLists {
    */
   const renderPassFromDrawList = (pass: PassDraws, group: Scene.Group) => {
     const { table } = group;
-    if (!table) return false;
+    if (!table || !ctx.drawLists?.isEnabled) return false;
     host.setDrawingFromList(true);
     try {
       return drawPassFromList(pass, group, table);

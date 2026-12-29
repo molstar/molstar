@@ -18,6 +18,7 @@ import {
   ParticleTargetRepresentationProvider,
 } from '@molstar/graphics/repr/particles/representation/target/representation';
 import type { Representation } from '@molstar/graphics/repr/representation';
+import { VisualBands } from '@molstar/graphics/repr/visual-bands';
 import { Theme } from '@molstar/graphics/theme/theme';
 import { CustomProperties } from '@molstar/model/model/custom-property';
 import { Particle, type ParticleList, type ParticleTarget } from '@molstar/model/model/particles/particle-list';
@@ -176,7 +177,14 @@ function createFar() {
 /** the wiggle by position the layers' cases animate (at time 0: a fixed displacement), its amplitude the layer's */
 const LayerAnimation = { wiggleMode: 'position', wiggleSpeed: 1, wiggleAmplitude: 0, wiggleFrequency: 0.3 } as const;
 
-async function nestedRepr(graphics: GraphicsContext, list: ParticleList, impostor: boolean, clip?: Clip.Props) {
+async function nestedRepr(
+  graphics: GraphicsContext,
+  list: ParticleList,
+  impostor: boolean,
+  clip?: Clip.Props,
+  structure?: Partial<PD.Values<typeof ParticleTargetRepresentationParams>['structure']>,
+  common?: Partial<PD.Values<typeof ParticleTargetRepresentationParams>>,
+) {
   const registries = getThemeRegistries();
   const provider = ParticleTargetRepresentationProvider;
   const repr = provider.factory({ graphics, ...registries }, provider.getParams);
@@ -193,7 +201,8 @@ async function nestedRepr(graphics: GraphicsContext, list: ParticleList, imposto
     .createOrUpdate(
       {
         ...defaults,
-        structure: { ...defaults.structure, tryUseImpostor: impostor },
+        ...common,
+        structure: { ...defaults.structure, tryUseImpostor: impostor, ...structure },
         ...(clip ? { clip, animation: LayerAnimation } : {}),
       },
       list,
@@ -441,6 +450,138 @@ function layersCase(name: string, impostor: boolean, description: string): Visua
   };
 }
 
+/**
+ * Four copies of a chain of six atoms (carbon, nitrogen and oxygen, 1.4 Å apart), ball & stick, colored by element: a
+ * stick thinner than its balls, each half of its atom's color. Balls and sticks share a material of two size factors
+ */
+const ballAndStickCase = (quantized: boolean): VisualTestCase => ({
+  id: quantized ? 'particles/ball-and-stick-quantized' : 'particles/ball-and-stick',
+  description:
+    (quantized
+      ? "Drawn from a pack's quantized atoms, sizes and element colors by their types (WebGL1: by atom): "
+      : '') +
+    'Four chains of six atoms as ball & stick, colored by element: balls thicker than the sticks, each half of a ' +
+    "stick of its atom's color.",
+  requires: Impostor,
+  camera: {
+    target: Vec3.create(3, 3, 0),
+    position: Vec3.create(3, 3, 16),
+    up: Vec3.create(0, 1, 0),
+    radius: 8,
+    radiusMax: 8,
+  },
+  scene: async ({ graphics }) => {
+    const chain: ParticleTarget = {
+      kind: 'sites',
+      sites: {
+        count: 6,
+        positions: Float32Array.from({ length: 18 }, (_, k) => {
+          const i = Math.floor(k / 3);
+          return k % 3 === 0 ? (i - 2.5) * 1.2 : k % 3 === 1 ? (i % 2 ? 0.36 : -0.36) : 0;
+        }),
+        radii: new Float32Array(6).fill(1.6),
+        elements: Uint8Array.of(6, 7, 6, 8, 6, 7),
+        ...(quantized
+          ? {
+              quantized: {
+                // x, y, z in 0.01 Å and the type: of three, of an element each
+                data: Int16Array.from({ length: 24 }, (_, k) => {
+                  const i = Math.floor(k / 4);
+                  return [(i - 2.5) * 120, i % 2 ? 36 : -36, 0, [0, 1, 0, 2, 0, 1][i]][k % 4];
+                }),
+                origin: Vec3(),
+                scale: 0.01,
+                typeRadii: Float32Array.of(1.6, 1.6, 1.6),
+                typeElements: Uint8Array.of(6, 7, 8),
+              },
+            }
+          : undefined),
+      },
+    };
+    const list = createList({
+      label: 'chains',
+      count: 4,
+      coordinates: Float32Array.of(-1, 0, 0, 7, 0, 0, -1, 6, 0, 7, 6, 0),
+      rotations: Float32Array.of(0, 0, 0, 1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 0, 0, 1),
+      targets: new Int32Array(4),
+      targetMapping: new Map([[0, chain]]),
+      entities: new Int32Array(4),
+      entityInfo: new Map([[0, { name: 'A' }]]),
+    });
+    return [await nestedRepr(graphics, list, true, undefined, { type: 'ball-and-stick' })];
+  },
+  interact: async ({ canvas3d }, reprs) => {
+    // a view's sticks are made on demand
+    await canvas3d.whenLevelsMade();
+    return reprs[0].renderObjects.some((ro) => ro.type === 'cylinders') ? [] : ['no sticks were made'];
+  },
+});
+
+/**
+ * Eight chains of atoms without a trace going away from the camera, a cartoon that stays on with ball & stick over it up
+ * close: the near ones ball & stick alone, the far ones the cartoon's spheres in its place, one of each in part between
+ */
+const fallbackCase: VisualTestCase = {
+  id: 'particles/fallbacks',
+  description:
+    'Eight chains of atoms without a trace, farther to the upper right: ball & stick up close, spheres (what the ' +
+    'cartoon there draws in its place) farther away, never both around each other.',
+  requires: Impostor,
+  camera: {
+    target: Vec3.create(0, 0, -30),
+    position: Vec3.create(0, 0, 40),
+    up: Vec3.create(0, 1, 0),
+    radius: 60,
+    radiusMax: 60,
+  },
+  scene: async ({ graphics }) => {
+    const n = 8;
+    const chain: ParticleTarget = {
+      kind: 'sites',
+      sites: {
+        count: 5,
+        positions: Float32Array.from({ length: 15 }, (_, k) => {
+          const i = Math.floor(k / 3);
+          return k % 3 === 0 ? (i - 2) * 1.2 : k % 3 === 1 ? (i % 2 ? 0.36 : -0.36) : 0;
+        }),
+        radii: new Float32Array(5).fill(1.7),
+        elements: Uint8Array.of(6, 7, 6, 8, 6),
+      },
+    };
+    const list = createList({
+      label: 'chains',
+      count: n,
+      // about as far apart on screen: from 20 to 90 Å away
+      coordinates: Float32Array.from({ length: n * 3 }, (_, k) => {
+        const i = Math.floor(k / 3);
+        const distance = 20 + i * 10;
+        return [((i % 4) - 1.5) * 0.18 * distance, (i < 4 ? -0.16 : 0.16) * distance, 40 - distance][k % 3];
+      }),
+      rotations: Float32Array.from({ length: n * 4 }, (_, k) => (k % 4 === 3 ? 1 : 0)),
+      targets: new Int32Array(n),
+      targetMapping: new Map([[0, chain]]),
+      entities: new Int32Array(n),
+      entityInfo: new Map([[0, { name: 'A' }]]),
+    });
+    const [sticks] = VisualBands.handOver([50], 10);
+    const cartoon = Vec3.create(VisualBands.BehindCamera, 0, 10);
+    const layer = (type: 'ball-and-stick' | 'cartoon', lod: Vec3) =>
+      nestedRepr(
+        graphics,
+        list,
+        true,
+        undefined,
+        { type, fallbackSize: 0.7, fallbackLod: type === 'cartoon' ? VisualBands.without(lod, [sticks]) : lod },
+        { lod, lodUnit: 'distance' },
+      );
+    return [await layer('ball-and-stick', sticks), await layer('cartoon', cartoon)];
+  },
+  interact: async ({ canvas3d }, reprs) => {
+    await canvas3d.whenLevelsMade();
+    return reprs[0].renderObjects.some((ro) => ro.type === 'cylinders') ? [] : ['no sticks were made'];
+  },
+};
+
 export const ParticleCases: VisualTestCase[] = [
   nestedCase(
     'spheres',
@@ -478,6 +619,9 @@ export const ParticleCases: VisualTestCase[] = [
       'as meshes: on WebGL2 by its copies (their markers apart), flattened on WebGPU.',
   ),
   flatLayersCase,
+  ballAndStickCase(false),
+  ballAndStickCase(true),
+  fallbackCase,
   layersCase(
     'spheres',
     true,

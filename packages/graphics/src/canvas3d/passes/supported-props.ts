@@ -5,9 +5,11 @@
  */
 
 import type { GraphicsContext } from '@molstar/graphics/gl/context';
+import type { ColorSpace } from '@molstar/graphics/gl/renderer';
 import type { ShaderCode } from '@molstar/graphics/gl/shader-code';
 import { type CanvasEffect, EffectOff, isScreenEffect } from '../effects/effect-list.js';
 import { SkyboxShaderCode } from './background.js';
+import { getHdrColorType } from './hdr.js';
 import { DimShaderCode, type MarkingProps, OverlayShaderCode } from './marking.js';
 import type { MultiSampleProps } from './multi-sample.js';
 import type { PassRegistry } from './pass-set.js';
@@ -102,5 +104,19 @@ export function createSupportedPropsLimiter(ctx: GraphicsContext) {
     if (off.length === 0) return;
     for (const f of off) noted.add(f);
     console.info(`Not supported by the graphics backend, turned off: ${off.join(', ')}`);
+  };
+}
+
+/**
+ * Linear colour needs half-float colour targets (8-bit linear bands in the darks): display where the context has none it
+ * filters, said once
+ */
+export function createColorSpaceLimiter(ctx: GraphicsContext) {
+  let isNoted = false;
+  return <R extends { colorSpace?: ColorSpace }>(props: R): R => {
+    if (props.colorSpace !== 'linear' || getHdrColorType(ctx) !== 'uint8') return props;
+    if (!isNoted) console.info('Not supported by the graphics backend, turned off: linear colour space');
+    isNoted = true;
+    return { ...props, colorSpace: 'display' };
   };
 }

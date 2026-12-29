@@ -23,7 +23,7 @@ import { Spheres } from '@molstar/graphics/geo/geometry/spheres/spheres';
 import { Sphere3D } from '@molstar/core/math/geometry';
 import { Vec3 } from '@molstar/core/math/linear-algebra';
 import { setInstanceSphereFast, setTransformDataCenters } from '@molstar/graphics/gl/renderable/util';
-import { getCulledDrawCount, resolveGpuCulling } from '@molstar/graphics/geo/geometry/base';
+import { getCulledDrawCount, type GpuCullingValue, resolveGpuCulling } from '@molstar/graphics/geo/geometry/base';
 import { canCullOnGpu } from '@molstar/graphics/gl/renderable/merged';
 
 import { type ParticleTargetProps } from './params.js';
@@ -34,9 +34,9 @@ import { type ParticleTargetProps } from './params.js';
  * The instances a target's grid cell holds at least on average where the target is culled on the GPU
  * (`getTargetCellSize`): a target spread over the whole scene (most of a mesoscale model's, a few of each over the cell)
  * has about a cell an instance at the default cell size (the yeast cell: 20 M cells for 31.5 M instances, 551 MB). The
- * GPU culls by the scene's cells (`buildSceneCells`), the grid serving only the frames culled on the CPU (a second view,
- * kernels compiling). Not where the CPU culls by the grid: coarse cells cull less (MG_1184 zoomed: the opaque pass 6.3 ->
- * 18.6 ms), though they draw fewer times (whole: 15.7 -> 5.2 ms a frame)
+ * GPU culls by the scene's cells (`buildSceneCells`), the grid serving only what the CPU culls while the kernels compile
+ * (spheres culled for the raster alone). Not where the CPU culls by the grid: coarse cells cull less (MG_1184 zoomed: the
+ * opaque pass 6.3 -> 18.6 ms), though they draw fewer times (whole: 15.7 -> 5.2 ms a frame)
  */
 const MinTargetCellInstances = 32;
 
@@ -50,6 +50,17 @@ export function getTargetCellSize(cellSize: number, instanceCount: number, min: 
     Math.max(max[0] - min[0], cellSize) * Math.max(max[1] - min[1], cellSize) * Math.max(max[2] - min[2], cellSize);
   const perCell = (instanceCount * cellSize ** 3) / volume;
   return perCell >= MinTargetCellInstances ? cellSize : Math.cbrt((volume * MinTargetCellInstances) / instanceCount);
+}
+
+/**
+ * Who culls a target's object of `type` (`gpuCulling`), its merged object's too (`MergeableEntry.gpuCulling`): tubes the
+ * GPU with `auto`, whatever their count. Targets of long chains are objects of their own (`getCartoonTargetFinest`), of a
+ * thousand copies of up to two million triangles, and the CPU culls by a grid's cell: it draws every copy of a cell a
+ * view reaches into, the vertex stage dropping them all (100 targets' cartoon from inside, 109 copies of 1.5 M triangles
+ * out of view: 43 ms a frame, 16 culled on the GPU; a list of 66 targets 6 to 10, 5 to 8 on it)
+ */
+export function getTargetGpuCulling(type: string, gpuCulling: GpuCullingValue): GpuCullingValue {
+  return gpuCulling === 'auto' && type === 'tubes' ? true : gpuCulling;
 }
 
 /**
@@ -67,7 +78,7 @@ export function isTargetCulledOnGpu(
   if (!canCullOnGpu(graphics)) return false;
   const levels = Math.max(1, Spheres.getLodPixelLevelCount(props.lodPixelSize));
   return resolveGpuCulling(
-    props.gpuCulling,
+    getTargetGpuCulling(type, props.gpuCulling),
     particles.count,
     getCulledDrawCount(type, Math.max(1, particles.targetInfo.size), levels),
   );
@@ -213,7 +224,7 @@ export function createTargetParticleTransform(
 
 /** The geometries whose readers take poses: their targets' instances placed by poses */
 export function isPosesGeometry(kind: string) {
-  return kind === 'spheres' || kind === 'mesh' || kind === 'texture-mesh';
+  return kind === 'spheres' || kind === 'cylinders' || kind === 'tubes' || kind === 'mesh' || kind === 'texture-mesh';
 }
 
 /**
@@ -324,6 +335,8 @@ function createTargetParticlePoses(
     first: range ? Interval.start(indices) : undefined,
     indices: range ? undefined : (indices as SortedArray<number>),
     center: Vec3.clone(center),
+    // of a copy with other targets the same (`Particle.withTargets`), of one posed otherwise another
+    source: particles.movedFrom?.particles ?? particles,
   });
   // the grid's sphere inflated by the largest radius, as the matrices' (`createTargetParticleTransform`)
   const maxScale = scaled ? InstanceTransforms.getMaxScaleOfAll(poses) : 1;

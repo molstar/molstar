@@ -5,7 +5,10 @@
  */
 
 import { CulledData } from '../../culled-data.js';
-import { SceneCellBoxWords } from '../../compute/scene-cells.js';
+import { SharedCellBits } from '../../compute/cell-cull.js';
+import { GroupInstances } from '../../compute/instance-groups.js';
+import { PlacedCells, SceneCellBoxWords } from '../../compute/scene-cells.js';
+import { instance_segment_wgsl } from './cell-cull.wgsl.js';
 
 /** A float's bits ordered as unsigned integers (`atomicMax` on them the float's max), and back */
 const ordered_bits_wgsl = /* wgsl */ `
@@ -20,23 +23,23 @@ fn orderedFloat(u: u32) -> f32 {
 
 /**
  * Per instance (see `scene-cells.ts`): its sphere (its segment's invariant sphere by its transform, the radius by the
- * largest scale, as the culling's `instanceSphere`), its cell in its segment's class's grid by its center; the cell's
- * box grown by it: the min as the max of the inverted bits (the boxes start zeroed)
+ * largest scale, as the culling's `instanceSphere`), its cell in its segment's class's grid by its center, or where
+ * another object's build put it (`PlacedCells`); the cell's box grown by it: the min as the max of the inverted bits
+ * (the boxes start zeroed). Where the instances are tested by groups (`instance-groups.ts`), a workgroup's: its sphere
+ * from the box of its instances' as a cell's
  */
 export const scene_cell_bin_wgsl = /* wgsl */ `
 ${ordered_bits_wgsl}
 ${CulledData.wgsl('data')}
-@compute @workgroup_size(WorkgroupSizeX)
-fn main(@builtin(global_invocation_id) id: vec3<u32>, @builtin(num_workgroups) groups: vec3<u32>) {
-    // rows of workgroups past the per-dimension limit (\`getDispatchSize\`)
-    let i = id.x + id.y * groups.x * WorkgroupSizeX;
-    if (i >= u32(uParams.uInstanceCount)) {
-        return;
-    }
-    let segment = u32(culledSegment(i).w);
+${instance_segment_wgsl}
+var<workgroup> wgBox: array<atomic<u32>, ${SceneCellBoxWords}>;
+fn binInstance(i: u32) {
+    let place = instanceSegment(i);
+    let segment = place.x;
     let s = segmentData[segment * 4u];
     // the transform's rows (\`affine-rows.ts\`)
-    let rows = culledRows(i);
+    let slot = place.y;
+    let rows = culledRows(slot);
     let r0 = rows[0];
     let r1 = rows[1];
     let r2 = rows[2];
@@ -46,12 +49,18 @@ fn main(@builtin(global_invocation_id) id: vec3<u32>, @builtin(num_workgroups) g
     let c2 = vec3<f32>(r0.z, r1.z, r2.z);
     let radius = s.w * sqrt(max(dot(c0, c0), max(dot(c1, c1), dot(c2, c2))));
 
+    let at = select(i, slot, uParams.uSharedCells != 0);
     let k = cellClasses[segment];
-    let grid = uParams.uSceneGrids[k];
-    let n = vec3<i32>(grid.yzw);
-    let g = clamp(vec3<i32>(floor((center - uParams.uSceneMin.xyz) * grid.x)), vec3<i32>(0), n - 1);
-    let cell = u32(uParams.uSceneFirsts[k]) + u32(g.x + n.x * (g.y + n.y * g.z));
-    instanceCells[i] = vec2<u32>(cell, segment);
+    var cell = 0u;
+    if (k == ${PlacedCells}u) {
+        cell = instanceCells[at] & ${2 ** SharedCellBits - 1}u;
+    } else {
+        let grid = uParams.uSceneGrids[k];
+        let n = vec3<i32>(grid.yzw);
+        let g = clamp(vec3<i32>(floor((center - uParams.uSceneMin.xyz) * grid.x)), vec3<i32>(0), n - 1);
+        cell = u32(uParams.uSceneFirsts[k]) + u32(g.x + n.x * (g.y + n.y * g.z));
+        instanceCells[at] = cell;
+    }
 
     let q = cell * ${SceneCellBoxWords}u;
     atomicMax(&cellBoxes[q], ~orderedBits(center.x));
@@ -62,6 +71,40 @@ fn main(@builtin(global_invocation_id) id: vec3<u32>, @builtin(num_workgroups) g
     atomicMax(&cellBoxes[q + 5u], orderedBits(center.z));
     // radii are not negative: their bits ordered as they are
     atomicMax(&cellBoxes[q + 6u], bitcast<u32>(max(radius, 0.0)));
+    if (uParams.uGroups != 0) {
+        atomicMax(&wgBox[0], ~orderedBits(center.x));
+        atomicMax(&wgBox[1], ~orderedBits(center.y));
+        atomicMax(&wgBox[2], ~orderedBits(center.z));
+        atomicMax(&wgBox[3], orderedBits(center.x));
+        atomicMax(&wgBox[4], orderedBits(center.y));
+        atomicMax(&wgBox[5], orderedBits(center.z));
+        atomicMax(&wgBox[6], bitcast<u32>(max(radius, 0.0)));
+    }
+}
+fn groupValue(k: u32) -> u32 {
+    return atomicLoad(&wgBox[k]);
+}
+@compute @workgroup_size(WorkgroupSizeX)
+fn main(
+    @builtin(global_invocation_id) id: vec3<u32>,
+    @builtin(local_invocation_index) local: u32,
+    @builtin(num_workgroups) groups: vec3<u32>,
+) {
+    // rows of workgroups past the per-dimension limit (\`getDispatchSize\`)
+    let i = id.x + id.y * groups.x * WorkgroupSizeX;
+    let valid = i < u32(uParams.uInstanceCount);
+    if (valid) {
+        binInstance(i);
+    }
+    if (uParams.uGroups != 0) {
+        workgroupBarrier();
+        if (local == 0u && valid) {
+            let lo = vec3<f32>(orderedFloat(~groupValue(0u)), orderedFloat(~groupValue(1u)), orderedFloat(~groupValue(2u)));
+            let hi = vec3<f32>(orderedFloat(groupValue(3u)), orderedFloat(groupValue(4u)), orderedFloat(groupValue(5u)));
+            groupSpheres[i / ${GroupInstances}u] =
+                vec4<f32>((lo + hi) * 0.5, length((hi - lo) * 0.5) + bitcast<f32>(groupValue(6u)));
+        }
+    }
 }
 `;
 

@@ -4,8 +4,7 @@
  * @author Alexander Rose <alexander.rose@weirdbyte.de>
  */
 
-import { canUseInstanceStorage, InstanceStorageDefine } from './instance-storage.js';
-import { hasInstancePoses, type InstancePosesValue } from './transform-parts.js';
+import { canUseInstanceStorage, hasStoredInstancePoses, InstanceStorageDefine } from './instance-storage.js';
 import { ValueCell } from '@molstar/core/util';
 import type { GraphicsContext } from './context.js';
 import {
@@ -65,7 +64,7 @@ export interface ObjectSignature extends RenderableKind {
    */
   readonly rasterSpheres?: number;
   /**
-   * Holds poses (`instancePoses`): its programs read the instances from storage where the context does
+   * Holds many poses (`hasStoredInstancePoses`): its programs read the instances from storage where the context does
    * (`dInstanceStorage`, `instance-storage.ts`) and it is not culled on the GPU; part of the key. Unset in lists
    * derived from params
    */
@@ -133,7 +132,7 @@ export function getObjectSignature(renderable: GraphicsRenderable): ObjectSignat
     gpuCulled: !!renderable.values.gpuCulling?.ref.value,
     itemClasses: !!renderable.values.gpuCullingItemClasses?.ref.value,
     ...(renderable.rasterSpheres !== undefined ? { rasterSpheres: renderable.rasterSpheres } : {}),
-    instancePoses: hasInstancePoses(renderable.values),
+    instancePoses: hasStoredInstancePoses(renderable.values),
   };
 }
 
@@ -274,7 +273,7 @@ export function getRenderObjectSignature(object: GraphicsRenderObject): ObjectSi
     ...getDrawFlags(values),
     gpuCulled: !!values.gpuCulling?.ref.value,
     itemClasses: !!values.gpuCullingItemClasses?.ref.value,
-    instancePoses: hasInstancePoses(values as { instancePoses?: ValueCell<InstancePosesValue> }),
+    instancePoses: hasStoredInstancePoses(values as Parameters<typeof hasStoredInstancePoses>[0]),
   };
 }
 

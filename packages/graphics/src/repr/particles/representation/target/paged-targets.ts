@@ -5,9 +5,10 @@
  * @author Alexander Rose <alexander.rose@weirdbyte.de>
  */
 
+import { Vec3 } from '@molstar/core/math/linear-algebra/3d/vec3';
 import { ValueCell } from '@molstar/core/util';
 import type { LodLevelsValue } from '@molstar/graphics/geo/geometry/lod-levels';
-import { getArenaKey } from '@molstar/graphics/gl/renderable/merge-key';
+import { getArenaKey, getDoubleSided } from '@molstar/graphics/gl/renderable/merge-key';
 import type { GraphicsContext } from '@molstar/graphics/gl/context';
 import type { ParticleTarget, ParticleList } from '@molstar/model/model/particles/particle-list';
 import { ParticleNesting } from '@molstar/model/model/particles/particle-nesting';
@@ -36,8 +37,17 @@ export function isNestedPagedDrawable(
 ) {
   if (!ParticleNesting.hasTemplates(list)) return false;
   const targetProps = createParticleTargetPropsProvider(props);
+  // one object of one size factor and range: not where some targets are ball & stick and others, beads, are not
+  let sizeFactor: number | undefined;
+  let range: Vec3 | undefined;
   for (const target of ParticleNesting.getIdSpace(list).targetMapping.values()) {
-    if (getTargetGeometryChoice(target, targetProps(target), graphics) !== SlotsGeometry) return false;
+    const own = targetProps(target);
+    if (getTargetGeometryChoice(target, own, graphics) !== SlotsGeometry) return false;
+    const factor = (own as { sizeFactor?: number }).sizeFactor;
+    if (sizeFactor !== undefined && factor !== sizeFactor) return false;
+    sizeFactor = factor;
+    if (range && !Vec3.exactEquals(range, own.lod)) return false;
+    range = own.lod;
   }
   return true;
 }
@@ -114,9 +124,9 @@ export function getStoreKind(
 }
 
 /**
- * The objects of one type a store has at most (an object a culler, its instances composed again: particle-store.md
- * §2). A member of a further merge joins the type's first (a tube: from that one's grid on); a surface in the vertex
- * arena has an object of its arena whatever the limit
+ * The objects of one type and sides drawn a store has at most (an object a culler, its instances composed again:
+ * particle-store.md §2), of one range each. A member of a further merge joins the first of those of its range (a tube:
+ * from that one's grid on); a surface in the vertex arena has an object of its arena whatever the limit
  */
 export const MaxStoreTypeObjects = 4;
 
@@ -133,14 +143,35 @@ export const StoreArenaSharedKeys: readonly string[] = [
 
 /**
  * The merge of a store's member of `type` and `values` (its render object's): the members a store draws as one object
- * are those of one key. Spheres and meshes one, whatever their levels (a member's stages its own, its row's in the
- * cull: `paged-stages.ts`); a tube by its finest grid (`itemLevel`: an object's lists are of one grid each); a surface
- * in the vertex arena by its arena (an object draws from one arena's buffers)
+ * are those of one key. Spheres of one size factor (beads beside ball & stick have another), of quantized sites or not
+ * (`dSites`: their sizes and colors by type), and meshes one, whatever their levels (a member's stages its own, its
+ * row's in the cull: `paged-stages.ts`); a tube by its finest grid (`itemLevel`: an object's lists are of one grid each); a surface
+ * in the vertex arena by its arena (an object draws from one arena's buffers); each by the sides drawn too, a target's
+ * by its quality, and by the range it is drawn in: a layer's fallbacks have another than its others (`fallbackLod`), and
+ * an object one
  */
-export function getStoreObjectKey(type: string, values: { itemLevel?: ValueCell<number> }) {
-  if (type === 'tubes') return `tubes|il:${values.itemLevel?.ref.value ?? 0}`;
-  if (type === 'texture-mesh') return `texture-mesh|a:${getArenaKey(values as never)}`;
-  return type;
+export function getStoreObjectKey(
+  type: string,
+  values: {
+    itemLevel?: ValueCell<number>;
+    uDoubleSided?: ValueCell<boolean>;
+    uSizeFactor?: ValueCell<number>;
+    dSites?: ValueCell<boolean>;
+    uLod?: ValueCell<ArrayLike<number>>;
+  },
+) {
+  const sides = `ds:${!!getDoubleSided(values)}|lod:${getStoreObjectRange(values)}`;
+  if (type === 'tubes') return `tubes|${sides}|il:${values.itemLevel?.ref.value ?? 0}`;
+  if (type === 'texture-mesh') return `texture-mesh|${sides}|a:${getArenaKey(values as never)}`;
+  if (type === 'spheres')
+    return `spheres|${sides}|sf:${values.uSizeFactor?.ref.value ?? 1}|q:${!!values.dSites?.ref.value}`;
+  return `${type}|${sides}`;
+}
+
+/** The range a store's member is drawn in (its `uLod`: min, max, overlap), to compare */
+export function getStoreObjectRange(values: { uLod?: ValueCell<ArrayLike<number>> }) {
+  const lod = values.uLod?.ref.value;
+  return lod ? `${lod[0]},${lod[1]},${lod[2]}` : '';
 }
 
 /** Whether the levels are the same ranges of the same surfaces (a store's member's of surfaces in the arena) */

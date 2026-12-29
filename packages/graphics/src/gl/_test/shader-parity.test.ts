@@ -50,19 +50,12 @@ const Expected: { [program: string]: { glsl: string[]; wgsl: string[] } } = {
   },
   spheres: {
     glsl: ['dLightCount', ...Grids, 'uClipObjectCount', 'uDrawId', 'uPickType'],
-    wgsl: [
-      'uRasterChunkBase',
-      'uRasterChunkCount',
-      'uRasterLevels',
-      'uRasterMaxRadius',
-      'uRasterOrigin',
-      'uRasterWidth',
-      'uViewport',
-    ],
+    wgsl: ['uRasterChunkBase', 'uRasterChunkCount', 'uRasterLevels', 'uRasterMaxRadius', 'uRasterWidth', 'uViewport'],
   },
   cylinders: {
     glsl: ['dLightCount', ...Grids, 'uClipObjectCount', 'uDrawId', 'uPickType'],
-    wgsl: [],
+    // between quantized centers (`dCylinderSites`): WebGPU alone
+    wgsl: ['uSiteOrigin', 'uSiteScale'],
   },
   points: { glsl: [...Grids, 'uClipObjectCount', 'uDrawId', 'uInvView', 'uPickType'], wgsl: [] },
   lines: { glsl: [...Grids, 'uClipObjectCount', 'uDrawId', 'uInvView', 'uPickType'], wgsl: ['uIsoTableBase'] },

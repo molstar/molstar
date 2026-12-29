@@ -44,7 +44,10 @@ export interface Canvas3DFrame {
   readonly frameId: number;
   /** the canvas's time of the tick (`Canvas3D.tick`) */
   readonly time: number;
-  /** one view, or the eyes' two (left, right) */
+  /**
+   * one view, or the eyes' two (left, right); in `frameDrawn` those drawn, also where a host moved and updated the
+   * camera in `frameStarted`
+   */
   readonly views: readonly Canvas3DFrameView[];
   /** drawing buffer pixels per CSS pixel of the view as laid out (the scale it is shown at in it: `Canvas3D.shownScale`) */
   readonly pixelRatio: number;
@@ -98,6 +101,17 @@ export function createCanvas3DFrameEvents() {
     products: undefined,
   };
 
+  function setViews(camera: Camera | StereoCamera) {
+    const orthographic = (StereoCamera.is(camera) ? camera.left : camera).state.mode === 'orthographic';
+    if (StereoCamera.is(camera)) {
+      setView(stereo[0], camera.left, orthographic);
+      setView(stereo[1], camera.right, orthographic);
+      frame.views = stereo;
+    } else {
+      setView(mono[0], camera, orthographic);
+      frame.views = mono;
+    }
+  }
   function fill(
     kind: Canvas3DFrame['kind'],
     frameId: number,
@@ -112,15 +126,7 @@ export function createCanvas3DFrameEvents() {
     frame.pixelRatio = pixelRatio;
     frame.output = output;
     frame.products = undefined;
-    const orthographic = (StereoCamera.is(camera) ? camera.left : camera).state.mode === 'orthographic';
-    if (StereoCamera.is(camera)) {
-      setView(stereo[0], camera.left, orthographic);
-      setView(stereo[1], camera.right, orthographic);
-      frame.views = stereo;
-    } else {
-      setView(mono[0], camera, orthographic);
-      frame.views = mono;
-    }
+    setViews(camera);
   }
 
   /** `started` filled the frame for `drawn` (a subscriber added between them gets no half-filled frame) */
@@ -164,6 +170,10 @@ export function createCanvas3DFrameEvents() {
      */
     get startingFreshScene() {
       return startingFreshScene;
+    },
+    /** a host moved the camera in `frameStarted`, and the frame is of that view: so is what `frameDrawn` tells */
+    moved(camera: Camera | StereoCamera) {
+      if (filled) setViews(camera);
     },
     /** after the frame's passes (recorded, not completed on the GPU): what the scene frame drew */
     drawn(products: FrameProducts | undefined) {

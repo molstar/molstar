@@ -7,7 +7,7 @@
 
 import { ParamDefinition as PD } from '@molstar/core/util/param-definition';
 import type { VisualContext } from '../../visual.js';
-import { Unit, type Structure } from '@molstar/model/model/structure';
+import { StructureElement, Unit, type Structure } from '@molstar/model/model/structure';
 import type { Theme } from '@molstar/graphics/theme/theme';
 import { Mesh } from '@molstar/graphics/geo/geometry/mesh/mesh';
 import { MeshBuilder } from '@molstar/graphics/geo/geometry/mesh/mesh-builder';
@@ -36,6 +36,7 @@ import { addRibbon } from '@molstar/graphics/geo/geometry/mesh/builder/ribbon';
 import { addSphere } from '@molstar/graphics/geo/geometry/mesh/builder/sphere';
 import { Vec3 } from '@molstar/core/math/linear-algebra';
 import { BaseGeometry } from '@molstar/graphics/geo/geometry/base';
+import { getQualityProps } from '../../util.js';
 import { Sphere3D } from '@molstar/core/math/geometry';
 import type { StructureGroup } from './util/common.js';
 
@@ -55,16 +56,25 @@ export const PolymerTraceMeshParams = {
   linearSegments: PD.Numeric(8, { min: 1, max: 48, step: 1 }, BaseGeometry.CustomQualityParamInfo),
   radialSegments: PD.Numeric(16, { min: 2, max: 56, step: 2 }, BaseGeometry.CustomQualityParamInfo),
   lodTolerance: PD.Numeric(
-    0,
+    4,
     { min: 0, max: 8, step: 0.5 },
     {
       description:
         'Coarser levels of detail, each drawn from the distance where it is off by at most this many pixels. 0: none.',
     },
   ),
-  lodOnDemand: PD.Boolean(false, {
+  lodFade: PD.Numeric(
+    0,
+    { min: 0, max: 0.5, step: 0.01 },
+    {
+      description:
+        "Levels of detail: the share of a level's start before it over which a chain is drawn at both levels, each fragment by one (a dither). 0: levels switch.",
+      hideIf: (p: { lodTolerance: number }) => !p.lodTolerance,
+    },
+  ),
+  lodOnDemand: PD.Boolean(true, {
     description:
-      'With levels of detail: only the coarsest is made at load, a finer one of a chain when a view first wants it. Of chains drawn as one object; a view shows the coarser level until the finer one is made.',
+      'With levels of detail of a built mesh (not drawn from control points): only the coarsest is made at load, a finer one of a chain when a view first wants it. Of a large structure and chains drawn as one object; a view shows the coarser level until the finer one is made. Off: every level at load.',
   }),
   lodMemory: PD.Numeric(
     128,
@@ -80,7 +90,34 @@ export type PolymerTraceMeshProps = typeof DefaultPolymerTraceMeshProps;
 
 const tmpV1 = Vec3();
 
-function createPolymerTraceMesh(
+/**
+ * A unit's trace's bounding sphere, the built mesh's and the tube's (`geometry.md §5`): the unit's, out by the size
+ * factor, or farther to its trace elements out by the widest profile drawn at them (an arrow's corner, a tubular
+ * helix), where sizes above the defaults reach past the atoms
+ */
+export function getPolymerTraceBoundingSphere(
+  unit: Unit,
+  structure: Structure,
+  theme: Theme,
+  props: Pick<PolymerTraceMeshProps, 'sizeFactor' | 'aspectRatio' | 'arrowFactor' | 'tubularHelices'>,
+) {
+  const { sizeFactor, aspectRatio, arrowFactor, tubularHelices } = props;
+  const sphere = Sphere3D.expand(Sphere3D(), unit.boundary.sphere, sizeFactor);
+  // a profile's half width and height, of a size of 1: to its corner
+  const wide = Math.hypot(1, aspectRatio * Math.max(1, arrowFactor));
+  const extent = sizeFactor * (tubularHelices ? Math.max(wide, aspectRatio * 1.5 * Math.SQRT2) : wide);
+  const location = StructureElement.Location.create(structure, unit);
+  const c = unit.conformation;
+  for (let i = 0, il = unit.polymerElements.length; i < il; ++i) {
+    location.element = unit.polymerElements[i];
+    const reach =
+      Vec3.distance(sphere.center, c.invariantPosition(location.element, tmpV1)) + theme.size.size(location) * extent;
+    if (reach > sphere.radius) sphere.radius = reach;
+  }
+  return sphere;
+}
+
+export function createPolymerTraceMesh(
   ctx: VisualContext,
   unit: Unit,
   structure: Structure,
@@ -301,8 +338,7 @@ function createPolymerTraceMesh(
 
   const m = MeshBuilder.getMesh(builderState);
 
-  const sphere = Sphere3D.expand(Sphere3D(), unit.boundary.sphere, 1 * props.sizeFactor);
-  m.setBoundingSphere(sphere);
+  m.setBoundingSphere(getPolymerTraceBoundingSphere(unit, structure, theme, props));
 
   return m;
 }
@@ -344,6 +380,24 @@ const PolymerTraceLevels: UnitsMeshLevels<PolymerTraceParams> = {
     createPolymerTraceMesh(ctx, unit, structure, theme, { ...props, ...getPolymerTraceLevelSegments(props, level) }),
   // of two radial segments: ribbons, and tubes of two sides back to back
   flat: (props, level) => getPolymerTraceLevelSegments(props, level).radialSegments === 2,
+  // up close as a structure of a medium quality's size
+  refine: (props) => {
+    const { linearSegments, radialSegments } = getQualityProps({ quality: 'medium' });
+    if (props.linearSegments >= linearSegments && props.radialSegments >= radialSegments) return;
+    const refined = {
+      ...props,
+      linearSegments: Math.max(props.linearSegments, linearSegments),
+      radialSegments: Math.max(props.radialSegments, radialSegments),
+    };
+    // the coarsest of no fewer triangles
+    const cost = props.linearSegments * props.radialSegments;
+    let afforded = DefaultMeshLodLevels - 1;
+    for (; afforded > 0; --afforded) {
+      const s = getPolymerTraceLevelSegments(refined, afforded);
+      if (s.linearSegments * s.radialSegments >= cost) break;
+    }
+    return { props: refined, afforded };
+  },
 };
 
 export const PolymerTraceMeshVisualParams = {

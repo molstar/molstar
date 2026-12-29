@@ -4,6 +4,7 @@
  * @author Alexander Rose <alexander.rose@weirdbyte.de>
  */
 
+import { OrderedSet } from '@molstar/core/data/int';
 import { Color } from '@molstar/core/util/color';
 import type { Location } from '@molstar/model/model/location';
 import { Particle, type ParticleList, ParticleValues } from '@molstar/model/model/particles/particle-list';
@@ -140,3 +141,26 @@ export function fillByLocation(color: LocationColor, list: ParticleList, out: Ui
 
 export { setRgba as setParticleRgba };
 export const DefaultParticleColor = Color(0xcccccc);
+
+/**
+ * Whether the theme's color is constant over the target's particles (`ColorTheme.particleRuns`: they lie in one run): a
+ * color filled, not evaluated a particle (a pack's 31.5 M particles colored by entity)
+ */
+export function isTargetColorConstant(color: ColorTheme<any, any>, indices: OrderedSet<number>) {
+  const runs = color.particleRuns;
+  const n = OrderedSet.size(indices);
+  if (!runs || color.granularity !== 'instance' || n === 0) return false;
+  const first = ParticleValues.runOf(runs, OrderedSet.getAt(indices, 0));
+  const last = ParticleValues.runOf(runs, OrderedSet.getAt(indices, n - 1));
+  if (last === first) return true;
+  // in several runs (a tile-ordered pack's target: a run a tile it is in): of one value where each run it is in is
+  // (not the runs between, of other targets)
+  const value = runs.values[first];
+  let constant = true;
+  ParticleValues.forEachRunOf(runs, indices, (r) => {
+    if (runs.values[r] === value) return true;
+    constant = false;
+    return false;
+  });
+  return constant;
+}

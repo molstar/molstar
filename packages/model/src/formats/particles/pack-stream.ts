@@ -38,6 +38,7 @@ import {
   type ParticlePack,
   createParticlePackSitesTarget,
   getParticlePackInfo,
+  checkParticlePackTrace,
   getParticlePackSiteTypes,
   type ParticlePackBlock,
   type ParticlePackDocument,
@@ -585,19 +586,14 @@ export async function createParticleTileSetFromPack(
       const { name, label: attributeLabel, min, max } = doc.attributes[a];
       attributes.set(name, { column: Column.ofFloatArray(values), label: attributeLabel, min, max });
     }
-    let keys: Int32Array;
-    if (keyValues instanceof Int32Array) {
-      keys = keyValues;
-    } else {
-      keys = new Int32Array(count);
-      for (let i = 0; i < count; ++i) keys[i] = first + i;
-    }
+    const keys = keyValues instanceof Int32Array ? keyValues : undefined;
     const list: ParticleList = {
       entryId: doc.entryId,
       label: `${label ?? 'Particles'} ${name}`,
       count,
       cell,
       keys,
+      firstKey: keys ? undefined : first,
       targets: targetValues,
       targetInfo: info.targetInfo,
       entities,
@@ -609,7 +605,7 @@ export async function createParticleTileSetFromPack(
       radii: hasRadii ? ParticleValues.ofRuns(offsets, radiusValues) : undefined,
       attributes,
       getParticleLabel: (index: number) => {
-        const parts = [`Particle ${keys[index] + 1}`];
+        const parts = [`Particle ${Particle.getKey(list, index) + 1}`];
         const entity = entities ? info.entityInfo.get(ParticleValues.get(entities, index))?.name : undefined;
         if (entity) parts.push(entity);
         const name = info.targetName.get(ParticleValues.get(targetValues, index));
@@ -638,7 +634,9 @@ export async function createParticleTileSetFromPack(
 
   // a target's sites read once (the targets' tiles share it)
   const siteBlock = getBlock(doc, 'site');
+  checkParticlePackTrace(doc);
   const traceBlock = getBlock(doc, 'site.trace');
+  const bondBlock = getBlock(doc, 'site.bonds');
   const targetReads = new Map<number, Promise<ParticleTarget>>();
   const readTarget = (id: number): Promise<ParticleTarget> => {
     let read = targetReads.get(id);
@@ -648,11 +646,21 @@ export async function createParticleTileSetFromPack(
       // its trace with it, where it has one
       const trace =
         s.trace && traceBlock ? readItems(stream.source, traceBlock, s.trace.offset, s.trace.count) : undefined;
-      read = Promise.all([readItems(stream.source, siteBlock, s.offset, s.count), trace]).then(([data, traceData]) => {
+      // and its bonds; a coarse read drops them
+      const bonds =
+        s.bonds && s.bonds.count > 0 && bondBlock && siteStride <= 1
+          ? readItems(stream.source, bondBlock, s.bonds.offset, s.bonds.length)
+          : undefined;
+      const sitesRead = readItems(stream.source, siteBlock, s.offset, s.count);
+      read = Promise.all([sitesRead, trace, bonds]).then(([data, traceData, bondData]) => {
         if (!(data instanceof Int16Array)) throw new Error("particle pack block 'site' not int16");
-        if (traceData && !(traceData instanceof Int16Array))
-          throw new Error("particle pack block 'site.trace' not int16");
-        const target = createParticlePackSitesTarget(s, data, siteTypes, traceData);
+        const target = createParticlePackSitesTarget(
+          s,
+          data,
+          siteTypes,
+          traceData as Int16Array | undefined,
+          bondData as Int32Array | undefined,
+        );
         return siteStride > 1 && target.kind === 'sites'
           ? { ...target, sites: ParticleSites.coarsen(target.sites, siteStride) }
           : target;

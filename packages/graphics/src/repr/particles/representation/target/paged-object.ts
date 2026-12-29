@@ -5,8 +5,10 @@
  * @author David Sehnal <david.sehnal@gmail.com>
  */
 
-import type { Sphere3D } from '@molstar/core/math/geometry';
-import type { Mat4 } from '@molstar/core/math/linear-algebra';
+import { Sphere3D } from '@molstar/core/math/geometry';
+import { type Mat4, Vec3 } from '@molstar/core/math/linear-algebra';
+import { ValueCell } from '@molstar/core/util/value-cell';
+import type { PagedCullChanges } from '@molstar/graphics/gl/compute/paged-cull';
 import type { MarkerAction } from '@molstar/core/util/marker-action';
 import type { ParticleList } from '@molstar/model/model/particles/particle-list';
 import type { Clip } from '@molstar/core/util/clip';
@@ -19,7 +21,13 @@ import type { ParticleTargetRepresentationProps } from './common.js';
 import type { TargetLayers } from './layers.js';
 import type { ParticlePageStore } from './page-store.js';
 import type { RuntimeContext } from '@molstar/core/task';
-import type { MergeableValues, MergedType, MergeRecord } from '@molstar/graphics/gl/renderable/merged';
+import {
+  getSourceRecordFillKeys,
+  pickMergeRecord,
+  type MergeableValues,
+  type MergedType,
+  type MergeRecord,
+} from '@molstar/graphics/gl/renderable/merged';
 import type { RenderableState } from '@molstar/graphics/gl/renderable';
 import type { TargetMember } from './member.js';
 
@@ -33,6 +41,10 @@ import type { TargetMember } from './member.js';
 export interface StoreObject {
   readonly key: string;
   readonly type: MergedType;
+  /** of sticks: the object of their balls it draws beside (`MergedInstanceSource.paged.companionOf`) */
+  readonly companionOf?: StoreObject;
+  /** what its source has of it (`MergedInstanceSource.paged`) */
+  paged?: object;
   renderObject: MergedGraphicsRenderObject | undefined;
   readonly pool: MergeRecord[];
   /** the values the members share (a copy of a target member's: defines, uniforms, props, clip), the object's */
@@ -45,6 +57,8 @@ export interface StoreObject {
    * below 0 where the member is not this object's
    */
   readonly reaches: Float32Array;
+  /** by member its bounding sphere's center from its particle, three each (`StageRowsPart.offsets`) */
+  readonly offsets: Float32Array;
   /** per member its instance count as its cell holds it, and its bounds (none but the last's) */
   readonly counts: Int32Array;
   readonly bounds: Float64Array;
@@ -53,7 +67,7 @@ export interface StoreObject {
   countedMembers: Set<number>;
   /**
    * of surfaces in the vertex arena: the members of another object it draws levels of (their surfaces of those levels
-   * in its arena, `writeSurfaceLevels`), each with the surface its record is filled by
+   * in its arena, `writeSurfaceLevels`), each with the surface its record is filled by; of sticks all its members
    */
   readonly extras: Map<number, TargetMember>;
   /** the store's changes since its culler's last sync (merged across updates) */
@@ -64,12 +78,52 @@ export function emptyChanges() {
   return {
     written: [] as number[],
     released: [] as number[],
-    runs: [] as number[],
-    extras: [] as number[],
     copies: [] as number[],
     members: new Set<number>(),
     grown: false,
   };
+}
+
+/**
+ * what the cullers of a store's objects share (`MergedInstanceSource.paged.shared`): the store's changes once, its
+ * members' reaches whatever their object
+ */
+export function createStoreCull(members: number) {
+  const shared = {
+    reaches: new Float32Array(members).fill(-1),
+    pending: emptyChanges(),
+    takeChanges: (): PagedCullChanges => {
+      const taken = shared.pending;
+      shared.pending = emptyChanges();
+      return taken;
+    },
+  };
+  return shared;
+}
+
+/** a member's bounds none of its own (the last member's the object's): skipped where the object's are made */
+export const NoBounds = Sphere3D.create(Vec3.create(NaN, NaN, NaN), NaN);
+
+/** `size` empty records of an object of `shared` values, and the cells a fill writes: a record's own */
+export function createRecordPool(type: MergedType, shared: MergeableValues, size: number) {
+  // an empty record: the shared values' cells (no geometry nor instances); a member's own cells those a fill writes
+  const empty = pickMergeRecord(type, shared);
+  const fillKeys = getSourceRecordFillKeys(type, shared, new Set(['tColor', 'tCopyColor', 'tMarker']));
+  const pool: MergeRecord[] = [];
+  for (let m = 0; m < size; ++m) {
+    const record: { [k: string]: ValueCell<any> | undefined } = { ...empty };
+    for (const k of fillKeys) record[k] = ValueCell.create(empty[k]!.ref.value);
+    // a surface in the vertex arena: read as one by its record (`dIsoArena`: its table's base its segment's), the
+    // arena it is of a record's own (`getArenaKey`: by its `meta`), none and nothing drawn until a member fills it
+    if (type === 'texture-mesh') {
+      record.dIsoArena = (shared as { dIsoArena?: ValueCell<boolean> }).dIsoArena;
+      record.meta = ValueCell.create(undefined);
+      if (record.drawIndirect) record.drawIndirect = ValueCell.create(undefined);
+    }
+    ValueCell.update(record.boundingSphere!, NoBounds);
+    pool.push(record as MergeRecord);
+  }
+  return { pool, fillKeys };
 }
 
 /** the store's templates' coarse levels' blocks by key (the store object's `coarse`) */

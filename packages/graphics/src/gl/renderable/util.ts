@@ -73,6 +73,18 @@ export interface DataArray<T extends Uint8Array | Float32Array | Int16Array> {
   readonly array: T;
   readonly count: number;
   /**
+   * whether `count` has room for elements to come (a producer's that grows it by a share at a time): laid out as it is,
+   * a backend adds no room of its own to it. Why: room given twice, a page store's colors and markers took 2.7 times
+   * their bytes on the GPU once grown by a page
+   */
+  readonly hasRoom?: boolean;
+  /**
+   * the elements it will have once made, more than `count` (a merged object's markers, made as something is marked): its
+   * layers are laid out in bindings as if it had them. Why: a layout changed as it is made is another program, the
+   * object not drawn until that is compiled
+   */
+  readonly expected?: number;
+  /**
    * Its elements written on the GPU (a smoothed layer of a merged surface sampled per vertex, `computeLayerSampling`):
    * `array` then zeros (`getSharedZeros`), the render item writing the elements by this where it draws them
    */
@@ -99,13 +111,14 @@ export interface GpuDataWriter {
   dispose(): void;
 }
 
-/** the buffers of `getSharedZeros`, by element size */
-const SharedZeroBuffers = new Map<number, ArrayBuffer>();
+/** the buffers of `getSharedZeros`, by element size; held by their views alone: let go with the last */
+const SharedZeroBuffers = new Map<number, WeakRef<ArrayBuffer>>();
 const SharedZeroBufferSet = new WeakSet<ArrayBuffer>();
 
 /**
  * `length` zeros of `ctor`, a view of a buffer shared by all such arrays (the arrays of data written on the GPU,
- * `DataArray.gpu`): never written, and not reused by `createDataArray`
+ * `DataArray.gpu`, and the markers of what is not marked, `createMarkers`): never written, and not reused by
+ * `createDataArray`
  */
 export function getSharedZeros<T extends Uint8Array | Float32Array | Int16Array>(
   ctor: new (buffer: ArrayBuffer, byteOffset: number, length: number) => T,
@@ -113,11 +126,11 @@ export function getSharedZeros<T extends Uint8Array | Float32Array | Int16Array>
 ): T {
   const bpe = (ctor as unknown as { BYTES_PER_ELEMENT: number }).BYTES_PER_ELEMENT;
   const words = Math.ceil((length * bpe) / 4) * 4;
-  let buffer = SharedZeroBuffers.get(bpe);
+  let buffer = SharedZeroBuffers.get(bpe)?.deref();
   if (!buffer || buffer.byteLength < words) {
     // a new one where longer needed: the views of the old one keep it
     buffer = new ArrayBuffer(Math.max(words, (buffer?.byteLength ?? 0) * 2));
-    SharedZeroBuffers.set(bpe, buffer);
+    SharedZeroBuffers.set(bpe, new WeakRef(buffer));
     SharedZeroBufferSet.add(buffer);
   }
   return new ctor(buffer, 0, words / bpe);

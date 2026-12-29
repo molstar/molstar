@@ -17,8 +17,9 @@ import { MeshBuilder } from '@molstar/graphics/geo/geometry/mesh/mesh-builder';
 import { addSphere } from '@molstar/graphics/geo/geometry/mesh/builder/sphere';
 import { setMeshLodLevels } from '@molstar/graphics/geo/geometry/mesh/mesh-levels';
 import { describe, expect, it, vi } from 'vitest';
-import { Mat4, Vec2, Vec3 } from '@molstar/core/math/linear-algebra';
+import { Mat4, Vec2, Vec3, Vec4 } from '@molstar/core/math/linear-algebra';
 import { Ray3D } from '@molstar/core/math/geometry/primitives/ray3d';
+import { cameraProject } from '@molstar/graphics/canvas3d/camera/util';
 import { ClipGhostParams } from '@molstar/graphics/canvas3d/passes/clip-ghost';
 import { ImagePass } from '@molstar/graphics/canvas3d/passes/image';
 import { now } from '@molstar/core/util/now';
@@ -410,6 +411,17 @@ describe.skipIf(!WebGPU.module)('a slot view of particle tiles on WebGPU', () =>
         const { position, target } = canvas.camera.state;
         const direction = Vec3.normalize(Vec3(), Vec3.sub(Vec3(), target, position));
         const origin = Vec3.scaleAndAdd(Vec3(), Vec3.create(30, 2, 4), direction, -Vec3.distance(target, position));
+        // the frame's own picks, at each particle
+        const { coordinates } = createList();
+        const points = Array.from({ length: coordinates.length / 3 }, (_, e) => {
+          const { viewport, projectionView } = canvas.camera;
+          const p = cameraProject(Vec4(), Vec3.fromArray(Vec3(), coordinates, e * 3), viewport, projectionView);
+          return Vec2.create(p[0] / graphics.pixelRatio, p[1] / graphics.pixelRatio);
+        });
+        const ids = async () => (await canvas.queryIds(points)).map((id) => id && [id.objectId, id.instanceId]);
+        const ofFrame = await ids();
+        expect(ofFrame.filter((id) => !!id).length).toBeGreaterThan(1);
+        await image();
         let picked: ReturnType<ReturnType<NonNullable<typeof canvas.asyncIdentify>>['tryGet']>;
         // the first none: the kernel resolving a store's picks compiling
         for (let k = 0; k < 4 && !picked; ++k) {
@@ -424,6 +436,8 @@ describe.skipIf(!WebGPU.module)('a slot view of particle tiles on WebGPU', () =>
         }
         expect(picked).not.toBe('pending');
         expect(stored.map((ro) => ro.id)).toContain((picked as { id: { objectId: number } } | undefined)?.id.objectId);
+        // after the ray's, no frame drawn between, those of the frame still: its view culled again
+        expect(await ids()).toEqual(ofFrame);
         expect(differing(await image(), slotImage)).toBe(0);
       }
       if (also?.states) {
@@ -808,6 +822,38 @@ describe.skipIf(!WebGPU.module)('a slot view of particle tiles on WebGPU', () =>
         // a structure whose finest surface is past an arena of small pages' (its coarsest in one)
         structureTargets('1cbs_updated.cif'),
         // (from the first view already: an object of that arena made with it)
+        { size: 64, far: 200, levels: 7, near: 12, settle: 150, objects: 2, objectsNear: 2 },
+      );
+    },
+    120_000,
+  );
+
+  it(
+    'colors a target of surfaces in two arenas by its atoms, each object with its groups elsewhere',
+    { tags: ['medium'] },
+    async () => {
+      await slotsAsFlat(
+        'texture-mesh',
+        {
+          type: 'gaussian-surface',
+          quality: 'custom',
+          resolution: 1,
+          lodTolerance: 4.6,
+          lodFade: 0,
+          tryUseGpu: true,
+          solidInterior: false,
+          // near and far
+          colorLevels: [{ coloring: 'element', until: 1e6, carbonColor: 'element' }],
+        },
+        // a target of small pages alone before it: the other's groups after its atoms in one object, not in the other
+        async (plugin) => {
+          const [[, small]] = await crambin(plugin);
+          const [[, large]] = await structureTargets('1cbs_updated.cif')(plugin);
+          return new Map([
+            [1, small],
+            [2, large],
+          ]);
+        },
         { size: 64, far: 200, levels: 7, near: 12, settle: 150, objects: 2, objectsNear: 2 },
       );
     },

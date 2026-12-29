@@ -154,8 +154,8 @@ function groupCentroids(ro: GraphicsRenderObject) {
     }
   } else if (ro.type === 'cylinders') {
     const { start, end } = cylinderVertices(v);
-    // six vertices per cylinder, four triangles
-    for (let i = 0, il = (v.drawCount.ref.value / 12) * 6; i < il; i += 6) {
+    // six vertex ids per cylinder, two triangles
+    for (let i = 0, il = v.drawCount.ref.value; i < il; i += 6) {
       const g = group[i];
       for (let k = 0; k < 3; ++k) sum[g * 3 + k] += (start[i * 3 + k] + end[i * 3 + k]) / 2;
       n[g]++;
@@ -277,7 +277,7 @@ describe('interactions representation', async () => {
       for (const [g, p] of m) expect(Vec3.distance(p, c.get(g)!)).toBeLessThan(1e-3);
 
       const v = objectsOf(impostors)[i].values as any;
-      const cylinderCount = v.drawCount.ref.value / 12;
+      const cylinderCount = v.drawCount.ref.value / 6;
       // one impostor per dash, ceil(dashCount / 2) dashes per drawn half
       expect(cylinderCount).toBe(c.size * Math.ceil(dashCount / 2));
       // data allocated once at its final size
@@ -554,7 +554,7 @@ describe('interactions representation', async () => {
 
     const position = (index: number) => unit.conformation.invariantPosition(unit.elements[index], Vec3());
     let checked = 0;
-    for (let c = 0, cl = v.drawCount.ref.value / 12; c < cl; ++c) {
+    for (let c = 0, cl = v.drawCount.ref.value / 6; c < cl; ++c) {
       const i = group[c * 6];
       if (contacts.edgeProps.type[i] !== InteractionType.HydrogenBond) continue;
       // the first dash of each half: its link starts one dash length before it
@@ -652,7 +652,7 @@ describe('interactions representation', async () => {
     const { group, start, end } = cylinderVertices(v);
 
     let checked = 0;
-    for (let c = 0, cl = v.drawCount.ref.value / 12; c < cl; ++c) {
+    for (let c = 0, cl = v.drawCount.ref.value / 6; c < cl; ++c) {
       const i = group[c * 6];
       if (contacts.edgeProps.type[i] !== InteractionType.HydrogenBond) continue;
       if (types[contacts.a[i]] !== FeatureType.HydrogenDonor) continue;

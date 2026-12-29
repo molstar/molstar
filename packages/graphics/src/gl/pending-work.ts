@@ -8,9 +8,14 @@ import { Subject } from 'rxjs';
 
 /** Asynchronous work a frame may depend on, e.g. images loading into textures */
 export interface PendingWork {
-  /** Tracks `promise` until it settles; a rejection is reported with `label` */
-  track<T>(promise: Promise<T>, label: string): Promise<T>;
-  /** Whether nothing tracked is pending */
+  /**
+   * Tracks `promise` until it settles; a rejection is reported with `label`. `quiet`: nothing a frame depends on, for
+   * `whenReady` and `whenQuietSettled` alone: what is read back of a frame's culls, which tracks something else, not
+   * quiet, where a frame would differ by it. Why: every frame reads its culls, one asked for as each lands draws a still
+   * view without end. `hurry`: of quiet work that waits for its time, called as it is waited for: begins it now
+   */
+  track<T>(promise: Promise<T>, label: string, quiet?: boolean, hurry?: () => void): Promise<T>;
+  /** Whether nothing a frame depends on is pending */
   isReady(): boolean;
   /**
    * Number of work items tracked so far; when it changes during a render, the render started work it may have skipped
@@ -19,14 +24,19 @@ export interface PendingWork {
   readonly trackedCount: number;
   /** Labels of the work tracked since `trackedCount` was `count` (the most recent ones, for diagnostics) */
   trackedSince(count: number): string[];
-  /** Resolves when nothing tracked is pending, including work tracked while waiting */
+  /**
+   * Resolves when nothing a frame depends on is pending, including work tracked while waiting, and the quiet work pending
+   * now has settled (what a frame drawn before asks for then known); also when cleared
+   */
   whenReady(): Promise<void>;
   /**
    * Resolves when the work pending now has settled, not what is tracked after (e.g. what a commit requested, not an
-   * idle warm-up started while waiting); also when cleared
+   * idle warm-up started while waiting), nor quiet work; also when cleared
    */
   whenSettled(): Promise<void>;
-  /** Emits when tracked work settles, e.g. to request a redraw */
+  /** Resolves when the quiet work pending now has settled (`track`); also when cleared */
+  whenQuietSettled(): Promise<void>;
+  /** Emits when tracked work settles (not quiet work), e.g. to request a redraw */
   readonly settled: Subject<void>;
   /** Forgets the tracked work (context loss, destroy) and releases waiters */
   clear(): void;
@@ -35,7 +45,9 @@ export interface PendingWork {
 const RecentLabelCount = 64;
 
 export function createPendingWork(): PendingWork {
-  const pending = new Map<Promise<unknown>, string>();
+  const pending = new Set<Promise<unknown>>();
+  /** the quiet work, each what hurries it */
+  const quietly = new Map<Promise<unknown>, (() => void) | undefined>();
   const settled = new Subject<void>();
   let waiters: (() => void)[] = [];
   /** `whenSettled`'s waiters: the work they wait for left, resolved as the last of it settles (in its step, as `release`) */
@@ -50,14 +62,31 @@ export function createPendingWork(): PendingWork {
     for (const resolve of w) resolve();
   };
 
+  const whenAllSettled = (work: Set<Promise<unknown>>) => {
+    if (work.size === 0) return Promise.resolve();
+    return new Promise<void>((resolve) => settleWaiters.push({ left: work, resolve }));
+  };
+  const whenQuietSettled = () => {
+    const settled = whenAllSettled(new Set(quietly.keys()));
+    // (begun, some track more)
+    for (const hurry of [...quietly.values()]) hurry?.();
+    return settled;
+  };
+  const whenNonePending = () =>
+    pending.size === 0 ? Promise.resolve() : new Promise<void>((resolve) => waiters.push(resolve));
+
   return {
-    track: <T>(promise: Promise<T>, label: string) => {
-      pending.set(promise, label);
-      trackedCount += 1;
-      recent.push(label);
-      if (recent.length > RecentLabelCount) recent.shift();
+    track: <T>(promise: Promise<T>, label: string, quiet = false, hurry?: () => void) => {
+      const work = quiet ? quietly : pending;
+      if (quiet) quietly.set(promise, hurry);
+      else {
+        pending.add(promise);
+        trackedCount += 1;
+        recent.push(label);
+        if (recent.length > RecentLabelCount) recent.shift();
+      }
       const done = () => {
-        if (!pending.delete(promise)) return;
+        if (!work.delete(promise)) return;
         if (settleWaiters.length > 0) {
           settleWaiters = settleWaiters.filter((w) => {
             w.left.delete(promise);
@@ -66,12 +95,13 @@ export function createPendingWork(): PendingWork {
             return false;
           });
         }
+        if (quiet) return;
         settled.next();
         if (pending.size === 0) release();
       };
       promise.then(done, (e) => {
         // not when forgotten (`clear`): failing with the context, e.g. reads of a released device
-        if (pending.has(promise)) console.error(`'${label}' failed`, e);
+        if (work.has(promise)) console.error(`'${label}' failed`, e);
         done();
       });
       return promise;
@@ -81,14 +111,13 @@ export function createPendingWork(): PendingWork {
       return trackedCount;
     },
     trackedSince: (count: number) => recent.slice(Math.max(0, recent.length - (trackedCount - count))),
-    whenReady: () => (pending.size === 0 ? Promise.resolve() : new Promise<void>((resolve) => waiters.push(resolve))),
-    whenSettled: () => {
-      if (pending.size === 0) return Promise.resolve();
-      return new Promise<void>((resolve) => settleWaiters.push({ left: new Set(pending.keys()), resolve }));
-    },
+    whenReady: () => (quietly.size === 0 ? whenNonePending() : whenQuietSettled().then(whenNonePending)),
+    whenSettled: () => whenAllSettled(new Set(pending)),
+    whenQuietSettled,
     settled,
     clear: () => {
       pending.clear();
+      quietly.clear();
       // forgotten work may never settle
       const w = settleWaiters;
       settleWaiters = [];

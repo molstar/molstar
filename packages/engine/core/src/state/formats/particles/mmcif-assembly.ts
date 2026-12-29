@@ -18,6 +18,7 @@ import { Task } from '@molstar/core/task';
 import { DataFormatProvider } from '@molstar/engine/state/formats/provider';
 import { MmcifParticlesDeclaration } from './declarations.js';
 import type { PluginContext } from '@molstar/engine/context';
+import { ShowParticleDetail } from './detail.js';
 import { type ParticleFormatData, complexVisuals, ComplexParticleVisuals } from './provider.js';
 import { ParseCif } from '@molstar/engine/state/formats/cif';
 import type { PluginRegistryEntry } from '@molstar/engine/spec';
@@ -144,6 +145,6 @@ export const MmcifParticlesProvider = DataFormatProvider({
 /** The MmcifParticles data format with its actions and the representations its visuals use. */
 export const MmcifParticles: PluginRegistryEntry = {
   formats: [MmcifParticlesProvider],
-  actions: [ParticleListFromMmcifAssembly],
+  actions: [ParticleListFromMmcifAssembly, ShowParticleDetail],
   ...ComplexParticleVisuals,
 };

@@ -29,10 +29,12 @@ interface Case {
   readonly name: string;
   /** of both */
   readonly params?: Record<string, unknown>;
+  /** of the tube alone */
+  readonly tubeParams?: Record<string, unknown>;
   /** the built trace's segments (8 along, 16 around) and the grid of the same (1) */
   readonly segments?: readonly [linear: number, radial: number, tubeLevel: number];
-  /** the whole structure from its front, from near it at an angle, or its first nucleic chain */
-  readonly view?: 'whole' | 'close' | 'nucleic';
+  /** the whole structure from its front, from near it at an angle, or its first nucleic chain, or from near that */
+  readonly view?: 'whole' | 'close' | 'nucleic' | 'near';
   /** residues 10 to 30 selected */
   readonly mark?: boolean;
   /** the share (%) of the mesh's pixels where one covers and the other does not, at most */
@@ -79,12 +81,13 @@ async function expectParity(file: string, cases: readonly Case[]) {
       let radius = s.boundary.sphere.radius;
       const position = Vec3.create(0, 0, 1.3 * radius);
       if (c.view === 'close') Vec3.set(position, 0.35 * radius, 0.2 * radius, 0.55 * radius);
-      if (c.view === 'nucleic') {
+      if (c.view === 'nucleic' || c.view === 'near') {
         const unit = s.units.find((u) => (u as { nucleotideElements?: ArrayLike<number> }).nucleotideElements?.length);
         expect(unit, c.name).toBeDefined();
         Vec3.copy(center, unit!.boundary.sphere.center);
         radius = unit!.boundary.sphere.radius;
         Vec3.set(position, 0.3 * radius, 0.5 * radius, 0.9 * radius);
+        if (c.view === 'near') Vec3.scale(position, position, 0.6);
       }
       const params: Record<string, unknown> = { ...c.params };
       // a plane through the center: what is above it removed ('plane'), by pixel or a chain whole ('chains'), or what
@@ -115,8 +118,10 @@ async function expectParity(file: string, cases: readonly Case[]) {
             visuals: ['polymer-trace'],
             tryUseGpu: !built,
             quality: 'custom',
+            lodTolerance: 0,
             ...(built ? { linearSegments, radialSegments } : { tubeLevel }),
             ...params,
+            ...(built ? {} : c.tubeParams),
           },
         } as never);
         // the camera's reset to what is added, before it is set
@@ -189,11 +194,37 @@ describe.skipIf(!WebGPU.module)('a polymer trace drawn from its control points a
       { name: 'close', view: 'close', coverage: 3.5, shade: 8 },
       { name: 'rounded helices', view: 'close', params: { helixProfile: 'rounded' }, coverage: 3.5, shade: 9 },
       { name: 'square helices', view: 'close', params: { helixProfile: 'square' }, coverage: 3.5, shade: 8 },
+      // a grid with a rectangle's corners once a side: no shade between two sides
+      {
+        name: 'square helices, 4 along, 8 around',
+        view: 'close',
+        params: { helixProfile: 'square' },
+        segments: [4, 8, 2],
+        coverage: 3.5,
+        shade: 5.3,
+      },
       { name: 'sizes', params: { sizeFactor: 0.35, aspectRatio: 3, arrowFactor: 0 }, coverage: 2, shade: 8 },
       { name: '16 along, 32 around', view: 'close', segments: [16, 32, 0], coverage: 4, shade: 9 },
       // four around the plank of the mesh's four radial segments, its sides by their faces
       { name: '2 along, 4 around', segments: [2, 4, 3], coverage: 6, shade: 20 },
       { name: '1 along, 2 around', segments: [1, 2, 4], coverage: 3, shade: 18 },
+      // a flat strip's back is not seen over its front (a mesh's level of two around draws none)
+      {
+        name: '1 along, 2 around, both sides',
+        segments: [1, 2, 4],
+        tubeParams: { doubleSided: true },
+        coverage: 3,
+        shade: 18,
+      },
+      {
+        name: '1 along, 2 around, both sides, transparent',
+        segments: [1, 2, 4],
+        params: { alpha: 0.5, transparentBackfaces: 'on' },
+        tubeParams: { doubleSided: true },
+        coverage: 3,
+        shade: 18,
+      },
+      { name: '4 around, both sides', segments: [2, 4, 3], params: { doubleSided: true }, coverage: 6, shade: 20 },
       { name: 'tubular helices', params: { tubularHelices: true }, coverage: 2.5, shade: 7 },
       { name: 'tubular helices, close', view: 'close', params: { tubularHelices: true }, coverage: 2, shade: 5 },
       {
@@ -204,35 +235,56 @@ describe.skipIf(!WebGPU.module)('a polymer trace drawn from its control points a
         shade: 6,
       },
       { name: 'transparent', params: { alpha: 0.5 }, coverage: 3.5, shade: 6.5 },
-      { name: 'clipped', params: { clip: 'plane' }, coverage: 5.5, shade: 15 },
+      { name: 'clipped', params: { clip: 'plane' }, coverage: 4, shade: 13 },
+      // the inside of what is cut: the interior's color
+      { name: 'cut open', view: 'close', params: { clip: 'front', doubleSided: true }, coverage: 4.5, shade: 8 },
+      { name: 'flat', view: 'close', params: { flatShaded: true }, coverage: 3, shade: 8 },
+      { name: 'flipped', view: 'close', params: { flipSided: true }, coverage: 3, shade: 6 },
+      { name: 'flat, flipped', view: 'close', params: { flatShaded: true, flipSided: true }, coverage: 3, shade: 6 },
+      {
+        name: 'cut open, flat, flipped',
+        view: 'close',
+        params: { clip: 'front', doubleSided: true, flatShaded: true, flipSided: true },
+        coverage: 4.5,
+        shade: 8,
+      },
+      {
+        name: 'capped, flipped',
+        view: 'close',
+        params: { clip: 'front', solidInterior: true, flipSided: true },
+        coverage: 4.5,
+        shade: 7,
+      },
       { name: 'marked', mark: true, coverage: 3, shade: 13 },
       // a solid interior: the cut closed by caps, the stencil's as a mesh's
       {
         name: 'capped',
         params: { clip: 'front', solidInterior: true, tubularHelices: true },
-        coverage: 6.5,
-        shade: 7,
+        coverage: 2.5,
+        shade: 4,
       },
       {
         name: 'capped, close',
         view: 'close',
         params: { clip: 'front', solidInterior: true },
-        coverage: 5.5,
-        shade: 11,
+        coverage: 4.5,
+        shade: 8,
       },
       {
         name: 'capped, levels by the distance',
         params: { clip: 'front', solidInterior: true, tubularHelices: true, lodTolerance: 0.5 },
-        coverage: 6.5,
-        shade: 7,
+        coverage: 2.5,
+        shade: 4,
       },
+      // the mesh's levels flipped, its flat one too
+      { name: 'flipped, levels by the distance', params: { flipSided: true, lodTolerance: 4 }, coverage: 6, shade: 20 },
       // culled on the GPU: a record a chain and level, by the level's grid
       { name: 'culled on the GPU', params: { gpuCulling: true, lodTolerance: 0.5 }, coverage: 3.5, shade: 10 },
       {
         name: 'capped, culled on the GPU',
         params: { gpuCulling: true, clip: 'front', solidInterior: true, tubularHelices: true, lodTolerance: 0.5 },
-        coverage: 6.5,
-        shade: 7,
+        coverage: 2.5,
+        shade: 4,
       },
     ]);
   });
@@ -241,6 +293,9 @@ describe.skipIf(!WebGPU.module)('a polymer trace drawn from its control points a
     await expectParity('1tup.bcif', [
       { name: 'default', coverage: 1.5, shade: 5 },
       { name: 'nucleic', view: 'nucleic', coverage: 1.2, shade: 5 },
+      // the coarser grids of a flat-sided profile: its faces, no shade between two of them
+      { name: 'nucleic, 8 along, 16 around, near', view: 'near', segments: [8, 16, 1], coverage: 1.5, shade: 5 },
+      { name: 'nucleic, 4 along, 8 around, near', view: 'near', segments: [4, 8, 2], coverage: 1.7, shade: 5.7 },
       { name: 'elliptical', view: 'nucleic', params: { nucleicProfile: 'elliptical' }, coverage: 1.2, shade: 5 },
       { name: 'chains clipped whole', params: { clip: 'chains' }, coverage: 1.5, shade: 5 },
     ]);

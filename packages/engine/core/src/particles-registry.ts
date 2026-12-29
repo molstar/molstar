@@ -22,6 +22,7 @@ import { ParticleListFromArtiatomiEm } from '@molstar/engine/state/formats/parti
 import { ParticleListFromMmcifAssembly } from '@molstar/engine/state/formats/particles/mmcif-assembly';
 import { ParticleTrajectoryFromSimularium } from '@molstar/engine/state/formats/particles/simularium';
 import { ParticleListFromPack } from '@molstar/engine/state/formats/particles/pack';
+import { ShowParticleDetail } from '@molstar/engine/state/formats/particles/detail';
 import { ParticleListFromTrajectory, ParticleListWithTargets } from '@molstar/engine/state/transforms/particles/ops';
 import { TransformParticleList } from '@molstar/engine/state/transforms/particles/transform';
 import { ParticleListUnitcell3D } from '@molstar/engine/state/transforms/particles/unitcell';
@@ -80,6 +81,7 @@ export const ParticleActions: PluginRegistryEntry = {
     ParticleListFromMmcifAssembly,
     ParticleTrajectoryFromSimularium,
     ParticleListFromPack,
+    ShowParticleDetail,
     ParticleListFromTrajectory,
     ParticleListWithTargets,
     TransformParticleList,

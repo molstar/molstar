@@ -248,6 +248,29 @@ export function cylinderGrid(n: number, spacing: number, length: number): Cylind
   return builder.getCylinders();
 }
 
+/** Cylinders on an n x n x n grid along the axes and the diagonals in turn, with no cap, either or both in turn */
+export function cylinderThicket(n: number, spacing: number, length: number): Cylinders {
+  const directions = [
+    [0, 0, 1],
+    [1, 0, 0],
+    [0.6, 0.64, 0.48],
+    [0, 1, 0],
+    [-0.36, 0.48, 0.8],
+  ];
+  const builder = CylindersBuilder.create(n * n * n, 1);
+  const offset = ((n - 1) * spacing) / 2;
+  for (let g = 0; g < n * n * n; ++g) {
+    const x = (g % n) * spacing - offset;
+    const y = (Math.floor(g / n) % n) * spacing - offset;
+    const z = Math.floor(g / (n * n)) * spacing - offset;
+    const [dx, dy, dz] = directions[(g + 2 * Math.floor(g / n) + Math.floor(g / (n * n))) % 5].map(
+      (v) => (v * length) / 2,
+    );
+    builder.add(x - dx, y - dy, z - dz, x + dx, y + dy, z + dz, 1, g % 2 === 0, g % 4 < 2, 2, g);
+  }
+  return builder.getCylinders();
+}
+
 /** Points on a Fibonacci sphere */
 export function pointSphere(count: number, radius: number): Points {
   const builder = PointsBuilder.create(count, 1);

@@ -33,6 +33,7 @@ import {
   InteriorSchema,
   AnimationSchema,
 } from './schema.js';
+import { SiteColorSchema } from './site-color.js';
 import { MeshShaderCode } from '../shader-code.js';
 import { StorageBufferSpec } from '../compute.js';
 import { ValueCell } from '@molstar/core/util';
@@ -74,6 +75,7 @@ export const TextureMeshSchema = {
 
   ...InteriorSchema,
   ...AnimationSchema,
+  ...SiteColorSchema,
 };
 export type TextureMeshSchema = typeof TextureMeshSchema;
 export type TextureMeshValues = Values<TextureMeshSchema>;

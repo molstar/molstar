@@ -205,6 +205,7 @@ export const CanvasPropSides = {
     sphereRaster: D,
     sphereRasterRadius: D,
     sphereRasterObjects: D,
+    levelSpread: D,
     freezeLevels: D,
     debugLevels: D,
   },

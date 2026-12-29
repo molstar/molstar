@@ -4,6 +4,7 @@
  * @author Alexander Rose <alexander.rose@weirdbyte.de>
  */
 
+import { until } from '@molstar/test-harness/wait';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { Frustum3D } from '@molstar/core/math/geometry/primitives/frustum3d';
 import type { OcclusionPyramid } from '@molstar/graphics/gl/compute/cell-cull';
@@ -11,7 +12,7 @@ import { Plane3D } from '@molstar/core/math/geometry/primitives/plane3d';
 import { Mat4, Quat, Vec3 } from '@molstar/core/math/linear-algebra';
 import { CustomProperties } from '@molstar/model/model/custom-property';
 import type { ParticleList } from '@molstar/model/model/particles/particle-list';
-import { getLevelSpread, type LodLevelsValue, LodView } from '@molstar/graphics/gl/renderable';
+import { getLevelSpread, LevelSpread, type LodLevelsValue, LodView } from '@molstar/graphics/gl/renderable';
 import { createPagedCuller, PagedPoseWords } from '@molstar/graphics/gl/compute/paged-cull';
 import {
   getPickedStage,
@@ -46,6 +47,7 @@ import { ValueCell } from '@molstar/core/util/value-cell';
 import { ColorNames } from '@molstar/core/util/color/names';
 import { ParamDefinition as PD } from '@molstar/core/util/param-definition';
 import { Spheres } from '@molstar/graphics/geo/geometry/spheres/spheres';
+import { createViewNumbers } from '@molstar/graphics/gl/renderer/view-numbers';
 import { createDataArray } from '@molstar/graphics/gl/renderable/util';
 import { createMergedValues, type MergeableValues } from '@molstar/graphics/gl/renderable/merged';
 import {
@@ -95,13 +97,13 @@ function createView() {
   const proj = Mat4.perspective(Mat4(), -0.5, 0.5, 0.5, -0.5, 1, 4000);
   const frustum = Frustum3D.fromProjectionMatrix(Frustum3D(), Mat4.mul(Mat4(), proj, view));
   const cameraPlane = Plane3D.create(Vec3.create(0, 0, -1), 0);
-  return { frustum, cameraPlane };
+  return { frustum, cameraPlane, spread: LevelSpread };
 }
 
 const pixelSize = 3;
 /** the Å a pixel covers a unit of depth: 2 to 2,000 Å deep, 0.2 to 200 Å a pixel */
 const depthScale = 0.1;
-const lod: LodView = { depthScale, pixelSize: 0, version: 1, still: false, spread: true };
+const lod: LodView = { depthScale, pixelSize: 0, version: 1, still: false, spread: 0.5 };
 
 /** a target's sphere levels; the same with its first two stages one */
 const compact = getLodPixelLevelsValue(100_000, pixelSize, 1, LodNominalRadius, 1, 3);
@@ -151,7 +153,7 @@ describe.skipIf(!WebGPU.module)("a page store's stages", () => {
     const culler = createPagedCuller(graphics.compute!, graphics.resources, { regionRoomShare: 1 });
     culler.sync(store, store.takeChanges(), reaches);
     culler.setStageRows(rows);
-    culler.cull({ ...createView(), levels: Mat4.zero(), levelCount: stages });
+    culler.cull({ ...createView(), levels: Mat4.zero(), levelCount: stages, spread: view.spread });
     const regionCount = culler.regionCount;
     const counts = new Uint32Array(await culler.counts.readAsync(0, regionCount * 4));
     const bases = new Uint32Array(await culler.bases.readAsync(0, regionCount * 4));
@@ -176,7 +178,7 @@ describe.skipIf(!WebGPU.module)("a page store's stages", () => {
         const pose = composed.poses.subarray(i * 8, i * 8 + 8);
         const p = Vec3.transformQuat(Vec3(), Vec3(), Quat.create(pose[4], pose[5], pose[6], pose[7]));
         Vec3.scaleAndAdd(p, Vec3.create(pose[0], pose[1], pose[2]), p, pose[3]);
-        const f = getLevelSpread(p[0], p[1], p[2]);
+        const f = getLevelSpread(p[0], p[1], p[2], view.spread);
         const depth = -p[2];
         const nearest = (rows.members[m * PagedMemberRowWords + MemberInfo] & 0x10) !== 0;
         const d = (nearest ? Math.max(depth - reaches[m] * pose[3], 0) : depth) * f;
@@ -223,6 +225,24 @@ describe.skipIf(!WebGPU.module)("a page store's stages", () => {
     expect(other.length).toBeGreaterThan(0);
     // the mesh's by its own ranges: all four stages
     expect(new Set([...gpu.values()].filter((g) => g.member === 2).map((g) => g.stage)).size).toBe(4);
+  }, 120_000);
+
+  it('spreads the instances by the share its view tells: none, all its own distance', async () => {
+    const rows = rowsOf();
+    const at = [];
+    for (const spread of [0, 1]) {
+      const { gpu, cpu, undecided } = await cull(rows, { ...lod, spread });
+      let checked = 0;
+      for (const [slot, want] of cpu) {
+        if (undecided.has(slot)) continue;
+        expect(gpu.get(slot), `slot ${slot}, spread ${spread}`).toEqual({ member: want.member, stage: want.stage });
+        checked += 1;
+      }
+      expect(checked).toBeGreaterThan(700);
+      at.push(new Map([...cpu].map(([slot, c]) => [slot, c.stage])));
+    }
+    // instances at other stages by it
+    expect([...at[0]].filter(([slot, stage]) => at[1].get(slot) !== stage).length).toBeGreaterThan(20);
   }, 120_000);
 
   it('draws a stage not made by the next coarser made one that may stand in, else the next finer made one', async () => {
@@ -603,6 +623,9 @@ describe.skipIf(!WebGPU.module)("a page store's stages", () => {
         near,
         far,
         version: 1,
+        now: 0,
+        of: 0,
+        isSettled: false,
       } as OcclusionPyramid;
     };
     const drawn = async (padding: number) => {
@@ -657,8 +680,6 @@ describe.skipIf(!WebGPU.module)("a page store's stages", () => {
     const empty = () => ({
       written: [],
       released: [],
-      runs: [],
-      extras: [],
       members: new Set<number>(),
       freed: [],
       grown: false,
@@ -669,6 +690,8 @@ describe.skipIf(!WebGPU.module)("a page store's stages", () => {
       reaches: Array.from({ length: n }, (_, m) => (objects.some((o) => o(m)) ? 1 : -1)),
     };
     const sources: object[] = [];
+    /** member `m`'s levels in object `i` set, as its owner's update does */
+    const setLevels: ((m: number, levels: LodLevelsValue) => void)[] = [];
     const cullers = objects.map((levelsOf) => {
       const members: MergeableValues[] = [];
       for (let m = 0; m < n; ++m) {
@@ -703,15 +726,22 @@ describe.skipIf(!WebGPU.module)("a page store's stages", () => {
         ]),
         paged,
       });
+      setLevels.push((m, levels) => {
+        ValueCell.update(members[m].lodLevels as ValueCell<LodLevelsValue>, levels);
+        merged.sync();
+      });
       return createPagedMergedCuller(graphics.compute!, graphics.resources, merged, members, false);
     });
-    return { cullers, sources, members: n };
+    return { cullers, sources, setLevels, members: n };
   }
 
   /** `culler`'s view of `view` culled (its kernels ready first), `plane` its camera plane's constant */
-  async function dispatch(culler: MergedCuller, view: LodView, plane = 0) {
+  /** the views' numbers, as the renderer's: a moved one another */
+  const numberOf = createViewNumbers();
+  async function dispatch(culler: MergedCuller, lod: LodView, plane = 0) {
     const { frustum } = createView();
     const cameraPlane = Plane3D.create(Vec3.create(0, 0, -1), plane);
+    const view = { ...lod, version: numberOf(Float64Array.of(lod.depthScale, plane), 0) };
     for (let i = 0; i < 500 && !culler.dispatch(cameraPlane, frustum, view); ++i)
       await new Promise((r) => setTimeout(r, 10));
   }
@@ -799,6 +829,57 @@ describe.skipIf(!WebGPU.module)("a page store's stages", () => {
     }
   }, 120_000);
 
+  /** the first `n` of `levels`, the last of them to the end */
+  const firstOf = (levels: LodLevelsValue, n: number) =>
+    Object.assign(
+      levels.slice(0, n).map((l, j) => [l[0], j === n - 1 ? Infinity : l[1], ...l.slice(2)]),
+      { pixelSize: levels.pixelSize, radius: levels.radius, dimension: levels.dimension },
+    ) as unknown as LodLevelsValue;
+
+  // the last stage of what a member has now, in a view that wants another: none (its one stage), 1, 2 levels
+  it.each([
+    [0, 50],
+    [1, 50],
+    [2, 1 / 50],
+  ])(
+    "never lets go of a member's last stage, made by wants while it had more (now %i levels)",
+    async (n, view) => {
+      const cooldown = PagedStageTimes.letGoCooldownMs;
+      PagedStageTimes.letGoCooldownMs = 100;
+      const { cullers, sources, setLevels } = createObjects(2, [() => compact], createCluster(100, 2));
+      const [a] = cullers;
+      const made: string[] = [];
+      const freed: string[] = [];
+      setPagedStageHooks(sources[0], {
+        make(m, j) {
+          made.push(`${m}:${j}`);
+          return true;
+        },
+        free: (m, j) => freed.push(`${m}:${j}`),
+      });
+      const wait = (ms: number) => new Promise((r) => setTimeout(r, ms));
+      try {
+        // the stages made by their wants, a view each; then member 0 with the first levels alone
+        for (const scale of [1 / 50, 1 / 4, 1, 4, 50])
+          await dispatch(a, { ...lod, depthScale: lod.depthScale * scale });
+        const last = Math.max(0, n - 1);
+        expect(made).toEqual(expect.arrayContaining([`0:${last}`, `1:${last}`]));
+        setLevels[0](0, firstOf(compact, n));
+        for (let i = 1; i <= 15; ++i) {
+          await wait(20);
+          await dispatch(a, { ...lod, depthScale: lod.depthScale * view }, i * 1e-3);
+        }
+        // the other member's, not its last
+        expect(freed).toContain(`1:${last}`);
+        expect(freed).not.toContain(`0:${last}`);
+      } finally {
+        PagedStageTimes.letGoCooldownMs = cooldown;
+        for (const c of cullers) c.destroy();
+      }
+    },
+    120_000,
+  );
+
   it("tells its owner a waited for view's records, another view culled meanwhile, and again where not told", async () => {
     const { cullers, sources } = createObjects(2, [() => compact], createCluster(100, 2));
     const [a] = cullers;
@@ -883,6 +964,9 @@ describe.skipIf(!WebGPU.module)("a page store's stages", () => {
       await dispatch(a, lod, 2e-3);
       expect(listed()).toEqual(predicted);
       expect(a.recordsVersion).toBeGreaterThan(compacted);
+      // and nothing drawn of that view again (marks over it alone, a pick): left out once it rested
+      await until(() => a.recordsCompact);
+      expect(count(listed())).toBeLessThan(count(predicted));
       // from far away the coarser levels alone predicted: written
       await dispatch(a, lod, 1e5);
       expect(listed()[0]).toEqual([]);

@@ -18,6 +18,7 @@ import {
   ParticleRangeBoundsValues,
   ParticleRotations,
   ParticleSites,
+  type ParticleSiteResidues,
   ParticleSiteTrace,
   ParticleTarget,
   ParticleValues,
@@ -37,6 +38,7 @@ import { ChunkedArray } from '@molstar/core/data/util/chunked-array';
 import { Box3D } from '@molstar/core/math/geometry/primitives/box3d';
 import { Sphere3D } from '@molstar/core/math/geometry/primitives/sphere3d';
 import { ParticleDensityGrid, ParticleTileOpaque } from '../../model/particles/particle-tile-opaque.js';
+import { getParticlePackedSiteBonds } from '../../model/particles/particle-site-bonds.js';
 import { ParticleNesting } from '../../model/particles/particle-nesting.js';
 import type {
   ParticleAttribute,
@@ -100,8 +102,8 @@ export interface ParticlePackBlock {
 
 /**
  * A target's sites: those `[offset, offset + count)` of the `site` block (x, y, z, type as int16 a site: a position
- * `origin + q * scale`, a radius `siteRadii[type]`, an element `siteElements[type]`, the type as uint16), their chains
- * as runs
+ * `origin + q * scale`, a radius `siteRadii[type]`, an element `siteElements[type]`, a residue's name
+ * `siteResidueNames[siteResidues[type]]`, a kind `siteKinds[type]`, the type as uint16), their chains as runs
  */
 export interface ParticlePackSites {
   readonly offset: number;
@@ -126,6 +128,11 @@ export interface ParticlePackSites {
    * `site.trace` block (`ParticleSiteTrace.pack`: by the sites' `origin` and `scale`)
    */
   readonly trace?: { readonly offset: number; readonly count: number };
+  /**
+   * its bonds (`ParticleSites.bonds`), where written: `count` of them packed in the `length` words from `offset` of the
+   * `site.bonds` block (`ParticlePackedBonds`), found by distance where read without
+   */
+  readonly bonds?: { readonly offset: number; readonly length: number; readonly count: number };
 }
 
 export interface ParticlePackTarget {
@@ -187,9 +194,17 @@ export interface ParticlePackDocument {
   readonly siteRadii: readonly number[];
   /**
    * the sites' atomic numbers by type (version 5), where every target's sites have elements: a type a distinct radius
-   * and element
+   * and element (and residue's name, with `siteResidues`, and kind, with `siteKinds`)
    */
   readonly siteElements?: readonly number[];
+  /**
+   * the names of the residues the sites and the traces' points are of, where any are known: `siteResidues` an index a
+   * type, the points' in the `site.trace` block; the first empty: not known
+   */
+  readonly siteResidueNames?: readonly string[];
+  readonly siteResidues?: readonly number[];
+  /** the sites' kinds by type (`ParticleSites.kinds`: their residues' secondary structure), where any is known */
+  readonly siteKinds?: readonly number[];
   /** the grid of the `position` block where `grid21` (version 4) */
   readonly positionGrid?: { readonly origin: readonly number[]; readonly step: number };
   /**
@@ -284,6 +299,11 @@ export interface WriteParticlePackOptions {
    * its sample order): by default about a store page's particles a tile (`templateTilesOf`), 0 or 1 by target alone
    */
   readonly templateTiles?: number;
+  /**
+   * the bonds of the targets of atoms written (`ParticlePackSites.bonds`): their sites' own, else found by distance as a
+   * reader without them does; about 1.5 bytes a bond. True by default
+   */
+  readonly bonds?: boolean;
   /** a template's coarse levels written (`ParticlePackDocument.templateLevels`; set for a list's templates) */
   readonly templateLevels?: number;
 }
@@ -638,8 +658,9 @@ export function createParticleListFromPack(pack: ParticlePack): ParticleList {
   if (siteData && !(siteData instanceof Int16Array)) throw new Error("particle pack block 'site' not int16");
   const { targetInfo, targetName, measures, entityInfo, compartmentInfo } = getParticlePackInfo(doc);
   const siteTypes = getParticlePackSiteTypes(doc);
-  const traceData = getParticlePackArray(pack, 'site.trace');
-  if (traceData && !(traceData instanceof Int16Array)) throw new Error("particle pack block 'site.trace' not int16");
+  checkParticlePackTrace(doc);
+  const traceData = getParticlePackArray(pack, 'site.trace') as Int16Array | undefined;
+  const bondData = getIntArray(pack, 'site.bonds');
   const targetMapping = new Map<number, ParticleTarget>();
   for (const t of doc.targets) {
     const s = t.sites;
@@ -654,6 +675,7 @@ export function createParticleListFromPack(pack: ParticlePack): ParticleList {
         siteData.subarray(s.offset * 4, (s.offset + s.count) * 4),
         siteTypes,
         s.trace && traceData?.subarray(s.trace.offset * stride, (s.trace.offset + s.trace.count) * stride),
+        s.bonds && bondData?.subarray(s.bonds.offset, s.bonds.offset + s.bonds.length),
       ),
     );
   }
@@ -793,12 +815,27 @@ export function getParticlePackInfo(doc: ParticlePackDocument) {
   return { targetInfo, targetName, measures, entityInfo, compartmentInfo };
 }
 
-/** the sites' radii and elements (where every target's sites have them) by type, of `doc` */
+/** the sites' radii, elements (where every target's sites have them) residues' names and kinds (where any has) by type, of `doc` */
 export function getParticlePackSiteTypes(doc: ParticlePackDocument) {
   const typeRadii = Float32Array.from(doc.siteRadii ?? []);
   const typeElements =
     doc.siteElements && doc.siteElements.length === typeRadii.length ? Uint8Array.from(doc.siteElements) : undefined;
-  return { typeRadii, typeElements };
+  const names = doc.siteResidueNames;
+  const typeResidues: ParticleSiteResidues | undefined =
+    names && doc.siteResidues?.length === typeRadii.length
+      ? { names, indices: Uint16Array.from(doc.siteResidues) }
+      : undefined;
+  const typeKinds = doc.siteKinds?.length === typeRadii.length ? Uint8Array.from(doc.siteKinds) : undefined;
+  return { typeRadii, typeElements, typeResidues, typeKinds };
+}
+
+/** Checks the `site.trace` block of `doc`, where it has one: its points as `ParticleSiteTrace.unpack` reads them */
+export function checkParticlePackTrace(doc: ParticlePackDocument) {
+  const block = doc.blocks.find((b) => b.name === 'site.trace');
+  if (!block) return;
+  if (block.type !== 'int16') throw new Error("particle pack block 'site.trace' not int16");
+  if (block.components !== ParticleSiteTrace.PackedStride)
+    throw new Error("particle pack block 'site.trace' of an older layout: write the pack again");
 }
 
 /** A target of sites `s` (a pack target's), `data` its sites' words (four int16 a site: theirs alone) */
@@ -808,6 +845,8 @@ export function createParticlePackSitesTarget(
   types: ReturnType<typeof getParticlePackSiteTypes>,
   /** its trace's points (`ParticlePackSites.trace`: theirs alone), where it has one */
   trace?: Int16Array,
+  /** its bonds' words (`ParticlePackSites.bonds`: theirs alone), where it has them */
+  bonds?: Int32Array,
 ): ParticleTarget {
   let chains: ParticleSites['chains'];
   if (s.chains) {
@@ -824,6 +863,8 @@ export function createParticlePackSitesTarget(
       scale: s.scale,
       typeRadii: types.typeRadii,
       typeElements: types.typeElements,
+      typeResidues: types.typeResidues,
+      typeKinds: types.typeKinds,
       // six a chain (one run without chains)
       extremes:
         s.extremes && s.extremes.length === (s.chains ? s.chains.counts.length : 1) * 6
@@ -834,8 +875,18 @@ export function createParticlePackSitesTarget(
     chains,
     undefined,
     // decoded (a few bytes a residue)
-    trace && ParticleSiteTrace.unpack(trace, Vec3.create(s.origin[0], s.origin[1], s.origin[2]), s.scale),
+    trace &&
+      ParticleSiteTrace.unpack(
+        trace,
+        Vec3.create(s.origin[0], s.origin[1], s.origin[2]),
+        s.scale,
+        types.typeResidues?.names,
+      ),
     s.dimension,
+    s.bonds &&
+      (s.bonds.count === 0
+        ? { count: 0, data: new Uint32Array(0) }
+        : bonds && { count: s.bonds.count, data: new Uint32Array(bonds.buffer, bonds.byteOffset, bonds.length) }),
   );
   return { kind: 'sites', sites, center: Vec3.create(s.center[0], s.center[1], s.center[2]) };
 }
@@ -915,6 +966,7 @@ export function writeParticlePack(list: ParticleList, options: WriteParticlePack
       {
         densityBlocks: options.densityBlocks,
         templateLevels: ParticleNesting.MaxTemplateLevels,
+        bonds: options.bonds,
         ...(tiles > 1 && { tiles, opacityBlocks: 0 }),
       },
       undefined,
@@ -1081,7 +1133,11 @@ function buildPack(
   // the traces of the targets that have one, a block
   const traces: Int16Array[] = [];
   let traceOffset = 0;
-  // the types: the distinct radii (as float32) and, where every target's sites have them, elements; an index a site
+  // the bonds of the targets of atoms, a block
+  const bondWords: Uint32Array[] = [];
+  let bondOffset = 0;
+  // the types: the distinct radii (as float32), residues' names, kinds and, where every target's sites have them, elements; an
+  // index a site
   let withElements = siteCount > 0;
   for (const t of targetOrder) {
     const target = list.targetMapping?.get(t);
@@ -1089,7 +1145,20 @@ function buildPack(
   }
   const siteRadii: number[] = [];
   const siteElements: number[] = [];
-  const typeOf = new Map<number, number>();
+  const siteResidues: number[] = [];
+  const siteKinds: number[] = [];
+  // the residues' names in the order they first appear, the first none; a type's by its residue, then by the rest
+  const siteResidueNames = [''];
+  const residueIndex = new Map<string, number>([['', 0]]);
+  const residueOf = (name: string) => {
+    let i = residueIndex.get(name);
+    if (i === undefined) {
+      i = siteResidueNames.push(name) - 1;
+      residueIndex.set(name, i);
+    }
+    return i;
+  };
+  const typesOf: Map<number, number>[] = [];
   const sitePosition = Vec3();
 
   // a target's bounds from the positions as written (what a reader decodes), rounded outward
@@ -1152,9 +1221,12 @@ function buildPack(
         }
         const r = Math.fround(ParticleSites.getRadius(s, i));
         const element = withElements ? ParticleSites.getElement(s, i) : 0;
-        // a float32's bits and the element (a byte) as one key
+        const kind = (ParticleSites.getKind(s, i) ?? -1) + 1;
+        // a float32's bits, the element (a byte) and the kind (a byte) as one key
         radiusBits[0] = r;
-        const key = radiusBitsU32[0] * 256 + element;
+        const key = (radiusBitsU32[0] * 256 + element) * 256 + kind;
+        const residue = residueOf(ParticleSites.getResidueName(s, i) ?? '');
+        const typeOf = (typesOf[residue] ??= new Map());
         let type = typeOf.get(key);
         if (type === undefined) {
           type = siteRadii.length;
@@ -1162,6 +1234,8 @@ function buildPack(
           typeOf.set(key, type);
           siteRadii.push(r);
           siteElements.push(element);
+          siteResidues.push(residue);
+          siteKinds.push(kind);
         }
         siteData[o + 3] = type;
       }
@@ -1193,7 +1267,7 @@ function buildPack(
         trace: s.trace && s.trace.count > 0 ? { offset: traceOffset, count: s.trace.count } : undefined,
       };
       if (s.trace && s.trace.count > 0) {
-        traces.push(ParticleSiteTrace.pack(s.trace, origin, scale));
+        traces.push(ParticleSiteTrace.pack(s.trace, origin, scale, residueOf));
         traceOffset += s.trace.count;
       }
       // its reach and volume as a reader computes them: of its sites as written, its types' radii and elements
@@ -1206,6 +1280,13 @@ function buildPack(
       });
       // of the layout as written, where the sites carry none (a coarse read's is its whole's)
       sites = { ...sites, dimension: s.dimension ?? ParticleSites.getDimension(read) };
+      if ((options.bonds ?? true) && withElements && (s.stride ?? 1) === 1) {
+        // of its sites as written, where they have none of their own (in this order, else dropped)
+        const { count, data } = s.bonds ?? getParticlePackedSiteBonds(read);
+        sites = { ...sites, bonds: { offset: bondOffset, length: data.length, count } };
+        if (count > 0) bondWords.push(data);
+        bondOffset += data.length;
+      }
       const readTarget: ParticleTarget = { kind: 'sites', sites: read, center: Vec3.clone(center) };
       reach = ParticleTileCatalog.getTargetRadius(readTarget);
       volume = ParticleTileCatalog.getTargetVolume(readTarget);
@@ -1237,6 +1318,15 @@ function buildPack(
       at += t.length;
     }
     blocks.push({ name: 'site.trace', type: 'int16', components: ParticleSiteTrace.PackedStride, values: traceData });
+  }
+  if (bondOffset > 0) {
+    const bondData = new Int32Array(bondOffset);
+    let at = 0;
+    for (const words of bondWords) {
+      bondData.set(words, at);
+      at += words.length;
+    }
+    blocks.push({ name: 'site.bonds', type: 'int32', components: 1, values: bondData });
   }
   if (tiling) {
     blocks.push({ name: 'target.runs', type: 'int32', components: 2, values: tiling.runs });
@@ -1383,6 +1473,9 @@ function buildPack(
     fiberCount: list.fibers?.count,
     siteRadii,
     siteElements: withElements ? siteElements : undefined,
+    siteResidueNames: siteResidueNames.length > 1 ? siteResidueNames : undefined,
+    siteResidues: siteResidueNames.length > 1 ? siteResidues : undefined,
+    siteKinds: siteKinds.some((k) => k > 0) ? siteKinds : undefined,
     positionGrid: { origin: Array.from(positions.origin), step: positions.step },
     tiles: tiling
       ? {

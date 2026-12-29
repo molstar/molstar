@@ -7,10 +7,10 @@
 import type { RuntimeContext } from '@molstar/core/task';
 import { Task } from '@molstar/core/task';
 import type { CifBlock, CifFile } from '@molstar/io/reader/cif/data-model';
-import { type ParticleTarget, ParticleSites } from '../../model/particles/particle-list.js';
+import type { ParticleTarget } from '../../model/particles/particle-list.js';
 import { Structure, StructureElement, StructureProperties, Unit } from '../../model/structure.js';
 import { trajectoryFromMmCIF } from '../structure/mmcif.js';
-import { createStructureSiteTrace } from './site-trace.js';
+import { withStructureSiteTrace } from './site-trace.js';
 
 /**
  * The sites targets of an mmCIF's particles with their polymers' trace (`ParticleSites.trace`): a model built of the
@@ -36,8 +36,7 @@ export async function addMmcifSiteTraces(
   const out = new Map<number, ParticleTarget>();
   const withTrace = async (id: number, target: ParticleTarget, structure: Structure, units?: Unit[]) => {
     if (target.kind !== 'sites' || (units && units.length === 0)) return;
-    const trace = await createStructureSiteTrace(ctx, structure, units);
-    if (trace.count > 0) out.set(id, { ...target, sites: ParticleSites.withTrace(target.sites, trace) });
+    out.set(id, { ...target, sites: await withStructureSiteTrace(ctx, target.sites, structure, units) });
   };
   if (chains) {
     const structure = await getStructure(0);

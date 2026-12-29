@@ -14,15 +14,20 @@ function fadeLodAt(distance: string) {
   return `
 #if defined(dLodFade)
 if (uLodRange.x != 0.0 || uLodRange.y != 0.0) {
-    float d = ${distance};
+    // by size on screen (w) the overlap a share of each boundary (\`getLodFadeWidths\`)
+    bool screen = uLodRange.w != 0.0;
+    float d = screen ? (${distance}) * uLayerScale : ${distance};
     bool bounded = uLodRange.y > 0.0;
     if (d < uLodRange.x || (bounded && d > uLodRange.y)) {
         discard;
     }
     if (uLodRange.z > 0.0) {
-        float shareIn = d < uLodRange.x + uLodRange.z ? smoothstep(uLodRange.x, uLodRange.x + uLodRange.z, d) : 1.0;
-        float shareOut = bounded && d > uLodRange.y - uLodRange.z
-            ? smoothstep(uLodRange.y - uLodRange.z, uLodRange.y, d)
+        float z = uLodRange.z;
+        float fadeIn = screen ? max(uLodRange.x, 0.0) * (z / (1.0 - z * 0.5)) : z;
+        float fadeOut = screen ? uLodRange.y * (z / (1.0 + z * 0.5)) : z;
+        float shareIn = d < uLodRange.x + fadeIn ? smoothstep(uLodRange.x, uLodRange.x + fadeIn, d) : 1.0;
+        float shareOut = bounded && d > uLodRange.y - fadeOut
+            ? smoothstep(uLodRange.y - fadeOut, uLodRange.y, d)
             : 0.0;
 
         #if defined(dRenderVariant_color) || defined(dRenderVariant_tracing)
@@ -99,7 +104,9 @@ export const fade_level = `
         if (abs(levelFade) >= 3.0) levelFade = 0.0;
     }
 #else
-    float levelFade = vLevelFade;
+    // less a flat level's 8 (0 but for the interpolation without \`flat\`)
+    float levelFade = vLevelFade - (vLevelFade > 4.0 ? 8.0 : 0.0);
+    if (abs(levelFade) < 0.5) levelFade = 0.0;
 #endif
 if (levelFade != 0.0 && isOtherLevel(ditherThreshold(), levelFade)) {
     discard;

@@ -12,6 +12,7 @@ import type { PackedAtomsUnit } from '@molstar/graphics/gl/compute/packed-atoms-
 import type { PackedAtomStore } from '@molstar/graphics/gl/compute/packed-atoms';
 import {
   computeGaussianDensityBricks,
+  countGaussianDensityBricks,
   type GaussianDensityBrickAtoms,
   type GaussianDensityPackedAtoms,
   type GaussianDensitySegment,
@@ -59,8 +60,14 @@ const Alone: GaussianSurfaceOutcome = { alone: true };
 const MaxBatchCells = 16384;
 /** The most bricks of a batch's grid: its bricks' flags, their prefix sum */
 const MaxBatchBricks = 1 << 22;
-/** The most kept bricks of a batch: its scratch (16 bytes a cell) at most 128 MB */
-const MaxBatchSlots = 16384;
+/** The limits of a batch (a test's smaller) */
+export const GaussianSurfaceBatchLimits = {
+  /**
+   * The most kept bricks of a batch: its scratch (16 bytes a cell) at most 128 MB. A unit whose grid has more is large
+   * (`isLargeGaussianSurface`)
+   */
+  slots: 16384,
+};
 /** Headroom of a unit's bricks over what its last density marked, so small changes fit (and `getSegmentBrickSlack`) */
 const Headroom = 1.1;
 
@@ -85,14 +92,19 @@ function runExclusive<T>(compute: ComputeContext, fn: () => Promise<T>): Promise
 
 /**
  * The density of `request` and its isosurface in a batch (`run`, its members' requests collected): their densities
- * in bricks stacked along z (`computeGaussianDensityBricks`), extracted together; alone (the caller's) outside a batch
+ * in bricks stacked along z (`computeGaussianDensityBricks`), extracted together; alone (the caller's) outside a batch,
+ * but a large one, in bricks by itself (`computeLarge`)
  */
 export function computeBatchedGaussianSurface(
   run: ComputeBatchRun | undefined,
   request: GaussianSurfaceRequest,
 ): Promise<GaussianSurfaceOutcome> {
-  if (!run || run.size === 1) return Promise.resolve(Alone);
   const { compute } = request.graphics;
+  if (!run || run.size === 1) {
+    return isLargeGaussianSurface(request)
+      ? runExclusive(compute, () => computeLarge(request))
+      : Promise.resolve(Alone);
+  }
   return collectBatchRequest(run, BatchKey, request, computeBatch, (fn) => runExclusive(compute, fn));
 }
 
@@ -122,8 +134,10 @@ async function computeBatch(entries: readonly BatchEntry[]) {
   }
   for (const list of sets.values()) {
     for (const chunk of chunkStacks(list)) {
-      if (chunk.entries.length === 1) chunk.entries[0].resolve(Alone);
-      else await computeStacked(chunk);
+      const [entry] = chunk.entries;
+      if (chunk.entries.length > 1) await computeStacked(chunk);
+      else if (isLargeGaussianSurface(entry.request)) await settle(entry, () => computeLarge(entry.request));
+      else entry.resolve(Alone);
     }
   }
 }
@@ -132,7 +146,7 @@ async function computeBatch(entries: readonly BatchEntry[]) {
  * The units' grids stacked along z: a unit's slab its grid's bricks and a gap beyond the furthest its atoms write and
  * mark below and above its grid (`gd-mark`), a unit's cells from its own atoms alone
  */
-function getStack(requests: readonly GaussianSurfaceRequest[]) {
+function getStack(requests: readonly Pick<GaussianSurfaceRequest, 'density' | 'smoothness'>[]) {
   const B = IsosurfaceBrickSize;
   const { resolution, radiusFactor } = requests[0].density;
   const { smoothness } = requests[0];
@@ -152,11 +166,45 @@ function getStack(requests: readonly GaussianSurfaceRequest[]) {
   return { maxRadius, slabs, bx, by };
 }
 
+/**
+ * Whether the grid of `request` has more cells than a batch takes bricks of, few enough to be one of: about 200 MB of a
+ * dense texture and what computes and extracts it. A smaller one alone is made of the texture, nothing read back before
+ */
+export function isLargeGaussianSurface(request: Pick<GaussianSurfaceRequest, 'density' | 'smoothness'>) {
+  if (request.density.count === 0) return false;
+  const { slabs, bx, by } = getStack([request]);
+  const bricks = slabs[0] * bx * by;
+  return (
+    bricks > GaussianSurfaceBatchLimits.slots &&
+    bricks <= MaxBatchBricks &&
+    slabs[0] * IsosurfaceBrickSize <= MaxBatchCells
+  );
+}
+
+/**
+ * A large unit by itself in as many bricks as its atoms touch, counted first (`countGaussianDensityBricks`). Why: over
+ * its whole grid the surface of the yeast cell's largest target took 2.8 GB while it was made, most of it no atom's;
+ * by an estimate too few, it is drawn with holes till it is made again
+ */
+async function computeLarge(request: GaussianSurfaceRequest) {
+  const { target } = request;
+  const isSkipped = () => !!target.isCurrent && !target.isCurrent();
+  if (isSkipped()) return { skipped: true } as const;
+  const stacked = getStackedDensity([request]);
+  const count = await countGaussianDensityBricks(request.graphics.compute, stacked.atoms, stacked.grid);
+  if (isSkipped()) return { skipped: true } as const;
+  if (count === undefined) return Alone;
+  return new Promise<GaussianSurfaceOutcome>((resolve, reject) => {
+    const entry: BatchEntry = { request, settled: false, resolve, reject };
+    computeStacked({ entries: [entry], capacities: [count] }, stacked).catch(reject);
+  });
+}
+
 type Chunk = { entries: BatchEntry[]; capacities: number[] };
 
 /**
  * `list` in runs of units whose stacked grid is within `MaxBatchCells` and `MaxBatchBricks` and whose bricks are within
- * `MaxBatchSlots`: a unit's bricks what its last density marked (with `Headroom` and slack), else its slab's
+ * the batch's slots: a unit's bricks what its last density marked (with `Headroom` and slack), else its slab's
  */
 function chunkStacks(list: BatchEntry[]) {
   const { slabs, bx, by } = getStack(list.map((e) => e.request));
@@ -175,7 +223,7 @@ function chunkStacks(list: BatchEntry[]) {
     const over =
       (z + slab) * IsosurfaceBrickSize > MaxBatchCells ||
       (z + slab) * bx * by > MaxBatchBricks ||
-      slots + capacity > MaxBatchSlots;
+      slots + capacity > GaussianSurfaceBatchLimits.slots;
     if (chunk.entries.length > 0 && over) {
       chunks.push(chunk);
       chunk = { entries: [], capacities: [] };
@@ -245,46 +293,51 @@ function stackAtoms(
   return { count, positions, quads, radii, groups, maxRadius };
 }
 
+/** The densities of `requests` as one: their atoms stacked along z, each unit's slab by its first brick (`origins`) */
+function getStackedDensity(requests: readonly GaussianSurfaceRequest[]) {
+  const B = IsosurfaceBrickSize;
+  const { resolution, radiusFactor } = requests[0].density;
+  const { maxRadius, slabs, bx, by } = getStack(requests);
+  const origins: number[] = [];
+  let z = 0;
+  for (const slab of slabs) {
+    origins.push(z);
+    z += slab;
+  }
+  const atoms = stackAtoms(
+    requests.map((r) => r.density),
+    origins.map((o) => o * B * resolution),
+    maxRadius,
+  );
+  const dim = Vec3.create(bx * B, by * B, z * B);
+  return { atoms, grid: { dim, resolution, smoothness: requests[0].smoothness, radiusFactor }, slabs, origins, bx, by };
+}
+
 /**
  * The densities of `chunk` as one: their atoms stacked along z (`getStack`: a unit's grid at its slab's first brick),
  * a segment each (its slab's bricks); their isosurfaces extracted together (`extractIsosurfaces`), each unit's record
  * read back with its counts (its bricks marked and kept: short ones extracted again alone). Where the bricks exceed a
- * storage buffer, each alone
+ * storage buffer, each alone. `stacked`: what `getStackedDensity` gives of them
  */
-async function computeStacked(chunk: Chunk) {
+async function computeStacked(chunk: Chunk, stacked = getStackedDensity(chunk.entries.map((e) => e.request))) {
   const requests = chunk.entries.map((e) => e.request);
   const { graphics, smoothness } = requests[0];
   const { compute } = graphics;
-  const { resolution, radiusFactor } = requests[0].density;
+  const { radiusFactor } = requests[0].density;
   const params = getParams(requests[0]);
-  const B = IsosurfaceBrickSize;
-  const { maxRadius, slabs, bx, by } = getStack(requests);
-  const segments: GaussianDensitySegment[] = [];
-  const origins: number[] = [];
-  let z = 0;
-  for (let s = 0; s < requests.length; ++s) {
-    segments.push({ brickStart: z * bx * by, brickEnd: (z + slabs[s]) * bx * by, capacity: chunk.capacities[s] });
-    origins.push(z);
-    z += slabs[s];
-  }
+  const { atoms, grid, slabs, origins, bx, by } = stacked;
+  const segments: GaussianDensitySegment[] = origins.map((z, s) => ({
+    brickStart: z * bx * by,
+    brickEnd: (z + slabs[s]) * bx * by,
+    capacity: chunk.capacities[s],
+  }));
   let capacity = 0;
   for (const c of chunk.capacities) capacity += c;
-  const dim = Vec3.create(bx * B, by * B, z * B);
 
   if (isTimingMode) graphics.timer.group('computeGaussianDensityBricks');
   let bricks: ReturnType<typeof computeGaussianDensityBricks>;
   try {
-    bricks = computeGaussianDensityBricks(
-      compute,
-      stackAtoms(
-        requests.map((r) => r.density),
-        origins.map((o) => o * B * resolution),
-        maxRadius,
-      ),
-      { dim, resolution, smoothness, radiusFactor },
-      segments,
-      Math.max(1, capacity),
-    );
+    bricks = computeGaussianDensityBricks(compute, atoms, grid, segments, Math.max(1, capacity));
   } finally {
     if (isTimingMode) graphics.timer.groupEnd('computeGaussianDensityBricks');
   }

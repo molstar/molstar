@@ -273,6 +273,15 @@ export class PickPass {
     }
   }
 
+  /** whether the targets are of that size, at the pixel ratio of now */
+  isSizedFor(width: number, height: number) {
+    return (
+      width === this.width &&
+      height === this.height &&
+      this.pickScale / this.graphics.pixelRatio === this.sizedPickRatio
+    );
+  }
+
   setSize(width: number, height: number) {
     this.width = width;
     this.height = height;
@@ -318,7 +327,7 @@ export class PickPass {
     if (b.drawing) {
       renderer.clear(false);
       // the pass is open: the scene's objects are not told the view (the drawn frame's update tells it)
-      renderer.update(camera, scene, frame, false, false);
+      renderer.update(camera, scene, frame, false);
     }
     const pass = { name: 'pick', variant } as const;
     b.renderer(pass, scene.primitives, () => renderer.renderPick(scene.primitives, camera, variant, pickType));

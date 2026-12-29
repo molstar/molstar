@@ -11,7 +11,7 @@ import type { DefineLookup, RenderableSchema } from '../renderable/schema.js';
 import { getWgslVertexAttributes, getWgslVertexInputs } from './wgsl-declarations.js';
 
 /**
- * GPU-culled programs of merged render objects (`dCulled`, `CulledSchema` in `merged.ts`): drawn from indirect records
+ * GPU-culled programs of merged render objects (`dCulled`, `CulledSchema`): drawn from indirect records
  * whose first instances index regions of instance indices (`sCulledIndices`), the instanced attributes read from storage
  * (`sCulledData`, `CulledData`) by the index at `instance_index`, which they can't follow as vertex inputs. The program
  * sources stay as they are: the stage input leaves the instanced attributes out, a generated reader fills `VertexInput`
@@ -36,13 +36,13 @@ const InstanceDataName = 'sInstanceData';
 export const CulledStorageNames: ReadonlySet<string> = new Set([IndicesName, DataName]);
 export const InstanceStorageNames: ReadonlySet<string> = new Set([InstanceDataName]);
 
-/** The instanced vertex inputs read from `sCulledData`, by name: their reader of instance `i` */
+/** The instanced vertex inputs read from `sCulledData`, by name: their reader of instance (or slot) `i`, `part` its row */
 const CulledInputs: { readonly [name: string]: string } = {
   aTransform0: 'transformRows[0]',
   aTransform1: 'transformRows[1]',
   aTransform2: 'transformRows[2]',
-  aSegment: 'culledSegment(i)',
-  aInstance: 'culledInstance(i)',
+  aSegment: 'culledSegment(part)',
+  aInstance: 'culledInstance(i, part)',
 };
 
 /**
@@ -95,6 +95,7 @@ export function getCulledVertexInputDeclaration(
     // the transform's rows, built from the pose where the instance has one (`CulledData`; a page store's its store
     // index's)
     '    let transformRows = culledRows(i);',
+    '    let part = culledPart(i);',
   ];
   for (const entry of stageEntries) {
     if (entry.divisor !== 0)

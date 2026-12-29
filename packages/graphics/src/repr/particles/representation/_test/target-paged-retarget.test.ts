@@ -474,9 +474,52 @@ describe("a page store's objects", () => {
     expect(getStoreObjectKey('mesh', { lodLevels: lod([0, 2]) } as never)).toBe(
       getStoreObjectKey('mesh', { lodLevels: lod([0, 3]) } as never),
     );
+    // sizes and colors by type or by group
+    expect(getStoreObjectKey('spheres', { dSites: ValueCell.create(true) })).not.toBe(
+      getStoreObjectKey('spheres', { dSites: ValueCell.create(false) }),
+    );
     expect(getStoreObjectKey('tubes', { itemLevel: ValueCell.create(0) })).not.toBe(
       getStoreObjectKey('tubes', { itemLevel: ValueCell.create(1) }),
     );
+    // of the sides drawn, by its target's quality
+    for (const type of ['spheres', 'mesh', 'tubes']) {
+      expect(getStoreObjectKey(type, { uDoubleSided: ValueCell.create(true) })).not.toBe(
+        getStoreObjectKey(type, { uDoubleSided: ValueCell.create(false) }),
+      );
+    }
+    // of the range drawn in: a layer's fallbacks have another
+    const range = (min: number) => ({ uLod: ValueCell.create([min, 300, 0.4]) });
+    expect(getStoreObjectKey('mesh', range(0))).not.toBe(getStoreObjectKey('mesh', range(100)));
+    expect(getStoreObjectKey('mesh', range(100))).toBe(getStoreObjectKey('mesh', range(100)));
     expect(MaxStoreTypeObjects).toBeGreaterThan(1);
+  });
+
+  it('draws the beads of a ball & stick layer in their own range, by an object of their own', async () => {
+    const beads = site() as Extract<ParticleTarget, { kind: 'sites' }>;
+    const atoms: ParticleTarget = { ...beads, sites: { ...beads.sites, elements: Uint8Array.of(6, 8) } };
+    const list = createList(
+      new Map<number, ParticleTarget>([
+        [1, atoms],
+        [2, beads],
+        [3, atoms],
+      ]),
+    );
+    const paged = createTargetPagedObject(0, graphics);
+    const fallbackLod = Vec3.create(100, 300, 10);
+    // the balls of the beads' size factor, both meshes: one object but for the range
+    const structure = { ...props.structure, type: 'ball-and-stick', ballSize: 1, tryUseImpostor: false, fallbackLod };
+    await paged.update(ctx, ParticleSlots.create(list, 64, [pageOf(list, 0, list.count)]), theme, {
+      ...props,
+      lod: Vec3.create(0, 100, 10),
+      structure,
+    } as typeof props);
+    const ranges = paged.renderObjects
+      .filter((o) => o.type === 'mesh')
+      .map((o) => [...(o.values as unknown as { uLod: ValueCell<number[]> }).uLod.ref.value].slice(0, 2));
+    expect(ranges.sort((a, b) => a[0] - b[0])).toEqual([
+      [0, 100],
+      [100, 300],
+    ]);
+    paged.destroy();
   });
 });

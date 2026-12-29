@@ -2,6 +2,7 @@
  * Copyright (c) 2026 mol* contributors, licensed under MIT, See LICENSE file for more info.
  *
  * @author David Sehnal <david.sehnal@gmail.com>
+ * @author Alexander Rose <alexander.rose@weirdbyte.de>
  */
 
 import { readFileSync } from 'node:fs';
@@ -69,6 +70,7 @@ async function attach(objects: GraphicsRenderObject[]) {
   const sphere = engine.managers.structure.hierarchy.current.structures[0].cell.obj!.data.boundary.sphere;
   Object.assign(standIn.canvas3d, {
     getRenderObjects: () => objects,
+    holdFinestLevels: async () => () => {},
     boundingSphereVisible: Sphere3D.clone(sphere),
     graphics: undefined,
   });

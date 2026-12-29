@@ -486,6 +486,8 @@ export const GlobalUniformSchema = {
    * by the pixels drawn (`LodView`'s height: the levels of detail, a far tube's least width, the site colors)
    */
   uDrawnCssHeight: GlobalUniformSpec('f'),
+  /** what a distance is times to be a size on screen, for objects' own ranges by it (`LodView.layerScale`) */
+  uLayerScale: GlobalUniformSpec('f'),
 
   uCameraPosition: GlobalUniformSpec('v3'),
   uCameraDir: GlobalUniformSpec('v3'),
@@ -543,6 +545,8 @@ export const GlobalUniformSchema = {
   uEnableAnimation: GlobalUniformSpec('b'),
   /** the marking mask draws marked fragments of opacity 0 (their edge where they are), else discards them (`MarkingParams.markInvisible`) */
   uMarkInvisible: GlobalUniformSpec('b'),
+  /** the share of an instance's distance for its level it is spread over (`LodView.spread`, `levelSpreadAt`) */
+  uLevelSpread: GlobalUniformSpec('f'),
   /**
    * the frame the drawn target is part of, in the target's pixels (a pass at a reduced scale counts the frame at that
    * scale): xy what a fragment's coordinates from the target's bottom-left
@@ -608,7 +612,7 @@ export type LevelBandValues = Values<typeof LevelBandSchema>;
 export const SegmentSchema = {
   /**
    * per instance its segment's (member's) x: groupCount, y: groupInstance offset (base - instanceBase * groupCount),
-   * z: group offset, read by every color, marker and layer index; w: the segment's index, its elements of `tSegment`
+   * z: group offset, read by every color, marker and layer index (a page store's surfaces: z from `tSegment`); w: the segment's index, its elements of `tSegment`
    */
   aSegment: AttributeSpec('int32', 4, 1, ['dSegmented']),
   /**
@@ -618,14 +622,16 @@ export const SegmentSchema = {
    * spheres' and points'), or of a surface in the vertex arena the bases of its levels' page tables
    * (`LodLevelsValue.isoBases`), then its data's first vertex, high and low 16 bits; its first item in the merged items,
    * high and low 16 bits (exact as floats); its quantized
-   * centers' origin (xyz) and scale (spheres' `dSites`); the index offset of its data per vertex and instance and its
+   * centers' origin (xyz) and scale (spheres' `dSites`), or a surface's in the vertex arena its group offset, high and
+   * low 16 bits (a page store's `aSegment` is one for all its objects, `segmentGroups`); the index offset of its data per vertex and instance and its
    * vertex count, high and low 16 bits each (`vertexInstance`: its first texel less its first instance times its
    * vertex count and its first vertex); a mesh's per-lod-level offsets along its normals (`LodLevelsValue`'s `offset`),
    * a member's own starts of levels 1 to 3 by size on screen (xyz, 0: the object's; items drawn as quads', ranges of
    * each member's own starts, `LodLevelsValue.own`) and its clip ghost's levels (w, `getGhostLevels`); then levels 4 to 7 of the level scales, of the strides (or the
    * surfaces' table bases), of the offsets, and the own starts of levels 4 to 7 (`MaxCullLevels`: the per-level
    * texels 1, 2, 6 and 7 continued in 8, 9, 10 and 11); its items' count and first item by its counted pattern, high
-   * and low 16 bits each (texel 12: items drawn by class, `segmentClassItems`)
+   * and low 16 bits each (texel 12: items drawn by class, `segmentClassItems`). Of cylinders the origin and scale of the
+   * sites they are between in texel 9, no strides (`segmentCylinderSites`)
    */
   tSegment: DataSpec('rgba32f', ['dSegmented']),
   /** index of the lod level currently being drawn, selects a component of the segment's level scales */
@@ -913,7 +919,8 @@ export const BaseSchema = {
   /**
    * the Å the level drawn is moved along its normals in the vertex stage, outwards above 0, per lod level as `uLod`
    * (`LodLevelsValue`'s `offset`; merged a segment's, `tSegment`): a coarser surface level's size as its finest's,
-   * read by meshes; 0 without levels
+   * read by meshes; 0 without levels. Of cylinders the least radius they are drawn at (`LodLevelsValue.minPixels`): above
+   * 0 times their distance, below 0 its negative at any (an orthographic view); where not 0 a pixel of the pass at least
    */
   uLodOffset: DrawUniformSpec('f'),
   /**
@@ -922,7 +929,7 @@ export const BaseSchema = {
    */
   uLodFade: DrawUniformSpec('v2'),
   /**
-   * the object's own lod distances (its `lod`: min, max, overlap in Å), as `uLod` without levels: what its dithered
+   * the object's own range (its `lod`: min, max, overlap; w 1 by size on screen, `LodUnit`): what its dithered
    * fade reads (`fadeLod`), `uLod` per level a level's range where it has levels
    */
   uLodRange: ObjectUniformSpec('v4'),

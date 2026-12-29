@@ -18,7 +18,7 @@ import {
   type MergedType,
   type MergeRecord,
 } from './merge-key.js';
-import type { DataArray } from './util.js';
+import type { SharedLayers } from './shared-layers.js';
 
 /**
  * The instances of a merged object kept elsewhere (a page store, `page-store.ts`), culled and composed on the GPU by a
@@ -28,8 +28,11 @@ import type { DataArray } from './util.js';
  * segment table made again alone
  */
 export interface MergedInstanceSource {
-  /** the layers of instance granularity by texture key (`tColor`, `tMarker`, ...): the merged object's own cells */
-  readonly layers: ReadonlyMap<string, ValueCell<DataArray<any>>>;
+  /**
+   * the layers of instance granularity by texture key (`tColor`, `tMarker`, ...): the merged object's own cells; one map
+   * for all the objects that read them, held once on the GPU (`SharedLayers`)
+   */
+  readonly layers: SharedLayers;
   /**
    * the markers' aggregates of its marker layer (`Visual.mark` on the layer sets them): the merged object's own cells,
    * not the members' (their instances have no markers of their own); the marked lists not used (no counts a member)
@@ -65,6 +68,13 @@ export interface MergedInstanceSource {
     readonly source: PagedCullSource;
     takeChanges(): PagedCullChanges;
     readonly reaches: ArrayLike<number>;
+    /** by member its bounding sphere's center from its particle, three each (`StageRowsPart.offsets`); none: at it */
+    readonly offsets?: ArrayLike<number>;
+    /**
+     * the `paged` of another object of the store this one draws beside (the sticks of balls): the copies that object's
+     * finest stage draws, from its regions; no stage, region nor copy culled of its own (`particle-store.md` §2)
+     */
+    readonly companionOf?: object;
     /**
      * of a store drawn by several objects (a source each, the same `shared`): its changes taken once and its members'
      * reaches whatever their object, for the one culler they share (`merged-paged-culler.ts`); none: a culler its own
@@ -102,16 +112,15 @@ export interface MergedInstanceSource {
        * (they would name the targets before)
        */
       readonly mapping?: number;
+      /** the copies of the raster's regions counted too, in their levels' records (spheres') */
+      readonly withRaster?: boolean;
       tell(records: Uint32Array, blocks: number, segments: number, stride: number): void;
-      /**
-       * a view culled but not told (a new cull's, told by a frame after it; within `PagedWantsMs` of the last; a read
-       * back in flight): its owner has what is drawn told again, a frame drawn (a view that stopped there draws none)
-       */
-      late?(): void;
       /** as `MergedWants.whenMade`: what the records told so far want made and drawn, or given up */
       whenMade?(): Promise<void> | undefined;
       /** as `MergedWants.letGoAll` */
       letGoAll?(): void;
+      /** as `MergedWants.holdFinest` */
+      holdFinest?(): () => void;
     };
   };
 }

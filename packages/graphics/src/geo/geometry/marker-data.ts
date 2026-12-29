@@ -6,12 +6,13 @@
  */
 
 import { ValueCell } from '@molstar/core/util/value-cell';
-import { type DataArray, createDataArray } from '@molstar/graphics/gl/renderable/util';
+import { type DataArray, getSharedZeros } from '@molstar/graphics/gl/renderable/util';
 
 export type MarkerType = 'instance' | 'groupInstance';
 
 export type MarkerData = {
   uMarker: ValueCell<number>;
+  /** a byte an entry; zeros shared by all layers until one is marked (`createMarkers`) */
   tMarker: ValueCell<DataArray<Uint8Array>>;
   markerAverage: ValueCell<number>;
   markerStatus: ValueCell<number>;
@@ -156,16 +157,14 @@ function resetInstanceCounts(markerData: MarkerData) {
   ValueCell.updateIfChanged(markerData.markedInstanceCount, 0);
 }
 
+/**
+ * The markers of `count` entries, none marked: zeros shared by all such layers (`getSharedZeros`), never written; the
+ * layer gets an array of its own as something of it is marked (`Visual.mark`). Why: a byte an instance, 30 MB a layer of
+ * the yeast cell, for a scene nothing is marked in
+ */
 export function createMarkers(count: number, type: MarkerType, markerData?: MarkerData): MarkerData {
+  const markers = { array: getSharedZeros(Uint8Array, Math.max(1, count)), count: Math.max(1, count) };
   if (markerData) {
-    // its array reused, not the empty one: shared by every object (one's layer another's)
-    const markers = createDataArray(
-      Math.max(1, count),
-      1,
-      Uint8Array,
-      markerData.tMarker.ref.value !== emptyMarkerTexture ? markerData.tMarker.ref.value.array : undefined,
-    );
-    markers.array.fill(0, 0, count);
     ValueCell.updateIfChanged(markerData.uMarker, 0);
     ValueCell.update(markerData.tMarker, markers);
     ValueCell.updateIfChanged(markerData.markerAverage, 0);
@@ -174,7 +173,6 @@ export function createMarkers(count: number, type: MarkerType, markerData?: Mark
     resetInstanceCounts(markerData);
     return markerData;
   } else {
-    const markers = createDataArray(Math.max(1, count), 1, Uint8Array);
     return {
       uMarker: ValueCell.create(0),
       tMarker: ValueCell.create(markers),
@@ -187,7 +185,7 @@ export function createMarkers(count: number, type: MarkerType, markerData?: Mark
   }
 }
 
-const emptyMarkerTexture = { array: new Uint8Array(4), count: 1 };
+const emptyMarkerTexture = { array: getSharedZeros(Uint8Array, 1), count: 1 };
 export function createEmptyMarkers(markerData?: MarkerData): MarkerData {
   if (markerData) {
     ValueCell.updateIfChanged(markerData.uMarker, 0);

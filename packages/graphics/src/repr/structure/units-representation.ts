@@ -24,6 +24,7 @@ import { Structure, Unit, StructureElement, Bond, StructureSymmetry } from '@mol
 import { Subject } from 'rxjs';
 import { getNextMaterialId, type GraphicsRenderObject } from '@molstar/graphics/gl/render-object';
 import { Theme } from '@molstar/graphics/theme/theme';
+import { createMarkHistory } from '../mark-history.js';
 import { type RuntimeContext, Task } from '@molstar/core/task';
 import type { PickingId } from '@molstar/graphics/geo/geometry/picking';
 import { getLodPixelLevelCount } from '@molstar/graphics/geo/geometry/lod-levels';
@@ -558,7 +559,10 @@ export function UnitsRepresentation<P extends StructureParams>(
       collectRenderObjects();
       _groups = groups;
       _allGroups = allGroups;
+      // of another structure: marked anew by who marks
+      if (_structure && !Structure.areRootsEquivalent(_structure, target)) marks.clear();
       _structure = target;
+      markAgain();
       updated.next(version++);
     });
     return serialize(task);
@@ -627,7 +631,25 @@ export function UnitsRepresentation<P extends StructureParams>(
     return [Structure.Loci(_structure.child ?? _structure)];
   }
 
+  /** the marks set, for the visuals another context has made anew (of another kind: unmarked) */
+  const marks = createMarkHistory();
+  /** the context the visuals were last updated for */
+  let markedGraphics: GraphicsContext | undefined;
+  /** the visuals of another context marked as the ones before it were */
+  function markAgain() {
+    if (markedGraphics === graphics) return;
+    markedGraphics = graphics;
+    if (marks.size === 0) return;
+    applyMark(EveryLoci, MarkerAction.Clear);
+    marks.replay(applyMark);
+  }
+
   function mark(loci: Loci, action: MarkerAction) {
+    if (_structure && MarkerActions.is(_state.markerActions, action)) marks.record(loci, action);
+    return applyMark(loci, action);
+  }
+
+  function applyMark(loci: Loci, action: MarkerAction) {
     if (!_structure) return false;
     if (!MarkerActions.is(_state.markerActions, action)) return false;
     if (Structure.isLoci(loci) || StructureElement.Loci.is(loci) || Bond.isLoci(loci)) {

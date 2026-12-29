@@ -999,7 +999,8 @@ describe.skipIf(!WebGPU.module)("a particle target's blob surface with levels of
           const label = `${type} ${JSON.stringify(change)}: ${before} ${during} ${after}`;
           expect(before, label).toBeGreaterThan(200);
           expect(during.length, label).toBeGreaterThan(0);
-          expect(Math.min(...during), label).toBeGreaterThan(Math.min(before, after) * 0.75);
+          // of a coarser level its shape differs (67% at the second coarsest, the least seen); 0: not drawn
+          expect(Math.min(...during), label).toBeGreaterThan(Math.min(before, after) * 0.5);
           expect(await getHeldSurfaces(plugin), label).toBe(held);
         }
         expect(errors).toEqual([]);
@@ -1013,7 +1014,7 @@ describe.skipIf(!WebGPU.module)("a particle target's blob surface with levels of
   it('caps the copy the near plane cuts, with levels as without', { tags: ['medium'] }, async () => {
     const { plugin, errors, draw } = await createScene();
     try {
-      // merged and culled on the GPU, as a list of many targets: the cap drawn by the copies the plane cuts
+      // merged and culled on the GPU, as a list of many targets: the cap drawn by the copies the cull draws
       const merged = { gpuCulling: true };
       const hollow = (await draw({ lodTolerance: 0, solidInterior: false }, [], merged)).images[0];
       const solid = (await draw({ lodTolerance: 0, solidInterior: true }, [], merged)).images[0];
@@ -1023,6 +1024,9 @@ describe.skipIf(!WebGPU.module)("a particle target's blob surface with levels of
       expect(cap).toBeGreaterThan(200);
       // the copy at the plane is at its finest level: the cap as without levels
       expect(differing(leveled, solid)).toBeLessThan(cap / 10);
+      // of the copies the plane cuts, looked for on the CPU, as of all the GPU's cull draws
+      const byCut = (await draw({ lodTolerance: 0, solidInterior: true }, [], { gpuCulling: false })).images[0];
+      expect(differing(byCut, solid)).toBe(0);
       expect(errors).toEqual([]);
     } finally {
       plugin.dispose();

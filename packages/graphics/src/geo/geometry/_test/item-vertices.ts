@@ -41,9 +41,9 @@ export function perVertexCylinders(data: Float32Array, count: number) {
   return { start, end, group, scale, cap, colorMode, mapping };
 }
 
-/** `perVertexCylinders` of the values of a cylinders render object (12 indices per cylinder) */
+/** `perVertexCylinders` of the values of a cylinders render object (6 indices per cylinder) */
 export function cylinderVertices(values: any) {
-  return perVertexCylinders(values.tCylinder.ref.value.array as Float32Array, values.drawCount.ref.value / 12);
+  return perVertexCylinders(values.tCylinder.ref.value.array as Float32Array, values.drawCount.ref.value / 6);
 }
 
 /** The corners of a line as the per-vertex mapping had them (left and right of the start, then of the end) */

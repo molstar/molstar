@@ -13,9 +13,11 @@ import {
   getStageFloat,
   MemberCountMask,
   MemberInfo,
+  MemberOffset,
   MemberNearest,
   PagedMemberRowWords,
   PagedStageRowWords,
+  setMemberOffset,
   setMemberRow,
   setStageRow,
   getStageFadeBits,
@@ -31,6 +33,7 @@ import {
   StageReach,
   StageFlags,
   StageStandIn,
+  isStageAnchor,
 } from '../paged-stages.js';
 import {
   createStageMaking,
@@ -57,6 +60,21 @@ describe('paged-stages', () => {
     expect(info & MemberNearest).toBe(MemberNearest);
   });
 
+  it("writes a member's sphere's offset over its reach, its row's other words as they are", () => {
+    const members = new Uint32Array(PagedMemberRowWords * 2);
+    setMemberRow(members, 1, 8, 4, MemberNearest);
+    const before = members.slice();
+    setMemberOffset(members, 1, 30, -20, -5, 100);
+    const o = PagedMemberRowWords;
+    expect(members.subarray(0, o + MemberOffset)).toEqual(before.subarray(0, o + MemberOffset));
+    const [xy, z] = members.subarray(o + MemberOffset, o + MemberOffset + 2);
+    const read = [(xy << 16) >> 16, xy >> 16, (z << 16) >> 16].map((v) => (v / 32767) * 100);
+    [30, -20, -5].forEach((v, i) => expect(read[i]).toBeCloseTo(v, 2));
+    // no reach: none
+    setMemberOffset(members, 1, 1, 2, 3, 0);
+    expect(members).toEqual(before);
+  });
+
   it("reads a part's classes once a writing, not once a stage (its getter may go over its members)", () => {
     const levels = getLodPixelLevelsValue(100_000, 3, 1, LodNominalRadius, 1, 3);
     let reads = 0;
@@ -71,13 +89,13 @@ describe('paged-stages', () => {
         return [8, 16];
       },
     };
-    const lod = { depthScale: 0.1, pixelSize: 0, version: 1, still: false, spread: false };
+    const lod = { depthScale: 0.1, pixelSize: 0, version: 1, still: false, spread: 0 };
     getStoreStageRows([part], n, 4, lod);
     expect(reads).toBe(1);
   });
 
   it("classes a stage by the sizes of the part that draws it, not of its member's own", () => {
-    const lod = { depthScale: 0.1, pixelSize: 0, version: 1, still: false, spread: false };
+    const lod = { depthScale: 0.1, pixelSize: 0, version: 1, still: false, spread: 0 };
     const lv = (counts: number[]) =>
       Object.assign(
         counts.map((c, j) => [j * 10, (j + 1) * 10, c, 1, 1, 0]),
@@ -108,7 +126,7 @@ describe('paged-stages', () => {
     // each level from where the finer level's spheres are the pixel size across
     const levels = getLodPixelLevelsValue(100_000, 3, 1, LodNominalRadius, 1, 3);
     const part = { reaches: [1], levelsOf: () => levels, largestOf: () => 0, raster: false };
-    const lod = { depthScale: 0.1, pixelSize: 0, version: 1, still: false, spread: false };
+    const lod = { depthScale: 0.1, pixelSize: 0, version: 1, still: false, spread: 0 };
     const rows = getStoreStageRows([part], 1, 4, lod);
     // just past each level's own start: that level
     for (let j = 1; j < levels.length; ++j) {
@@ -128,7 +146,7 @@ describe('paged-stages', () => {
       { pixelSize: compact.pixelSize, radius: compact.radius },
     ) as unknown as LodLevelsValue;
     const part = { reaches: [1], levelsOf: () => six, largestOf: () => 0, raster: false };
-    const lod = { depthScale: 0.1, pixelSize: 0, version: 1, still: false, spread: false };
+    const lod = { depthScale: 0.1, pixelSize: 0, version: 1, still: false, spread: 0 };
     const rows = getStoreStageRows([part], 1, 4, lod);
     expect(rows.members[MemberInfo] & MemberCountMask).toBe(4);
     for (let k = 0; k < starts.length; ++k) {
@@ -173,7 +191,7 @@ describe('paged-stages', () => {
 
   it("writes a stage's corrected reach: its member's reach with its largest sphere at the stage's scale", () => {
     const levels = getLodPixelLevelsValue(100_000, 3, 1, LodNominalRadius, 1, 3);
-    const lod = { depthScale: 0.1, pixelSize: 0, version: 1, still: false, spread: true };
+    const lod = { depthScale: 0.1, pixelSize: 0, version: 1, still: false, spread: 0.5 };
     const part = { reaches: [4], levelsOf: () => levels, largestOf: () => 1.5, raster: false };
     const rows = getStoreStageRows([part], 1, 4, lod);
     for (let j = 0; j < 4; ++j) {
@@ -231,17 +249,21 @@ describe('paged-stages', () => {
     // the rows: a stage not made drawn by its stand-in, the anchor made whatever was wanted
     const levels = getLodPixelLevelsValue(100_000, 3, 1, LodNominalRadius, 1, 3);
     const part = { reaches: [1], levelsOf: () => levels, largestOf: () => 0, raster: false };
-    const lod = { depthScale: 0.1, pixelSize: 0, version: 1, still: false, spread: true };
+    const lod = { depthScale: 0.1, pixelSize: 0, version: 1, still: false, spread: 0.5 };
     const rows = getStoreStageRows([part], 1, 4, lod, () => false);
     const flags = (j: number) => rows.stages[j * PagedStageRowWords + 7];
     expect([0, 1, 2].map((j) => flags(j) & StageMade)).toEqual([0, 0, 0]);
     expect(flags(3) & (StageMade | StageAnchor)).toBe(StageMade | StageAnchor);
+    expect([0, 1, 2, 3, 4].map((j) => isStageAnchor(rows, 0, j))).toEqual([false, false, false, true, false]);
+    // a member of no levels: its one stage
+    const none = getStoreStageRows([{ ...part, levelsOf: () => undefined }], 1, 4, lod, () => false);
+    expect([0, 1].map((j) => isStageAnchor(none, 0, j))).toEqual([true, false]);
   });
 
   it("predicts a stage's region by the distances of the stages it is drawn for, a stage wanted by its own", () => {
     const levels = getLodPixelLevelsValue(100_000, 3, 1, LodNominalRadius, 1, 3);
     const part = { reaches: [1], levelsOf: () => levels, largestOf: () => 0, raster: false };
-    const lod = { depthScale: 0.1, pixelSize: 0, version: 1, still: false, spread: true };
+    const lod = { depthScale: 0.1, pixelSize: 0, version: 1, still: false, spread: 0.5 };
     const all = getStoreStageRows([part], 1, 4, lod);
     // all made: a region's distances its stage's
     expect(Array.from(all.ranges)).toEqual(Array.from(all.mapped));
@@ -264,7 +286,7 @@ describe('paged-stages', () => {
 
   it("starts a band no nearer than the boundary before it, its share the cull's 8 bits on the CPU too", () => {
     const levels = getLodPixelLevelsValue(100_000, 3, 1, LodNominalRadius, 1, 3);
-    const lod = { depthScale: 0.1, pixelSize: 0, version: 1, still: false, spread: false };
+    const lod = { depthScale: 0.1, pixelSize: 0, version: 1, still: false, spread: 0 };
     const rowsOf = (fade: number) =>
       getStoreStageRows(
         [
@@ -305,7 +327,7 @@ describe('paged-stages', () => {
 
   it('gives a stage that ends where it starts no band, the one after it its own, from the stage before both', () => {
     const levels = getLodPixelLevelsValue(100_000, 3, 1, LodNominalRadius, 1, 3);
-    const lod = { depthScale: 0.1, pixelSize: 0, version: 1, still: false, spread: false };
+    const lod = { depthScale: 0.1, pixelSize: 0, version: 1, still: false, spread: 0 };
     // level 2 again as level 3: two stages of one start
     const same = Object.assign([...levels], { ...levels, 3: levels[2], fade: 0.3 }) as LodLevelsValue;
     const rows = getStoreStageRows(

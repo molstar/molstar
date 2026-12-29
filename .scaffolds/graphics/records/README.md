@@ -18,7 +18,13 @@ Written at the end of a session (and at a compaction or handoff) from the work f
 | slice-1 | [2026-12-12-the-leak.md](slice-1/2026-12-12-the-leak.md) |
 | slice-9 | [levels-of-detail.md](slice-9/levels-of-detail.md) |
 | slice-10 | [visual-effects.md](slice-10/visual-effects.md) |
+| slice-11 | [levels-of-color.md](slice-11/levels-of-color.md) |
+| slice-12 | [ball-and-stick.md](slice-12/ball-and-stick.md) |
 | slice-13 | [occlusion.md](slice-13/occlusion.md) |
+| slice-14 | [structure-ball-and-stick.md](slice-14/structure-ball-and-stick.md) |
+| slice-15 | [less-memory.md](slice-15/less-memory.md) |
+| slice-21 | [preset.md](slice-21/preset.md) |
+| slice-22 | [faster-cull.md](slice-22/faster-cull.md) |
 
 `slice-9` and `slice-10` were built as `slice-7` and `slice-8`, renumbered where `master` had works of those names: their
 commits, branches and test names say the old ones (and `G12` to `G19` for `G36` to `G43`).

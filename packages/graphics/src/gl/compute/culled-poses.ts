@@ -166,7 +166,7 @@ export interface CulledPoseExpander {
    * writes land after); `dispatchItems` a kernel over a count of items (in rows past the limit)
    */
   expand: (
-    layout: CulledDataLayout,
+    layout: Pick<CulledDataLayout, 'poseSlots' | 'slotFirst'>,
     data: StorageBuffer,
     dispatchItems: (kernel: ComputeKernel, n: number) => void,
   ) => void;

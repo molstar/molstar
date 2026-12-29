@@ -35,7 +35,8 @@ import {
 } from '@molstar/graphics/gl/render-object';
 import { Renderer } from '@molstar/graphics/gl/renderer';
 import { createFrame, LodView } from '@molstar/graphics/gl/renderable';
-import { MergedCullerCounts } from '@molstar/graphics/gl/renderable/merged-culler';
+import { MergedCullerCounts, MergedCullerLimits } from '@molstar/graphics/gl/renderable/merged-culler';
+import type { MergedWants } from '@molstar/graphics/gl/renderable/merged-wants';
 import { Scene } from '@molstar/graphics/gl/scene';
 import { Camera } from '@molstar/graphics/canvas3d/camera';
 import { Viewport } from '@molstar/graphics/canvas3d/camera/util';
@@ -165,7 +166,15 @@ const createMembers = (kind: Kind, boundary: number, octahedron = false) => [
 
 type Drawn = 'unmerged' | 'merged' | 'gpu';
 
-async function expectLevelsByDistance(drawn: readonly Drawn[], octahedron = false) {
+/**
+ * `packed`: culled on the GPU with less room a level than its instances (`MergedCullerLimits.regionSlots`), its members
+ * with wants an image's renders tell nothing of
+ */
+async function expectLevelsByDistance(drawn: readonly Drawn[], octahedron = false, packed = false) {
+  const { regionSlots, regionLeast } = MergedCullerLimits;
+  if (packed) MergedCullerLimits.regionSlots = 0;
+  if (packed) MergedCullerLimits.regionLeast = 1;
+  const { grown } = MergedCullerCounts;
   const plugin = await createWebGPUPlugin(DefaultPluginSpec(), { width: Size, height: Size });
   try {
     await plugin.init();
@@ -197,7 +206,12 @@ async function expectLevelsByDistance(drawn: readonly Drawn[], octahedron = fals
     const create: Record<Drawn, () => GraphicsRenderObject[]> = {
       unmerged: () => createMembers('levels', boundary, octahedron),
       merged: () => [createMergedRenderObject(createMembers('levels', boundary, octahedron))],
-      gpu: () => [createMergedRenderObject(createMembers('levels', boundary, octahedron), { gpuCulling: true })],
+      gpu: () => {
+        const wants: MergedWants | undefined = packed
+          ? { finest: new Uint8Array(2), count: 2, version: 0, drawn: true, made: false, want: () => {} }
+          : undefined;
+        return [createMergedRenderObject(createMembers('levels', boundary, octahedron), { gpuCulling: true, wants })];
+      },
     };
     const scenes: Record<string, Scene> = {
       fine: scene(createMembers('fine', boundary, octahedron)),
@@ -209,6 +223,7 @@ async function expectLevelsByDistance(drawn: readonly Drawn[], octahedron = fals
     if (drawn.includes('gpu')) expect(MergedCullerCounts.layouts).toBeGreaterThan(layouts);
 
     const renderer = Renderer.create(graphics);
+    renderer.setStillViews(packed);
     const target = graphics.createRenderTarget(Size, Size, 'depth-stencil');
     for (const s of Object.values(scenes)) {
       await graphics.resources.preparePipelines(
@@ -231,6 +246,8 @@ async function expectLevelsByDistance(drawn: readonly Drawn[], octahedron = fals
     const image = async (s: Scene) => {
       await frame(s);
       await frame(s);
+      // the regions a cull found too small grown
+      if (packed) for (let i = 0; i < 3; ++i) await frame(s);
       return frame(s);
     };
     /** an image as text (a letter a pixel by its color, a dot the background): a difference readable */
@@ -287,10 +304,13 @@ async function expectLevelsByDistance(drawn: readonly Drawn[], octahedron = fals
     // and back: the lists of the view, not of the first one drawn
     look(1);
     for (const name of drawn) expect(picture(await image(scenes[name])), `${name}, near again`).toBe(nearFine);
+    if (packed) expect(MergedCullerCounts.grown).toBeGreaterThan(grown);
 
     target.destroy();
     expect(graphics.takeErrors?.() ?? []).toEqual([]);
   } finally {
+    MergedCullerLimits.regionSlots = regionSlots;
+    MergedCullerLimits.regionLeast = regionLeast;
     plugin.dispose();
   }
 }
@@ -700,6 +720,10 @@ describe.skipIf(!WebGPU.module)("a tube's levels of detail", () => {
     'draws the grid of its distance merged, on the CPU cull and on the GPU cull',
     { tags: ['medium'], timeout: 120_000 },
     () => expectLevelsByDistance(['merged', 'gpu']),
+  );
+
+  it('draws the grid of its distance with less room a level than its instances', { timeout: 120_000 }, () =>
+    expectLevelsByDistance(['gpu'], false, true),
   );
 
   it("draws a tube's octahedron from its start on, as the mesh of its axes", () => {

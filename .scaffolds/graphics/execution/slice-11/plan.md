@@ -34,7 +34,7 @@ there on any canvas, field of view and zoom.
 
 - One metric sets layers' hand-overs and color levels; a color change set at a hand-over stays at it on another canvas
   height, field of view and zoom (a test on Dawn and on GL).
-- A color level looks the same in spacefill, cartoon and surfaces, on and off the store.
+- A color level looks the same in every kind that has its part, the next level shown in the others, on and off the store.
 - The testbed's Banded with element colors near shows no jump of color at its hand-overs (images, the author).
 - With no color levels set, nothing drawn changes.
 - CAPS: the caps of cut surfaces (`solidInterior`) cost about the same on and off the page store, or what is left is

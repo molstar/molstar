@@ -4,6 +4,7 @@
  * @author Alexander Rose <alexander.rose@weirdbyte.de>
  */
 
+import { MeshLodFade } from '@molstar/graphics/geo/geometry/mesh/mesh-levels';
 import type { Mesh } from '@molstar/graphics/geo/geometry/mesh/mesh';
 import { ValueCell } from '@molstar/core/util';
 import { DefaultAssetManager } from '@molstar/core/util/assets';
@@ -24,7 +25,7 @@ import {
 } from '../../../structure/visual/polymer-trace-tube.js';
 import type { PolymerTraceFrames } from '@molstar/model/props/computed/polymer-trace/frames';
 import { FarOctahedronPixels } from './surface-levels.js';
-import type { ParticleSiteTrace } from '@molstar/model/model/particles/particle-list';
+import { ParticleSiteTrace } from '@molstar/model/model/particles/particle-list';
 
 // A structure target as a cartoon: its polymers' traces one tube drawn from control points (`Tubes`: no vertices of
 // its own, 48 B a residue once a target), a copy at the grid of its distance (`lodTolerance`) by the culls, from the
@@ -37,6 +38,7 @@ export interface CartoonTargetProps {
   type: string;
   linearSegments?: number;
   lodTolerance: number;
+  lodFade?: number;
   /** the MiB a grid's shared indices of the target's points may be (`getCartoonTargetFinest`); 0 or none: any */
   lodMemory?: number;
   /** the pixels a target's reach covers where its octahedron takes over (`FarOctahedronPixels` without) */
@@ -151,6 +153,7 @@ function getTraceProps(props: CartoonTargetProps, points = 0): PD.Values<Polymer
     quality: 'custom',
     tubeLevel: getCartoonTargetFinest(props, points),
     lodTolerance: props.lodTolerance,
+    lodFade: props.lodFade ?? MeshLodFade,
   };
 }
 
@@ -161,9 +164,10 @@ export function createCartoonSitesTargetGeometry(
   existing?: Tubes,
   octahedron = true,
 ) {
-  // a trace's kinds and caps are the frames' (`ParticleSiteTrace.Kind`, `Cap`: the same values)
+  // a trace's kinds as drawn and its caps are the frames' (`ParticleSiteTrace.Kind`, `Cap`: the same values)
+  const frames: PolymerTraceFrames = { ...trace, kinds: ParticleSiteTrace.getShapes(trace) };
   return createFramesPolymerTraceTube(
-    [trace as PolymerTraceFrames],
+    [frames],
     TraceSize,
     getTraceProps(props, trace.count),
     existing,
@@ -177,7 +181,8 @@ export function cartoonTargetGeometryPropsChanged(oldProps: CartoonTargetProps, 
   return (
     oldProps.lodTolerance !== newProps.lodTolerance ||
     (newProps.lodTolerance > 0 &&
-      (getCartoonTargetFinest(oldProps) !== getCartoonTargetFinest(newProps) ||
+      (oldProps.lodFade !== newProps.lodFade ||
+        getCartoonTargetFinest(oldProps) !== getCartoonTargetFinest(newProps) ||
         (oldProps.lodMemory ?? 0) !== (newProps.lodMemory ?? 0) ||
         oldProps.lodFarPixels !== newProps.lodFarPixels))
   );

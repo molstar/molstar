@@ -7,7 +7,7 @@
 import { describe, expect, it } from 'vitest';
 import { InstanceTransforms } from '@molstar/core/math/geometry/instance-transforms';
 import { Mat4, Quat, Vec3 } from '@molstar/core/math/linear-algebra';
-import { CulledData, CulledSegmentVec4s } from '../culled-data.js';
+import { CulledData, CulledSegmentVec4s, CulledSlotsFlag } from '../culled-data.js';
 import type { TransformPart } from '../transform-parts.js';
 import { GridPositions } from '@molstar/core/math/geometry/grid-positions';
 
@@ -22,17 +22,18 @@ function writeAll(layout: ReturnType<typeof CulledData.layout>) {
   return { f: new Float32Array(bytes), u: new Uint32Array(bytes) };
 }
 
-/** `CulledData.wgsl`'s readers on the CPU: instance `i`'s rows, `aInstance` and segment */
+/** `CulledData.wgsl`'s readers on the CPU: instance (or slot) `i`'s rows, `aInstance` and segment */
 function read(data: { f: Float32Array; u: Uint32Array }, i: number) {
   const { f, u } = data;
   const vec4 = (k: number) => Array.from(f.subarray(k * 4, k * 4 + 4));
-  const [n, , slotFirst] = u.subarray(0, 4);
-  const q = Math.ceil(n / 4);
-  const word = u[4 + i];
+  const [partFirst, rowFirst, slotFirst, flags] = u.subarray(0, 4);
+  const slots = flags === CulledSlotsFlag;
+  const word = slots ? (0x80000000 | (2 * i)) >>> 0 : u[4 + i];
   const o = slotFirst + (word & 0x7fffffff);
-  const segment = f[(1 + 2 * q) * 4 + i];
-  const instance = u[(1 + q) * 4 + i];
-  const groups = vec4(1 + 3 * q + CulledSegmentVec4s * segment).slice(0, 3);
+  const row = (rowFirst + CulledSegmentVec4s * f[partFirst * 4 + i]) * 4;
+  const instance = slots ? i - u[row + 11] : u[((partFirst + 1) / 2) * 4 + i];
+  const groups = vec4(row / 4).slice(0, 3);
+  const segment = u[row + 3];
   const pose = (word & 0x80000000) !== 0;
   if (!pose) return { rows: [vec4(o), vec4(o + 1), vec4(o + 2)].flat(), instance, segment, groups, pose };
   const [tx, ty, tz, sc] = vec4(o);
@@ -100,6 +101,8 @@ describe('CulledData', () => {
     };
     const partSegments = [0, 1, 3, 4, 5, 7, 6];
     const groups = new Float32Array(8 * CulledSegmentVec4s * 4).map((_, k) => k + 1);
+    const rows = new Uint32Array(groups.buffer);
+    for (let s = 0; s < 8; ++s) rows[s * CulledSegmentVec4s * 4 + 3] = s;
     const aInstance = new Uint32Array(n).map((_, k) => 100 + k);
     for (const block of [2, 5, 1 << 18]) {
       const layout = CulledData.layout(parts, aInstance, segments, groups, n, block);
@@ -162,6 +165,62 @@ describe('CulledData', () => {
     }
   });
 
+  it('holds no slot words nor aInstance where all are poses in their own order', () => {
+    const list = createList(20);
+    const center = Vec3.create(0.5, -1, 2);
+    const poses = (options: { count: number; first?: number; indices?: number[]; order?: number[] }) =>
+      InstanceTransforms.ofPoses({ ...list, center, ...options });
+    const n = 9;
+    const segments = { count: 4, instanceBases: [0, 4, 4, 6], instanceCounts: [4, 0, 2, 3] };
+    const layoutOf = (last: InstanceTransforms, aInstance?: Uint32Array) =>
+      CulledData.layout(
+        [
+          { transforms: poses({ count: 4, first: 2 }), first: 0 },
+          { transforms: poses({ count: 2, indices: [17, 4] }), first: 4 },
+          { transforms: last, first: 6 },
+        ],
+        aInstance,
+        segments,
+        undefined,
+        n,
+        2,
+      );
+    const last = poses({ count: 3, first: 10 });
+    const layout = layoutOf(last);
+    const other = layoutOf(
+      last,
+      new Uint32Array(n).map((_, i) => i),
+    );
+    expect([layout.serial, other.serial]).toEqual([true, false]);
+    expect(other.vec4s - layout.vec4s).toBe(2 * Math.ceil(n / 4));
+    expect(CulledData.segmentByteOffset(n, true)).toBe(16 * (1 + Math.ceil(n / 4)));
+    const a = writeAll(layout);
+    const b = writeAll(other);
+    for (let i = 0; i < n; ++i) expect(read(a, i)).toEqual(read(b, i));
+    // its runs: the segment indices alone
+    const bytes = new ArrayBuffer(layout.vec4s * 16);
+    layout.write((d, o) => new Uint8Array(bytes).set(new Uint8Array(d.buffer, d.byteOffset, d.byteLength), o), {
+      runs: false,
+    });
+    const u = new Uint32Array(bytes);
+    for (const r of layout.runs) for (let i = 0; i < r.count; ++i) u[r.word + i] = (r.start + r.step * i) | r.bits;
+    expect(Array.from(u)).toEqual(Array.from(a.u));
+    // an order of its own, or matrices: held, as where the instances are given
+    for (const held of [
+      poses({ count: 3, first: 10, order: [1, 0, 2] }),
+      InstanceTransforms.ofMatrices(new Float32Array(48), 3),
+    ]) {
+      const own = layoutOf(held);
+      const given = layoutOf(
+        held,
+        new Uint32Array(n).map((_, i) => i),
+      );
+      expect(own.serial).toBe(false);
+      expect(own.runs).toEqual(given.runs);
+      expect(Array.from(writeAll(own).u)).toEqual(Array.from(writeAll(given).u));
+    }
+  });
+
   it('writes a header alone for no instances', () => {
     const layout = CulledData.layout(
       [],
@@ -172,6 +231,6 @@ describe('CulledData', () => {
       16,
     );
     expect(layout.vec4s).toBe(1);
-    expect(Array.from(writeAll(layout).u)).toEqual([0, 0, 1, 0]);
+    expect(Array.from(writeAll(layout).u)).toEqual([1, 1, 1, 0]);
   });
 });

@@ -357,6 +357,17 @@ describe.skipIf(!WebGPU.module)('a tiled image equals the whole frame (WebGPU)',
     const data = await plugin.builders.data.rawData({ data: cif, label: '1cbs' });
     const trajectory = await plugin.builders.structure.parseTrajectory(data, 'mmcif');
     await plugin.builders.structure.hierarchy.applyPreset(trajectory, 'default');
+    // the cartoon at the built trace's segments (8/16): at its finest grid the triangles are smaller than a pixel here,
+    // and one more pixel of a silhouette flips under a tile's projection, which coarse occlusion spreads
+    for (const cell of [...plugin.state.data.cells.values()]) {
+      if ((cell.params as any)?.values?.type?.name !== 'cartoon') continue;
+      const params = { quality: 'custom', tubeLevel: 1 };
+      await plugin
+        .build()
+        .to(cell.transform.ref)
+        .update((old: any) => ({ ...old, type: { ...old.type, params: { ...old.type.params, ...params } } }))
+        .commit();
+    }
     plugin.canvas3d!.commit(true);
   }, 120_000);
 

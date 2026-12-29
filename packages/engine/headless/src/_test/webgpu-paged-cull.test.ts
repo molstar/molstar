@@ -8,7 +8,6 @@
 import { until } from '@molstar/test-harness/wait';
 import { afterAll, beforeAll, describe, expect, it, vi } from 'vitest';
 import { GridPositions } from '@molstar/core/math/geometry/grid-positions';
-import { Frustum3D } from '@molstar/core/math/geometry/primitives/frustum3d';
 import { Plane3D } from '@molstar/core/math/geometry/primitives/plane3d';
 import { Sphere3D } from '@molstar/core/math/geometry/primitives/sphere3d';
 import { Mat4, Quat, Vec3 } from '@molstar/core/math/linear-algebra';
@@ -16,8 +15,6 @@ import { Clip } from '@molstar/core/util/clip';
 import { ValueCell } from '@molstar/core/util/value-cell';
 import { ClipStorageVec4s, packStorageClipObjects } from '@molstar/graphics/gl/clip-storage';
 import { getLevelSpread } from '@molstar/graphics/gl/renderable';
-import { CustomProperties } from '@molstar/model/model/custom-property';
-import type { ParticleList } from '@molstar/model/model/particles/particle-list';
 import {
   createPagedCuller,
   PagedMaxCoarseBias,
@@ -26,7 +23,7 @@ import {
   PagedRegionRoomShare,
 } from '@molstar/graphics/gl/compute/paged-cull';
 import type { OcclusionPyramid } from '@molstar/graphics/gl/compute/cell-cull';
-import type { StorageBuffer } from '@molstar/graphics/gl/compute';
+import type { ComputeContext, StorageBuffer } from '@molstar/graphics/gl/compute';
 import {
   CopyPoseFloats,
   PageRecordWords,
@@ -36,16 +33,20 @@ import {
   type StorePlacement,
   writeCopyPose,
 } from '@molstar/graphics/repr/particles/representation/target/page-store';
-import { ColorNames } from '@molstar/core/util/color/names';
-import { ParamDefinition as PD } from '@molstar/core/util/param-definition';
-import { Spheres } from '@molstar/graphics/geo/geometry/spheres/spheres';
-import { createDataArray } from '@molstar/graphics/gl/renderable/util';
-import { createMergedValues, type MergeableValues } from '@molstar/graphics/gl/renderable/merged';
 import { createPagedMergedCuller } from '@molstar/graphics/gl/renderable/merged-paged-culler';
 import { LodView } from '@molstar/graphics/gl/renderable';
 import type { MultiDrawBaseData } from '@molstar/graphics/gl/render-item';
 import { HeadlessPluginContext } from '@molstar/engine-headless/context';
 import { DefaultPluginSpec } from '@molstar/engine/default-spec';
+import {
+  compareComposed,
+  createList,
+  createPagedMerged,
+  createView,
+  noChanges,
+  readRegions,
+  unpackSnorm,
+} from './paged-store-scene.js';
 import { createWebGPUPlugin } from './webgpu-plugin.js';
 import { WebGPU } from './webgpu-module.js';
 
@@ -56,38 +57,19 @@ import { WebGPU } from './webgpu-module.js';
 /** a region's room every instance of its member (the tests reading exact regions) */
 const FullRooms = { regionRoomShare: 1 };
 
-/**
- * the regions' pose slots and the poses they read: per region its slots written (from its first, its count's within
- * its room; the raster regions', from `rasterBase`, below their first)
- */
-async function readRegions(culler: ReturnType<typeof createPagedCuller>, counts: StorageBuffer, rasterBase = Infinity) {
-  const regionCount = culler.regionCount;
-  const c = new Uint32Array(await counts.readAsync(0, regionCount * 4));
-  // the phase's layout, as laid out again in the frame where it was: the second's slots after the first's counts
-  const second = counts === culler.secondCounts;
-  const words = new Uint32Array(await culler.bases.readAsync(0, regionCount * 20));
-  const firstsBase = second ? culler.firstsBase : 0;
-  const roomsBase = second ? culler.roomsBase : regionCount * 2;
-  const past = words.map((_, r) => (second && r < regionCount ? words[regionCount + r] : 0));
-  const bases = words.map((_, r) => (r < regionCount ? words[firstsBase + r] + (r >= rasterBase ? 0 : past[r]) : 0));
-  const rooms = words.map((_, r) =>
-    r < regionCount ? words[roomsBase + r] - Math.min(words[roomsBase + r], past[r]) : 0,
-  );
-  const indices = new Uint32Array(await culler.indices.readAsync(0, culler.indexRoom * 4));
-  const poses = new Uint32Array(await culler.poses.readAsync(0, culler.poses.byteLength));
-  const regions: number[][] = [];
-  let total = 0;
-  for (let region = 0; region < regionCount; ++region) {
-    const n = Math.min(c[region], rooms[region]);
-    const slots: number[] = [];
-    const from = region >= rasterBase ? bases[region] - past[region] - n : bases[region];
-    // cut at the indices' room, as the draws' arguments (none written past it)
-    const to = Math.min(from + n, culler.indexRoom);
-    for (let k = from; k < to; ++k) slots.push(indices[k]);
-    regions.push(slots);
-    total += slots.length;
-  }
-  return { regions, poses, total, counts: c };
+/** `of` (its storage buffers `limit` at most, where given) and the bytes of each poses' buffer a culler makes with it */
+function countPoses(of: ComputeContext, limit = of.maxStorageBufferSize) {
+  const made: number[] = [];
+  const createBuffer = (bytes: number, label?: string) => {
+    // one for poses, not the least it begins with
+    if (label === 'paged cull poses' && bytes > 1024) made.push(bytes);
+    return of.createBuffer(bytes, label);
+  };
+  const compute: ComputeContext = Object.create(of, {
+    createBuffer: { value: createBuffer },
+    maxStorageBufferSize: { value: limit },
+  });
+  return { compute, made };
 }
 
 /** `culler`'s frame version advanced past `v` (a readback of its, not tracked itself, resolved): a test that expects it */
@@ -107,54 +89,6 @@ async function advancedIfAny(culler: { readonly frameVersion: number }, v: numbe
   return culler.frameVersion > v;
 }
 
-/** a page store's changes of none */
-const noChanges = () => ({
-  written: [],
-  released: [],
-  runs: [],
-  extras: [],
-  members: new Set<number>(),
-  freed: [],
-  grown: false,
-});
-
-/**
- * the merged values of `store` as a target representation's pool: its members (targets 1 and 3) and the gaps' member,
- * the store's changes taken (`setChanges` the next)
- */
-function createPagedMerged(store: ParticlePageStore) {
-  const members: MergeableValues[] = [];
-  for (let i = 0; i < 3; ++i) {
-    const values = Spheres.Utils.createValuesSimple(
-      Spheres.createEmpty(),
-      PD.getDefaultValues(Spheres.Params),
-      ColorNames.orange,
-      1,
-    ) as unknown as MergeableValues;
-    ValueCell.update(values.colorType, 'instance');
-    ValueCell.update(values.markerType, 'instance');
-    members.push(values);
-  }
-  const markers = ValueCell.create(createDataArray(store.pageCapacity * StorePageSize, 1, Uint8Array));
-  let pending: ReturnType<ParticlePageStore['takeChanges']> = store.takeChanges();
-  const merged = createMergedValues('spheres', members[0], members, true, false, {
-    layers: new Map([
-      ['tColor', ValueCell.create(createDataArray(store.pageCapacity * StorePageSize, 4, Uint8Array))],
-      ['tMarker', markers],
-    ]),
-    paged: {
-      source: store,
-      takeChanges: () => {
-        const taken = pending;
-        pending = noChanges();
-        return taken;
-      },
-      reaches: [2, 3, 1.5],
-    },
-  });
-  return { merged, members, markers, setChanges: (c: typeof pending) => (pending = c) };
-}
-
 /** one plugin for the file: compute only, each test's store and cullers its own */
 let plugin: HeadlessPluginContext;
 
@@ -165,30 +99,6 @@ let plugin: HeadlessPluginContext;
 async function landed() {
   await plugin.canvas3d!.graphics.waitForGpuCommandsComplete();
   for (let i = 0; i < 2; ++i) await new Promise((r) => setImmediate(r));
-}
-
-/** `n` particles in a 100 Å box (a deterministic scatter), targets by `targetOf`, rotated, radii a particle */
-function createList(n: number, targetOf: (i: number) => number, grid: boolean): ParticleList {
-  const coordinates = new Float32Array(n * 3);
-  const rotations = new Float32Array(n * 4);
-  const q = Quat();
-  for (let i = 0; i < n; ++i) {
-    coordinates.set([(i * 37) % 100, (i * 61) % 97, (i * 13) % 89], i * 3);
-    Quat.setAxisAngle(q, Vec3.normalize(Vec3(), Vec3.create(1, i % 3, 2)), i * 0.3);
-    rotations.set([q[0], q[1], q[2], q[3]], i * 4);
-  }
-  return {
-    count: n,
-    targets: Int32Array.from({ length: n }, (_, i) => targetOf(i)),
-    targetInfo: new Map(),
-    coordinates: grid ? GridPositions.fromFloat(coordinates) : coordinates,
-    rotations: grid ? Int16Array.from(rotations, (x) => Math.round(x * 32767)) : rotations,
-    radii: Float32Array.from({ length: n }, (_, i) => 1 + (i % 5) * 0.5),
-    getParticleLabel: (i) => `${i}`,
-    sourceData: { kind: 'test', name: 'test', data: {} },
-    customProperties: new CustomProperties(),
-    _propertyData: Object.create(null),
-  };
 }
 
 const centers = new Map<number, Vec3>([
@@ -204,25 +114,6 @@ const placement: StorePlacement = {
 };
 
 /**
- * a camera at `eye` looking at `target`, a narrow frustum (`t`, its half width at its near plane 1 away; its far plane
- * `far` away): its planes, its camera plane, two levels by distance
- */
-function createView(eye: Vec3, target: Vec3, t = 0.08, far = 400) {
-  const view = Mat4.lookAt(Mat4(), eye, target, Vec3.create(0, 1, 0));
-  const proj = Mat4.perspective(Mat4(), -t, t, t, -t, 1, far);
-  const frustum = Frustum3D.fromProjectionMatrix(Frustum3D(), Mat4.mul(Mat4(), proj, view));
-  const dir = Vec3.normalize(Vec3(), Vec3.sub(Vec3(), target, eye));
-  const cameraPlane = Plane3D.create(dir, -Vec3.dot(dir, eye));
-  const split = Vec3.distance(eye, target);
-  const levels = Mat4.zero();
-  levels[0] = 0;
-  levels[1] = split;
-  levels[4] = split;
-  levels[5] = 1e9;
-  return { frustum, cameraPlane, levels, levelCount: 2 };
-}
-
-/**
  * The pixels a unit at a distance of 1 that split a copy of a spacing of 5 at a depth of 1,400: its first coarse
  * level's spacing, 10, as 4 px there (2.5 Å a pixel)
  */
@@ -234,6 +125,46 @@ describe.skipIf(!WebGPU.module)('a page store culled on the GPU', () => {
     await plugin.init();
   });
   afterAll(() => plugin?.dispose());
+
+  it("tests no particle of a group outside the object's distance range, those in it all drawn", async () => {
+    const graphics = plugin.canvas3d!.graphics;
+    const store = new ParticlePageStore();
+    // a page's groups one behind the other from a camera at 250
+    const list = createList(StorePageSize, () => 1, false);
+    const coordinates = Float32Array.from(list.coordinates as Float32Array);
+    for (let i = 0; i < list.count; ++i) {
+      for (let a = 0; a < 2; ++a) coordinates[i * 3 + a] = 45 + (coordinates[i * 3 + a] % 10);
+      coordinates[i * 3 + 2] = (100 * i) / list.count;
+    }
+    store.add(1, { ...list, coordinates }, 0, placement);
+    const culler = createPagedCuller(graphics.compute!, graphics.resources, FullRooms);
+    culler.sync(store, store.takeChanges(), [2, 3, 1.5, 4]);
+    const view = createView(Vec3.create(50, 50, 250), Vec3.create(50, 50, 40));
+    /** the distances of the particles drawn, and the groups their particles were looked for in */
+    const drawn = async (band?: readonly [number, number]) => {
+      culler.cull({ ...view, band });
+      const { regions, poses } = await readRegions(culler, culler.counts);
+      const floats = new Float32Array(poses.buffer);
+      const distances = regions.flat().map((slot) => 250 - floats[slot * PagedPoseWords + 2]);
+      return { distances: distances.sort((a, b) => a - b), groups: await culler.readCulledGroups() };
+    };
+    const all = await drawn();
+    expect(all.distances.length).toBeGreaterThan(100);
+    expect(all.groups).toBe(32);
+    // about half of them (the particles' spheres, of 2, drawn from the range's end on); none
+    const near = await drawn([0, 200]);
+    expect(near.distances.filter((d) => d <= 200)).toEqual(all.distances.filter((d) => d <= 200));
+    expect(Math.max(...near.distances)).toBeLessThan(205);
+    expect(near.groups).toBeGreaterThanOrEqual(16);
+    expect(near.groups).toBeLessThan(24);
+    const far = await drawn([200, 0]);
+    expect(far.distances.filter((d) => d >= 200)).toEqual(all.distances.filter((d) => d >= 200));
+    expect(Math.min(...far.distances)).toBeGreaterThan(195);
+    expect(far.groups).toBeLessThan(24);
+    expect(await drawn([0, 100])).toEqual({ distances: [], groups: 0 });
+    culler.destroy();
+    expect(graphics.takeErrors?.() ?? []).toEqual([]);
+  }, 120_000);
 
   it('counts the visible instances by member and level and writes their poses into their regions', async () => {
     const graphics = plugin.canvas3d!.graphics;
@@ -558,6 +489,9 @@ describe.skipIf(!WebGPU.module)('a page store culled on the GPU', () => {
         near: 1,
         far: 400,
         version: 1,
+        now: 0,
+        of: 0,
+        isSettled: false,
       } as OcclusionPyramid;
     };
     culler.cull(view);
@@ -576,7 +510,7 @@ describe.skipIf(!WebGPU.module)('a page store culled on the GPU', () => {
     // occlusion bits for one selected entry at first: the others not tested against the pyramid (drawn in the first
     // phase, none in the second), the count read back, the bits grown, a cull again; then as with bits for all
     const small = createPagedCuller(compute, graphics.resources, { ...FullRooms, occlusionInitialEntries: 1 });
-    small.sync(store, { written: [], released: [], runs: [], extras: [], grown: false }, [2, 3, 1.5, 4]);
+    small.sync(store, { written: [], released: [], grown: false }, [2, 3, 1.5, 4]);
     small.cull(view, pyramidOf(1));
     const first = await total(small.counts);
     expect(first).toBeGreaterThan(unoccluded);
@@ -595,7 +529,7 @@ describe.skipIf(!WebGPU.module)('a page store culled on the GPU', () => {
     // over the two and the first's slots kept
     for (const relayoutSlots of [undefined, 0]) {
       const least = createPagedCuller(compute, graphics.resources, { regionRoomShare: 1e-6, relayoutSlots });
-      least.sync(store, { written: [], released: [], runs: [], extras: [], grown: false }, [2, 3, 1.5, 4]);
+      least.sync(store, { written: [], released: [], grown: false }, [2, 3, 1.5, 4]);
       least.cull(view, pyramidOf(1));
       const before = await readRegions(least, least.counts);
       expect(least.cullSecond(pyramidOf(0))).toBe(true);
@@ -646,7 +580,7 @@ describe.skipIf(!WebGPU.module)('a page store culled on the GPU', () => {
     // no second phase to follow (Hi-Z's two phases off, a stereo eye): the first's count read where it culled, the
     // bits grown, a cull again; then as with bits for all, its occluded left out
     const single = createPagedCuller(compute, graphics.resources, { ...FullRooms, occlusionInitialEntries: 1 });
-    single.sync(store, { written: [], released: [], runs: [], extras: [], grown: false }, [2, 3, 1.5, 4]);
+    single.sync(store, { written: [], released: [], grown: false }, [2, 3, 1.5, 4]);
     single.cull({ ...view, secondPhase: false }, pyramidOf(1));
     expect(await total(single.counts)).toBe(first);
     expect(single.cullSecond(pyramidOf(0))).toBe(false);
@@ -657,7 +591,7 @@ describe.skipIf(!WebGPU.module)('a page store culled on the GPU', () => {
 
     // a second phase to follow that does not run (no pyramid of the frame): the first's count read at its end
     const dropped = createPagedCuller(compute, graphics.resources, { ...FullRooms, occlusionInitialEntries: 1 });
-    dropped.sync(store, { written: [], released: [], runs: [], extras: [], grown: false }, [2, 3, 1.5, 4]);
+    dropped.sync(store, { written: [], released: [], grown: false }, [2, 3, 1.5, 4]);
     dropped.cull(view, pyramidOf(1));
     dropped.endFirst();
     expect(dropped.cullSecond(pyramidOf(0))).toBe(false);
@@ -694,7 +628,7 @@ describe.skipIf(!WebGPU.module)('a page store culled on the GPU', () => {
       ...FullRooms,
       survivorsInitialEntries: 1,
     });
-    small.sync(store, { written: [], released: [], runs: [], extras: [], grown: false }, [2, 3, 1.5, 4]);
+    small.sync(store, { written: [], released: [], grown: false }, [2, 3, 1.5, 4]);
     small.cull(view);
     const first = await total(small);
     expect(first).toBeLessThan(visible);
@@ -744,6 +678,9 @@ describe.skipIf(!WebGPU.module)('a page store culled on the GPU', () => {
         near: 1,
         far: 400,
         version: 1,
+        now: 0,
+        of: 0,
+        isSettled: false,
       } as OcclusionPyramid;
     };
     const total = async (counts: StorageBuffer) => {
@@ -929,17 +866,13 @@ describe.skipIf(!WebGPU.module)('a page store culled on the GPU', () => {
 
   it("keeps its poses and indices within the device's buffer limit: the particles past the poses' room not drawn", async () => {
     const graphics = plugin.canvas3d!.graphics;
-    // a limit the store's values fit (its 3 pages' positions), not its 20k instances' poses (32 B each); not a multiple
-    // of 16, as the devices' (2^31 - 4)
-    const limit = 3 * 8192 * 8 + 4;
+    // a limit the store's values fit (its 3 pages' positions and members, 10 B a particle), not its 20k instances' poses
+    // (32 B each); not a multiple of 16, as the devices' (2^31 - 4)
+    const limit = 20_000 * 10 + 4;
     const compute = Object.create(graphics.compute!, { maxStorageBufferSize: { value: limit } });
     const store = new ParticlePageStore();
-    store.add(
-      1,
-      createList(20_000, (i) => (i % 2 ? 1 : 3), true),
-      0,
-      placement,
-    );
+    const list = createList(20_000, (i) => (i % 2 ? 1 : 3), true);
+    store.add(1, { ...list, rotations: undefined }, 0, placement);
     const culler = createPagedCuller(compute, graphics.resources, FullRooms);
     culler.sync(store, store.takeChanges(), [2, 3, 1.5, 4]);
     // a view of many of them (the far plane at 400)
@@ -1083,8 +1016,11 @@ describe.skipIf(!WebGPU.module)('a page store culled on the GPU', () => {
       near: 1,
       far: 400,
       version: 1,
+      now: 0,
+      of: 0,
+      isSettled: false,
     } as OcclusionPyramid;
-    const lod = LodView();
+    const lod: LodView = { ...LodView(), version: 2 };
     const dispatch = () => culler.dispatch(cameraPlane, frustum, lod, pyramid, undefined, undefined, false, true);
     // its kernels compiled in the background
     await until(dispatch);
@@ -1100,31 +1036,293 @@ describe.skipIf(!WebGPU.module)('a page store culled on the GPU', () => {
     expect(late).toEqual([]);
     expect(graphics.takeErrors?.() ?? []).toEqual([]);
   }, 120_000);
-  it('grows its extras in place: the pages synced before read theirs still, the tables not laid out again', async () => {
+  it("grows its values by what was there: the pages synced before read theirs still, a member a particle's too", async () => {
     const graphics = plugin.canvas3d!.graphics;
     const store = new ParticlePageStore();
     const reaches = [2, 3, 1.5, 4];
     const culler = createPagedCuller(graphics.compute!, graphics.resources, { ...FullRooms, wantsReadMs: 0 });
-    // alternating targets: a member a particle, in the extras (1024 particles' room at first)
-    const alternating = (i: number) => [1, 2, 3][i % 3];
-    store.add(1, createList(1000, alternating, true), 0, placement);
-    culler.sync(store, store.takeChanges(), reaches);
+    // alternating targets: a member a particle; then in runs, each its scale
     const view = createView(Vec3.create(50, 50, 300), Vec3.create(50, 50, 40), 1.2);
-    culler.cull(view);
-    const before = await readRegions(culler, culler.counts);
-    expect(before.total).toBe(1000);
-    store.add(2, createList(1000, alternating, true), 1000, placement);
-    expect(store.extraCapacity).toBeGreaterThan(1024);
-    culler.sync(store, store.takeChanges(), reaches);
-    culler.cull(view);
-    // every instance in its member's region, the first page's as before (its extras copied, not lost)
-    const { regions, poses, total } = await readRegions(culler, culler.counts);
-    expect(total).toBe(2000);
-    const words = new Uint32Array(poses.buffer);
-    for (let region = 0; region < regions.length; ++region) {
-      for (const slot of regions[region]) expect(words[slot * PagedPoseWords + 7]).toBe(Math.floor(region / 2));
+    const targets = [(i: number) => [1, 2, 3][i % 3], (i: number) => 1 + (Math.floor(i / 250) % 3)];
+    for (let k = 0; k < 4; ++k) {
+      const list = createList(1000, targets[k % 2], true);
+      store.add(k, { ...list, scale: 1 + k }, 1000 * k, { ...placement, scaleByRadius: undefined });
+      expect(store.members[store.getBlock(k)!.pages[0]]!.runCount).toBe(k % 2 ? 4 : 0);
+      culler.sync(store, store.takeChanges(), reaches);
+      culler.cull(view);
+      // every instance in its member's region, the earlier pages' as before
+      const { regions, poses, total } = await readRegions(culler, culler.counts);
+      expect(total).toBe(1000 * (k + 1));
+      const words = new Uint32Array(poses.buffer);
+      let at = 0;
+      for (const block of store.blockList) {
+        const { count, largest } = compareComposed(store, block, { regions, poses: words });
+        expect(count).toBe(1000);
+        expect(largest).toBeLessThan(1e-3);
+        at += count;
+      }
+      expect(at).toBe(total);
+      for (let region = 0; region < regions.length; ++region) {
+        for (const slot of regions[region]) expect(words[slot * PagedPoseWords + 7]).toBe(Math.floor(region / 2));
+      }
     }
     expect(graphics.takeErrors?.() ?? []).toEqual([]);
+    culler.destroy();
+  }, 120_000);
+
+  it('makes room for the poses of a list given whole at once, with room to spare where few come after', async () => {
+    const graphics = plugin.canvas3d!.graphics;
+    const store = new ParticlePageStore();
+    const reaches = [2, 3, 1.5, 4];
+    const culler = createPagedCuller(graphics.compute!, graphics.resources, FullRooms);
+    const count = 5 * StorePageSize + 100;
+    const target = (i: number) => [1, 2, 3][i % 3];
+    const slots = () => culler.poses.byteLength / (PagedPoseWords * 4);
+    store.add(1, createList(count, target, true), 0, placement);
+    culler.sync(store, store.takeChanges(), reaches);
+    // the poses held and no more (grown a page at a time: 6.75 pages of room)
+    expect(slots()).toBeGreaterThanOrEqual(count);
+    expect(slots()).toBeLessThan(count + 100);
+    const view = createView(Vec3.create(50, 50, 300), Vec3.create(50, 50, 40), 1.2);
+    culler.cull(view);
+    expect((await readRegions(culler, culler.counts)).total).toBe(count);
+
+    store.add(2, createList(1000, target, true), count, placement);
+    culler.sync(store, store.takeChanges(), reaches);
+    expect(slots()).toBeGreaterThan(1.4 * count);
+    culler.cull(view);
+    const read = await readRegions(culler, culler.counts);
+    expect(read.total).toBe(count + 1000);
+    // those before with their poses: copied into the larger buffer
+    const before = compareComposed(store, store.getBlock(1)!, read);
+    expect(before.count).toBe(count);
+    expect(before.largest).toBeLessThan(1e-3);
+
+    // several pages at once again, each told twice (by two updates since the last sync): room for them once
+    const more = 8 * StorePageSize;
+    store.add(3, createList(more, target, true), count + 1000, placement);
+    const changes = store.takeChanges();
+    culler.sync(store, { ...changes, written: [...changes.written, ...changes.written] }, reaches);
+    expect(slots()).toBeGreaterThanOrEqual(count + 1000 + more);
+    expect(slots()).toBeLessThan(count + 1000 + more + 100);
+    expect(graphics.takeErrors?.() ?? []).toEqual([]);
+    culler.destroy();
+  }, 120_000);
+
+  it("lets the poses go that a larger front leaves no room for by the device's limit, the others and the frame's kept", async () => {
+    const graphics = plugin.canvas3d!.graphics;
+    const poseBytes = PagedPoseWords * 4;
+    // three lists of 4,000, a template's 100 and its two copies' instances: 12,300 poses with a small front, not with
+    // one of 20 kB (the values, past this limit, are held by the device's own)
+    const limit = 12_400 * poseBytes + 4;
+    const compute = Object.create(graphics.compute!, { maxStorageBufferSize: { value: limit } });
+    const store = new ParticlePageStore();
+    const target = (i: number) => (i % 2 ? 1 : 3);
+    for (let k = 0; k < 3; ++k) store.add(k, createList(4000, target, true), k * 4000, placement);
+    store.add(-1, createList(100, target, true), 0, placement, undefined, true);
+    const center = Vec3.create(50, 50, 40);
+    const copyPoses = new Float32Array(2 * CopyPoseFloats);
+    writeCopyPose(copyPoses, 0, Vec3.create(0, 0, 0), Quat.identity(), center);
+    writeCopyPose(copyPoses, 8, Vec3.create(20, 0, 0), Quat.identity(), center);
+    store.setCopies(-1, { tops: Int32Array.of(5, 6), poses: copyPoses });
+    const culler = createPagedCuller(compute, graphics.resources, FullRooms);
+    const front = (words: number) => new Uint32Array(words).fill(7);
+    culler.setPosesFront(front(400));
+    culler.sync(store, store.takeChanges(), [2, 3, 1.5, 4]);
+    const view = createView(Vec3.create(50, 50, 300), Vec3.create(50, 50, 40), 1.2);
+    /** the instances of each list drawn and their poses' largest difference; the copies' instances drawn */
+    const drawn = async (words: number) => {
+      culler.cull(view);
+      const read = await readRegions(culler, culler.counts);
+      const lists = [0, 1, 2].map((k) => compareComposed(store, store.getBlock(k)!, read, words));
+      let copies = 0;
+      for (const region of read.regions) {
+        for (const slot of region) if (read.poses[words + slot * PagedPoseWords + 7] >>> 16) copies += 1;
+      }
+      expect(Math.max(...lists.map((l) => l.largest))).toBeLessThan(1e-3);
+      expect(read.poses[0]).toBe(7);
+      expect(culler.poses.byteLength).toBeLessThanOrEqual(limit);
+      return { lists: lists.map((l) => l.count), copies };
+    };
+    expect(await drawn(400)).toEqual({ lists: [4000, 4000, 4000], copies: 200 });
+
+    culler.setPosesFront(front(5000));
+    expect(await drawn(5000)).toEqual({ lists: [4000, 4000, 0], copies: 200 });
+    // the list without slots tried again: it takes none of the copies'
+    culler.sync(store, store.takeChanges(), [2, 3, 1.5, 4]);
+    expect(await drawn(5000)).toEqual({ lists: [4000, 4000, 0], copies: 200 });
+    expect(graphics.takeErrors?.() ?? []).toEqual([]);
+    culler.destroy();
+  }, 120_000);
+
+  it('makes room once for pages the free slots between others are too small for', async () => {
+    const graphics = plugin.canvas3d!.graphics;
+    const { compute, made } = countPoses(graphics.compute!);
+    const store = new ParticlePageStore();
+    const target = (i: number) => [1, 2, 3][i % 3];
+    for (let k = 0; k < 8; ++k) store.add(k, createList(5000, target, true), k * 5000, placement);
+    const culler = createPagedCuller(compute, graphics.resources, FullRooms);
+    const reaches = [2, 3, 1.5, 4];
+    culler.sync(store, store.takeChanges(), reaches);
+    expect(made).toHaveLength(1);
+
+    // every other list let go (four holes of 5,000), three full pages and one that fits a hole added
+    for (let k = 0; k < 8; k += 2) store.remove(k);
+    const full = 3 * StorePageSize;
+    store.add(8, createList(full, target, true), 40_000, placement);
+    store.add(9, createList(4000, target, true), 40_000 + full, placement);
+    culler.sync(store, store.takeChanges(), reaches);
+    expect(made).toHaveLength(2);
+    culler.cull(createView(Vec3.create(50, 50, 300), Vec3.create(50, 50, 40), 1.2));
+    const read = await readRegions(culler, culler.counts);
+    expect(read.total).toBe(4 * 5000 + full + 4000);
+    for (const k of [1, 7, 8, 9]) {
+      const { count, largest } = compareComposed(store, store.getBlock(k)!, read);
+      expect(count, `list ${k}`).toBe(store.getBlock(k)!.count);
+      expect(largest, `list ${k}`).toBeLessThan(1e-3);
+    }
+    expect(graphics.takeErrors?.() ?? []).toEqual([]);
+    culler.destroy();
+  }, 120_000);
+
+  it("gives a list's pages their slots before the frame's: one buffer for both, a page added later drawn at the limit", async () => {
+    const graphics = plugin.canvas3d!.graphics;
+    const poseBytes = PagedPoseWords * 4;
+    // a list of 4,000 and three copies of a template's 3,000 particles, 13,000 poses: more than the limit
+    const limit = 10_000;
+    const { compute, made } = countPoses(graphics.compute!, limit * poseBytes + 4);
+    const store = new ParticlePageStore();
+    const target = (i: number) => (i % 2 ? 1 : 3);
+    store.add(0, createList(4000, target, true), 0, placement);
+    store.add(-1, createList(3000, target, true), 0, placement, undefined, true);
+    const center = Vec3.create(50, 50, 40);
+    const copyPoses = new Float32Array(3 * CopyPoseFloats);
+    for (let k = 0; k < 3; ++k) writeCopyPose(copyPoses, k * 8, Vec3.create(20 * k, 0, 0), Quat.identity(), center);
+    store.setCopies(-1, { tops: Int32Array.of(5, 6, 7), poses: copyPoses });
+    const culler = createPagedCuller(compute, graphics.resources, { ...FullRooms, frameInitialSlots: 100 });
+    const reaches = [2, 3, 1.5, 4];
+    culler.sync(store, store.takeChanges(), reaches);
+    // the frame's slots none of a buffer before the list's
+    expect(made).toEqual([(4000 + 100) * poseBytes]);
+    const view = createView(Vec3.create(50, 50, 300), Vec3.create(50, 50, 40), 1.2);
+    culler.cull(view);
+    await readRegions(culler, culler.counts);
+    // what the copies need: all the limit leaves
+    expect(await advancedPast(culler, 0)).toBe(true);
+    culler.cull(view);
+    expect((await readRegions(culler, culler.counts)).total).toBe(limit);
+
+    // a few more (no room to spare for lists to come, the copies' taken), then many
+    for (const added of [1, 2]) {
+      store.add(added, createList([100, 2000][added - 1], target, true), 4000 + added * 100, placement);
+      culler.sync(store, store.takeChanges(), reaches);
+      culler.cull(view);
+      const read = await readRegions(culler, culler.counts);
+      for (let k = 0; k <= added; ++k) {
+        const { count, largest } = compareComposed(store, store.getBlock(k)!, read);
+        expect(count, `list ${k}`).toBe(store.getBlock(k)!.count);
+        expect(largest, `list ${k}`).toBeLessThan(1e-3);
+      }
+      // the copies' all the rest
+      expect(read.total).toBe(limit);
+      expect(culler.poses.byteLength).toBeLessThanOrEqual(limit * poseBytes + 4);
+    }
+    expect(graphics.takeErrors?.() ?? []).toEqual([]);
+    culler.destroy();
+  }, 120_000);
+
+  it("draws the pages past the device's limit once others are let go, the same ones till then", async () => {
+    const graphics = plugin.canvas3d!.graphics;
+    // room for two lists of three
+    const { compute } = countPoses(graphics.compute!, 10_000 * PagedPoseWords * 4 + 4);
+    const store = new ParticlePageStore();
+    const count = 4000;
+    const add = (k: number) =>
+      store.add(
+        k,
+        createList(count, (i) => (i % 2 ? 1 : 3), true),
+        k * count,
+        placement,
+      );
+    for (let k = 0; k < 3; ++k) add(k);
+    const culler = createPagedCuller(compute, graphics.resources, FullRooms);
+    const view = createView(Vec3.create(50, 50, 300), Vec3.create(50, 50, 40), 1.2);
+    /** the instances of each list drawn, the poses `front` words into their buffer */
+    const draw = async (front = 0) => {
+      culler.sync(store, store.takeChanges(), [2, 3, 1.5, 4]);
+      culler.cull(view);
+      const read = await readRegions(culler, culler.counts);
+      return [0, 1, 2].map((k) => {
+        const block = store.getBlock(k);
+        if (!block) return 0;
+        const { count, largest } = compareComposed(store, block, read, front);
+        expect(largest, `list ${k}`).toBeLessThan(1e-3);
+        return count;
+      });
+    };
+    expect(await draw()).toEqual([count, count, 0]);
+    // posed again: the one without slots takes none of theirs
+    for (const k of [0, 1]) {
+      store.remove(k);
+      add(k);
+    }
+    expect(await draw()).toEqual([count, count, 0]);
+    store.remove(0);
+    expect(await draw()).toEqual([0, count, count]);
+
+    // a larger front leaves room for one, the other drawn again once there is, though the store changed nothing
+    const front = new Uint32Array(5000 * PagedPoseWords);
+    culler.setPosesFront(front);
+    expect((await draw(front.length)).filter((n) => n > 0)).toEqual([count]);
+    culler.setPosesFront(new Uint32Array(PagedPoseWords));
+    expect(await draw(PagedPoseWords)).toEqual([0, count, count]);
+    expect(graphics.takeErrors?.() ?? []).toEqual([]);
+    culler.destroy();
+  }, 120_000);
+
+  it("stays within the device's limit as its front grows and a template's copies come", () => {
+    const graphics = plugin.canvas3d!.graphics;
+    const limit = 10_000 * PagedPoseWords * 4 + 4;
+    // a slot less for a front a little larger, many for a larger one
+    for (const words of [4, 800]) {
+      const { compute } = countPoses(graphics.compute!, limit);
+      const store = new ParticlePageStore();
+      const target = (i: number) => (i % 2 ? 1 : 3);
+      const culler = createPagedCuller(compute, graphics.resources, FullRooms);
+      culler.setPosesFront(new Uint32Array(PagedPoseWords));
+      const reaches = [2, 3, 1.5, 4];
+      // more than there is room for, no copies
+      for (let k = 0; k < 3; ++k) store.add(k, createList(4000, target, true), k * 4000, placement);
+      culler.sync(store, store.takeChanges(), reaches);
+      culler.setPosesFront(new Uint32Array(PagedPoseWords + words));
+      store.add(-1, createList(3000, target, true), 0, placement, undefined, true);
+      const poses = new Float32Array(CopyPoseFloats);
+      writeCopyPose(poses, 0, Vec3(), Quat.identity(), Vec3.create(50, 50, 40));
+      store.setCopies(-1, { tops: Int32Array.of(5), poses });
+      culler.sync(store, store.takeChanges(), reaches);
+      expect(culler.poses.byteLength, `a front of ${words} words more`).toBeLessThanOrEqual(limit);
+      culler.destroy();
+    }
+    expect(graphics.takeErrors?.() ?? []).toEqual([]);
+  });
+
+  it("makes a list's poses' buffer once with its front, not again to put it before them", async () => {
+    const graphics = plugin.canvas3d!.graphics;
+    const store = new ParticlePageStore();
+    const count = 20_000;
+    store.add(
+      1,
+      createList(count, (i) => (i % 2 ? 1 : 3), true),
+      0,
+      placement,
+    );
+    const { merged, members } = createPagedMerged(store);
+    const { compute, made } = countPoses(graphics.compute!);
+    const culler = createPagedMergedCuller(compute, graphics.resources, merged, members, false);
+    culler.sync();
+    expect(made.filter((bytes) => bytes >= count * PagedPoseWords * 4)).toHaveLength(1);
+    expect(graphics.takeErrors?.() ?? []).toEqual([]);
+    culler.destroy();
   }, 120_000);
 
   it("culls a template's copies: a copy's instances its own, their poses composed into the frame's slots", async () => {
@@ -1252,7 +1450,7 @@ describe.skipIf(!WebGPU.module)('a page store culled on the GPU', () => {
     // cursor read back, a cull again and a draw asked for (pending work); not grown where a pyramid is to come (an
     // app's first frames: nothing occluded), grown where none is (Hi-Z off), the next cull's every instance
     const small = createPagedCuller(compute, graphics.resources, { ...FullRooms, frameInitialSlots: 100 });
-    small.sync(store, { written: [], released: [], runs: [], extras: [], grown: false }, reaches);
+    small.sync(store, { written: [], released: [], grown: false }, reaches);
     const wide = createView(Vec3.create(130, 130, 300), Vec3.create(130, 130, 0), 1.2);
     /** the culler's frame version advanced past `v` (its readback, not tracked itself, resolved) */
     const advanced = (v: number) => advancedPast(small, v);
@@ -1434,14 +1632,14 @@ describe.skipIf(!WebGPU.module)('a page store culled on the GPU', () => {
     expect(culler.deferredPages).toBe(leafPages);
     // the values' blocks the written pages' alone: the coarse level's, not the leaves'
     const levelPages = store.getBlock(-2)!.pages.length;
-    expect(culler.valueBlocks).toBe(levelPages);
+    expect(culler.heldPages).toBe(levelPages);
     const version = culler.frameVersion;
     culler.cull(at(1000));
     expect((await readRegions(culler, culler.counts)).total).toBe(0);
     expect(await advancedPast(culler, version)).toBe(true);
     culler.cull(at(1000));
     expect(culler.deferredPages).toBe(0);
-    expect(culler.valueBlocks).toBe(levelPages + leafPages);
+    expect(culler.heldPages).toBe(levelPages + leafPages);
     expect((await readRegions(culler, culler.counts)).total).toBe(3 * 300);
     // far again: the coarse level, the leaves kept; near again drawn
     culler.cull(at(1));
@@ -1494,19 +1692,23 @@ describe.skipIf(!WebGPU.module)('a page store culled on the GPU', () => {
       ...createView(Vec3.create(50, 50, 300), Vec3.create(50, 50, 0), 1.2),
       coarse: { scale: 1, ortho: false, pixels: 4 },
     };
-    // the first cull's read, landed; the next skips its read (within the 10 s), its read again tracked as pending
+    const isReady = (ms: number) =>
+      Promise.race([
+        pending.whenReady().then(() => true),
+        new Promise((resolve) => setTimeout(() => resolve(false), ms)),
+      ]);
+    // the first cull's read, landed; the next's waits (the 10 s), but not once waited for
     culler.cull(far);
     await landed();
     await pending.whenReady();
     culler.cull(far);
-    expect(pending.isReady()).toBe(false);
+    await landed();
+    expect(await isReady(1000)).toBe(true);
     // destroyed before the timer: settled, not waited on for ever
+    culler.cull(far);
+    await landed();
     culler.destroy();
-    const settled = await Promise.race([
-      pending.whenReady().then(() => 'ready'),
-      new Promise((resolve) => setTimeout(() => resolve('waiting'), 1000)),
-    ]);
-    expect(settled).toBe('ready');
+    expect(await isReady(1000)).toBe(true);
     expect(graphics.takeErrors?.() ?? []).toEqual([]);
   }, 60_000);
 
@@ -1733,7 +1935,7 @@ describe.skipIf(!WebGPU.module)('a page store culled on the GPU', () => {
       offset += 20_000;
       expect([...(await settle(at(2)))]).toEqual([pages[2]]);
       expect(culler.deferredPages).toBe(2);
-      expect(culler.valueBlocks).toBe(store.getBlock(-2)!.pages.length + 1);
+      expect(culler.heldPages).toBe(store.getBlock(-2)!.pages.length + 1);
       expect(graphics.takeErrors?.() ?? []).toEqual([]);
       culler.destroy();
     } finally {
@@ -1949,14 +2151,63 @@ describe.skipIf(!WebGPU.module)('a page store culled on the GPU', () => {
       return drawnPages();
     };
     expect([...(await settle(at(0)))]).toEqual([pages[0]]);
-    expect(culler.valueBlocks).toBe(2);
+    expect(culler.heldPages).toBe(2);
     // the third wanted: the first (not wanted by the last read) let go for its room, well before the release time
     expect([...(await settle(at(2)))]).toEqual([pages[2]]);
-    expect(culler.valueBlocks).toBe(2);
+    expect(culler.heldPages).toBe(2);
     expect(culler.deferredPages).toBe(2);
     // the first again: written again, the third let go
     expect([...(await settle(at(0)))]).toEqual([pages[0]]);
-    expect(culler.valueBlocks).toBe(2);
+    expect(culler.heldPages).toBe(2);
+    expect(graphics.takeErrors?.() ?? []).toEqual([]);
+    culler.destroy();
+  }, 120_000);
+
+  it("writes a wanted page where the room let go for it is in ranges too small, at the device's limit", async () => {
+    const graphics = plugin.canvas3d!.graphics;
+    const store = new ParticlePageStore();
+    // three templates of half a page and one of a whole, apart in space, each with a coarse level
+    const half = 4096;
+    const center = Vec3.create(350, 50, 45);
+    const counts = [half, half, half, 2 * half];
+    const leaves = counts.map((count, k) => {
+      const template = createList(count, () => 1, false);
+      const xyz = template.coordinates as Float32Array;
+      for (let i = 0; i < count; ++i) xyz[i * 3] = k * 300 + (i % 100);
+      const poses = new Float32Array(CopyPoseFloats);
+      writeCopyPose(poses, 0, center, Quat.identity(), center);
+      const of = { tops: Int32Array.of(5 + k), poses, levels: 1, center, spacing: 5, radius: 700 };
+      const leaf = { ...template, coordinates: GridPositions.fromFloat(xyz) };
+      const sample = createList(40, () => 1, true);
+      [leaf, sample].forEach((list, level) => {
+        const key = -1 - 2 * k - level;
+        store.add(key, list, 0, placement, undefined, true);
+        store.setCopies(key, { ...of, level });
+      });
+      return store.getBlock(-1 - 2 * k)!.pages[0];
+    });
+    // room for the coarse levels and three halves (24 bytes a particle, a word of members a page)
+    const limit = 4 * (40 * 24 + 4) + 3 * (half * 24 + 4) + 4;
+    const compute = Object.create(graphics.compute!, { maxStorageBufferSize: { value: limit } });
+    const culler = createPagedCuller(compute, graphics.resources, { ...FullRooms, wantsReadMs: 0 });
+    culler.sync(store, store.takeChanges(), [2, 3, 1.5, 4]);
+    const drawnAt = async (k: number) => {
+      const view = {
+        ...createView(Vec3.create(k * 300 + 50, 50, 300), Vec3.create(k * 300 + 50, 50, 45), 0.15),
+        coarse: { scale: 1000, ortho: false, pixels: 4 },
+      };
+      const v = culler.frameVersion;
+      culler.cull(view);
+      await readRegions(culler, culler.counts);
+      if (await advancedIfAny(culler, v)) culler.cull(view);
+      const { regions, poses: p } = await readRegions(culler, culler.counts);
+      return [
+        ...new Set(regions.flatMap((slots) => [...slots].map((s) => p[s * PagedPoseWords + 6] >> StorePageBits))),
+      ];
+    };
+    // the halves side by side, the second wanted last: the first and third let go leave no range for the whole
+    for (const k of [0, 1, 2, 1]) expect(await drawnAt(k)).toEqual([leaves[k]]);
+    expect(await drawnAt(3)).toEqual([leaves[3]]);
     expect(graphics.takeErrors?.() ?? []).toEqual([]);
     culler.destroy();
   }, 120_000);
@@ -2043,10 +2294,3 @@ describe.skipIf(!WebGPU.module)('a page store culled on the GPU', () => {
 
 /** a drawn instance: its member, its point, its copy plus one (0 none) */
 type Drawn = { m: number; p: Vec3; copy: number };
-
-/** two snorm16 of a word (`pack2x16snorm`) */
-function unpackSnorm(word: number): [number, number] {
-  const lo = (word << 16) >> 16;
-  const hi = word >> 16;
-  return [Math.max(-1, lo / 32767), Math.max(-1, hi / 32767)];
-}

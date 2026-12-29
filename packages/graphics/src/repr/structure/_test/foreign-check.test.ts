@@ -47,6 +47,7 @@ const registries = (() => {
 
 /** The parts of a GraphicsContext the CPU geometry paths read */
 const graphicsStub = {
+  isProgramSupported: () => false,
   capabilities: { fragDepth: true, flatInterpolation: true, texture: true },
   resources: {
     limits: { maxTextureSize: 16384, max3dTextureSize: 2048 },

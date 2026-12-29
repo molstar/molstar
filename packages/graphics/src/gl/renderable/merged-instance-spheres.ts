@@ -102,6 +102,8 @@ export function createMemberInstanceSpheres(host: MemberInstanceSpheresHost) {
       spheres: Float32Array;
       /** the instances' factors on their distances in the same order (`setInstanceSpreads`), made as asked */
       spreads?: Float32Array;
+      /** the share they are spread over (`LodView.spread`) */
+      spread?: number;
       transform: number;
       poses: number;
       sphere: number;
@@ -162,13 +164,14 @@ export function createMemberInstanceSpheres(host: MemberInstanceSpheresHost) {
     }
     return kept.spheres;
   }
-  /** member i's instances' factors on their distances (`LevelSpread`), in the order of its spheres (`getCutSpheres`) */
-  function getCutSpreads(i: number) {
+  /** member i's instances' factors on their distances by `spread` (`LodView.spread`), in the order of its spheres (`getCutSpheres`) */
+  function getCutSpreads(i: number, spread: number) {
     getCutSpheres(i);
     const kept = cutSpheres.get(members[i])!;
-    if (!kept.spreads) {
+    if (!kept.spreads || kept.spread !== spread) {
+      kept.spread = spread;
       const values = members[i] as unknown as TransformValues;
-      const stored = setInstanceSpreads(NoSpheres, getObjectTransforms(values), kept.count);
+      const stored = setInstanceSpreads(NoSpheres, getObjectTransforms(values), kept.count, spread);
       const cells = kept.order?.ref.value;
       kept.spreads = cells ? Float32Array.from({ length: kept.count }, (_, k) => stored[cells[k]]) : stored;
     }

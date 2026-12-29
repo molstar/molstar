@@ -37,6 +37,8 @@ export function logGpuFallback(name: string, reason: string) {
 export interface VisualUpdateState {
   updateTransform: boolean;
   updateMatrix: boolean;
+  /** the instance grid by other bounds of the geometry, the instances where they are (their extra transforms kept) */
+  updateGrid: boolean;
   updateColor: boolean;
   updateSize: boolean;
   updateLocation: boolean;
@@ -53,6 +55,7 @@ export namespace VisualUpdateState {
     return {
       updateTransform: false,
       updateMatrix: false,
+      updateGrid: false,
       updateColor: false,
       updateSize: false,
       updateLocation: false,
@@ -66,6 +69,7 @@ export namespace VisualUpdateState {
   export function reset(state: VisualUpdateState) {
     state.updateTransform = false;
     state.updateMatrix = false;
+    state.updateGrid = false;
     state.updateColor = false;
     state.updateSize = false;
     state.updateLocation = false;

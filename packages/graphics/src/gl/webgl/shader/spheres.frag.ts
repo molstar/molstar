@@ -195,7 +195,11 @@ void main(void){
         if (fragmentDepth < 0.0) discard;
         if (fragmentDepth > 1.0) discard;
 
-        gl_FragDepthEXT = fragmentDepth;
+        #if defined(dRenderVariant_emissive)
+            gl_FragDepthEXT = emissiveDepth(fragmentDepth, interior);
+        #else
+            gl_FragDepthEXT = fragmentDepth;
+        #endif
 
         vec3 vModelPosition = modelPos;
         vec3 vViewPosition = cameraPos;

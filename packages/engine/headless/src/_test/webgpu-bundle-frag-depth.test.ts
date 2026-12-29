@@ -7,6 +7,7 @@
 
 import { describe, expect, it } from 'vitest';
 import { now } from '@molstar/core/util/now';
+import { testBundleDraws } from '@molstar/graphics/gl/webgpu/bundle-draws';
 import { testBundleFragDepth } from '@molstar/graphics/gl/webgpu/bundle-frag-depth';
 import { HeadlessPluginContext } from '@molstar/engine-headless/context';
 import { DefaultPluginSpec } from '@molstar/engine/default-spec';
@@ -23,12 +24,12 @@ const Pdb = `${Array.from({ length: 16 }, (_, i) => {
 const Size = 64;
 
 /** The chunks replayed by 4 frames of spacefill (sphere impostors, which write `frag_depth`) and the last image */
-async function render(fragDepthInBundles?: boolean) {
+async function render(fragDepthInBundles?: boolean, drawsInBundles?: boolean) {
   const plugin = await HeadlessPluginContext.create(
     { webgpu: WebGPU.module! },
     DefaultPluginSpec(),
     { width: Size, height: Size },
-    { backend: 'webgpu', webgpu: { fragDepthInBundles } },
+    { backend: 'webgpu', webgpu: { fragDepthInBundles, drawsInBundles } },
   );
   try {
     await plugin.init();
@@ -83,15 +84,45 @@ async function render(fragDepthInBundles?: boolean) {
 }
 
 // Safari loses the depth a fragment writes in draws replayed from a render bundle (after another pipeline, two or more
-// uniform buffers at dynamic offsets): such draws are drawn directly there
+// uniform buffers at dynamic offsets): such draws are drawn directly there; and the dynamic offsets after each draw, till
+// the bind groups are set again: nothing is recorded there
+/** `device` with a bundle's dynamic offsets lost after each draw */
+function losingOffsets(device: GPUDevice) {
+  const createRenderBundleEncoder = (descriptor: GPURenderBundleEncoderDescriptor) => {
+    const encoder = device.createRenderBundleEncoder(descriptor);
+    const groups: GPUBindGroup[] = [];
+    return {
+      setPipeline: (pipeline: GPURenderPipeline) => encoder.setPipeline(pipeline),
+      setBindGroup: (index: number, group: GPUBindGroup, offsets: number[]) => {
+        groups[index] = group;
+        encoder.setBindGroup(index, group, offsets);
+      },
+      draw: (...args: Parameters<GPURenderBundleEncoder['draw']>) => {
+        encoder.draw(...args);
+        groups.forEach((group, index) => void encoder.setBindGroup(index, group, [0]));
+      },
+      finish: () => encoder.finish(),
+    };
+  };
+  return new Proxy(device, {
+    get(target, key) {
+      if (key === 'createRenderBundleEncoder') return createRenderBundleEncoder;
+      const value = Reflect.get(target, key, target);
+      return typeof value === 'function' ? value.bind(target) : value;
+    },
+  });
+}
+
 describe.skipIf(!WebGPU.module)('frag_depth in render bundles on WebGPU', () => {
-  it('the probe finds the depth kept on Dawn', async () => {
+  it('the probes find the depth and every draw kept on Dawn, draws after lost offsets not', async () => {
     // `gpu` kept alive while its device is in use (collecting it crashes Dawn's Node.js bindings)
     const gpu = WebGPU.module!.create([]);
     const adapter = await gpu.requestAdapter();
     const device = await adapter!.requestDevice();
     try {
       expect(await testBundleFragDepth(device)).toBe(true);
+      expect(await testBundleDraws(device)).toBe(true);
+      expect(await testBundleDraws(losingOffsets(device))).toBe(false);
     } finally {
       device.destroy();
       expect(gpu).toBeDefined();
@@ -112,6 +143,20 @@ describe.skipIf(!WebGPU.module)('frag_depth in render bundles on WebGPU', () => 
       expect(lost.replayed).toBeLessThan(kept.replayed);
       expect(lost.image).toEqual(kept.image);
       expect(probed.image).toEqual(kept.image);
+    },
+    60_000,
+  );
+
+  // medium: two devices compiling their pipelines
+  it(
+    'nothing is replayed where the bundles lose draws, the image the same',
+    { tags: ['medium'] },
+    async () => {
+      const probed = await render();
+      const lost = await render(undefined, false);
+      expect(probed.replayed).toBeGreaterThan(0);
+      expect(lost.replayed).toBe(0);
+      expect(lost.image).toEqual(probed.image);
     },
     60_000,
   );

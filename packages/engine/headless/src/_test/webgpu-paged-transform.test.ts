@@ -23,7 +23,8 @@ import { WebGPU } from './webgpu-module.js';
 
 // A page store's object placed by its representation's transform (particle-store.md §5): under a scale of 10 it draws
 // as the same list with its positions and sizes scaled, by the sprites and by the sphere raster (culled where the
-// transform puts it, else particles would be missing).
+// transform puts it, else particles would be missing); under a scale below 1 with the raster drawing the small alone,
+// a sphere small by its size as placed.
 
 const Size = 64;
 const Count = 16;
@@ -107,16 +108,18 @@ describe.skipIf(!WebGPU.module)('a page store under a transform on WebGPU', () =
         await plugin.init();
         const canvas = plugin.canvas3d!;
         const graphics = canvas.graphics as WebGPUContext;
-        const setRaster = (sphereRaster: 'off' | 'only') =>
+        const setRaster = (sphereRaster: 'off' | 'only' | 'on') =>
           canvas.setProps({
             cameraFog: { name: 'off', params: {} },
             multiSample: { mode: 'off' } as never,
             postprocessing: { occlusion: { name: 'off', params: {} }, outline: { name: 'off', params: {} } },
-            renderer: { ...canvas.props.renderer, sphereRaster },
+            // ('on': the spheres of 2.5 pixels as drawn all small, twice as large all large)
+            renderer: { ...canvas.props.renderer, sphereRaster, sphereRasterRadius: 3 },
             marking: { enabled: false } as never,
             hiZ: { ...canvas.props.hiZ, enabled: false, gpu: false },
           });
         let time = now();
+        let focusRadius = 420;
         /** the canvas' frame once its work settled (two alike), the camera on the scaled grid */
         const image = async () => {
           const { pending } = graphics.resources;
@@ -124,7 +127,7 @@ describe.skipIf(!WebGPU.module)('a page store under a transform on WebGPU', () =
           for (let i = 0; i < 12; ++i) {
             const tracked = pending.trackedCount;
             canvas.commit(true);
-            canvas.camera.setState(canvas.camera.getFocus(Vec3.create(300, 300, 0), 420), 0);
+            canvas.camera.setState(canvas.camera.getFocus(Vec3.create(300, 300, 0), focusRadius), 0);
             canvas.requestDraw();
             canvas.tick((time += 100) as now.Timestamp, { isSynchronous: true });
             await graphics.waitForGpuCommandsComplete();
@@ -137,12 +140,14 @@ describe.skipIf(!WebGPU.module)('a page store under a transform on WebGPU', () =
           }
           return image;
         };
-        const background = await image();
-
-        const scaled = Mat4.fromUniformScaling(Mat4(), Scale);
-        const modes: ('off' | 'only')[] = graphics.capabilities.atomicMinMax64 ? ['off', 'only'] : ['off'];
-        for (const mode of modes) {
+        const modes: ['off' | 'only' | 'on', number][] = [['off', 10]];
+        if (graphics.capabilities.atomicMinMax64) modes.push(['only', 10], ['on', 0.5]);
+        for (const [mode, placement] of modes) {
+          const scaled = Mat4.fromUniformScaling(Mat4(), placement);
           setRaster(mode);
+          // with the split from farther off: the raster takes no sphere by the near plane
+          focusRadius = mode === 'on' ? 1400 : 420;
+          const background = await image();
           // the list with its positions and sizes scaled, drawn as it is (the raster's kernels compiled in the
           // background: drawn once they are)
           const list = await plugin
@@ -170,16 +175,16 @@ describe.skipIf(!WebGPU.module)('a page store under a transform on WebGPU', () =
             { message: `the scaled list never drawn (${mode})` },
           );
 
-          // the list as it is placed by a scale of 10 (set before the list: kept by the store made again with it)
+          // the list as it is placed by a scale (set before the list: kept by the store made again with it)
           repr.setState({ transform: scaled });
           await plugin
             .build()
             .to(list.ref)
-            .update(ListOf, () => ({ list: createList(1) }))
+            .update(ListOf, () => ({ list: createList(Scale / placement) }))
             .commit();
           canvas.update(repr);
           const placed = await image();
-          // and not placed: a corner of the canvas
+          // and not placed: a corner of the canvas, or past it
           repr.setState({ transform: Mat4.identity() });
           canvas.update(repr);
           const unplaced = await image();
