@@ -869,13 +869,8 @@ namespace Unit {
     if (!old) return void 0;
     if (a.model.atomicConformation.id === model.atomicConformation.id) return old;
 
-    const oldIndex = IndexPairBonds.Provider.get(a.model);
-    if (oldIndex) {
-      const newIndex = IndexPairBonds.Provider.get(model);
-      // TODO: check the actual indices instead of just reference equality?
-      if (!newIndex || oldIndex === newIndex) return old;
-      return void 0;
-    }
+    if (IndexPairBonds.hasOwn(a.model, model)) return void 0;
+    if (IndexPairBonds.Provider.get(a.model)) return old;
 
     if (old.props?.canRemap || !dynamicBonds) {
       return old;

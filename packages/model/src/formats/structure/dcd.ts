@@ -47,14 +47,15 @@ export function coordinatesFromDcd(dcdFile: DcdFile): Task<Coordinates> {
 
       if (dcdFrame.cell) {
         // this is not standardized, using heuristics to handle variants
+        // the six values are A, gamma, B, beta, alpha, C (angles in degrees or as cosines), or a basis
         const c = dcdFrame.cell;
         if (c[1] >= -1 && c[1] <= 1 && c[3] >= -1 && c[3] <= 1 && c[4] >= -1 && c[4] <= 1) {
           frame.cell = Cell.create(
             Vec3.create(c[0], c[2], c[5]),
             Vec3.create(
-              degToRad(90 - (Math.asin(c[1]) * 90) / halfPI),
-              degToRad(90 - (Math.asin(c[3]) * 90) / halfPI),
               degToRad(90 - (Math.asin(c[4]) * 90) / halfPI),
+              degToRad(90 - (Math.asin(c[3]) * 90) / halfPI),
+              degToRad(90 - (Math.asin(c[1]) * 90) / halfPI),
             ),
           );
         } else if (
@@ -78,9 +79,9 @@ export function coordinatesFromDcd(dcdFile: DcdFile): Task<Coordinates> {
             Vec3.create(c[0], c[2], c[5]),
             // interpret angles very close to 0 as 90 deg
             Vec3.create(
-              degToRad(equalEps(c[1], 0, EPSILON) ? 90 : c[1]),
-              degToRad(equalEps(c[3], 0, EPSILON) ? 90 : c[3]),
               degToRad(equalEps(c[4], 0, EPSILON) ? 90 : c[4]),
+              degToRad(equalEps(c[3], 0, EPSILON) ? 90 : c[3]),
+              degToRad(equalEps(c[1], 0, EPSILON) ? 90 : c[1]),
             ),
           );
         }

@@ -216,7 +216,6 @@ export function setProjectionPlanes(projection: Mat4, near: number, far: number)
 export class OverlayHelper {
   readonly scene: Scene;
   private cameras = new WeakMap<ICamera, OverlayCamera>();
-  private graphics: GraphicsContext;
   /**
    * the scene's opaque depth the last frame drew the overlay over (`OverlayPass`), which its picking tests against; none
    * where that frame drew no overlay (`clearOccluder`)
@@ -226,7 +225,6 @@ export class OverlayHelper {
   occluderDepthAlpha: Texture | undefined = undefined;
 
   constructor(graphics: GraphicsContext) {
-    this.graphics = graphics;
     this.scene = Scene.create(graphics, 'blended');
   }
 
@@ -275,14 +273,17 @@ export class OverlayHelper {
     return (this.rows = { table, version: table.version, drawn, picked });
   }
 
-  /** The overlay camera of `source` (one for each, e.g. a stereo eye, an image pass's own), updated to it */
-  getCamera(source: ICamera): OverlayCamera {
+  /**
+   * The overlay camera of `source` (one for each, e.g. a stereo eye, an image pass's own), updated to it; `pixelRatio`:
+   * of who draws (`ScreenHelper.pixelRatio`), not kept, as images draw this overlay at a ratio of their own
+   */
+  getCamera(source: ICamera, pixelRatio: number): OverlayCamera {
     let camera = this.cameras.get(source);
     if (!camera) {
       camera = new OverlayCamera();
       this.cameras.set(source, camera);
     }
-    return camera.update(source, this.scene.renderables, this.graphics.pixelRatio);
+    return camera.update(source, this.scene.renderables, pixelRatio);
   }
 
   clearOccluder() {
@@ -310,7 +311,6 @@ export class OverlayHelper {
   }
 
   setContext(graphics: GraphicsContext) {
-    this.graphics = graphics;
     this.clearOccluder();
     return this.scene.setContext(graphics);
   }

@@ -25,6 +25,7 @@ import { computeCarbohydrates } from './carbohydrates/compute.js';
 import type { Coordination } from './coordination/data.js';
 import { computeCoordination } from './coordination/compute.js';
 import { Vec3, Mat4 } from '@molstar/core/math/linear-algebra';
+import { IndexPairBonds } from '@molstar/model/formats/structure/property/bonds/index-pair';
 import { idFactory } from '@molstar/core/util/id-factory';
 import type { UUID } from '@molstar/core/util';
 import { CustomProperties } from '../../custom-property.js';
@@ -446,6 +447,8 @@ class Structure {
    */
   remapModel(m: Model, parent?: Structure): Structure {
     const { dynamicBonds, interUnitBonds } = this.state;
+    // as a unit's own (unit.md §3)
+    const keepsBonds = !dynamicBonds && !this.models.some((from) => IndexPairBonds.hasOwn(from, m));
     const units: Unit[] = [];
     // a whole unit of the parent is the parent's remapped unit (as `getChild` gives the parent's unit), so its
     // coordinate-derived data (boundary, lookup) is computed once per frame, not once per component; not when the unit
@@ -467,7 +470,7 @@ class Structure {
     return Structure.create(units, {
       parent: this.state.parent ? (parent ?? this.state.parent.remapModel(m)) : undefined,
       label: this.label,
-      interUnitBonds: dynamicBonds ? undefined : interUnitBonds,
+      interUnitBonds: keepsBonds ? interUnitBonds : undefined,
       dynamicBonds,
       bondProvider: this.state.bondProvider,
       interBondsValidUnit: this.state.interBondsValidUnit,

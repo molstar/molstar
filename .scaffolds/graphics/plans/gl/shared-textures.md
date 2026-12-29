@@ -32,8 +32,9 @@
      merged; `Texture.loadRows`, a sub-image write per range on both backends) instead of the image. A version without
      rows, a holder further behind than the log, or rows covering more than half the image upload all of it. A glyph
      uploads its strip (a line height of rows), not the 43 MB atlas at `fontQuality` 3.
-   - **Fixed size**: the atlas is allocated once at its size and gives the placeholder glyph when full, so uploads never
-     replace its storage (§7).
+   - **Growth**: the page of glyphs doubles its rows, a version without rows: uploaded whole, its storage replaced (§7).
+   - **Kept** (`TextureImage.kept`): the texture stays without a holder, until the image is not kept (noticed at the next
+     `acquire`) or the context is destroyed.
 4. **Render items** (`webgl/render-item.ts`, `webgpu/render-item.ts`): `createTextures` acquires the shared ones. On a
    version change of the cell: the same image object → `sync`; another object → release the old, acquire the new and
    replace it in the item's texture list (WebGPU: as a replaced texture, the bind groups and linear-read programs are
@@ -50,7 +51,7 @@
    the cache counts storage replacements of held textures (`SharedTextures.version`, from the backend's storage
    identity: `WebGPUTexture.version`), and `DrawLists.resourcesVersion` adds it: recordings made before do
    not replay, also those of chunks whose rows did not change (the chunk check compares it before its view fallback,
-   `isChunkInputsCurrent`). The font atlas keeps its size (a full atlas gives the placeholder glyph), so labels never replace it.
+   `isChunkInputsCurrent`).
 
 ## Measurements
 

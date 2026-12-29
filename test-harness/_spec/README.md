@@ -94,6 +94,14 @@ measurement moves on a new Node is measured again before it changes.
   against node's clock. Why: a test never sleeps a fixed time or counts turns (a count outgrows a busy machine); the
   budget (`WaitBudgetMs`, 10 s) is a tripwire, not a time the test expects, and fake timers neither hold the poll nor
   move the budget.
+- **`vi.waitFor` and `vi.waitUntil` have the same budget** where a test gives no time (`vitest.waits.ts`, a setup file
+  of every project): their own is a second, which a viewer's first rows outlast on a busy machine. Use them where fake
+  timers must move with the wait. A time is given only where the test is about it.
+- **Work a test needs still running is held by the test**, never assumed to be: a compile (`holdPipelines`,
+  `@molstar/engine-headless`'s `_test/webgpu-plugin.ts`), a load behind a promise of the test's own. Why: on a fast
+  machine, or a warm cache, it is done before the assertion.
+- **A wait that ran out fails**, naming what it waited for; it never goes on without it. Why: 64 picks each given up
+  silently after 5 s ran into the test's own timeout, and its plugin left alive failed the seven tests after it.
 - A negative ("never happens") has no condition: await something positive that comes after it (the work settled), then
   assert.
 

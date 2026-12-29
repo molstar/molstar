@@ -310,6 +310,17 @@ interface Canvas3D {
   readonly reprCount: BehaviorSubject<number>;
   readonly resized: BehaviorSubject<any>;
 
+  /**
+   * The size the view is drawn at over the size it is laid out at, 1 by default: for an app that draws views again at the
+   * size each is shown (a zoomable board of views on one canvas sets its zoom, as it sets their places). What is sized
+   * in CSS pixels follows it (lines, fixed-size labels, gizmos, the axes and the scale line), so that a small view is
+   * the large one made small; the levels of detail go by the pixels drawn. 1 where the canvas itself is stretched (a CSS
+   * transform on it): the browser scales the picture whole. Where the page shows the view now, not how it looks: not in
+   * `props`. Asks for a frame where it changes; ignored where not finite and above 0 (`canvas.md §4`)
+   */
+  setShownScale(scale: number): void;
+  /** See `setShownScale` */
+  readonly shownScale: number;
   handleResize(): void;
   /** performs handleResize on the next animation frame */
   requestResize(): void;
@@ -521,6 +532,8 @@ namespace Canvas3D {
     let output: 'drawing-buffer' | RenderTarget = 'drawing-buffer';
 
     syncCanvasBackground(canvas, p);
+    // the canvas may have been sized since the context made its passes
+    passes.syncSize();
     updateViewport();
     const scene = Scene.create(graphics, passes.draw.transparency, {
       dColorMarker: isMaterialColorMarker(p.renderer, p.marking),
@@ -583,6 +596,7 @@ namespace Canvas3D {
       controls,
       p.interaction,
       pickHelper.synchronous,
+      () => helper.screen.pixelScale,
     );
     // the corner axes at full alpha while hovered (`CameraAxes.setHovered`)
     const axesHoverSub = interactionHelper.events.hover.subscribe(({ current }) => {
@@ -724,7 +738,7 @@ namespace Canvas3D {
       controls.update(currentTime);
       const cameraChanged = camera.update();
       // the scale line at the camera, before the frame's passes (a few operations when unchanged)
-      helper.scaleLine.update(camera, graphics.pixelRatio);
+      helper.scaleLine.update(camera, helper.screen.pixelRatio);
       const xrChanged = xrManager.update(xrFrame);
       if (!xrChanged && xrFrame) return false;
 
@@ -1907,6 +1921,16 @@ namespace Canvas3D {
       },
       get output() {
         return output;
+      },
+      setShownScale: (scale: number) => {
+        if (!Number.isFinite(scale) || scale <= 0 || scale === helper.screen.pixelScale) return;
+        // the canvas's own helper: what views share takes it at each frame and pick
+        helper.screen.pixelScale = scale;
+        pickHelper.dirty = true;
+        requestDraw();
+      },
+      get shownScale() {
+        return helper.screen.pixelScale;
       },
       setOutput: (value: 'drawing-buffer' | RenderTarget) => {
         if (value === output) return;

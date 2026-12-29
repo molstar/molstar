@@ -369,7 +369,7 @@ export class Canvas3dInteractionHelper {
       let radius = repr.theme.size.size(loci.bonds[0]) * (repr.props.sizeFactor ?? 1);
       if (repr.props.lineSizeUnit === 'pixel') {
         // divide by two to get radius
-        radius *= pixelSize / 2;
+        radius *= (pixelSize * this.getShownScale()) / 2;
       }
       radius += this.props.preferAtomPixelPadding * pixelSize;
       if (Vec3.distance(tmpPos, tmpPosA) < radius) {
@@ -412,6 +412,8 @@ export class Canvas3dInteractionHelper {
     props: Partial<Canvas3dInteractionHelperProps> = {},
     /** false if `canvasIdentify` can't read pick data synchronously, clicks then wait for `canvasAsyncIdentify` */
     private synchronousIdentify = true,
+    /** the scale the view is shown at (`Canvas3D.shownScale`), which lines sized in pixels are drawn by */
+    private getShownScale: () => number = () => 1,
   ) {
     this.props = { ...PD.getDefaultValues(Canvas3dInteractionHelperParams), ...props };
 

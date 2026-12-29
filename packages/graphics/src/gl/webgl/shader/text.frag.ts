@@ -36,7 +36,7 @@ varying vec2 vTexCoord;
 void main(){
     // anti-aliased SDF text (_spec/text.md §5)
     // sampled and differentiated before anything can discard: derivatives need every fragment of the 2x2 block
-    float rawSdf = texture2D(tFont, vTexCoord).r;
+    float rawSdf = texture2D(tFont, vTexCoord / size_tFont()).r;
     // how much the distance field changes across one pixel, at any label size
     float sdfPerPixel = max(length(vec2(dFdx(rawSdf), dFdy(rawSdf))), 1e-4);
 
@@ -45,8 +45,9 @@ void main(){
 
     float fragmentDepth = gl_FragCoord.z;
 
-    // determine if this is a background or glyph fragment
-    bool isBackground = vTexCoord.x > 1.0;
+    // determine if this is a background or glyph fragment: far below 0, a multisampled edge extrapolates a glyph's
+    // coordinates past its cell
+    bool isBackground = vTexCoord.x < -5e4;
 
     // discard background for pick/marking/emissive, but keep it in depth
     #if !defined(dRenderVariant_color) && !defined(dRenderVariant_tracing) && !defined(dRenderVariant_depth)

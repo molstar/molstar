@@ -2,6 +2,7 @@
  * Copyright (c) 2026 mol* contributors, licensed under MIT, See LICENSE file for more info.
  *
  * @author Alexander Rose <alexander.rose@weirdbyte.de>
+ * @author David Sehnal <david.sehnal@gmail.com>
  */
 
 import { animation_wgsl } from './chunks/animation.wgsl.js';
@@ -271,7 +272,7 @@ fn vertexMain(in: VertexInput) -> VertexOutput {
             -(octahedronView * vec4<f32>(octahedronCenter, 1.0)).z,
             uGlobal.uIsOrtho == 1.0,
             uGlobal.uProjection[1][1],
-            uGlobal.uCssHeight,
+            uGlobal.uDrawnCssHeight,
         ) / octahedronScale;
         let octahedronFaces = vec3<f32>(
             pointFrame.w * pointFlags.x,
@@ -301,7 +302,7 @@ fn vertexMain(in: VertexInput) -> VertexOutput {
         let farScale = max(dot(farView[0].xyz, farView[0].xyz), 1e-12);
         let farFrame = select(pointFrame.w, read_tTube(farTo * 3 + 1).w, farEnd);
         let farHeight = select(pointFlags.x, read_tTube(farTo * 3 + 2).x, farEnd);
-        let farPixel = cssPixelSize(-viewAt.z, ortho, uGlobal.uProjection[1][1], uGlobal.uCssHeight);
+        let farPixel = cssPixelSize(-viewAt.z, ortho, uGlobal.uProjection[1][1], uGlobal.uDrawnCssHeight);
         let farHalf = max(0.5 * (farFrame + farHeight) * sqrt(farScale), 0.5 * farPixel);
         let farSide = select(-1.0, 1.0, (gridId & 1) == 1);
         // back to the points' space (the transforms a rotation and a uniform scale)

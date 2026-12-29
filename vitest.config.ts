@@ -142,7 +142,9 @@ const Alone = new Set([
 // `scripts/test-memory/run.mjs` measures the tests' memory: its recorder is the first setup file of every project (its
 // `afterAll` then runs after `vitest.setup.ts`'s cleanup)
 const recorder = process.env.MOLSTAR_MEMORY_LOG ? [`${import.meta.dirname}/scripts/test-memory/record.mjs`] : [];
-const setupFiles = [...recorder, `${import.meta.dirname}/vitest.setup.ts`];
+// how long a wait waits by default (`vitest.waits.ts`): in every project
+const isolatedSetupFiles = [...recorder, `${import.meta.dirname}/vitest.waits.ts`];
+const setupFiles = [...isolatedSetupFiles, `${import.meta.dirname}/vitest.setup.ts`];
 // `--exclude` on the command line (the particles' tests left out of a run): a project's own `exclude`
 // replaces the root's, so the patterns given are read here and added to each project's
 const cliExclude = process.argv.flatMap((a, i, all) =>
@@ -191,7 +193,7 @@ export default defineConfig(({ mode }) => {
       include: list.map((f) => f.path),
       exclude: [...new Set([...exclude, ...cliExclude])],
       isolate,
-      setupFiles: isolate ? recorder : setupFiles,
+      setupFiles: isolate ? isolatedSetupFiles : setupFiles,
       sequence: { groupOrder },
       ...(groupOrder > 0 ? { fileParallelism: false } : {}),
     },

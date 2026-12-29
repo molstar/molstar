@@ -190,7 +190,7 @@ function planEnv(ctx: StructFeatureContext): PlanEnv {
       : {}),
     ...(view ? { viewSize: view.size.value } : {}),
     ...(limits ? { maxTarget: Math.min(limits.maxRenderbufferSize, limits.maxTextureSize) } : {}),
-    ...(c ? { pixelRatio: c.graphics.pixelRatio } : {}),
+    ...(c ? { pixelRatio: c.graphics.pixelRatio, shownScale: c.shownScale } : {}),
     effects: (c?.effects ?? ctx.engine.canvas3dEffects).all,
     traces: (view?.canvas.context?.passes?.set ?? ctx.engine.canvas3dPasses).has('illumination'),
   };

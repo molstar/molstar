@@ -2,6 +2,7 @@
  * Copyright (c) 2026 mol* contributors, licensed under MIT, See LICENSE file for more info.
  *
  * @author Alexander Rose <alexander.rose@weirdbyte.de>
+ * @author David Sehnal <david.sehnal@gmail.com>
  */
 
 import type { Box3D } from '@molstar/core/math/geometry';
@@ -706,6 +707,14 @@ export interface MolecularSurfaceSegment {
   mostBricks?: number;
 }
 
+/**
+ * A check nobody may wait for (a batch reads its segments' own, a failed extraction none) does not fail unhandled where
+ * its read does (the context destroyed before it was read back); who waits for it still gets the error
+ */
+function ignoreUnread(check: Promise<unknown>) {
+  check.catch(() => {});
+}
+
 /** Bytes of a segment's record (`ses-brick-segments`): read back by its extraction, its check */
 export const MolecularSurfaceSegmentRecordBytes = 48;
 
@@ -1276,9 +1285,11 @@ export function computeMolecularSurfaceField(
         return toCheck(words.subarray(4, 12), s, { kept: words[1], marked: words[2] });
       }),
     );
+    const check = Promise.all(checks).then((all) => ({ ...all[0], complete: all.every((c) => c.complete) }));
+    for (const c of [...checks, check]) ignoreUnread(c);
     return {
       ok: true,
-      check: Promise.all(checks).then((all) => ({ ...all[0], complete: all.every((c) => c.complete) })),
+      check,
       buffers: { sas, dist, owner },
       bricks: brickResult,
       segments: { table, args, metaSegments, checks, provide: (s, read) => reads[s].provide(read) },
@@ -1295,6 +1306,7 @@ export function computeMolecularSurfaceField(
       })
     : checkBuffer.readAsync(0, 32);
   const check = read.then((data) => toCheck(new Uint32Array(data), undefined));
+  ignoreUnread(check);
   return {
     ok: true,
     check,

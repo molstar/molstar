@@ -54,6 +54,9 @@ takes from it.
   a `static-frame`'s CSS px times the pixel ratio rounded as a `relative-frame`'s shares are. Why: per-pixel buffers
   (the sphere raster's visibility, the pick's targets) are sized from it, and a fractional ratio (1.7) made their sizes
   fractional.
+- **`create` sizes the passes to the drawing buffer** (`Passes.syncSize`): nothing done where the size is theirs. Why: a
+  canvas sized after its context was made, and before its `Canvas3D`, drew nothing until a resize; the passes may be
+  shared with other views.
 
 ## 2. The overlay and the screen layer
 
@@ -93,3 +96,35 @@ An image pass (`ImagePass`, `Canvas3D.getImagePass`) draws the canvas's scene wi
 - **The headless canvas's camera is orthographic by default** (`defaultCanvas3DParams`), where the viewer's is
   perspective. Why: an image made without a view set by hand is a figure, its sizes comparable across it; a perspective
   is the viewer's, for depth while moving, and is set where an image is to show the viewer's view.
+- **Its CSS pixels are the canvas's, as laid out** (`ScreenHelper.pixelScale`: the frame's height over the canvas's,
+  times the scale the view is shown at, §4): lines, fixed-size labels and gizmos, the axes, the scale line and
+  occlusion's levels take the share of it they take on the canvas. Why: an export looks like the canvas, larger, and the
+  same whether the view is shown small or whole.
+- **One laid-out height** (`ImageTiles.laidOutHeight`), for the render, the tiles' reach and Struct\*'s export plan; the
+  scale read at each render. Why: another in one of them shows the tiles' seams in the occlusion; a pass is kept between
+  renders.
+
+## 4. The scale a view is shown at
+
+`Canvas3D.setShownScale(scale)`: the size a view is drawn at over the size it is laid out at, for an app that draws many
+views on one canvas again at the size each is shown (a zoomable board: its zoom).
+
+- **One ratio**: a CSS pixel of the view is the context's pixel ratio times the scale in device pixels
+  (`ScreenHelper.pixelRatio`), as in images. What is sized in CSS pixels follows it: lines and points, fixed-size labels
+  and gizmos with the overlay's planes, the axes and the scale line, multi-scale occlusion, the widths a pick draws, a
+  hovered bond's atoms, the frame events' ratio. Why: a view shown at 12% with whole labels and lines is covered by
+  them.
+- **A method, not a prop**: where the page shows the view now, not how it looks. Why: a zoom of the page would enter
+  states and the undo history. A value not finite or not above 0 is ignored: a place on a page has no size for a moment.
+- **1 where the picture is stretched** (a CSS transform on the canvas). Why: the browser shrinks the lines in it with
+  the rest, the scale would shrink them twice.
+- **Of the view, not the context**: views share a context's passes, so what those hold of it is set at each frame and
+  image (`PostprocessingPass.screenScale`), never by the setter.
+- **Two CSS heights in the shaders**: `uCssHeight`, the view's (`Renderer.setPixelRatio`'s `viewRatio`: not derived from
+  `uPixelRatio`, which a pick sets for its own target), for what is sized in its CSS pixels; `uDrawnCssHeight`, the
+  device's, for what goes by the pixels drawn, with `LodView`: the levels of detail, a far tube's least width (a pixel:
+  thinner it falls between the pixels' centers), the site colors. Why: a small view needs no more detail than its pixels
+  show, on the canvas and in a small image.
+- **Not the pointer**: the size of the pick targets, the pick padding and `preferAtomPixelPadding` stay. Why: a finger
+  is as large at any zoom.
+- **Cheap at each step of a zoom**: uniforms and the scale line; no target made, nothing compiled.

@@ -9,7 +9,7 @@ import { effect, runInScope, type ViewScope } from '../dom/index.js';
 import { onceInserted } from '../dom/watch.js';
 import { findView, type ViewRef } from './layout.js';
 import { type ShellModel, type ShellViewDef, type ViewPlacement } from './shell-model.js';
-import { viewBody, viewContext } from './view-frame.js';
+import { chainBody, viewBody, viewContext } from './view-frame.js';
 import { samePlaced } from './view-helpers.js';
 
 /**
@@ -91,7 +91,9 @@ export class ViewBodies {
        * layout, and its frame is not rebuilt when it shows what it showed before), each with the mark left in its
        * place, the latest last. The body goes back to the latest when its taker lets go.
        */
-      displaced: Map<object, { mark: Comment; sync: (() => void) | undefined }>;
+      displaced: Map<object, { mark: Comment; sync: (() => void) | undefined; placement: ViewPlacement }>;
+      /** Where its owner shows it. */
+      placement: ViewPlacement;
       def: ShellViewDef;
     }
   >();
@@ -134,19 +136,30 @@ export class ViewBodies {
       const scope = this.owner.child();
       const ctx = viewContext(this.shell, ref, () => this.#placements.get(ref) ?? placement);
       const el = runInScope(scope, () => viewBody(def, ctx));
-      b = { el, scrolls: new Scrolls(el), scope, owner: undefined, sync: undefined, displaced: new Map(), def };
+      b = {
+        el,
+        scrolls: new Scrolls(el),
+        scope,
+        owner: undefined,
+        sync: undefined,
+        displaced: new Map(),
+        placement,
+        def,
+      };
       this.#bodies.set(ref, b);
     }
     // The frame it is taken from stays in the DOM with a mark where the body was.
     if (b.owner && b.owner !== owner && b.el.parentNode) {
       const mark = document.createComment('');
       b.el.replaceWith(mark);
-      b.displaced.set(b.owner, { mark, sync: b.sync });
+      b.displaced.set(b.owner, { mark, sync: b.sync, placement: b.placement });
     }
     b.displaced.get(owner)?.mark.remove();
     b.displaced.delete(owner);
     b.owner = owner;
     b.sync = sync;
+    b.placement = placement;
+    chainBody(b.el, placement);
     // Its activity the frame's at once (a frame in a paused group never shows it, even for a moment: shell §3.2, a mark).
     sync();
     // Whether it shows, told to the marks (shell §3.2): its activity, after the frame's first.
@@ -184,6 +197,8 @@ export class ViewBodies {
       b.scrolls.restore();
       b.owner = from;
       b.sync = d.sync;
+      b.placement = d.placement;
+      chainBody(b.el, d.placement);
       d.sync?.();
       return;
     }

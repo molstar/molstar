@@ -9,8 +9,8 @@
 import { int32ToFloatBits } from '../center-group.js';
 import { ParamDefinition as PD } from '@molstar/core/util/param-definition';
 import { ChunkedArray } from '@molstar/core/data/util';
-import { Text } from './text.js';
-import { getFontAtlas } from './font-atlas.js';
+import { Text, TextBackgroundCoord } from './text.js';
+import { type FontAtlas, type FontAtlasMap, getFontAtlas, turnGlyphPage } from './font-atlas.js';
 import { assertUnreachable } from '@molstar/core/util/type-helpers';
 
 // avoiding namespace lookup improved performance in Chrome (Aug 2020)
@@ -40,7 +40,21 @@ export namespace TextBuilder {
     const p = { ...PD.getDefaultValues(Text.Params), ...props };
     const { attachment, background, backgroundMargin, tether, tetherLength, tetherBaseWidth } = p;
 
-    const fontAtlas = getFontAtlas(p);
+    let fontAtlas = getFontAtlas(p);
+    /** whether the page holds glyphs of others (more than the font's placeholder): only then a new one has more room */
+    let sharesPage = fontAtlas.page.count > 1;
+    /** The cell of a grapheme; where the page is full, the whole text moves to a new one: it has one texture */
+    const getCell = (grapheme: string) => {
+      let cell = fontAtlas.find(grapheme);
+      if (!cell && sharesPage) {
+        const next = turnGlyphPage(p);
+        moveGlyphs(data, fontAtlas, next);
+        fontAtlas = next;
+        sharesPage = false;
+        cell = fontAtlas.find(grapheme);
+      }
+      return cell ?? fontAtlas.get(grapheme);
+    };
     const margin = (1 / 2.5) * backgroundMargin;
     const outline = fontAtlas.buffer / fontAtlas.lineHeight;
 
@@ -135,9 +149,10 @@ export namespace TextBuilder {
         const yTop = (yMid + bHeight / 2 + margin) * scale;
         const yBottom = (yMid - bHeight / 2 - margin) * scale;
 
-        // background: texture coordinates 10 (no glyph)
+        // background: no glyph
         if (background) {
-          addItem(x, y, z, depth, group, false, xLeft, yTop, xRight, yBottom, 10, 10, 10, 10);
+          const bg = TextBackgroundCoord;
+          addItem(x, y, z, depth, group, false, xLeft, yTop, xRight, yBottom, bg, bg, bg, bg);
         }
 
         if (tether) {
@@ -251,32 +266,14 @@ export namespace TextBuilder {
         yShift += outline;
 
         for (let iChar = 0, nChar = graphemes.length; iChar < nChar; ++iChar) {
-          const c = fontAtlas.get(graphemes[iChar]);
+          const c = getCell(graphemes[iChar]);
           const left = (offsets[iChar] - c.left - xShift) * scale;
           const right = left + c.nw * scale;
           const top = (c.nh - yShift) * scale;
           const bottom = -yShift * scale;
 
-          const texWidth = fontAtlas.texture.width;
-          const texHeight = fontAtlas.texture.height;
-
-          // corners and texture coordinates as left, top, right, bottom
-          addItem(
-            x,
-            y,
-            z,
-            depth,
-            group,
-            false,
-            left,
-            top,
-            right,
-            bottom,
-            c.x / texWidth,
-            c.y / texHeight,
-            (c.x + c.w) / texWidth,
-            (c.y + c.h) / texHeight,
-          );
+          // corners and texture coordinates (texels of the page) as left, top, right, bottom
+          addItem(x, y, z, depth, group, false, left, top, right, bottom, c.x, c.y, c.x + c.w, c.y + c.h);
         }
       },
       getText: () => {
@@ -284,5 +281,30 @@ export namespace TextBuilder {
         return Text.create(fontAtlas.texture, array, data.elementCount / 4, text);
       },
     };
+  }
+}
+
+/** Points the glyphs of the items built so far to their cells in `to`, the same font on another page */
+function moveGlyphs(data: ChunkedArray<number, 4>, from: FontAtlas, to: FontAtlas) {
+  const graphemes = new Map<string, string>();
+  const key = (x: number, y: number) => `${x},${y}`;
+  // the placeholder's cell also stands for graphemes there was no place for: it stays the placeholder's
+  for (const [grapheme, cell] of Object.entries(from.mapped)) {
+    if (cell !== from.placeholder) graphemes.set(key(cell.x, cell.y), grapheme);
+  }
+  // the elements in order, 4 per item, whose chunks need not end with an item
+  let element = 0;
+  let isGlyph = false;
+  for (const chunk of data.chunks as unknown as Float32Array[]) {
+    for (let i = 0; i + 3 < chunk.length && element < data.elementCount; i += 4, ++element) {
+      if (element % 4 === 1) isGlyph = chunk[i + 1] < 0.5; // not a tether
+      if (element % 4 !== 3 || !isGlyph || chunk[i] < 0) continue;
+      const grapheme = graphemes.get(key(chunk[i], chunk[i + 1]));
+      const cell: FontAtlasMap = grapheme === undefined ? to.placeholder : to.get(grapheme);
+      chunk[i] = cell.x;
+      chunk[i + 1] = cell.y;
+      chunk[i + 2] = cell.x + cell.w;
+      chunk[i + 3] = cell.y + cell.h;
+    }
   }
 }

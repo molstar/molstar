@@ -2182,6 +2182,37 @@ export function createRenderable<T extends GraphicsRenderableValues>(
   /** levels that are ranges of its indices (a mesh's, `LodLevelsValue.ranges`): never drawn by all of them */
   const hasLevelRanges = () => (cullValues.lodLevels?.ref.value as LodLevelsValue | undefined)?.ranges === true;
 
+  // the counts, grid and indices the render item was last updated with: lists of newer ones would draw past its buffers.
+  // Not the levels' cell: levels change without an update (which of them draw)
+  const itemCells: readonly (ValueCell<unknown> | undefined)[] = [
+    values.drawCount,
+    values.instanceCount,
+    values.instanceGrid,
+    (values as { elements?: ValueCell<unknown> }).elements,
+  ];
+  const itemVersions = itemCells.map(() => -1);
+  /** whether its levels then were ranges of its indices */
+  let itemRanges = false;
+  function setItemValues() {
+    for (let i = 0, il = itemCells.length; i < il; ++i) itemVersions[i] = itemCells[i]?.ref.version ?? -1;
+    itemRanges = hasLevelRanges();
+  }
+  setItemValues();
+  function isItemCurrent() {
+    for (let i = 0, il = itemCells.length; i < il; ++i) {
+      if ((itemCells[i]?.ref.version ?? -1) !== itemVersions[i]) return false;
+    }
+    return true;
+  }
+  /**
+   * `set` until the item is updated: drawn whole, by its own counts; where only lists draw it (the poses of an expanded
+   * object, a level's range of indices) by the last ones, made for its buffers
+   */
+  function keepUntilUpdate() {
+    set.cullView.invalidate();
+    if (!expanded && !itemRanges) set.cullEnabled = false;
+  }
+
   /** the poses `set`'s lists draw: culled by its view (all of them without one, `frustum` undefined) */
   function expand(
     lod: LodView,
@@ -2357,8 +2388,9 @@ export function createRenderable<T extends GraphicsRenderableValues>(
     // as `cull` draws its lists: with a grid
     const culled =
       hasInstanceCells(cullValues) && cullValues.drawCount.ref.value > 0 && cullValues.instanceCount.ref.value > 0;
-    // an expanded object's marked instances drawn by its view's lists (a marker an instance of every pose)
-    if (!culled || !lod || !counts || expanded) {
+    // an expanded object's marked instances drawn by its view's lists (a marker an instance of every pose), as one's
+    // waiting for its update
+    if (!culled || !lod || !counts || expanded || !isItemCurrent()) {
       markedUsed = false;
       markedKey.reset();
       return;
@@ -2423,7 +2455,8 @@ export function createRenderable<T extends GraphicsRenderableValues>(
         stats.cacheHits.cull++;
         return;
       }
-      cull(cameraPlane, frustum, isOccluded, stats, frame, lod, clipGhost);
+      if (isItemCurrent()) cull(cameraPlane, frustum, isOccluded, stats, frame, lod, clipGhost);
+      else keepUntilUpdate();
       set.drawVersion = getDrawVersion();
     },
     uncull: (lod: LodView, clipGhost = false) => {
@@ -2431,6 +2464,11 @@ export function createRenderable<T extends GraphicsRenderableValues>(
       set.lastCullFrame = undefined;
       set.cullView.invalidate();
       if (!clipGhost) markedLod = undefined;
+      if (!isItemCurrent()) {
+        keepUntilUpdate();
+        set.drawVersion = getDrawVersion();
+        return;
+      }
       if (expanded) {
         // drawn by its every pose (its lists alone draw it expanded)
         expand(lod, undefined, undefined, null, undefined, clipGhost);
@@ -2498,6 +2536,7 @@ export function createRenderable<T extends GraphicsRenderableValues>(
         );
       }
       renderItem.update();
+      setItemValues();
       visibleSet.lastCullFrame = undefined;
       ghostSet.lastCullFrame = undefined;
       markedKey.reset();

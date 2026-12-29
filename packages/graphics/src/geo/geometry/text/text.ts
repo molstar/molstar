@@ -59,10 +59,16 @@ type TextAttachment =
 /**
  * Floats per item of `Text.textData` (4 texels of `tText`): the label's position xyz and group; its depth and whether the
  * item is a tether (2 unused); then for a glyph or a background its corners (left, top, right, bottom) and texture
- * coordinates (left, top, right, bottom; 10 for the background), for a tether its four corners (base B, tip, base
- * center, base A: the two triangles of the shared indices)
+ * coordinates (left, top, right, bottom, in texels of the font texture: it may grow; `TextBackgroundCoord` for the
+ * background), for a tether its four corners (base B, tip, base center, base A: the two triangles of the shared
+ * indices)
  */
 export const TextStride = 16;
+/**
+ * The texture coordinates of a background: what tells it from a glyph, whose are never negative (far below, in the
+ * shaders)
+ */
+export const TextBackgroundCoord = -1e5;
 
 /** Text */
 export interface Text {
@@ -71,7 +77,7 @@ export interface Text {
   /** Number of items of the text: its glyphs, backgrounds and tethers */
   charCount: number;
 
-  /** Font Atlas */
+  /** The page of glyphs, shared with other texts and fonts */
   readonly fontTexture: ValueCell<TextureImage<Uint8Array>>;
 
   /** Per item (`TextStride` floats, the only copy; the shaders read it as `tText`), see `TextStride` */

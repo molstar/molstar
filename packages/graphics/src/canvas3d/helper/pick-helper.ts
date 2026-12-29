@@ -130,7 +130,8 @@ export class PickHelper {
     renderer.setTransparentBackground(false);
     if (b.drawing) {
       renderer.setDrawingBufferSize(pickWidth, pickHeight);
-      renderer.setPixelRatio(this.pickRatio);
+      // lines and points as wide as drawn (`ScreenHelper.pixelScale`: the scale the view is shown at)
+      renderer.setPixelRatio(this.pickRatio * helper.screen.pixelScale, helper.screen.pixelRatio);
     }
 
     // the overlay picked but not drawn: no frame culled its objects for the camera (`OverlayPass.render` does where it
@@ -196,9 +197,10 @@ export class PickHelper {
     const z = this.buffers.getDepth(xp, yp);
     const position = Vec3.create(x, y, z);
     // the overlay's depth is of its own near and far planes (`OverlayCamera`)
-    const { overlay } = this.helper;
+    const { overlay, screen } = this.helper;
     const inOverlay = overlay.hasObject(pickingId.objectId);
-    const unprojectWith = (c: ICamera) => (inOverlay ? overlay.getCamera(c) : c).inverseProjectionView;
+    const unprojectWith = (c: ICamera) =>
+      (inOverlay ? overlay.getCamera(c, screen.pixelRatio) : c).inverseProjectionView;
     if (StereoCamera.is(camera)) {
       const halfWidth = Math.floor(viewport.width / 2);
       if (x > viewport.x + halfWidth) {

@@ -8,6 +8,7 @@
 import { afterAll, describe, expect, it } from 'vitest';
 import { OrderedSet } from '@molstar/core/data/int';
 import { Mat4, Vec2, Vec3, Vec4 } from '@molstar/core/math/linear-algebra';
+import { Task } from '@molstar/core/task';
 import { Color } from '@molstar/core/util/color';
 import { now } from '@molstar/core/util/now';
 import { LinesBuilder } from '@molstar/graphics/geo/geometry/lines/lines-builder';
@@ -63,6 +64,22 @@ function ringBinding(): GizmoBinding<number> {
     layout: () => ({
       parts: [{ role: 'handle', geometry: pointAt(0), point: { radius: 1.08, style: 'ring', ringWidth: 0.16 / 1.08 } }],
       groups: [{ handle: { kind: 'scale' }, label: 'Drag to size it', color: Color(0x9db8e0) }],
+      frame: Mat4.identity(),
+      screenSize: ScreenSize,
+    }),
+  };
+}
+
+/** A ball (a mesh) at the origin, its radius `ScreenSize` pixels */
+function ballBinding(): GizmoBinding<number> {
+  const ball = MeshBuilder.createState(1024, 512);
+  ball.currentGroup = 0;
+  addSphere(ball, Vec3(), 1, 3);
+  return {
+    ...binding(),
+    layout: () => ({
+      parts: [{ role: 'handle', geometry: MeshBuilder.getMesh(ball) }],
+      groups: [{ handle: { kind: 'move' }, label: 'Drag to move', color: Color(0x9db8e0) }],
       frame: Mat4.identity(),
       screenSize: ScreenSize,
     }),
@@ -251,6 +268,45 @@ describe.skipIf(!WebGPU.module)('gizmos in the overlay layer on WebGPU', () => {
         expect(await groupAt(c, c)).toBe(undefined);
       }
     } finally {
+      controller.dispose();
+    }
+  });
+
+  // an image draws the overlay layer by its own ratio, a view by the scale it is shown at (`canvas.md` §3, §4)
+  it('is drawn at its share of an image, and picked at the scale the view is shown at', {
+    tags: ['medium'],
+  }, async () => {
+    const { canvas, controller, groupAt } = await setup(ballBinding(), Vec3.create(30, 0, 0));
+    const off = { name: 'off' as const, params: {} };
+    const pass = canvas.getImagePass({ cameraHelper: { axes: off, scale: off } });
+    /** the radius of the ball in an image `size` a side: the pixels the overlay changes */
+    const radiusIn = async (size: number) => {
+      const imageOf = async (overlay: boolean) => {
+        pass.setProps({ overlay });
+        return (await Task.create('image', (runtime) => pass.getPixels(runtime, size, size)).run()).data;
+      };
+      const a = await imageOf(false);
+      const b = await imageOf(true);
+      const xs: number[] = [];
+      for (let i = 0; i < a.length; i += 4) {
+        if (Math.abs(a[i] - b[i]) + Math.abs(a[i + 1] - b[i + 1]) + Math.abs(a[i + 2] - b[i + 2]) > 24) {
+          xs.push((i / 4) % size);
+        }
+      }
+      return xs.length ? (Math.max(...xs) - Math.min(...xs) + 1) / 2 : 0;
+    };
+    try {
+      const c = Size / 2;
+      const R = ScreenSize;
+      expect(Math.abs((await radiusIn(Size)) - R)).toBeLessThan(2);
+      expect(Math.abs((await radiusIn(Size * 2)) - 2 * R)).toBeLessThan(3);
+      canvas.setShownScale(0.5);
+      expect(await groupAt(c + 0.4 * ScreenSize, c)).toBe(0);
+      expect(await groupAt(c + 0.6 * ScreenSize, c)).toBe(undefined);
+      // the canvas's height at half the scale: laid out at twice that, an image of which has the ball at its size
+      expect(Math.abs((await radiusIn(Size * 2)) - R)).toBeLessThan(2);
+    } finally {
+      canvas.setShownScale(1);
       controller.dispose();
     }
   });

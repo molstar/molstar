@@ -19,7 +19,7 @@ const id: PickingId = { objectId: 1, instanceId: 0, groupId: 7 };
 const picked: PickData = { id, position: Vec3.create(1, 2, 3) };
 const pickedLoci = { repr: Representation.Empty, loci: { kind: 'every-loci' } } as Representation.Loci;
 
-function setup(props: Partial<Canvas3dInteractionHelperProps>) {
+function setup(props: Partial<Canvas3dInteractionHelperProps>, getShownScale?: () => number) {
   const camera = new Camera({ position: Vec3.create(0, 0, 50), target: Vec3(), up: Vec3.unitY });
   camera.viewport = { x: 0, y: 0, width: 800, height: 600 };
   const input = InputObserver.create();
@@ -35,12 +35,14 @@ function setup(props: Partial<Canvas3dInteractionHelperProps>) {
     camera,
     { isMoving: false } as TrackballControls,
     props,
+    true,
+    getShownScale,
   );
   const hovers: Canvas3D.HoverEvent[] = [];
   const clicks: Canvas3D.ClickEvent[] = [];
   helper.events.hover.subscribe((e) => hovers.push(e));
   helper.events.click.subscribe((e) => clicks.push(e));
-  return { input, helper, identify, asyncIdentify, hovers, clicks };
+  return { input, helper, camera, identify, asyncIdentify, getLoci, hovers, clicks };
 }
 
 const base = { buttons: ButtonsType.Flag.None, button: ButtonsType.Flag.None, modifiers: ModifiersKeys.None };
@@ -124,5 +126,38 @@ describe('the interaction helper picks on a move and a click', () => {
     expect(hovers.length).toBe(0);
     helper.dispose();
     input.dispose();
+  });
+});
+
+describe('a hovered bond drawn with lines in pixels', () => {
+  /** The kind of loci a hover `pixels` from the bond's first atom gives, its lines 10 CSS pixels wide */
+  function hoverAt(pixels: number, shownScale: number) {
+    const { input, helper, identify, asyncIdentify, hovers, camera, getLoci } = setup({}, () => shownScale);
+    camera.update();
+    const at = Vec3.create(pixels * camera.getPixelSize(Vec3()), 0, 0);
+    asyncIdentify.mockImplementation(() => createAsyncPickData(() => ({ id, position: at })));
+    const aUnit = {
+      id: 0,
+      elements: [0],
+      conformation: { position: (_: number, out: Vec3) => Vec3.set(out, 0, 0, 0) },
+    };
+    const loci = { kind: 'bond-loci', structure: {}, bonds: [{ aUnit, aIndex: 0 }, {}] };
+    const repr = { theme: { size: { size: () => 10 } }, props: { sizeFactor: 1, lineSizeUnit: 'pixel' } };
+    getLoci.mockImplementation(() => ({ repr, loci }) as unknown as Representation.Loci);
+    input.move.next({ ...base, x: 400, y: 300, pageX: 400, pageY: 300, inside: true, onElement: true });
+    helper.tick(100);
+    helper.tick(101);
+    expect(identify).not.toHaveBeenCalled();
+    helper.dispose();
+    input.dispose();
+    return hovers[0].current.loci.kind;
+  }
+
+  it("its atoms reach by the line's half width at the shown scale, the pointer's padding (3) as it is", () => {
+    const [atom, bond] = ['element-loci', 'bond-loci'];
+    // half of 10 px and the padding: 8 at a scale of 1, 13 at 2, 5.5 at 0.5
+    expect([7.9, 8.1].map((px) => hoverAt(px, 1))).toEqual([atom, bond]);
+    expect([12.9, 13.1].map((px) => hoverAt(px, 2))).toEqual([atom, bond]);
+    expect([5.4, 5.6].map((px) => hoverAt(px, 0.5))).toEqual([atom, bond]);
   });
 });

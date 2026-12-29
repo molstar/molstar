@@ -626,6 +626,7 @@ export function createResources(
       programFailures.clear();
       clearCompiling();
       pending.clear();
+      sharedTextures.destroy();
       sets.attribute.forEach((r) => r.destroy());
       sets.elements.forEach((r) => r.destroy());
       sets.pixelPack.forEach((r) => r.destroy());

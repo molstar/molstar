@@ -90,7 +90,7 @@ describe('chords read back from the keymap', () => {
     const ids = plugin.models.keys.keymap.value.bindings.filter((b) => b.scope === 'canvas').flatMap((b) => b.keys);
     expect(ids.length).toBeGreaterThan(0);
     expect(text.split(' ')).toHaveLength(ids.length);
-    // the default canvas keys: F frames, arrows and their Alt and Shift chords as the keymap writes them
+    // the default canvas keys: F frames, the letters and their Alt and Shift chords as the keymap writes them
     for (const id of ids) {
       const parts = id.split('+');
       const key = parts.at(-1) === '' ? '+' : parts.at(-1)!;
@@ -100,6 +100,6 @@ describe('chords read back from the keymap', () => {
       if (parts.includes('mod')) expect(aria).toContain('Meta+');
       expect(aria.toLowerCase().endsWith(key === ' ' ? 'space' : key.length === 1 ? key : '')).toBe(true);
     }
-    expect(text).toBe('F R B Alt+ArrowLeft Meta+A V ArrowRight ArrowLeft Space , .');
+    expect(text).toBe('F R B Alt+ArrowLeft Meta+A V Space , .');
   });
 });

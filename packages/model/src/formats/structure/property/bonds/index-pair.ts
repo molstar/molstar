@@ -10,7 +10,7 @@ import { IntAdjacencyGraph } from '@molstar/core/math/graph';
 import type { Column } from '@molstar/core/data/db';
 import { FormatPropertyProvider } from '../../common/property.js';
 import { BondType } from '@molstar/model/model/structure/model/types';
-import type { ElementIndex } from '@molstar/model/model/structure';
+import type { ElementIndex, Model } from '@molstar/model/model/structure';
 
 export type IndexPairsProps = {
   readonly key: ArrayLike<number>;
@@ -113,6 +113,16 @@ export namespace IndexPairBonds {
     cacheable: true,
   };
   export type Props = typeof DefaultProps;
+
+  /**
+   * Whether `to`, a frame with the atoms of `from`, lists bonds of its own: those of a structure on `from` are not its
+   * bonds. A frame without a list keeps them.
+   */
+  export function hasOwn(from: Model, to: Model): boolean {
+    const bonds = Provider.get(to);
+    // TODO: check the actual indices instead of just reference equality?
+    return !!bonds && bonds !== Provider.get(from);
+  }
 
   export function fromData(data: Data, props: Partial<Props> = {}): IndexPairBonds {
     const p = { ...DefaultProps, ...props };

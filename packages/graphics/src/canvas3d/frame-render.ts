@@ -127,6 +127,8 @@ export function createCanvas3DFrameRender(host: Canvas3DFrameRenderHost) {
     graphics.setViewport(x, y, width, height);
     graphics.setScissor(x, y, width, height);
     renderer.clearDepth();
+    // a pick or an image since the last whole frame set another
+    renderer.setPixelRatio(helper.screen.pixelRatio);
     const occlusionTest = renderer.occlusionTest;
     renderer.setOcclusionTest(null);
     renderer.withDisplayColors(() => {
@@ -183,7 +185,7 @@ export function createCanvas3DFrameRender(host: Canvas3DFrameRenderHost) {
     passes.claim(history, finishMarking);
     // once the pass draws: a start where it keeps nothing would have no `drawn` (the caller draws a whole frame)
     const started = () =>
-      host.events.started('output', frameId, host.time(), camera, graphics.pixelRatio, parts.output);
+      host.events.started('output', frameId, host.time(), camera, helper.screen.pixelRatio, parts.output);
     const ctx = {
       renderer,
       camera,
@@ -220,7 +222,7 @@ export function createCanvas3DFrameRender(host: Canvas3DFrameRenderHost) {
     // (its prepare, its targets' release: planning, not drawing)
     passes.draw.useEffects(parts.effects, props.postprocessing.priority);
     passes.claim(parts.history, finishMarking);
-    host.events.started('marking', frameId, host.time(), camera, graphics.pixelRatio, parts.output);
+    host.events.started('marking', frameId, host.time(), camera, helper.screen.pixelRatio, parts.output);
     // other passes (e.g. pick) reset this, it has to match the last full render
     renderer.setOcclusionTest(illuminationEnabled ? null : hiZ.occlusionTest);
     renderer.setOcclusionPyramid(illuminationEnabled ? null : getMonoPyramid);
@@ -269,6 +271,8 @@ export function createCanvas3DFrameRender(host: Canvas3DFrameRenderHost) {
     // the light above 1 kept to the output where the drawing buffer shows it now and frames go there: not into a host's
     // target (`setOutput`, 8-bit), nor a canvas whose first configure did not confirm the extended range
     passes.draw.setExtended(parts.output === 'drawing-buffer' && graphics.getDisplayRange?.() === 'extended');
+    // the context's passes, which views shown at other scales draw with too
+    passes.draw.postprocessing.screenScale = helper.screen.pixelScale;
     // the accumulating passes where the context's set has them (`PassRegistry`)
     const { illumination, multiSample } = passes;
     // the context's targets as this view's last frame left them: not where another view drew since (`Passes.lastView`),
@@ -383,7 +387,15 @@ export function createCanvas3DFrameRender(host: Canvas3DFrameRenderHost) {
           effects,
           view: viewOf(true, camera),
         };
-        host.events.started('scene', frameId, host.time(), camera, graphics.pixelRatio, parts.output, shouldRender);
+        host.events.started(
+          'scene',
+          frameId,
+          host.time(),
+          camera,
+          helper.screen.pixelRatio,
+          parts.output,
+          shouldRender,
+        );
         // the first iteration draws the inputs: the tracing input's depth is the opaque depth the levels are built from
         const inputDrawn = illumination.getIteration(history) === 0;
         const skippedDraws = graphics.stats.skippedDraws;
@@ -448,7 +460,7 @@ export function createCanvas3DFrameRender(host: Canvas3DFrameRenderHost) {
           effects,
           view: viewOf(cam === camera && !xrFrame, camera),
         };
-        host.events.started('scene', frameId, host.time(), cam, graphics.pixelRatio, parts.output, shouldRender);
+        host.events.started('scene', frameId, host.time(), cam, helper.screen.pixelRatio, parts.output, shouldRender);
         // the levels need the frame's depth complete, not every pending work done (a pick's readback would skip them)
         const skippedDraws = graphics.stats.skippedDraws;
         let products: FrameProducts;

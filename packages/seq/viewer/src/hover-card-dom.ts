@@ -4,6 +4,7 @@
  * @author David Sehnal <david.sehnal@gmail.com>
  */
 
+import { shownScale } from '@molstar/core/util/input/event-offset';
 import type { MarkdownInline } from '@molstar/core/util/markdown';
 import { float, type FloatHandle } from '@molstar/ui/components/popover/float';
 import { createRoot, onCleanup } from '@molstar/ui/dom/scope';
@@ -164,19 +165,22 @@ export function cardDomPort(
         return at;
       }
       const o = container.getBoundingClientRect();
+      // how large the canvas is shown, which its own px are turned by; the card is drawn at its UI's `scale`
+      const kx = shownScale(o.width, container.offsetWidth);
+      const ky = shownScale(o.height, container.offsetHeight);
       const win = doc.defaultView!;
       const { anchor, pointer, view } = place!;
-      const size = { width: card.offsetWidth, height: card.offsetHeight };
+      const size = { width: card.offsetWidth * (scale / kx), height: card.offsetHeight * (scale / ky) };
       const window = {
-        x: -o.left / scale,
-        y: -o.top / scale,
-        width: win.innerWidth / scale,
-        height: win.innerHeight / scale,
+        x: -o.left / kx,
+        y: -o.top / ky,
+        width: win.innerWidth / kx,
+        height: win.innerHeight / ky,
       };
       let at = size.width && size.height ? placeCard(anchor, pointer, common(view, window), size) : place!;
       if (covers(at, size, anchor)) at = placeCard(anchor, pointer, window, size);
       side = at.side;
-      return { x: o.left + at.x * scale, y: o.top + at.y * scale };
+      return { x: o.left + at.x * kx, y: o.top + at.y * ky };
     };
     /** A menu open where the card is stays on top (a card shown after it would lie over it): the card is not drawn. */
     const underMenu = ({ x, y }: { x: number; y: number }, scale: number) => {

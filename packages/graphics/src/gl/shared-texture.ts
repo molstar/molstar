@@ -30,13 +30,15 @@ export interface SharedTexture {
  */
 export interface SharedTextures {
   acquire: (spec: TextureSpec<TextureKind>, image: SharedTextureImage) => SharedTexture;
-  /** The number of live shared textures */
+  /** The number of live shared textures, those kept without a holder (`TextureImage.kept`) included */
   readonly count: number;
   /**
    * Advances when an upload replaced the storage of a held texture (a grown image): draws recorded with it bind the old
    * storage, also those of the other holders, whose values did not change (`DrawLists.resourcesVersion`)
    */
   readonly version: number;
+  /** Destroys the textures kept without a holder; later ones go with their last holder */
+  destroy: () => void;
 }
 
 type Entry = {
@@ -62,8 +64,18 @@ export function createSharedTextures(
   storage?: (texture: Texture) => number,
 ): SharedTextures {
   const entries = new WeakMap<SharedTextureImage, Map<string, Entry>>();
+  /** the textures kept without a holder, by how each is freed */
+  const idle = new Map<Entry, { readonly image: SharedTextureImage; readonly free: () => void }>();
   let count = 0;
   let version = 0;
+  let destroyed = false;
+
+  const isKept = (image: SharedTextureImage) => !destroyed && !!(image as TextureImage<any>).kept;
+
+  /** Frees the kept textures whose image is not kept any more: noticed here, the image knows no contexts */
+  function freeIdle() {
+    for (const { image, free } of idle.values()) if (!isKept(image)) free();
+  }
 
   /** All of `image`, or its `rows` (`Texture.loadRows`) */
   function load(entry: Entry, image: SharedTextureImage, rows?: readonly number[]) {
@@ -89,6 +101,7 @@ export function createSharedTextures(
 
   return {
     acquire: (spec, image) => {
+      freeIdle();
       const key = getSpecKey(spec);
       let byImage = entries.get(image);
       if (!byImage) entries.set(image, (byImage = new Map()));
@@ -108,8 +121,16 @@ export function createSharedTextures(
         count += 1;
       }
       entry.holders += 1;
+      idle.delete(entry);
 
       const held = entry;
+      const free = () => {
+        idle.delete(held);
+        held.texture.destroy();
+        byImage.delete(key);
+        if (byImage.size === 0) entries.delete(image);
+        count -= 1;
+      };
       let released = false;
       return {
         texture: held.texture,
@@ -123,10 +144,8 @@ export function createSharedTextures(
           released = true;
           held.holders -= 1;
           if (held.holders > 0) return;
-          held.texture.destroy();
-          byImage.delete(key);
-          if (byImage.size === 0) entries.delete(image);
-          count -= 1;
+          if (isKept(image)) idle.set(held, { image, free });
+          else free();
         },
       };
     },
@@ -135,6 +154,10 @@ export function createSharedTextures(
     },
     get version() {
       return version;
+    },
+    destroy: () => {
+      destroyed = true;
+      freeIdle();
     },
   };
 }

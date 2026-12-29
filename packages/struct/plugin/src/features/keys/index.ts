@@ -16,7 +16,7 @@ import { ParamDefinition as PD } from '@molstar/core/util/param-definition';
 import type { BehaviorParams, BehaviorsModel, KeyTable, StructBehavior } from '../../behaviors/types.js';
 import type { StructCommandManager } from '../../commands/table.js';
 import { codeMessage } from '../../reporting/codes.js';
-import { isMac, parseChord } from '@molstar/ui/keys/keys';
+import { isMac, isSteppingKey, parseChord } from '@molstar/ui/keys/keys';
 import type { KeyBindings } from '@molstar/ui/commands/types';
 import type { StructFeature } from '../../spec.js';
 import { keyInputOf } from './key-event.js';
@@ -179,7 +179,8 @@ export const Keys: StructFeature = {
       if (!k) return false;
       if (ctx.input.keyInput(k.key, k.modifiers, k.scope) !== undefined) return true;
       // a key nothing took whose command cannot run now: said as the person's pick of it, the key left (ui commands §6.1)
-      const refused = how?.tell ? keys.refusedFor(k.key, k.scope) : undefined;
+      // but one that moves or scrolls where nothing takes it
+      const refused = how?.tell && !isSteppingKey(e.key) ? keys.refusedFor(k.key, k.scope) : undefined;
       if (refused !== undefined) manager.open(refused);
       return false;
     };

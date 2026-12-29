@@ -13,6 +13,7 @@ import { parseXtc } from '@molstar/io/reader/xtc/parser';
 import { coordinatesFromXtc } from '@molstar/model/formats/structure/xtc';
 import { DataFormatProvider } from '@molstar/engine/state/formats/provider';
 import { CoordinatesFormatCategory } from './category.js';
+import type { PluginContext } from '@molstar/engine/context';
 import type { PluginRegistryEntry } from '@molstar/engine/spec';
 
 export { CoordinatesFromXtc };
@@ -23,10 +24,11 @@ const CoordinatesFromXtc = PluginStateTransform.BuiltIn({
   from: [SO.Data.Binary, SO.Data.Response],
   to: SO.Molecule.Coordinates,
 })({
-  apply({ a }) {
+  apply({ a }, plugin: PluginContext) {
     return Task.create('Parse XTC', async (ctx) => {
       const parsed = await parseXtc(SO.Data.readBytes(a)).runInContext(ctx);
       if (parsed.isError) throw new Error(parsed.message);
+      for (const warning of parsed.warnings) plugin.log.warn(`${a.label}: ${warning}`);
       const coordinates = await coordinatesFromXtc(parsed.result).runInContext(ctx);
       return new SO.Molecule.Coordinates(coordinates, { label: a.label, description: 'Coordinates' });
     });

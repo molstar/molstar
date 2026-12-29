@@ -49,7 +49,7 @@ afterAll(() => {
 });
 
 describe('getFontAtlas', () => {
-  // the smallest atlas (a few MB), so the test does not allocate 43 MB per atlas
+  // the smallest glyphs
   const font = { fontQuality: 0 };
 
   it('shares one atlas between props that differ outside the font fields (08/B6)', () => {
@@ -71,17 +71,19 @@ describe('getFontAtlas', () => {
     ]);
   });
 
-  it('builds a new atlas for each font and keeps the 4 most recently used', () => {
-    const serif = getFontAtlas({ ...font, fontFamily: 'serif' });
-    const mono = getFontAtlas({ ...font, fontFamily: 'monospace' });
-    expect(mono === serif).toBe(false);
-    getFontAtlas({ ...font, fontFamily: 'cursive' });
-    getFontAtlas({ ...font, fontFamily: 'serif', fontWeight: 'bold' });
-    // serif is the oldest entry; using it makes monospace the least recently used
-    expect(getFontAtlas({ ...font, fontFamily: 'serif' })).toBe(serif);
-    getFontAtlas({ ...font, fontFamily: 'serif', fontStyle: 'italic' });
-    expect(getFontAtlas({ ...font, fontFamily: 'serif' })).toBe(serif);
-    expect(getFontAtlas({ ...font, fontFamily: 'monospace' }) === mono).toBe(false);
+  it('keeps an atlas for each font, all on one page', () => {
+    const fonts = [
+      { ...font, fontFamily: 'serif' },
+      { ...font, fontFamily: 'monospace' },
+      { ...font, fontFamily: 'cursive' },
+      { ...font, fontFamily: 'serif', fontWeight: 'bold' },
+      { ...font, fontFamily: 'serif', fontStyle: 'italic' },
+      { fontQuality: 1, fontFamily: 'serif' },
+    ] as const;
+    const atlases = fonts.map((f) => getFontAtlas(f));
+    expect(new Set(atlases).size).toBe(fonts.length);
+    fonts.forEach((f, i) => expect(getFontAtlas(f) === atlases[i]).toBe(true));
+    for (const a of atlases) expect(a.texture === atlases[0].texture).toBe(true);
   });
 });
 
@@ -161,6 +163,9 @@ describe('font family table and web fonts', () => {
     await arrive();
     const loaded = getFontAtlas(font);
     expect(loaded === fallback).toBe(false);
+    // drawn again into the page the fallback's texts keep, beside its cells
+    expect(loaded.texture === fallback.texture).toBe(true);
+    expect(loaded.get('A')).not.toEqual(fallback.get('A'));
     expect(getFontAtlas(font)).toBe(loaded);
   });
 
@@ -220,7 +225,12 @@ describe('font family table and web fonts', () => {
     setFontFamilyFonts('serif', 'Invalid 4, serif');
     fontsSet.length = 0;
     getFontAtlas(font);
-    expect(fontsSet).toEqual(['normal normal normal 64px Invalid 4, serif', 'normal normal normal 64px serif']);
+    // set to a size of its own first: the canvas, shared by the fonts, keeps the font it has
+    expect(fontsSet).toEqual([
+      '10px sans-serif',
+      'normal normal normal 64px Invalid 4, serif',
+      'normal normal normal 64px serif',
+    ]);
     expect(warn).toHaveBeenCalledTimes(1);
   });
 });

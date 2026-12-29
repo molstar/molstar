@@ -5,6 +5,7 @@
  * @author Áron Samuel Kovács <aron.kovacs@mail.muni.cz>
  * @author Ludovic Autin <ludovic.autin@gmail.com>
  * @author Gianluca Tomasello <giagitom@gmail.com>
+ * @author David Sehnal <david.sehnal@gmail.com>
  */
 
 import type { PassBuilder } from './pass-builder.js';
@@ -220,9 +221,10 @@ export class SsaoPass {
   private readonly graphics: GraphicsContext;
 
   /**
-   * How many times taller the frame is than the canvas it shows (an image pass: its frame's height by the canvas's; the
-   * canvas: 1), as the screen layer's `pixelScale`: the multi-scale levels and their blur count CSS pixels of the
-   * canvas, so that an image looks as the canvas does whatever its size and the device's pixel ratio
+   * How many times taller the frame is than the view as laid out (an image pass: its frame's height by the view's; the
+   * canvas: the scale the view is shown at), as the screen layer's `pixelScale`: the multi-scale levels and their blur
+   * count CSS pixels of the canvas, so that an image looks as the canvas does whatever its size and the device's pixel
+   * ratio
    */
   screenScale = 1;
   /**

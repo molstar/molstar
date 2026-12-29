@@ -5,6 +5,8 @@
  * @author Alexander Rose <alexander.rose@weirdbyte.de>
  */
 
+import { DefaultCanvasEffects } from '@molstar/graphics/canvas3d/effects/default';
+import { EffectList } from '@molstar/graphics/canvas3d/effects/effect-list';
 import { until } from '@molstar/test-harness/wait';
 import { afterAll, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest';
 import { SyncRuntimeContext } from '@molstar/core/task/execution/synchronous';
@@ -151,6 +153,26 @@ describe('tiles: past the render target, known before any render', () => {
       // the request's over the config's
       const off = resolved(q, { size: { width: 4096, height: 4096 }, format: 'rgba', guardBand: 'off' });
       expect(off).toMatchObject({ ok: true, value: { tiles: 1 } });
+    } finally {
+      await q.dispose();
+    }
+  });
+
+  it('counts the reach by the view as laid out, whatever scale it is shown at', async () => {
+    const q = await sceneTestPlugin({ config: { export: { tile: { maxTargetPx: 256 } } } });
+    try {
+      const heights = new Set<number | undefined>();
+      const occlusion = {
+        ...DefaultCanvasEffects.find((e) => e.id === 'occlusion')!,
+        reach: (_: unknown, view: { canvasHeight?: number }) => (heights.add(view.canvasHeight), 0),
+      };
+      const standIn = withImagePass(standInCanvasHost([640, 480]), fakeImagePass());
+      Object.assign(standIn.canvas3d, { effects: new EffectList([occlusion]), shownScale: 0.5 });
+      await q.plugin.attachCanvas(standIn.host);
+      await q.run('canvas.set', { look: { occlusion: { on: true } } });
+      heights.clear();
+      expect(resolved(q, { size: { width: 1024, height: 1024 } })).toMatchObject({ ok: true });
+      expect([...heights]).toEqual([960]);
     } finally {
       await q.dispose();
     }

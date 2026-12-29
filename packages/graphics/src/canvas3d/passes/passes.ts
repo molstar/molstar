@@ -2,6 +2,7 @@
  * Copyright (c) 2020-2026 mol* contributors, licensed under MIT, See LICENSE file for more info.
  *
  * @author Alexander Rose <alexander.rose@weirdbyte.de>
+ * @author David Sehnal <david.sehnal@gmail.com>
  */
 
 import { DrawPass } from './draw.js';
@@ -126,11 +127,22 @@ export class Passes {
     this.draw.setTransparency(transparency);
   }
 
-  updateSize() {
+  /** The size the targets take from the drawing buffer */
+  private targetSize() {
     const drs = this.graphics.getDrawingBufferSize();
     // Avoid setting dimensions to 0x0 because it causes "empty textures are not allowed" error.
-    const width = Math.max(drs.width, 2);
-    const height = Math.max(drs.height, 2);
+    return { width: Math.max(drs.width, 2), height: Math.max(drs.height, 2) };
+  }
+
+  /** `updateSize` only where the drawing buffer no longer has the targets' size (no work otherwise) */
+  syncSize() {
+    const { width, height } = this.targetSize();
+    const { colorTarget } = this.draw;
+    if (width !== colorTarget.getWidth() || height !== colorTarget.getHeight()) this.updateSize();
+  }
+
+  updateSize() {
+    const { width, height } = this.targetSize();
     this.draw.setSize(width, height);
     this.pick.setSize(width, height);
     this._multiSample?.syncSize();

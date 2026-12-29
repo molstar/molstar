@@ -533,7 +533,7 @@ describe('the story', () => {
     expect(p.models.snapshots.transitionFrameMs.value).toBe(50);
   });
 
-  it('the story keys: Space plays or pauses, `,` `.` a frame, ← → a step, on the canvas; a key with nothing to do goes on', async () => {
+  it('the story keys: Space plays or pauses, `,` `.` a frame on the canvas, ← → a step anywhere; a key with nothing to do goes on', async () => {
     const none = { shift: false, alt: false, control: false, meta: false };
     const press = async (key: string, scope = 'canvas') => {
       const command = p.plugin.input.keyInput(key, none, scope);
@@ -558,9 +558,11 @@ describe('the story', () => {
     expect(s.transitionTime.value).toBe(50);
     expect(await press('arrowleft')).toBe('snapshot.previous');
     expect(s.current.value).toBe('plain');
-    // the animation's keys: a step without one refuses them; in a panel the keys are the panel's
+    // the animation's keys: a step without one refuses them; in a panel they are the panel's
     expect(p.plugin.commands.describe('snapshot.frame-forward')?.available).toBe(false);
     expect(await press(' ', 'panel:scene')).toBeUndefined();
+    expect(await press('arrowright', 'panel:scene')).toBe('snapshot.next');
+    expect(await press('arrowleft', 'global')).toBe('snapshot.previous');
     // a one-step story with an animation: Space plays the animation
     await p.run('snapshot.remove', { key: 'plain' });
     await p.run('snapshot.seek', { key: 't', time: 0 });
@@ -572,7 +574,7 @@ describe('the story', () => {
   it("the story keys are the keymap's: listed with their command, remapped by the keys behavior's table", async () => {
     const binding = (id: string) => p.models.keys.keymap.value.bindings.find((b) => b.command === id);
     expect(binding('snapshot.toggle-play')).toMatchObject({ keys: [' '], scope: 'canvas', layer: 'command' });
-    expect(binding('snapshot.previous')).toMatchObject({ keys: ['arrowleft'], scope: 'canvas' });
+    expect(binding('snapshot.previous')).toMatchObject({ keys: ['arrowleft'], scope: 'global' });
     await p.plugin.behaviors.update('core.behavior.keys', { table: { 'snapshot.toggle-play': 'k' } });
     try {
       expect(binding('snapshot.toggle-play')).toMatchObject({ keys: ['k'], layer: 'table' });

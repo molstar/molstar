@@ -393,14 +393,15 @@ export function snapshotCommands(ctx: StructFeatureContext, model: SnapshotsMode
     params: () => ({ snapshotKey: optional(key()), commands: optional(PD.Value<object>({})) }),
     run: async (args) => (await import('./follow.js')).followLink(model, args),
   };
-  // the story's keys (plugin › Keys): on the canvas, so a field or a panel keeps its own
+  // the story's keys (plugin › Keys): ← → anywhere in the viewer (a field, a slider, a tab keeps its own); the others
+  // on the canvas, where Space scrolls no panel
   const keyed = (k: string) => ({ shortcut: { key: k }, scope: 'canvas' });
   const step = (
     id: 'snapshot.next' | 'snapshot.previous',
     dir: 1 | -1,
   ): StructCommand<NoArgs, { onLoad: readonly LinkCommand[] }> => ({
     ...shows,
-    ...keyed(dir === 1 ? 'ArrowRight' : 'ArrowLeft'),
+    shortcut: { key: dir === 1 ? 'ArrowRight' : 'ArrowLeft' },
     id,
     title: dir === 1 ? 'Next step' : 'Previous step',
     safe: true,

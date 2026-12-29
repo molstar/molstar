@@ -64,8 +64,10 @@ flattened to the root. A child holds at most one other unit; no chains of ancest
 - topology props always (frames share the hierarchy);
 - `boundary`, `lookup3d`, `principalAxes` if `Unit.isSameConformation` (through `Model.CoordinatesHistory` if the root
   model has one);
-- `bonds` by `tryRemapBonds`: index-pair bonds while the index pairs are the same object, `canRemap` bonds, any bonds
-  without `dynamicBonds`, else only on the same coordinates;
+- `bonds` by `tryRemapBonds`: none where the frame lists index pairs of its own, another object than the old model's or
+  where that had none (`IndexPairBonds.hasOwn`: the models of an mmCIF file with `_molstar_bond_site`; the frames of a
+  topology share one); else index-pair bonds, `canRemap` bonds, any bonds without `dynamicBonds`, else only on the same
+  coordinates;
 - `rings`, `resonance` exactly when it keeps `bonds`, as they are computed from them.
 
 A remapped unit loses its parent because the parent still belongs to the old model. `Structure.remapModel` can receive

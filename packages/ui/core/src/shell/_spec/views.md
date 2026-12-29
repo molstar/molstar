@@ -17,6 +17,9 @@ keeps its state (a canvas is not rebuilt).
   frame reaches through its padding, `--msui-scroll-edge` being the view's padding). The same in every place
   (`placement`: `docked`, `window`, `card`, `page`, `modal`, `sheet`; the view reads it from its context). Why: a view
   looks the same wherever a person puts it.
+- **In a band the body lets the wheel through** (`viewBody`, `ViewBodies`: `ScrollArea`'s `chain`, set where the view is
+  shown and again as its kept body moves). Why: the band's own `ScrollArea` is around it, and an inner area with nothing
+  to scroll kept the wheel from both.
 - **The panel header is one pattern** (the author's look, 2026-11-26): beside the rail (`data-head="rail"`) a view's
   header is the rail's padding (`--msui-shell-head-inset`) over a row as tall as a rail item (`--msui-shell-head-row`,
   the step's button), their sum `--msui-shell-head`; its title, actions and ✕ are centred in that row, so on the rail's

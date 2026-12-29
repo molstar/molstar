@@ -7,7 +7,7 @@
 
 import fs from 'node:fs';
 import path from 'node:path';
-import { describe, expect, it } from 'vitest';
+import { describe, expect, it, vi } from 'vitest';
 import { OrderedSet } from '@molstar/core/data/int/ordered-set';
 import { getBoundary } from '@molstar/core/math/geometry/boundary';
 import { calcMolecularSurface } from '@molstar/core/math/geometry/molecular-surface';
@@ -492,6 +492,49 @@ describe.skipIf(!WebGPU.module)('the molecular surface band in bricks on WebGPU'
       expect(next.bricks!.complete).toBe(true);
       expect(next.bricks!.count).toBe(short.bricks!.marked);
     });
+  });
+
+  it('leaves no failed read unhandled where nobody waits for its check: alone and of a batch', async () => {
+    const unhandled = vi.fn();
+    process.on('unhandledRejection', unhandled);
+    try {
+      await withCompute(async (compute) => {
+        const atoms = {
+          count: 1,
+          positions: Float32Array.of(0, 0, 0),
+          radii: Float32Array.of(3.1),
+          groups: Float32Array.of(0),
+        };
+        const grid = { min: Vec3.create(-4, -4, -4), dim: Vec3.create(16, 16, 16), resolution: 0.5 };
+        await compute.prepareKernels(MolecularSurfaceKernels);
+        const lost = () => Promise.reject<ArrayBuffer>(new Error('read lost'));
+
+        const alone = computeMolecularSurfaceField(compute, atoms, grid, 1.4, undefined, {
+          bricks: true,
+          deferCheckRead: true,
+        });
+        if (!alone.ok) throw new Error(alone.reason);
+        alone.checkRead!.provide(lost());
+
+        const brickEnd = grid.dim.reduce((n, d) => n * Math.ceil(d / BrickSize), 1);
+        const batch = computeMolecularSurfaceField(compute, atoms, grid, 1.4, undefined, {
+          bricks: true,
+          segments: [{ first: 0, count: 1, brickStart: 0, brickEnd }],
+        });
+        if (!batch.ok) throw new Error(batch.reason);
+        batch.segments!.provide(0, lost());
+
+        // unhandled rejections are reported once the microtasks ran, before the next task
+        await new Promise((resolve) => setTimeout(resolve));
+        expect(unhandled).not.toHaveBeenCalled();
+        // who waits still gets it
+        await expect(alone.check).rejects.toThrow('read lost');
+        await expect(batch.check).rejects.toThrow('read lost');
+        await expect(batch.segments!.checks[0]).rejects.toThrow('read lost');
+      });
+    } finally {
+      process.off('unhandledRejection', unhandled);
+    }
   });
 
   it('keeps the bricks the marching cubes read: 1cbs, resolution 0.5', { tags: ['medium'] }, async () => {
