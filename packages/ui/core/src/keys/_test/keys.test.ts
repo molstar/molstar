@@ -18,6 +18,7 @@ import {
   keyShortcutOf,
   ariaKeyShortcut,
   parseChord,
+  partKeepsKey,
 } from '../keys.js';
 
 const mac = KeyPlatform.mac;
@@ -60,6 +61,34 @@ describe('chord display', () => {
     expect(keyHint('Meta+Z', true)).toBe('⌘Z');
     expect(keyHint('mod++', true)).toBe('⌘+');
     expect(keyHint('mod++', false)).toBe('Ctrl++');
+  });
+});
+
+describe('partKeepsKey: ← and → (commands §6.1)', () => {
+  const part = (role?: string) => {
+    const el = field('input').ownerDocument.createElement('div');
+    if (role) el.setAttribute('role', role);
+    document.body.append(el);
+    return el;
+  };
+  const keeps = (el: Element, key: string) => partKeepsKey(el, undefined, key);
+
+  it('are not a list’s, whose rows go up and down; a tab, a tree row and a slider keep them', () => {
+    for (const role of ['option', 'listbox'])
+      expect([keeps(part(role), 'arrowright'), keeps(part(role), 'arrowdown')], role).toEqual([false, true]);
+    for (const role of ['tab', 'treeitem', 'slider']) expect(keeps(part(role), 'arrowleft'), role).toBe(true);
+    // but one that floats (a select's) keeps every key
+    const list = part('listbox');
+    list.setAttribute('popover', 'manual');
+    expect(keeps(list, 'arrowright')).toBe(true);
+  });
+
+  it('are what scrolls sideways', () => {
+    const el = part();
+    Object.defineProperties(el, { scrollWidth: { value: 200 }, clientWidth: { value: 100 } });
+    expect(keeps(el, 'arrowright')).toBe(false);
+    el.style.overflowX = 'auto';
+    expect([keeps(el, 'arrowright'), keeps(el, 'arrowdown'), keeps(el, 'm')]).toEqual([true, false, false]);
   });
 });
 

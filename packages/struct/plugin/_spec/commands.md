@@ -681,10 +681,10 @@ viewer reacts (EC-240).
 - **Without the feature** (the minimal spec: no canvas, no Help) the commands' own keys, undo's mod+Z and redo's
   shift+mod+Z, run through ui's `handleKey` as they are; `input.keyInput` takes none.
 - **Three layers, last wins**: the defaults (a command's own `shortcut`, else `DefaultKeys` for a command that carries
-  none: `?`, mod+S, mod+O, Escape (`focus.escape`) global; B and alt+←, mod+A, F, R on the canvas; the story's ← →,
-  Space, `,` `.` and the canvas's V (Select or Interact; W A S D, Q E, Page Up and Page Down are the camera's: Canvas ›
-  Camera, Keys) are their commands' own), then the behavior's `table` (command id → a key, a list, or `null` for none),
-  itself layered as every behavior's params (plugin › Behaviors › Layers): the composition's
+  none: `?`, mod+S, mod+O, Escape (`focus.escape`) global; B and alt+←, mod+A, F, R on the canvas; the story's ← →
+  (global), Space, `,` `.` and the canvas's V (Select or Interact; W A S D, Q E, Page Up and Page Down are the camera's:
+  Canvas › Camera, Keys) are their commands' own), then the behavior's `table` (command id → a key, a list, or `null`
+  for none), itself layered as every behavior's params (plugin › Behaviors › Layers): the composition's
   (`overrides['core.behavior.keys']`), a host's `update` (held for the run), a person's remap (origin `person`, kept in
   `settings` under `behaviors.core.behavior.keys`), merged by entry. Why one table: a host changes one key without
   restating the rest, and Help's "Change keys" is one `update` (`remapUpdate({ command: keys | null | undefined })` in
@@ -700,7 +700,7 @@ viewer reacts (EC-240).
   then the global ones; the first that can run (`describe`) takes it, so a scoped one that cannot run never swallows the
   global one (EC-20). None can: a key that never types (⌘/Ctrl without Alt) runs the nearest, refused with its reason
   (the behavior's `last`); a plain key goes on as a `key` event, its refusal said when the focus is in the viewer (ui's
-  commands §6.1, `tell`; `models.keys.refusedFor`).
+  commands §6.1, `tell`; `models.keys.refusedFor`), but an arrow's or another that moves or scrolls.
 - **Shadows** (`keymap.shadows`): a key a scoped command has and a global one too; inside the scope the scoped one runs
   first, the global one elsewhere: not a conflict, but Help says it.
 - **Conflicts** (`keymap.conflicts`): commands on one key in one scope; the one that runs is the table's over a

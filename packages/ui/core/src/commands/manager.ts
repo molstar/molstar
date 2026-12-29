@@ -13,7 +13,7 @@ import { derive, type Observable, type ReadonlyState, ReactiveModel, State } fro
 import { nearest } from '@molstar/core/util/nearest';
 import { sameData } from '@molstar/core/util/object';
 import type { ActionNow, ActionSource, CommandAction } from '../components/action/action.js';
-import { isMac, isPlainChord, type KeyChord, type KeyEventLike } from '../keys/keys.js';
+import { isMac, isPlainChord, isSteppingKey, type KeyChord, type KeyEventLike } from '../keys/keys.js';
 import { actionOf, followAction } from './actions.js';
 import { completeArgs, runsAtOnce } from './arguments.js';
 import { type CommandBrowse, CommandBrowser } from './browse.js';
@@ -681,7 +681,9 @@ export class CommandManager<Ctx> extends ReactiveModel implements ActionSource {
     if (isPlainChord(hit.chord)) {
       const reason = this.blocked(command);
       if (reason) {
-        if (how.tell && !e.repeat) this.#reports.refused(command, { code: 'blocked', message: reason });
+        // one that moves or scrolls where nothing takes it is left without a word
+        if (how.tell && !e.repeat && !isSteppingKey(hit.chord.key))
+          this.#reports.refused(command, { code: 'blocked', message: reason });
         return false;
       }
     }

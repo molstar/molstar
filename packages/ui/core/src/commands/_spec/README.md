@@ -859,14 +859,16 @@ Runs a command's key from a keydown the host forwards while the menu is closed; 
   ⌘/Ctrl chords without Alt run, and the field keeps its editing chords (exactly Mod+Z, Mod+Shift+Z, Mod+Y off macOS,
   Mod+A, C, X, V, Mod+Shift+V: paste as plain text, no other modifier; a `<select>` keeps none:
   `fieldKeepsChord(event)`, exported from `keys/keys` for a host that forwards keys itself); a part that steps (a
-  slider, a radio, a tab, a tree row, an option, a menu item) keeps the arrows, Home, End, Page, Space and Enter, and an
-  open menu or a list that floats every plain key (`partKeepsKey`, from `keys/keys`); any other letter is the keymap's,
-  unless the part took it (a type-ahead prevents it). Why: a click on a row leaves the focus there, and the app's
-  letters would stop working with nothing to see. The key is matched first, then its `code` when the key is not a plain
-  letter or digit (⌥T is "†" on macOS). A refused command is a `blocked` outcome (§4.10). A plain key of one is not
-  taken, and said only with `tell` (`handleKey(event, mac, { tell: true })`: the focus is in the app's root, as
-  `rootKeys` asks), once a press; from the page's body it stays silent. Why: in the app the key was meant for it, as a
-  press of the button; on the page it may be the page's. Why public: two apps had copies of the field rule.
+  slider, a radio, a tab, a tree row, an option, a menu item) keeps the arrows, Home, End, Page, Space and Enter, but a
+  list's row not ← and → (its rows go up and down; one laid out across prevents what it takes), what scrolls sideways
+  keeps ← and →, and an open menu or a list that floats every plain key (`partKeepsKey`, from `keys/keys`); any other
+  letter is the keymap's, unless the part took it (a type-ahead prevents it). Why: a click on a row leaves the focus
+  there, and the app's letters would stop working with nothing to see. The key is matched first, then its `code` when
+  the key is not a plain letter or digit (⌥T is "†" on macOS). A refused command is a `blocked` outcome (§4.10). A plain
+  key of one is not taken, and said only with `tell` (`handleKey(event, mac, { tell: true })`: the focus is in the app's
+  root, as `rootKeys` asks), once a press; from the page's body it stays silent, and so does a key that moves or scrolls
+  where nothing takes it (an arrow, Home, End, Page, Space, Enter: `isSteppingKey`). Why: in the app the key was meant
+  for it, as a press of the button; on the page it may be the page's. Why public: two apps had copies of the field rule.
 - **`repeats: true`** on a command: each repeated keydown runs it again (a step, a nudge). A repeat while its key's run
   before is in flight, its part's load included, is taken and dropped, and a refusal is said at the press, never at a
   repeat. A command with `params` never repeats: its key opens its form. **A repeat is its press's**: only the command
