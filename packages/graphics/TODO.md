@@ -109,6 +109,13 @@
 - The longest blocks of a load: one target of very many copies, a batch's extraction (0.25 to 0.5 s), the arena's table
   ranges once (`allocateTableRange`).
 
+## WebGPU backend
+
+- Layers and textures updated between two passes of one submission are written in place: the draws recorded before show
+  them too (their vertices, indices and counts don't, `_spec/webgpu.md` §1).
+- A canvas texture a host takes itself and wraps (`wrapTarget`) before the context's first pass of a frame is not known
+  as the canvas's: not saved by `setPreserveDrawingBuffer`.
+
 ## Geometry export
 
 - All copies of a page store's objects are written out on the CPU at once, twice for a moment: not measured on a large

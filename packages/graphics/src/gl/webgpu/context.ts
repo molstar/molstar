@@ -165,11 +165,25 @@ function halfToRgba8(data: Uint8Array) {
   return out;
 }
 
+/**
+ * The recordings of a draw list, for the items drawn in them: `version` advances where one moved or changed what they
+ * hold (`invalidateRecordings` of `render-item.ts`), then they are not replayed; `epoch` is the submission one was last
+ * replayed in (`UniformRing.epoch`)
+ */
+export interface RecordingToken {
+  version: number;
+  epoch: number;
+}
+
 /** Internals the WebGPU render items draw with */
 export interface WebGPUDrawContext extends WebGPUBindingContext, WebGPUResourceEnv {
   readonly stats: GraphicsStats;
   /** The state of the open render pass (its encoder begun on first use), with the dynamic state applied */
   getPassState: () => PassState;
+  /** Of the draw list being recorded: an item drawn keeps it */
+  readonly recordingToken: RecordingToken | undefined;
+  /** Drops the recording being made, if any: a draw was skipped, a replay would skip it too */
+  failRecording: (reason: string) => void;
   /** Pipeline of `program` for the current render state and pass target, `undefined` while it compiles */
   getPipeline: (program: WebGPUProgram, drawMode: DrawMode) => GPURenderPipeline | undefined;
   /** Starts compiling the pipeline of `program` for `state` and `target` unless it exists (pending work) */
@@ -545,7 +559,7 @@ export function createWebGPUContext(device: GPUDevice, options: WebGPUContextOpt
     zeroSizeBuffer = undefined;
     preservedColor?.destroy();
     preservedColor = undefined;
-    colorToPreserve = undefined;
+    canvasDrawn = undefined;
   }
   configureCanvas();
   /** drawn into while the canvas has no size (nothing to show) */
@@ -654,8 +668,12 @@ export function createWebGPUContext(device: GPUDevice, options: WebGPUContextOpt
   /** `setPreserveDrawingBuffer`: the canvas's image, copied into each frame's new texture */
   let preserveDrawingBuffer = false;
   let preservedColor: GPUTexture | undefined;
-  /** the canvas texture to copy from at a submit: valid in the task that got it, presented at its end */
-  let colorToPreserve: GPUTexture | undefined;
+  /**
+   * the canvas's texture where the commands not submitted yet draw into it: what a submit saves. It expires when its
+   * task ends, and a submission naming an expired one is dropped whole: so not known by a timer, which may run late, but
+   * by the commands, which are submitted in the task
+   */
+  let canvasDrawn: GPUTexture | undefined;
   let drawingBufferWidth = options.width;
   let drawingBufferHeight = options.height;
   let pixelScale = options.pixelScale ?? 1;
@@ -663,6 +681,7 @@ export function createWebGPUContext(device: GPUDevice, options: WebGPUContextOpt
   function createDrawingBufferTarget(color: GPUTexture, depth: GPUTexture): PassTarget {
     return {
       key: getTargetKey([color.format], DepthStencilFormat),
+      color,
       colorViews: [color.createView()],
       colorFormats: [color.format],
       depthView: depth.createView(),
@@ -706,9 +725,16 @@ export function createWebGPUContext(device: GPUDevice, options: WebGPUContextOpt
     device.queue.submit([encoder.finish()]);
   }
 
+  /** Commands drawing into `target` were recorded (a pass begun, a host's draw) */
+  function markCanvasDrawn(target: PassTarget) {
+    if (canvasContext && target.color && target.color === drawingBuffer?.color) canvasDrawn = target.color;
+  }
+
+  /** Before `encoder` is submitted: the canvas's image copied where the encoder draws into it */
   function savePreservedColor(encoder: GPUCommandEncoder) {
-    const color = colorToPreserve;
-    if (!color) return;
+    const color = canvasDrawn;
+    canvasDrawn = undefined;
+    if (!color || !preserveDrawingBuffer) return;
     if (preservedColor && (preservedColor.width !== color.width || preservedColor.height !== color.height)) {
       preservedColor.destroy();
       preservedColor = undefined;
@@ -731,14 +757,8 @@ export function createWebGPUContext(device: GPUDevice, options: WebGPUContextOpt
       if (!canvasConfigured) return getZeroSizeBuffer();
       // a new texture per frame, presented when the task that rendered into it ends
       const color = canvasContext.getCurrentTexture();
-      if (preserveDrawingBuffer && colorToPreserve !== color) {
-        colorToPreserve = color;
-        setTimeout(() => {
-          if (colorToPreserve === color) colorToPreserve = undefined;
-        });
-        restorePreservedColor(color);
-      }
       if (drawingBuffer?.color !== color) {
+        if (preserveDrawingBuffer) restorePreservedColor(color);
         let depth = drawingBuffer?.depth;
         if (!depth || depth.width !== color.width || depth.height !== color.height) {
           if (depth) release(depth);
@@ -859,6 +879,7 @@ export function createWebGPUContext(device: GPUDevice, options: WebGPUContextOpt
     const colorFormats = colors.map((c) => c!.format);
     const target: PassTarget = {
       key: getTargetKey(colorFormats, depth?.format),
+      color: colors[0]?.getGPUTexture(),
       colorViews,
       colorDepthSlices: colors.map((c) => c!.depthSlice),
       colorFormats,
@@ -1169,6 +1190,7 @@ export function createWebGPUContext(device: GPUDevice, options: WebGPUContextOpt
     passClear = NoClear;
     descriptor.timestampWrites = frameScope?.encoder ? undefined : timerSource?.getTimestampWrites();
     const pass = getCommandEncoder().beginRenderPass(descriptor);
+    markCanvasDrawn(target);
     pass.setBlendConstant(blendConstant);
     if (directPassState) directPassState.rebind(pass);
     else directPassState = createPassState(pass);
@@ -1215,7 +1237,11 @@ export function createWebGPUContext(device: GPUDevice, options: WebGPUContextOpt
   }
 
   /** the render bundle being recorded (`recordRenderBundle`), the draws' state meanwhile */
-  let recording: { state: PassState; failed?: string } | undefined;
+  type BundleRecording = { state: PassState; failed?: string; token?: RecordingToken };
+  let recording: BundleRecording | undefined;
+  const failRecording = (reason: string) => {
+    if (recording) recording.failed ??= reason;
+  };
   /** the draws being captured (`DrawLists.capture`): their state, encoding nothing */
   let capturing: PassState | undefined;
 
@@ -1478,7 +1504,7 @@ export function createWebGPUContext(device: GPUDevice, options: WebGPUContextOpt
       );
     }
     // the draw is skipped: a recording without it would replay without it
-    if (recording) recording.failed ??= 'a pipeline compiling';
+    failRecording('a pipeline compiling');
     return undefined;
   }
 
@@ -1490,7 +1516,8 @@ export function createWebGPUContext(device: GPUDevice, options: WebGPUContextOpt
     return version;
   }
 
-  function recordRenderBundle(draw: () => void): GPURenderBundle | undefined {
+  /** `token` for the items drawn; without, the caller replays the bundle only while no item was updated */
+  function recordRenderBundle(draw: () => void, token?: RecordingToken): GPURenderBundle | undefined {
     const target = passTarget;
     if (!target) throw new Error('recording a render bundle outside of a render pass');
     if (recording) throw new Error('recording a render bundle while recording one');
@@ -1501,7 +1528,7 @@ export function createWebGPUContext(device: GPUDevice, options: WebGPUContextOpt
       depthReadOnly: !!target.depthReadOnly,
       stencilReadOnly: !!target.depthReadOnly && target.hasStencil,
     });
-    const current: { state: PassState; failed?: string } = { state: pass };
+    const current: BundleRecording = { state: pass, token };
     current.state = createBundlePassState(encoder, pass, (what) => {
       current.failed ??= `the ${what} changing`;
     });
@@ -1563,7 +1590,10 @@ export function createWebGPUContext(device: GPUDevice, options: WebGPUContextOpt
       state: ReturnType<ReturnType<typeof asWebGPUGlobalBindings>['getState']>;
       /** `UniformRing.arenaReplacements` when recorded: a replaced arena buffer may be bound by the bundle */
       arenaReplacements: number;
+      /** `token.version` when recorded */
+      version: number;
     };
+    const token: RecordingToken = { version: 0, epoch: -1 };
     const recordings = new Map<string, Recording>();
     return {
       replay: (globals) => {
@@ -1576,11 +1606,13 @@ export function createWebGPUContext(device: GPUDevice, options: WebGPUContextOpt
           state.buffer !== recorded.buffer ||
           state.offset !== recorded.offset ||
           state.textures !== recorded.textures ||
-          recording.arenaReplacements !== ring.arenaReplacements
+          recording.arenaReplacements !== ring.arenaReplacements ||
+          recording.version !== token.version
         ) {
           recordings.delete(passTarget.key);
           return false;
         }
+        token.epoch = ring.epoch;
         executeRenderBundle(recording.bundle);
         return true;
       },
@@ -1590,11 +1622,12 @@ export function createWebGPUContext(device: GPUDevice, options: WebGPUContextOpt
         // copied: the bindings update their state in place
         const { buffer, offset, textures } = asWebGPUGlobalBindings(globals).getState();
         const state = { buffer, offset, textures };
-        const bundle = recordRenderBundle(draw);
+        const bundle = recordRenderBundle(draw, token);
         recordings.delete(target.key);
         if (bundle) {
           if (recordings.size >= MaxDrawListTargets) recordings.delete(recordings.keys().next().value!);
-          recordings.set(target.key, { bundle, state, arenaReplacements: ring.arenaReplacements });
+          const { arenaReplacements } = ring;
+          recordings.set(target.key, { bundle, state, arenaReplacements, version: token.version });
           executeRenderBundle(bundle);
         } else {
           draw();
@@ -1825,6 +1858,10 @@ export function createWebGPUContext(device: GPUDevice, options: WebGPUContextOpt
     samplers,
     stats,
     getPassState,
+    get recordingToken() {
+      return recording?.token;
+    },
+    failRecording,
     getPipeline,
     preparePipeline,
     itemPreparers,
@@ -2187,7 +2224,6 @@ export function createWebGPUContext(device: GPUDevice, options: WebGPUContextOpt
       if (!canvasContext || value === preserveDrawingBuffer) return;
       preserveDrawingBuffer = value;
       if (value) return;
-      colorToPreserve = undefined;
       preservedColor?.destroy();
       preservedColor = undefined;
     },
@@ -2232,10 +2268,12 @@ export function createWebGPUContext(device: GPUDevice, options: WebGPUContextOpt
       passTarget = undefined;
       const t = getPassTarget(target);
       const depth = t.depthView ? options.depth : 'none';
+      const encoder = getCommandEncoder();
+      markCanvasDrawn(t);
       draw({
         backend: 'webgpu',
         device,
-        encoder: getCommandEncoder(),
+        encoder,
         colorView: t.colorViews[0],
         colorFormat: t.colorFormats[0],
         depthView: depth !== 'none' ? t.depthView : undefined,
