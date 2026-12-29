@@ -38,8 +38,13 @@ function setup() {
       ? new DOMRect(50 + +x, top + +y, Number.parseFloat(s.width), Number.parseFloat(s.height))
       : new DOMRect(50, top, 600, 40);
   });
-  vi.spyOn(HTMLElement.prototype, 'offsetWidth', 'get').mockReturnValue(Size.width);
-  vi.spyOn(HTMLElement.prototype, 'offsetHeight', 'get').mockReturnValue(Size.height);
+  // the canvas's element laid out as wide as its box: shown at 1
+  vi.spyOn(HTMLElement.prototype, 'offsetWidth', 'get').mockImplementation(function (this: HTMLElement) {
+    return this === host ? 600 : Size.width;
+  });
+  vi.spyOn(HTMLElement.prototype, 'offsetHeight', 'get').mockImplementation(function (this: HTMLElement) {
+    return this === host ? 40 : Size.height;
+  });
   const port = cardDomPort()(host);
   const box = host.querySelector<HTMLElement>('.seq-hover-card')!;
   const where = () => /translate\(([-\d.]+)px, ([-\d.]+)px\)/.exec(box.style.transform)!.slice(1).map(Number);

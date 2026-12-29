@@ -4,6 +4,7 @@
  * @author David Sehnal <david.sehnal@gmail.com>
  */
 
+import { clientToLocal } from '@molstar/core/util/input/event-offset';
 import { DomHost } from '@molstar/ui/dom/host';
 import { isViewEvent } from './overlay-events.js';
 
@@ -24,10 +25,7 @@ export function headerGestures(
   context: (x: number, y: number, e: MouseEvent) => boolean,
   pressed: (x: number, y: number) => void,
 ): () => void {
-  const local = (e: MouseEvent) => {
-    const r = container.getBoundingClientRect();
-    return [e.clientX - r.left, e.clientY - r.top] as const;
-  };
+  const local = (e: MouseEvent) => clientToLocal<[number, number]>([0, 0], container, e.clientX, e.clientY);
   // an overlay's events are its own (the menu's secondary click opens no menu for the header under it)
   const onContext = (e: MouseEvent) => {
     if (!isViewEvent(container, e)) return;

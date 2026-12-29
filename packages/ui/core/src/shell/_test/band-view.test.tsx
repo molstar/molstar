@@ -56,6 +56,20 @@ const rule = (selector: string) => {
 };
 
 describe('bands drawn', () => {
+  it('the wheel goes on from the view’s own scroll area in a band, and stops at it elsewhere', () => {
+    const m = mountBands();
+    const inner = (ref: string) => m.q(`[data-msui-view="${ref}"] [data-view-body] [data-axis]`)!;
+    expect(inner('track').hasAttribute('data-chain')).toBe(true);
+    // the kept body follows where its view is shown
+    m.shell.place('track', 'beside', 'right');
+    flush();
+    expect(band(m, 'track')?.hidden ?? true).toBe(true);
+    expect(inner('track').hasAttribute('data-chain')).toBe(false);
+    m.shell.place('track', 'band', 'top');
+    flush();
+    expect(inner('track').hasAttribute('data-chain')).toBe(true);
+  });
+
   it('lays each band at its box with its body, a region named by its title', () => {
     const m = mountBands();
     const track = band(m, 'track');

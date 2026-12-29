@@ -58,13 +58,21 @@ export function viewBody(def: ShellViewDef, ctx: ShellViewContext): HTMLElement 
           <ViewHost renderer={def.render} ctx={ctx} class={classes.fillHost} />
         </div>
       ) : (
-        <ScrollArea class={classes.body} contentClass={classes.bodyContent}>
+        <ScrollArea class={classes.body} contentClass={classes.bodyContent} chain={ctx.placement === 'band'}>
           <ViewHost renderer={def.render} ctx={ctx} class={classes.bodyHost} />
         </ScrollArea>
       )}
       <div class={classes.footerSlot} data-view-footer="" />
     </div>
   ) as HTMLElement;
+}
+
+/**
+ * @internal A kept body moved to `placement`: in a band the wheel goes on from its ends to the band's own scroll area
+ * and the page (`ScrollArea`'s `chain`, set as `viewBody` sets it), elsewhere it stops there.
+ */
+export function chainBody(body: HTMLElement, placement: ViewPlacement): void {
+  body.querySelector(':scope > [data-axis]')?.toggleAttribute('data-chain', placement === 'band');
 }
 
 export interface ViewFrameProps {

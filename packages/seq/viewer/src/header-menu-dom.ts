@@ -4,6 +4,7 @@
  * @author David Sehnal <david.sehnal@gmail.com>
  */
 
+import { shownScale } from '@molstar/core/util/input/event-offset';
 import { type MenuItem, openMenu } from '@molstar/ui/components/context-menu/context-menu';
 import type { HeadersBehavior } from './behaviors/headers.js';
 import type { HeaderMenu, HeaderMenuItem, HeaderMenuPortFactory } from './header-entries.js';
@@ -28,7 +29,13 @@ export function contextMenuPort(): HeaderMenuPortFactory {
         close?.();
         const r = container.getBoundingClientRect();
         const seat = place.part === undefined ? undefined : seatOf(container, menu, place.part, behavior);
-        const at = seat ? { below: seat.el } : { x: r.left + place.x, y: r.top + place.y };
+        // the place is in the canvas's px, the menu's point the window's
+        const at = seat
+          ? { below: seat.el }
+          : {
+              x: r.left + place.x * shownScale(r.width, container.offsetWidth),
+              y: r.top + place.y * shownScale(r.height, container.offsetHeight),
+            };
         const itemOf = (it: HeaderMenuItem, i: number): MenuItem => ({
           id: `${it.name}:${i}`,
           label: it.kind === 'state' && it.text ? `${it.label} (${it.text})` : it.label,

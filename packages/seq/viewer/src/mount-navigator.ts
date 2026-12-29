@@ -4,6 +4,7 @@
  * @author David Sehnal <david.sehnal@gmail.com>
  */
 
+import { clientToLocal } from '@molstar/core/util/input/event-offset';
 import { cancelFrameCallback, requestFrameCallback } from '@molstar/ui/dom/frame';
 import { modifiersOf } from '@molstar/seq-viewer/bindings';
 import { CanvasBackend, type CanvasLike, FontCache } from '@molstar/seq-viewer/canvas';
@@ -201,8 +202,9 @@ function mountModel(
   ];
 
   const local = (e: MouseEvent) => {
-    const r = container.getBoundingClientRect();
-    return [e.clientX - r.left, e.clientY - r.top - ReadoutLinePx] as const;
+    const at = clientToLocal<[number, number]>([0, 0], container, e.clientX, e.clientY);
+    at[1] -= ReadoutLinePx;
+    return at;
   };
   // a drag ends wherever the button is released: the window's own listeners while it runs (drag-session.ts)
   const drag = createDragSession(container, () => model.up());

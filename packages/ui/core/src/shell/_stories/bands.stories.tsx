@@ -93,3 +93,9 @@ export const Hover = bandsStory();
  * becomes a band there. Its tab's menu, Move to, lists the same edges.
  */
 export const ByDrag = bandsStory({ setup: (s) => s.move('track', { kind: 'tab', group: 'left' }) });
+
+/**
+ * Wheel. The Track is kept at one line (32 px), less than its two rows. Try: the wheel over it scrolls to the second
+ * row: the view's own scroll area, with nothing to scroll, lets it through to the band's.
+ */
+export const Wheel = bandsStory({ setup: (s) => s.bands.setSize('track', 32) });
