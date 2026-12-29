@@ -54,6 +54,9 @@ takes from it.
   a `static-frame`'s CSS px times the pixel ratio rounded as a `relative-frame`'s shares are. Why: per-pixel buffers
   (the sphere raster's visibility, the pick's targets) are sized from it, and a fractional ratio (1.7) made their sizes
   fractional.
+- **`create` sizes the passes to the drawing buffer** (`Passes.syncSize`): nothing done where the size is theirs. Why: a
+  canvas sized after its context was made, and before its `Canvas3D`, drew nothing until a resize; the passes may be
+  shared with other views.
 
 ## 2. The overlay and the screen layer
 

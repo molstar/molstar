@@ -520,6 +520,8 @@ namespace Canvas3D {
     let output: 'drawing-buffer' | RenderTarget = 'drawing-buffer';
 
     syncCanvasBackground(canvas, p);
+    // the canvas may have been sized since the context made its passes
+    passes.syncSize();
     updateViewport();
     const scene = Scene.create(graphics, passes.draw.transparency, {
       dColorMarker: isMaterialColorMarker(p.renderer, p.marking),
