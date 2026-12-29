@@ -131,6 +131,19 @@ export async function warmImagePass(
   }
 }
 
+/** The pipelines `graphics` compiles from here on held back until the returned function is called */
+export function holdPipelines(graphics: unknown) {
+  const { device } = graphics as { device: GPUDevice };
+  const create = device.createRenderPipelineAsync;
+  let release = () => {};
+  const held = new Promise<void>((resolve) => (release = resolve));
+  device.createRenderPipelineAsync = (descriptor) => held.then(() => create.call(device, descriptor));
+  return () => {
+    device.createRenderPipelineAsync = create;
+    release();
+  };
+}
+
 /** the setup's registry of what a test file leaves (`vitest.setup.ts`): disposed after the file */
 const roots = () =>
   (

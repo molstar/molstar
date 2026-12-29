@@ -569,7 +569,9 @@ export async function createScene(particles?: number) {
           await new Promise((resolve) => setTimeout(resolve, 10));
           hit = canvas.identify(point);
         }
-        if (!hit || hit === 'pending') continue;
+        // failed, not skipped: 64 of them would outlast the test, its plugin left to the ones after it
+        if (hit === 'pending') throw new Error(`${type}: the pick at ${x}, ${y} did not come back`);
+        if (!hit) continue;
         picks.push({ group: hit.id.groupId, loci: data.getLoci(hit.id), position: Vec3.clone(hit.position) });
       }
     }

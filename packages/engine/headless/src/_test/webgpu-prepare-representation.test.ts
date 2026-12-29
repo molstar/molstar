@@ -32,7 +32,7 @@ import { createVolumeRepresentationParams } from '@molstar/engine/state/helpers/
 import { VolumeRepresentation3D } from '@molstar/engine/state/transforms/volume/representation';
 import { getTreePrecompileList } from '@molstar/engine/state/precompile';
 import { ParticlesRepresentation3D } from '@molstar/engine/state/transforms/particles/representation';
-import { createWebGPUPlugin } from './webgpu-plugin.js';
+import { createWebGPUPlugin, holdPipelines } from './webgpu-plugin.js';
 import { WebGPU } from './webgpu-module.js';
 
 const readExample = (name: string) =>
@@ -289,14 +289,16 @@ describe.skipIf(!WebGPU.module)('representations prepared while they build on We
       frame();
       await pending.whenReady();
       const protein = await loadStructure(plugin, '1cbs_updated.cif');
+      // those prepared while it builds still compile once it is committed: held, a fast compile is done by then
+      const compile = holdPipelines(canvas.graphics);
       await plugin.builders.structure.representation.addRepresentation(protein, { type: 'ball-and-stick' });
-      // Dawn compiles one pipeline after the other: those prepared while it built still compile
       expect(pending.isReady()).toBe(false);
       const skipped = stats.skippedDraws;
       const drawn = calls();
       frame();
       expect(stats.skippedDraws).toBe(skipped);
       expect(calls()).toBe(drawn);
+      compile();
       await pending.whenReady();
       frame();
       expect(stats.skippedDraws).toBe(skipped);
