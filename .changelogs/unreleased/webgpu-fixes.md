@@ -5,3 +5,5 @@
   geometries were affected: meshes (cartoons, surfaces) by both, spheres, cylinders, lines and text by their instances
 - Fix frames dropped on WebGPU with a canvas shared by several views (`setPreserveDrawingBuffer`): a frame could copy
   the canvas texture of the frame before
+- Fix an unhandled promise rejection on WebGPU where a viewer is disposed while a molecular surface it computed is still
+  read back
