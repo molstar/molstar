@@ -5,7 +5,7 @@
 - [5.x] Reflected light takes on the color of the surface it falls on: a black surface beside a red one no longer glows
   red, and the reflecting surface's color no longer counts twice
 - [5.x] Reflected light is no longer up to half too dark: rays went on from beneath the surface they met (1cbs in gray,
-  the difference from exactly computed light in 0–255 levels: as spacefill 14.6 → 8.9, as a surface 16.8 → 9.7)
+  the difference from exactly computed light in 0–255 levels: as spacefill 14.6 → 9.0, as a surface 16.8 → 10.2)
 - [5.x] An emissive object that nothing covers is as bright with illumination on as with it off: its emission was added
   twice (on WebGL a third time with `ignoreLight`), so it is dimmer than before (a lone sphere with `emissive` 0.25, its
   red in 0–255: 208 → 168, as without illumination)

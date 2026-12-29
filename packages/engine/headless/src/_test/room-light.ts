@@ -352,6 +352,7 @@ export async function expectCapsFlat(plugin: HeadlessPluginContext) {
     const distance = Vec3.distance(camera.state.position, camera.state.target);
     camera.setFixedClip({ near: distance, far: distance + 10 });
     images.push(await readCanvas(plugin));
+    camera.setFixedClip(undefined);
   }
   const { width, height } = CanvasSize;
   let [most, brightest] = [0, 0];
@@ -483,7 +484,7 @@ export async function expectReflectedOutdoors(plugin: HeadlessPluginContext) {
     }
   });
   expect(tint.length).toBeGreaterThan(300);
-  // 11 of 255, all of it off where bounces get the same light from everywhere; 0.1 off on WebGL, 0.3 on WebGPU
+  // 35 of 255 on WebGPU, 34 on WebGL, and 1.5 and 0.8 off; 9.7 where bounces get the same light from everywhere
   expect(getMean(tint)).toBeGreaterThan(8);
   expect(Math.abs(getMean(tintOff))).toBeLessThan(3);
   return true;

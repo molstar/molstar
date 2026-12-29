@@ -296,31 +296,17 @@ float getSlopeShift(const in vec2 slope, const in float viewZ, const in vec2 coo
     #endif
 }
 
-vec2 binarySearch(const in vec2 slope, inout vec3 dir, inout vec3 hitPos) {
-    float rayHitDepthDifference;
-    vec2 coords;
-
-    dir *= 0.5;
-    hitPos -= dir;
-
+// brings together where a ray was last \`seen\` before a surface and where it was first \`hidden\` behind one
+void binarySearch(inout vec3 seen, inout vec3 hidden) {
     for (int i = 0; i < MaxRefineSteps; i++) {
         if (i == uRefineSteps) break;
-        coords = clampToRead(viewSpaceToScreenSpace(hitPos));
-        float depth = getDepth(coords);
-        float z = getViewZ(depth);
-        rayHitDepthDifference = z + getSlopeShift(slope, hitPos.z, coords) - hitPos.z;
-
-        dir *= 0.5;
-        if (rayHitDepthDifference >= 0.0) {
-            hitPos -= dir;
+        vec3 middle = 0.5 * (seen + hidden);
+        if (getViewZ(getDepth(clampToRead(viewSpaceToScreenSpace(middle)))) >= middle.z) {
+            hidden = middle;
         } else {
-            hitPos += dir;
+            seen = middle;
         }
     }
-
-    coords = clampToRead(viewSpaceToScreenSpace(hitPos));
-
-    return coords;
 }
 
 // a ray: at \`t\` it is at \`origin + dir * t\`, projected to the xyw \`h + dh * t\`
@@ -332,13 +318,14 @@ struct Ray {
 };
 
 // what a ray came to (\`rayMarch\`): whether nothing, where it was last looked at, the uv read there, how far on from the
-// look before, and the slope along which the depth there was taken to it (\`getSlopeShift\`)
+// look before, how large a pixel is where it started, and whether it is still within a few pixels of there
 struct Hit {
     bool missed;
     vec3 position;
     vec2 coords;
     float stride;
-    vec2 slope;
+    float pixel;
+    bool near;
 };
 
 // where a ray is at \`t\`: the uv read there, its view z, \`t\`
@@ -466,7 +453,7 @@ Hit rayMarch(const in vec3 origin, const in vec3 dir, const in vec2 startSlope, 
     float pixel = getPixelSize(origin);
     // nothing is drawn past the near and the far plane: there the ray left the scene
     float end = (dir.z < 0.0 ? uFar + origin.z : -uNear - origin.z) / max(abs(dir.z), 1e-6);
-    Hit hit = Hit(true, origin, vec2(0.0), 0.0, vec2(0.0));
+    Hit hit = Hit(true, origin, vec2(0.0), 0.0, pixel, false);
 
     vec2 start = viewSpaceToScreenSpace(origin);
     float t = 0.0;
@@ -482,16 +469,14 @@ Hit rayMarch(const in vec3 origin, const in vec3 dir, const in vec2 startSlope, 
         vec4 point = getPoint(ray, t);
         hit.coords = point.xy;
         // more than a few pixels away the surface read is another
-        bool near = all(lessThanEqual(abs(point.xy - start) * uTexSize, vec2(4.0)));
+        hit.near = all(lessThanEqual(abs(point.xy - start) * uTexSize, vec2(4.0)));
         float z = getViewZ(getDepth(point.xy));
-        hit.slope = near ? startSlope : vec2(0.0);
-        float behind = z + getSlopeShift(hit.slope, point.z, point.xy) - point.z;
+        float behind = z + getSlopeShift(hit.near ? startSlope : vec2(0.0), point.z, point.xy) - point.z;
         if (behind >= 0.0) {
             float limit = max(thickness > 0.0 ? thickness : getSurfaceThickness(point.xy, z), abs(dir.z) * hit.stride);
             // nearer it may be another too, one that meets the ray's there: hit only if its own plane is as well
-            if (near && behind < limit) {
-                hit.slope = getTexelSlope(point.xy);
-                behind = z + getSlopeShift(hit.slope, point.z, point.xy) - point.z;
+            if (hit.near && behind < limit) {
+                behind = z + getSlopeShift(getTexelSlope(point.xy), point.z, point.xy) - point.z;
             }
             if (behind >= leeway * t && behind < limit) {
                 hit.missed = false;
@@ -551,7 +536,7 @@ Hit rayMarch(const in vec3 origin, const in vec3 dir, const in vec2 startSlope, 
             if (surfaceB.x < b.z - pixel) leeway = 0.0;
             if (isA || isB) {
                 hit.missed = false;
-                hit.slope = vec2(0.0);
+                hit.near = false;
                 hit.stride = isA ? strideA : strideB;
                 t = isA ? a.w : b.w;
                 hit.coords = isA ? a.xy : b.xy;
@@ -573,16 +558,16 @@ void trace(in vec3 rayPos, in vec3 rayDir, const in vec2 slope, const in bool bo
     int steps = bounced ? (uSteps > 30 ? uSteps / 5 : 6) : uSteps;
     Hit hit = rayMarch(rayPos, rayDir, slope, 0.0, 0.0, 0.0, nearSteps, steps);
 
-    // searched for between the last two looks
-    vec3 hitPos = hit.position;
+    // it went behind a surface between the last two looks
+    vec3 hidden = hit.position;
+    vec3 seen = hidden - rayDir * hit.stride;
     vec2 coords = hit.coords;
-    if (!hit.missed && uRefineSteps > 0) {
-        vec3 last = rayDir * hit.stride;
-        coords = binarySearch(hit.slope, last, hitPos);
+    if (!hit.missed && !hit.near) {
+        binarySearch(seen, hidden);
+        coords = clampToRead(viewSpaceToScreenSpace(hidden));
     }
-    // the search ended beside the surface: it is where the look was
+    // (the look read a surface beside)
     if (!hit.missed && isBackground(getDepth(coords))) {
-        hitPos = hit.position;
         coords = getSurfaceTexel(hit.coords);
     }
 
@@ -592,17 +577,23 @@ void trace(in vec3 rayPos, in vec3 rayDir, const in vec2 slope, const in bool bo
     hitInfo.position = getTexelPosition(coords);
     hitInfo.normal = -unpackRGBAToNormal(normal);
     hitInfo.slope = getSlope(hitInfo.position, hitInfo.normal);
-    // met from behind it is the surface's back, as far off as the ray came (\`effects.md §4\`)
-    if (dot(hitInfo.normal, rayDir) > 0.0) {
-        hitInfo.position = hitPos;
-        hitInfo.normal = -hitInfo.normal;
+    // its back or far behind its front, a side that is not drawn: a wall where the ray went behind it (\`effects.md §4\`)
+    float depth = getDepth(coords);
+    float behind = getViewZ(depth) + getSlopeShift(hitInfo.slope, hidden.z, coords) - hidden.z;
+    bool isWall = behind > hit.pixel + distance(seen, hidden) || dot(hitInfo.normal, rayDir) > 0.0;
+    if (isWall) {
+        hitInfo.normal = normalize(vec3(-rayDir.xy, 0.0625));
+        hitInfo.slope = vec2(0.0);
+    }
+    // goes on from where it was, beside an outline that is not at the texel
+    if (isWall || !hit.near) {
+        hitInfo.position = seen;
     }
     hitInfo.color = color.rgb;
     // (onto others twice what it shows itself: a stronger glow around it)
     hitInfo.emissive = color.rgb * normal.a * 2.0;
 
     // the background is no surface, whatever color it is cleared to
-    float depth = getDepth(coords);
     if (isBackground(depth)) {
         hitInfo.missed = true;
     }

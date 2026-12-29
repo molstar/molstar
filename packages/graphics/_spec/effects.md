@@ -258,11 +258,18 @@ surface is lit with, so a surface nothing occludes looks as it is shaded.
     cost more than those from the pixel, for a seventh of the error left.
 - **Rays march in the target's uv, by the view's projection carried onto the target** (§5; the trace's `uProjection` and
   `uInvProjection`, the denoise's `uEye`): carried over once a frame, not at every step of a ray.
-- **A bounced ray starts on the surface it met, as the depth has it** (`trace`), not where the search for the hit ended.
-  Why: the search ends a part of the way between two looks off the surface, as often beneath it, where the surface
-  blocks the ray: reflected light was lost, up to half of it by few looks. A surface that is met from behind turns its
-  back, its normal the other way around, and there the ray goes on from where the search ended, short of the surface.
-  Why: from the front the light of the front came off the back.
+- **A bounced ray goes on from where the ray was last in front of what it met** (`trace`): the search for a hit keeps
+  the last place in front of a surface and the first behind one (`binarySearch`), and the texel at the second gives the
+  color and the normal. Within the ray's first pixels, where its look goes by the slope of the surface (`rayMarch`), it
+  goes on from the texel's surface. Why: from beneath a surface the ray is blocked at once, and reflected light was
+  lost, up to half of it by few looks; the texel's surface is beside an outline often far in front of the ray.
+- **A ray that goes far behind a front met a side that the image does not show** (`trace`): it is more than a pixel and
+  the search's last step behind the front, taken along its slope, or meets it from behind. It goes on as off an upright
+  wall that faces it, in the front's color, tilted to the viewer by 1/16. Why: by the front's normal, or by that of
+  whatever surface is beside it, the dark sides of a packed structure's atoms were as bright as their fronts, but not
+  right beside an outline: a black line around every atom, most of all by ambient light alone. Upright, whole molecules
+  were too dark by 1 level of 255 more; tilted by more, the light from the viewer's side comes off the sides that are
+  turned from it.
 - **The ambient light that a bounced ray's surface gets is the room's there, by its normal**, where a room lights the
   scene (`environment.md §3`).
 - **A ray past the near or the far plane left the scene, and so did one that meets nothing.** Why: nothing is drawn
@@ -323,8 +330,8 @@ surface is lit with, so a surface nothing occludes looks as it is shaded.
 - **The shaders are written twice** (GLSL, WGSL) and compute the same: a change is made in both, each backend with a
   test of its own for a lone atom (as a coarse mesh too), a shadow on a coarse mesh, the contact of atoms, atoms
   standing apart, the light of each light (in part of a canvas, from behind something far off and of strong lights too)
-  and reflected light against light cast exactly, the color of reflected light, the cells, the noise and the denoise
-  (`webgl-illumination`, `webgpu-illumination`).
+  and reflected light (between layers of atoms too) against light cast exactly, the color of reflected light, the cells,
+  the noise and the denoise (`webgl-illumination`, `webgpu-illumination`).
 - **They differ in how they march.** In GLSL one call of `rayMarch` serves every bounce, and its loops end at the most
   that the params allow, left at the uniforms (`uSteps`): one program whatever the quality. Why: Direct3D's compiler
   puts every call in place, and a second one doubles its time, over a second already; WebGL1's loops need constants, and

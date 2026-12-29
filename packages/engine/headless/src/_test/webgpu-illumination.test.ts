@@ -27,6 +27,7 @@ import {
   Coarse,
   createTicks,
   expectDarkBacks,
+  expectDarkSides,
   expectDenoisedImage,
   expectEmittedOnce,
   expectFacetsUnoccluded,
@@ -52,6 +53,7 @@ import {
   traceBowl,
   traceDenoised,
   traceEmitter,
+  traceLayers,
   traceNoise,
   traceOverWhite,
   traceRidge,
@@ -281,6 +283,15 @@ describe.skipIf(!WebGPU.module)('illumination on WebGPU', () => {
     const plugin = await createWebGPUPlugin(DefaultPluginSpec(), Size);
     try {
       expectDarkBacks(plugin, (await traceBetween(plugin))!);
+    } finally {
+      plugin.dispose();
+    }
+  });
+
+  it('takes no light off the sides of surfaces that the image does not show', async () => {
+    const plugin = await createWebGPUPlugin(DefaultPluginSpec(), Size);
+    try {
+      expectDarkSides(plugin, (await traceLayers(plugin))!);
     } finally {
       plugin.dispose();
     }

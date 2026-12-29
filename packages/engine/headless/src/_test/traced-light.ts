@@ -191,19 +191,19 @@ const Quality: Partial<IlluminationProps> = { rendersPerFrame: [1, 1], steps: 64
 
 /**
  * The light of each of `atoms` by its pixels, after `rays` rays a pixel; undefined where the backend cannot trace.
- * `closer`: from close by (`comeCloser`)
+ * `closer`: from close by, at half the distance or at this share of it (`comeCloser`)
  */
 export async function traceAtoms(
   plugin: HeadlessPluginContext,
   atoms: readonly Atom[],
-  options: Partial<IlluminationProps> & AtomDrawing & { rays: number; closer?: boolean },
+  options: Partial<IlluminationProps> & AtomDrawing & { rays: number; closer?: true | number },
 ): Promise<TracedPixel[][] | undefined> {
   const { rays, closer, view, lights, ambientIntensity, exposure, colorSpace, environment, typeParams, ...props } =
     options;
   const drawing = { view, lights, ambientIntensity, exposure, colorSpace, environment, typeParams };
   const maxIterations = Math.ceil(Math.log2(rays));
   await showAtoms(plugin, atoms, { ...Quality, maxIterations, denoise: false, ...props }, drawing);
-  if (closer) comeCloser(plugin);
+  if (closer) comeCloser(plugin, closer === true ? undefined : closer);
   const { graphics, camera, setProps } = plugin.canvas3d!;
   setProps({ cameraFog: { name: 'off', params: {} } });
   const { frame, warmUp } = createTicks(plugin);
@@ -563,10 +563,10 @@ export function expectEmittedOnce(plugin: HeadlessPluginContext, pixels: readonl
   // 0.2 of 255 on WebGPU, 0.1 on WebGL; 29 where the compose adds all of the emission to the shading that has it, -20
   // where it adds none, -6 where it adds what is missing as at an exposure of 1
   expect(Math.abs(arraySum(over) / over.length)).toBeLessThan(1.5 / 255);
-  // 1.46 on WebGPU, 1.47 on WebGL (part of it is hidden from the eye, so rays miss it there); 0.73 of what it shows
-  // itself, 1.05 as at an exposure of 1
-  expect(onOthers.traced / onOthers.cast).toBeGreaterThan(1.25);
-  expect(onOthers.traced / onOthers.cast).toBeLessThan(1.7);
+  // 1.82 on WebGPU, 1.83 on WebGL (some rays miss the part of it that is hidden from the eye); 0.91 of what it shows
+  // itself, 1.30 as at an exposure of 1
+  expect(onOthers.traced / onOthers.cast).toBeGreaterThan(1.55);
+  expect(onOthers.traced / onOthers.cast).toBeLessThan(2.1);
 }
 
 /** A white atom that gives off as much light as it is lit with, in linear light, for `expectOverWhite` */
@@ -598,6 +598,12 @@ const Between: readonly Atom[] = [
   { position: [5, 0, 7], color: Color(0xe0f0f0) },
 ];
 
+/** A layer of atoms and four in front of it, whose sides away from the viewer are dark: a packed structure's */
+const Layers: readonly Atom[] = [
+  ...Array.from({ length: 16 }, (_, i) => [((i % 4) - 1.5) * 4.8, (Math.floor(i / 4) - 1.5) * 4.8, 0] as const),
+  ...Array.from({ length: 4 }, (_, i) => [((i % 2) - 0.5) * 8, (Math.floor(i / 2) - 0.5) * 8, 5.5] as const),
+].map((position, i) => ({ position, color: Color(0xf0f0f0 - i * 0x040000) }));
+
 /** A light from the viewer: it reaches no surface's back */
 const FrontLight: RendererProps['light'] = [{ inclination: 180, azimuth: 0, color: Color(0xffffff), intensity: 1 }];
 
@@ -605,6 +611,11 @@ const FrontLight: RendererProps['light'] = [{ inclination: 180, azimuth: 0, colo
 export function traceBowl(plugin: HeadlessPluginContext) {
   const quality = { rays: 64, steps: 24, refineSteps: 0 };
   return traceAtoms(plugin, Bowl, { ...quality, closer: true, lights: SideLights, shadowEnable: true });
+}
+
+/** The ambient light alone between two layers of atoms, for `expectDarkSides` */
+export function traceLayers(plugin: HeadlessPluginContext) {
+  return traceAtoms(plugin, Layers, { rays: 64, closer: 0.25, lights: [], ambientIntensity: 1, shadowEnable: false });
 }
 
 /** The light of an atom between the backs of two others, for `expectDarkBacks` */
@@ -643,8 +654,7 @@ function getReflectedOver(
 export function expectReflected(plugin: HeadlessPluginContext, pixels: readonly (readonly TracedPixel[])[]) {
   const over = getReflectedOver(plugin, Bowl, pixels).flat();
   expect(over.length).toBeGreaterThan(100);
-  // 0.5 of 255 on WebGPU, 0.4 on WebGL; 2.7 and 2.6 where a ray goes on from where it was found to hit, not from the
-  // surface itself; 7.6 where only the first pixels of a ray are looked at
+  // 0.7 of 255 on both backends; 2.6 where only the first pixels of a bounced ray are looked at
   expect(Math.abs(arraySum(over) / over.length)).toBeLessThan(1.5 / 255);
 }
 
@@ -652,8 +662,20 @@ export function expectReflected(plugin: HeadlessPluginContext, pixels: readonly 
 export function expectDarkBacks(plugin: HeadlessPluginContext, pixels: readonly (readonly TracedPixel[])[]) {
   const [over] = getReflectedOver(plugin, Between, pixels);
   expect(over.length).toBeGreaterThan(20);
-  // 2.0 of 255 on WebGPU, 1.1 on WebGL; 17 and more where the ray goes on from the front, 20 as off it
+  // 0.4 of 255 on WebGPU, 0.6 on WebGL; 7.0 where the ray goes on as off the front
   expect(Math.abs(arraySum(over) / over.length)).toBeLessThan(5 / 255);
+}
+
+/**
+ * The atoms of a layer get as much light off the sides that those in front turn to them, which the image does not show,
+ * as paths cast at them bring. `pixels`: by `traceLayers`
+ */
+export function expectDarkSides(plugin: HeadlessPluginContext, pixels: readonly (readonly TracedPixel[])[]) {
+  const over = getReflectedOver(plugin, Layers, pixels).slice(0, 16).flat();
+  expect(over.length).toBeGreaterThan(100);
+  // 3.6 of 255 on WebGPU, 1.2 on WebGL; 5.1 where the ray goes on as off the front, 8.9 where only a side met from
+  // behind is taken for one not shown, 9.0 where the ray goes on from the texel, 20 where from behind the surface
+  expect(Math.abs(arraySum(over) / over.length)).toBeLessThan(4.5 / 255);
 }
 
 /** The most a pixel's `a` is over its `b`, in any channel */
@@ -678,12 +700,12 @@ export interface Noise {
   readonly pixels: number;
 }
 
-/** The camera of `plugin`'s canvas at half its distance from the scene, whose few atoms then fill the view */
-export function comeCloser(plugin: HeadlessPluginContext) {
+/** The camera of `plugin`'s canvas at `share` of its distance from the scene, whose few atoms then fill the view */
+export function comeCloser(plugin: HeadlessPluginContext, share = 0.5) {
   const canvas = plugin.canvas3d!;
   canvas.commit(true);
   const { position, target } = canvas.camera.state;
-  canvas.camera.setState({ position: Vec3.lerp(Vec3(), target, position, 0.5) }, 0);
+  canvas.camera.setState({ position: Vec3.lerp(Vec3(), target, position, share) }, 0);
 }
 
 /** The cup of atoms filling `plugin`'s canvas */

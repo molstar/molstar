@@ -15,6 +15,7 @@ import {
   Bonded,
   Coarse,
   expectDarkBacks,
+  expectDarkSides,
   expectDenoisedImage,
   expectEmittedOnce,
   expectFacetsUnoccluded,
@@ -39,6 +40,7 @@ import {
   traceBowl,
   traceDenoised,
   traceEmitter,
+  traceLayers,
   traceNoise,
   traceOverWhite,
   traceRidge,
@@ -130,6 +132,10 @@ describe.skipIf(!glModule)('illumination on WebGL', { tags: ['medium'] }, () => 
 
   it('takes a surface that a ray meets from behind for its back', async (ctx) => {
     expectDarkBacks(plugin, (await traceBetween(plugin)) ?? skip(ctx));
+  });
+
+  it('takes no light off the sides of surfaces that the image does not show', async (ctx) => {
+    expectDarkSides(plugin, (await traceLayers(plugin)) ?? skip(ctx));
   });
 
   it('gives reflected light the color of the surface it falls on', async (ctx) => {
