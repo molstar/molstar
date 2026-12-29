@@ -60,6 +60,14 @@ export interface TileView {
 
 export namespace ImageTiles {
   /**
+   * The height a view drawn `drawnHeight` pixels high has where shown as laid out, `shownScale` the scale it is shown at
+   * (`Canvas3D.shownScale`): what an image takes its scale by, and its tiles' reach, so that both count alike
+   */
+  export function laidOutHeight(drawnHeight: number, shownScale: number) {
+    return drawnHeight / shownScale;
+  }
+
+  /**
    * The scale a pass at a reduced resolution renders at: `scale` rounded down to a power of two (at most 1), so that its
    * texels are whole frame pixels in a power-of-two grid a tile's aligned origin keeps; one rule for the canvas and
    * images, whole or tiled, so that tiling never changes the look

@@ -332,7 +332,7 @@ export class PickPass {
     if (b.drawing ? overlay.isPicked : overlay.hasObjects) {
       // the overlay is drawn over the scene, so it takes its pixels: the scene's depth is cleared; where it is behind
       // the scene, its occluded alpha decides (the scene's depth of the last draw, see `apply_occlusion`)
-      const overlayCamera = b.drawing ? overlay.getCamera(camera) : camera;
+      const overlayCamera = b.drawing ? overlay.getCamera(camera, helper.screen.pixelRatio) : camera;
       // the clear's pipeline prepared (a clear inside the pass, WebGPU: a draw)
       b.clear({ depth: 0 }, () => renderer.clearDepth());
       if (b.drawing) renderer.update(overlayCamera, overlay.scene, frame);

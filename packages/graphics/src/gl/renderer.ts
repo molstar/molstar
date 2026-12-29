@@ -245,7 +245,12 @@ interface Renderer {
   setViewport: (x: number, y: number, width: number, height: number) => void;
   setTransparentBackground: (value: boolean) => void;
   setDrawingBufferSize: (width: number, height: number) => void;
-  setPixelRatio: (value: number) => void;
+  /**
+   * `value`: the pixels of the target per CSS pixel of the view (lines and points sized in pixels); `viewRatio`: those
+   * of the camera's viewport (screen-sized objects: `uCssHeight`), another where the target is of another resolution (a
+   * pick). Set for each frame, pick and image: the scale a view is shown at is in both, the context's ratio is not it
+   */
+  setPixelRatio: (value: number, viewRatio?: number) => void;
   setOcclusionTest: (f: ((s: Sphere3D) => boolean) | null) => void;
   /**
    * The views updated from here on an image's renders (`LodView.still`): they tell nothing of what they want, the
@@ -719,6 +724,7 @@ namespace Renderer {
 
       uXrayEdgeFalloff: ValueCell.create(p.xrayEdgeFalloff),
       uCssHeight: ValueCell.create(1),
+      uDrawnCssHeight: ValueCell.create(1),
       uFrameRect: ValueCell.create(Vec4.create(0, 0, 1, 1)),
       uOccluderNear: ValueCell.create(1),
       uOccluderFar: ValueCell.create(10000),
@@ -1132,6 +1138,8 @@ namespace Renderer {
     const cullOwnPlane = Plane3D();
     /** the level scales and the camera plane of each camera's last update not frozen (`RendererProps.freezeLevels`) */
     const levelViews = new WeakMap<RenderCamera, { depthScale: number; pixelSize: number; cameraPlane: Plane3D }>();
+    /** `setPixelRatio`'s `viewRatio`; the context's until set */
+    let viewPixelRatio: number | undefined;
     const culling = createGpuCulling({
       ctx,
       props: p,
@@ -1182,7 +1190,9 @@ namespace Renderer {
       const { cullView } = camera;
       if (cullView) Frustum3D.copy(frustum, cullView.frustum);
       else Frustum3D.fromProjectionMatrix(frustum, camera.projectionView);
-      ValueCell.updateIfChanged(globalUniforms.uCssHeight, camera.viewport.height / ctx.pixelRatio);
+      const drawnCssHeight = camera.viewport.height / ctx.pixelRatio;
+      ValueCell.updateIfChanged(globalUniforms.uDrawnCssHeight, drawnCssHeight);
+      ValueCell.updateIfChanged(globalUniforms.uCssHeight, camera.viewport.height / (viewPixelRatio ?? ctx.pixelRatio));
       // the frame a tile is part of (`RenderCamera.crop`), else the viewport its own: the tile's offset from the frame's
       // bottom-left (the crop's is from its top-left), as fragment coordinates count; in the target's pixels, scaled as
       // the renderer's viewport is to the camera's (picking at a reduced scale; the volumes' and the clip ghost's
@@ -1215,13 +1225,9 @@ namespace Renderer {
         lodView.pixelSize = levelView.pixelSize;
         Plane3D.copy(cameraPlane, levelView.cameraPlane);
       } else {
-        // levels of detail by size on screen: in CSS pixels, of the camera's viewport (not a pass's target)
-        LodView.set(
-          lodView,
-          camera.projection,
-          camera.viewport.height / ctx.pixelRatio,
-          camera.state.mode === 'orthographic',
-        );
+        // levels of detail by size on screen: in CSS pixels, of the camera's viewport (not a pass's target), as drawn
+        // whatever scale the view is shown at (canvas.md §4)
+        LodView.set(lodView, camera.projection, drawnCssHeight, camera.state.mode === 'orthographic');
 
         Plane3D.copy(cameraPlane, ownPlane);
         let view = levelViews.get(camera);
@@ -1995,8 +2001,9 @@ namespace Renderer {
           ValueCell.update(globalUniforms.uDrawingBufferSize, Vec2.set(drawingBufferSize, width, height));
         }
       },
-      setPixelRatio: (value: number) => {
+      setPixelRatio: (value: number, viewRatio = value) => {
         ValueCell.update(globalUniforms.uPixelRatio, value);
+        viewPixelRatio = viewRatio;
       },
       setOcclusionTest: (f: ((s: Sphere3D) => boolean) | null) => {
         isOccluded = f;

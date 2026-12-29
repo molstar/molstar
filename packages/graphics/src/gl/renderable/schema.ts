@@ -469,10 +469,15 @@ export const GlobalUniformSchema = {
   uModelScale: GlobalUniformSpec('f'),
   uDrawingBufferSize: GlobalUniformSpec('v2'),
   /**
-   * the camera viewport's height in CSS pixels (not a pass target's): screen-sized objects (`uScreenSize`) are the same
-   * size in every pass of a frame (the pick at its scale)
+   * the camera viewport's height in the view's CSS pixels (not a pass target's), as `Renderer.setPixelRatio` counts
+   * them: screen-sized objects (`uScreenSize`) are the same size in every pass of a frame (the pick at its scale)
    */
   uCssHeight: GlobalUniformSpec('f'),
+  /**
+   * the camera viewport's height in the device's CSS pixels, whatever scale the view or an image is drawn at: what goes
+   * by the pixels drawn (`LodView`'s height: the levels of detail, a far tube's least width, the site colors)
+   */
+  uDrawnCssHeight: GlobalUniformSpec('f'),
 
   uCameraPosition: GlobalUniformSpec('v3'),
   uCameraDir: GlobalUniformSpec('v3'),

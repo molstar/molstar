@@ -485,6 +485,10 @@ describe('`camera.perPixel`', () => {
     // a move by a command, the model told before its frame
     await p.run('camera.set', { camera: { position: [0, 0, 25] }, durationMs: 0 });
     expect(drawn()).toBeCloseTo(at / 4, 9);
+    // the view shown at half its size: a CSS pixel of it is half as many of the canvas's
+    Object.assign(standIn.canvas3d, { shownScale: 0.5 });
+    expect(drawn()).toBeCloseTo(at / 8, 9);
+    Object.assign(standIn.canvas3d, { shownScale: 1 });
     camera.setState({ position: Vec3.create(0, 0, 50) }, 0);
     (standIn.context as unknown as { contextLost: { next(v: number): void } }).contextLost.next(0);
     expect(perPixel.value).toBeUndefined();

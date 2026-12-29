@@ -2,6 +2,7 @@
  * Copyright (c) 2026 mol* contributors, licensed under MIT, See LICENSE file for more info.
  *
  * @author Alexander Rose <alexander.rose@weirdbyte.de>
+ * @author David Sehnal <david.sehnal@gmail.com>
  */
 
 /**
@@ -20,7 +21,7 @@ export const assign_site_color_wgsl = (tableBase: string, instanceScale: string,
     {
         let siteColorDepth = select(max(-mvPosition.z, uGlobal.uNear), 1.0, uGlobal.uIsOrtho == 1.0);
         let siteColorRadius = radius / max(${instanceScale} * ${lodFactor}, 1e-6);
-        let siteColorPixels = siteColorRadius * uGlobal.uProjection[1][1] * 0.5 * uGlobal.uCssHeight / siteColorDepth;
+        let siteColorPixels = siteColorRadius * uGlobal.uProjection[1][1] * 0.5 * uGlobal.uDrawnCssHeight / siteColorDepth;
         let siteColorRange = uMaterial.uSiteColorRange;
         let siteColorT = smoothstep(siteColorRange.x, max(siteColorRange.y, siteColorRange.x + 0.001), siteColorPixels);
         if (siteColorT > 0.0) {

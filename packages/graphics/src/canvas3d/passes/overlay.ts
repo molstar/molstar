@@ -19,8 +19,8 @@ import type { Frame } from '@molstar/graphics/gl/renderable';
 
 /** `prepareLayerCulls` of the overlay alone: also of a pick's, where no frame draws it but it can be picked */
 export function prepareOverlayCull(renderer: Renderer, camera: ICamera, helper: Helper, frame: Frame) {
-  const { overlay } = helper;
-  renderer.update(overlay.getCamera(camera), overlay.scene, frame);
+  const { overlay, screen } = helper;
+  renderer.update(overlay.getCamera(camera, screen.pixelRatio), overlay.scene, frame);
   renderer.prepareCullView(overlay.scene);
 }
 
@@ -116,7 +116,7 @@ export class OverlayPass {
       overlay.occluderDepth = depth;
       overlay.occluderDepthAlpha = depthAlpha;
       renderer.clearDepth();
-      const overlayCamera = overlay.getCamera(camera);
+      const overlayCamera = overlay.getCamera(camera, helper.screen.pixelRatio);
       renderer.update(overlayCamera, scene, frame);
       // what the scene's depth hides is drawn
       const occlusionTest = renderer.occlusionTest;
