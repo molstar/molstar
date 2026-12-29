@@ -6,6 +6,7 @@
  * @author Gianluca Tomasello <giagitom@gmail.com>
  * @author Herman Bergwerf <post@hbergwerf.nl>
  * @author Adam Midlik <midlik@gmail.com>
+ * @author Ivan Niukanen <57656076+niukanen1@users.noreply.github.com>
  */
 
 import { BehaviorSubject, Subject, Subscription, debounceTime, merge } from 'rxjs';
@@ -385,8 +386,10 @@ interface Canvas3D {
     readonly resized: BehaviorSubject<any>
 
     handleResize(): void
-    /** performs handleResize on the next animation frame */
+    /** Resize on the next frame. */
     requestResize(): void
+    /** Try to draw immediately if the drawing buffer has already changed. */
+    requestResize(immediate: boolean): void
     /** Focuses camera on scene's bounding sphere, centered and zoomed. */
     requestCameraReset(options?: Canvas3DCameraResetOptions): void
     readonly camera: Camera
@@ -685,8 +688,8 @@ namespace Canvas3D {
 
             let resized = false;
             if (resizeRequested) {
-                handleResize(false);
                 resizeRequested = false;
+                handleResize(false);
                 resized = true;
             }
 
@@ -804,6 +807,7 @@ namespace Canvas3D {
         let forceDrawAfterAllCommited = false;
         let drawPaused = false;
         let isContextLost = false;
+        let drawing = false;
 
         function draw(options?: { force?: boolean, isSynchronous?: boolean, xrFrame?: XRFrame }) {
             if (drawPaused || isContextLost) return;
@@ -811,8 +815,13 @@ namespace Canvas3D {
                 forceNextRender = true;
                 return;
             }
-            if (render(!!options?.force, options?.xrFrame) && notifyDidDraw) {
-                didDraw.next(now() - startTime as now.Timestamp);
+            drawing = true;
+            try {
+                if (render(!!options?.force, options?.xrFrame) && notifyDidDraw) {
+                    didDraw.next(now() - startTime as now.Timestamp);
+                }
+            } finally {
+                drawing = false;
             }
         }
 
@@ -1351,8 +1360,10 @@ namespace Canvas3D {
             getLoci,
 
             handleResize,
-            requestResize: () => {
+            requestResize: (immediate?: boolean) => {
                 resizeRequested = true;
+                // A resize from a resized or didDraw subscriber belongs to the next frame.
+                if (immediate === true && !drawing) draw();
             },
             requestCameraReset: options => {
                 Object.assign(nextCameraResetOptions, options);
