@@ -67,6 +67,12 @@ MessagePack (the encoder and decoder, and the repr tree's codec on them) is `@mo
    `Float32Array`, `Uint16Array`), in either byte order; a map converted from mode 2 to 0 is the exception, scaled back
    to floats. Why: a 16-bit map is half its size as floats. A consumer branches on `getCcp4ValueType`, every type of
    `TypedArrayValueType` in it.
+8. **A trajectory's frame is checked before it is decoded** (XTC, TRR): its magic number, counts and sizes, and that it
+   lies whole in the data (a `DataView` of the bytes given, not of their buffer), so nothing is allocated from a number
+   not checked, and the next frame is always further on. A frame that cannot be one is an error that names it, wherever
+   it is; a last frame the data ends inside (a run that was stopped) is left out with a warning, unless it is the only
+   one. XTC's compressed bytes are read to their end and no further. Why: these formats have no index or checksum, and
+   the next frame's bytes read as coordinates look like some.
 
 ## Decisions
 
@@ -94,4 +100,5 @@ MessagePack (the encoder and decoder, and the repr tree's codec on them) is `@mo
 
 `_test/` next to the code (`reader/_test/` holds one file per format). Oracles: the string CIF tokenizer
 (`reader/cif/text/_test/string-parser.ts`) for the byte tokenizer's fields, `decodeSteps` for the fused BinaryCIF
-decode; fixtures are small and generated in the test, real files only from `data/examples`.
+decode; XTC frames come from `reader/_test/xtc-file.ts`, an encoder held to a frame the format's own code (GROMACS's
+`xdr3dfcoord`) wrote; fixtures are small and generated in the test, real files only from `data/examples`.
