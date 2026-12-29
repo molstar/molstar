@@ -184,6 +184,10 @@ function regionIn(container: Element | undefined, politeness: Politeness, make =
   el.style.cssText =
     'position:fixed;top:0;left:0;width:1px;height:1px;overflow:hidden;clip-path:inset(50%);white-space:nowrap';
   container.append(el);
-  whenNoRoots(() => el.remove());
+  whenNoRoots(() => {
+    el.remove();
+    // words not said yet go with it: the frame work after would make the region again, with no root left to take it
+    pending = [];
+  });
   return el;
 }

@@ -11,7 +11,7 @@
 // (`vitest.config.ts`): a root left by another test keeps it, as does an element made with no root.
 
 import { describe, expect, it, vi } from 'vitest';
-import { announce } from '../announce.js';
+import { announce, flushAnnouncements } from '../announce.js';
 import { type Child, render } from '../index.js';
 
 function mount(content: () => Child) {
@@ -39,6 +39,9 @@ describe('what the runtime puts on the page', () => {
     expect(document.querySelectorAll('[data-msui-announcer]')).toHaveLength(1);
     expect(remove).not.toHaveBeenCalled();
     two.dispose();
+    await Promise.resolve();
+    // the frame that would say the words comes after the last root went (a slow machine's): it brings no region back
+    flushAnnouncements();
     await settled();
     expect(document.querySelectorAll('[data-msui-announcer]')).toHaveLength(0);
     expect(remove.mock.calls.length).toBeGreaterThan(0);
