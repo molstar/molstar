@@ -17,6 +17,7 @@ import { State } from '@molstar/core/reactive';
 import type { StructPlugin } from '@molstar/struct-plugin';
 import { afterAll, afterEach, beforeAll, describe, expect, it, vi } from 'vitest';
 import { loadCommandMenu } from '../views/menu/menu-view.js';
+import { loadSnapshotsPanel } from '../views/snapshots/snapshots-tab.js';
 import { defaultPlugin, key, load1cbs, microtasks, mountViewer } from './fixture.js';
 
 type Mounted = Awaited<ReturnType<typeof mountViewer>>;
@@ -24,7 +25,7 @@ let plugin: StructPlugin;
 let m: Mounted;
 const ran: string[] = [];
 beforeAll(async () => {
-  await loadCommandMenu();
+  await Promise.all([loadCommandMenu(), loadSnapshotsPanel()]);
   plugin = await defaultPlugin();
   await load1cbs(plugin);
   m = await mountViewer(plugin);
@@ -180,6 +181,8 @@ describe('← →', () => {
     await settle();
     expect(at()).toBe(2);
     await m.viewer.run('view.open', { view: 'core.tab.snapshots' });
+    // (its chunk, which the open view waits for)
+    await loadSnapshotsPanel();
     await settle();
     const row = m.el.querySelector<HTMLElement>('[data-snapshots-panel] [role="option"]')!;
     row.focus();
