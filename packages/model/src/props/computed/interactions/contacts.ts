@@ -3,6 +3,7 @@
  *
  * @author Alexander Rose <alexander.rose@weirdbyte.de>
  * @author David Sehnal <david.sehnal@gmail.com>
+ * @author Paul Pillot <paul.pillot@tandemai.com>
  */
 
 import { OrderedSet } from '@molstar/core/data/int';
@@ -11,10 +12,9 @@ import type { Sphere3D } from '@molstar/core/math/geometry';
 import { Result } from '@molstar/core/math/geometry/lookup3d/common';
 import { type Structure, type StructureElement, Unit } from '@molstar/model/model/structure';
 import { VdwRadius } from '@molstar/model/model/structure/model/properties/atomic';
-import { Elements } from '@molstar/model/model/structure/model/properties/atomic/types';
 import { StructureLookup3DResultContext } from '@molstar/model/model/structure/structure/util/lookup3d';
 import { ParamDefinition as PD } from '@molstar/core/util/param-definition';
-import { altLoc, connectedTo, typeSymbol } from '../chemistry/util.js';
+import { altLoc, connectedTo, isHydrogen, typeSymbol } from '../chemistry/util.js';
 import type { FeatureType, InteractionType } from './common.js';
 import type { InterContactsBuilder, IntraContactsBuilder } from './contacts-builder.js';
 import { Features } from './features.js';
@@ -123,10 +123,10 @@ export function checkLineOfSight(structure: Structure, infoA: Features.Info, inf
     const unit = units[r];
     if (!Unit.isAtomic(unit)) continue;
 
-    const element = typeSymbol(unit, i);
     // allow hydrogens
-    if (element === Elements.H) continue;
+    if (isHydrogen(unit, i)) continue;
 
+    const element = typeSymbol(unit, i);
     const vdw = VdwRadius(element);
     // check distance
     if (vdw * vdw * distFactor * distFactor <= squaredDistances[r]) continue;

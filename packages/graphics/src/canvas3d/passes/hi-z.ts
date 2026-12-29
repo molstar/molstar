@@ -76,19 +76,6 @@ export function getStereoSplit(camera: StereoCamera, viewport: Viewport) {
   return l.width / viewport.width;
 }
 
-/** Whether `pyramid` is of `camera`'s eyes as they are (`OcclusionPyramid.second` the right eye's) */
-export function isStereoPyramidOf(pyramid: OcclusionPyramid, camera: StereoCamera) {
-  const { second } = pyramid;
-  if (!second) return false;
-  const { left, right } = camera;
-  return (
-    Mat4.areEqual(pyramid.view, left.view, 0) &&
-    Mat4.areEqual(pyramid.projection, left.projection, 0) &&
-    Mat4.areEqual(second.view, right.view, 0) &&
-    Mat4.areEqual(second.projection, right.projection, 0)
-  );
-}
-
 // avoiding namespace lookup improved performance in Chrome (Aug 2020)
 const v3transformMat4 = Vec3.transformMat4;
 const fasterLog2 = _fasterLog2;
@@ -144,7 +131,7 @@ export const HiZParams = {
   }),
   twoPhase: PD.Boolean(true, {
     description:
-      "GPU occlusion culling catching up within the frame: what the previous frame's depth left out is tested against the frame's depth so far and drawn where visible. Exact while the camera moves; off, what comes into view shows a frame late, or not until the next draw.",
+      "GPU occlusion culling catching up within the frame: what the previous frame's depth left out is tested against the frame's depth so far and drawn where visible. Exact while the camera moves; off, what comes into view shows a frame late.",
   }),
   occluderOpticalDepth: PD.Numeric(
     5,
@@ -183,6 +170,10 @@ export class HiZPass {
   private pyramid?: OcclusionPyramid;
   /** the builds of `pyramid` so far (`OcclusionPyramid.version`) */
   private pyramidVersion = 0;
+  /** what is shown now (`setShown`), as the levels being read back were built, and those the CPU test reads */
+  private shown = 0;
+  private nextShown = 0;
+  private testedShown = 0;
 
   private readonly aabb = Vec4();
   private readonly levelZeroInvSize = Vec2();
@@ -204,13 +195,8 @@ export class HiZPass {
   private buffer = new Float32Array(0);
   private frameLag = 0;
   private ready = false;
-  /** the camera of the last frame culled by the CPU test (`noteCulled`): its view, projection scale, near and far */
-  private readonly culledView = Mat4();
-  private readonly culledLens = Vec4();
-  /** that frame culled against levels of another view: what came into view hidden by them (`noteCulled`) */
-  private culledStale = false;
-  /** a frame of that camera drawn again once (`takeCatchUp`): not again until the camera moves */
-  private caughtUp = false;
+  /** the last frame was culled by the CPU test against levels of something else than it shows (`noteCulled`) */
+  private isCulledByOthers = false;
   private catchUp = false;
 
   readonly props: HiZProps;
@@ -270,6 +256,17 @@ export class HiZPass {
     const last = this.pyramid;
     this.plan(b, camera, this.props, true, true, false);
     return this.pyramid === last ? undefined : this.pyramid;
+  }
+
+  /**
+   * What is shown now, by its number (`OcclusionPyramid.now`), of the levels built from here on. Levels built before
+   * stay, those of something else: what is tested against them is tested again (`createCulledAgainst`), not in the
+   * meantime drawn with nothing hidden (`clear`), as each frame of a drag or a trajectory would be
+   */
+  setShown(shown: number) {
+    if (shown === this.shown) return;
+    this.shown = shown;
+    if (this.pyramid) this.pyramid = { ...this.pyramid, now: shown, isSettled: false };
   }
 
   /** the occluder grid the first level is primed from, its texture (WebGPU; made at the first grid) */
@@ -604,6 +601,9 @@ export class HiZPass {
         far: this.buildFar,
         second,
         version: ++this.pyramidVersion,
+        now: this.shown,
+        of: this.shown,
+        isSettled: this.pyramid?.of === this.shown,
       };
       if (read && this.props.enabled && !this.reading) {
         // the CPU test reads these levels with this camera once read back (`tick`)
@@ -611,6 +611,7 @@ export class HiZPass {
         this.nextFar = this.buildFar;
         Mat4.copy(this.nextView, this.buildView);
         Mat4.copy(this.nextProjection, this.buildProjection);
+        this.nextShown = this.shown;
         this.reader.start([this.tex], 0, 0, this.tex.getWidth(), this.tex.getHeight());
         this.reading = true;
         this.frameLag = 0;
@@ -666,43 +667,22 @@ export class HiZPass {
       this.far = this.nextFar;
       Mat4.copy(this.view, this.nextView);
       Mat4.copy(this.projection, this.nextProjection);
-      // the last frame culled against older levels (a camera stopped after moving): drawn again with these, once
-      if (this.culledStale) {
-        this.culledStale = false;
-        this.caughtUp = true;
-        this.catchUp = true;
-      }
+      this.testedShown = this.nextShown;
     }
+    if (this.reading) return;
+    // the last frame culled by the levels of others: drawn again with these, by none where they failed to arrive
+    this.catchUp ||= this.isCulledByOthers;
+    this.isCulledByOthers = false;
   }
 
   /**
-   * After a frame culled by the CPU test (`occlusionTest`) with `camera`: whether its levels were of another view. The
-   * test lags behind (levels read back a frame or more later, no second phase), so what came into view is missing in
-   * that frame; with the camera stopped no frame draws it, so the next levels to arrive draw one (`takeCatchUp`), once
-   * a camera pose. The view compared by its matrix and the projection's scale (not a multi-sample's jitter)
+   * After a frame culled by the CPU test (`occlusionTest`): whether its levels were of something else than it shows
+   * (`setShown`). They lag behind (read back a frame or more later, no second phase), so what came into view is missing
+   * in it; with the camera stopped no other frame draws that, so the next levels to arrive draw one (`takeCatchUp`):
+   * that frame's own, or first those of one before it, their read under way as it was drawn
    */
-  noteCulled(camera: Camera) {
-    if (!this.supported || !this.props.enabled) return;
-    const { view, projection, near, far } = camera;
-    const moved =
-      !Mat4.areEqual(this.culledView, view, 0) ||
-      this.culledLens[0] !== projection[0] ||
-      this.culledLens[1] !== projection[5] ||
-      this.culledLens[2] !== near ||
-      this.culledLens[3] !== far;
-    if (moved) {
-      Mat4.copy(this.culledView, view);
-      Vec4.set(this.culledLens, projection[0], projection[5], near, far);
-      this.caughtUp = false;
-    }
-    const stale =
-      this.ready &&
-      (!Mat4.areEqual(this.view, view, 0) ||
-        this.projection[0] !== projection[0] ||
-        this.projection[5] !== projection[5] ||
-        this.near !== near ||
-        this.far !== far);
-    this.culledStale = stale && !this.caughtUp;
+  noteCulled() {
+    this.isCulledByOthers = !!this.occlusionTest && this.ready && this.testedShown !== this.shown;
   }
 
   /** whether a frame is to be drawn again with the levels that arrived (`noteCulled`); taken once */

@@ -24,6 +24,7 @@ import { Mmcif } from '@molstar/engine/state/formats/trajectory/mmcif';
 
 function canvasStandIn(options?: { failAdd?: boolean; dom?: boolean }) {
   const frames: unknown[] = [];
+  const tracked: Promise<unknown>[] = [];
   const added: Representation.Any[] = [];
   const removed: Representation.Any[] = [];
   const updated: Representation.Any[] = [];
@@ -50,7 +51,15 @@ function canvasStandIn(options?: { failAdd?: boolean; dom?: boolean }) {
     representationFailed: streams.representationFailed,
     wake: streams.wake,
     isIdle: true,
-    graphics: { resources: { limits: { maxRenderbufferSize: 4096, maxTextureSize: 4096, maxDrawBuffers: 8 } } },
+    graphics: {
+      capabilities: {},
+      isProgramSupported: () => false,
+      resources: {
+        limits: { maxRenderbufferSize: 4096, maxTextureSize: 4096, maxDrawBuffers: 8 },
+        ownsTexture: () => true,
+        pending: { track: (p: Promise<unknown>) => tracked.push(p) },
+      },
+    },
     // the screenshot helper reads the light mode (`PluginContext.lightMode`) of the canvas's props and its context's
     props: { ...DefaultCanvas3DParams, camera: {} },
     camera: { viewport: { width: 64, height: 64 } },
@@ -75,7 +84,7 @@ function canvasStandIn(options?: { failAdd?: boolean; dom?: boolean }) {
     canvas: options?.dom ? {} : undefined,
     props: { ...Canvas3DContext.DefaultProps },
   } as unknown as Canvas3DContext;
-  return { canvas3d, context, added, removed, updated, observed, wake: streams.wake, frames };
+  return { canvas3d, context, added, removed, updated, observed, wake: streams.wake, frames, tracked };
 }
 
 async function loadedPlugin() {
@@ -111,7 +120,38 @@ describe('attachCanvas3d after a load', () => {
     expect(repr.state.syncManually).toBe(true);
     expect(plugin.canvas3d).toBe(canvas.canvas3d);
     await plugin.canvas3dInitialized;
+    // updated for the canvas's context and added again: with what is made for drawing alone
+    expect(canvas.tracked.length).toBe(1);
+    await Promise.all(canvas.tracked);
+    expect(canvas.added).toEqual([repr, repr]);
     plugin.dispose();
+  });
+
+  it('updates a representation being made as the canvas is attached: made without its context', async () => {
+    const { plugin, structure, cartoon } = await loadedPlugin();
+    const canvas = canvasStandIn();
+    const provider = plugin.representation.structure.registry.get('cartoon') as { factory: any };
+    const { factory } = provider;
+    let made: Representation.Any | undefined;
+    provider.factory = (...args: unknown[]) => {
+      const repr = factory(...args);
+      if (!made) queueMicrotask(() => plugin.attachCanvas3d(canvas.canvas3d, canvas.context));
+      made ??= repr;
+      return repr;
+    };
+    try {
+      await plugin.builders.structure.representation.addRepresentation(structure, { type: 'cartoon' });
+      await Promise.all(canvas.tracked);
+      expect(canvas.tracked.length).toBe(2);
+      const levels = (r: Representation.Any) =>
+        r.renderObjects.map((o) => (o.values as any).lodLevels.ref.value.length);
+      expect(levels(reprOf(plugin, cartoon.ref))[0]).toBeGreaterThan(1);
+      expect(levels(made!)[0]).toBeGreaterThan(1);
+      expect(canvas.added.filter((r) => r === made).length).toBe(2);
+    } finally {
+      provider.factory = factory;
+      plugin.dispose();
+    }
   });
 
   it('adds what is made after it (the sync behavior), and refuses a second canvas', async () => {

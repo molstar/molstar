@@ -6,6 +6,7 @@
  */
 
 import { describe, expect, it, vi } from 'vitest';
+import { Vec2 } from '@molstar/core/math/linear-algebra';
 import { now } from '@molstar/core/util/now';
 import { ReleaseDelayMs } from '@molstar/graphics/canvas3d/passes/pass-targets';
 import { HeadlessPluginContext } from '@molstar/engine-headless/context';
@@ -73,6 +74,40 @@ describe.skipIf(!WebGPU.module)('headless canvas context props on WebGPU', () =>
       expect(passes.pick.pickRatio).toBe(pickRatio / 2);
     } finally {
       vi.useRealTimers();
+      plugin.dispose();
+    }
+  });
+
+  it('sizes the pick targets with the viewport, props between a resize and its frame', async () => {
+    const plugin = await createWebGPUPlugin(DefaultPluginSpec(), { width: 64, height: 64 });
+    try {
+      await plugin.init();
+      const canvas = plugin.canvas3d!;
+      const errors: string[] = [];
+      const { device } = canvas.graphics as unknown as { device: GPUDevice };
+      device.addEventListener('uncapturederror', (e) => errors.push((e as GPUUncapturedErrorEvent).error.message));
+      canvas.requestDraw();
+      canvas.tick(now(), { isSynchronous: true });
+
+      // the drawing buffer resized, its frame not drawn yet
+      (canvas.graphics as unknown as { setDrawingBufferSize(w: number, h: number): void }).setDrawingBufferSize(
+        256,
+        256,
+      );
+      canvas.requestResize();
+      canvas.setProps({ camera: { stereo: canvas.props.camera.stereo } });
+      canvas.asyncIdentify(Vec2.create(128, 128));
+      await canvas.graphics.waitForGpuCommandsComplete();
+      expect(errors).toEqual([]);
+
+      // smaller, the targets sized by another canvas of the context: this one not told
+      canvas.tick(now(), { isSynchronous: true });
+      (canvas.graphics as unknown as { setDrawingBufferSize(w: number, h: number): void }).setDrawingBufferSize(64, 64);
+      plugin.renderer.canvas3dContext!.passes.updateSize();
+      canvas.asyncIdentify(Vec2.create(32, 32));
+      await canvas.graphics.waitForGpuCommandsComplete();
+      expect(errors).toEqual([]);
+    } finally {
       plugin.dispose();
     }
   });

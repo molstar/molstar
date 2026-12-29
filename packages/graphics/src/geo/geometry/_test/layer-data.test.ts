@@ -8,6 +8,7 @@ import { describe, expect, it } from 'vitest';
 import { createClipping, createEmptyClipping } from '../clipping-data.js';
 import { createEmissive, createEmptyEmissive } from '../emissive-data.js';
 import { createEmptyMarkers, createMarkers } from '../marker-data.js';
+import { isSharedZeros } from '../../../gl/renderable/util.js';
 import { createEmptyOverpaint, createOverpaint } from '../overpaint-data.js';
 import { createEmptySubstance, createSubstance } from '../substance-data.js';
 import { createEmptyTransparency, createTransparency } from '../transparency-data.js';
@@ -27,7 +28,6 @@ describe('layer data', () => {
     ['emissive', () => createEmptyEmissive(), (d: any) => createEmissive(1, 'instance', d), 'tEmissive'],
     ['substance', () => createEmptySubstance(), (d: any) => createSubstance(1, 'instance', d), 'tSubstance'],
     ['wiggle', () => createEmptyWiggle(), (d: any) => createWiggle(1, 'instance', d), 'tWiggle'],
-    ['markers', () => createEmptyMarkers(), (d: any) => createMarkers(1, 'instance', d), 'tMarker'],
   ] as const;
 
   for (const [name, empty, create, key] of layers) {
@@ -42,4 +42,14 @@ describe('layer data', () => {
       expect(a[key].ref.value.array[0]).toBe(7);
     });
   }
+
+  it('makes no array for the markers of an object: zeros shared by all, never written (`Visual.mark`)', () => {
+    const layers = [
+      createEmptyMarkers(),
+      createMarkers(9, 'instance', createEmptyMarkers()),
+      createMarkers(5, 'instance'),
+    ];
+    for (const { tMarker } of layers) expect(isSharedZeros(tMarker.ref.value.array)).toBe(true);
+    expect(layers.map(({ tMarker }) => tMarker.ref.value.count)).toEqual([1, 9, 5]);
+  });
 });

@@ -2,6 +2,7 @@
  * Copyright (c) 2026 mol* contributors, licensed under MIT, See LICENSE file for more info.
  *
  * @author David Sehnal <david.sehnal@gmail.com>
+ * @author Alexander Rose <alexander.rose@weirdbyte.de>
  */
 
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
@@ -73,6 +74,7 @@ function createCase() {
     width: Size,
     height: Size,
     canvas: canvas as unknown as HTMLCanvasElement,
+    drawsInBundles: true,
     fragDepthInBundles: true,
     viewportOutsideTarget: true,
   });

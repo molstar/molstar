@@ -33,6 +33,8 @@ import {
   InteriorSchema,
   AnimationSchema,
 } from './schema.js';
+import { createInstanceStorage, usesInstanceStorage, withInstanceStorage } from '../instance-storage.js';
+import { SiteColorSchema } from './site-color.js';
 import { TubesShaderCode } from '../shader-code.js';
 import { ValueCell } from '@molstar/core/util';
 
@@ -49,6 +51,8 @@ export const TubesSchema = {
   uDoubleSided: UniformSpec('b', 'material'),
   dIgnoreLight: DefineSpec('boolean'),
   dCelShaded: DefineSpec('boolean'),
+  dFlatShaded: DefineSpec('boolean'),
+  dFlipSided: DefineSpec('boolean'),
   dXrayShaded: DefineSpec('string', ['off', 'on', 'inverted']),
   dTransparentBackfaces: DefineSpec('string', ['off', 'on', 'opaque']),
   dSolidInterior: DefineSpec('boolean'),
@@ -60,19 +64,20 @@ export const TubesSchema = {
 
   ...InteriorSchema,
   ...AnimationSchema,
+  ...SiteColorSchema,
 };
 export type TubesSchema = typeof TubesSchema;
 export type TubesValues = Values<TubesSchema>;
 
 /** The schema of the renderable: the object's with the global and internal ones (one object, shared by the items) */
-export const TubesRenderableSchema = {
+export const TubesRenderableSchema = withInstanceStorage({
   ...GlobalUniformSchema,
   ...GlobalTextureSchema,
   ...GlobalDefineSchema,
   ...InternalSchema,
   ...LevelBandSchema,
   ...TubesSchema,
-};
+});
 
 export function TubesRenderable(
   ctx: GraphicsContext,
@@ -93,6 +98,9 @@ export function TubesRenderable(
       ValueCell.create(hasLevelBandByPart(values.lodLevels?.ref.value as LodLevelsValue | undefined)),
     ...createGlobalDefineValues(globals),
   };
+  // poses read by index from storage where the context does (`instance-storage.ts`), not packed as rows
+  const storage = usesInstanceStorage(ctx, values) ? createInstanceStorage(ctx.compute!, renderValues) : undefined;
+  Object.assign(renderValues, storage?.values ?? { dInstanceStorage: ValueCell.create(false) });
   const shaderCode = TubesShaderCode;
   const renderItem = ctx.createGraphicsRenderItem(
     'triangles',
@@ -102,5 +110,5 @@ export function TubesRenderable(
     materialId,
     transparency,
   );
-  return createRenderable(renderItem, renderValues, state);
+  return createRenderable(renderItem, renderValues, state, storage);
 }

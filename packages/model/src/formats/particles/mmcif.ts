@@ -146,7 +146,7 @@ interface BuiltMmcifParticleList {
 
 /**
  * A group of `_atom_site` rows (a target's): their centroid, their maximum distance from it and, where asked for, their
- * sites (positions and van der Waals radii, and elements where the rows have them, `ParticleSites`)
+ * sites (positions and van der Waals radii, and elements and residues' names where the rows have them, `ParticleSites`)
  */
 interface AtomSiteGroup {
   readonly center: Vec3;
@@ -196,6 +196,9 @@ async function getAtomSiteGroups<K>(
   const y = coordinate('Cartn_y');
   const z = coordinate('Cartn_z');
   const typeSymbol = withSites ? readCifField(category, 'type_symbol') : undefined;
+  const compId = withSites
+    ? (readCifField(category, 'label_comp_id') ?? readCifField(category, 'auth_comp_id'))
+    : undefined;
   const updateChunk = 10000;
 
   interface Accum {
@@ -209,6 +212,8 @@ async function getAtomSiteGroups<K>(
     radii: Float32Array;
     /** the atomic number a site, where the rows have `type_symbol` */
     elements: Uint8Array | undefined;
+    /** the index of its residue's name a site (`residueNames`), where the rows have them */
+    residues: Uint16Array | undefined;
     /** the chains in the order they first appear (by entity and `label_asym_id`): labels, entities' ranks, counts */
     chainLabels: string[];
     chainIndex: Map<string, number>;
@@ -254,6 +259,7 @@ async function getAtomSiteGroups<K>(
           positions: EmptyF32,
           radii: EmptyF32,
           elements: undefined,
+          residues: undefined,
           chainLabels: [],
           chainIndex: new Map(),
           chainEntity: [],
@@ -315,6 +321,7 @@ async function getAtomSiteGroups<K>(
     acc.positions = new Float32Array(acc.n * 3);
     acc.radii = new Float32Array(acc.n);
     if (typeSymbol) acc.elements = new Uint8Array(acc.n);
+    if (compId) acc.residues = new Uint16Array(acc.n);
     // by entity, then by first appearance (a stable sort): out of row order where an entity's chains are not consecutive
     const chainCount = acc.chainLabels.length;
     acc.order = Array.from({ length: chainCount }, (_, i) => i).sort((a, b) => acc.chainEntity[a] - acc.chainEntity[b]);
@@ -342,6 +349,14 @@ async function getAtomSiteGroups<K>(
     }
     return e;
   };
+
+  // the residues' names of all the groups, the first none: one not given or not known (`UNK`: beads, lipids)
+  const residueNames = [''];
+  const residueOf = new Map([
+    ['', 0],
+    ['UNK', 0],
+  ]);
+  let residue = 0;
 
   let prevGroup = -1;
   for (let i = 0; i < rowCount; i++) {
@@ -371,6 +386,20 @@ async function getAtomSiteGroups<K>(
       const e = element(i);
       acc.radii[s] = e.radius;
       if (acc.elements) acc.elements[s] = e.element;
+      if (acc.residues) {
+        // read only where it differs from the previous row's
+        if (i === 0 || !compId!.areValuesEqual(i - 1, i)) {
+          const name = compId!.str(i);
+          const known = residueOf.get(name);
+          if (known !== undefined) residue = known;
+          else {
+            // past what an index tells: none
+            residue = residueNames.length <= 0xffff ? residueNames.push(name) - 1 : 0;
+            residueOf.set(name, residue);
+          }
+        }
+        acc.residues[s] = residue;
+      }
     }
     if (i % updateChunk === 0 && ctx.shouldUpdate) {
       await ctx.update({ message: 'Reading particle targets', current: rowCount + i, max: rowCount * 2 });
@@ -394,6 +423,7 @@ async function getAtomSiteGroups<K>(
       positions: acc.positions,
       radii: acc.radii,
       elements: acc.elements,
+      residues: acc.residues && residueNames.length > 1 ? { names: residueNames, indices: acc.residues } : undefined,
       label: String(acc.key),
       chains: { offsets, labels: order.map((ci) => acc.chainLabels[ci]) },
     };

@@ -3,6 +3,7 @@
  *
  * @author David Sehnal <david.sehnal@gmail.com>
  * @author Alexander Rose <alexander.rose@weirdbyte.de>
+ * @author Paul Pillot <paul.pillot@tandemai.com>
  */
 
 import { MolScriptSymbolTable as MolScript } from '@molstar/struct-query-language/language/symbol-table';
@@ -22,7 +23,7 @@ import { isTrusted } from '@molstar/struct-query-language/language/regex';
 import { Pattern } from '@molstar/core/util/pattern';
 import { SetUtils } from '@molstar/core/util/set';
 import { upperCaseAny } from '@molstar/core/util/string';
-import { VdwRadius, AtomWeight, AtomNumber } from '@molstar/model/model/structure/model/properties/atomic';
+import { VdwRadius, AtomWeight } from '@molstar/model/model/structure/model/properties/atomic';
 import { cantorPairing, invertCantorPairing, sortedCantorPairing } from '@molstar/core/data/util/hash-functions';
 import { bundleElementImpl, bundleGenerator } from '@molstar/model/model/structure/query/queries/internal';
 import { SortedArray } from '@molstar/core/data/int/sorted-array';
@@ -493,7 +494,7 @@ const symbols = [
     AtomWeight(StructureProperties.atom.type_symbol((xs && xs[0] && (xs[0](ctx) as any)) || ctx.element)),
   ),
   D(MolScript.structureQuery.atomProperty.core.atomicNumber, (ctx, xs) =>
-    AtomNumber(StructureProperties.atom.type_symbol((xs && xs[0] && (xs[0](ctx) as any)) || ctx.element)),
+    StructureProperties.atom.atomic_number((xs && xs[0] && (xs[0](ctx) as any)) || ctx.element),
   ),
   D(MolScript.structureQuery.atomProperty.core.x, atomProp(StructureProperties.atom.x)),
   D(MolScript.structureQuery.atomProperty.core.y, atomProp(StructureProperties.atom.y)),

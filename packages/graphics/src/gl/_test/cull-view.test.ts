@@ -16,21 +16,25 @@ describe('cull view', () => {
 
     const view = createCullView();
     expect(view.isSame(lod, null, cells)).toBe(false);
-    view.set(lod, cells);
+    view.set(lod, null, cells);
     expect(view.isSame(lod, null, cells)).toBe(true);
 
     // an occlusion test reads levels that change between frames
     expect(view.isSame(lod, () => false, cells)).toBe(false);
     // another view (the renderer's version moved), or none known
     expect(view.isSame({ ...lod, version: 4 }, null, cells)).toBe(false);
-    view.set(LodView(), cells);
+    view.set(LodView(), null, cells);
     expect(view.isSame(LodView(), null, cells)).toBe(false);
-    view.set(lod, cells);
+    view.set(lod, null, cells);
     // the data: a cell updated, even to the same value
     ValueCell.update(cell, 1);
     expect(view.isSame(lod, null, cells)).toBe(false);
-    view.set(lod, cells);
+    view.set(lod, null, cells);
     expect(view.isSame(lod, null, cells)).toBe(true);
+    // culled with an occlusion test: its lists lack what was hidden, for one without a test too
+    view.set(lod, () => false, cells);
+    expect(view.isSame(lod, null, cells)).toBe(false);
+    view.set(lod, null, cells);
     // the lists changed otherwise (`uncull`)
     view.invalidate();
     expect(view.isSame(lod, null, cells)).toBe(false);

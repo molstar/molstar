@@ -8,6 +8,7 @@ import { RenderableState } from '@molstar/graphics/gl/renderable';
 import { ValueCell } from '@molstar/core/util';
 import { clamp } from '@molstar/core/math/interpolate';
 import type { BaseValues } from '@molstar/graphics/gl/renderable/schema';
+import { getLodShare, type LodUnit, packLodOverlap } from '@molstar/graphics/gl/lod-range';
 import type { DrawIndirect } from '@molstar/graphics/gl/compute';
 import { hasItemClasses } from '@molstar/graphics/gl/compute/cell-cull';
 import { StoreClasses } from '@molstar/graphics/gl/compute/paged-stages';
@@ -72,7 +73,7 @@ export function getColorSmoothingProps(
     resolution < 3
   ) {
     // on WebGPU the vertices of a surface are in another order every run: so are the sampled ones, and the colors differ
-    // a little (graphics spec, geometry.md §5)
+    // a little (graphics spec, geometry.md §7)
     let stride = 3;
     if (smoothColors.name === 'on') {
       resolution *= smoothColors.params.resolutionFactor;
@@ -143,7 +144,7 @@ export { AutoGpuCullingMinRasterSpheres };
 
 /**
  * The draws a frame of `objects` of `type` merged and culled on the GPU, of `levels` each (`resolveGpuCulling`): a
- * segment and level's, or a level and class's where its items are drawn by class (spheres, points and tubes,
+ * segment and level's, or a level and class's where its items are drawn by class (spheres, points, cylinders and tubes,
  * `hasItemClasses`), so no more with more objects. 3,216 targets' cartoon of 196k copies by class, whole view: 14.3 ms
  * culled on the CPU, 4.7 on the GPU
  */
@@ -183,6 +184,21 @@ export namespace BaseGeometry {
    */
   export function hasLodFadeInstance(props: { readonly lod: Vec3; readonly lodFadeBy?: string }): boolean {
     return hasLodFade(props.lod) && props.lodFadeBy === 'instance';
+  }
+
+  /** What `lod` counts in (`LodUnit`): distances (Å) but where a particle target's props say (no other geometry's) */
+  export function getLodUnit(props: { readonly lodUnit?: LodUnit }): LodUnit {
+    return props.lodUnit ?? 'distance';
+  }
+
+  /** `uLod` (`packLodOverlap`) and `uLodRange` (the overlap as it is, w 1 by size on screen) of `props` */
+  function setLodRange(uLod: Vec4, uLodRange: Vec4, props: { readonly lod: Vec3; readonly lodUnit?: LodUnit }) {
+    const { lod } = props;
+    const unit = getLodUnit(props);
+    const max = getLodMax(lod);
+    Vec4.set(uLod, lod[0], max, packLodOverlap(lod[2], hasLodFade(lod) ? unit : 'distance'), 0);
+    if (unit === 'screen') Vec4.set(uLodRange, lod[0], max, getLodShare(lod[2]), 1);
+    else Vec4.set(uLodRange, lod[0], max, lod[2], 0);
   }
 
   /** the max of a range with a min and no max (`lod`'s max 0 or below): beyond any scene, finite in a shader's f32 */
@@ -248,12 +264,12 @@ export namespace BaseGeometry {
     gpuCulling: PD.Select<GpuCullingValue>('auto', GpuCullingOptions, {
       ...CullingLodCategory,
       description:
-        "Cull and choose the level of detail per cell of instances on the GPU where the device supports it (WebGPU with compute and indirect draws by first instance), merging the render objects for it. When set to `auto`, enabled with many instances (`AutoGpuCullingMinInstances`), and many per draw (`AutoGpuCullingThreshold`), or with many spheres where the device has the sphere raster, which takes such objects only (`AutoGpuCullingMinRasterSpheres`): those culled on the GPU only where the raster takes them (the renderer's `sphereRaster` and `sphereRasterObjects`), else on the CPU.",
+        "Cull and choose the level of detail per cell of instances on the GPU where the device supports it (WebGPU with compute and indirect draws by first instance), merging the render objects for it. When set to `auto`, enabled with many instances (`AutoGpuCullingMinInstances`), and many per draw (`AutoGpuCullingThreshold`), or with many spheres where the device has the sphere raster, which takes such objects only (`AutoGpuCullingMinRasterSpheres`): those culled on the GPU only where the raster takes them (the renderer's `sphereRaster` and `sphereRasterObjects`), else on the CPU. A particle list's cartoons (as tubes), GPU surfaces and sticks at any count.",
     }),
     lod: PD.Vec3(Vec3(), undefined, {
       ...CullingLodCategory,
       description:
-        'The range the whole representation is drawn in: from the min to the max distance from the camera plane, in Å, faded over the overlap at both ends. A max of 0: no max. All 0: at any distance. Not its levels of detail by size on screen.',
+        "The range the whole representation is drawn in: from the min to the max distance from the camera plane, in Å, faded over the overlap at both ends (a particle target's by its `lodUnit`). A max of 0: no max. All 0: at any distance. Not its levels of detail by size on screen.",
       fieldLabels: { x: 'Min Distance', y: 'Max Distance', z: 'Overlap (Shader)' },
     }),
     cellSize: PD.Numeric(
@@ -294,6 +310,9 @@ export namespace BaseGeometry {
 
   /** The cells of `createValues` from the props alone: the same for every member of a merged visual of these props */
   export function createPropValues(props: PD.Values<Params>) {
+    const uLod = Vec4();
+    const uLodRange = Vec4();
+    setLodRange(uLod, uLodRange, props);
     const clip = getSharedClip(props.clip);
     return {
       alpha: ValueCell.create(props.alpha),
@@ -320,8 +339,8 @@ export namespace BaseGeometry {
       uClipObjectShape: ValueCell.create(clip.objects.shape),
       clipGhost: ValueCell.create(props.clipGhost),
 
-      uLod: ValueCell.create(Vec4.create(props.lod[0], getLodMax(props.lod), props.lod[2], 0)),
-      uLodRange: ValueCell.create(Vec4.create(props.lod[0], getLodMax(props.lod), props.lod[2], 0)),
+      uLod: ValueCell.create(uLod),
+      uLodRange: ValueCell.create(uLodRange),
       uLodIndex: ValueCell.create(-1),
       uLodStride: ValueCell.create(1),
       uLodOffset: ValueCell.create(0),
@@ -423,9 +442,9 @@ export namespace BaseGeometry {
         values.instanceCount.ref.value,
       ),
     );
-    const max = getLodMax(props.lod);
-    ValueCell.update(values.uLod, Vec4.set(values.uLod.ref.value, props.lod[0], max, props.lod[2], 0));
-    ValueCell.update(values.uLodRange, Vec4.set(values.uLodRange.ref.value, props.lod[0], max, props.lod[2], 0));
+    setLodRange(values.uLod.ref.value, values.uLodRange.ref.value, props);
+    ValueCell.update(values.uLod, values.uLod.ref.value);
+    ValueCell.update(values.uLodRange, values.uLodRange.ref.value);
     ValueCell.updateIfChanged(values.dLodFade, hasLodFade(props.lod));
     ValueCell.updateIfChanged(values.dLodFadeInstance, hasLodFadeInstance(props));
   }

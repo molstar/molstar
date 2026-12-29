@@ -27,6 +27,7 @@ import { ParticleTileView } from '../../../model/particles/particle-tile-view.js
 import { ParticleSlots } from '../../../model/particles/particle-slots.js';
 import { ParticleNesting } from '../../../model/particles/particle-nesting.js';
 import { ParticleDensityGrid, ParticleTileOpaque } from '../../../model/particles/particle-tile-opaque.js';
+import { getParticleSiteBonds } from '../../../model/particles/particle-site-bonds.js';
 import { createParticleListFromMmcifAssembly } from '../mmcif.js';
 import {
   createParticleListFromPack,
@@ -336,6 +337,45 @@ describe('particle pack', () => {
     expect(ParticlePackFormat.is(read.sourceData)).toBe(true);
   });
 
+  it('holds the bonds of its targets of atoms, those a reader without them finds', () => {
+    // a lattice of carbons, 1.5 Å apart, one far from it
+    const atoms = Array.from({ length: 200 }, (_, i) => [i % 6, Math.floor(i / 6) % 6, Math.floor(i / 36)]);
+    const sites = {
+      count: 201,
+      positions: Float32Array.from([...atoms.flat().map((v) => v * 1.5), 90, 0, 0]),
+      radii: new Float32Array(201).fill(1.7),
+      elements: new Uint8Array(201).fill(6),
+    };
+    const list = createList();
+    const targets = [...list.targetMapping!.keys()];
+    list.targetMapping!.set(targets[0], { kind: 'sites', sites });
+    const alone = { ...sites, count: 1, positions: Float32Array.of(0, 0, 0), radii: Float32Array.of(1.7) };
+    list.targetMapping!.set(targets[1], { kind: 'sites', sites: { ...alone, elements: Uint8Array.of(6) } });
+    const read = (bytes: Uint8Array) => {
+      const t = createParticleListFromPack(readParticlePack(bytes)).targetMapping!.get(targets[0])!;
+      if (t.kind !== 'sites') throw new Error('sites expected');
+      return t.sites;
+    };
+    const getPairs = (s: ParticleSites) => {
+      const { count, a, b } = getParticleSiteBonds(s);
+      return Array.from({ length: count }, (_, i) => `${Math.min(a[i], b[i])}-${Math.max(a[i], b[i])}`).sort();
+    };
+    const bytes = writeParticlePack(list);
+    const withBonds = read(bytes);
+    const without = read(writeParticlePack(list, { bonds: false }));
+    expect(without.bonds).toBeUndefined();
+    expect(withBonds.bonds!.count).toBeGreaterThan(400);
+    expect(getPairs(withBonds)).toEqual(getPairs(without));
+    // one of a single atom: none, told so
+    const { targets: written } = readParticlePack(bytes).document;
+    expect(written.find((t) => t.id === targets[1])!.sites!.bonds).toMatchObject({ count: 0, length: 0 });
+    // theirs of their order: none of a coarse read or in another order; kept with a trace, written again as they are
+    expect(ParticleSites.coarsen(withBonds, 2).bonds).toBeUndefined();
+    expect(ParticleSites.withTrace(withBonds, undefined).bonds).toBe(withBonds.bonds);
+    const again = createParticleListFromPack(readParticlePack(bytes));
+    expect(read(writeParticlePack(again)).bonds).toEqual(withBonds.bonds);
+  });
+
   it('quantizes the sites a target at a time: within half a step of its extent, radii by a table of types', () => {
     const list = createList();
     // a fiber's extent: 3000 Å, a step of 3000 / 65534 Å
@@ -400,6 +440,97 @@ describe('particle pack', () => {
     expect(Array.from(read.sites.elements!)).toEqual(Array.from(elements));
     expect(Array.from(read.sites.radii)).toEqual(Array.from(radii));
     for (let i = 0; i < count; ++i) expect(ParticleSites.getElement(read.sites, i)).toBe(elements[i]);
+  });
+
+  it("keeps the names of the sites' and the trace's residues, those not known none; coarsened too", () => {
+    const list = createList();
+    const five = list.targetMapping!.get(5)!;
+    if (five.kind !== 'sites') throw new Error('sites expected');
+    // two atoms of one radius of two residues; the names' indices of another order than the pack's
+    const residues = { names: ['', 'TRP', 'ALA'], indices: Uint16Array.of(2, 1, 0) };
+    const radii = Float32Array.of(1.7, 1.7, 1.7);
+    const trace = { ...five.sites.trace!, residues: { names: ['GLY', ''], indices: Uint16Array.of(0, 1, 0) } };
+    list.targetMapping!.set(5, { ...five, sites: { ...five.sites, radii, residues, trace } });
+    const pack = readParticlePack(writeParticlePack(list));
+    expect(pack.document.siteResidueNames![0]).toBe('');
+    expect([...pack.document.siteResidueNames!].sort()).toEqual(['', 'ALA', 'GLY', 'TRP']);
+    const mapping = createParticleListFromPack(pack).targetMapping!;
+    const read = mapping.get(5)!;
+    if (read.kind !== 'sites') throw new Error('sites expected');
+    const byX = new Map([
+      [0, 'ALA'],
+      [1, 'TRP'],
+    ]);
+    const p = Vec3();
+    for (let i = 0; i < 3; ++i) {
+      ParticleSites.getPosition(read.sites, i, p);
+      const name = p[1] > 1 ? undefined : byX.get(Math.round(p[0]));
+      expect(ParticleSites.getResidueName(read.sites, i)).toBe(name);
+      const { names, indices } = read.sites.residues!;
+      expect(names[indices[i]]).toBe(name ?? '');
+    }
+    const nameOf = (i: number) => ParticleSiteTrace.getResidueName(read.sites.trace!, i);
+    expect([0, 1, 2].map(nameOf)).toEqual(['GLY', undefined, 'GLY']);
+    expect(ParticleSites.getResidueName(ParticleSites.coarsen(read.sites, 2), 1)).toBe(
+      ParticleSites.getResidueName(read.sites, 2),
+    );
+    // a target of none beside it
+    const nine = mapping.get(9)!;
+    if (nine.kind !== 'sites') throw new Error('sites expected');
+    expect(ParticleSites.getResidueName(nine.sites, 0)).toBeUndefined();
+    // written again: the same
+    const again = readParticlePack(writeParticlePack(createParticleListFromPack(pack)));
+    expect(again.document.siteResidueNames).toEqual(pack.document.siteResidueNames);
+    // none known: none written
+    const none = readParticlePack(writeParticlePack(createList())).document;
+    expect(none.siteResidueNames).toBeUndefined();
+    expect(none.siteResidues).toBeUndefined();
+  });
+
+  it("keeps the sites' kinds, a type apart by them; coarsened too", () => {
+    const { Kind } = ParticleSiteTrace;
+    const list = createList();
+    const five = list.targetMapping!.get(5)!;
+    if (five.kind !== 'sites') throw new Error('sites expected');
+    // alike but for their kinds, the last not known
+    const radii = Float32Array.of(1.7, 1.7, 1.7);
+    const elements = Uint8Array.of(6, 6, 6);
+    const kinds = Uint8Array.of(Kind.Sheet + 1, Kind.Coil + 1, 0);
+    const sites: ParticleSites = { ...five.sites, radii, elements, residues: undefined, kinds };
+    list.targetMapping!.set(5, { ...five, sites });
+    const pack = readParticlePack(writeParticlePack(list));
+    const mapping = createParticleListFromPack(pack).targetMapping!;
+    const read = mapping.get(5)!;
+    if (read.kind !== 'sites') throw new Error('sites expected');
+    // the written order is a spatial one: by place
+    const p = Vec3();
+    const byPlace = (s: ParticleSites) =>
+      new Map(
+        [0, 1, 2].map((i) => {
+          ParticleSites.getPosition(s, i, p);
+          return [Array.from(p, (v) => Math.round(v * 10)).join(), ParticleSites.getKind(s, i)];
+        }),
+      );
+    expect(byPlace(read.sites)).toEqual(byPlace(sites));
+    expect([...byPlace(sites).values()]).toEqual([Kind.Sheet, Kind.Coil, undefined]);
+    expect(Array.from(read.sites.kinds!)).toEqual(
+      [0, 1, 2].map((i) => (ParticleSites.getKind(read.sites, i) ?? -1) + 1),
+    );
+    const coarse = ParticleSites.coarsen(read.sites, 2);
+    expect(ParticleSites.getKind(coarse, 1)).toBe(ParticleSites.getKind(read.sites, 2));
+    expect(ParticleSites.getKind(ParticleSites.coarsen(sites, 2), 0)).toBe(Kind.Sheet);
+    const nine = mapping.get(9)!;
+    if (nine.kind !== 'sites') throw new Error('sites expected');
+    expect(ParticleSites.getKind(nine.sites, 0)).toBeUndefined();
+    // none known: none written
+    expect(readParticlePack(writeParticlePack(createList())).document.siteKinds).toBeUndefined();
+  });
+
+  it('refuses a trace of an older layout', () => {
+    const pack = readParticlePack(writeParticlePack(createList()));
+    const document = structuredClone(pack.document);
+    document.blocks.find((b) => b.name === 'site.trace')!.components = 5 as never;
+    expect(() => createParticleListFromPack({ ...pack, document })).toThrow(/of an older layout/);
   });
 
   it("writes no elements where a target's sites have none, and reads a version 4 pack without them", () => {
@@ -764,7 +895,7 @@ describe('particle pack', () => {
         }
         if (d === 3) continue;
         // a range of the pack: its keys its particles' indices in it, its positions a view of its block
-        expect(Array.from(a.keys!)).toEqual(Array.from({ length: tile.count }, (_, i) => tile.base + i));
+        expect([a.keys, a.firstKey]).toEqual([undefined, tile.base]);
         const words = (a.coordinates as GridPositions).data;
         expect(words.buffer).toBe((read.coordinates as GridPositions).data.buffer);
       }

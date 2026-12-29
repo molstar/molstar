@@ -9,6 +9,16 @@ Hover and selection mark parts of what is drawn: a marker an element, an object'
 - **A marker an element** (`tMarker`, a byte an element or an instance); an object's `markerAverage` (the share of
   marked entries) and `markerStatus` (0 none, a bit pattern everywhere, -1 mixed) stand for the layer where they can
   (`uMarker`). Why: the scene reads only whether the average is above 0 (the pass) and whether it is 1 (dimming).
+- **No layer until something is marked**: `createMarkers` gives zeros shared by all layers (`getSharedZeros`, never
+  written, let go with the last that reads them); `Visual.mark` gives a layer an array of its own as it first writes to
+  it, kept until `createMarkers` is called again. A merged object is laid out with one element where no member has its
+  own, and with every member's part at the first that gets one; that layer stays until the object is laid out again, its
+  bytes on the GPU also after. An object not merged holds its zeros on the GPU (an expanded one reads them where a copy
+  is marked). On the page store the same ([particle-store.md](particle-store.md) §4). Why: a byte an instance a layer,
+  90 MB on the GPU and as much in the page for the yeast cell's three, for a scene nothing is marked in.
+- **Bindings as if it were made** (`DataArray.expected`): the merged object's layers go to the data pages they are in
+  with the markers made, and one that would not fit is refused at once. Why: another layout is another program, so an
+  object would be missing for some frames as something of it is first marked.
 - **A mark costs what it marks**: `Visual.mark` applies an action by ranges and reads the ranges alone; it counts the
   marked instances by range where the layer has `markerInstanceCounts`.
 - **The average from a count where kept**: a layer that carries `markedCount` (its marked entries) has it kept by

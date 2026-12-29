@@ -23,6 +23,7 @@ import { ParticleNesting } from '@molstar/model/model/particles/particle-nesting
 import { GridPositions } from '@molstar/core/math/geometry/grid-positions';
 import { type ParticlePage, ParticleSlots } from '@molstar/model/model/particles/particle-slots';
 import { BaseGeometry } from '@molstar/graphics/geo/geometry/base';
+import { createSiteColorMemberValues } from '@molstar/graphics/gl/renderable/site-color';
 
 import { ParticleTileView } from '@molstar/model/model/particles/particle-tile-view';
 import { type ParticleDensityGrid, ParticleTileOpaque } from '@molstar/model/model/particles/particle-tile-opaque';
@@ -42,8 +43,6 @@ import {
 import {
   createEmptyMergeMember,
   fillMergeRecord,
-  getSourceRecordFillKeys,
-  pickMergeRecord,
   type MergeableValues,
   type MergedInstanceSource,
   type MergedType,
@@ -53,10 +52,10 @@ import { RenderableState } from '@molstar/graphics/gl/renderable';
 import { createDataArray, type DataArray } from '@molstar/graphics/gl/renderable/util';
 import { TextureChanges } from '@molstar/graphics/gl/renderable/texture-changes';
 import { getMarkedCount } from '@molstar/graphics/geo/geometry/marker-data';
-import { createObjectColor } from '@molstar/graphics/geo/geometry/color-data';
 import { Color } from '@molstar/core/util/color';
 import { ColorTheme } from '@molstar/graphics/theme/color';
-import { fillParticleColors } from '@molstar/graphics/theme/color/particle-pages';
+import type { SizeValues } from '@molstar/graphics/gl/renderable/schema';
+import type { CylindersValues } from '@molstar/graphics/gl/renderable/cylinders';
 import { SizeTheme } from '@molstar/graphics/theme/size';
 import type { Theme } from '@molstar/graphics/theme/theme';
 import type { VisualContext } from '../../../visual.js';
@@ -67,15 +66,18 @@ import {
   getTargetLodFirst,
   isTargetOccluderOff,
 } from './common.js';
+import { type ColorLevelsProps, getListLevels } from './color-levels.js';
+import { areListLevelsEqual, type ListLevels, NoListLevels } from './list-levels.js';
 import { createTargetMember, type TargetMember } from './member.js';
 import { OctahedraBatch } from './surface-levels.js';
 import { createTargetBatches } from './target-batches.js';
 import { destroyTargetGeometry } from './geometry.js';
+import { outgrowsPools, StoreNumbers } from './store-numbers.js';
+import { getStoreFormatOf } from './page-values.js';
 import {
   CopyPoseFloats,
-  getStoreFormatOf,
+  countStorePages,
   ParticlePageStore,
-  StorePageBits,
   StorePageSize,
   type StoreBlock,
   type StorePlacement,
@@ -88,23 +90,30 @@ import {
   StoreArenaMemberKeys,
   StoreArenaSharedKeys,
   getStoreObjectKey,
+  getStoreObjectRange,
   isSameSurfaceLevels,
   MaxStoreTypeObjects,
   hasNewTargets,
 } from './paged-targets.js';
-import { createStoreSurfaceLevels } from './paged-surface-levels.js';
+import { createStoreSurfaceLevels, createStoreSurfaceWants } from './paged-surface-levels.js';
+import { createStoreBallAndStick } from './paged-sticks.js';
+import { createPagedColors, isByMember, setMemberColor, setMemberLevelColors } from './paged-colors.js';
 import { createPagedLayers } from './paged-layers.js';
 import { createPagedMarks } from './paged-marks.js';
 import { createPagedMembers } from './paged-members.js';
 import {
+  createRecordPool,
+  createStoreCull,
   emptyChanges,
+  NoBounds,
   type StoreCoarseLevels,
   type StoreObject,
   type TargetPagedHost,
   type TargetSlotsObject,
 } from './paged-object.js';
 import { getTargetLodMemory } from './params.js';
-import { getArenaKey } from '@molstar/graphics/gl/renderable/merge-key';
+import { hasTargetAtoms } from './target-parts.js';
+import { getArenaKey, getDoubleSided } from '@molstar/graphics/gl/renderable/merge-key';
 import { pushBlockRanges, StoreLayers } from './store-layers.js';
 
 // A slot list's targets as the objects of a page store (`ParticlePageStore`): a page a block of
@@ -124,12 +133,8 @@ const DefaultMemberColor = Color(0xcccccc);
 
 /** a target's center where it has none */
 const Origin = Vec3();
+const tmpOffset = Vec3();
 
-/** after a view culled but not told for its wants, when what is drawn is told again: past the culler's 200 ms */
-const LateWantsMs = 220;
-
-/** a member's bounds none of its own (the last member's the object's): skipped where the object's are made */
-const NoBounds = Sphere3D.create(Vec3.create(NaN, NaN, NaN), NaN);
 const tmpTransform = Mat4();
 
 /** a yield to `ctx`'s runtime where it asks for one */
@@ -178,22 +183,7 @@ export function createTargetPagedObject(
   let objectsMade = false;
   /** the pools' members (every object's: the store's and room; a record more each, of no geometry), 0: not laid out */
   let capacity = 0;
-  /**
-   * what the objects' cullers share (`MergedInstanceSource.paged.shared`): the store's changes once, its members'
-   * reaches whatever their object; another a layout of the pools (the objects made again)
-   */
-  const createStoreCull = (members: number) => {
-    const shared = {
-      reaches: new Float32Array(members).fill(-1),
-      pending: emptyChanges(),
-      takeChanges: (): PagedCullChanges => {
-        const taken = shared.pending;
-        shared.pending = emptyChanges();
-        return taken;
-      },
-    };
-    return shared;
-  };
+  /** what the objects' cullers share, another a layout of the pools (the objects made again) */
   let storeCull = createStoreCull(0);
   /** per pool member the target its record is filled with (in its object's pool), -1 none */
   let poolTargets: number[] = [];
@@ -210,6 +200,14 @@ export function createTargetPagedObject(
 
   // the layers by store index (a texel a store page's particle: its `aInstance`), the merged object's own cells
   const colors = ValueCell.create(createDataArray(StorePageSize, 4, Uint8Array));
+  /**
+   * the levels of color by the list, and the particles' colors by those of a color a copy (a texel a level each, by
+   * store index): a texel while there are none
+   */
+  let listLevels: ListLevels = NoListLevels;
+  const copyColors = ValueCell.create(createDataArray(1, 4, Uint8Array));
+  /** the levels `copyColors` is laid out for */
+  let copyStride = 0;
   /** per template block's key its template (its own block's, not a coarse level's) */
   const templateLists = new Map<number, ParticleList>();
   /** the store's markers and its copies' (a list with templates'), the store indices of slots and loci */
@@ -233,8 +231,8 @@ export function createTargetPagedObject(
     coarse,
     templateLists,
   );
-  const { markers, markerCells, storeCells, markedCount, copyMarkersSource } = marks;
-  const { layoutCopyMarkers, getLoci, mark, addMarkedCount, setStoreMarkers, setObjectMarkers } = marks;
+  const { markers, markerCells, storeCells, copyMarkersSource } = marks;
+  const { layoutMarkers, layoutCopyMarkers, getLoci, mark, addMarkedCount, setStoreMarkers, setObjectMarkers } = marks;
   /** the layers given (`setLayers`), by store index and the copies' own */
   const layers = createPagedLayers(
     {
@@ -255,6 +253,15 @@ export function createTargetPagedObject(
     marks,
   );
   const { layerCells, layerState, setLayers, applyLayers } = layers;
+  /** what every object reads by store index, held once for all of them (`SharedLayers`) */
+  const objectLayers = new Map<string, ValueCell<DataArray<any>>>([
+    ['tColor', colors],
+    ['tCopyColor', copyColors],
+    ['tMarker', markers],
+    ...layerCells,
+  ]);
+
+  const { writeColors, releaseColors } = createPagedColors(pages, coarse);
 
   /** advanced as what the objects' members read (`getMembers`) changes */
   let membersVersion = 0;
@@ -269,20 +276,28 @@ export function createTargetPagedObject(
     const kept = last?.version === membersVersion ? last.members.deref() : undefined;
     if (kept) return kept;
     const drawn = new Set<number>();
-    for (let m = 0; m < poolTargets.length; ++m) if (memberObject[m] === o) drawn.add(poolTargets[m]);
+    for (let m = 0; m < poolTargets.length; ++m)
+      if (memberObject[m] === o || (o.companionOf && o.extras.has(m))) drawn.add(poolTargets[m]);
     const members = createPagedMembers(o.renderObject, {
       list,
       targets,
       theme: currentTheme,
       byMember,
       colors: colors.ref.value,
+      listLevels,
+      copyColors: copyColors.ref.value,
       indexOf: marks.indexOf,
       indexOfInstance: marks.indexOfInstance,
       isDrawn: marks.isDrawn,
       layers: layerState,
       placement,
       preview: previewCell,
-      memberOf: (t) => (drawn.has(t) ? (surfaceLevels.getSurfaces(t)[0]?.member ?? byTarget.get(t)) : undefined),
+      memberOf: (t) =>
+        !drawn.has(t)
+          ? undefined
+          : o.companionOf
+            ? sticks.get(t)
+            : (surfaceLevels.getSurfaces(t)[0]?.member ?? byTarget.get(t)),
     });
     readMembers.set(o, { version: membersVersion, members: new WeakRef(members) });
     return members;
@@ -311,23 +326,15 @@ export function createTargetPagedObject(
     if (placed) placeObjects();
   }
 
-  /**
-   * a view culled but not told for its wants (`MergedInstanceSource.paged.wants.late`): what is drawn told once a while
-   * after it (past the culler's `PagedWantsMs`), so a view that stopped there is drawn, and told, again. Not cleared by
-   * a tell: that may be of a cull before it
-   */
-  let lateTimer: ReturnType<typeof setTimeout> | undefined;
-  function tellLate() {
-    lateTimer ??= setTimeout(() => {
-      lateTimer = undefined;
-      if (!disposed) host?.told();
-    }, LateWantsMs);
-  }
-
   function createSource(o: StoreObject): MergedInstanceSource {
+    const source = createObjectSource(o);
+    o.paged = source.paged;
+    return source;
+  }
+  function createObjectSource(o: StoreObject): MergedInstanceSource {
     return {
       getMembers: () => getMembers(o),
-      layers: new Map<string, ValueCell<DataArray<any>>>([['tColor', colors], ['tMarker', markers], ...layerCells]),
+      layers: objectLayers,
       markers: markerCells,
       takeMembers: () => {
         const taken = o.changedMembers;
@@ -351,38 +358,21 @@ export function createTargetPagedObject(
           return taken;
         },
         reaches: o.reaches,
+        offsets: o.offsets,
         shared: storeCull,
+        companionOf: o.companionOf?.paged,
         // surfaces made on the GPU: the levels a view's cull counted copies at, the finest of each target wanted
         wants:
           o.type === 'texture-mesh'
-            ? {
-                get version() {
-                  return surfaceLevels.version;
-                },
+            ? createStoreSurfaceWants(surfaceLevels, {
                 get mapping() {
                   return poolMapping;
                 },
-                tell(records, blocks, segments, stride) {
-                  const ids: number[] = [];
-                  const levels: number[] = [];
-                  const words = stride / 4;
-                  for (let m = 0; m < segments && m < poolTargets.length; ++m) {
-                    const t = poolTargets[m];
-                    if (memberObject[m] !== o || t < 0 || !surfaceLevels.has(t)) continue;
-                    for (let j = 0; j < blocks; ++j) {
-                      if (records[(j * segments + m) * words + 1] === 0) continue;
-                      ids.push(t);
-                      levels.push(j);
-                      break;
-                    }
-                  }
-                  surfaceLevels.tell(ids, levels);
-                },
-                late: tellLate,
-                whenMade: () => surfaceLevels.whenMade(),
-                letGoAll: () => surfaceLevels.letGoAll(),
-              }
-            : undefined,
+                targetOf: (m) => (memberObject[m] === o ? poolTargets[m] : -1),
+              })
+            : (o.type === 'spheres' || o.type === 'mesh') && isBallAndStick()
+              ? createSticksWants(o)
+              : undefined,
         copyMarkers: copyMarkersSource,
         get maxInstances() {
           return currentProps?.maxParticles ?? 0;
@@ -399,36 +389,6 @@ export function createTargetPagedObject(
    */
   let byMember = false;
   /**
-   * `values`' colors one `color` (`createObjectColor`'s cells' values: the shared values' their color type, a record's
-   * its texel alone)
-   */
-  function setMemberColor(values: MergeableValues | MergeRecord, color: Color) {
-    const object = createObjectColor(color) as unknown as { [k: string]: ValueCell<any> };
-    const cells = values as unknown as { [k: string]: ValueCell<any> | undefined };
-    for (const k in object) {
-      const cell = cells[k];
-      if (cell) ValueCell.update(cell, object[k].ref.value);
-    }
-  }
-  /**
-   * whether `theme` gives each of `targets` its color (`known`: those of them it gave one already, not asked again,
-   * but those `replaced`)
-   */
-  function isByMember(
-    theme: Theme,
-    targets: ReadonlyMap<number, ParticleTarget>,
-    known?: ReadonlyMap<number, ParticleTarget>,
-    replaced?: ReadonlySet<number>,
-  ) {
-    const targetColor = (theme.color as ColorTheme<any>).targetColor;
-    if (!targetColor) return false;
-    for (const t of targets.keys()) {
-      if ((!known?.has(t) || replaced?.has(t)) && targetColor(t) === undefined) return false;
-    }
-    return true;
-  }
-
-  /**
    * The objects let go: disposed, so the passes holding buffers for them release them (particle-store.md §3); an
    * object's state its own (a copy of its first member's, made with it), so no member is
    */
@@ -441,8 +401,40 @@ export function createTargetPagedObject(
     capacity = 0;
   }
 
-  function reset() {
-    store = new ParticlePageStore();
+  /** the particles of each block `next` is added as (`addNested` where `nested`) */
+  function getBlockCounts(next: ParticleList, nested: boolean) {
+    const counts: number[] = [];
+    if (nested) {
+      counts.push(ParticleNesting.getTopList(next).count);
+      for (const template of ParticleNesting.getIdSpace(next).moves.keys()) {
+        counts.push(ParticleNesting.getLeafList(next, template).count);
+        for (const l of ParticleNesting.getTemplateLevels(next, template)) counts.push(l.list.count);
+      }
+    } else {
+      ParticleSlots.forEachPage(next, (p) => counts.push(p.list.count));
+    }
+    return counts;
+  }
+
+  /**
+   * the numbers of a store of `next`: the ones of its other layers', so the GPU holds its values and poses once
+   * (particle-store.md §1); its own where a frame's copies or a view's wants add to them (templates, a deferred list)
+   */
+  function getNumbers(next: ParticleList, nested: boolean, targets: ReadonlyMap<number, ParticleTarget>) {
+    if (nested) return undefined;
+    const pages: ParticlePage[] = [];
+    ParticleSlots.forEachPage(next, (p) => pages.push(p));
+    return pages.some((p) => Particle.getDeferred(p.list)) ? undefined : StoreNumbers.forPages(pages, targets);
+  }
+
+  /** nothing drawn, a store with room for the pages of `next` and no more (at least a small store's) */
+  function reset(next?: ParticleList, nested = false, targets: ReadonlyMap<number, ParticleTarget> = new Map()) {
+    store.dispose();
+    const numbers = next && getNumbers(next, nested, targets);
+    const pageCapacity = next
+      ? Math.max(16, countStorePages(getBlockCounts(next, nested)), numbers?.pageCount ?? 0)
+      : undefined;
+    store = new ParticlePageStore({ pageCapacity, numbers });
     pages.clear();
     coarse.clear();
     templateLists.clear();
@@ -493,10 +485,12 @@ export function createTargetPagedObject(
     fillMergeRecord(record, values, StoreArenaMemberKeys);
     const theme = updating?.theme ?? currentTheme;
     if (byMember && theme) setMemberColor(record, (theme.color as ColorTheme<any>).targetColor!(poolTargets[m])!);
+    setMemberLevelColors(listLevels, record, poolTargets[m]);
     ValueCell.update(record.boundingSphere, NoBounds);
     o.renderObject?.merged.replaceGeometry(m);
     o.changedMembers.add(m);
     o.reaches[m] = of.reaches[m];
+    for (let i = m * 3; i < m * 3 + 3; ++i) o.offsets[i] = of.offsets[i];
     // its reach another: its box and what is predicted of it the object's culler's again
     o.pending.members.add(m);
     storeCull.pending.members.add(m);
@@ -517,6 +511,61 @@ export function createTargetPagedObject(
   /** member `m` drawn by its object alone again (filled anew, or another's now) */
   function clearExtras(m: number) {
     for (const o of objects) if (o.extras.has(m)) clearExtra(o, m);
+  }
+
+  const { sticks, isBallAndStick, createSticksWants, makeSticks, setBalls, fillSticks } = createStoreBallAndStick({
+    graphics,
+    materialId,
+    get objects() {
+      return objects;
+    },
+    get memberObject() {
+      return memberObject;
+    },
+    get poolTargets() {
+      return poolTargets;
+    },
+    get poolMapping() {
+      return poolMapping;
+    },
+    get members() {
+      return byTarget;
+    },
+    get targets() {
+      return currentTargets;
+    },
+    get theme() {
+      return currentTheme;
+    },
+    get props() {
+      return currentProps;
+    },
+    get updatingProps() {
+      return updating?.props;
+    },
+    get lodFirst() {
+      return lodFirst;
+    },
+    // a list with templates by its balls alone
+    hasSticks: () => !nestedList && !!host,
+    isLive: () => !disposed && !!host && objects.length > 0,
+    membersWritten() {
+      membersVersion += 1;
+    },
+    fillExtra,
+    clearExtra,
+    createObject,
+    showMade,
+    told: () => host?.told(),
+    run: (turn) => host?.run(turn) ?? Promise.resolve(),
+  });
+  /** an object made outside an update: drawn, placed and bounded as an update's, with the layers set */
+  function showMade() {
+    makeRenderObjects();
+    if (list) setObjectBounds(list);
+    // an update applies them to the objects it finds (`applyLayers`)
+    if (StoreLayers.some((l) => (layerState[l.key]?.layers.length ?? 0) > 0)) applyLayers(layerState);
+    host?.objectsChanged();
   }
 
   /**
@@ -588,7 +637,7 @@ export function createTargetPagedObject(
         if (values.lodLevels && ranges) ValueCell.update(values.lodLevels, ranges);
         const key = getStoreObjectKey('texture-mesh', values as never);
         let other = objects.find((x) => x.key === key);
-        if (!other && props && objects.filter((x) => x.type === o.type).length < MaxStoreTypeObjects) {
+        if (!other && props && objectsLike(o.type, values).length < MaxStoreTypeObjects) {
           other = createObject(key, s.member, props);
           made = true;
         }
@@ -612,14 +661,7 @@ export function createTargetPagedObject(
         if (mark) x.changedMembers.add(m);
       }
     }
-    // an object made outside an update: drawn, placed and bounded as an update's
-    if (made && mark) {
-      makeRenderObjects();
-      if (list) setObjectBounds(list);
-      // and with the layers set: an update applies them to the objects it finds (`applyLayers`)
-      if (StoreLayers.some((l) => (layerState[l.key]?.layers.length ?? 0) > 0)) applyLayers(layerState);
-      host?.objectsChanged();
-    }
+    if (made && mark) showMade();
   }
   /** an arena grown by any surface of the context (another representation's too): after its surfaces' cells are set */
   let arenaRefreshQueued = false;
@@ -638,6 +680,7 @@ export function createTargetPagedObject(
     const targetProps = createParticleTargetPropsProvider(props);
     const accepted = acceptedByTarget;
     return {
+      targets,
       centerOf: (t: number) => ParticleTarget.getCenter(targets.get(t)!) ?? Origin,
       accepts: (t: number) => {
         let a = accepted.get(t);
@@ -672,45 +715,10 @@ export function createTargetPagedObject(
       if (member) retire(member);
       byTarget.delete(changed[i]);
       surfaceLevels.delete(changed[i]);
+      sticks.delete(changed[i]);
       if (acceptedByTarget.has(changed[i])) acceptedByTarget.set(changed[i], drawn[i]);
     }
     return true;
-  }
-
-  /**
-   * whether the pages written by `changes` (`rewritten`: the retargeted ones too) hold more targets than the pools have
-   * room for: their objects then made again. A target's members let go are the removed pages' alone (a page posed is
-   * let go one by one), so none is missed
-   */
-  function outgrowsPools(
-    changes: NonNullable<ReturnType<typeof ParticleSlots.getChanges>>,
-    targets: ReadonlyMap<number, ParticleTarget>,
-    accepts: (target: number) => boolean,
-    rewritten: boolean,
-  ) {
-    // a member a target: never past it (a catalog's every target has room: `layoutPools`)
-    if (capacity === 0 || targets.size <= capacity) return false;
-    const written = [...changes.added, ...changes.posed, ...(rewritten ? changes.retargeted : [])];
-    if (written.length === 0) return false;
-    const { pool } = store;
-    const counts = pool.counts.slice(0, pool.count);
-    for (const p of changes.removed) {
-      const members = store.getBlock(p.start)?.members;
-      if (members) for (let i = 0; i < members.length; i += 2) counts[members[i]] -= members[i + 1];
-    }
-    let used = 0;
-    for (let m = 0; m < counts.length; ++m) if (pool.targets[m] >= 0 && counts[m] > 0) used += 1;
-    const asked = new Set<number>();
-    for (const { list } of written) {
-      ParticleValues.forEachRun(list.targets, list.count, (_s, _e, target) => {
-        if (asked.has(target)) return;
-        asked.add(target);
-        const m = pool.get(target);
-        if ((m < 0 || counts[m] <= 0) && accepts(target)) used += 1;
-      });
-      if (used > capacity) return true;
-    }
-    return false;
   }
 
   async function getMember(
@@ -831,41 +839,45 @@ export function createTargetPagedObject(
   }
 
   /** an object of the members merged as `like` (`key`): its pool the empty record's, none its member yet */
-  function createObject(key: string, like: TargetMember, props: ParticleTargetRepresentationProps) {
+  function createObject(
+    key: string,
+    like: TargetMember,
+    props: ParticleTargetRepresentationProps,
+    companionOf?: StoreObject,
+  ) {
     const { state } = like.renderObject;
     const type = like.renderObject.type as MergedType;
     // the shared values: a target member's without geometry, in cells of their own (the object's), the clip as drawn
     // now (its member's from when it was made, a cut moved since)
     const shared = createEmptyMergeMember(type, like.renderObject.values as unknown as MergeableValues);
     BaseGeometry.updateClip(shared as never, props.clip, true);
+    // no groups nor colors by them of that member's: an empty record's, a pool of them each its part of merged layers
+    ValueCell.update(shared.uGroupCount, 1);
+    // nor sizes by them or by their types: a texel, not that member's in every record of the pool
+    const { sizeType, tSize } = shared as unknown as SizeValues & { sizeType?: ValueCell<string> };
+    if (sizeType?.ref.value === 'group' || sizeType?.ref.value === 'siteType')
+      ValueCell.update(tSize, createDataArray(1, 4, Uint8Array));
+    // nor the sites its sticks lie between (a group each)
+    const { dCylinderSites, tSite } = shared as unknown as Partial<CylindersValues>;
+    if (dCylinderSites?.ref.value) ValueCell.update(tSite!, createDataArray(1, 4, Int16Array));
+    if ('tSiteColor' in shared) {
+      Object.assign(shared, createSiteColorMemberValues());
+      setMemberLevelColors(listLevels, shared);
+    }
     // a color a member: the object's colors a table by segment, its members' all of one type from the start
     if (byMember) setMemberColor(shared, DefaultMemberColor);
-    // an empty record: the shared values' cells (no geometry nor instances); a member's own cells those a fill writes
-    const empty = pickMergeRecord(type, shared);
-    const fillKeys = getSourceRecordFillKeys(type, shared, new Set(['tColor', 'tMarker']));
-    const pool: MergeRecord[] = [];
-    for (let m = 0; m <= capacity; ++m) {
-      const record: { [k: string]: ValueCell<any> | undefined } = { ...empty };
-      for (const k of fillKeys) record[k] = ValueCell.create(empty[k]!.ref.value);
-      // a surface in the vertex arena: read as one by its record (`dIsoArena`: its table's base its segment's), the
-      // arena it is of a record's own (`getArenaKey`: by its `meta`), none and nothing drawn until a member fills it
-      if (type === 'texture-mesh') {
-        record.dIsoArena = (shared as { dIsoArena?: ValueCell<boolean> }).dIsoArena;
-        record.meta = ValueCell.create(undefined);
-        if (record.drawIndirect) record.drawIndirect = ValueCell.create(undefined);
-      }
-      ValueCell.update(record.boundingSphere!, NoBounds);
-      pool.push(record as MergeRecord);
-    }
+    const { pool, fillKeys } = createRecordPool(type, shared, capacity + 1);
     const o: StoreObject = {
       key,
       type,
+      companionOf,
       renderObject: undefined,
       pool,
       shared,
       fillKeys,
       state,
       reaches: new Float32Array(pool.length).fill(-1),
+      offsets: new Float32Array(pool.length * 3),
       counts: new Int32Array(pool.length),
       bounds: new Float64Array(pool.length * 4).fill(NaN),
       sphere: Sphere3D(),
@@ -880,17 +892,27 @@ export function createTargetPagedObject(
     return o;
   }
 
+  /** the objects of `type` that draw the sides `values` do (`getDoubleSided`), in the same range */
+  const objectsLike = (type: string, values: MergeableValues) =>
+    objects.filter(
+      (o) =>
+        o.type === type &&
+        !!getDoubleSided(o.shared) === !!getDoubleSided(values) &&
+        getStoreObjectRange(o.shared as never) === getStoreObjectRange(values as never),
+    );
+
   /**
    * the object `member` is drawn by: the one of its merge (`getStoreObjectKey`; a list with templates' one), made
-   * where there is none; past the objects a type has at most (`MaxStoreTypeObjects`) the type's first (a tube at the
-   * object's grid; a member's stages its own whatever the object). A surface in the vertex arena has one of its key whatever the limit: an object draws from its
-   * arena's buffers alone, another's draws it from the wrong ones
+   * where there is none; past the objects a type has at most of the sides and range it draws (`MaxStoreTypeObjects`)
+   * the first of those (a tube at the object's grid; a member's stages its own whatever the object). A surface in the
+   * vertex arena has one of its key whatever the limit: an object draws from its arena's buffers alone, another's draws
+   * it from the wrong ones
    */
   function objectOf(member: TargetMember, props: ParticleTargetRepresentationProps) {
     const { type, values } = member.renderObject;
     const key = nestedList ? 'nested' : getStoreObjectKey(type, values as never);
     for (const o of objects) if (o.key === key) return o;
-    const ofType = objects.filter((o) => o.type === type);
+    const ofType = objectsLike(type, values as never);
     if (ofType.length < MaxStoreTypeObjects || type === 'texture-mesh') return createObject(key, member, props);
     return ofType[0];
   }
@@ -963,69 +985,26 @@ export function createTargetPagedObject(
     }
   }
 
-  /** the layers for the store's pages (made again where they grew: all written) */
-  function ensureLayers() {
+  /**
+   * the layers for the store's pages; `kept`: its pages where they were, what the layers hold kept (the pages written
+   * after). Why: a page more than a list given whole has room for cleared every marker, and wrote every particle's
+   * color again
+   */
+  function ensureLayers(kept: boolean) {
     const capacity = store.pageCapacity * StorePageSize;
-    let grown = false;
-    if (!byMember && colors.ref.value.count < capacity) {
-      ValueCell.update(colors, createDataArray(capacity, 4, Uint8Array));
-      grown = true;
+    const make = (cell: ValueCell<DataArray<Uint8Array>>, count: number, itemSize: number, keep: boolean) => {
+      // a page's colors are written with it
+      if (keep) TextureChanges.grow(cell, count, itemSize, []);
+      else ValueCell.update(cell, { ...createDataArray(count, itemSize, Uint8Array), hasRoom: true });
+    };
+    if (!byMember && colors.ref.value.count < capacity) make(colors, capacity, 4, kept);
+    // a texel a level of a particle: made again where the levels are others, let go without any
+    const stride = listLevels.copy.length;
+    if (stride !== copyStride || copyColors.ref.value.count < capacity * stride) {
+      make(copyColors, Math.max(1, capacity * stride), 4, kept && stride === copyStride);
+      copyStride = stride;
     }
-    if (markers.ref.value.count < capacity) {
-      ValueCell.update(markers, createDataArray(capacity, 1, Uint8Array));
-      grown = true;
-    }
-    return grown;
-  }
-
-  let colorScratch = new Uint8Array(0);
-  let templateScratch = new Uint8Array(0);
-  /**
-   * the template whose colors `templateScratch` holds in this pass of `fillColors` (cleared before each: a theme's
-   * colors another's), filled once for its block and its coarse levels'. Why: filled a block each, the yeast cell's
-   * 31.5 M particles four times (itself and its three levels: 0.9 s of its 6 s load)
-   */
-  let templateFilled: ParticleList | undefined;
-  function getTemplateColors(template: ParticleList, theme: Theme) {
-    if (templateFilled !== template) {
-      if (templateScratch.length < template.count * 4) templateScratch = new Uint8Array(template.count * 4);
-      fillParticleColors(theme.color as ColorTheme<any>, template, templateScratch, 0);
-      templateFilled = template;
-    }
-    return templateScratch;
-  }
-  /**
-   * `block`'s colors into its store pages' texels: the ranges written. A template's coarse level's its template's
-   * particles' (`coarse`: the theme's of the template, not of a sample). `templateFilled` cleared before a pass
-   */
-  function fillColors(block: StoreBlock, theme: Theme, ranges: number[]) {
-    const page = pages.get(block.key)!;
-    const n = block.count;
-    const level = coarse.get(block.key);
-    let source: Uint8Array;
-    if (level) {
-      const from = new Uint32Array(getTemplateColors(pages.get(level.of)!.list, theme).buffer);
-      if (colorScratch.length < n * 4) colorScratch = new Uint8Array(n * 4);
-      // a color a word
-      const to = new Uint32Array(colorScratch.buffer);
-      const { indices } = level;
-      for (let i = 0; i < n; ++i) to[i] = from[indices[i]];
-      source = colorScratch;
-    } else if (block.template) {
-      source = getTemplateColors(page.list, theme);
-    } else {
-      if (colorScratch.length < n * 4) colorScratch = new Uint8Array(n * 4);
-      fillParticleColors(theme.color as ColorTheme<any>, page.list, colorScratch, 0);
-      source = colorScratch;
-    }
-    const array = colors.ref.value.array;
-    for (let k = 0; k < block.pages.length; ++k) {
-      const lo = k << StorePageBits;
-      const hi = Math.min(n, lo + StorePageSize);
-      const at = block.pages[k] << StorePageBits;
-      array.set(source.subarray(lo * 4, hi * 4), at * 4);
-      ranges.push(at, at + hi - lo);
-    }
+    layoutMarkers(capacity, kept);
   }
 
   /**
@@ -1034,6 +1013,8 @@ export function createTargetPagedObject(
    */
   let occluderTiles: ArrayLike<number> | undefined;
   let occluderSet = false;
+  /** the times layers were given (`setLayers`): given while an update runs, they may be of its list, not known yet */
+  let layersGiven = 0;
   let occluder:
     | { readonly set: ParticleTileSet; readonly grid: ParticleDensityGrid; readonly tiles: ArrayLike<number> }
     | undefined;
@@ -1066,6 +1047,7 @@ export function createTargetPagedObject(
     membersMade = 0;
     objectsMade = false;
     updating = { theme, props };
+    const layersBefore = layersGiven;
     const nested = ParticleNesting.hasTemplates(next);
     const targets = nested
       ? (ParticleNesting.getIdSpace(next).targetMapping as ReadonlyMap<number, ParticleTarget>)
@@ -1094,13 +1076,26 @@ export function createTargetPagedObject(
     // a list with templates where it had none, or the other way (what the store draws of it another): all made again
     const nestedChanged = nested !== nestedList;
     nestedList = nested;
-    const newMembers = !kept || nestedChanged || (changedTargets.length > 0 && !replaced);
+    // a slot list of no pages (an empty view) keeps the levels, as the mode of its colors below
+    const isEmptyView = next.pages?.pages.length === 0;
+    const levels =
+      isEmptyView && kept
+        ? listLevels
+        : getListLevels(props.structure as Partial<ColorLevelsProps>, theme.color as ColorTheme<any>);
+    const levelsChanged = !areListLevelsEqual(levels, listLevels);
+    // other counts of them (a level now a copy's, or none of the list's): the members' defines others
+    const levelCountsChanged =
+      levels.target.length !== listLevels.target.length ||
+      levels.copy.length !== listLevels.copy.length ||
+      // as many, but others by copy (another list's): the members' places of them others
+      levels.target.some((l, i) => l.theme.factory !== listLevels.target[i].theme.factory);
+    const newMembers = !kept || nestedChanged || levelCountsChanged || (changedTargets.length > 0 && !replaced);
     // an id mapped now that was not: a retargeted page's particles of it have no run in its block, written again
     const gainedTargets = !!currentTargets && hasNewTargets(currentTargets, targets);
     // the same colors and by member before: the targets new since alone asked (a step's view: thousands of targets)
     const known = !colorChanged && byMember && !newMembers ? currentTargets : undefined;
     // a slot list of no pages (an empty view) keeps the mode: its theme colors no target, made again for the next
-    const memberColors = next.pages?.pages.length === 0 ? byMember : isByMember(theme, targets, known, replaced);
+    const memberColors = isEmptyView ? byMember : isByMember(theme, targets, known, replaced);
     const modeChanged = memberColors !== byMember;
     // the same pages again (a theme, props or clipping changed): no page changed, not all of them written again
     const changes =
@@ -1110,17 +1105,26 @@ export function createTargetPagedObject(
           : ParticleSlots.getChanges(list, next)
         : undefined;
     if (!canReset && objects.some((o) => o.renderObject)) {
-      if (!changes || outgrowsPools(changes, targets, placementOf(targets, props).accepts, gainedTargets)) return false;
+      if (
+        !changes ||
+        outgrowsPools(store, capacity, changes, targets, placementOf(targets, props).accepts, gainedTargets)
+      )
+        return false;
     }
     byMember = memberColors;
+    listLevels = levels;
+    /** the targets whose sticks were made before (or found to be none): made again with them, as off the store */
+    let sticksBefore: number[] = [];
     if (newMembers) {
       for (const member of byTarget.values()) retire(member);
       byTarget = new Map();
       acceptedByTarget = new Map();
       surfaceLevels.clear();
+      sticksBefore = sticks.getMade();
+      sticks.clear();
     }
     // all made again (its pages, members and object): counted in timing mode, a cost of every page's
-    if (!changes) UserTiming.span('store: reset', reset);
+    if (!changes) UserTiming.span('store: reset', () => reset(next, nested, targets));
 
     const placement = placementOf(targets, props);
     const written: StoreBlock[] = [];
@@ -1201,10 +1205,17 @@ export function createTargetPagedObject(
     const targetCount = nested ? ParticleNesting.getIdSpace(next).targetInfo.size : (next.targetInfo?.size ?? 0);
     if (poolMade) layoutPools(targetCount);
     await makeMembers(ctx, targets, theme, props);
+    for (const t of sticksBefore) {
+      const target = targets.get(t);
+      if (!target || store.pool.get(t) < 0 || nested || props.structure.type !== 'ball-and-stick') continue;
+      if ((target.kind === 'structure' || target.kind === 'sites') && hasTargetAtoms(target))
+        sticks.set(t, await makeSticks(ctx, target, theme, props));
+    }
     for (let m = 0; m < store.pool.count; ++m) {
       const t = store.pool.targets[m];
       if (t < 0 || poolTargets[m] === t) continue;
       const member = await getMember(ctx, t, targets, theme, props);
+      setBalls(t);
       const o = objectOf(member, props);
       clearExtras(m);
       const before = memberObject[m];
@@ -1214,6 +1225,7 @@ export function createTargetPagedObject(
       const values = o.pool[m];
       UserTiming.span('store: fill member', () => fillMergeRecord(values, memberValues, o.fillKeys));
       if (byMember) setMemberColor(values, (theme.color as ColorTheme<any>).targetColor!(t)!);
+      setMemberLevelColors(listLevels, values, t);
       // a member's bounds none of its own: the object's the last member's
       ValueCell.update(values.boundingSphere, NoBounds);
       poolTargets[m] = t;
@@ -1223,8 +1235,12 @@ export function createTargetPagedObject(
       storeChanges.members.add(m);
       // a pose places the geometry's point x at p + R (x - c): within |C - c| + r of its particle
       const ibs = values.invariantBoundingSphere.ref.value;
-      o.reaches[m] = Vec3.distance(ibs.center, ParticleTarget.getCenter(targets.get(t)!) ?? Origin) + ibs.radius;
+      Vec3.sub(tmpOffset, ibs.center, ParticleTarget.getCenter(targets.get(t)!) ?? Origin);
+      Vec3.toArray(tmpOffset, o.offsets, m * 3);
+      o.reaches[m] = Vec3.magnitude(tmpOffset) + ibs.radius;
       storeCull.reaches[m] = o.reaches[m];
+      // its sticks made before (its blocks let go and written again)
+      if (sticks.has(t)) fillSticks(m, props);
     }
     refreshArena();
     UserTiming.span('store: members', () => {
@@ -1233,8 +1249,6 @@ export function createTargetPagedObject(
         // appended one by one: a spread of a store's every page (a reset of a large view) is past the arguments' limit
         arrayExtend(o.pending.written, storeChanges.written);
         arrayExtend(o.pending.released, storeChanges.released);
-        arrayExtend(o.pending.runs, storeChanges.runs);
-        arrayExtend(o.pending.extras, storeChanges.extras);
         arrayExtend(o.pending.copies, storeChanges.copies);
         o.pending.grown = o.pending.grown || storeChanges.grown;
         for (const m of storeChanges.members) o.pending.members.add(m);
@@ -1243,58 +1257,56 @@ export function createTargetPagedObject(
         const o = m < capacity ? memberObject[m] : undefined;
         if (!o) continue;
         setMemberCount(o, m, m < store.pool.count ? store.pool.counts[m] : 0);
-        if (o.type === 'texture-mesh') for (const x of objects) if (x.extras.has(m)) setMemberCount(x, m, o.counts[m]);
+        if (o.type === 'texture-mesh' || o.type === 'spheres' || o.type === 'mesh')
+          for (const x of objects) if (x.extras.has(m)) setMemberCount(x, m, o.counts[m]);
       }
       setObjectBounds(next);
     });
 
     // colors by member: the theme's changed, every member's again (its segment's texel)
-    if (byMember && colorChanged && changes) {
-      const targetColor = (theme.color as ColorTheme<any>).targetColor!;
+    const memberColorsChanged = byMember && colorChanged;
+    const memberLevelsChanged = levelsChanged && levels.target.length > 0;
+    if ((memberColorsChanged || memberLevelsChanged) && changes) {
+      const setColors = (record: MergeRecord, t: number) => {
+        if (memberColorsChanged) setMemberColor(record, (theme.color as ColorTheme<any>).targetColor!(t)!);
+        if (memberLevelsChanged) setMemberLevelColors(listLevels, record, t);
+      };
       for (let m = 0; m < store.pool.count; ++m) {
         const t = poolTargets[m];
         const o = memberObject[m];
         if (t < 0 || !o) continue;
-        setMemberColor(o.pool[m], targetColor(t)!);
+        setColors(o.pool[m], t);
         o.changedMembers.add(m);
         for (const x of objects) {
           if (!x.extras.has(m)) continue;
-          setMemberColor(x.pool[m], targetColor(t)!);
+          setColors(x.pool[m], t);
           x.changedMembers.add(m);
         }
       }
     }
 
-    // the layers: all where they are new or the theme changed, else the pages written; colors by member none. The
-    // markers all cleared where the store's texels are laid out again, else those of the pages written (a store page's
-    // texels another tile's before, marked or not): a theme changed keeps what is marked
-    const layersMade = ensureLayers();
-    const all = layersMade || !changes || colorChanged || poolMade || storeChanges.grown;
-    const clearMarkers = layersMade || !changes || poolMade || storeChanges.grown;
-    const ranges: number[] = [];
+    // the layers: all where the store is made again or the theme changed, else the pages written; colors by member
+    // none. The markers all cleared where it is made again, else those of the pages written (a store page's texels
+    // another tile's before, marked or not): a theme changed, or a store grown, keeps what is marked
+    const all = !changes;
+    ensureLayers(!all);
     UserTiming.span('store: colors', () => {
-      templateFilled = undefined;
-      if (all) {
-        if (!byMember) {
-          for (const block of store.blockList) fillColors(block, theme, ranges);
-          TextureChanges.update(colors, undefined);
-        }
-      } else if (written.length > 0) {
-        for (const block of written) {
-          if (byMember) pushBlockRanges(block, ranges);
-          else fillColors(block, theme, ranges);
-        }
-        if (!byMember) TextureChanges.update(colors, ranges);
-      }
+      const write = (cell: typeof colors, themes: readonly ColorTheme<any>[], whole: boolean) => {
+        if (themes.length === 0) return;
+        if (whole) writeColors(cell, themes, store.blockList, true);
+        else if (written.length > 0) writeColors(cell, themes, written, false);
+      };
+      if (!byMember) write(colors, [theme.color as ColorTheme<any>], all || colorChanged);
+      write(
+        copyColors,
+        levels.copy.map((l) => l.theme),
+        all || levelsChanged,
+      );
+      releaseColors();
     });
     // the copies' markers cleared with the store's, and where its templates or their copies changed
-    if (clearMarkers || storeChanges.copies.length > 0 || written.some((b) => b.template)) layoutCopyMarkers();
-    if (clearMarkers) {
-      markers.ref.value.array.fill(0);
-      ValueCell.updateIfChanged(markedCount, 0);
-      setStoreMarkers();
-      TextureChanges.update(markers, undefined);
-    } else if (written.length > 0 && storeCells.markerStatus.ref.value !== 0) {
+    if (all || storeChanges.copies.length > 0 || written.some((b) => b.template)) layoutCopyMarkers();
+    if (!all && written.length > 0 && storeCells.markerStatus.ref.value !== 0) {
       const writtenRanges: number[] = [];
       for (const block of written) pushBlockRanges(block, writtenRanges);
       const array = markers.ref.value.array;
@@ -1333,10 +1345,16 @@ export function createTargetPagedObject(
     currentTargets = targets;
     membersVersion += 1;
     releaseRetired();
-    // the layers on the store's texels as now laid out: all where laid out again or its templates or their copies
-    // changed (the copies' own too), else the pages written alone (the others' texels at the same store indices)
+    // the layers on the store's texels as now laid out: all where laid out again, its templates or their copies
+    // changed (the copies' own too) or layers were given meanwhile, else the pages written alone (the others' texels
+    // at the same store indices)
     if (StoreLayers.some((l) => (layerState[l.key]?.layers.length ?? 0) > 0)) {
-      const relaid = all || objectsMade || storeChanges.copies.length > 0 || written.some((b) => b.template);
+      const relaid =
+        all ||
+        objectsMade ||
+        layersGiven !== layersBefore ||
+        storeChanges.copies.length > 0 ||
+        written.some((b) => b.template);
       if (relaid) applyLayers(layerState);
       else if (written.length > 0) {
         const writtenRanges: number[] = [];
@@ -1436,16 +1454,17 @@ export function createTargetPagedObject(
     mark,
     setLayers(given) {
       membersVersion += 1;
+      layersGiven += 1;
       setLayers(given);
     },
     setLevelsHeld(held) {
       surfaceLevels.setHeld(held);
+      sticks.setHeld(held);
     },
     destroy() {
       disposed = true;
-      if (lateTimer !== undefined) clearTimeout(lateTimer);
-      lateTimer = undefined;
       surfaceLevels.dispose();
+      sticks.dispose();
       unsubscribeArena?.();
       reset();
       releaseRetired();

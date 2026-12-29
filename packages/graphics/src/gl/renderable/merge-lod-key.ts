@@ -24,9 +24,10 @@ export function getMergeLodKey(lodLevels: ValueCell<unknown> | undefined) {
     (levels?.fadeMode ?? 'dither') !== 'dither' || (levels?.fadeBy ?? 'instance') !== 'instance'
       ? `f${levels?.fadeMode ?? 'dither'}/${levels?.fadeBy ?? 'instance'}`
       : '';
+  const least = levels?.minPixels ? `m${levels.minPixels}` : '';
   // items drawn as quads by size on screen: each member's own ranges (the merged object's segment data, its cull by
   // all members' together, `Merged.cullLevels`), so not part of the key
-  if (levels && (levels.pixelSize ?? 0) > 0 && !levels.ranges) return `lodpx${levels.pixelSize}${band}:own`;
+  if (levels && (levels.pixelSize ?? 0) > 0 && !levels.ranges) return `lodpx${levels.pixelSize}${band}${least}:own`;
   // ranges of each member's own starts (`LodLevelsValue.own`): their count alone
   if (levels?.ranges && levels.own)
     return `lodpx${levels.pixelSize ?? 0}r${levels.fade ?? 0}${band}:own${levels.length}`;

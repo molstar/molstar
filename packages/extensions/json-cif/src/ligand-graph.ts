@@ -1,7 +1,8 @@
 /**
- * Copyright (c) 2025 mol* contributors, licensed under MIT, See LICENSE file for more info.
+ * Copyright (c) 2025-2026 mol* contributors, licensed under MIT, See LICENSE file for more info.
  *
  * @author David Sehnal <david.sehnal@gmail.com>
+ * @author Paul Pillot <paul.pillot@tandemai.com>
  */
 
 import { Table } from '@molstar/core/data/db';
@@ -12,6 +13,8 @@ import type {
   MolstarBondSiteValueOrder,
 } from '@molstar/model/model/structure/export/categories/molstar_bond_site';
 import { UUID } from '@molstar/core/util';
+import { isHydrogenElement } from '@molstar/model/model/structure/model/properties/atomic/types';
+import { ElementSymbol } from '@molstar/model/model/structure/model/types';
 import { arrayMapAdd } from '@molstar/core/util/map';
 import type { JSONCifDataBlock } from '@molstar/json-cif-extension/model';
 
@@ -218,10 +221,11 @@ export class JSONCifLigandGraph {
 
     const sortedAtoms = this.atoms.map((a, i) => [a, i] as const);
     sortedAtoms.sort((a, b) => {
-      const x = a[0].row.type_symbol;
-      const y = b[0].row.type_symbol;
-      if (x === 'H' && y !== 'H') return 1;
-      if (x !== 'H' && y === 'H') return -1;
+      // hydrogens (H, D, T) last
+      const x = isHydrogenElement(ElementSymbol(a[0].row.type_symbol ?? ''));
+      const y = isHydrogenElement(ElementSymbol(b[0].row.type_symbol ?? ''));
+      if (x && !y) return 1;
+      if (!x && y) return -1;
       return a[1] - b[1];
     });
 

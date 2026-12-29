@@ -15,10 +15,11 @@ import { getDispatchSize } from '@molstar/graphics/gl/compute/prefix-sum';
 import {
   createSceneCellBuilder,
   getSceneGrid,
+  SceneCellBinKernel,
   SceneCellKernels,
   type SceneGrid,
 } from '@molstar/graphics/gl/compute/scene-cells';
-import { CullSegmentFloats } from '@molstar/graphics/gl/compute/cell-cull';
+import { CullSegmentFloats, getWorkgroupSegments } from '@molstar/graphics/gl/compute/cell-cull';
 import { CulledData } from '@molstar/graphics/gl/culled-data';
 import { HeadlessPluginContext } from '@molstar/engine-headless/context';
 import { DefaultPluginSpec } from '@molstar/engine/default-spec';
@@ -156,22 +157,27 @@ describe.skipIf(!WebGPU.module)('scene cells built on the GPU', () => {
         const layout = CulledData.layout(parts, new Uint32Array(n), segments, undefined, n, 128);
         const data = cell(layout.vec4s * 16);
         layout.write((d, o) => data.ref.value.write(d, o));
-        const segmentData = cell(segments.count * CullSegmentFloats * 4);
         const segmentValues = new Float32Array(segments.count * CullSegmentFloats);
+        const segmentWords = new Uint32Array(segmentValues.buffer);
         for (let s = 0; s < segments.count; ++s) {
           const { center, radius } = input.invariants[s];
           segmentValues.set([center[0], center[1], center[2], radius], s * CullSegmentFloats);
+          segmentWords[s * CullSegmentFloats + 6] = segments.instanceBases[s];
         }
+        const workgroups = getWorkgroupSegments(segments, n, SceneCellBinKernel.workgroupSize[0]);
+        const segmentData = cell(segmentValues.byteLength + workgroups.byteLength);
         segmentData.ref.value.write(segmentValues);
-        const instanceCells = cell(n * 8);
+        segmentData.ref.value.write(workgroups, segmentValues.byteLength);
+        const workgroupBase = segmentValues.byteLength / 16;
+        const instanceCells = cell(n * 4);
         const cellSpheres = cell(grid.cellCount * 16);
 
-        builder.set(grid, { instanceCount: n, segmentData, data, instanceCells, cellSpheres });
+        builder.set(grid, { instanceCount: n, workgroupBase, segmentData, data, instanceCells, cellSpheres });
         builder.clear();
         compute.beginComputePass({ label: 'scene cells' });
         builder.dispatch(dispatchItems);
         compute.endComputePass();
-        const cells = new Uint32Array(await instanceCells.ref.value.readAsync(0, n * 8));
+        const cells = new Uint32Array(await instanceCells.ref.value.readAsync(0, n * 4));
         const gpuSpheres = new Float32Array(await cellSpheres.ref.value.readAsync(0, grid.cellCount * 16));
 
         // each instance in the cell of its center, of its segment's class (one off only on a cell's side, rounding)
@@ -179,7 +185,6 @@ describe.skipIf(!WebGPU.module)('scene cells built on the GPU', () => {
         let nearSide = 0;
         for (let i = 0; i < n; ++i) {
           const s = segmentOf[i];
-          expect(cells[i * 2 + 1]).toBe(s);
           const o = i * 4;
           const { cell: expected, near } = getCell(
             grid,
@@ -190,8 +195,8 @@ describe.skipIf(!WebGPU.module)('scene cells built on the GPU', () => {
             1e-4,
           );
           if (near) nearSide += 1;
-          else expect(cells[i * 2]).toBe(expected);
-          const d = cells[i * 2];
+          else expect(cells[i]).toBe(expected);
+          const d = cells[i];
           if (!members.has(d)) members.set(d, []);
           members.get(d)!.push(i);
         }

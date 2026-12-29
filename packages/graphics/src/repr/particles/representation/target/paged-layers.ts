@@ -109,15 +109,20 @@ export function createPagedLayers(
         }
       }
     }
-    // sorted and merged (a gap's texels written again as well: all by the layers), undefined: most of them, all
-    const sorted = ranges && TextureChanges.mergeRanges(ranges, capacity);
     for (const l of StoreLayers) {
       const value = layers[l.key] as AnyLayers | undefined;
       if (!value) continue;
       const on = value.layers.length > 0;
       const size = getCopyLayerSize(l.key);
       const cell = layerCells.get(l.tex)!;
-      if (on && sorted && cell.ref.value.count >= capacity) {
+      const { count } = cell.ref.value;
+      // sorted and merged (a gap's texels written again as well: all by the layers), undefined: most of them, all; the
+      // slots a store grew by too (a layer on every loci: its average is of all)
+      const changed = ranges && count < capacity ? [...ranges, count, capacity] : ranges;
+      const sorted = changed && TextureChanges.mergeRanges(changed, capacity);
+      if (on && sorted && count > 1) {
+        // the store grown: the other pages' as they were
+        if (count < capacity) TextureChanges.grow(cell, capacity, size, []);
         const array = cell.ref.value.array;
         for (let k = 0; k < sorted.length; k += 2) array.fill(0, sorted[k] * size, sorted[k + 1] * size);
         for (const layer of value.layers) {
@@ -127,7 +132,10 @@ export function createPagedLayers(
         }
         TextureChanges.update(cell, sorted);
       } else if (on) {
-        if (cell.ref.value.count < capacity) ValueCell.update(cell, createDataArray(capacity, size, Uint8Array));
+        // as many as the store's slots, not more: what it grows by is told from them
+        if (count !== capacity) {
+          ValueCell.update(cell, { ...createDataArray(capacity, size, Uint8Array), hasRoom: true });
+        }
         const array = cell.ref.value.array;
         array.fill(0);
         for (const layer of value.layers) {

@@ -10,10 +10,9 @@ import { Vec3 } from '@molstar/core/math/linear-algebra';
 import { isDebugMode } from '@molstar/core/util/debug';
 import type { NumberArray } from '@molstar/core/util/type-helpers';
 import type { Unit } from '@molstar/model/model/structure';
-import { Elements } from '@molstar/model/model/structure/model/properties/atomic/types';
+import { Elements, isHydrogenElement } from '@molstar/model/model/structure/model/properties/atomic/types';
 import { BondType, type ElementSymbol } from '@molstar/model/model/structure/model/types';
 import type { UnitIndex } from '@molstar/model/model/structure/structure/element/util';
-import { getElementIdx, isHydrogen } from '@molstar/model/model/structure/structure/unit/bonds/common';
 import type { IntraUnitBonds } from '@molstar/model/model/structure/structure/unit/bonds/data';
 import { altLoc, formalCharge, typeSymbol } from '@molstar/model/props/computed/chemistry/util';
 import type { InterUnitNeighbours } from './inter-unit-neighbours.js';
@@ -432,11 +431,6 @@ export function getOrder(bonds: IntraUnitBonds, u: UnitIndex, v: UnitIndex) {
 export function getFlags(bonds: IntraUnitBonds, u: UnitIndex, v: UnitIndex) {
   const eidx = bonds.getEdgeIndex(u, v);
   return eidx !== -1 ? bonds.edgeProps.flags[eidx] : BondType.Flag.None;
-}
-
-export function isHydrogenElement(el: ElementSymbol) {
-  const elI = getElementIdx(el);
-  return isHydrogen(elI);
 }
 
 /** Valence electrons of the elements whose valence perception tracks; -1 = not tracked (metals, ...). */

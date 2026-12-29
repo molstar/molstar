@@ -2,6 +2,7 @@
  * Copyright (c) 2020-2026 mol* contributors, licensed under MIT, See LICENSE file for more info.
  *
  * @author Sebastian Bittrich <sebastian.bittrich@rcsb.org>
+ * @author Paul Pillot <paul.pillot@tandemai.com>
  */
 
 import { StringBuilder } from '@molstar/core/util';
@@ -9,7 +10,7 @@ import type { Writer } from '@molstar/io/writer/writer';
 import type { Encoder, Category, Field } from '@molstar/io/writer/cif/encoder';
 import type { ComponentAtom } from '../structure/property/atoms/chem_comp.js';
 import type { ComponentBond } from '../structure/property/bonds/chem_comp.js';
-import { getElementIdx, isHydrogen } from '@molstar/model/model/structure/structure/unit/bonds/common';
+import { isHydrogenElement } from '@molstar/model/model/structure/model/properties/atomic/types';
 import type { ElementSymbol } from '@molstar/model/model/structure/model/types';
 
 interface Atom {
@@ -159,7 +160,7 @@ export abstract class LigandEncoder implements Encoder<string> {
   }
 
   protected isHydrogen(type_symbol: ElementSymbol) {
-    return isHydrogen(getElementIdx(type_symbol));
+    return isHydrogenElement(type_symbol);
   }
 
   private getSortedFields<Ctx>(instance: Category.Instance<Ctx>, names: string[]) {

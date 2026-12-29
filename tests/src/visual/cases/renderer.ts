@@ -29,6 +29,7 @@ import { type SceneContext, type VisualTestCase } from '../framework/test-case.j
 import {
   cylinderGrid,
   cylinderStar,
+  cylinderThicket,
   lineCages,
   lineStrips,
   meshBackdrop,
@@ -929,6 +930,36 @@ export const RendererCases: VisualTestCase[] = [
       radiusMax: 3,
     },
     scene: async () => [await shapeRepr('spheres', sphereGrid(5, 2.5), { size: 1.2, props })],
+  })),
+  ...(
+    [
+      ['default', {}, {}, [0.8, 0.7, 2.4]],
+      ['open', {}, { solidInterior: false }, [0.8, 0.7, 2.4]],
+      ['double-sided', {}, { solidInterior: false, doubleSided: true }, [0.8, 0.7, 2.4]],
+      ['solid-interior', {}, { solidInterior: true }, [0.8, 0.7, 2.4]],
+      ['clipped', {}, { solidInterior: true, clip: clipProps('pixel') }, [0.8, 0.7, 2.4]],
+      ['eye-inside', {}, { solidInterior: true }, [-3.1, 1.7, 3.1]],
+      ['eye-inside-open', {}, { solidInterior: false, doubleSided: true }, [-3.1, 1.7, 3.1]],
+      ['off-axis', { up: Vec3.create(0.6, 0.8, 0) }, {}, [0.1, -0.8, 0.8]],
+      ['orthographic', { mode: 'orthographic' as const }, { solidInterior: true }, [0.8, 0.7, 2.4]],
+      ['end-on', {}, { solidInterior: false }, [0, 0, 12]],
+      ['end-on-orthographic', { mode: 'orthographic' as const }, { solidInterior: false }, [0, 0, 12]],
+    ] as const
+  ).map(([name, camera, props, [x, y, z]]) => ({
+    id: `renderer/cylinder-near/${name}`,
+    description:
+      'The camera in a grid of cylinder impostors along the axes and the diagonals, open and capped: cut by the near ' +
+      `plane, beside and behind the eye, around it, or seen end on from before the grid (${name}).`,
+    requires: Impostor,
+    camera: {
+      position: Vec3.create(x, y, z),
+      target: Vec3.create(x, y, -5),
+      up: Vec3.create(0, 1, 0),
+      radius: 3,
+      radiusMax: 3,
+      ...camera,
+    },
+    scene: async () => [await shapeRepr('cylinders', cylinderThicket(5, 1.6, 2.2), { size: 0.35, props })],
   })),
   {
     id: 'renderer/clipping/pixel',

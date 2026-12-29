@@ -162,7 +162,7 @@ export namespace Geometry {
       case 'spheres':
         return geometry.sphereCount * 2 * 3;
       case 'cylinders':
-        return geometry.cylinderCount * 4 * 3;
+        return geometry.cylinderCount * 2 * 3;
       case 'tubes':
         return Tubes.getDrawCount(geometry);
       case 'text':
@@ -222,6 +222,8 @@ export namespace Geometry {
         if (geometry.sites) return geometry.sphereCount;
         return getPositionGroupGroupCount(geometry.positionGroup.ref.value, geometry.sphereCount);
       case 'cylinders':
+        // between quantized centers: a group a center
+        if (geometry.sites) return geometry.sites.siteCount;
         return getPositionGroupGroupCount(geometry.cylinderData.ref.value, geometry.cylinderCount, CylinderStride);
       case 'tubes':
         return getPositionGroupGroupCount(geometry.pointData.ref.value, geometry.pointCount, TubeStride);

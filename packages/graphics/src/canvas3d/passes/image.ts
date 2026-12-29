@@ -382,11 +382,20 @@ export class ImagePass {
     if (!settled && isDebugMode) console.warn('ImagePass: the levels of detail its view wants not made in time');
   }
 
+  /**
+   * layers handed over by size on screen as on the canvas as laid out, whatever the image's size and the scale the view is
+   * shown at: it shows what the canvas does, shown whole
+   */
+  private setLayerScale() {
+    this._camera.layerScale = Camera.getLayerScale(this.camera, this.canvasScreen.pixelRatio);
+  }
+
   /** the camera of the whole `width` × `height` frame (no tile's crop): the view an image primes */
   private getPrimeCamera(width: number, height: number) {
     Camera.copySnapshot(this._camera.state, this.camera.state);
     Viewport.set(this._camera.viewport, 0, 0, width, height);
     this._camera.crop.enabled = false;
+    this.setLayerScale();
     this._camera.update();
     return this._camera;
   }
@@ -436,6 +445,8 @@ export class ImagePass {
         } finally {
           this.renderer.setStillViews(false);
         }
+        // what its culls counted read back: tracked work where a room was too small for it, rendered again then
+        await pending.whenQuietSettled();
       }
       if (version !== this.contextVersion) {
         if (++changes > MaxContextChanges) {
@@ -513,6 +524,7 @@ export class ImagePass {
     Camera.copySnapshot(this._camera.state, this.camera.state);
     // not in the snapshot: the image cut where the canvas is, cleared as its camera's is (`canvas.md §3`)
     this._camera.setFixedClip(this.camera.fixedClip);
+    this.setLayerScale();
     Viewport.set(this._camera.viewport, 0, 0, this._width, this._height);
     // a tile: the sub-frustum of the frame's camera its part of the frame sees
     Camera.copyCrop(this._camera.crop, this._crop);
@@ -527,10 +539,7 @@ export class ImagePass {
     this.drawPass.postprocessing.screenScale = this.helper.screen.pixelScale;
     // the scale line at this camera (the image's size, not the canvas's)
     this.helper.scaleLine.update(this._camera, this.helper.screen.pixelRatio);
-    // culled against no pyramid: the canvas's is of its last frame's view, and an image has no second phase to bring
-    // back what that hides here
-    this.renderer.setOcclusionTest(null);
-    this.renderer.setOcclusionPyramid(null);
+    this.clearOcclusion();
     this._frame = createFrame();
     this.sync();
 
@@ -543,6 +552,15 @@ export class ImagePass {
       effects: this.effects,
       time: this.time,
     };
+  }
+
+  /**
+   * culled against no levels: the canvas's are of its last frame's view, and an image has no second phase to bring back
+   * what those hide here
+   */
+  private clearOcclusion() {
+    this.renderer.setOcclusionTest(null);
+    this.renderer.setOcclusionPyramid(null);
   }
 
   /**
@@ -574,6 +592,8 @@ export class ImagePass {
       illuminationPass.restart(true);
       while (illuminationPass.shouldRender(props.illumination)) {
         if (isTimingMode) this.graphics.timer.group('ImagePass.render', { captureStats: true });
+        // the canvas draws between the iterations, by its own levels
+        this.clearOcclusion();
         illuminationPass.render(ctx, props);
         if (isTimingMode) this.graphics.timer.groupEnd('ImagePass.render');
         if (runtime.shouldUpdate) {

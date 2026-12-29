@@ -14,6 +14,7 @@ import { MeshLodFade } from '@molstar/graphics/geo/geometry/mesh/mesh-levels';
 import type { LodFadeBy } from '@molstar/graphics/gl/lod-pixels';
 import type { ComputeBatchScope } from '@molstar/graphics/gl/compute/batch';
 import { getArenaKey } from '@molstar/graphics/gl/renderable/merge-key';
+import type { MergedInstanceSource } from '@molstar/graphics/gl/renderable/merged';
 import type { Theme } from '@molstar/graphics/theme/theme';
 import type { ParticleTarget } from '@molstar/model/model/particles/particle-list';
 import { createLevelsOnDemand, LevelsOnDemandTurnCost, type LevelValues } from '../../../levels-on-demand.js';
@@ -629,5 +630,45 @@ export function createStoreSurfaceLevels(host: StoreSurfaceLevelsHost): StoreSur
       releaseAll();
       targets.clear();
     },
+  };
+}
+
+/**
+ * What the cull of an object of surfaces is told of their levels (`MergedInstanceSource.paged.wants`): those a view's
+ * cull counted copies at, the finest of each target wanted
+ */
+export function createStoreSurfaceWants(
+  surfaceLevels: ReturnType<typeof createStoreSurfaceLevels>,
+  host: {
+    readonly mapping: number;
+    /** the target of pool member `m` where the object draws it, else below 0 (undefined past the pool) */
+    targetOf(m: number): number | undefined;
+  },
+): NonNullable<MergedInstanceSource['paged']>['wants'] {
+  return {
+    get version() {
+      return surfaceLevels.version;
+    },
+    get mapping() {
+      return host.mapping;
+    },
+    tell(records, blocks, segments, stride) {
+      const ids: number[] = [];
+      const levels: number[] = [];
+      const words = stride / 4;
+      for (let m = 0; m < segments; ++m) {
+        const t = host.targetOf(m) ?? -1;
+        if (t < 0 || !surfaceLevels.has(t)) continue;
+        for (let j = 0; j < blocks; ++j) {
+          if (records[(j * segments + m) * words + 1] === 0) continue;
+          ids.push(t);
+          levels.push(j);
+          break;
+        }
+      }
+      surfaceLevels.tell(ids, levels);
+    },
+    whenMade: () => surfaceLevels.whenMade(),
+    letGoAll: () => surfaceLevels.letGoAll(),
   };
 }

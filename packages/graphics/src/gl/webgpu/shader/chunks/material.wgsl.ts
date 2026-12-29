@@ -58,11 +58,12 @@ fn fadeLevel(position: vec4<f32>, fade: f32) -> bool {
 }
 
 /**
- * Dithered fade at the object's lod distances (\`uLodRange\`: min, max, overlap; with levels too, whose draws' \`uLod\`
- * are their own), only where it has them (\`dLodFade\`), at the fragment's distance; coordinates with a bottom-left
- * origin as on WebGL. Fading in over the overlap after its min it is a band's coarser side, fading out before its max
- * the finer side (\`isOtherLevel\`, a share by the same curve): where one object's max less the overlap is another's
- * min, with the same overlap, the two keep complementary pixels, each drawn by one. No max where it is 0
+ * Dithered fade at the object's own range (\`uLodRange\`: min, max, overlap, w whether by size on screen, \`LodUnit\`;
+ * with levels too, whose draws' \`uLod\` are their own), only where it has one (\`dLodFade\`), at the fragment's
+ * distance; coordinates with a bottom-left origin as on WebGL. Fading in over the overlap after its min it is a band's
+ * coarser side, fading out before its max the finer side (\`isOtherLevel\`, a share by the same curve): where one
+ * object's max less the overlap is another's min, with the same overlap, the two keep complementary pixels, each drawn
+ * by one. No max where it is 0
  */
 fn fadeLod(position: vec4<f32>, modelPosition: vec3<f32>) -> bool {
     let plane = uGlobal.uCameraPlane;
@@ -73,24 +74,29 @@ fn fadeLod(position: vec4<f32>, modelPosition: vec3<f32>) -> bool {
  * \`fadeLod\` at distance \`d\` (unscaled, as the culls'): the fragment's, or its instance's where the object fades by
  * its instances (\`dLodFadeInstance\`, \`lod_instance_distance_wgsl\`: its visuals at one distance alike)
  */
-fn fadeLodAt(position: vec4<f32>, d: f32) -> bool {
+fn fadeLodAt(position: vec4<f32>, distance: f32) -> bool {
     #if defined(dLodFade)
     let lod = uObject.uLodRange;
     if (lod.x == 0.0 && lod.y == 0.0) {
         return false;
     }
     let bounded = lod.y > 0.0;
+    // by size on screen the overlap a share of each boundary (\`getLodFadeWidths\`)
+    let screen = lod.w != 0.0;
+    let d = select(distance, distance * uGlobal.uLayerScale, screen);
     if (d < lod.x || (bounded && d > lod.y)) {
         return true;
     }
     if (lod.z <= 0.0) {
         return false;
     }
+    let fadeIn = select(lod.z, max(lod.x, 0.0) * (lod.z / (1.0 - lod.z * 0.5)), screen);
+    let fadeOut = select(lod.z, lod.y * (lod.z / (1.0 + lod.z * 0.5)), screen);
     let at = ditherThreshold(position);
-    if (d < lod.x + lod.z && isOtherLevel(at, 1.0 + smoothstep(lod.x, lod.x + lod.z, d))) {
+    if (d < lod.x + fadeIn && isOtherLevel(at, 1.0 + smoothstep(lod.x, lod.x + fadeIn, d))) {
         return true;
     }
-    return bounded && d > lod.y - lod.z && isOtherLevel(at, -1.0 - smoothstep(lod.y - lod.z, lod.y, d));
+    return bounded && d > lod.y - fadeOut && isOtherLevel(at, -1.0 - smoothstep(lod.y - fadeOut, lod.y, d));
     #else
     return false;
     #endif

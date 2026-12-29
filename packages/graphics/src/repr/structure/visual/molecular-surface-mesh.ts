@@ -6,7 +6,8 @@
 
 import {
   applySurfaceLevel,
-  getSurfaceLevelPropsOffset,
+  getSurfaceLevelsOutwards,
+  getUnitLevelProps,
   isSurfaceLevelChanged,
   SurfaceLevelsParams,
   type SurfaceLevelsProps,
@@ -175,7 +176,9 @@ async function createMolecularSurfaceMesh(
     ValueCell.updateIfChanged(surface.varyingGroup, true);
   }
 
-  const sphere = Sphere3D.expand(Sphere3D(), unit.boundary.sphere, maxRadius);
+  // for each level the same (`getSurfaceLevelsOutwards`)
+  const outwards = getSurfaceLevelsOutwards('molecular', props);
+  const sphere = Sphere3D.expand(Sphere3D(), unit.boundary.sphere, maxRadius + outwards);
   surface.setBoundingSphere(sphere);
   (surface.meta as MolecularSurfaceMeta).resolution = resolution;
 
@@ -194,11 +197,8 @@ async function createLeveledMolecularSurfaceMesh(
   props: MolecularSurfaceMeshProps,
   mesh?: Mesh,
 ) {
-  return applySurfaceLevel(
-    await createMolecularSurfaceMesh(ctx, unit, structure, theme, props, mesh),
-    props,
-    'molecular',
-  );
+  const own = getUnitLevelProps(unit, props);
+  return applySurfaceLevel(await createMolecularSurfaceMesh(ctx, unit, structure, theme, own, mesh), own, 'molecular');
 }
 
 export function MolecularSurfaceMeshVisual(materialId: number): UnitsVisual<MolecularSurfaceMeshParams> {
@@ -748,8 +748,8 @@ async function computeArenaSurface<G extends { readonly meta: { [k: string]: unk
       });
     },
     groupCount,
-    // out by the offset a coarser level is drawn at (the vertex stage's, `getSurfaceLevelPropsOffset`)
-    () => Sphere3D.expand(Sphere3D(), sphere, maxRadius + Math.max(0, getSurfaceLevelPropsOffset('molecular', props))),
+    // out by the offset its levels are drawn at at most (the vertex stage's), for each level the same
+    () => Sphere3D.expand(Sphere3D(), sphere, maxRadius + getSurfaceLevelsOutwards('molecular', props)),
     geometry,
     estimate,
   );
@@ -862,8 +862,9 @@ function createLeveledMolecularSurfaceTextureMesh(
   props: MolecularSurfaceMeshProps,
   textureMesh?: TextureMesh,
 ) {
-  return createMolecularSurfaceTextureMesh(ctx, unit, structure, theme, props, textureMesh).then((s) =>
-    applySurfaceLevel(s, props, 'molecular'),
+  const own = getUnitLevelProps(unit, props);
+  return createMolecularSurfaceTextureMesh(ctx, unit, structure, theme, own, textureMesh).then((s) =>
+    applySurfaceLevel(s, own, 'molecular'),
   );
 }
 
@@ -960,7 +961,13 @@ export const MolecularSurfaceVisual = selectVisual(
   { gpu: MolecularSurfaceTextureMeshVisual, cpu: MolecularSurfaceMeshVisual },
   // by the unit the geometry is created of, each unit having its own field
   ({ group, structure }: StructureGroup, props, graphics) =>
-    useMolecularSurfaceGpu(group.units[0], props, graphics, 'triangles', structure.unitSymmetryGroups.length)
+    useMolecularSurfaceGpu(
+      group.units[0],
+      getUnitLevelProps(group.units[0], props),
+      graphics,
+      'triangles',
+      structure.unitSymmetryGroups.length,
+    )
       ? 'gpu'
       : 'cpu',
   (props, graphics) => getMolecularSurfaceCandidates(props, graphics),

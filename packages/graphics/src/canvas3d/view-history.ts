@@ -5,7 +5,7 @@
  */
 
 import { Mat4 } from '@molstar/core/math/linear-algebra/3d/mat4';
-import type { ICamera } from './camera.js';
+import type { Camera, ICamera } from './camera.js';
 
 /** What a pass keeps of a view across frames (`ViewHistory.get`) */
 export interface ViewHistoryEntry {
@@ -25,6 +25,8 @@ export class ViewHistory {
   private readonly entries = new Map<object, ViewHistoryEntry>();
   /** the last frame of the scene drawn: its view-projection, unjittered, and its time; `hasPrevious` false before it */
   readonly previous = { viewProjection: Mat4.identity(), time: 0 };
+  /** the number of that view (`Camera.viewVersion`) */
+  private drawnView = 0;
   private _hasPrevious = false;
   get hasPrevious() {
     return this._hasPrevious;
@@ -42,12 +44,18 @@ export class ViewHistory {
 
   /**
    * After a frame of the scene drawn with `camera` (its jitter cleared) at `time` (ms): its view-projection and time for
-   * the next frame
+   * the next frame. `viewVersion`: of the view it is of, the one before where the camera was moved in a further sample
    */
-  setDrawn(camera: ICamera, time: number) {
+  setDrawn(camera: ICamera, viewVersion: number, time: number) {
     Mat4.copy(this.previous.viewProjection, camera.projectionView);
     this.previous.time = time;
+    this.drawnView = viewVersion;
     this._hasPrevious = true;
+  }
+
+  /** whether `camera` was moved since the last frame drawn, whoever updated it (also to another view and back) */
+  hasMoved(camera: Pick<Camera, 'viewVersion'>) {
+    return this._hasPrevious && camera.viewVersion !== this.drawnView;
   }
 
   getByteCount() {

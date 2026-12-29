@@ -2,6 +2,7 @@
  * Copyright (c) 2026 mol* contributors, licensed under MIT, See LICENSE file for more info.
  *
  * @author David Sehnal <david.sehnal@gmail.com>
+ * @author Paul Pillot <paul.pillot@tandemai.com>
  */
 
 import { categoryColumn } from '@molstar/core/repr/tree';
@@ -33,7 +34,7 @@ interface Atom {
 function atoms(cif: Cif): Atom[] {
   const out: Atom[] = [];
   for (const r of cifRows(cif, '_atom_site')) {
-    if (r.type_symbol === 'H' || r.type_symbol === 'D' || r.label_comp_id === 'HOH') continue;
+    if (r.type_symbol === 'H' || r.type_symbol === 'D' || r.type_symbol === 'T' || r.label_comp_id === 'HOH') continue;
     if (r.pdbx_PDB_model_num !== '1' || (r.label_alt_id !== '.' && r.label_alt_id !== 'A')) continue;
     out.push({
       asym: r.label_asym_id,

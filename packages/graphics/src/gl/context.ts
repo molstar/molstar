@@ -57,8 +57,6 @@ export interface GraphicsLimits {
   readonly maxTextureImageUnits: number;
   /** The most quad items a draw of the shared quad indices reaches (`quad-indices.ts`): past it quads draw unindexed */
   readonly maxQuadItemCount: number;
-  /** The most box items (cylinders) a draw of the shared box indices reaches: past it they are not drawn */
-  readonly maxBoxItemCount: number;
   /** The most line items a draw of the shared line indices reaches: past it they are not drawn */
   readonly maxLineItemCount: number;
 }
@@ -90,8 +88,11 @@ export interface GraphicsResources {
   uniformBuffer: (layout: UniformBlockLayout) => UniformBuffer;
   /** writes a new snapshot on every change instead of updating in place */
   uniformRingBuffer: (layout: UniformBlockLayout) => UniformBuffer;
-  /** cached per `materialId`, shared by render items with the same material */
-  materialUniformBuffer: (materialId: number, layout: UniformBlockLayout) => UniformBuffer;
+  /**
+   * cached per `materialId` and shader, shared by render items with the same material: geometries of two kinds have
+   * values of their own (a ball & stick's spheres and cylinders), their layouts the same or not
+   */
+  materialUniformBuffer: (materialId: number, shader: string, layout: UniformBlockLayout) => UniformBuffer;
 
   getByteCounts: () => ResourceByteCounts;
 
@@ -342,6 +343,8 @@ export interface TextureData {
  * needs, see `GraphicsContext.drawLists`
  */
 export interface DrawLists {
+  /** False where the device loses draws replayed (or not known yet): passes are drawn directly, none recorded */
+  readonly isEnabled: boolean;
   create: () => DrawList;
   /**
    * Advances with each submission of the queued commands, where the per-submission uniform rings restart: the n-th

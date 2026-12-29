@@ -289,8 +289,12 @@ export function withMergedSignatures(
   const rasterSpheres = !gpuOf('spheres') && gpuSpheres ? counts?.spheres : undefined;
   for (const s of signatures) {
     let merged = getMergedSignature(s, s.type === 'spheres' ? gpuSpheres : gpuOf(s.type));
-    if (merged?.gpuCulled && counts && hasItemClasses(s.type, counts.objects))
+    if (merged?.gpuCulled && counts && hasItemClasses(s.type, counts.objects)) {
+      // tubes merge by their finest grid: the few of long chains an object of their own, not by class (a cellpack model's
+      // 549 targets by class, 17 and 2 not)
+      if (s.type === 'tubes') out.push(merged);
       merged = { ...merged, itemClasses: true };
+    }
     if (merged && s.type === 'spheres' && rasterSpheres !== undefined) merged = { ...merged, rasterSpheres };
     if (!all || !merged) out.push(s);
     if (merged) out.push(merged);

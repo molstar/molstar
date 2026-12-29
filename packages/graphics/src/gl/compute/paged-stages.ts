@@ -8,10 +8,15 @@
 // source of their layout (the cull's WGSL, `paged_stages_wgsl`, generated from these offsets). A member's stages by
 // their own ranges: each stage's near end in its row, a stage to the next one's.
 
-/** words of a member's row (a vec4, its last two unused): its first stage row, its count and flags */
+/** words of a member's row (a vec4): its first stage row, its count and flags, its sphere's offset (`MemberOffset`) */
 export const PagedMemberRowWords = 4;
 export const MemberFirst = 0;
 export const MemberInfo = 1;
+/**
+ * where its bounding sphere's center is from its particle (unturned, at scale 1), over its reach: three snorm16, two
+ * words. The sphere's radius is its reach less the offset's length (the reach is their sum)
+ */
+export const MemberOffset = 2;
 /** a member's info word: its stage count in the low 4 bits, its flags above */
 export const MemberCountMask = 0xf;
 /** its level by an instance's nearest point (a mesh's, a tube's: their levels draws of their own) */
@@ -103,6 +108,17 @@ export function setMemberRow(out: Uint32Array, m: number, first: number, count: 
   out[o + MemberInfo] = (Math.min(count, MaxMemberStages) & MemberCountMask) | (flags & ~MemberCountMask);
 }
 
+/** `v` in [-1, 1] as a snorm16's bits */
+const toSnorm16 = (v: number) => Math.round(Math.max(-1, Math.min(1, v)) * 32767) & 0xffff;
+
+/** member `m`'s sphere's offset (`MemberOffset`) of `x`, `y`, `z` in Å, of reach `reach`, into its row */
+export function setMemberOffset(out: Uint32Array, m: number, x: number, y: number, z: number, reach: number) {
+  const o = m * PagedMemberRowWords + MemberOffset;
+  const k = reach > 0 ? 1 / reach : 0;
+  out[o] = toSnorm16(x * k) | (toSnorm16(y * k) << 16);
+  out[o + 1] = toSnorm16(z * k);
+}
+
 export interface StageRow {
   object: number;
   first: number;
@@ -167,11 +183,11 @@ export function getStageRowClass(rows: PagedStageRows, m: number, j: number) {
   return (r + 1) * PagedStageRowWords <= rows.stages.length ? getStageClass(rows.stages, r) : -1;
 }
 
-/** whether member `m`'s stage `j` is its anchor (`StageAnchor`: its coarsest, always made) */
+/** whether member `m`'s stage `j` is its anchor (`StageAnchor`: its coarsest, or the one row of a member of none) */
 export function isStageAnchor(rows: PagedStageRows, m: number, j: number) {
   const o = m * PagedMemberRowWords;
   const count = rows.members[o + MemberInfo] & MemberCountMask;
-  if (j >= count) return false;
+  if (j >= Math.max(1, count)) return false;
   const r = (rows.members[o + MemberFirst] + j) * PagedStageRowWords + StageFlags;
   return r < rows.stages.length && (rows.stages[r] & StageAnchor) !== 0;
 }
@@ -228,6 +244,8 @@ struct MemberRow {
     first: u32,
     count: u32,
     flags: u32,
+    /** its sphere's center from its particle over its reach (\`MemberOffset\`) */
+    offset: vec3<f32>,
 };
 
 fn memberRow(member: u32) -> MemberRow {
@@ -236,6 +254,7 @@ fn memberRow(member: u32) -> MemberRow {
     r.first = v[${MemberFirst}];
     r.count = v[${MemberInfo}] & ${MemberCountMask}u;
     r.flags = v[${MemberInfo}] & ~${MemberCountMask}u;
+    r.offset = vec3<f32>(unpack2x16snorm(v[${MemberOffset}]), unpack2x16snorm(v[${MemberOffset + 1}]).x);
     return r;
 }
 

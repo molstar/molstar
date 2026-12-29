@@ -4,7 +4,6 @@
  * @author Alexander Rose <alexander.rose@weirdbyte.de>
  */
 
-import { LevelSpread } from '../../../renderable.js';
 import { InstanceDataVec4s } from '../../../renderable/merged.js';
 import { SegmentTexels } from '../../../renderable/schema.js';
 import { level_band } from './level-dither.glsl.js';
@@ -206,25 +205,25 @@ vec3 gridModelPosition;
 // ids (\`aInstance\`) and offsets past 2^24 exact (WebGL2; floats on WebGL1)
 #define granularityIndex(inst, grp) (uInstanceGranularity ? int(inst) : groupInstanceIndex(inst, grp))
 
-// an instance's factor on its distance for its level (\`LevelSpread\`), by its placement \`t\` (its transform's
+// an instance's factor on its distance for its level by \`spread\` (\`uLevelSpread\`), by its placement \`t\` (its transform's
 // translation): WebGPU's \`levelSpreadAt\`, the same hash (the CPU's \`getLevelSpread\`); none on WebGL1 (no integers:
 // its culls none either, \`LodView.spread\`)
 #if __VERSION__ == 100
-    #define levelSpreadAt(t) 1.0
+    #define levelSpreadAt(t, spread) 1.0
 #else
-    float levelSpreadOf(const in uint key) {
+    float levelSpreadOf(const in uint key, const in float spread) {
         // none for a key of 0
         if (key == 0u) return 1.0;
         uint x = key * 747796405u + 2891336453u;
         x = ((x >> ((x >> 28u) + 4u)) ^ x) * 277803737u;
         x = (x >> 22u) ^ x;
         // by 2^-24 multiplied (exact: a division may be approximate in a shader)
-        return 1.0 + ${LevelSpread} * (float(x >> 8u) * (1.0 / 16777216.0) - 0.5);
+        return 1.0 + spread * (float(x >> 8u) * (1.0 / 16777216.0) - 0.5);
     }
-    float levelSpreadAt(const in vec3 t) {
+    float levelSpreadAt(const in vec3 t, const in float spread) {
         // in eighths of an Å, made positive (to 2^17 Å either way)
         uvec3 q = uvec3(ivec3(floor(t * 8.0)) + ivec3(1048576));
-        return levelSpreadOf((q.x * 73856093u) ^ (q.y * 19349663u) ^ (q.z * 83492791u));
+        return levelSpreadOf((q.x * 73856093u) ^ (q.y * 19349663u) ^ (q.z * 83492791u), spread);
     }
 #endif
 

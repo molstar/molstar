@@ -15,7 +15,7 @@ import {
 } from './chunks/solid-interior.wgsl.js';
 import { common_wgsl } from './chunks/common.wgsl.js';
 import { light_wgsl } from './chunks/light.wgsl.js';
-import { mesh_normal_change_wgsl } from './chunks/environment-light.wgsl.js';
+import { flat_normal_change_wgsl, mesh_normal_change_wgsl } from './chunks/environment-light.wgsl.js';
 import {
   apply_interior_wgsl,
   apply_light_wgsl,
@@ -40,6 +40,7 @@ import {
   wboit_output_wgsl,
 } from './chunks/output.wgsl.js';
 import { packing_wgsl } from './chunks/packing.wgsl.js';
+import { assign_level_color_wgsl } from './chunks/site-color.wgsl.js';
 import { read_from_texture_wgsl } from './chunks/read-from-texture.wgsl.js';
 import {
   assign_varyings_wgsl,
@@ -52,6 +53,7 @@ import {
   TubeLinear,
   TubeRadial,
   TubeRing,
+  TubeSideEnds,
   TubeRoundCaps,
   TubeShortShift,
   TubeShortSpan,
@@ -63,6 +65,7 @@ import {
   TubeGridIds,
   TubeItemIds,
   TubeOctahedronId,
+  TubeTightTurn,
 } from '../../quad-indices.js';
 
 /** The end of a fragment stage; \`picked\`: after the pick's output */
@@ -114,8 +117,8 @@ ${packing_wgsl}
 
 ${vertex_output_wgsl(`    // by a triangle's first vertex: whether its profile has flat sides, whether it is a cap's (its middle)
     @location(9) @interpolate(flat) vTubeFace: vec2<f32>,
-    // the surface's normal, in view space
-    @location(10) vTubeNormal: vec3<f32>,
+    // the surface's normal, in view space; and 1 at the vertices of a flat strip (two around): a triangle's all of a strip
+    @location(10) vTubeNormal: vec4<f32>,
     // which of two levels of detail a fragment is of (\`cull_level_instance_wgsl\`)
     @location(11) @interpolate(flat) vLevelFade: f32,
     #if defined(dLevelBand) && defined(dCulledPaged)
@@ -139,9 +142,10 @@ struct TubeSection {
 
 /**
  * Vertex \`around\` (of ${TubeRadial}, or a corner after them: \`TubeCorners\`) of \`profile\` (\`TubeProfile\`) of half
- * the width \`w\` and half the height \`h\`
+ * the width \`w\` and half the height \`h\`, \`sideEnd\`: a rectangle's corner as the side before ends
+ * (\`TubeSideEnds\`)
  */
-fn tubeSection(profile: i32, around: i32, w: f32, h: f32) -> TubeSection {
+fn tubeSection(profile: i32, around: i32, sideEnd: bool, w: f32, h: f32) -> TubeSection {
     var section: TubeSection;
     section.flatness = 0.0;
     if (around >= ${TubeRadial}) {
@@ -167,7 +171,7 @@ fn tubeSection(profile: i32, around: i32, w: f32, h: f32) -> TubeSection {
         let toCorner = select(1.0, f32(m) / ${TubeRadial / 8 - 1}.0, own);
         let toSide = select(1.0 - f32(m - ${TubeRadial / 8}) / ${TubeRadial / 8}.0, 1.0, own);
         section.offset = n * en * toSide + along * ea * toCorner;
-        section.normal = select(along, n, own);
+        section.normal = select(along, n, own || sideEnd);
         section.flatness = 1.0;
     } else if (profile == 1 && w > h) {
         // a circle cut in two halves, apart: no vertex on the cut
@@ -186,14 +190,24 @@ fn tubeSection(profile: i32, around: i32, w: f32, h: f32) -> TubeSection {
     return section;
 }
 
-/**
- * Control point \`i\`, wiggled as a mesh's vertex of its group is (\`applyWiggle\`, by the point's own layer value):
- * the points, not the surface's vertices, so the ring two spans share stays one whatever their groups
- */
 fn tubeUnit(v: vec3<f32>) -> vec3<f32> {
     return select(vec3<f32>(0.0, 0.0, 1.0), normalize(v), dot(v, v) > 1e-12);
 }
 
+/** The curve's direction about where a frame's direction \`across\` is of, by the chord there: at right angles to it */
+fn tubeAlong(chord: vec3<f32>, across: vec3<f32>) -> vec3<f32> {
+    return tubeUnit(chord - across * dot(chord, across));
+}
+
+/** \`v\`, across \`along\`, turned as \`along\` is by the least turn to \`to\` (both unit): across \`to\` */
+fn tubeTransport(v: vec3<f32>, along: vec3<f32>, to: vec3<f32>) -> vec3<f32> {
+    return v - (along + to) * (dot(v, to) / max(1.0 + dot(along, to), 1e-3));
+}
+
+/**
+ * Control point \`i\`, wiggled as a mesh's vertex of its group is (\`applyWiggle\`, by the point's own layer value):
+ * the points, not the surface's vertices, so the ring two spans share stays one whatever their groups
+ */
 fn tubePoint(in: VertexInput, i: i32) -> vec3<f32> {
     let point = read_tTube(i * 3).xyz;
     let group = readGroup_tTube(i * 3);
@@ -250,6 +264,7 @@ fn vertexMain(in: VertexInput) -> VertexOutput {
     var tubeDir = vec3<f32>(0.0, 0.0, 1.0);
     var tubeFlat = 0.0;
     var tubeCap = 0.0;
+    var tubeStrip = 0.0;
     var tubeDrop = false;
     let tubeOctahedron = gridId >= ${TubeOctahedronId};
     if (tubeOctahedron) {
@@ -309,10 +324,15 @@ fn vertexMain(in: VertexInput) -> VertexOutput {
         tubePosition = select(farFrom, farOn, farEnd) + (farAcross * (farSide * farHalf)) * farBasis / farScale;
         tubeDir = tubeUnit(toEye * farBasis);
         tubeFlat = 2.0;
+        tubeStrip = 1.0;
     } else {
         let gridRing = gridId / ${TubeRing};
         let ring = clamp(gridRing - 1, 0, ${TubeLinear});
-        let around = gridId % ${TubeRing};
+        let aroundId = gridId % ${TubeRing};
+        let sideEnd = aroundId >= ${TubeSideEnds};
+        let around = select(aroundId, (aroundId - ${TubeSideEnds}) * ${TubeRadial / 4} + ${TubeRadial / 8}, sideEnd);
+        // on finer grids no triangle has these at all its corners
+        tubeStrip = select(0.0, 1.0, around == 0 || around == ${TubeRadial / 2});
         let before = code & 3;
         let after = (code >> 2) & 3;
         let startCap = (code & 16) != 0;
@@ -410,13 +430,31 @@ fn vertexMain(in: VertexInput) -> VertexOutput {
         // the direction across: the span's own halfway from the point before, the next span's halfway to the next point
         let dirNext = read_tTube(select(item, item + 1, after >= 1 && !straightEnd) * 3 + 1).xyz;
         // turned by the angle between them, evenly
-        let turn = t;
+        let hasNext = after >= 1 && !straightEnd;
         let dirDot = clamp(dot(pointFrame.xyz, dirNext), -1.0, 1.0);
-        var across = mix(pointFrame.xyz, dirNext, turn);
-        let dirOff = dirNext - pointFrame.xyz * dirDot;
-        if (dirDot < 0.9995 && dot(dirOff, dirOff) > 1e-12) {
-            let angle = acos(dirDot) * turn;
-            across = pointFrame.xyz * cos(angle) + normalize(dirOff) * sin(angle);
+        var across = mix(pointFrame.xyz, dirNext, t);
+        let chordIn = select(p1 - p0, p2 - p1, firstHalf);
+        let chordOut = select(p2 - p1, p3 - p2, firstHalf);
+        let midAcross = tubeUnit(pointFrame.xyz + dirNext);
+        let midAlong = dot(midAcross, tubeUnit(tubeUnit(chordIn) + tubeUnit(chordOut)));
+        if (hasNext && dot(chordIn, chordIn) > 1e-12 && midAlong * midAlong > ${TubeTightTurn}) {
+            // a tight turn whose directions across pass by the curve's own between them, what is left across it
+            // snapping around: both turned along with the curve to here, then one into the other, evenly around it
+            let alongHere = tubeAlong(chordIn, pointFrame.xyz);
+            let alongNext = tubeAlong(chordOut, dirNext);
+            // a profile is the same turned half around: towards the nearer of the two, one for the whole span
+            let nextSide = select(1.0, -1.0, dot(tubeTransport(pointFrame.xyz, alongHere, alongNext), dirNext) < 0.0);
+            let acrossHere = tubeTransport(pointFrame.xyz, alongHere, tangent);
+            let acrossNext = nextSide * tubeTransport(dirNext, alongNext, tangent);
+            let acrossSide = cross(tangent, acrossHere);
+            let angle = t * atan2(dot(acrossSide, acrossNext), dot(acrossHere, acrossNext));
+            across = acrossHere * cos(angle) + acrossSide * sin(angle);
+        } else {
+            let dirOff = dirNext - pointFrame.xyz * dirDot;
+            if (dirDot < 0.9995 && dot(dirOff, dirOff) > 1e-12) {
+                let angle = acos(dirDot) * t;
+                across = pointFrame.xyz * cos(angle) + normalize(dirOff) * sin(angle);
+            }
         }
         across -= tangent * dot(across, tangent);
         if (dot(across, across) < 1e-12) {
@@ -427,8 +465,8 @@ fn vertexMain(in: VertexInput) -> VertexOutput {
         // a profile turned a quarter (4 more): its width along the binormal
         let profileA = (i32(shapeA.y) >> 6) & 7;
         let profileB = (i32(shapeB.y) >> 6) & 7;
-        var sectionA = tubeSection(profileA % 4, around, sizeA, shapeA.x);
-        var sectionB = tubeSection(profileB % 4, around, sizeB, shapeB.x);
+        var sectionA = tubeSection(profileA % 4, around, sideEnd, sizeA, shapeA.x);
+        var sectionB = tubeSection(profileB % 4, around, sideEnd, sizeB, shapeB.x);
         // a round profile at a coarser grid as wide as at the finest drawn on average: the level's scale (a draw of
         // levels, \`getTubeWidthScale\`; flat sides and corners as they are)
         let tubeLod = uDraw.uLod;
@@ -506,6 +544,7 @@ fn vertexMain(in: VertexInput) -> VertexOutput {
     let world = uObject.uObjectTransform * (transform * vec4<f32>(tubePosition, 1.0));
     var modelPosition = (uGlobal.uModel * world).xyz;
     out.vModelPosition = modelPosition;
+    ${assign_level_color_wgsl('segmentSiteColorBase(in)', 'tubeOctahedron', 'transform')}
     let mvPosition = uGlobal.uView * vec4<f32>(modelPosition, 1.0);
     out.vViewPosition = mvPosition.xyz;
     out.position = uGlobal.uProjection * mvPosition;
@@ -524,13 +563,13 @@ fn vertexMain(in: VertexInput) -> VertexOutput {
     }
     let instanceNormal = adjoint(uObject.uObjectTransform) * (adjoint(transform) * tubeDir);
     // the model a uniform scale
-    out.vTubeNormal = normalize(adjoint(uGlobal.uView) * instanceNormal);
+    out.vTubeNormal = vec4<f32>(normalize(adjoint(uGlobal.uView) * instanceNormal), tubeStrip);
     out.vTubeFace = vec2<f32>(tubeFlat, tubeCap);
     ${clip_instance_wgsl}
     return out;
 }
 
-// the surface the vertex stage made, shaded as a mesh's (either side a front face)
+// the surface the vertex stage made, shaded as a mesh's
 @fragment
 fn fragmentMain(in: VertexOutput, @builtin(front_facing) frontFacing: bool) -> FragmentOutput {
     var out: FragmentOutput;
@@ -538,7 +577,10 @@ fn fragmentMain(in: VertexOutput, @builtin(front_facing) frontFacing: bool) -> F
     // derivatives in uniform control flow
     let fdx = dpdx(in.vViewPosition);
     let fdy = dpdy(in.vViewPosition);
-    ${mesh_normal_change_wgsl('in.vTubeNormal')}
+    ${mesh_normal_change_wgsl('in.vTubeNormal.xyz')}
+    // a triangle of a flat strip: the same at its corners (a finer grid's has it along an edge at most)
+    let stripChange = fwidth(in.vTubeNormal.w);
+    let strip = in.vTubeNormal.w > 0.999 && stripChange < 1e-5;
     #if defined(dSolidInterior)
         // as a mesh's; a tube's outward faces are its front faces
         ${solid_interior_cap_wgsl}
@@ -549,9 +591,15 @@ fn fragmentMain(in: VertexOutput, @builtin(front_facing) frontFacing: bool) -> F
         let modelPosition = in.vModelPosition;
     #endif
     // a cap is the interior, but in the depth passes: the visible surface there
-    var interior = false;
-    #if defined(dSolidInterior) && !defined(dRenderVariant_depth)
-        interior = capPass;
+    var interior = !frontFacing;
+    #if defined(dSolidInterior)
+        if (capPass) {
+            #if defined(dRenderVariant_depth)
+                interior = false;
+            #else
+                interior = true;
+            #endif
+        }
     #endif
     out.fragDepth = fragmentDepth;
     ${clip_pixel_wgsl('modelPosition')}
@@ -562,14 +610,39 @@ fn fragmentMain(in: VertexOutput, @builtin(front_facing) frontFacing: bool) -> F
     if (lodFaded || fadeLevel(in.position, levelFade)) {
         discard;
     }
-    var normal = -normalize(in.vTubeNormal) * select(-1.0, 1.0, frontFacing);
-    // its face's normal where the vertices' are far off it: the coarsest grid's (a flat strip, two vertices around:
-    // their normals in its plane), and a profile of flat sides at a grid without its corners twice
+    // flipped, the outward faces are the back faces, lit as they are unflipped (a mesh's smooth normals too)
+    #if defined(dFlipSided)
+        let outward = !frontFacing;
+    #else
+        let outward = frontFacing;
+    #endif
+    // a flat strip has no inside: its back is in the place of its front, not drawn (a mesh's flat level); of the last
+    // level's one strip, facing the eye, either side is its front
+    if (strip && !capPass) {
+        if (in.vTubeFace.x < 1.5 && !outward) {
+            discard;
+        }
+        #if defined(dFlipSided)
+            interior = true;
+        #else
+            interior = false;
+        #endif
+    }
+    var normal = -normalize(in.vTubeNormal.xyz) * select(-1.0, 1.0, outward);
+    // its face's normal for a flat strip (its two vertices' around are opposite, in its plane or, twisted, mixed to any
+    // other), and where the vertices' are far off it (a fold)
     let faceNormal = normalize(cross(fdx, fdy));
     // and a cap's: flat
-    if (in.vTubeFace.y > 0.5 || in.vTubeFace.x > 1.5 || abs(dot(faceNormal, normal)) < select(0.5, 0.9, in.vTubeFace.x > 0.001)) {
+    if (strip || in.vTubeFace.y > 0.5 || in.vTubeFace.x > 1.5 || abs(dot(faceNormal, normal)) < 0.5) {
         normal = faceNormal;
+        ${flat_normal_change_wgsl}
     }
+    #if defined(dFlatShaded)
+        normal = faceNormal;
+        #if defined(dFlipSided)
+            normal = -normal;
+        #endif
+    #endif
     #if defined(dSolidInterior)
         ${solid_interior_cap_normal_wgsl}
     #endif

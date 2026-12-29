@@ -83,6 +83,7 @@ export function ParticleCompartmentColorTheme(
   let legend: ScaleLegend | TableLegend | undefined;
   let particleRuns: ParticleRuns | undefined;
   let fillParticleColors: ColorTheme<ParticleCompartmentColorThemeParams>['fillParticleColors'];
+  let targetColor: ColorTheme<ParticleCompartmentColorThemeParams>['targetColor'];
 
   const particles = getParticleList(ctx);
   if (particles?.pages) {
@@ -117,6 +118,13 @@ export function ParticleCompartmentColorTheme(
     }, DefaultColor);
     color = painting.color;
     fillParticleColors = painting.fill;
+    // where its info gives its compartment (its particles' all, a pack's); none otherwise (colored a particle)
+    targetColor = (target) => {
+      const c = particles.targetInfo.get(target)?.compartment;
+      if (c === undefined) return undefined;
+      const ci = c >= 0 ? (dense.get(c) ?? -1) : -1;
+      return ci >= 0 ? colors[ci] : DefaultColor;
+    };
   } else if (particles) {
     const { colorIndex, compartmentCount } = buildCompartmentColorIndex(particles);
     // a color a run of the index (a pack's: a run a target)
@@ -155,6 +163,7 @@ export function ParticleCompartmentColorTheme(
     legend,
     particleRuns,
     fillParticleColors,
+    targetColor,
   };
 }
 

@@ -98,6 +98,8 @@ property bags (`currentPropertyData`; `inheritedPropertyData` is the root's).
   absolute coordinates: a box, a slab, `structure.boundary`). The shipped providers do.
 - `IntraUnitBonds` store both directions (`edgeCount` undirected); `InterUnitBonds` list a pair under both units
   (`edgeCount` directed; `Structure.bondCount` halves it).
+- A particle target's sites (no atom names, no bonds of a file): by the same distance thresholds alone
+  (`particle-site-bonds.ts`), none of a coarse read or a bead; asked for by what draws them, kept until let go.
 
 ## 6. Elements and selections
 

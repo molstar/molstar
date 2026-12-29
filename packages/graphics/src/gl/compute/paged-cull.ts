@@ -37,14 +37,26 @@ import {
   type StorageBuffer,
   StorageBufferSpec,
 } from '../compute.js';
+import { LevelSpread } from '../renderable.js';
 import { UniformSpec } from '../renderable/schema.js';
 import { getDispatchSize } from './prefix-sum.js';
+import { createCullReads, type CullKind, type ReadRange } from './latest-reads.js';
 import { createEmptyHiZ, createHiZValues, HiZSchema, type OcclusionPyramid, setHiZValues } from './cell-cull.js';
 import type { GraphicsResources } from '../context.js';
 import { ClipStorageVec4s } from '../clip-storage.js';
 import { Clip } from '@molstar/core/util/clip';
-import { createRangeAllocator } from '../range-allocator.js';
 import { PagedSegmentMask } from '../culled-data.js';
+import type { PageMembers } from './page-members.js';
+import {
+  getPagedRoom,
+  NoSlots,
+  openPagedPoses,
+  type PagedPlace,
+  PagedPoseWords,
+  type PagedPoses,
+} from './paged-poses.js';
+
+export { PagedPoseWords };
 
 // The culling of a page store's particles (`ParticlePageStore`): a thread a particle, nothing of
 // the instances laid out on the CPU. A particle's pose composed on the GPU when its page is written (`compose`, at
@@ -55,8 +67,8 @@ import { PagedSegmentMask } from '../culled-data.js';
 // the regions laid out on the CPU (a region's room by what culls needed, read back: `PagedRegionRoomShare`; a raster
 // region's from its end), so no count and no prefix sum before; a frame past a room lays them out again by its counts
 // and culls once more (`paged-cull-relayout`). The draws read a pose by the slot (`CulledData`, `CulledPagedFlag`). The store's tables in one
-// buffer (the records, the runs, the members, the active pages, the pages' pose slots: the storage buffers a stage has
-// are few: the extras there too), its values in one (a block a page: its positions, then its rotations). A template's
+// buffer (the records, the members, the active pages, the pages' places: the storage buffers a stage has are few), its
+// values in one (a page's positions and rotations, and its particles' members: `paged-poses.ts`). A template's
 // pages have no pose slots: its copies' visible instances' poses composed by the cull from the values.
 
 /** a store page's particles as bits (`StorePageBits`): 8k, a tile its own pages (a 16³ grid's yeast tile 11-20k) */
@@ -65,9 +77,13 @@ export const PagedCullPageBits = 13;
 export const PagedCullPageSize = 1 << PagedCullPageBits;
 /** a workgroup's invocations and its table of regions (the instances of a region a workgroup counted at once) */
 export const PagedCullWorkgroupKeys = 256;
-/** words of a page's record (`PageRecordWords`), and its runs' count's flag of its members a particle */
+/**
+ * members of a store at most: a pose's segment its member in 16 bits (`PagedSegmentMask`: a pick's copy above it), the
+ * last a particle's of none (`NoPageMember`)
+ */
+export const PagedMaxMembers = PagedSegmentMask;
+/** words of a page's record (`PageRecordWords`) */
 export const PagedRecordWords = 16;
-export const PagedPerParticleMembers = 0x80000000;
 /** a record's flags word, and its flag of a template's page (drawn by its copies, not an active page of its own) */
 export const PagedFlagsWord = 15;
 export const PagedTemplatePage = 1;
@@ -75,13 +91,6 @@ export const PagedTemplatePage = 1;
 export const PagedCullGroupsPerPage = PagedCullPageSize / PagedCullWorkgroupKeys;
 /** vec4s of a page's record in the tables */
 const RecordVec4s = PagedRecordWords / 4;
-/**
- * u32s of a composed pose (a slot's): `t` and the scale (f32), the quaternion (two snorm16x2), its store index (its
- * page's first and its index), its member (none: no instance)
- */
-export const PagedPoseWords = 8;
-/** a page without pose slots (the device's buffer limit reached) */
-const NoSlots = 0xffffffff;
 /** an active entry's copy word of a page drawn as it is (not a template's) */
 export const NoCopy = 0xffffffff;
 /**
@@ -130,7 +139,10 @@ export const PagedRegionRoomShare = 1 / 16;
  * a region's room at first at least this (all where fewer): a floor by the regions, not the view. Why 512, not 4,096:
  * a list of thousands of members (the yeast's 5,639, four levels, the raster's regions too) held 92 M slots whatever a
  * view drew (its indices 609 MiB; the sphere raster's chunks sized by its rooms, 1.6 GB), their making a second of a
- * first near frame; its frames the same with 512 (the grown rooms what views need)
+ * first near frame; its frames the same with 512 (the grown rooms what views need). Not fewer: the rooms and
+ * `PagedRelayoutSlots` are together what a frame that hides nothing is laid out in (a jump, a scene's change), and the
+ * yeast's 31.5 M copies need nearly all of them. With 64 (and a quarter of `PagedRegionInitialSlots`) a view uses no
+ * more once settled, but the first frame of a jump out to the whole cell left copies out
  */
 export const PagedRegionMinRoom = 512;
 /**
@@ -173,7 +185,7 @@ export const PagedOcclusionInitialEntries = 4096;
  */
 /** a leaf page let go this long after the last cull that wanted it (its value block) */
 export const PagedLeafReleaseMs = 10_000;
-/** the cull's wants read back at most this often where none are pending (`readWants`) */
+/** the culls' wants read back at most this often where none are pending (`offerLeaves`) */
 export const PagedWantsReadMs = 250;
 /**
  * a leaf page wanted where its sphere, grown by this share of its radius, is in view (written before it is), its copy
@@ -250,6 +262,8 @@ const PagedCullUniforms = {
   uPlane4: UniformSpec('v4'),
   uPlane5: UniformSpec('v4'),
   uCameraPlane: UniformSpec('v4'),
+  /** the share of the copies' distances they are spread over (`PagedCullView.spread`) */
+  uLevelSpread: UniformSpec('f'),
   /** the object's distance range (`PagedCullView.band`): least and most in x and y, every distance where none */
   uBand: UniformSpec('v4'),
   /** the stages a member at most (the regions a member: `member * stages + stage`), 0 without levels (all at stage 0) */
@@ -261,15 +275,14 @@ const PagedCullUniforms = {
   uActiveCount: UniformSpec('i'),
   /** threads a row of workgroups (the dispatch in 2d past the per-dimension limit) */
   uRowThreads: UniformSpec('i'),
-  /** the tables' sections, in vec4s: the runs, the members (center, reach), the active pages and the pages' first pose slots (four a vec4) */
-  uRunsBase: UniformSpec('i'),
+  /** the tables' sections, in vec4s: the members (center, reach) and the active pages */
   uMembersBase: UniformSpec('i'),
   uActiveBase: UniformSpec('i'),
-  /** a page's value block in `positions` (a word a page, `NoSlots` none: not written), the tables' section */
-  uValueBlocksBase: UniformSpec('i'),
-  uPoseFirstsBase: UniformSpec('i'),
-  /** the extras' section (two words a particle: member, scale), in vec4s */
-  uExtrasBase: UniformSpec('i'),
+  /**
+   * the pages' places, in vec4s: a page's first pose slot, its particles' and its members' first word in `values`
+   * (`NoSlots` none: not written), a vec4 a page
+   */
+  uPlacesBase: UniformSpec('i'),
   /**
    * the selected entries (`PagedCullSelectKernel`): a header vec4 (their count in x), then an active entry's index a
    * word, in vec4s; the cull's workgroups by them (a group of a selected entry's page each)
@@ -277,7 +290,7 @@ const PagedCullUniforms = {
   uSelectedBase: UniformSpec('i'),
   /**
    * the copies (four vec4s a copy: `t` and its scale, its quaternion, its center and its template's spacing, its
-   * template's radius about its center and its block's largest scale (below 0: none known); f32 bits), in vec4s
+   * template's radius about its center and its block's largest scale; f32 bits), in vec4s
    */
   uCopiesBase: UniformSpec('i'),
   /**
@@ -385,23 +398,21 @@ const PagedCullUniforms = {
   ...HiZSchema,
 };
 
-/** The poses of the pages in `composePages` (a page and its first pose slot each), from their values as stored */
+/** The poses of the pages in `composePages`, from their values as stored */
 export const PagedCullComposeSchema = {
   uRowThreads: UniformSpec('i'),
   uComposeCount: UniformSpec('i'),
-  uRunsBase: UniformSpec('i'),
   uMembersBase: UniformSpec('i'),
-  uExtrasBase: UniformSpec('i'),
   uPoseBase: UniformSpec('i'),
   uPoseRoom: UniformSpec('i'),
-  uValueBlocksBase: UniformSpec('i'),
+  uPlacesBase: UniformSpec('i'),
   /** positions: 0 a grid's words (two a particle), 1 float32 (three) */
   uPositions: UniformSpec('i'),
   /** rotations: 0 none, 1 float32 (four words a particle), 2 snorm16 (two) */
   uRotations: UniformSpec('i'),
   tables: StorageBufferSpec('vec4<u32>', 'read'),
-  /** a page's values as stored: its positions, then its rotations (`uRotations`) */
-  positions: StorageBufferSpec('u32', 'read'),
+  /** the pages' values: their positions, then their rotations (`uRotations`) as stored, and their members */
+  values: StorageBufferSpec('u32', 'read'),
   composePages: StorageBufferSpec('u32', 'read'),
   poses: StorageBufferSpec('vec4<u32>', 'read-write'),
   /** per group (`PagedCullGroupsPerPage` a page) its instances' centers' box, two vec4s (min, max) */
@@ -411,7 +422,7 @@ export const PagedCullComposeSchema = {
 export const PagedCullSchema = {
   ...PagedCullUniforms,
   tables: StorageBufferSpec('vec4<u32>', 'read'),
-  positions: StorageBufferSpec('u32', 'read'),
+  values: StorageBufferSpec('u32', 'read'),
   /** the regions' cursors (the phase's) */
   counts: StorageBufferSpec('atomic<u32>', 'read-write'),
   /**
@@ -485,6 +496,8 @@ export const PagedCullSelectSchema = {
   uCoarseBase: UniformSpec('f'),
   uCoarseBias: UniformSpec('i'),
   uCameraPlane: UniformSpec('v4'),
+  /** the share of the copies' distances they are spread over (`PagedCullView.spread`) */
+  uLevelSpread: UniformSpec('f'),
   uObjectTransform: UniformSpec('m4'),
   uObjectScale: UniformSpec('f'),
   uPlane0: UniformSpec('v4'),
@@ -495,7 +508,7 @@ export const PagedCullSelectSchema = {
   uPlane5: UniformSpec('v4'),
   uMaxReach: UniformSpec('f'),
   uGhost: UniformSpec('i'),
-  uValueBlocksBase: UniformSpec('i'),
+  uPlacesBase: UniformSpec('i'),
   tables: StorageBufferSpec('vec4<u32>', 'read-write'),
   selectArgs: StorageBufferSpec('atomic<u32>', 'read-write'),
   /**
@@ -534,13 +547,15 @@ export const PagedCullWantsSchema = {
   uActiveBase: UniformSpec('i'),
   uCopiesBase: UniformSpec('i'),
   uSelectedBase: UniformSpec('i'),
-  uValueBlocksBase: UniformSpec('i'),
+  uPlacesBase: UniformSpec('i'),
   uCoarseScale: UniformSpec('f'),
   uCoarseOrtho: UniformSpec('i'),
   uCoarsePixels: UniformSpec('f'),
   uCoarseBase: UniformSpec('f'),
   uCoarseBias: UniformSpec('i'),
   uCameraPlane: UniformSpec('v4'),
+  /** the share of the copies' distances they are spread over (`PagedCullView.spread`) */
+  uLevelSpread: UniformSpec('f'),
   uObjectTransform: UniformSpec('m4'),
   uObjectScale: UniformSpec('f'),
   uPlane0: UniformSpec('v4'),
@@ -626,12 +641,8 @@ export interface PagedCullSource {
   /** the page records, `PageRecordWords` words a page */
   readonly records: Uint32Array;
   readonly pageCapacity: number;
-  /** the runs, four words a run */
-  readonly runs: Uint32Array;
-  readonly runCapacity: number;
-  /** the extras, two words a particle */
-  readonly extras: Uint32Array;
-  readonly extraCapacity: number;
+  /** a page's particles' members and scales (none: a free page), one object for the sources that have them the same */
+  readonly members: readonly (PageMembers | undefined)[];
   /**
    * a page's values not read where it has none and is a deferred list's (a pack opened by range): its read begun
    * (once while in flight), undefined where it has its values or none to read
@@ -645,6 +656,12 @@ export interface PagedCullSource {
     | undefined
   )[];
   readonly pageCount: number;
+  /**
+   * where other sources have its pages' and members' numbers too (a list's layers): whose numbers they are, and per
+   * page what it is of, one object in every source of them that holds the same particles there. Their cullers hold a
+   * page's values and poses once (`paged-poses.ts`); not of a source with templates, nor of values read when wanted
+   */
+  readonly shared?: { readonly numbers: object; readonly contents: readonly (object | undefined)[] };
   /** the members: their centers (three a member) and their count */
   readonly pool: { readonly centers: Float64Array; readonly count: number; readonly counts: Int32Array };
   /**
@@ -672,8 +689,6 @@ export interface PagedCullSource {
 export interface PagedCullChanges {
   readonly written: readonly number[];
   readonly released: readonly number[];
-  readonly runs: readonly number[];
-  readonly extras: readonly number[];
   /** the templates' copies set or let go */
   readonly copies?: readonly number[];
   /** the members whose instances or reach changed (none written, released nor grown with them) */
@@ -693,10 +708,30 @@ export function getBand(band: readonly [number, number] | undefined): [number, n
   return [band[0], band[1] > 0 ? band[1] : NoBand];
 }
 
+/**
+ * The one range (`PagedCullView.band`) of a cull for objects of `bands`: from their least to their most, a range never
+ * reached (`VisualBands.Never`) left out where another is not
+ */
+export function getBandsUnion(bands: readonly (readonly [number, number] | undefined)[]): [number, number] {
+  let min = Infinity;
+  let max = -Infinity;
+  for (const band of bands) {
+    const [lo, hi] = getBand(band);
+    if (lo >= NoBand) continue;
+    min = Math.min(min, lo);
+    max = Math.max(max, hi);
+  }
+  return min <= max ? [min, max] : [NoBand, NoBand];
+}
+
 /** The camera's view a cull is of, and the levels' distance ranges */
 export interface PagedCullView {
+  /** the kind of view, `'frame'` by default: what its cull counted taken in by it (`takeCounts`, `offerLeaves`) */
+  readonly kind?: CullKind;
   readonly frustum: Frustum3D;
   readonly cameraPlane: Plane3D;
+  /** the share of an instance's distance for its level it is spread over (`LodView.spread`) */
+  readonly spread: number;
   /**
    * per level (column) its distance range in x and y: every member's stages by these ranges where no stage rows are
    * set (`PagedCuller.setStageRows`)
@@ -763,9 +798,9 @@ export interface PagedCullView {
    */
   readonly maxInstances?: number;
   /**
-   * the object's distance range (its `uLod`: min and max, a max of 0 none, both 0 every distance): a copy whose sphere
-   * is wholly before it or past it not selected, as its draws drop every fragment there (`fadeLod`); none: every
-   * distance
+   * the objects' distance range (their `uLod`s together, `getBandsUnion`: min and max, a max of 0 none, both 0 every
+   * distance): a copy whose sphere is wholly before it or past it not selected, as every draw drops its fragments there
+   * (`fadeLod`); none: every distance
    */
   readonly band?: readonly [min: number, max: number];
 }
@@ -791,7 +826,7 @@ export interface PagedCullClip {
 
 export interface PagedCuller {
   /**
-   * The source's changes uploaded: its pages' records, runs and extras; its members' centers and `reaches` (a member's
+   * The source's changes uploaded: its pages' records, values and members; its members' centers and `reaches` (a member's
    * geometry's reach from its center, a particle's sphere its scale times it); the pages written given pose slots and
    * composed at the next cull
    */
@@ -815,8 +850,8 @@ export interface PagedCuller {
    */
   setStageRows: (rows: PagedStageRows | undefined) => void;
   /**
-   * the vec4s before the poses in `poses` (their `CulledData`'s header and segments, its slots' first their count):
-   * another count of them moves the poses (a copy). `range`: the words of `front` that changed alone (its length the
+   * the vec4s before the poses in `poses` (their `CulledData`'s header and segments; its slots' first written there):
+   * more of them move the poses (a copy). `range`: the words of `front` that changed alone (its length the
    * same), written alone; else all of it
    */
   setPosesFront: (front: Uint32Array, range?: readonly [number, number]) => void;
@@ -834,6 +869,8 @@ export interface PagedCuller {
   endFirst: () => void;
   /** the last select's entries in their order (`PagedCullOrderBuckets`): a page and its copy (`NoCopy` none) each */
   readSelectedEntries: () => Promise<{ page: number; copy: number }[]>;
+  /** the groups of particles the last cull's test of each whole left (`PagedCullGroupsKernel`): for tests */
+  readCulledGroups: () => Promise<number>;
   readonly counts: StorageBuffer;
   readonly secondCounts: StorageBuffer;
   /**
@@ -849,7 +886,7 @@ export interface PagedCuller {
   readonly indices: StorageBuffer;
   /** the slots of `indices` written (within the device's buffer limit), as of the last cull */
   readonly indexRoom: number;
-  /** the composed poses, `PagedPoseWords` u32s a slot, after the front (`setPosesFront`) */
+  /** the front (`setPosesFront`), and the composed poses its header says from where on, `PagedPoseWords` u32s a slot */
   readonly poses: StorageBuffer;
   /** the store's instances, as of the last sync */
   readonly instanceTotal: number;
@@ -891,13 +928,15 @@ export interface PagedCuller {
   readonly frameNeed: number;
   /** the pages of the templates' leaf blocks not written (`paged-cull-wants`), as of the last sync or cull */
   readonly deferredPages: number;
-  /** the value blocks in use: the pages written (their positions and rotations in the values' buffer) */
-  readonly valueBlocks: number;
+  /** the pages whose values it holds (a leaf page's while resident) */
+  readonly heldPages: number;
   /**
-   * the largest scale of the runs and extras uploaded so far (only grown): an instance's largest sphere at most its
+   * the largest scale of the pages synced so far (only grown): an instance's largest sphere at most its
    * member's raster row times it (a bound for a prediction on the CPU)
    */
   readonly maxScale: number;
+  /** the members' largest reach, or their stages' corrected where larger (`uMaxReach`): an instance's at scale 1 */
+  readonly maxReach: number;
   /** advanced where a sync's members' reaches changed (the view's rows made again by them): for tests */
   readonly reachesVersion: number;
   destroy: () => void;
@@ -920,8 +959,31 @@ export interface PagedCullerOptions {
   readonly leafUploadBytes?: number;
   /** the wants read back at most this often where none are pending (`PagedWantsReadMs` by default) */
   readonly wantsReadMs?: number;
-  /** the value blocks' bytes at most (`PagedValueBytes` by default; the device's storage buffer limit at most) */
+  /** the bytes of the pages' values at most (`PagedValueBytes` by default; the device's storage buffer limit at most) */
   readonly valueBytes?: number;
+  /** its poses are in another buffer or elsewhere in it (`PagedCuller.poses`), by a sync or cull of its own or another's */
+  readonly onPosesMoved?: () => void;
+}
+
+/** What a cull was run with, for what it counted once read back (`createPagedCuller`'s `offerCounts`) */
+interface CountedCull {
+  readonly kind: CullKind;
+  /** against a pyramid */
+  readonly tested: boolean;
+  /** its needs what the next culls' are: the rooms grown by them */
+  readonly grow: boolean;
+  /** the selected entries the occlusion bits and the survivors had room for */
+  readonly bitsRoom: number;
+  readonly survivorsEntries: number;
+  /** a budget's bias and the budget */
+  readonly bias: number;
+  readonly max: number;
+  /** the regions' rooms, which are drawn by class, and whether one is below its member's instances */
+  readonly rooms: Uint32Array;
+  readonly classed: Uint8Array;
+  readonly isRegionsShort: boolean;
+  /** the frame's slots it had, Infinity where for all */
+  readonly frameSlots: number;
 }
 
 export function createPagedCuller(
@@ -930,7 +992,7 @@ export function createPagedCuller(
   options: PagedCullerOptions = {},
 ): PagedCuller {
   // a storage buffer's size a multiple of 4: of 16 (a vec4's) where that is within the device's binding limit, else of
-  // 4 (the limit 2^31 - 4: rounded up to 16, 2^31, refused); a growth's 1.5 times capped at the limit by its caller
+  // 4 (the limit 2^31 - 4: rounded up to 16, 2^31, refused); a growth's room to spare capped at the limit by its caller
   const createBuffer = (bytes: number, label: string) => {
     const aligned = Math.ceil(bytes / 16) * 16;
     const size = aligned <= compute.maxStorageBufferSize ? aligned : Math.ceil(bytes / 4) * 4;
@@ -938,8 +1000,8 @@ export function createPagedCuller(
   };
   const cell = (label: string) => ValueCell.create(createBuffer(16, label));
   const tables = cell('paged cull tables');
-  /** a page's values as stored, one block a page (`valueWords`): its positions, then its rotations */
-  const positions = cell('paged cull values');
+  /** the pages' values as stored and their members (`held`'s) */
+  const values = cell('paged cull values');
   const composePages = cell('paged cull compose pages');
   const counts = cell('paged cull counts');
   const prior = cell('paged cull second counts');
@@ -970,16 +1032,14 @@ export function createPagedCuller(
     uPlane4: ValueCell.create(Vec4()),
     uPlane5: ValueCell.create(Vec4()),
     uCameraPlane: ValueCell.create(Vec4()),
+    uLevelSpread: ValueCell.create(LevelSpread),
     uBand: ValueCell.create(Vec4.create(-NoBand, NoBand, 0, 0)),
     uLevelCount: ValueCell.create(0),
     uActiveCount: ValueCell.create(0),
     uRowThreads: ValueCell.create(0),
-    uRunsBase: ValueCell.create(0),
     uMembersBase: ValueCell.create(0),
     uActiveBase: ValueCell.create(0),
-    uPoseFirstsBase: ValueCell.create(0),
-    uValueBlocksBase: ValueCell.create(0),
-    uExtrasBase: ValueCell.create(0),
+    uPlacesBase: ValueCell.create(0),
     uSelectedBase: ValueCell.create(0),
     uCopiesBase: ValueCell.create(0),
     uCoarseScale: ValueCell.create(0),
@@ -1031,16 +1091,14 @@ export function createPagedCuller(
   const composeValues = {
     uRowThreads: ValueCell.create(0),
     uComposeCount: ValueCell.create(0),
-    uRunsBase: uniforms.uRunsBase,
     uMembersBase: uniforms.uMembersBase,
-    uExtrasBase: uniforms.uExtrasBase,
     uPoseBase: uniforms.uPoseBase,
     uPoseRoom: uniforms.uPoseRoom,
-    uValueBlocksBase: uniforms.uValueBlocksBase,
+    uPlacesBase: uniforms.uPlacesBase,
     uPositions: uniforms.uPositions,
     uRotations: uniforms.uRotations,
     tables,
-    positions,
+    values,
     composePages,
     poses,
     groupBoxes,
@@ -1048,7 +1106,7 @@ export function createPagedCuller(
   const cullValues = {
     ...uniforms,
     tables,
-    positions,
+    values,
     counts,
     regions: bases,
     groupBoxes,
@@ -1073,6 +1131,7 @@ export function createPagedCuller(
     uCoarseBase: uniforms.uCoarseBase,
     uCoarseBias: uniforms.uCoarseBias,
     uCameraPlane: uniforms.uCameraPlane,
+    uLevelSpread: uniforms.uLevelSpread,
     uBand: uniforms.uBand,
     uObjectTransform: uniforms.uObjectTransform,
     uObjectScale: uniforms.uObjectScale,
@@ -1086,7 +1145,7 @@ export function createPagedCuller(
     uGhost: uniforms.uGhost,
     tables,
     selectArgs,
-    uValueBlocksBase: uniforms.uValueBlocksBase,
+    uPlacesBase: uniforms.uPlacesBase,
     lacking,
     uSplitNear: uniforms.uSplitNear,
     uFallback: uniforms.uFallback,
@@ -1112,7 +1171,7 @@ export function createPagedCuller(
   const groupsValues = { ...uniforms, tables, groupBoxes, occludedBits, survivors: bases };
   const wantsValues = {
     ...selectValues,
-    uValueBlocksBase: uniforms.uValueBlocksBase,
+    uPlacesBase: uniforms.uPlacesBase,
     uWantPadding: ValueCell.create(PagedLeafPagePadding),
     wanted,
     lacking,
@@ -1143,10 +1202,11 @@ export function createPagedCuller(
 
   /** the buffer of `c` at least `bytes`, its contents copied where kept (`keep` bytes of them) */
   const ensure = (c: ValueCell<StorageBuffer>, bytes: number, keep = 0) => {
-    if (c.ref.value.byteLength >= bytes) return false;
-    // grown by half again, within the device's limit
-    const grown = Math.min(compute.maxStorageBufferSize, Math.ceil(c.ref.value.byteLength * 1.5));
-    const next = createBuffer(Math.max(bytes, grown), 'paged cull');
+    const { byteLength, label } = c.ref.value;
+    if (byteLength >= bytes) return false;
+    // with room to spare, within the device's limit
+    const grown = Math.min(compute.maxStorageBufferSize, getPagedRoom(byteLength, bytes));
+    const next = createBuffer(Math.max(bytes, grown), label ?? 'paged cull');
     if (keep > 0) c.ref.value.copyTo(next, 0, 0, Math.min(keep, c.ref.value.byteLength));
     c.ref.value.destroy();
     ValueCell.update(c, next);
@@ -1155,31 +1215,26 @@ export function createPagedCuller(
 
   // the tables' layout as written: its sections' capacities (a change of one the tables written whole)
   let tablesPages = -1;
-  let tablesRuns = -1;
   let tablesMembers = -1;
-  let tablesExtras = -1;
   let tablesActive = -1;
   let tablesCopies = -1;
   /** the active entries (page, copy: two words each) and the copies' poses, as of the last sync */
   let activeEntries = new Uint32Array(2);
   let copyPoses = new Float32Array(0);
   /**
-   * the frame's slots for the copies' instances (`frameRoom`): their instances' at most (`frameInstances`), at first
-   * `PagedFrameInitialSlots`, grown to what a cull needed (`frameWanted`, its cursor read back: `readCursors`)
+   * the frame's slots for the copies' instances (`getFrameRoom`): their instances' at most (`frameInstances`), at first
+   * `PagedFrameInitialSlots`, grown to what a cull needed (`frameWanted`, its cursor read back: `takeCursors`)
    */
-  let frameRoom = 0;
   let frameInstances = 0;
   let frameWanted = options.frameInitialSlots ?? PagedFrameInitialSlots;
-  /** a read of the cursors pending (`readCursors`) */
-  let cursorsRead = false;
   /** the last cull's view had a pyramid to come (`PagedCullView.pyramidToCome`): its overflow not grown for */
   let pyramidToCome = false;
-  /** the frame's slots the last cull read back needed past a room at its cap (none: it fit, or the room not capped) */
+  /** the slots a frame's last cull read back needed past a room at its cap (none: it fit, or the room not capped) */
   let cappedNeed = Number.POSITIVE_INFINITY;
-  /** the last cull read back overflowed the frame's slots or a region: the next to fit culled once more (`readCursors`) */
+  /** a frame's last cull read back overflowed its slots or a region: the next to fit culled once more (`takeCursors`) */
   let lastOverflowed = false;
   /**
-   * per region the room a cull needed (`readCursors`: half again its count where it overflowed, 0 none asked yet), of
+   * per region the room a cull needed (`takeCursors`: half again its count where it overflowed, 0 none asked yet), of
    * the layout's shape `regionShape` (members, levels, raster, ghost: another, none kept); the rooms laid out
    * (`layoutBases`: `regionRooms`, their sum `indexTotal`, the raster regions' `rasterRoom`), `budgeted` where one is
    * below its member's instances (the counts read back)
@@ -1202,7 +1257,7 @@ export function createPagedCuller(
   const regionInitialSlots = options.regionInitialSlots ?? PagedRegionInitialSlots;
   /**
    * the selected entries the occlusion bits hold (`uBitsRoom`), grown to half again a cull's count past them (its
-   * `selectArgs` count read back: `readSelected`)
+   * `selectArgs` count read back: `takeSelected`)
    */
   let bitsWanted = options.occlusionInitialEntries ?? PagedOcclusionInitialEntries;
   /**
@@ -1212,7 +1267,6 @@ export function createPagedCuller(
   let survivorsWanted = options.survivorsInitialEntries ?? PagedOcclusionInitialEntries;
   let survivorsEntries = 0;
   let bitsRoom = 0;
-  let selectedRead = false;
   /** advanced where a cull overflowed the frame's slots or a region's: the view culled again (`PagedCuller.frameVersion`) */
   let frameVersion = 0;
   /** a budget's bias (`PagedCullView.maxInstances`): now, as the last cull was culled with; the budget then */
@@ -1242,8 +1296,6 @@ export function createPagedCuller(
     c.written.length === 0 &&
     c.released.length === 0 &&
     (c.copies?.length ?? 0) === 0 &&
-    c.runs.length === 0 &&
-    c.extras.length === 0 &&
     (c.members?.size ?? 0) === 0 &&
     !c.grown;
   const sameReaches = (src: PagedCullSource, reaches: ArrayLike<number>) => {
@@ -1261,42 +1313,18 @@ export function createPagedCuller(
    */
   const unwrittenPages = new Set<number>();
   const wantedAt = new Map<number, number>();
-  /** per template's block (its pages) its largest scale as of the last sync (`collectActive`; -1 not known) */
-  const blockScales = new WeakMap<ArrayLike<number>, number>();
-  /** per page of a member a particle its extras' largest scale (by its first extra: written again, another) */
-  const extraScaleOf = new Map<number, { first: number; scale: number }>();
-  const getExtraScale = (src: PagedCullSource, p: number) => {
-    const o = p * RecordVec4s * 4;
-    const first = src.records[o + 11];
-    const known = extraScaleOf.get(p);
-    if (known && known.first === first) return known.scale;
-    const n = src.records[o + 6];
-    const f = new Float32Array(src.extras.buffer, src.extras.byteOffset, src.extras.length);
-    let scale = 0;
-    for (let j = 0; j < n; ++j) {
-      const v = f[(first + j) * 2 + 1];
-      if (v > scale) scale = v;
-    }
-    extraScaleOf.set(p, { first, scale });
-    return scale;
-  };
-  /** the leaf pages the cull wanted and not written yet (read back, `readWants`), written by the next culls */
+  /** the leaf pages the culls wanted and not written yet (read back, `offerLeaves`), written by the next culls */
   const pendingWants = new Set<number>();
   /** the copy groups lacking a leaf page in view as last read back (the occlusion bits grown ahead by them) */
   let lackingCount = 0;
-  /** a read of the wants pending (one at a time), and when the last began */
-  let wantsRead = false;
-  let wantsReadAt = Number.NEGATIVE_INFINITY;
-  /**
-   * a cull whose wants were not read (one on its way, or read lately): the view culled again once a read can be
-   * (`wantsAgain`). Why: a view held still after it culls no more (its culls skipped), so its wants would never be read,
-   * its copies drawn coarse (a zoom ending within `PagedWantsReadMs` of the last read)
-   */
-  let wantsMissed = false;
-  let wantsAgainTimer: ReturnType<typeof setTimeout> | undefined;
-  /** settles the pending work the timer tracks (`readWants`): also where the culler is destroyed first */
-  let wantsAgainSettle: (() => void) | undefined;
-  let disposed = false;
+  /** the last cull's kind of view (`PagedCullView.kind`) */
+  let kind: CullKind = 'frame';
+  /** what the culls counted (`offerCounts`) and the leaf pages they wanted (`offerLeaves`), read back */
+  const countReads = createCullReads(compute, resources.pending, { label: 'paged cull counts' });
+  const leafReads = createCullReads(compute, resources.pending, {
+    label: 'paged cull wants',
+    getWaitMs: () => options.wantsReadMs ?? PagedWantsReadMs,
+  });
   /**
    * the wants read back so far, and per leaf page the last read that wanted it: a page let go where reads since did
    * not want it, not by the time alone (a still view's culls none, its pages' wants not read: kept)
@@ -1307,7 +1335,7 @@ export function createPagedCuller(
   let groupCount = 0;
   /** a template has coarse levels (the fallback's share of the frame's slots: none without, `PagedFallbackShare`) */
   let coarseCopies = false;
-  /** a sync to run though nothing changed (leaf pages written or let go: the value blocks' table) */
+  /** a sync to run though nothing changed (leaf pages written or let go: the pages' places) */
   let forceSync = false;
   /** the last cull wrote leaf pages: its counts not growing the rooms (`cull`) */
   let residencyChanged = false;
@@ -1318,89 +1346,128 @@ export function createPagedCuller(
   let syncVersion = 0;
   let basesKey = '';
 
-  // the pose slots: a range a page (its count's), its first in the tables' section (`NoSlots`: none)
-  const poseBytes = PagedPoseWords * 4;
-  /** the slots the device's limit holds after the front: the persistent ones' and the frame's */
-  const limitSlots = () => Math.floor((compute.maxStorageBufferSize - posesFront.byteLength) / poseBytes);
-  // the frame's room kept one at least: a frame's room grown later takes what the persistent leave (`sizeFrame`)
-  const maxPoseSlots = () => Math.max(1, limitSlots() - Math.max(1, frameRoom));
-  const slots = createRangeAllocator(0, 1);
-  let pageFirsts = new Uint32Array(0);
   /**
-   * per page its value block in the values' buffer (`NoSlots` none), the blocks let go (reused), the blocks made so
-   * far: the buffer holds the written pages alone. Why: by the store's capacity it held a template's every page
-   * (the yeast cell's leaves 576 MB) while a view drew its coarse levels alone
+   * its pages' values and poses (`PagedPoses`): a set of its own, or the one of the culler's list's layers
+   * (`PagedCullSource.shared`); none before the first sync
    */
-  let pageBlocks = new Uint32Array(0);
-  const freeBlocks: number[] = [];
-  let blockCount = 0;
-  let pageSlotCounts = new Int32Array(0);
-  /** the poses' buffer for `capacity` slots after the front, what was there copied (the front's poses moved to `toFront`) */
-  const sizePoses = (capacity: number, fromFront: number, toFront: number) => {
-    // the frame's slots after the persistent ones (not kept: written each cull)
-    const bytes = toFront + (capacity + frameRoom) * poseBytes;
-    if (poses.ref.value.byteLength >= bytes && fromFront === toFront) return;
-    const kept = slots.capacity * poseBytes;
-    const next = createBuffer(Math.max(bytes, toFront + 16), 'paged cull poses');
-    if (kept > 0)
-      poses.ref.value.copyTo(next, fromFront, toFront, Math.min(kept, poses.ref.value.byteLength - fromFront));
-    poses.ref.value.destroy();
-    ValueCell.update(poses, next);
-    // the copy before the front and the composes written after
-    compute.submit();
-    writeFront();
+  let held: PagedPoses | undefined;
+  /** the one of its list's layers had no room for its pages: a set of its own from then on */
+  let isAlone = false;
+  let posesFront: Uint32Array | undefined;
+  /** per page its place there, and the places as the tables have them (`uPlacesBase`) */
+  const pagePlaces: (PagedPlace | undefined)[] = [];
+  let placeRows = new Uint32Array(0);
+  /** the set's buffers and its poses' room as the kernels read them, the frame's slots from its end */
+  const readHeld = () => {
+    if (!held) return;
+    ValueCell.updateIfChanged(poses, held.poses);
+    ValueCell.updateIfChanged(values, held.values);
+    ValueCell.updateIfChanged(uniforms.uPoseBase, held.base);
+    ValueCell.updateIfChanged(uniforms.uPoseRoom, held.slots);
+    ValueCell.updateIfChanged(uniforms.uFrameBase, held.slots);
   };
-  /** page `p`'s slots for `count` particles (its old ones let go): grown where full, within the device's limit */
-  const allocateSlots = (p: number, count: number) => {
-    if (pageFirsts.length <= p) {
-      const firsts = new Uint32Array(Math.max(p + 1, pageFirsts.length * 2)).fill(NoSlots);
-      firsts.set(pageFirsts);
-      pageFirsts = firsts;
-      const counts = new Int32Array(firsts.length);
-      counts.set(pageSlotCounts);
-      pageSlotCounts = counts;
-    }
-    freeSlots(p);
-    if (count === 0) return;
-    let first = slots.allocate(count);
-    if (first < 0) {
-      const max = maxPoseSlots();
-      const capacity = Math.min(max, Math.max(slots.capacity + count, Math.ceil(slots.capacity * 1.5)));
-      if (capacity > slots.capacity) {
-        const front = posesFront.byteLength;
-        sizePoses(capacity, front, front);
-        slots.grow(capacity);
-        ValueCell.updateIfChanged(uniforms.uPoseRoom, capacity);
-        ValueCell.updateIfChanged(uniforms.uFrameBase, capacity);
-        first = slots.allocate(count);
-      }
-    }
-    if (first < 0) return;
-    pageFirsts[p] = first;
-    pageSlotCounts[p] = count;
+  const openHeld = (src: PagedCullSource) => {
+    if (!held) for (const c of [poses, values]) c.ref.value.destroy();
+    held = openPagedPoses(
+      compute,
+      {
+        onMoved() {
+          readHeld();
+          options.onPosesMoved?.();
+        },
+        onPlaced() {
+          // the pages without slots tried again, though the store may have changed nothing
+          forceSync = true;
+        },
+        getFrameRoom,
+      },
+      { positionWords, rotationWords },
+      isAlone ? undefined : src.shared?.numbers,
+    );
+    readHeld();
+    if (posesFront && !held.setFront(posesFront)) leaveSet(src);
   };
-  function freeSlots(p: number) {
-    if (p >= pageFirsts.length || pageFirsts[p] === NoSlots) return;
-    slots.free(pageFirsts[p], pageSlotCounts[p]);
-    pageFirsts[p] = NoSlots;
-    pageSlotCounts[p] = 0;
+  /**
+   * A set of its own from now on, every page to be written into it. Why: a large list posed on is held twice while its
+   * layers are at two versions; what found no room was not drawn till the others were
+   */
+  function leaveSet(src: PagedCullSource) {
+    for (let p = 0; p < pagePlaces.length; ++p) releasePage(p);
+    held!.destroy();
+    isAlone = true;
+    openHeld(src);
   }
-  const writePoseFirsts = () => {
+  /**
+   * The frame's slots, `fit` left by the device's limit after the pages': what a cull needed (`frameWanted`,
+   * `PagedFrameInitialSlots` at first), the copies' instances at most, within `PagedFrameMaxSlots` (a zoom into the
+   * yeast cell's copies: its template's 36 M slots, when a template's particles had slots of their own, and a frame's
+   * 32 M past 2 GiB)
+   */
+  function getFrameRoom(fit: number) {
+    const room = Math.min(frameInstances, frameWanted, PagedFrameMaxSlots, fit);
+    // a room below the copies' instances: a share of it the fallback's (`PagedFallbackShare`)
+    const fallback = coarseCopies && room < frameInstances ? Math.floor(room * PagedFallbackShare) : 0;
+    ValueCell.updateIfChanged(uniforms.uFrameRoom, room - fallback);
+    ValueCell.updateIfChanged(uniforms.uFallbackRoom, fallback);
+    return room;
+  }
+  const hasRoom = ({ particles, members }: PagedPlace) =>
+    particles.first !== NoSlots &&
+    members.first !== NoSlots &&
+    (particles.slots.size === 0 || particles.slots.first !== NoSlots);
+  /** pages held (`PagedPoses.hold`), their places before let go; whether there was room for them */
+  const holdPages = (src: PagedCullSource, pages: readonly number[], ahead?: number) => {
+    for (const p of pages) releasePage(p);
+    const contents = src.shared?.contents;
+    const asked = pages.map((p) => ({
+      key: contents?.[p] ?? p,
+      count: src.records[p * PagedRecordWords + 6],
+      // a template's its copies', composed by the cull
+      isPosed: (src.records[p * PagedRecordWords + PagedFlagsWord] & PagedTemplatePage) === 0,
+      members: src.members[p]!,
+    }));
+    const places = held!.hold(asked, ahead);
+    if (!places) return false;
+    for (let i = 0; i < pages.length; ++i) pagePlaces[pages[i]] = places[i];
+    return !held!.isCrowded || !pagePlaces.some((p) => p && !hasRoom(p));
+  };
+  function releasePage(p: number) {
+    const place = pagePlaces[p];
+    if (!place) return;
+    pagePlaces[p] = undefined;
+    held!.release(place);
+  }
+  const isWritten = (p: number) => !!pagePlaces[p];
+  /** the pages' places into the tables: a page given room since (its set had none for it) written, composed again */
+  const writePlaces = () => {
     const n = Math.max(1, tablesPages);
-    const words = new Uint32Array(Math.ceil(n / 4) * 4).fill(NoSlots);
-    words.set(pageFirsts.subarray(0, Math.min(pageFirsts.length, n)));
-    tables.ref.value.write(words, uniforms.uPoseFirstsBase.ref.value * 16);
-    words.fill(NoSlots);
-    words.set(pageBlocks.subarray(0, Math.min(pageBlocks.length, n)));
-    tables.ref.value.write(words, uniforms.uValueBlocksBase.ref.value * 16);
+    const rows = new Uint32Array(n * 4).fill(NoSlots);
+    for (let p = 0; p < n; ++p) {
+      const place = pagePlaces[p];
+      if (!place) continue;
+      const { particles, members } = place;
+      const given = source?.values[p];
+      if (!particles.written && particles.first !== NoSlots && given) {
+        writeValues(p, given);
+        pendingPages.add(p);
+      }
+      if (!particles.written || members.first === NoSlots) continue;
+      const o = p * 4;
+      const { first } = particles.slots;
+      rows[o] = first;
+      rows[o + 1] = particles.first;
+      rows[o + 2] = members.first;
+      if (first !== NoSlots && first !== placeRows[o]) pendingPages.add(p);
+    }
+    placeRows = rows;
+    tables.ref.value.write(rows, uniforms.uPlacesBase.ref.value * 16);
   };
 
   /** the members' rows as written (center, reach), and whether the next are written whole (the tables made again) */
   let writtenMembers = new Float32Array(0);
   let membersWhole = true;
-  /** the largest scale of the runs and extras synced (1: an instance's scale where none) */
+  /** the largest scale of the pages synced (1: an instance's scale where none; only grown: one gone kept) */
   let maxScale = 1;
-  let scannedScales = false;
   const writeMembers = (src: PagedCullSource, reaches: ArrayLike<number>, changed?: ReadonlySet<number>) => {
     const n = src.pool.count;
     const { centers } = src.pool;
@@ -1536,11 +1603,6 @@ export function createPagedCuller(
     if (r > 0)
       tables.ref.value.write(rows.stages.subarray(0, r * PagedStageRowWords), uniforms.uStageRowsBase.ref.value * 16);
   };
-  let posesFront: Uint32Array = new Uint32Array(0);
-  const writeFront = () => {
-    if (posesFront.length > 0) poses.ref.value.write(posesFront, 0);
-  };
-
   /**
    * The active entries of `src` (`activeEntries`, two words each: a page, its copy or `NoCopy`) and its copies' poses
    * (`copyPoses`), the frame's room their instances: a page drawn as it is once, a template's (`PagedTemplatePage`,
@@ -1549,7 +1611,6 @@ export function createPagedCuller(
   const collectActive = (src: PagedCullSource) => {
     const entries: number[] = [];
     const recordWords = RecordVec4s * 4;
-    const runScales = new Float32Array(src.runs.buffer, src.runs.byteOffset, src.runs.length);
     for (let p = 0; p < src.pageCount; ++p) {
       const o = p * recordWords;
       if (src.records[o + 6] > 0 && !(src.records[o + PagedFlagsWord] & PagedTemplatePage)) entries.push(p, NoCopy);
@@ -1574,21 +1635,9 @@ export function createPagedCuller(
     for (const t of src.templates ?? []) {
       const { poses, level = 0, levels = 0, spacing = 0, radius = -1 } = t.copies;
       const group = groupBase.get(poses)!;
-      // its block's largest scale: its pages' runs', a page of a member a particle's its extras' (a tile-ordered
-      // template's: thousands of targets a page), once a block (`extraScales`); -1 where not known
       let blockScale = 0;
-      for (let i = 0; i < t.pages.length && blockScale >= 0; ++i) {
-        const o = t.pages[i] * recordWords;
-        const first = src.records[o + 4];
-        const count = src.records[o + 5];
-        if (count === PagedPerParticleMembers) {
-          blockScale = Math.max(blockScale, getExtraScale(src, t.pages[i]));
-          continue;
-        }
-        for (let k = first; k < first + count && blockScale >= 0; ++k) {
-          const v = runScales[k * 4 + 3];
-          blockScale = v > 0 ? Math.max(blockScale, v) : -1;
-        }
+      for (let i = 0; i < t.pages.length; ++i) {
+        blockScale = Math.max(blockScale, src.members[t.pages[i]]?.maxScale ?? 0);
       }
       const n = poses.length / 8;
       const tag =
@@ -1607,7 +1656,6 @@ export function createPagedCuller(
         copyPoses[o + 11] = spacing;
         copyPoses[o + 12] = radius;
         copyPoses[o + 13] = blockScale;
-        blockScales.set(t.pages, blockScale);
         copyPoses[o + 14] = 0;
         copyPoses[o + 15] = group + k;
         for (let i = 0; i < t.pages.length; ++i) {
@@ -1643,142 +1691,145 @@ export function createPagedCuller(
     return { copies, instances };
   };
   /**
-   * The frame's slots sized: what a cull needed (`frameWanted`, `PagedFrameInitialSlots` at first), the copies'
-   * instances at most, within `PagedFrameMaxSlots` and what the device's limit leaves after the persistent slots (a
-   * zoom into the yeast cell's copies: its template's 36 M slots, when a template's particles had slots of their own,
-   * and a frame's 32 M past 2 GiB); the poses' buffer
-   * grown for them (the frame's slots not kept: a cull writes them)
+   * What the cull just run counted, to be read back where some of its rooms may be short: its selected entries, and its
+   * cursors, those of its last phase (`phaseCounts`: the regions' and the frame's, the first's and the second's slots;
+   * in the `second` phase the first's region counts too, in `bases`). `tested`: against a pyramid; `grow`: its needs
+   * what the next ones' are, not where a pyramid is to come (`PagedCullView.pyramidToCome`: an app's first frames,
+   * nothing occluded, every instance in view needed; the next cull's pyramid hides most of them: the isg cell on a 4x4x4
+   * grid 29.4 M without, 0.56 M with)
    */
-  const sizeFrame = () => {
-    const fit = Math.max(1, limitSlots() - slots.capacity);
-    const room = Math.min(frameInstances, frameWanted, PagedFrameMaxSlots, fit);
-    // a room below the copies' instances: a share of it the fallback's (`PagedFallbackShare`)
-    const fallback = coarseCopies && room < frameInstances ? Math.floor(room * PagedFallbackShare) : 0;
-    ValueCell.updateIfChanged(uniforms.uFrameRoom, room - fallback);
-    ValueCell.updateIfChanged(uniforms.uFallbackRoom, fallback);
-    if (room === frameRoom) return;
-    frameRoom = room;
-    const front = posesFront.byteLength;
-    sizePoses(slots.capacity, front, front);
-  };
-
-  /**
-   * The cursors of the cull just run read back (its last phase's `counts`: the regions' and the frame's, the first's
-   * and the second's slots; in the second phase the first's region counts too, in `bases`), one read at a time, where
-   * the frame's slots or a region's are fewer than could be needed. Past the frame's slots instances were not drawn,
-   * past a region's room the regions were laid out again in the frame (`relayout`): the view culled again
-   * (`frameVersion`) and a draw asked for (a settled promise tracked as pending work); the room grown to
-   * half again what it needed (`grow`), not where a pyramid is to come (`PagedCullView.pyramidToCome`: an app's first
-   * frames, nothing occluded, every instance in view needed; the next cull's pyramid hides most of them: the isg cell
-   * on a 4x4x4 grid 29.4 M without, 0.56 M with), nor where a cull of a pyramid (`tested`) selected entries past the
-   * occlusion bits' room (not tested against it: `readSelected` grows it; a cull without one tests none)
-   */
-  const readCursors = (phaseCounts: StorageBuffer, grow: boolean, second: boolean, tested: boolean) => {
+  const offerCounts = (phaseCounts: StorageBuffer, grow: boolean, second: boolean, tested: boolean) => {
+    const frameRoom = held?.frameRoom ?? 0;
     const frameBudgeted = frameRoom > 0 && frameRoom < frameInstances;
-    if (cursorsRead || !(frameBudgeted || budgeted || maxInstances > 0)) return;
-    cursorsRead = true;
-    const bias = cullBias;
-    const max = maxInstances;
+    const isSelectedShort = survivorsEntries < activeCount || (tested && bitsRoom < activeCount);
+    const isRoomShort = frameBudgeted || budgeted || maxInstances > 0;
+    if (!isSelectedShort && !isRoomShort) return;
     const n = regionCount;
-    const rooms = regionRooms;
-    const classed = regionClassed;
-    const bits = bitsRoom;
-    const phasesRoom = uniforms.uFrameRoom.ref.value;
-    compute.submit();
-    const reads = [phaseCounts.readAsync(0, n * 4 + 4), selectArgs.ref.value.readAsync(0, 4)];
-    if (second && budgeted) reads.push(bases.ref.value.readAsync(n * 4, n * 4));
-    Promise.all(reads)
-      .then(([data, selectedData, priorData]) => {
-        cursorsRead = false;
-        const c = new Uint32Array(data);
-        const prior = priorData ? new Uint32Array(priorData) : undefined;
-        frameNeed = c[n];
-        // a budget's bias by what the frame needed (`PagedCullView.maxInstances`), where no later cull changed it
-        if (max > 0 && bias === coarseBias && max === maxInstances) {
-          // the steps finer just taken: their growth seen, a step's its share (a later step to them as careful)
-          if (readBias > bias && readNeed > 0) {
-            const step = (c[n] / readNeed) ** (1 / (readBias - bias));
-            for (let b = bias; b < readBias; ++b) biasGrowth[b] = Math.max(biasGrowth[b], step);
-          }
-          readBias = bias;
-          readNeed = c[n];
-          let next = bias;
-          if (c[n] > max) {
-            const steps = Math.ceil(Math.log(c[n] / max) / Math.log(PagedLevelRatio));
-            next = Math.min(PagedMaxCoarseBias, bias + Math.max(1, steps));
-          } else {
-            // as many steps finer as their growths keep within (a read back each step a second where the GPU is busy)
-            let grown = c[n];
-            while (next > 0 && grown * biasGrowth[next - 1] <= max) grown *= biasGrowth[--next];
-          }
-          if (next !== bias) {
-            coarseBias = next;
-            frameVersion += 1;
-            void resources.pending.track(Promise.resolve(), 'paged cull: budget');
-          }
+    const ranges: ReadRange[] = [{ buffer: selectArgs.ref.value, byteOffset: 0, byteLength: 4 }];
+    if (isRoomShort) ranges.push({ buffer: phaseCounts, byteOffset: 0, byteLength: n * 4 + 4 });
+    if (isRoomShort && second && budgeted) {
+      ranges.push({ buffer: bases.ref.value, byteOffset: n * 4, byteLength: n * 4 });
+    }
+    const of: CountedCull = {
+      kind,
+      tested,
+      grow,
+      bitsRoom,
+      survivorsEntries,
+      bias: cullBias,
+      max: maxInstances,
+      rooms: regionRooms,
+      classed: regionClassed,
+      isRegionsShort: budgeted,
+      frameSlots: frameBudgeted ? uniforms.uFrameRoom.ref.value : Number.POSITIVE_INFINITY,
+    };
+    countReads.offer(kind, ranges, ([selected, cursors, prior]) => {
+      const count = new Uint32Array(selected)[0];
+      let isAgain = takeSelected(count, of);
+      if (cursors && takeCursors(count, new Uint32Array(cursors), prior && new Uint32Array(prior), of)) isAgain = true;
+      if (!isAgain) return;
+      // the view culled again, a draw asked for (a settled promise tracked as pending work)
+      frameVersion += 1;
+      void resources.pending.track(Promise.resolve(), 'paged cull: rooms or budget short');
+    });
+  };
+  /**
+   * The selected entries of a cull against what had room for them: whether the view is to be culled again, the bits or
+   * the survivors' room grown to half again their count (past the bits' its entries were not tested against the pyramid,
+   * past the survivors' their groups not culled)
+   */
+  const takeSelected = (count: number, of: CountedCull) => {
+    let isGrown = false;
+    if (of.tested && count > of.bitsRoom) {
+      bitsWanted = Math.max(bitsWanted, Math.ceil(count * 1.5));
+      isGrown = true;
+    }
+    if (count > of.survivorsEntries) {
+      survivorsWanted = Math.max(survivorsWanted, Math.ceil(count * 1.5));
+      isGrown = true;
+    }
+    return isGrown;
+  };
+  /**
+   * The cursors of a cull (`c`: the regions' and the frame's; `prior`: its first phase's regions') against its rooms:
+   * whether the view is to be culled again. Past the frame's slots instances were not drawn, past a region's room the
+   * regions were laid out again in the frame (`relayout`); the room grown to half again what it needed (`grow`), not
+   * where it selected entries past the occlusion bits' room (not tested against its pyramid: `takeSelected` grows
+   * them; a cull without one tests none)
+   */
+  const takeCursors = (selected: number, c: Uint32Array, prior: Uint32Array | undefined, of: CountedCull) => {
+    const { max, bias } = of;
+    const n = c.length - 1;
+    let isAgain = false;
+    // a budget's bias by what the frame needed (`PagedCullView.maxInstances`), where no later cull changed it; not by
+    // another view of a frame (illumination's thickness, nothing of it occluded: the two would take turns without end)
+    if (of.kind !== 'view') {
+      frameNeed = c[n];
+      if (max > 0 && bias === coarseBias && max === maxInstances) {
+        // the steps finer just taken: their growth seen, a step's its share (a later step to them as careful)
+        if (readBias > bias && readNeed > 0) {
+          const step = (c[n] / readNeed) ** (1 / (readBias - bias));
+          for (let b = bias; b < readBias; ++b) biasGrowth[b] = Math.max(biasGrowth[b], step);
         }
-        // every selected entry tested against the pyramid, else what it needed not what the view will
-        if (tested && new Uint32Array(selectedData)[0] > bits) grow = false;
-        let overflowed = false;
-        // a room at its cap (`sizeFrame`) not grown by a cull again: overflowing it asks for another while each needs
-        // fewer than the one before (its pyramid this view's: a zoom's first cull of the last view's pyramid, the isg
-        // cell's 16x16x16 grid 87.6 M of 33.5 M, the rest not drawn till another cull), none past that (a still
-        // view's every frame culled else)
-        const frameCapped = frameRoom >= Math.min(PagedFrameMaxSlots, Math.max(1, limitSlots() - slots.capacity));
-        // the phases' room (the fallback's share after it)
-        if (frameBudgeted && c[n] > phasesRoom) {
-          if (!frameCapped) {
-            overflowed = true;
-            if (grow) frameWanted = Math.min(PagedFrameMaxSlots, Math.ceil(c[n] * 1.5));
-          } else if (c[n] < cappedNeed) {
-            overflowed = true;
-          }
-          cappedNeed = frameCapped ? c[n] : Number.POSITIVE_INFINITY;
+        readBias = bias;
+        readNeed = c[n];
+        let next = bias;
+        if (c[n] > max) {
+          const steps = Math.ceil(Math.log(c[n] / max) / Math.log(PagedLevelRatio));
+          next = Math.min(PagedMaxCoarseBias, bias + Math.max(1, steps));
         } else {
-          cappedNeed = Number.POSITIVE_INFINITY;
+          // as many steps finer as their growths keep within (a read back each step a second where the GPU is busy)
+          let grown = c[n];
+          while (next > 0 && grown * biasGrowth[next - 1] <= max) grown *= biasGrowth[--next];
         }
-        // the regions as laid out when culled (another layout since: its rooms of its own)
-        if (budgeted && rooms === regionRooms) {
-          let grown = false;
-          for (let r = 0; r < n; ++r) {
-            // drawn by class: its copies in its class's region, its count its wants' alone
-            if (classed[r]) continue;
-            const needed = c[r] + (prior ? prior[r] : 0);
-            if (needed <= rooms[r]) continue;
-            overflowed = true;
-            if (!grow) continue;
-            regionWanted[r] = Math.max(regionWanted[r], Math.ceil(needed * 1.5));
-            grown = true;
-          }
-          if (grown) roomsVersion += 1;
+        if (next !== bias) {
+          coarseBias = next;
+          isAgain = true;
         }
-        if (!overflowed) {
-          // the first to fit after one that did not: its pyramid of a frame with instances missing (holes, less
-          // occluded); culled once more with one of a whole frame (a still view's lists otherwise kept)
-          if (!lastOverflowed) return;
-          lastOverflowed = false;
-        } else {
-          lastOverflowed = true;
-        }
-        frameVersion += 1;
-        void resources.pending.track(Promise.resolve(), 'paged cull: slots overflowed');
-      })
-      .catch(() => {
-        cursorsRead = false;
-      });
+      }
+    }
+    // every selected entry tested against the pyramid, else what it needed not what the view will
+    const grow = of.grow && !(of.tested && selected > of.bitsRoom);
+    let isOverflowed = false;
+    // a room at its cap (`getFrameRoom`) not grown by a cull again: overflowing it asks for another while each needs
+    // fewer than the one before (its pyramid this view's: a zoom's first cull of the last view's pyramid, the isg
+    // cell's 16x16x16 grid 87.6 M of 33.5 M, the rest not drawn till another cull), none past that (a still
+    // view's every frame culled else); a view without a pyramid none
+    const frameRoom = held?.frameRoom ?? 0;
+    const isCapped = frameRoom >= Math.min(PagedFrameMaxSlots, held?.frameLimit ?? 1);
+    // the phases' room (the fallback's share after it)
+    if (c[n] > of.frameSlots) {
+      if (!isCapped) {
+        isOverflowed = true;
+        if (grow) frameWanted = Math.min(PagedFrameMaxSlots, Math.ceil(c[n] * 1.5));
+      } else if (of.kind === 'frame' && c[n] < cappedNeed) {
+        isOverflowed = true;
+      }
+    }
+    if (of.kind === 'frame') cappedNeed = c[n] > of.frameSlots && isCapped ? c[n] : Number.POSITIVE_INFINITY;
+    // the regions as laid out when culled (another layout since: its rooms of its own)
+    if (of.isRegionsShort && of.rooms === regionRooms) {
+      let isGrown = false;
+      for (let r = 0; r < n; ++r) {
+        // drawn by class: its copies in its class's region, its count its wants' alone
+        if (of.classed[r]) continue;
+        const needed = c[r] + (prior ? prior[r] : 0);
+        if (needed <= of.rooms[r]) continue;
+        isOverflowed = true;
+        if (!grow) continue;
+        regionWanted[r] = Math.max(regionWanted[r], Math.ceil(needed * 1.5));
+        isGrown = true;
+      }
+      if (isGrown) roomsVersion += 1;
+    }
+    if (of.kind !== 'frame') return isAgain || isOverflowed;
+    // the first to fit after one that did not: its pyramid of a frame with instances missing (holes, less
+    // occluded); culled once more with one of a whole frame (a still view's lists otherwise kept)
+    const wasOverflowed = lastOverflowed;
+    lastOverflowed = isOverflowed;
+    return isAgain || isOverflowed || wasOverflowed;
   };
 
-  /**
-   * The extras' section grown to `capacity` (the tables' last: no other section moved, none written again): the
-   * tables grown by a copy of what was there, submitted before what is written now (a write goes ahead of the commands
-   * not submitted: the copy would overwrite it); the extras the store added written as its changes
-   */
-  const growExtras = (capacity: number) => {
-    const extrasBase = uniforms.uExtrasBase.ref.value;
-    const kept = (extrasBase + Math.ceil((tablesExtras * 2) / 4)) * 16;
-    tablesExtras = capacity;
-    if (ensure(tables, (extrasBase + Math.ceil((capacity * 2) / 4)) * 16, kept)) compute.submit();
-  };
   const writeActive = () => {
     tables.ref.value.write(activeEntries, uniforms.uActiveBase.ref.value * 16);
     if (copyPoses.length > 0) tables.ref.value.write(copyPoses, uniforms.uCopiesBase.ref.value * 16);
@@ -1793,14 +1844,11 @@ export function createPagedCuller(
     composeKernel ??= compute.createKernel(PagedCullComposeKernel, PagedCullComposeSchema, composeValues);
     const list: number[] = [];
     // a page without pose slots too (a template's, one past the device's limit): its group boxes; a page written (its
-    // value block: its values on the CPU maybe given up, `releaseValues`)
-    for (const p of pendingPages) {
-      if (p < pageBlocks.length && pageBlocks[p] !== NoSlots)
-        list.push(p, p < pageFirsts.length ? pageFirsts[p] : NoSlots);
-    }
+    // values on the CPU maybe given up, `releaseValues`)
+    for (const p of pendingPages) if (placeRows[p * 4 + 1] !== NoSlots) list.push(p);
     pendingPages.clear();
     if (list.length === 0) return;
-    const count = list.length / 2;
+    const count = list.length;
     ensure(composePages, list.length * 4);
     composePages.ref.value.write(Uint32Array.from(list), 0);
     const groups = count * PagedCullGroupsPerPage;
@@ -1978,41 +2026,6 @@ export function createPagedCuller(
     cullKernel!.dispatchIndirect(selectArgs.ref.value, (PagedCullGroupArgs + 1) * 4);
     compute.endComputePass();
   };
-  /**
-   * The selected count of the cull just run read back (one read at a time), where the occlusion bits hold fewer than
-   * the active entries: past their room the bits grown to half again the count, the view culled again
-   * (`frameVersion`: its entries past the room were not tested against the pyramid, their groups past the survivors'
-   * room not culled)
-   */
-  const readSelected = (withPyramid: boolean) => {
-    const bitsShort = withPyramid && bitsRoom < activeCount;
-    if (selectedRead || (!bitsShort && survivorsEntries >= activeCount)) return;
-    selectedRead = true;
-    const room = bitsRoom;
-    const entries = survivorsEntries;
-    compute.submit();
-    selectArgs.ref.value
-      .readAsync(0, 4)
-      .then((data) => {
-        selectedRead = false;
-        const count = new Uint32Array(data)[0];
-        let grown = false;
-        if (bitsShort && count > room) {
-          bitsWanted = Math.max(bitsWanted, Math.ceil(count * 1.5));
-          grown = true;
-        }
-        if (count > entries) {
-          survivorsWanted = Math.max(survivorsWanted, Math.ceil(count * 1.5));
-          grown = true;
-        }
-        if (!grown) return;
-        frameVersion += 1;
-        void resources.pending.track(Promise.resolve(), 'paged cull: occlusion bits or survivors grown');
-      })
-      .catch(() => {
-        selectedRead = false;
-      });
-  };
   /** the entries the phases cull (`PagedCullSelectKernel`), by the view's uniforms as set */
   const select = (append = false) => {
     selectKernel ??= compute.createKernel(PagedCullSelectKernel, PagedCullSelectSchema, selectValues);
@@ -2053,6 +2066,8 @@ export function createPagedCuller(
    */
   const fallback = () => {
     if (uniforms.uFallbackRoom.ref.value === 0 || groupCount === 0) return;
+    // the phases' counts not read yet: its own written over the selected's, and added to the regions'
+    countReads.keep();
     ValueCell.updateIfChanged(uniforms.uFallback, 1);
     select();
     const hiZ = uniforms.uHiZ.ref.value;
@@ -2077,47 +2092,26 @@ export function createPagedCuller(
     compute.endComputePass();
   };
   /**
-   * The wants of the cull just run read back (one read at a time): a wanted page's time and read (`wantedAt`,
-   * `wantedRead`: what its release goes by), the unwritten ones written by the next culls (`pendingWants`: the view
-   * culled again)
+   * The wants of the cull just run, to be read back: every cull's while wanted pages are not written yet, else a few
+   * times a second (the written ones' wants kept up for their release, a page wanted anew found): not a submit and a
+   * read a frame. A wanted page's time and read (`wantedAt`, `wantedRead`: what its release goes by), the unwritten ones
+   * written by the next culls (`pendingWants`: the view culled again). Not of another view of a frame: the frame's
+   * (illumination's thickness), or none to keep pages for (a ray's pick)
    */
-  const readWants = () => {
-    if (!source?.templates?.some(isLeafBlock)) return;
-    // every cull while wanted pages are not written yet, else a few times a second (the written ones' wants kept up
-    // for their release, a page wanted anew found): not a submit and a read a frame
-    const now = performance.now();
-    const wait = (options.wantsReadMs ?? PagedWantsReadMs) - (now - wantsReadAt);
-    if (wantsRead || (pendingWants.size === 0 && wait > 0)) {
-      wantsMissed = true;
-      if (!wantsRead && wantsAgainTimer === undefined) {
-        const again = new Promise<void>((resolve) => {
-          wantsAgainSettle = resolve;
-          wantsAgainTimer = setTimeout(() => {
-            wantsAgainTimer = undefined;
-            wantsAgainSettle = undefined;
-            wantsAgain();
-            resolve();
-          }, wait);
-        });
-        // not keeping Node (headless rendering, tests) alive: its timers are objects, browsers' numbers
-        if (typeof wantsAgainTimer === 'object') (wantsAgainTimer as { unref?: () => void }).unref?.();
-        void resources.pending.track(again, 'paged cull: wants read again');
-      }
-      return;
-    }
-    wantsMissed = false;
-    wantsReadAt = now;
-    wantsRead = true;
+  const offerLeaves = () => {
+    if (kind === 'view' || !source?.templates?.some(isLeafBlock)) return;
     const pageWords = Math.max(1, Math.ceil(Math.max(1, source.pageCapacity) / 32));
-    const groups = Math.max(1, groupCount);
-    compute.submit();
-    Promise.all([wanted.ref.value.readAsync(0, pageWords * 4), lacking.ref.value.readAsync(0, groups * 4)])
-      .then(([w, l]) => {
-        wantsRead = false;
-        wantsAgain();
+    const ranges = [
+      { buffer: wanted.ref.value, byteOffset: 0, byteLength: pageWords * 4 },
+      { buffer: lacking.ref.value, byteOffset: 0, byteLength: Math.max(1, groupCount) * 4 },
+    ];
+    leafReads.offer(
+      kind,
+      ranges,
+      ([w, l]) => {
         const bits = new Uint32Array(w);
         const at = performance.now();
-        let added = false;
+        let isAdded = false;
         for (let k = 0; k < bits.length; ++k) {
           let b = bits[k];
           while (b !== 0) {
@@ -2128,7 +2122,7 @@ export function createPagedCuller(
             wantedRead.set(p, wantsReads + 1);
             if (unwrittenPages.has(p) && !pendingWants.has(p)) {
               pendingWants.add(p);
-              added = true;
+              isAdded = true;
             }
           }
         }
@@ -2136,99 +2130,58 @@ export function createPagedCuller(
         const lack = new Uint32Array(l);
         lackingCount = 0;
         for (let k = 0; k < lack.length; ++k) if (lack[k] !== 0) lackingCount += 1;
-        if (added) {
-          frameVersion += 1;
-          void resources.pending.track(Promise.resolve(), 'paged cull: leaf pages wanted');
-        }
-      })
-      .catch(() => {
-        wantsRead = false;
-      });
-  };
-  /** a cull's wants not read (`wantsMissed`): the view culled again, its wants read then */
-  const wantsAgain = () => {
-    if (!wantsMissed || disposed) return;
-    wantsMissed = false;
-    frameVersion += 1;
-    void resources.pending.track(Promise.resolve(), 'paged cull: the view culled again for its wants');
+        if (!isAdded) return;
+        frameVersion += 1;
+        void resources.pending.track(Promise.resolve(), 'paged cull: leaf pages wanted');
+      },
+      pendingWants.size > 0,
+    );
   };
   const leafUploadBytes = options.leafUploadBytes ?? PagedLeafUploadBytes;
-  /** a page's bytes in the values' buffer: its positions, then its rotations */
-  const valueBytes = () => PagedCullPageSize * (positionWords + rotationWords) * 4;
-  /** page `p`'s values as stored written into its block */
-  /** page `p`'s value block, made where it has none (the buffer grown by half again, what it held copied) */
-  const blockOf = (p: number) => {
-    if (pageBlocks.length <= p) {
-      const blocks = new Uint32Array(Math.max(p + 1, pageBlocks.length * 2)).fill(NoSlots);
-      blocks.set(pageBlocks);
-      pageBlocks = blocks;
-    }
-    if (pageBlocks[p] !== NoSlots) return pageBlocks[p];
-    const b = freeBlocks.pop() ?? blockCount++;
-    pageBlocks[p] = b;
-    // a copy of what was there submitted before what is written now (a write goes ahead of the commands not submitted)
-    if (ensure(positions, (b + 1) * valueBytes(), b * valueBytes())) compute.submit();
-    return b;
-  };
-  /** room for `n` more value blocks (past the ones let go) in the values' buffer, what it held copied */
-  const reserveBlocks = (n: number) => {
-    const blocks = blockCount + Math.max(0, n - freeBlocks.length);
-    if (ensure(positions, blocks * valueBytes(), blockCount * valueBytes())) compute.submit();
-  };
-  /** page `p`'s value block let go (reused by another page) */
-  const freeBlock = (p: number) => {
-    if (p >= pageBlocks.length || pageBlocks[p] === NoSlots) return;
-    freeBlocks.push(pageBlocks[p]);
-    pageBlocks[p] = NoSlots;
-  };
-  /** page `p`'s values written into its block (copied: the source's given up then, `releaseValues`) */
-  const writeValues = (p: number, values: NonNullable<PagedCullSource['values'][number]>) => {
-    const at = blockOf(p) * valueBytes();
-    positions.ref.value.write(values.positions, at);
-    if (rotationWords > 0 && values.rotations) {
-      positions.ref.value.write(values.rotations, at + PagedCullPageSize * positionWords * 4);
-    }
+  /** page `p`'s bytes of values: its positions and rotations, its members */
+  const pageBytes = (src: PagedCullSource, p: number) =>
+    (src.records[p * PagedRecordWords + 6] * (positionWords + rotationWords) + src.members[p]!.words.length) * 4;
+  /** page `p`'s values in its block, where no other culler of its set wrote them (the source's given up then) */
+  function writeValues(p: number, given: NonNullable<PagedCullSource['values'][number]>) {
+    const place = pagePlaces[p]!;
+    if (!place.particles.written) held!.write(place, given.positions, given.rotations);
     source?.releaseValues?.(p);
-  };
-  /** the value blocks there is room for (`PagedValueBytes`, the device's limit) */
-  const blocksBudget = () =>
-    Math.floor(Math.min(options.valueBytes ?? PagedValueBytes, compute.maxStorageBufferSize) / valueBytes());
+  }
+  /** the bytes of values there is room for (`PagedValueBytes`, the device's limit) */
+  const valueBudget = Math.min(options.valueBytes ?? PagedValueBytes, compute.maxStorageBufferSize);
   /** written leaf page `p` let go (its value block, its slots): wanted again, written again */
   const releaseLeaf = (p: number) => {
-    freeBlock(p);
-    freeSlots(p);
+    releasePage(p);
     pendingPages.delete(p);
     unwrittenPages.add(p);
   };
   /**
-   * up to `n` written leaf pages the last read of the wants did not want let go for room (the least recently wanted
-   * first): how many
+   * written leaf pages the last read of the wants did not want let go for `bytes` of room (the least recently wanted
+   * first): how many bytes
    */
-  const releaseForRoom = (src: PagedCullSource, n: number) => {
+  const releaseForRoom = (src: PagedCullSource, bytes: number) => {
     const unwanted: number[] = [];
     for (const t of src.templates ?? []) {
       if (!isLeafBlock(t)) continue;
       for (let i = 0; i < t.pages.length; ++i) {
         const p = t.pages[i];
-        if (unwrittenPages.has(p) || p >= pageBlocks.length || pageBlocks[p] === NoSlots) continue;
+        if (unwrittenPages.has(p) || !isWritten(p)) continue;
         if ((wantedRead.get(p) ?? 0) < wantsReads) unwanted.push(p);
       }
     }
     const when = (p: number) => wantedAt.get(p) ?? Number.NEGATIVE_INFINITY;
     unwanted.sort((a, b) => when(a) - when(b));
-    const count = Math.min(n, unwanted.length);
-    for (let i = 0; i < count; ++i) releaseLeaf(unwanted[i]);
-    return count;
-  };
-  /** page `p`'s pose slots: its particles', none for a template's (its copies' composed by the cull) */
-  const poseCount = (src: PagedCullSource, p: number) => {
-    const o = p * RecordVec4s * 4;
-    return src.records[o + PagedFlagsWord] & PagedTemplatePage ? 0 : src.records[o + 6];
+    let released = 0;
+    for (let i = 0; i < unwanted.length && released < bytes; ++i) {
+      released += pageBytes(src, unwanted[i]);
+      releaseLeaf(unwanted[i]);
+    }
+    return released;
   };
   /**
    * The leaf pages the cull wanted written (`pendingWants`, within `leafUploadBytes` a cull: the view culled again till
    * all are, `frameVersion`), those no cull wanted for `PagedLeafReleaseMs` let go (their value blocks); whether pages
-   * were written or let go (their value blocks' table synced again)
+   * were written or let go (their places synced again)
    */
   /** the pages whose values are being read (`requestValues`): the view culled again as each arrives */
   const readingPages = new Set<number>();
@@ -2260,7 +2213,6 @@ export function createPagedCuller(
     if (!src) return false;
     const at = performance.now();
     let changed = false;
-    const pageBytes = valueBytes();
     const toWrite: number[] = [];
     starved = false;
     // a template drawn whole (no coarse level: not a leaf block) of a deferred list: its pages not read wanted
@@ -2281,28 +2233,45 @@ export function createPagedCuller(
       } else pendingWants.delete(p);
     }
     if (toWrite.length > 0) {
-      const upload = Math.min(toWrite.length, Math.max(1, Math.floor(leafUploadBytes / pageBytes)));
+      /** the bytes of the first `n` of them, and how many `room` has room for */
+      const bytesOf = [0];
+      for (const p of toWrite) bytesOf.push(bytesOf[bytesOf.length - 1] + pageBytes(src, p));
+      const fit = (room: number) => {
+        let n = 0;
+        while (n < toWrite.length && bytesOf[n + 1] <= room) n += 1;
+        return n;
+      };
+      const upload = Math.max(1, fit(leafUploadBytes));
       // within the budget: the pages not wanted lately let go for room, a wanted one past it left unwritten (its copies
       // coarse; not culled again for it: tried again as the wants change)
-      let room = blocksBudget() - (blockCount - freeBlocks.length);
-      if (room < upload) {
-        const released = releaseForRoom(src, upload - room);
+      let room = valueBudget - (held?.valueBytes ?? 0);
+      if (room < bytesOf[upload]) {
+        const released = releaseForRoom(src, bytesOf[upload] - room);
         room += released;
         if (released > 0) changed = true;
       }
-      const count = Math.max(0, Math.min(upload, room));
-      // wanted pages past the room (not the upload's limit): no split while they wait (`uSplitNear`)
-      starved = count < Math.min(upload, toWrite.length);
+      const pages = toWrite.slice(0, Math.min(upload, fit(room)));
       // every wanted page's block within the budget made room for at once (one growth, not one a cull)
-      reserveBlocks(Math.min(toWrite.length, Math.max(0, room)));
-      for (let i = 0; i < count; ++i) {
-        const p = toWrite[i];
+      holdPages(src, pages, bytesOf[fit(room)]);
+      let count = 0;
+      for (const p of pages) {
+        // room enough, in ranges too small for it (the pages' sizes differ): more let go till one is large enough
+        while (!hasRoom(pagePlaces[p]!) && releaseForRoom(src, pageBytes(src, p)) > 0) {
+          holdPages(src, [p]);
+          changed = true;
+        }
+        if (!hasRoom(pagePlaces[p]!)) {
+          releasePage(p);
+          continue;
+        }
         writeValues(p, src.values[p]!);
         unwrittenPages.delete(p);
         pendingWants.delete(p);
-        allocateSlots(p, poseCount(src, p));
         pendingPages.add(p);
+        count += 1;
       }
+      // wanted pages past the room (not the upload's limit): no split while they wait (`uSplitNear`)
+      starved = count < upload;
       if (count > 0) changed = true;
       // the occlusion bits grown ahead by the entries they bring (a page a copy lacking pages): every selected entry
       // tested against the pyramid in its first cull. Why: past the bits' room drawn untested, the yeast cell's first
@@ -2327,7 +2296,7 @@ export function createPagedCuller(
     }
     return changed;
   }
-  const NoChanges: PagedCullChanges = { written: [], released: [], runs: [], extras: [], grown: false };
+  const NoChanges: PagedCullChanges = { written: [], released: [], grown: false };
 
   return {
     sync(src, changes, reaches) {
@@ -2338,6 +2307,7 @@ export function createPagedCuller(
       rotationWords = format.rotations === 'snorm16' ? 2 : format.rotations === 'float32' ? 4 : 0;
       ValueCell.updateIfChanged(uniforms.uPositions, format.positions === 'grid' ? 0 : 1);
       ValueCell.updateIfChanged(uniforms.uRotations, rotationWords === 4 ? 1 : rotationWords === 2 ? 2 : 0);
+      if (!held) openHeld(src);
       // nothing the cull reads changed (a marker's change: the object updated): none of it again. Why: the active
       // entries and the copies' poses collected again were most of a hover's frame with many copies (the isg cell on
       // a 16x16x16 grid, 12 k copies: 7.2 ms)
@@ -2353,9 +2323,8 @@ export function createPagedCuller(
       }
 
       // the tables: written whole where a section's capacity changed, else by what changed
-      // a pose's segment its member in 16 bits (`PagedSegmentMask`: the copy of a pick above it)
-      if (src.pool.count > PagedSegmentMask + 1) {
-        throw new Error(`paged cull: ${src.pool.count} members, at most ${PagedSegmentMask + 1}`);
+      if (src.pool.count > PagedMaxMembers) {
+        throw new Error(`paged cull: ${src.pool.count} members, at most ${PagedMaxMembers}`);
       }
       const members = Math.max(src.pool.count, 1);
       const memberCapacity = Math.max(64, 2 ** Math.ceil(Math.log2(members)));
@@ -2364,31 +2333,23 @@ export function createPagedCuller(
       const copyCapacity = copies > 0 ? Math.max(16, 2 ** Math.ceil(Math.log2(copies))) : 0;
       const whole =
         src.pageCapacity !== tablesPages ||
-        src.runCapacity !== tablesRuns ||
         memberCapacity !== tablesMembers ||
         activeCapacity !== tablesActive ||
         copyCapacity !== tablesCopies;
-      // the frame's slots: what a cull needs (`sizeFrame`)
+      // the frame's slots: what a cull needs, sized with the pages' (`holdPages`) or after them
       frameInstances = instances;
-      sizeFrame();
       if (whole) {
         tablesPages = src.pageCapacity;
-        tablesRuns = src.runCapacity;
         tablesMembers = memberCapacity;
-        tablesExtras = src.extraCapacity;
         tablesActive = activeCapacity;
         tablesCopies = copyCapacity;
-        const runsBase = tablesPages * RecordVec4s;
-        const membersBase = runsBase + tablesRuns;
+        const membersBase = tablesPages * RecordVec4s;
         const activeBase = membersBase + tablesMembers;
-        ValueCell.updateIfChanged(uniforms.uRunsBase, runsBase);
         ValueCell.updateIfChanged(uniforms.uMembersBase, membersBase);
         ValueCell.updateIfChanged(uniforms.uActiveBase, activeBase);
-        const poseFirstsBase = activeBase + Math.ceil((tablesActive * 2) / 4);
-        ValueCell.updateIfChanged(uniforms.uPoseFirstsBase, poseFirstsBase);
-        const valueBlocksBase = poseFirstsBase + Math.ceil(tablesPages / 4);
-        ValueCell.updateIfChanged(uniforms.uValueBlocksBase, valueBlocksBase);
-        const clipBase = valueBlocksBase + Math.ceil(tablesPages / 4);
+        const placesBase = activeBase + Math.ceil((tablesActive * 2) / 4);
+        ValueCell.updateIfChanged(uniforms.uPlacesBase, placesBase);
+        const clipBase = placesBase + tablesPages;
         ValueCell.updateIfChanged(uniforms.uClipBase, clipBase);
         const memberRowsBase = clipBase + Clip.MaxObjectCount * ClipStorageVec4s;
         ValueCell.updateIfChanged(uniforms.uMemberRowsBase, memberRowsBase);
@@ -2399,57 +2360,25 @@ export function createPagedCuller(
         // the selected entries a vec4 each (a thread's store its own vector: `paged-cull-select`)
         const copiesBase = selectedBase + 1 + tablesActive;
         ValueCell.updateIfChanged(uniforms.uCopiesBase, copiesBase);
-        // the extras last: grown in place, no other section moved (`growExtras`)
-        const extrasBase = copiesBase + tablesCopies * CopyVec4s;
-        ValueCell.updateIfChanged(uniforms.uExtrasBase, extrasBase);
-        const vec4s = extrasBase + Math.ceil((tablesExtras * 2) / 4);
-        ensure(tables, vec4s * 16);
+        ensure(tables, (copiesBase + tablesCopies * CopyVec4s) * 16);
         writeClip();
         writeStageRows();
         tables.ref.value.write(src.records.subarray(0, src.pageCapacity * RecordVec4s * 4), 0);
-        tables.ref.value.write(src.runs.subarray(0, src.runCapacity * 4), runsBase * 16);
-        if (tablesExtras > 0) tables.ref.value.write(src.extras.subarray(0, tablesExtras * 2), extrasBase * 16);
         membersWhole = true;
       } else {
-        if (src.extraCapacity !== tablesExtras) growExtras(src.extraCapacity);
         const recordWords = RecordVec4s * 4;
         for (const p of [...changes.written, ...changes.released]) {
           tables.ref.value.write(src.records.subarray(p * recordWords, (p + 1) * recordWords), p * recordWords * 4);
         }
-        const r = changes.runs;
-        const runsBase = uniforms.uRunsBase.ref.value;
-        for (let k = 0; k < r.length; k += 2) {
-          tables.ref.value.write(src.runs.subarray(r[k] * 4, r[k + 1] * 4), (runsBase + r[k]) * 16);
-        }
-        const e = changes.extras;
-        const extrasBase = uniforms.uExtrasBase.ref.value * 16;
-        for (let k = 0; k < e.length; k += 2) {
-          tables.ref.value.write(src.extras.subarray(e[k] * 2, e[k + 1] * 2), extrasBase + e[k] * 8);
-        }
       }
       writeMembers(src, reaches, whole ? undefined : changes.members);
       writeActive();
-      // a page's padding: the largest reach times the largest scale of the runs and extras so far (only grown: a scale
-      // gone kept, conservative), by what this sync uploaded (all where written whole)
-      const runScales = new Float32Array(src.runs.buffer, src.runs.byteOffset, src.runs.length);
-      const extraScales = new Float32Array(src.extras.buffer, src.extras.byteOffset, src.extras.length);
-      const scanScales = (scales: Float32Array, words: number, from: number, to: number) => {
-        const end = Math.min(to * words, scales.length);
-        for (let k = from * words + words - 1; k < end; k += words) {
-          const v = scales[k];
-          if (v > maxScale) maxScale = v;
-        }
-      };
-      if (whole || !scannedScales) {
-        scanScales(runScales, 4, 0, src.runCapacity);
-        scanScales(extraScales, 2, 0, src.extraCapacity);
-        scannedScales = true;
-      } else {
-        for (let k = 0; k < changes.runs.length; k += 2) scanScales(runScales, 4, changes.runs[k], changes.runs[k + 1]);
-        for (let k = 0; k < changes.extras.length; k += 2) {
-          scanScales(extraScales, 2, changes.extras[k], changes.extras[k + 1]);
-        }
-      }
+      // a culler's first sync every page (the changes taken before, another culler's of the store, one made again); a
+      // page written by several updates since is in the changes several times
+      const every = () => Array.from({ length: src.pageCount }, (_, p) => p);
+      let written = everSynced ? [...new Set(changes.written)] : every();
+      // a page's padding: the largest reach times the largest scale so far
+      for (const p of written) maxScale = Math.max(maxScale, src.members[p]?.maxScale ?? 0);
       membersReach = 0;
       for (let m = 0; m < src.pool.count; ++m) membersReach = Math.max(membersReach, reaches[m] ?? 0);
       updateMaxReach();
@@ -2463,35 +2392,31 @@ export function createPagedCuller(
       const copied = ensure(groupBoxes, src.pageCapacity * groupBytes, kept * groupBytes);
       if (copied && kept > 0) compute.submit();
       keptPages = src.pageCount;
-      // the pages released their slots let go, the written given slots (a culler's first sync every page: the changes
-      // taken before, another culler's of the store, one made again)
-      const first = !everSynced;
+      // the pages released their slots let go, the written given slots
       everSynced = true;
       for (const p of changes.released) {
-        freeSlots(p);
-        freeBlock(p);
+        releasePage(p);
         pendingPages.delete(p);
         unwrittenPages.delete(p);
       }
-      const written = first ? Array.from({ length: src.pageCount }, (_, p) => p) : changes.written;
       // the pages of leaf blocks: written where a cull wants them (`updateResidency`), not here
       const deferred = new Set<number>();
       for (const t of src.templates ?? []) {
         if (!isLeafBlock(t)) continue;
         for (let i = 0; i < t.pages.length; ++i) deferred.add(t.pages[i]);
       }
-      // the value blocks of the pages written made room for at once (one growth, one copy)
-      let newBlocks = 0;
-      for (const p of written) {
-        if (src.values[p] && !deferred.has(p) && (p >= pageBlocks.length || pageBlocks[p] === NoSlots)) newBlocks += 1;
+      const drawn = () => written.filter((p) => src.values[p] && !deferred.has(p));
+      for (const p of written) if (deferred.has(p)) releasePage(p);
+      if (!holdPages(src, drawn())) {
+        leaveSet(src);
+        written = every();
+        holdPages(src, drawn());
       }
-      reserveBlocks(newBlocks);
+      held!.sizeFrame();
       for (const p of written) {
         const values = src.values[p];
         // a leaf page (its values read or not: a deferred list's read when wanted)
         if (deferred.has(p)) {
-          freeSlots(p);
-          freeBlock(p);
           pendingPages.delete(p);
           unwrittenPages.add(p);
           continue;
@@ -2504,10 +2429,9 @@ export function createPagedCuller(
         }
         unwrittenPages.delete(p);
         writeValues(p, values);
-        allocateSlots(p, poseCount(src, p));
         pendingPages.add(p);
       }
-      writePoseFirsts();
+      writePlaces();
       instanceTotal = 0;
       if (memberCounts.length < src.pool.count) memberCounts = new Int32Array(src.pool.counts.length);
       for (let m = 0; m < src.pool.count; ++m) {
@@ -2524,16 +2448,21 @@ export function createPagedCuller(
       // cull 27.6 M frame slots, 1.5 M after, its rooms and the raster's chunks grown to it), culled again instead
       residencyChanged = updateResidency();
       ValueCell.updateIfChanged(uniforms.uSplitNear, starved ? 0 : 1);
-      if (residencyChanged && source) {
+      // (or its front changed since: pages without slots by it, or all in another set)
+      if ((residencyChanged || forceSync) && source) {
         forceSync = true;
         this.sync(source, NoChanges, syncedReaches);
       }
       culled = activeCount > 0 && memberCount > 0;
       culledWithPyramid = culled && !!pyramid && view.secondPhase !== false;
       pyramidToCome = !pyramid && !!view.pyramidToCome;
+      kind = view.kind ?? 'frame';
       if (!culled) return;
-      // the frame's slots grown where a cull read back needed more (`readCursors`)
-      sizeFrame();
+      // what the culls before it counted and is not read yet: written by this one
+      countReads.turn(kind);
+      leafReads.turn(kind);
+      // the frame's slots grown where a cull read back needed more (`takeCursors`)
+      held?.sizeFrame();
       compose();
       cullKernel ??= compute.createKernel(PagedCullKernel, PagedCullSchema, cullValues);
       const planes = [
@@ -2553,6 +2482,7 @@ export function createPagedCuller(
         uniforms.uCameraPlane,
         Vec4.set(uniforms.uCameraPlane.ref.value, normal[0], normal[1], normal[2], constant),
       );
+      ValueCell.updateIfChanged(uniforms.uLevelSpread, view.spread);
       const [bandMin, bandMax] = getBand(view.band);
       if (uniforms.uBand.ref.value[0] !== bandMin || uniforms.uBand.ref.value[1] !== bandMax) {
         ValueCell.update(uniforms.uBand, Vec4.set(uniforms.uBand.ref.value, bandMin, bandMax, 0, 0));
@@ -2664,7 +2594,7 @@ export function createPagedCuller(
       ValueCell.updateIfChanged(uniforms.uPageBitsBase, particleWords);
       ValueCell.updateIfChanged(uniforms.uBitsRoom, bitsRoom);
       // the survivors after the regions' firsts, counts and rooms, the second phase's firsts and rooms (their count, then a word a group): the groups of the
-      // entries a cull selected (read back, grown: `readSelected`), not of every active entry (the isg 16x16x16's
+      // entries a cull selected (read back, grown: `takeSelected`), not of every active entry (the isg 16x16x16's
       // 2.7 M: 340 MB); past it a frame's groups not culled, culled again
       const survivorsBase = Math.max(1, regionCount) * 5;
       survivorsEntries = Math.max(1, Math.min(survivorsWanted, activeCount));
@@ -2678,16 +2608,14 @@ export function createPagedCuller(
       else occludedBits.ref.value.clear(droppedBase * 4, droppedWords * 4);
       wants();
       select();
-      readWants();
+      offerLeaves();
       // the phase's frame cursors at its start (`paged-cull-relayout`: set back to them)
       relay.ref.value.clear(RelayCursors * 4, 8);
       runPass('paged cull', true);
-      // no second phase to follow: this phase's slots the frame's (read before the fallback's), its selected entries
-      // the survivors' room's (`PagedCullGroupsKernel`) and with a pyramid the bits'; else read where the phases end
-      // (one read at a time: the second's not made while the first's is on its way)
+      // no second phase to follow: this phase's slots the frame's (counted before the fallback's), its selected entries
+      // the survivors' room's (`PagedCullGroupsKernel`) and with a pyramid the bits'; else where the phases end
       if (!culledWithPyramid) {
-        readSelected(!!pyramid);
-        readCursors(firstCounts, !pyramidToCome && !residencyChanged, false, !!pyramid);
+        offerCounts(firstCounts, !pyramidToCome && !residencyChanged, false, !!pyramid);
         fallback();
       }
     },
@@ -2695,8 +2623,7 @@ export function createPagedCuller(
     endFirst() {
       if (!culledWithPyramid) return;
       culledWithPyramid = false;
-      readSelected(true);
-      readCursors(firstCounts, !residencyChanged, false, true);
+      offerCounts(firstCounts, !residencyChanged, false, true);
     },
 
     cullSecond(pyramid) {
@@ -2723,8 +2650,7 @@ export function createPagedCuller(
       runPass('paged cull, second phase', false);
       // the first's entries and those the second added: the survivors' room for both, the bits' for the first's (the
       // count of both: grown for a few more)
-      readSelected(true);
-      readCursors(secondCounts, !residencyChanged, true, true);
+      offerCounts(secondCounts, !residencyChanged, true, true);
       fallback();
       ValueCell.updateIfChanged(uniforms.uPhase, 0);
       ValueCell.update(counts, firstCounts);
@@ -2746,19 +2672,11 @@ export function createPagedCuller(
       if (rows) writeStageRows(rows);
     },
     setPosesFront(front, range) {
-      const from = posesFront.byteLength;
       posesFront = front;
-      ValueCell.updateIfChanged(uniforms.uPoseBase, front.length / 4);
-      // another count of vec4s before the poses: the poses moved after it (a copy), within the device's limit
-      if (front.byteLength !== from || poses.ref.value.byteLength < front.byteLength + slots.capacity * poseBytes) {
-        const capacity = Math.min(slots.capacity, maxPoseSlots());
-        sizePoses(capacity, from, front.byteLength);
-        ValueCell.updateIfChanged(uniforms.uPoseRoom, capacity);
-      } else if (range && range[1] > range[0]) {
-        poses.ref.value.write(front.subarray(range[0], range[1]), range[0] * 4);
-      } else if (!range) {
-        writeFront();
-      }
+      if (!held || held.setFront(front, range)) return;
+      leaveSet(source!);
+      everSynced = false;
+      forceSync = true;
     },
     setClip(c) {
       clip = c;
@@ -2781,11 +2699,14 @@ export function createPagedCuller(
     get maxScale() {
       return maxScale;
     },
+    get maxReach() {
+      return uniforms.uMaxReach.ref.value;
+    },
     get indexRoom() {
       return indexRoom;
     },
     get poses() {
-      return poses.ref.value;
+      return held?.data ?? poses.ref.value;
     },
     get instanceTotal() {
       return instanceTotal;
@@ -2838,8 +2759,12 @@ export function createPagedCuller(
         return { page: activeEntries[a * 2] & PagedEntryPageMask, copy: activeEntries[a * 2 + 1] };
       });
     },
-    get valueBlocks() {
-      return blockCount - freeBlocks.length;
+    async readCulledGroups() {
+      compute.submit();
+      return new Uint32Array(await tables.ref.value.readAsync(uniforms.uSelectedBase.ref.value * 16, 16))[2];
+    },
+    get heldPages() {
+      return pagePlaces.reduce((n, p) => (p ? n + 1 : n), 0);
     },
     get deferredPages() {
       return unwrittenPages.size;
@@ -2848,13 +2773,8 @@ export function createPagedCuller(
       return culled;
     },
     destroy() {
-      disposed = true;
-      clearTimeout(wantsAgainTimer);
-      wantsAgainTimer = undefined;
-      // its pending work settled (the timer's never runs now): else the context's never ready again (an image pass
-      // waiting for it, Hi-Z not built)
-      wantsAgainSettle?.();
-      wantsAgainSettle = undefined;
+      countReads.destroy();
+      leafReads.destroy();
       composeKernel?.destroy();
       selectKernel?.destroy();
       selectArgsKernel?.destroy();
@@ -2864,13 +2784,11 @@ export function createPagedCuller(
       groupsKernel?.destroy();
       for (const c of [
         tables,
-        positions,
         composePages,
         bases,
         layouts,
         relay,
         relayArgs,
-        poses,
         groupBoxes,
         indices,
         occludedBits,
@@ -2879,6 +2797,9 @@ export function createPagedCuller(
       ]) {
         c.ref.value.destroy();
       }
+      for (let p = 0; p < pagePlaces.length; ++p) releasePage(p);
+      held?.destroy();
+      if (!held) for (const c of [poses, values]) c.ref.value.destroy();
       firstCounts.destroy();
       secondCounts.destroy();
       selectArgs.ref.value.destroy();

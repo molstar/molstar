@@ -42,6 +42,7 @@ import {
 import { IsosurfaceTableTriangleBase } from '../../compute/marching-cubes/page-size.js';
 import { iso_local_index_wgsl, iso_vertex_wgsl } from './chunks/iso-vertex.wgsl.js';
 import { packing_wgsl } from './chunks/packing.wgsl.js';
+import { assign_level_color_wgsl } from './chunks/site-color.wgsl.js';
 import { read_from_texture_wgsl } from './chunks/read-from-texture.wgsl.js';
 import {
   assign_varyings_wgsl,
@@ -183,6 +184,13 @@ fn vertexMain(in: VertexInput) -> VertexOutput {
     // the camera's uniform scale, its scene group's view the identity); of the surface as made (its grids')
     let gridModelPosition = placed.xyz - (transform * vec4<f32>(levelMove, 0.0)).xyz;
     ${assign_varyings_wgsl}
+    #if defined(dGeometryType_textureMesh) && defined(dIsoArena)
+        // a far octahedron's 8 triangles (\`createTargetOctahedronTextureMesh\`) are of no group
+        let isWhole = isoDrawn() <= 24u;
+    #else
+        let isWhole = false;
+    #endif
+    ${assign_level_color_wgsl('segmentSiteColorBase(in)', 'isWhole', 'transform')}
 
     // the normal by each transform's cofactors in turn (those of a product are the product of theirs)
     let instanceNormal = adjoint(uObject.uObjectTransform) * (adjoint(transform) * normalize(baseNormal));
@@ -209,9 +217,14 @@ fn vertexMain(in: VertexInput) -> VertexOutput {
 
 @fragment
 fn fragmentMain(in: VertexOutput, @builtin(front_facing) frontFacing: bool) -> FragmentOutput {
-    // a level of detail of flat pieces (a ribbon: two strips back to back, each side a front face): no back faces, else
+    // a level of detail of flat pieces (a ribbon: two strips back to back, each side a front face, flipped a back face): no other faces, else
     // where nothing is culled (a double sided mesh) a strip's back shows in the interior color (the two at one depth)
-    if (in.vLevelFade > 4.0 && !frontFacing) {
+    #if defined(dFlipSided)
+        let inward = frontFacing;
+    #else
+        let inward = !frontFacing;
+    #endif
+    if (in.vLevelFade > 4.0 && inward) {
         discard;
     }
     var levelFade = in.vLevelFade - select(0.0, 8.0, in.vLevelFade > 4.0);

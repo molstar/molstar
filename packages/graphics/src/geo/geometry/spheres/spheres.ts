@@ -11,11 +11,8 @@ import { ParamDefinition as PD } from '@molstar/core/util/param-definition';
 import type { TransformData } from '../transform-data.js';
 import type { LocationIterator } from '../../util/location-iterator.js';
 import type { Theme } from '@molstar/graphics/theme/theme';
-import {
-  createSiteColorValues,
-  createSphereResolveValues,
-  type SpheresValues,
-} from '@molstar/graphics/gl/renderable/spheres';
+import { createSphereResolveValues, type SpheresValues } from '@molstar/graphics/gl/renderable/spheres';
+import { createSiteColorValues } from '@molstar/graphics/gl/renderable/site-color';
 import { createColors } from '../color-data.js';
 import {
   createCenterGroupData,
@@ -186,6 +183,9 @@ export namespace Spheres {
           const chainProp = {
             strideStep: props?.lodStrideStep ?? lodLevels.ref.value.strideStep,
             overcover: props?.lodOvercover ?? lodLevels.ref.value.overcover,
+            balls: props ? props.lodBalls : lodLevels.ref.value.balls,
+            ballsUntil: props ? props.lodBallsUntil : lodLevels.ref.value.ballsUntil,
+            bare: props ? props.lodBare : lodLevels.ref.value.bare,
           };
           const base = sitesCell ? (sitesCell.ref.value.stride ?? 1) : baseCell.ref.value;
           const dimension = sitesCell ? sitesCell.ref.value.dimension : dimensionCell.ref.value;
@@ -245,7 +245,10 @@ export namespace Spheres {
     lodRadius?: number;
     lodStrideStep?: number;
     lodOvercover?: number;
-  };
+  } & LodBallsProps;
+
+  /** A ball & stick's levels (`LodChain`), not params: what a geometry's owner sets (a particle target's ball & stick) */
+  export type LodBallsProps = { lodBalls?: number; lodBallsUntil?: number; lodBare?: Lod.LodBare };
 
   /**
    * The radius the pixel boundaries assume at size factor 1: `lodRadius`, or with 0 the largest of the size data (dots,
@@ -418,6 +421,9 @@ export namespace Spheres {
       lodRadius: getLodRadius(props.lodRadius, size),
       lodStrideStep: props.lodStrideStep,
       lodOvercover: props.lodOvercover,
+      lodBalls: (props as LodBallsProps).lodBalls,
+      lodBallsUntil: (props as LodBallsProps).lodBallsUntil,
+      lodBare: (props as LodBallsProps).lodBare,
     });
     const color = createColors(locationIt, positionIt, theme.color);
     const marker = resolveInstanceGranularity(props.instanceGranularity, groupCount, instanceCount)
@@ -525,6 +531,7 @@ export namespace Spheres {
 
     const lodValue = values.lodLevels.ref.value as LodLevelsValue;
     const lodRadius = getLodRadius(props.lodRadius, values);
+    const { lodBalls: balls, lodBallsUntil: ballsUntil, lodBare: bare } = props as LodBallsProps;
     if (
       props.sizeFactor !== (lodValue.sizeFactor ?? prevSizeFactor) ||
       props.lodPixelSize !== (lodValue.pixelSize ?? 0) ||
@@ -533,7 +540,10 @@ export namespace Spheres {
         ((props.lodStrideStep ?? Lod.LodChainDefaults.strideStep) !==
           (lodValue.strideStep ?? Lod.LodChainDefaults.strideStep) ||
           (props.lodOvercover ?? Lod.LodChainDefaults.overcover) !==
-            (lodValue.overcover ?? Lod.LodChainDefaults.overcover)))
+            (lodValue.overcover ?? Lod.LodChainDefaults.overcover) ||
+          balls !== lodValue.balls ||
+          (!!balls && (ballsUntil ?? Lod.LodBallsUntil) !== lodValue.ballsUntil) ||
+          !!bare !== !!lodValue.bare))
     ) {
       const count = values.uVertexCount.ref.value;
       const value = Lod.getLodPixelLevelsValue(
@@ -543,7 +553,7 @@ export namespace Spheres {
         lodRadius,
         lodValue.base ?? 1,
         lodValue.dimension,
-        { strideStep: props.lodStrideStep, overcover: props.lodOvercover },
+        { strideStep: props.lodStrideStep, overcover: props.lodOvercover, balls, ballsUntil, bare },
       );
       ValueCell.update(values.lodLevels, value);
     }

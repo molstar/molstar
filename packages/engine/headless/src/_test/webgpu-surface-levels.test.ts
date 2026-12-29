@@ -115,7 +115,8 @@ async function createScene(
   const add = async (typeParams: object) => {
     const surface = await plugin.builders.structure.representation.addRepresentation(structure, {
       type,
-      typeParams: { quality: 'custom', resolution: Resolution, ...typeParams },
+      // no levels unless asked for
+      typeParams: { quality: 'custom', resolution: Resolution, lodTolerance: 0, ...typeParams },
     } as never);
     // the camera's reset on what was added over, before a test places it
     await frames(2);
@@ -254,8 +255,12 @@ async function expectLevelGrids(type: SurfaceType, props: object, levels: readon
       look(Vec3.create(0, 0, distance));
       seen.push(await image());
       expect(covered(seen[seen.length - 1]), `drawn from ${distance.toFixed(0)} Å`).toBeGreaterThan(20);
+      // the finer levels made as the view comes near, no new content: the camera stays
+      const { position, target } = scene.plugin.canvas3d!.camera.state;
+      expect(Vec3.distance(position, target), 'the camera where it was put').toBeCloseTo(distance, 2);
     }
     expect(members(leveled.repr).length).toBe(levels.length);
+    expect(leveled.repr.renderObjects.map((o) => !!o.state.partial)).toEqual(levels.map((_, j) => j < last));
     await remove(leveled.ref);
 
     const grids = [levels[last].resolution, levels[0].resolution];
@@ -638,5 +643,61 @@ describe.skipIf(!WebGPU.module)("a molecular surface's levels of detail", () => 
       expect(made.length).toBeGreaterThan(1);
       expect(made[0]).toBeLessThan(structure.units.length);
     });
+  });
+});
+
+describe.skipIf(!WebGPU.module)("a surface's levels of detail about a boundary between two", () => {
+  // a molecular surface's coarser levels are drawn out farther, a blob's bounds are by its grid
+  const sweep = async (type: SurfaceType, tryUseGpu: boolean) => {
+    await withSurfaces(type, Crambin, async (scene) => {
+      const { plugin, image, add, look, covered, coveredWhile, pixel } = scene;
+      const canvas = plugin.canvas3d!;
+      // the boundary at one distance
+      canvas.setProps({ renderer: { ...canvas.props.renderer, levelSpread: 0 } });
+      // (blobs small enough for a surface at each grid)
+      const { repr } = await add({
+        lodTolerance: Tolerance,
+        tryUseGpu,
+        ...(type === 'blob-surface' && { blobSize: 8 }),
+      });
+      const first = repr.renderObjects[0];
+      const sphere = (isMergedRenderObject(first) ? getMergedMembers(first)[0] : first).values.boundingSphere.ref.value;
+      Vec3.copy(scene.center, sphere.center);
+      // every level made
+      look(Vec3.create(0, 0, sphere.radius + 2));
+      await image();
+      const levels = repr.renderObjects.flatMap((o) => (isMergedRenderObject(o) ? getMergedMembers(o) : [o]));
+      expect(levels.length).toBeGreaterThan(1);
+      const spheres = levels.map((o) => o.values.invariantBoundingSphere.ref.value);
+      for (const s of spheres) {
+        expect(s.radius).toBeCloseTo(spheres[0].radius, 4);
+        expect(Vec3.distance(s.center, spheres[0].center)).toBeLessThan(1e-4);
+      }
+      const starts = levels
+        .map((o) => (o.values.lodLevels.ref.value as unknown as readonly (readonly number[])[])[0][0])
+        .filter((start) => start > 0);
+      const boundary = sphere.radius + Math.max(...starts) / pixel;
+      look(Vec3.create(0, 0, boundary));
+      const at = covered(await image());
+      expect(at).toBeGreaterThan(20);
+      for (let d = -5; d <= 5; d += 0.5) {
+        look(Vec3.create(0, 0, boundary + d));
+        // the culls' and the frame after
+        const [, seen] = await coveredWhile(2);
+        expect(seen, `${type} ${d} Å from the boundary`).toBeGreaterThan(at * 0.6);
+      }
+    });
+  };
+
+  it('draw a chain at every distance: a molecular surface', async () => {
+    await sweep('molecular-surface', true);
+  });
+
+  it('draw a chain at every distance: every kind, made on the GPU and on the CPU', { tags: ['medium'] }, async () => {
+    await sweep('molecular-surface', false);
+    for (const type of ['gaussian-surface', 'blob-surface'] as const) {
+      await sweep(type, true);
+      await sweep(type, false);
+    }
   });
 });

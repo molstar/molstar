@@ -28,10 +28,10 @@ import {
   sizeDataFactor,
 } from '@molstar/graphics/geo/geometry/size-data';
 import { createDataArray } from '@molstar/graphics/gl/renderable/util';
-import type { SiteColorValues } from '@molstar/graphics/gl/renderable/spheres';
+import { type SiteColorValues, setSiteColorOff } from '@molstar/graphics/gl/renderable/site-color';
 import { ElementSymbolColors, elementNumberColor } from '@molstar/graphics/theme/color/element-symbol';
 import { Color } from '@molstar/core/util/color';
-import { type SiteColorProps, setSiteColorTable } from './site-color.js';
+import { getSiteColorArray, type SiteColorProps, setSiteColorTable } from './site-color.js';
 import type { PackedAtoms } from '@molstar/graphics/gl/compute/packed-atoms';
 import type { GraphicsContext } from '@molstar/graphics/gl/context';
 import type { Theme } from '@molstar/graphics/theme/theme';
@@ -321,13 +321,13 @@ export function setSitesTargetSiteColor(
 ) {
   const p = props.siteColor;
   if (!p || p.name === 'off' || !ParticleSites.hasElements(sites)) {
-    ValueCell.updateIfChanged(values.dSiteColor, 'off');
+    setSiteColorOff(values);
     return;
   }
   const keepCarbon = p.params.carbonColor === 'particle';
   const typeElements = bySiteType ? sites.quantized?.typeElements : undefined;
   const count = typeElements ? typeElements.length : sites.count;
-  const table = createDataArray(Math.max(1, count), 4, Uint8Array, values.tSiteColor.ref.value.array);
+  const table = createDataArray(Math.max(1, count), 4, Uint8Array, getSiteColorArray(values));
   const { array } = table;
   for (let i = 0; i < count; ++i) {
     const element = typeElements ? typeElements[i] : ParticleSites.getElement(sites, i);

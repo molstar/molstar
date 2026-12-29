@@ -7,6 +7,8 @@
 
 import { clip_storage_wgsl } from './chunks/clip.wgsl.js';
 import { lod_at_wgsl } from './chunks/lod.wgsl.js';
+import { SharedCellBits, WorkgroupSegmentAlone } from '../../compute/cell-cull.js';
+import { GroupUnseen, GroupWork } from '../../compute/instance-groups.js';
 import { CulledData, CulledRegionAnyLevel } from '../../culled-data.js';
 
 /**
@@ -206,7 +208,7 @@ fn sphereLevels(sphere: vec4<f32>) -> u32 {
     for (var j = 0u; j < levels; j++) {
         let level = cullLevel(j);
         // over the spread of its instances' distances (\`levelSpreadAt\`: the vertex stage tells which)
-        if (!((d + sphere.w) * LevelSpreadMax < level.x || (d - sphere.w) * LevelSpreadMin > level.y)) {
+        if (!((d + sphere.w) * (1.0 + 0.5 * uParams.uLevelSpread) < level.x || (d - sphere.w) * (1.0 - 0.5 * uParams.uLevelSpread) > level.y)) {
             mask |= 1u << j;
         }
     }
@@ -242,6 +244,82 @@ fn main(@builtin(global_invocation_id) id: vec3<u32>, @builtin(num_workgroups) g
 `;
 
 /**
+ * Per group of instances (see `instance-groups.ts`): listed where its sphere is in view as a cell's, or the ghost's; the
+ * first phase notes which it lists, the second lists with each whether it did
+ */
+export const instance_groups_wgsl = /* wgsl */ `
+${sphere_test_wgsl}
+@compute @workgroup_size(WorkgroupSizeX)
+fn main(@builtin(global_invocation_id) id: vec3<u32>, @builtin(num_workgroups) groups: vec3<u32>) {
+    // rows of workgroups past the per-dimension limit (\`getDispatchSize\`)
+    let g = id.x + id.y * groups.x * WorkgroupSizeX;
+    let count = u32(uParams.uGroupCount);
+    if (g >= count) {
+        return;
+    }
+    let sphere = moved(groupSpheres[g]);
+    var listed = inView(sphere) &&
+        !(uParams.uClipObjectCount > 0 && clipSphereClass(sphere.xyz, sphere.w, 0) == 2u);
+    let seen = ${GroupWork.List}u + count + g;
+    var word = g;
+    if (uParams.uPhase == 0) {
+        listed = listed || (uParams.uGhostRegion > 0 && ghostSphere(sphere));
+        atomicStore(&groupWork[seen], select(0u, 1u, listed));
+    } else if (atomicLoad(&groupWork[seen]) == 0u) {
+        word |= ${GroupUnseen}u;
+    }
+    if (listed) {
+        let k = atomicAdd(&groupWork[${GroupWork.Cursor}], 1u);
+        atomicStore(&groupWork[${GroupWork.List}u + k], word);
+    }
+}
+`;
+
+/** The copy's workgroups, one a group listed, in rows of `uGroupRow`; the list begun anew for the next phase */
+export const instance_group_args_wgsl = /* wgsl */ `
+@compute @workgroup_size(WorkgroupSizeX)
+fn main() {
+    let n = groupWork[${GroupWork.Cursor}];
+    let row = u32(uParams.uGroupRow);
+    groupWork[${GroupWork.Count}] = n;
+    groupWork[${GroupWork.Cursor}] = 0u;
+    groupArgs[0] = min(n, row);
+    groupArgs[1] = (n + row - 1u) / row;
+    groupArgs[2] = 1u;
+}
+`;
+
+/**
+ * The segment of instance \`i\` (\`segmentData\`, \`CullSegmentFloats\`: their first instances ascending) and the
+ * instance's index in the data the draws read (\`CulledData\`: its slot). The segment is the last to start at or before
+ * it, between that of its workgroup's first instance and the next's (\`uWorkgroupBase\`, \`getWorkgroupSegments\`); in a
+ * workgroup of one segment, as most, both of the workgroup's row alone
+ */
+export const instance_segment_wgsl = /* wgsl */ `
+fn workgroupRow(w: u32) -> vec2<u32> {
+    let v = bitcast<vec4<u32>>(segmentData[u32(uParams.uWorkgroupBase) + w / 2u]);
+    return select(v.xy, v.zw, (w & 1u) != 0u);
+}
+fn workgroupSegment(w: u32) -> u32 {
+    return workgroupRow(w).x & ~${WorkgroupSegmentAlone}u;
+}
+fn instanceSegment(i: u32) -> vec2<u32> {
+    let w = i / WorkgroupSizeX;
+    let row = workgroupRow(w);
+    var lo = row.x & ~${WorkgroupSegmentAlone}u;
+    if (lo != row.x) {
+        return vec2<u32>(lo, i + row.y);
+    }
+    var hi = workgroupSegment(w + 1u);
+    while (lo < hi) {
+        let mid = (lo + hi + 1u) / 2u;
+        if (bitcast<u32>(segmentData[mid * 4u + 1u].z) <= i) { lo = mid; } else { hi = mid - 1u; }
+    }
+    return vec2<u32>(lo, i + bitcast<u32>(segmentData[lo * 4u + 1u].w));
+}
+`;
+
+/**
  * Per instance of a drawn cell: its own sphere tested as the cell's (finer: the instances of a cell are drawn at fewer
  * levels, or culled), its index written into a slot of its segment's region at each level of both. The
  * instances of a workgroup are consecutive, mostly of one segment: those of the workgroup's first segment take their
@@ -251,20 +329,14 @@ fn main(@builtin(global_invocation_id) id: vec3<u32>, @builtin(num_workgroups) g
 export const instance_copy_wgsl = /* wgsl */ `
 ${sphere_test_wgsl}
 ${CulledData.wgsl('data')}
-/** in an instance's cell: the first phase drew it */
-const DrawnBit = 0x80000000u;
+${instance_segment_wgsl}
 
-/**
- * the segment of the workgroup's first instance (always valid), from its invocation: read after a barrier. Not from
- * \`instanceCells\` by each: the first writes its cell there, a write to \`.x\` one to the whole \`vec2\` (a race)
- */
-var<workgroup> wgSegment: u32;
 var<workgroup> wgCount: atomic<u32>;
 var<workgroup> wgBase: u32;
 var<workgroup> wgNearest: atomic<u32>;
 
 /**
- * the sphere of instance \`i\` (\`CulledData\`) of \`segment\`: its invariant sphere transformed, by the largest scale; as
+ * the sphere of slot \`i\` (\`CulledData\`) of \`segment\`: its invariant sphere transformed, by the largest scale; as
  * drawn (\`moved\`)
  */
 fn instanceSphere(i: u32, segment: u32) -> vec4<f32> {
@@ -319,7 +391,7 @@ fn rasterized(sphere: vec4<f32>, segment: u32, j: u32, spread: f32, anyLevel: bo
  * where it has them (\`memberLodRange\`): the object's ranges are all members' together, several at one distance, an
  * instance copied to each shaded once a level and drawn by one. All of them for other levels
  */
-fn nearestLevels(sphere: vec4<f32>, segment: u32, spread: f32) -> u32 {
+fn nearestLevels(sphere: vec4<f32>, slot: u32, spread: f32) -> u32 {
     if (uParams.uLevelRanges == 0) {
         return 0xffffffffu;
     }
@@ -327,7 +399,7 @@ fn nearestLevels(sphere: vec4<f32>, segment: u32, spread: f32) -> u32 {
     let d = max(center - sphere.w, 0.0) * spread;
     let reach = select(d, (center + sphere.w) * spread, uParams.uLevelRanges == 2);
     let hair = 0.001 * d + 0.001;
-    let starts = culledSegmentLevelStarts(segment);
+    let starts = culledSegmentLevelStarts(culledPart(slot));
     let own = starts[0] > 0.0;
     var mask = 0u;
     for (var j = 0u; j < u32(uParams.uLevelCount); j++) {
@@ -361,7 +433,7 @@ fn regionRoom(k: u32) -> u32 {
     return bitcast<vec4<u32>>(segmentData[u32(uParams.uCapacityBase) + k / 4u])[k % 4u];
 }
 
-/** instance \`i\` into slot \`t\` of a region, by its index */
+/** the instance of slot \`i\` into place \`t\` of a region */
 fn copyInstance(i: u32, t: u32) {
     indices[t] = i;
 }
@@ -374,34 +446,57 @@ fn main(
     @builtin(num_workgroups) groups: vec3<u32>,
 ) {
     // rows of workgroups past the per-dimension limit (\`getDispatchSize\`)
-    let workgroup = wid.x + wid.y * groups.x;
+    let item = wid.x + wid.y * groups.x;
+    var workgroup = item;
+    var listed = true;
+    // whether the first phase wrote what it drew of these
+    var seen = true;
+    if (uParams.uGroupCount != 0) {
+        listed = item < groupWork[${GroupWork.Count}];
+        let word = groupWork[${GroupWork.List}u + item];
+        workgroup = word & ~${GroupUnseen}u;
+        seen = workgroup == word;
+    }
     let instance = workgroup * WorkgroupSizeX + local;
     let instanceCount = u32(uParams.uInstanceCount);
     let segmentCount = u32(uParams.uSegmentCount);
-    let valid = instance < instanceCount;
+    let valid = listed && instance < instanceCount;
     var mask = 0u;
     var segment = 0u;
+    // its index in the data the draws read (\`instanceSlot\`), what the regions hold
+    var own = instance;
     var sphere = vec4<f32>(0.0);
     // its factor on its distance (\`levelSpreadAt\` of its rows, as the vertex stage's)
     var spread = 1.0;
     var ghost = false;
     if (valid) {
-        let cs = instanceCells[instance];
-        let drawnFirst = (cs.x & DrawnBit) != 0u;
-        let bits = cellLevels[cs.x & ~DrawnBit];
+        // of its own cells by instance (its segment looked for in a drawn cell alone), of a list's by slot
+        if (uParams.uSharedCells != 0) {
+            let place = instanceSegment(instance);
+            segment = place.x;
+            own = place.y;
+        }
+        let at = own;
+        let cell = instanceCells[at];
+        let drawnBit = 1u << u32(uParams.uDrawnBit);
+        let bits = cellLevels[cell & ((1u << select(31u, ${SharedCellBits}u, uParams.uSharedCells != 0)) - 1u)];
         mask = bits & ~GhostBit;
-        segment = cs.y;
         // the ghost's in the first phase only (its own, not of the frame's depth)
         let ghostCell = (bits & GhostBit) != 0u && uParams.uPhase == 0;
         // the second phase: those the first left out
-        if (uParams.uPhase != 0 && drawnFirst) {
+        if (uParams.uPhase != 0 && seen && (cell & drawnBit) != 0u) {
             mask = 0u;
         }
         if (mask != 0u || ghostCell) {
-            sphere = instanceSphere(instance, segment);
-            let rows = culledRows(instance);
-            spread = levelSpreadAt(vec3<f32>(rows[0].w, rows[1].w, rows[2].w));
-            mask &= sphereLevels(sphere) & nearestLevels(sphere, segment, spread);
+            if (uParams.uSharedCells == 0) {
+                let place = instanceSegment(instance);
+                segment = place.x;
+                own = place.y;
+            }
+            sphere = instanceSphere(own, segment);
+            let rows = culledRows(own);
+            spread = levelSpreadAt(vec3<f32>(rows[0].w, rows[1].w, rows[2].w), uParams.uLevelSpread);
+            mask &= sphereLevels(sphere) & nearestLevels(sphere, own, spread);
             // clipped by its center, as the vertex stage clips instances (\`clip_instance_wgsl\`)
             let centerClipped = uParams.uClipInstance != 0 && clipTest(sphere.xyz, 0);
             if (centerClipped) {
@@ -409,27 +504,27 @@ fn main(
             }
             ghost = ghostCell && ghostSphere(sphere) && (uParams.uClipInstance == 0 || centerClipped);
         }
-        if (uParams.uPhase == 0) {
-            instanceCells[instance].x = (cs.x & ~DrawnBit) | select(0u, DrawnBit, mask != 0u);
+        // written where it changed: at rest none
+        if (uParams.uPhase == 0 && (mask != 0u) != ((cell & drawnBit) != 0u)) {
+            instanceCells[at] = cell ^ drawnBit;
         }
     }
     // the ghost's instances into its region (by the global counters), drawn whatever their distance; those at their
     // member's far level alone (the last) into the region after it
     if (ghost) {
         var far = 0u;
-        if (uParams.uGhostFar != 0 && nearestLevels(sphere, segment, spread) == 1u << u32(uParams.uLevelCount - 1)) {
+        if (uParams.uGhostFar != 0 && nearestLevels(sphere, own, spread) == 1u << u32(uParams.uLevelCount - 1)) {
             far = 1u;
         }
         let k = u32(uParams.uGhostRegion) + far;
         let slot = atomicAdd(&counters[k * segmentCount + segment], 1u);
         let first = bitcast<u32>(segmentData[segment * SegmentVec4s + 1u].x);
-        copyInstance(instance | ${CulledRegionAnyLevel}u, u32(uParams.uGhostStart) + far * instanceCount + first + slot);
+        copyInstance(own | ${CulledRegionAnyLevel}u, u32(uParams.uGhostStart) + far * instanceCount + first + slot);
     }
     let rasterBase = u32(uParams.uRasterLevels);
-    if (local == 0u) {
-        wgSegment = segment;
-    }
-    var o = instance;
+    // the segment of the workgroup's first instance (a valid one, but past the list of groups: nothing copied there)
+    let wgSegment = workgroupSegment(workgroup);
+    var o = own;
     // a region it has no room in: into the coarsest level's, the last (\`CulledRegionAnyLevel\`)
     var full = false;
     // the segment's nearest instance drawn (\`nearest\`): the workgroup's first segment's by one global atomic
@@ -461,13 +556,15 @@ fn main(
     // as many passes as the object's levels (uniform: the barriers' control flow)
     let levelPasses = max(u32(uParams.uLevelCount), 1u);
     for (var j = 0u; j < levelPasses; j++) {
-        var drawn = (mask & (1u << j)) != 0u;
+        // whole at the coarsest level from where it found no room, not in part at the levels between
+        // (told as in view at a level of no triangles all the same, \`nearest\`, but not listed)
+        var drawn = !full && (mask & (1u << j)) != 0u && segmentScale(segment, j) != 0.0;
         if (full && j == levelPasses - 1u) {
             drawn = true;
-            o = instance | ${CulledRegionAnyLevel}u;
+            o = own | ${CulledRegionAnyLevel}u;
         }
         // the raster's instances into its regions after the levels' (by the global counters)
-        if (drawn && rasterized(sphere, segment, j, spread, o != instance)) {
+        if (drawn && rasterized(sphere, segment, j, spread, o != own)) {
             let rasterTo = copyTarget(rasterBase + j, segment);
             let slot = atomicAdd(&counters[rasterTo.x], 1u);
             if (slot < regionRoom(rasterTo.x)) {

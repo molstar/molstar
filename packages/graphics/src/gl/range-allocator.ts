@@ -67,9 +67,15 @@ export function createRangeAllocator(initialCapacity: number, alignment: number)
     free(offset, size) {
       const n = align(Math.max(size, 1));
       used -= n;
-      // the first free range after it
-      let i = 0;
-      while (i < free.length && free[i] < offset) i += 2;
+      // the first free range after it, searched: thousands of ranges are freed one by one
+      let lo = 0;
+      let hi = free.length / 2;
+      while (lo < hi) {
+        const mid = (lo + hi) >> 1;
+        if (free[mid * 2] < offset) lo = mid + 1;
+        else hi = mid;
+      }
+      const i = lo * 2;
       const mergesBefore = i > 0 && free[i - 2] + free[i - 1] === offset;
       const mergesAfter = i < free.length && offset + n === free[i];
       if (mergesBefore && mergesAfter) {

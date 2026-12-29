@@ -2,6 +2,8 @@
 /**
  * Copyright (c) 2026 mol* contributors, licensed under MIT, See LICENSE file for more info.
  *
+ * @author Alexander Rose <alexander.rose@weirdbyte.de>
+ *
  * Acceptance comparison for the plugin-composition refactor: dumps what
  * the default spec and the Viewer register (`registry-dump.mjs`) and compares it with the step-0 baseline in
  * `scripts/workspace/data/baselines`. Providers must match by name and order, apart from the intentional differences
@@ -56,8 +58,8 @@ const Allowed = {
   ],
   /** Behaviors new in v6, the Viewer's: a particle tiles view following the camera, with particles */
   viewerBehaviors: ['ms-plugin.particle-tiles-follow-camera'],
-  /** The Viewer's test action of visual effects at the mesoscale, for as long as it is there */
-  viewerActions: ['action:Visual Effect (test)'],
+  /** Actions new in v6, the Viewer's: a particle list's molecules in more detail the nearer */
+  viewerActions: ['action:Automatic Detail'],
 };
 /** The allowed entries registered with the particles only (`ParticlesRegistry`): present where they are composed */
 const ParticleOnly = new Set([

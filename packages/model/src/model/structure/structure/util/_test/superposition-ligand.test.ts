@@ -2,12 +2,13 @@
  * Copyright (c) 2026 mol* contributors, licensed under MIT, See LICENSE file for more info.
  *
  * @author Sebastian Bittrich <sebastian.m.bittrich@gmail.com>
+ * @author Paul Pillot <paul.pillot@tandemai.com>
  */
 
 import { describe, expect, it } from 'vitest';
 import { IntAdjacencyGraph } from '@molstar/core/math/graph';
 import { ElementIndex } from '../../../model.js';
-import { BondType } from '../../../model/types.js';
+import { BondType, ElementSymbol } from '../../../model/types.js';
 import {
   DefaultLigandMccsOptions,
   findMccsCliques,
@@ -31,7 +32,7 @@ function makeGraph(elements: string[], bonds: Bond[]): LigandGraph {
     index,
     element: index as unknown as ElementIndex,
     atomName: `${elementSymbol}${index}`,
-    elementSymbol,
+    elementSymbol: ElementSymbol(elementSymbol),
   }));
 
   const xs = bonds.map((e) => e[0]);

@@ -35,7 +35,7 @@ import {
   type TextureSpec,
   type UniformSpec,
 } from '../renderable/schema.js';
-import type { DataArray, TextureImage, TextureVolume } from '../renderable/util.js';
+import type { TextureImage, TextureVolume } from '../renderable/util.js';
 import type { DefineType, DefineValues, ShaderCode } from '../shader-code.js';
 import type { Texture, TextureKind, Textures, TextureValues } from '../texture.js';
 import { type SharedTexture, type SharedTextureImage, updateSharedTexture } from '../shared-texture.js';
@@ -48,21 +48,19 @@ import {
   getUniformBlockLayout,
 } from '../uniform-layout.js';
 import { BufferUsage } from './constants.js';
-import type { BufferCopy, BufferRange } from './buffer-pages.js';
+import type { BufferRange } from './buffer-pages.js';
 import { SegmentedArray } from '../segmented-array.js';
 import {
   type DataLayer,
-  DataLayerElementBytes,
-  DataLayers,
   DataLayerPagesName,
   DataPageNames,
-  getDataLayerPages,
   getDataLayerSchema,
   getDataOffsetName,
   getSchemaDataLayers,
   MaxDataPages,
 } from './data-layers.js';
-import { TextureChanges } from '../renderable/texture-changes.js';
+import { SharedLayers } from '../renderable/shared-layers.js';
+import { acquireSharedLayerPages, createLayerPages, getItemLayerPages, getSharedPage } from './layer-pages.js';
 import { asWebGPUStorageBuffer, getStorageBufferView, isWebGPUStorageBuffer } from './compute.js';
 import type { DrawIndirect, StorageBuffer } from '../compute.js';
 import type { RecordingToken, WebGPUDrawContext, WebGPULinkable } from './context.js';
@@ -339,7 +337,7 @@ function getSharedGroup(
   entries: GPUBindGroupEntry[],
   buffer: GPUBuffer | undefined,
   drawBuffer: GPUBuffer | undefined,
-  storageBuffers: readonly GPUBuffer[],
+  storageBuffers: readonly GPUBufferBinding[],
 ) {
   let node = sharedGroups.get(layout);
   if (!node) sharedGroups.set(layout, (node = { next: new WeakMap() }));
@@ -367,16 +365,17 @@ type CachedGroup = {
   bindingsVersion: number;
   textures: (WebGPUTexture | undefined)[];
   views: (GPUTextureView | undefined)[];
-  /** the bound storage buffers, see `WebGPUProgram.storageBindings` */
-  storageBuffers: GPUBuffer[];
+  /** the storage buffers as bound, see `WebGPUProgram.storageBindings` */
+  storageBuffers: GPUBufferBinding[];
   offsets: number[];
   /** what `getBindGroup` returns for the group, one object */
   result: { group: GPUBindGroup; offsets: number[] };
 };
 
 /**
- * The material block of the render items of a material id, shared as the WebGL2 material buffers are: material
- * uniforms are the same for all items of a material, each item writes its values into the shared data; with the
+ * The material block of the render items of a material id drawn by one shader, shared as the WebGL2 material buffers
+ * are: material uniforms are the same for all items of a material's shader (not of its others: a ball & stick's spheres
+ * and cylinders have a size factor each), each item writes its values into the shared data; with the
  * bind groups of the block (materials have no textures)
  */
 type SharedMaterial = {
@@ -388,11 +387,16 @@ type SharedMaterial = {
 };
 const SharedMaterials = new WeakMap<WebGPUDrawContext, Map<string, SharedMaterial>>();
 
-function acquireMaterial(ctx: WebGPUDrawContext, materialId: number, layout: UniformBlockLayout): SharedMaterial {
+function acquireMaterial(
+  ctx: WebGPUDrawContext,
+  materialId: number,
+  shader: string,
+  layout: UniformBlockLayout,
+): SharedMaterial {
   let materials = SharedMaterials.get(ctx);
   if (!materials) SharedMaterials.set(ctx, (materials = new Map()));
   // -1: a material of its own
-  const key = materialId === -1 ? '' : `${materialId}|${layout.hash}`;
+  const key = materialId === -1 ? '' : `${materialId}|${shader}|${layout.hash}`;
   let material = key ? materials.get(key) : undefined;
   if (!material) {
     const arena = createUniformArena(ctx.ring, ctx.release);
@@ -472,289 +476,58 @@ export function createWebGPURenderItem<T extends ProgramVariant>(
     return block;
   };
   /**
-   * The theme layers in a range of the data pages (`ctx.dataPages`), one after another (16-byte aligned), their word
-   * offsets in the object block; moved to a larger range when one outgrows it. Layers together beyond the binding limit
-   * (`ctx.dataBindingSize`) in up to `MaxDataPages` ranges, each within it, bound as pages of their own
-   * (`DataPageNames`, the layout in `layerPages`)
+   * The theme layers in the data pages (`createLayerPages`), their word offsets in the object block: the item's own, and
+   * those other items read by the same cells (`SharedLayers`), held once with them in pages of their own
    */
   // the schema's layers in their order (the bits of `DataLayerPagesName`), those with values
   const schemaLayers = schema === renderableSchema ? [] : getSchemaDataLayers(schema);
   const layers: DataLayer[] = schemaLayers.filter((n) => dataValues[n] !== undefined);
-  const layerOffsets = layers.map((l) => ValueCell.create(0));
-  for (let i = 0; i < layers.length; ++i) objectEntries.push([getDataOffsetName(layers[i]), layerOffsets[i]]);
-  const layerVersions = layers.map(() => -1);
-  /** of segmented layers (merged objects: the members' layers as parts), the parts written */
-  const layerParts: (SegmentedArray.Uploaded | undefined)[] = layers.map(() => undefined);
-  /** per page its range, per layer its page and offset in it as written */
-  const layerRanges: (BufferRange | undefined)[] = new Array(MaxDataPages).fill(undefined);
-  const layerPageOf = layers.map(() => -1);
-  const layerPageOffsets = layers.map(() => -1);
-  // scratch of `updateLayers`, allocated once: per layer its size, page and offset, per page its bytes, cursor and whether moved
-  const nextSizes = layers.map(() => 0);
-  /**
-   * per layer its slot (bytes): the size it was laid out with, grown by half again when outgrown (or less than a
-   * quarter used), so a layer grown a little moves neither itself nor the layers after it (all written again)
-   */
-  const layerSlots = layers.map(() => 0);
-  const nextPageOf = layers.map(() => 0);
-  const nextOffsets = layers.map(() => 0);
-  const pageBytes: number[] = new Array(MaxDataPages).fill(0);
-  const pageCursors: number[] = new Array(MaxDataPages).fill(0);
-  const movedPages: boolean[] = new Array(MaxDataPages).fill(false);
-  /** per page its range before an update (freed after its layers were copied), per layer whether copied */
-  const oldRanges: (BufferRange | undefined)[] = new Array(MaxDataPages).fill(undefined);
-  const copiedLayers = layers.map(() => false);
-  const layerCopies: BufferCopy[] = [];
-  /** per layer the bytes written to its range (what a move copies) */
-  const layerWritten = layers.map(() => 0);
+  const sharedWith = layers.map((l) => SharedLayers.of(dataValues[l])).find((s) => !!s);
+  const isSharedLayer = (l: DataLayer) => !!sharedWith && sharedWith.get(l) === dataValues[l];
+  const sharedLayers = layers.filter(isSharedLayer);
+  const shared = sharedWith && acquireSharedLayerPages(ctx, sharedWith);
+  const ownLayers = layers.filter((l) => !isSharedLayer(l));
+  const own = createLayerPages(ctx, `a '${shaderCode.name}' item`, ownLayers, dataValues);
+  for (let i = 0; i < ownLayers.length; ++i) objectEntries.push([getDataOffsetName(ownLayers[i]), own.offsets[i]]);
+  for (const l of sharedLayers) {
+    objectEntries.push([getDataOffsetName(l), shared!.pages.offsets[shared!.pages.layers.indexOf(l)]]);
+  }
   /** false where a layer alone exceeds the limit, or the layers more than the pages: not drawn (warned) */
   let layersFit = true;
-  /**
-   * Writes the elements `ranges` (`[start, end)` pairs, all where undefined) of segmented `array` at `offset`: whole
-   * words, composed from the parts (a word may hold elements of two)
-   */
-  function writeSegmentedLayer(
-    range: BufferRange,
-    array: SegmentedArray,
-    ranges: readonly number[] | undefined,
-    offset: number,
-  ) {
-    const bpe = array.BYTES_PER_ELEMENT;
-    // the whole words within the parts written on the GPU (`writeGpuParts`, after these writes) left out: their bytes
-    // zeros on the CPU (a smoothed layer of a merged surface: its vertices times its instances); the words at a part's
-    // ends written, shared with its neighbours'
-    let gpuWords: number[] | undefined;
-    for (const p of array.parts) {
-      if (!p.gpu || p.count === 0) continue;
-      const a = Math.ceil((p.offset * bpe) / 4) * 4;
-      const b = Math.floor(((p.offset + p.count) * bpe) / 4) * 4;
-      if (b > a) (gpuWords ??= []).push(a, b);
-    }
-    const writeBytes = (s: number, e: number) => {
-      if (e > s) ctx.dataPages.write(range, SegmentedArray.read(array, s / bpe, Math.ceil(e / bpe)), offset + s);
-    };
-    const write = (start: number, end: number) => {
-      let s = Math.floor((start * bpe) / 4) * 4;
-      const e = Math.min(array.byteLength, Math.ceil((end * bpe) / 4) * 4);
-      if (gpuWords) {
-        for (let k = 0; k < gpuWords.length && s < e; k += 2) {
-          if (gpuWords[k + 1] <= s || gpuWords[k] >= e) continue;
-          writeBytes(s, gpuWords[k]);
-          s = gpuWords[k + 1];
-        }
-      }
-      writeBytes(s, e);
-    };
-    if (ranges) {
-      for (let k = 0; k < ranges.length; k += 2) write(ranges[k], ranges[k + 1]);
-    } else {
-      // all at once: a write per part is a write per member of a merged object (many thousands)
-      write(0, array.length);
-    }
-  }
-  /**
-   * The parts of `array` written on the GPU (`SegmentedArray.Part.gpu`) written there again, after the writes of
-   * `ranges` (all: undefined) from the CPU: those whose bytes or the words around them were written (zeros on the CPU)
-   */
-  function writeGpuParts(
-    range: BufferRange,
-    array: SegmentedArray,
-    ranges: readonly number[] | undefined,
-    offset: number,
-  ) {
-    const bpe = array.BYTES_PER_ELEMENT;
-    for (const p of array.parts) {
-      if (!p.gpu || p.count === 0) continue;
-      const start = p.offset * bpe;
-      const end = (p.offset + p.count) * bpe;
-      if (ranges) {
-        let written = false;
-        for (let k = 0; k < ranges.length && !written; k += 2) {
-          const s = Math.floor((ranges[k] * bpe) / 4) * 4;
-          const e = Math.ceil((ranges[k + 1] * bpe) / 4) * 4;
-          written = s < end && e > start;
-        }
-        if (!written) continue;
-      }
-      p.gpu.write(getStorageBufferView(range.buffer), range.offset + offset + start);
-    }
-  }
-  const layerImage = (layer: DataLayer) => dataValues[layer].ref.value as DataArray<Uint8Array>;
-  /** the bytes of the elements of `layer` (its array may be longer) */
-  const layerBytes = (layer: DataLayer) => layerImage(layer).count * DataLayerElementBytes[DataLayers[layer]];
-  const alignLayer = (bytes: number) => Math.ceil(bytes / 16) * 16;
-  /**
-   * The pages of the layers of `sizes` (bytes) into `pageOf` and their bytes into `pageBytes`: all in the first within
-   * the limit, else packed largest first; false where they don't fit
-   */
-  function getLayerPages(sizes: readonly number[], pageOf: number[]) {
-    const limit = ctx.dataBindingSize;
-    let total = 0;
-    for (let i = 0, il = sizes.length; i < il; ++i) total += sizes[i];
-    pageBytes.fill(0);
-    if (total <= limit) {
-      pageOf.fill(0);
-      pageBytes[0] = total;
-      return true;
-    }
-    const order = sizes.map((_, i) => i).sort((a, b) => sizes[b] - sizes[a]);
-    for (const i of order) {
-      const p = pageBytes.findIndex((s) => s + sizes[i] <= limit);
-      if (p < 0) return false;
-      pageOf[i] = p;
-      pageBytes[p] += sizes[i];
-    }
-    return true;
-  }
-  /** Writes the layers changed; whether one moved, or none of them fits any more (`layersFit`) */
+  /** the layouts of the pages the item's (`layerPages`) was made of */
+  let ownLayout = -1;
+  let sharedLayout = -1;
+  /** where the pages' layers are (`LayerPages.placement`) as the item last bound them */
+  let ownPlacement = own.placement;
+  let sharedPlacement = shared?.pages.placement ?? 0;
+  /** Writes the layers changed; whether recordings bind them as they were: one moved, or `layersFit` changed */
   function updateLayers(): boolean {
     if (layers.length === 0) return false;
-    // nothing to do where no layer changed (their sizes with them); not fitting is checked again on every update
-    if (layersFit) {
-      let changed = false;
-      for (let i = 0, il = layers.length; i < il; ++i) {
-        if (dataValues[layers[i]].ref.version !== layerVersions[i]) {
-          changed = true;
-          break;
-        }
-      }
-      if (!changed) return false;
-    }
-    let layersMoved = false;
-    const sizes = nextSizes;
-    const pageOf = nextPageOf;
-    for (let i = 0, il = layers.length; i < il; ++i) {
-      const need = alignLayer(layerBytes(layers[i]));
-      const slot = layerSlots[i];
-      if (need > slot || need * 4 < slot) {
-        // room to grow up to a binding's size, never below the need: a layer larger than a binding doesn't fit
-        layerSlots[i] = slot === 0 ? need : Math.max(need, Math.min(ctx.dataBindingSize, alignLayer(need * 1.5)));
-      }
-      sizes[i] = layerSlots[i];
-    }
-    // the slots' room dropped where it doesn't fit, the layers laid out tight
-    let fits = getLayerPages(sizes, pageOf);
-    if (!fits) {
-      for (let i = 0, il = layers.length; i < il; ++i) sizes[i] = layerSlots[i] = alignLayer(layerBytes(layers[i]));
-      fits = getLayerPages(sizes, pageOf);
-    }
-    if (!fits) {
-      if (layersFit) {
-        ctx.warnUnsupported(
-          `the layers of a '${shaderCode.name}' item (${sizes.join(', ')} bytes) exceed ${MaxDataPages} storage ` +
-            `bindings of ${ctx.dataBindingSize} bytes`,
-        );
-      }
-      layersFit = false;
-      return true;
-    }
-    layersFit = true;
-    const pages = getDataLayerPages(schemaLayers, layers, pageOf);
-    if (pages !== layerPages.ref.value) {
-      ValueCell.update(layerPages, pages);
-      if (pages === 0) delete defineValues[DataLayerPagesName];
-      else defineValues[DataLayerPagesName] = layerPages as unknown as ValueCell<DefineType>; // a number define
-      layerPagesChanged = true;
-    }
-    // per page its layers one after another, a range per page (moved to a larger one when outgrown)
-    const pageOffsets = nextOffsets;
-    pageCursors.fill(0);
-    for (let i = 0, il = layers.length; i < il; ++i) {
-      pageOffsets[i] = pageCursors[pageOf[i]];
-      pageCursors[pageOf[i]] += sizes[i];
-    }
-    for (let p = 0; p < MaxDataPages; ++p) {
-      const range = layerRanges[p];
-      movedPages[p] = false;
-      oldRanges[p] = range;
-      // a page outgrown: its next with room to grow (half again, within a binding), not moved again at each growth
-      const grown = !!range && pageBytes[p] > range.size;
-      if (range && (pageBytes[p] === 0 || pageBytes[p] > range.size)) layerRanges[p] = undefined;
-      if (pageBytes[p] > 0 && !layerRanges[p]) {
-        const room = grown ? Math.min(ctx.dataBindingSize, Math.ceil((pageBytes[p] * 1.5) / 16) * 16) : 0;
-        const allocated = ctx.dataPages.allocate(Math.max(pageBytes[p], room));
-        ctx.byteCounts.texture += allocated.size;
-        layerRanges[p] = allocated;
-        movedPages[p] = true;
-      }
-    }
-    // a layer moved (its page's range, or its place in it: another layer before it grew) with its bytes on the GPU:
-    // copied there (`BufferPages.copy`, before this update's writes), not written again from the CPU (a merged object's
-    // members' sites, hundreds of MB, at each growth); else written whole
-    for (let i = 0; i < layers.length; ++i) {
-      const p = pageOf[i];
-      const moved = movedPages[p] || layerPageOf[i] !== p || layerPageOffsets[i] !== pageOffsets[i];
-      copiedLayers[i] = false;
-      if (!moved || layerPageOf[i] < 0 || layerVersions[i] < 0 || layerWritten[i] <= 0) continue;
-      const from = oldRanges[layerPageOf[i]];
-      if (!from) continue;
-      // the bytes written, those that fit (a layer shrunk), and only from a range kept or freed below
-      const size = Math.min(layerWritten[i], sizes[i]);
-      if (size <= 0) continue;
-      layerCopies.push({ from, fromOffset: layerPageOffsets[i], to: layerRanges[p]!, toOffset: pageOffsets[i], size });
-      copiedLayers[i] = true;
-    }
-    if (layerCopies.length > 0) {
-      ctx.dataPages.copy(layerCopies);
-      layerCopies.length = 0;
-    }
-    for (let p = 0; p < MaxDataPages; ++p) {
-      const old = oldRanges[p];
-      if (old && old !== layerRanges[p]) {
-        ctx.dataPages.free(old);
-        ctx.byteCounts.texture -= old.size;
-      }
-      oldRanges[p] = undefined;
-    }
-    for (let i = 0; i < layers.length; ++i) {
-      const range = layerRanges[pageOf[i]]!;
-      const offset = pageOffsets[i];
-      // written again where its range or its place in it changed, unless copied
-      const moved =
-        !copiedLayers[i] && (movedPages[pageOf[i]] || layerPageOf[i] !== pageOf[i] || layerPageOffsets[i] !== offset);
-      layerPageOf[i] = pageOf[i];
-      layerPageOffsets[i] = offset;
-      layerWritten[i] = Math.min(sizes[i], Math.ceil(layerBytes(layers[i]) / 4) * 4);
-      const cell = dataValues[layers[i]];
-      const image = layerImage(layers[i]);
-      const { array } = image;
-      if (SegmentedArray.is(array)) {
-        if (moved || cell.ref.version !== layerVersions[i]) {
-          const ranges = moved ? undefined : SegmentedArray.changedRanges(array, layerParts[i]);
-          if (!ranges) layerParts[i] = SegmentedArray.uploaded(array);
-          writeSegmentedLayer(range, array, ranges, offset);
-          writeGpuParts(range, array, ranges, offset);
-          layerVersions[i] = cell.ref.version;
-        }
-      } else if (moved || cell.ref.version !== layerVersions[i]) {
-        layerParts[i] = undefined;
-        // the changed elements only where logged (`TextureChanges`), whole words of the page
-        const elementSize = DataLayerElementBytes[DataLayers[layers[i]]];
-        // whole words of the elements (the array may be longer, reused; its length is whole words)
-        const byteCount = Math.min(array.byteLength, Math.ceil(layerBytes(layers[i]) / 4) * 4);
-        const ranges = moved ? undefined : TextureChanges.get(image, layerVersions[i], cell.ref.version);
-        if (image.gpu) {
-          // written on the GPU, whole (its array zeros on the CPU): data sampled per vertex of an object of its own (an
-          // arena surface's smoothed colors), as a merged object's parts (`writeGpuParts`)
-          image.gpu.write(getStorageBufferView(range.buffer), range.offset + offset);
-        } else if (ranges) {
-          for (let k = 0; k < ranges.length; k += 2) {
-            const start = Math.floor((ranges[k] * elementSize) / 4) * 4;
-            const end = Math.min(byteCount, Math.ceil((ranges[k + 1] * elementSize) / 4) * 4);
-            const bytes = new Uint8Array(array.buffer, array.byteOffset + start, end - start);
-            ctx.dataPages.write(range, bytes, offset + start);
-          }
-        } else {
-          ctx.dataPages.write(range, new Uint8Array(array.buffer, array.byteOffset, byteCount), offset);
-        }
-        layerVersions[i] = cell.ref.version;
-      }
-      const wordOffset = (range.offset + offset) / 4;
-      if (movedPages[pageOf[i]] || layerOffsets[i].ref.value !== wordOffset) layersMoved = true;
-      ValueCell.updateIfChanged(layerOffsets[i], wordOffset);
-    }
-    return layersMoved;
+    const didFit = layersFit;
+    // a page left for the item's own
+    const sharedFit = !shared || shared.pages.update(MaxDataPages - 1);
+    layersFit = own.update(MaxDataPages - (shared?.pages.pageCount ?? 0)) && sharedFit;
+    // the shared ones maybe moved by another item's update: compared, not told
+    const moved =
+      layersFit !== didFit ||
+      own.placement !== ownPlacement ||
+      (!!shared && shared.pages.placement !== sharedPlacement);
+    ownPlacement = own.placement;
+    if (shared) sharedPlacement = shared.pages.placement;
+    if (!layersFit || (own.layout === ownLayout && (!shared || shared.pages.layout === sharedLayout))) return moved;
+    ownLayout = own.layout;
+    if (shared) sharedLayout = shared.pages.layout;
+    const pages = getItemLayerPages(schemaLayers, own, shared?.pages, sharedLayers);
+    if (pages === layerPages.ref.value) return moved;
+    ValueCell.update(layerPages, pages);
+    if (pages === 0) delete defineValues[DataLayerPagesName];
+    else defineValues[DataLayerPagesName] = layerPages as unknown as ValueCell<DefineType>; // a number define
+    layerPagesChanged = true;
+    return moved;
   }
+  /** the range of the page bound as `DataPageNames[page]` */
+  const getLayerRange = (page: number) =>
+    (page < own.pageCount ? own : shared?.pages)?.getRange(page < own.pageCount ? page : getSharedPage(page));
   updateLayers();
   // the programs are created after, with the layout
   layerPagesChanged = false;
@@ -766,7 +539,7 @@ export function createWebGPURenderItem<T extends ProgramVariant>(
   const objectBlock = objectLayout
     ? ownBlock(arena.createSnapshot(objectLayout.size), objectLayout, objectEntries)
     : undefined;
-  const material = materialLayout ? acquireMaterial(ctx, materialId, materialLayout) : undefined;
+  const material = materialLayout ? acquireMaterial(ctx, materialId, shaderCode.name, materialLayout) : undefined;
   const materialBlock = material ? ownBlock(material.snapshot, materialLayout!, materialEntries) : undefined;
   objectBlock?.write();
   materialBlock?.write();
@@ -972,7 +745,7 @@ export function createWebGPURenderItem<T extends ProgramVariant>(
     }
   }
   let indexBuffer: GPUData | undefined;
-  /** items without elements of their own (quads, boxes) draw indexed by the shared indices of their pattern */
+  /** items without elements of their own (quads, lines) draw indexed by the shared indices of their pattern */
   /**
    * the patterns of items with levels by them (`ItemLevelsSchema.itemPatterns`: the first the finest). Their draw
    * counts and bases are as the shader code's pattern counts them, an item drawn by a level's pattern from its first
@@ -1000,7 +773,7 @@ export function createWebGPURenderItem<T extends ProgramVariant>(
   }
   /** the items a buffer of a pattern's indices holds (`getItemListPattern`: the context's limits') */
   const maxQuads = getMaxQuadItemCount(ctx.device.limits.maxBufferSize);
-  const itemLimits = { maxQuadItemCount: maxQuads, maxBoxItemCount: maxQuads, maxLineItemCount: maxQuads };
+  const itemLimits = { maxQuadItemCount: maxQuads, maxLineItemCount: maxQuads };
   /** the shared indices of a level's pattern: of the largest draw's items (`itemCount`: one geometry's) */
   const getLevelIndices = (drawn: ItemIndexPattern, itemCount: number) =>
     getItemIndices(ctx, drawn).get(Math.min(itemCount, drawn.geometryItems ?? Infinity));
@@ -1160,7 +933,7 @@ export function createWebGPURenderItem<T extends ProgramVariant>(
   // materials have no textures: their bind groups are shared with the other items of the material
   const materialGroups = material && materialTextures.length === 0 ? material.groups : bindGroups;
   const noOffsets: number[] = [];
-  const noStorageBuffers: GPUBuffer[] = [];
+  const noStorageBuffers: GPUBufferBinding[] = [];
   const globalOffsets = [0];
   function isCurrent(
     cached: CachedGroup,
@@ -1181,8 +954,8 @@ export function createWebGPURenderItem<T extends ProgramVariant>(
     }
     return true;
   }
-  /** the storage buffers of the program being bound, in the order of its `storageBindings` */
-  const currentStorageBuffers: GPUBuffer[] = [];
+  /** what the program being bound binds of storage buffers, in the order of its `storageBindings` */
+  const currentStorageBuffers: GPUBufferBinding[] = [];
   /**
    * per program the cells of its storage bindings (a number: the data page of that index, `DataPageNames`), resolved
    * once, not by name per draw
@@ -1204,13 +977,13 @@ export function createWebGPURenderItem<T extends ProgramVariant>(
     for (let i = 0, il = cells.length; i < il; ++i) {
       const cell = cells[i];
       if (typeof cell === 'number') {
-        currentStorageBuffers[i] = layerRanges[cell]!.buffer;
+        currentStorageBuffers[i] = getLayerRange(cell)!.binding;
         continue;
       }
       const buffer = cell.ref.value;
       if (!buffer)
         throw new Error(`missing storage buffer '${program.storageBindings[i].name}' of '${shaderCode.name}'`);
-      currentStorageBuffers[i] = asWebGPUStorageBuffer(buffer).getGPUBuffer();
+      currentStorageBuffers[i] = asWebGPUStorageBuffer(buffer).binding;
     }
     return currentStorageBuffers;
   }
@@ -1290,7 +1063,7 @@ export function createWebGPURenderItem<T extends ProgramVariant>(
       }
       if (index === 2) {
         for (let i = 0; i < program.storageBindings.length; ++i) {
-          entries.push({ binding: program.storageBindings[i].binding, resource: { buffer: storageBuffers[i] } });
+          entries.push({ binding: program.storageBindings[i].binding, resource: storageBuffers[i] });
         }
       }
       const textures: (WebGPUTexture | undefined)[] = [];
@@ -1438,15 +1211,17 @@ export function createWebGPURenderItem<T extends ProgramVariant>(
       // a shared texture by the item's share (§5)
       for (const [k, t] of textures) count += sharedTextures.get(k)?.getByteCount() ?? t.getByteCount();
       for (const [k, t] of materialTextures) count += sharedTextures.get(k)?.getByteCount() ?? t.getByteCount();
-      for (const range of layerRanges) if (range) count += range.size;
+      count += own.byteCount;
+      // of layers read with others the item's share too
+      if (shared) count += shared.pages.byteCount / shared.holders;
       return count;
     },
     getDataLayer: (name: string) => {
-      const i = layers.indexOf(name as DataLayer);
-      if (i < 0 || !layersFit) return undefined;
-      const range = layerRanges[layerPageOf[i]];
-      if (!range) return undefined;
-      return { buffer: getStorageBufferView(range.buffer), offset: (range.offset + layerPageOffsets[i]) / 4 };
+      if (!layersFit) return undefined;
+      const found = own.find(name) ?? (isSharedLayer(name as DataLayer) ? shared!.pages.find(name) : undefined);
+      return (
+        found && { buffer: getStorageBufferView(found.range.buffer), offset: (found.range.offset + found.offset) / 4 }
+      );
     },
     getProgram: getGraphicsProgram,
     setTransparency: (value: Transparency) => {
@@ -1505,7 +1280,7 @@ export function createWebGPURenderItem<T extends ProgramVariant>(
       if (quad) state.setIndexBuffer(quad.buffer, 'uint32', 0, quad.buffer.size);
       // their levels by the distance: a level's list by its pattern
       const levelLists = !!levelDrawn && !!quad && (levelValues.lodLevels?.ref.value?.length ?? 0) > 0;
-      // boxes and lines past their limit: not drawn (no unindexed form)
+      // lines past their limit: not drawn (no unindexed form)
       if (itemIndexed && items.name !== 'quad' && !quad) return;
       // an arena surface's triangles drawn indexed by its arena's (merged: its segments' element offsets, their ranges)
       const iso = isoArena?.ref.value ? isoIndices?.ref.value : undefined;
@@ -1670,13 +1445,8 @@ export function createWebGPURenderItem<T extends ProgramVariant>(
         else if (schema[k].kind !== 'texture') t.destroy();
       }
       sharedTextures.clear();
-      for (let p = 0; p < layerRanges.length; ++p) {
-        const range = layerRanges[p];
-        if (!range) continue;
-        ctx.dataPages.free(range);
-        ctx.byteCounts.texture -= range.size;
-        layerRanges[p] = undefined;
-      }
+      own.destroy();
+      shared?.release();
       stats.drawCount -= drawCount;
       stats.instanceCount -= instanceCount;
       stats.instancedDrawCount -= instanceCount * drawCount;

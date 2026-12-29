@@ -414,26 +414,16 @@ function dispatchThreads(kernel: ComputeKernel, threads: number) {
   kernel.dispatch(x, y);
 }
 
+type BrickAtoms = GaussianDensityBrickAtoms | GaussianDensityPackedAtoms;
+type BrickGrid = { dim: Vec3; resolution: number; smoothness: number; radiusFactor: number };
+
 /**
- * The Gaussian density of a batch's units (`atoms`, stacked along z, the grid's `dim`, `resolution`, `smoothness` and
- * `radiusFactor` theirs), each its `segments`' bricks, into `capacity` bricks (`GaussianDensityBricks`): the bricks
- * the atoms' footprints touch marked (`gd-mark`) and slotted each in its segment's slots (a prefix sum,
- * `writeSegmentSlots`), the density and the nearest atom's group accumulated into the kept ones
- * (`computeGaussianDensity`'s kernels by slot), then written as the marching cubes read them. A segment whose marked
- * bricks exceed its slots is left incomplete (the other segments not: none takes another's slots). Its
- * commands recorded synchronously, nothing read back; undefined where the bricks exceed a storage buffer
+ * What a density in bricks starts with: its atoms' buffers, its bricks' flags and their prefix sum (`starts`: ends with
+ * how many are marked), and `mark`, which writes them in the open compute pass (the flags cleared before it).
+ * Undefined where the bricks exceed a storage buffer
  */
-export function computeGaussianDensityBricks(
-  compute: ComputeContext,
-  atoms: GaussianDensityBrickAtoms | GaussianDensityPackedAtoms,
-  grid: { dim: Vec3; resolution: number; smoothness: number; radiusFactor: number },
-  segments: readonly GaussianDensitySegment[],
-  capacity: number,
-): GaussianDensityBricks | undefined {
+function prepareBricks(compute: ComputeContext, atoms: BrickAtoms, grid: BrickGrid) {
   const { dim, resolution, smoothness, radiusFactor } = grid;
-  const cells = capacity * BrickSize ** 3;
-  // the values, then the groups (`gd-brick-write`)
-  if (cells * 8 > compute.maxStorageBufferSize) return undefined;
   const n = atoms.count;
   const brickDim = Vec3.create(
     Math.ceil(dim[0] / BrickSize),
@@ -468,6 +458,82 @@ export function computeGaussianDensityBricks(
   // a last 0: the starts end with the total
   const flags = buffer((count + 1) * 4, 'gaussian bricks flags');
   const starts = buffer((count + 1) * 4, 'gaussian bricks starts');
+
+  let kept = brickKernels.get(compute);
+  if (!kept) brickKernels.set(compute, (kept = new KeptKernels()));
+  const kernels = kept;
+  const kernel = (code: KernelCode, schema: KernelSchema, values: { [k: string]: ValueCell<any> }) =>
+    kernels.get(compute, code.name, code, schema, values);
+
+  const { footprint, zRange } = getGaussianDensityReach(atoms.maxRadius, resolution, smoothness, radiusFactor);
+  const gridValues = {
+    uGridDim: ValueCell.create(Vec3.clone(dim)),
+    uAtomCount: ValueCell.create(n),
+    uBboxMin: ValueCell.create(Vec3.create(0, 0, 0)),
+    uResolution: ValueCell.create(resolution),
+    uZRange: ValueCell.create(zRange),
+    uBrickDim: ValueCell.create(brickDim),
+    atoms: ValueCell.create(atomBuffer),
+    quads: ValueCell.create(quadBuffer),
+  };
+
+  const mark = () => {
+    if (packed) {
+      const gather = kernel(GatherAtomsKernel, GatherAtomQuadsSchema, {
+        dGroups: ValueCell.create(true),
+        dQuads: ValueCell.create(true),
+        ...packed,
+        uAtomCount: ValueCell.create(n),
+        atoms: ValueCell.create(atomBuffer),
+        quads: ValueCell.create(quadBuffer),
+        groups: ValueCell.create(groupBuffer),
+      });
+      dispatchThreads(gather, n);
+    }
+    dispatchThreads(kernel(GdMarkKernel, GdMarkSchema, { ...gridValues, brickFlags: ValueCell.create(flags) }), n);
+    getPrefixSum(compute).run(flags, starts, count + 1);
+  };
+  return { n, brickDim, count, buffer, groupBuffer, flags, starts, kernel, footprint, gridValues, mark };
+}
+
+/**
+ * How many bricks the footprints of `atoms` touch in `grid`, all of them one unit's: what a density of them needs
+ * (`computeGaussianDensityBricks`'s `capacity`), read back; undefined where the bricks exceed a storage buffer
+ */
+export async function countGaussianDensityBricks(compute: ComputeContext, atoms: BrickAtoms, grid: BrickGrid) {
+  const bricks = prepareBricks(compute, atoms, grid);
+  if (!bricks) return;
+  const { count, flags, starts, mark } = bricks;
+  flags.clear(0, (count + 1) * 4);
+  compute.beginComputePass({ label: 'gaussian density bricks count' });
+  mark();
+  compute.endComputePass();
+  return new Uint32Array(await starts.readAsync(count * 4, 4))[0];
+}
+
+/**
+ * The Gaussian density of a batch's units (`atoms`, stacked along z, the grid's `dim`, `resolution`, `smoothness` and
+ * `radiusFactor` theirs), each its `segments`' bricks, into `capacity` bricks (`GaussianDensityBricks`): the bricks
+ * the atoms' footprints touch marked (`gd-mark`) and slotted each in its segment's slots (a prefix sum,
+ * `writeSegmentSlots`), the density and the nearest atom's group accumulated into the kept ones
+ * (`computeGaussianDensity`'s kernels by slot), then written as the marching cubes read them. A segment whose marked
+ * bricks exceed its slots is left incomplete (the other segments not: none takes another's slots). Its
+ * commands recorded synchronously, nothing read back; undefined where the bricks exceed a storage buffer
+ */
+export function computeGaussianDensityBricks(
+  compute: ComputeContext,
+  atoms: BrickAtoms,
+  grid: BrickGrid,
+  segments: readonly GaussianDensitySegment[],
+  capacity: number,
+): GaussianDensityBricks | undefined {
+  const { dim, resolution, smoothness, radiusFactor } = grid;
+  const cells = capacity * BrickSize ** 3;
+  // the values, then the groups (`gd-brick-write`)
+  if (cells * 8 > compute.maxStorageBufferSize) return undefined;
+  const bricks = prepareBricks(compute, atoms, grid);
+  if (!bricks) return undefined;
+  const { n, brickDim, count, buffer, groupBuffer, flags, starts, kernel, footprint, gridValues, mark } = bricks;
   // the counts, the table, the active list, then per segment its first kept slot and its kept bricks
   const metaSegments = 2 + count + capacity;
   const meta = buffer((metaSegments + 2 * segments.length) * 4, 'gaussian bricks meta');
@@ -489,40 +555,8 @@ export function computeGaussianDensityBricks(
     winner.clear(0, cells * 4);
   }
 
-  let kept = brickKernels.get(compute);
-  if (!kept) brickKernels.set(compute, (kept = new KeptKernels()));
-  const kernels = kept;
-  const kernel = (code: KernelCode, schema: KernelSchema, values: { [k: string]: ValueCell<any> }) =>
-    kernels.get(compute, code.name, code, schema, values);
-
-  const { footprint, zRange } = getGaussianDensityReach(atoms.maxRadius, resolution, smoothness, radiusFactor);
-  const gridValues = {
-    uGridDim: ValueCell.create(Vec3.clone(dim)),
-    uAtomCount: ValueCell.create(n),
-    uBboxMin: ValueCell.create(Vec3.create(0, 0, 0)),
-    uResolution: ValueCell.create(resolution),
-    uZRange: ValueCell.create(zRange),
-    uBrickDim: ValueCell.create(brickDim),
-    atoms: ValueCell.create(atomBuffer),
-    quads: ValueCell.create(quadBuffer),
-  };
-
   compute.beginComputePass({ label: 'gaussian density bricks' });
-  if (packed) {
-    const gather = kernel(GatherAtomsKernel, GatherAtomQuadsSchema, {
-      dGroups: ValueCell.create(true),
-      dQuads: ValueCell.create(true),
-      ...packed,
-      uAtomCount: ValueCell.create(n),
-      atoms: ValueCell.create(atomBuffer),
-      quads: ValueCell.create(quadBuffer),
-      groups: ValueCell.create(groupBuffer),
-    });
-    dispatchThreads(gather, n);
-  }
-  const mark = kernel(GdMarkKernel, GdMarkSchema, { ...gridValues, brickFlags: ValueCell.create(flags) });
-  dispatchThreads(mark, n);
-  getPrefixSum(compute).run(flags, starts, count + 1);
+  mark();
   // each segment its own slots: one short of them takes none of the others'
   const segmentValues = writeSegmentSlots(compute, kernel, getPrefixSum(compute), 'gaussian bricks', {
     ranges: segments,

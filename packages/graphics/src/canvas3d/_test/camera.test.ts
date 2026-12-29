@@ -9,10 +9,12 @@ import { describe, expect, it } from 'vitest';
 import { Vec3, Vec4 } from '@molstar/core/math/linear-algebra';
 import { Mat4 } from '@molstar/core/math/linear-algebra/3d/mat4';
 import { Camera } from '../camera.js';
+import { StereoCamera } from '../camera/stereo.js';
 import { Viewport, cameraProject, cameraUnproject, getTargetProjection } from '../camera/util.js';
 import { Frustum3D } from '@molstar/core/math/geometry/primitives/frustum3d';
 import { Plane3D } from '@molstar/core/math/geometry/primitives/plane3d';
 import { clearJitter, setJitter } from '../passes/jitter.js';
+import { ViewHistory } from '../view-history.js';
 
 describe('camera', () => {
   it('project/unproject', () => {
@@ -63,8 +65,8 @@ describe('camera', () => {
       const cropped = new Camera(state, Viewport.clone(part));
       Camera.setCrop(cropped.crop, frame.width, frame.height, part.x - frame.x, part.y - frame.y);
       for (const c of [full, cropped]) {
+        c.update();
         if (jitter) setJitter(c, jitter);
-        else c.update();
       }
       return { full, cropped };
     }
@@ -230,5 +232,147 @@ describe('camera', () => {
     expect(Mat4.areEqual(camera.projectionView, unjittered, 1e-9)).toBe(false);
     clearJitter(camera);
     expect(camera.cullView).toBeUndefined();
+  });
+
+  it.each(['perspective', 'orthographic'] as const)('jitters the view it last was updated to: %s', (mode) => {
+    const viewport = Viewport.create(0, 0, 300, 200);
+    const start = { mode, position: Vec3.create(2, 3, 20), target: Vec3.create(0, 0, 0), radiusMax: 20 };
+    const camera = new Camera(start, viewport);
+    const stereo = new StereoCamera(camera);
+    stereo.update();
+    const offset = [0.25, -0.375];
+    // what an update with the offset on gives, to the bit
+    const other = new Camera(start, viewport);
+    Camera.setViewOffset(other.viewOffset, 300, 200, offset[0], offset[1], 300, 200);
+    other.viewOffset.enabled = true;
+    other.update();
+
+    let told = 0;
+    camera.changed.subscribe(() => void (told += 1));
+    const unjittered = Mat4.clone(camera.projectionView);
+    const eyes = [Mat4.clone(stereo.left.projectionView), Mat4.clone(stereo.right.projectionView)];
+    // moved meanwhile, as by a host as a frame starts
+    camera.setState({ position: Vec3.create(20, 3, 5), fov: 1, mode: 'perspective' }, 0);
+    setJitter(camera, offset);
+    expect(camera.projectionView).toEqual(other.projectionView);
+    expect(camera.inverseProjectionView).toEqual(other.inverseProjectionView);
+    clearJitter(camera);
+    expect(camera.projectionView).toEqual(unjittered);
+    setJitter(stereo, offset);
+    clearJitter(stereo);
+    expect([stereo.left.projectionView, stereo.right.projectionView]).toEqual(eyes);
+    expect(told).toBe(0);
+    // the move the next update's
+    expect(camera.update()).toBe(true);
+    expect(told).toBe(1);
+    expect(camera.projectionView).not.toEqual(unjittered);
+  });
+
+  it('is of the view a frame drew until an update finds another, whatever its state and samples do', () => {
+    const camera = new Camera(
+      { position: Vec3.create(2, 3, 20), target: Vec3.create(0, 0, 0), radiusMax: 20 },
+      Viewport.create(0, 0, 300, 200),
+    );
+    const history = new ViewHistory();
+    camera.update();
+    expect(history.hasMoved(camera)).toBe(false);
+    history.setDrawn(camera, camera.viewVersion, 0);
+    // less than what an update takes for a move (the last steps of a damped one): none of it in the matrices
+    const [view, projection] = [Mat4.clone(camera.view), Mat4.clone(camera.projection)];
+    camera.state.position[0] += 1e-9;
+    expect(camera.update()).toBe(false);
+    expect([camera.view, camera.projection]).toEqual([view, projection]);
+    setJitter(camera, [0.25, -0.375]);
+    clearJitter(camera);
+    expect([camera.view, camera.projection]).toEqual([view, projection]);
+    expect(history.hasMoved(camera)).toBe(false);
+    // a move, whoever updated the camera to it
+    camera.state.position[0] += 1;
+    expect(history.hasMoved(camera)).toBe(false);
+    camera.update();
+    expect(camera.update()).toBe(false);
+    expect(history.hasMoved(camera)).toBe(true);
+    history.setDrawn(camera, camera.viewVersion, 0);
+    expect(history.hasMoved(camera)).toBe(false);
+    // moved in a further sample, that over ones of the view before
+    const before = camera.viewVersion;
+    camera.state.position[0] += 1;
+    camera.update();
+    history.setDrawn(camera, before, 0);
+    expect(history.hasMoved(camera)).toBe(true);
+  });
+
+  it.each(['perspective', 'orthographic'] as const)('keeps its view where its state or size has none: %s', (mode) => {
+    const camera = new Camera(
+      { mode, position: Vec3.create(2, 3, 20), target: Vec3.create(0, 0, 0), radiusMax: 20 },
+      Viewport.create(0, 0, 300, 200),
+    );
+    camera.update();
+    const view = Mat4.clone(camera.projectionView);
+    const inverse = Mat4.clone(camera.inverseProjectionView);
+    const planes = () => [camera.near, camera.far, camera.zoom];
+    const before = planes();
+    const getSample = () => {
+      setJitter(camera, [0.25, -0.375]);
+      const sample = Mat4.clone(camera.projectionView);
+      clearJitter(camera);
+      return sample;
+    };
+    const expectKept = () => {
+      expect(camera.projectionView).toEqual(view);
+      expect(camera.inverseProjectionView).toEqual(inverse);
+    };
+    const sample = getSample();
+    expectKept();
+
+    // along its up, from further away: samples of the view before
+    const { position } = camera.getSnapshot();
+    camera.setState({ position: Vec3.create(0, 90, 0), fov: 1 }, 0);
+    expect(camera.update()).toBe(false);
+    expect(planes()).toEqual(before);
+    expect(getSample()).toEqual(sample);
+    expectKept();
+    camera.setState({ position, fov: Camera.createDefaultSnapshot().fov }, 0);
+    expect(camera.update()).toBe(false);
+
+    // no size (a hidden container), and shown again
+    Viewport.set(camera.viewport, 0, 0, 300, 0);
+    camera.update();
+    getSample();
+    Viewport.set(camera.viewport, 0, 0, 300, 200);
+    camera.update();
+    expectKept();
+  });
+
+  it("culls a stereo view's jittered samples as its unjittered eyes, a moved one anew", () => {
+    const camera = new Camera(
+      { position: Vec3.create(2, 3, 20), target: Vec3.create(0, 0, 0), radiusMax: 20 },
+      Viewport.create(0, 0, 300, 200),
+    );
+    const stereo = new StereoCamera(camera);
+    stereo.update();
+    const getView = () => {
+      const { frustum, cameraPlane } = stereo.left.cullView!;
+      const planes = [0, 1, 2, 3, 4, 5].map((i) => frustum[i as Frustum3D.PlaneIndex]);
+      return [...planes, cameraPlane].flatMap((p) => [...p.normal, p.constant]);
+    };
+    const unjittered = getView();
+    const eye = Mat4.clone(stereo.right.projectionView);
+    setJitter(stereo, [0.25, -0.375]);
+    expect(Mat4.areEqual(stereo.right.projectionView, eye, 1e-9)).toBe(false);
+    expect(getView()).toEqual(unjittered);
+    expect(stereo.right.cullView).toBe(stereo.left.cullView);
+    clearJitter(stereo);
+    expect(getView()).toEqual(unjittered);
+    camera.position = Vec3.create(2, 3, 25);
+    stereo.update();
+    const moved = getView();
+    expect(moved).not.toEqual(unjittered);
+    // a host's own offset is no sample's: the camera followed with it on too
+    Camera.setViewOffset(camera.viewOffset, 600, 400, 0, 0, 300, 200);
+    camera.viewOffset.enabled = true;
+    camera.position = Vec3.create(20, 3, 5);
+    stereo.update();
+    expect(getView()).not.toEqual(moved);
   });
 });

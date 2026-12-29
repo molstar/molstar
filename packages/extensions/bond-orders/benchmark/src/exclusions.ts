@@ -8,8 +8,7 @@ import { Column } from '@molstar/core/data/db';
 import type { CifBlock } from '@molstar/io/reader/cif/data-model';
 import { ElementSymbol } from '@molstar/model/model/structure/model/types';
 import { AtomNumber } from '@molstar/model/model/structure/model/properties/atomic/measures';
-import { isMetal } from '@molstar/model/model/structure/model/properties/atomic/types';
-import { isHydrogen } from './input.ts';
+import { isHydrogenElement, isMetal } from '@molstar/model/model/structure/model/properties/atomic/types';
 import type { Tier } from './tiers.ts';
 
 /** The V2000 counts line has three digits. */
@@ -44,7 +43,7 @@ export function checkCcd(block: CifBlock, tier: Tier): CcdCheck {
     const element = ElementSymbol(typeSymbol.str(i));
     if (isMetal(element)) return exclude('organometallic (metal atom)');
     if (AtomNumber(element) === 0) return exclude(`unknown element ${typeSymbol.str(i)}`);
-    const h = isHydrogen(element);
+    const h = isHydrogenElement(element);
     if (h && !tier.hydrogens) continue;
     if (tier.entry || (x && x.valueKind(i) === Column.ValueKind.Present)) {
       written++;

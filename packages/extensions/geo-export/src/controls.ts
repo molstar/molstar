@@ -45,7 +45,11 @@ export class GeometryControls extends PluginComponent {
 
   exportGeometry() {
     const task = Task.create('Export Geometry', async (ctx) => {
+      let release: (() => void) | undefined;
       try {
+        // levels of detail made as a view wants them: the finest of all, whatever the view
+        await ctx.update({ message: 'Preparing geometry' });
+        release = await this.plugin.canvas3d?.holdFinestLevels();
         const renderObjects = this.plugin.canvas3d?.getRenderObjects()!;
         const filename = this.getFilename();
 
@@ -81,6 +85,8 @@ export class GeometryControls extends PluginComponent {
       } catch (e) {
         this.plugin.log.error('Error during geometry export');
         throw e;
+      } finally {
+        release?.();
       }
     });
 

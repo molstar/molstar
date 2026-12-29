@@ -4,6 +4,7 @@
  * @author Alexander Rose <alexander.rose@weirdbyte.de>
  * @author Fred Ludlow <Fred.Ludlow@astx.com>
  * @author David Sehnal <david.sehnal@gmail.com>
+ * @author Paul Pillot <paul.pillot@tandemai.com>
  *
  * based in part on NGL (https://github.com/arose/ngl)
  */
@@ -11,7 +12,7 @@
 import { ParamDefinition as PD } from '@molstar/core/util/param-definition';
 import type { Structure, Unit, StructureElement } from '@molstar/model/model/structure';
 import { type FeaturesBuilder, Features } from './features.js';
-import { typeSymbol, eachBondedAtom } from '../chemistry/util.js';
+import { typeSymbol, eachBondedAtom, isHydrogen } from '../chemistry/util.js';
 import { Elements } from '@molstar/model/model/structure/model/properties/atomic/types';
 import { FeatureType, FeatureGroup, InteractionType } from './common.js';
 import type { ContactProvider } from './contacts.js';
@@ -34,8 +35,7 @@ function addHydrophobicAtom(structure: Structure, unit: Unit.Atomic, builder: Fe
     if (element === Elements.C) {
       flag = true;
       eachBondedAtom(structure, unit, i, (unitB, indexB) => {
-        const elementB = typeSymbol(unitB, indexB);
-        if (elementB !== Elements.C && elementB !== Elements.H) flag = false;
+        if (typeSymbol(unitB, indexB) !== Elements.C && !isHydrogen(unitB, indexB)) flag = false;
       });
     } else if (element === Elements.F) {
       flag = true;

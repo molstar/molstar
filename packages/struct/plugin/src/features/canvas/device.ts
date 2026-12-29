@@ -120,6 +120,7 @@ export const DeviceParams = {
       'sphereRaster',
       'sphereRasterRadius',
       'sphereRasterObjects',
+      'levelSpread',
       'freezeLevels',
       'debugLevels',
     ]),

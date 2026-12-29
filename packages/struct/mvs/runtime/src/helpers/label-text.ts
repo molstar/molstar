@@ -3,6 +3,7 @@
  *
  * @author Adam Midlik <midlik@gmail.com>
  * @author David Sehnal <david.sehnal@gmail.com>
+ * @author Paul Pillot <paul.pillot@tandemai.com>
  */
 
 import { Sphere3D } from '@molstar/core/math/geometry';
@@ -52,7 +53,7 @@ export function textPropsForSelection(
 ): TextProps | undefined {
   const loc = StructureElement.Location.create(structure);
   const { units } = structure;
-  const { type_symbol } = StructureProperties.atom;
+  const { atomic_number } = StructureProperties.atom;
   tmpArray.length = 0;
   let includedElements = 0;
   let includedHeavyAtoms = 0;
@@ -83,7 +84,7 @@ export function textPropsForSelection(
         includedHeavyAtoms += nResidues * AVG_ATOMS_PER_RESIDUE;
       } else {
         // atomic
-        if (type_symbol(loc) !== 'H') includedHeavyAtoms++;
+        if (atomic_number(loc) !== 1) includedHeavyAtoms++;
       }
       includedElements++;
     }

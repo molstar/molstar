@@ -7,16 +7,17 @@
 import { isTimingMode } from '@molstar/core/util/debug';
 import { now } from '@molstar/core/util/now';
 import { idFactory } from '@molstar/core/util/id-factory';
-import type {
-  ComputeContext,
-  ComputeKernel,
-  KernelCode,
-  KernelSchema,
-  KernelValues,
-  StorageBuffer,
-  StorageTextureAccess,
-  TransientRange,
-  KernelRequest,
+import {
+  type ComputeContext,
+  type ComputeKernel,
+  type KernelCode,
+  type KernelRequest,
+  type KernelSchema,
+  type KernelValues,
+  type StorageBuffer,
+  type StorageTextureAccess,
+  StorageViewAlignment,
+  type TransientRange,
 } from '../compute.js';
 import { ValueCell } from '@molstar/core/util';
 import type { PendingWork } from '../pending-work.js';
@@ -83,6 +84,8 @@ const StorageBufferUsage =
 
 export interface WebGPUStorageBuffer extends StorageBuffer {
   getGPUBuffer: () => GPUBuffer;
+  /** what a bind group binds of it: one object as long as that is the same (compared, and a key, for bind groups) */
+  readonly binding: GPUBufferBinding;
   /** bumped when the GPU buffer is recreated (device loss) */
   readonly version: number;
 }
@@ -104,6 +107,7 @@ function createStorageBuffer(env: WebGPUComputeEnv, byteLength: number, label?: 
   }
   const create = () => env.device.createBuffer({ size: byteLength, usage: StorageBufferUsage, label });
   const gpuBuffer = create();
+  const binding: GPUBufferBinding = { buffer: gpuBuffer };
   const version = 0;
   let destroyed = false;
   env.stats.resourceCounts.storageBuffer += 1;
@@ -118,11 +122,13 @@ function createStorageBuffer(env: WebGPUComputeEnv, byteLength: number, label?: 
 
   const buffer: WebGPUStorageBuffer = {
     id: getNextStorageBufferId(),
+    label,
     byteLength,
     get version() {
       return version;
     },
     getGPUBuffer: () => gpuBuffer,
+    binding,
     write: (data, byteOffset = 0) => {
       range(byteOffset, data.byteLength);
       env.device.queue.writeBuffer(gpuBuffer, byteOffset, data.buffer, data.byteOffset, data.byteLength);
@@ -136,10 +142,10 @@ function createStorageBuffer(env: WebGPUComputeEnv, byteLength: number, label?: 
         srcByteOffset,
         length ?? Math.min(byteLength - srcByteOffset, target.byteLength - dstByteOffset),
       );
-      const dst = asWebGPUStorageBuffer(target).getGPUBuffer();
-      env.encode((encoder) => encoder.copyBufferToBuffer(gpuBuffer, srcByteOffset, dst, dstByteOffset, size));
+      const { buffer: dst, offset = 0 } = asWebGPUStorageBuffer(target).binding;
+      env.encode((encoder) => encoder.copyBufferToBuffer(gpuBuffer, srcByteOffset, dst, offset + dstByteOffset, size));
     },
-    readAsync: (byteOffset = 0, length?: number) => {
+    readAsync: (byteOffset = 0, length?: number, quiet?: boolean) => {
       const size = range(byteOffset, length);
       const { device } = env;
       const staging = device.createBuffer({ size, usage: BufferUsage.MAP_READ | BufferUsage.COPY_DST });
@@ -161,9 +167,12 @@ function createStorageBuffer(env: WebGPUComputeEnv, byteLength: number, label?: 
           env.byteCounts.pixelPack -= size;
           env.stats.resourceCounts.pixelPack -= 1;
         });
-      return env.pending.track(read, 'storage buffer read');
+      return env.pending.track(read, 'storage buffer read', { quiet });
     },
     getByteCount: () => byteLength,
+    get isDestroyed() {
+      return destroyed;
+    },
     destroy: () => {
       if (destroyed) return;
       destroyed = true;
@@ -174,6 +183,38 @@ function createStorageBuffer(env: WebGPUComputeEnv, byteLength: number, label?: 
   };
   StorageBuffers.add(buffer);
   return buffer;
+}
+
+/** `ComputeContext.createBufferView` */
+function createStorageBufferView(source: WebGPUStorageBuffer, offset: number): WebGPUStorageBuffer {
+  const byteLength = source.byteLength - offset;
+  if (offset < 0 || offset % StorageViewAlignment !== 0 || byteLength <= 0) {
+    throw new Error(`invalid view of a storage buffer at ${offset} of ${source.byteLength} bytes`);
+  }
+  const view: WebGPUStorageBuffer = {
+    id: getNextStorageBufferId(),
+    label: source.label,
+    byteLength,
+    get version() {
+      return source.version;
+    },
+    getGPUBuffer: source.getGPUBuffer,
+    binding: { ...source.binding, offset: (source.binding.offset ?? 0) + offset, size: byteLength },
+    write: (data, byteOffset = 0) => source.write(data, offset + byteOffset),
+    clear: (byteOffset = 0, length = byteLength - byteOffset) => source.clear(offset + byteOffset, length),
+    copyTo: (target, srcByteOffset = 0, dstByteOffset = 0, length?: number) =>
+      source.copyTo(target, offset + srcByteOffset, dstByteOffset, length),
+    readAsync: (byteOffset = 0, length = byteLength - byteOffset, quiet?: boolean) =>
+      source.readAsync(offset + byteOffset, length, quiet),
+    // counted with the source
+    getByteCount: () => 0,
+    get isDestroyed() {
+      return source.isDestroyed;
+    },
+    destroy: () => {},
+  };
+  StorageBuffers.add(view);
+  return view;
 }
 
 const BufferViews = new WeakMap<GPUBuffer, WebGPUStorageBuffer>();
@@ -193,12 +234,14 @@ export function getStorageBufferView(buffer: GPUBuffer): WebGPUStorageBuffer {
     byteLength: buffer.size,
     version: 0,
     getGPUBuffer: () => buffer,
+    binding: { buffer },
     write: notOwned,
     clear: notOwned,
     copyTo: notOwned,
     readAsync: notOwned,
     // counted with the render items
     getByteCount: () => 0,
+    isDestroyed: false,
     destroy: () => {},
   };
   StorageBuffers.add(view);
@@ -573,7 +616,7 @@ function createKernel<S extends KernelSchema>(
         entries.push({ binding: b.binding, resource: getLinearSampler(env.device) });
       } else if (b.kind === 'storage-buffer') {
         const buffer = asWebGPUStorageBuffer(values[b.name].ref.value as StorageBuffer);
-        entries.push({ binding: b.binding, resource: { buffer: buffer.getGPUBuffer() } });
+        entries.push({ binding: b.binding, resource: buffer.binding });
       } else {
         const texture = asWebGPUTexture(values[b.name].ref.value as never);
         const view = b.kind === 'texture' ? texture.getView() : texture.getAttachmentView();
@@ -668,6 +711,11 @@ export function createWebGPUComputeContext(env: WebGPUComputeEnv): ComputeContex
       ownBuffers.add(buffer);
       return buffer;
     },
+    createBufferView: (buffer, byteOffset) => {
+      const view = createStorageBufferView(asWebGPUStorageBuffer(buffer), byteOffset);
+      if (ownBuffers.has(buffer)) ownBuffers.add(view);
+      return view;
+    },
     tryCreateBuffer: async (byteLength, label) => {
       env.device.pushErrorScope('out-of-memory');
       const buffer = createStorageBuffer(env, byteLength, label);
@@ -694,6 +742,9 @@ export function createWebGPUComputeContext(env: WebGPUComputeEnv): ComputeContex
     beginComputePass: (options) => env.beginComputePass(options),
     endComputePass: () => env.endComputePass(),
     submit: () => env.flush(),
+    get submitCount() {
+      return env.getSubmitCount();
+    },
     writeTransient: (data, alignment) => transient.write(data, alignment),
   };
 }

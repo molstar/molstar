@@ -49,6 +49,21 @@ function createMembers(n: number) {
   return members;
 }
 
+/** a member's values of `count` spheres, colored and marked as `createMembers`' */
+function createSpheres(count: number) {
+  const builder = SpheresBuilder.create(count);
+  for (let i = 0; i < count; ++i) builder.add(i, 0, 0, i);
+  const values = Spheres.Utils.createValuesSimple(
+    builder.getSpheres(),
+    PD.getDefaultValues(Spheres.Params),
+    ColorNames.orange,
+    1,
+  ) as unknown as MergeableValues;
+  ValueCell.update(values.colorType, 'instance');
+  ValueCell.update(values.markerType, 'instance');
+  return values;
+}
+
 /** the store's counts as the members' instance counts */
 function setCounts(members: readonly MergeableValues[], counts: number[]) {
   counts.forEach((c, i) => ValueCell.updateIfChanged(members[i].instanceCount, c));
@@ -66,15 +81,12 @@ function createSource(capacity: number): MergedInstanceSource {
         format: undefined,
         records: new Uint32Array(0),
         pageCapacity: 0,
-        runs: new Uint32Array(0),
-        runCapacity: 0,
-        extras: new Uint32Array(0),
-        extraCapacity: 0,
+        members: [],
         values: [],
         pageCount: 0,
         pool: { centers: new Float64Array(0), count: 0, counts: new Int32Array(0) },
       },
-      takeChanges: () => ({ written: [], released: [], runs: [], extras: [], grown: false }),
+      takeChanges: () => ({ written: [], released: [], grown: false }),
       reaches: [],
     },
   };
@@ -136,6 +148,25 @@ describe('merged values of an instance source', () => {
     expect(values.tColor.ref.value).toBe(color);
     // nothing changed: no layout
     expect(merged.sync()).toBe(false);
+  });
+
+  it("takes the averages of the members' layers changed with an instance count, as those changed alone", () => {
+    const members = createMembers(3);
+    setCounts(members, [2, 2, 0]);
+    const merged = createMergedValues('spheres', members[0], members, true, false, createSource(64));
+    const names = ['transparencyAverage', 'transparencyMin', 'emissiveAverage', 'wiggleAverage'] as const;
+    /** the object's, of members that all have `value` */
+    const sync = (value: number) => {
+      for (const m of members) for (const name of names) ValueCell.update(m[name], value);
+      merged.sync();
+      return names.map((name) => merged.values[name].ref.value);
+    };
+    expect(sync(0.75)).toEqual([0.75, 0.75, 0.75, 0.75]);
+    expect(sync(0.5)).toEqual([0.5, 0.5, 0.5, 0.5]);
+    // a page added
+    setCounts(members, [2, 5, 0]);
+    expect(sync(0.25)).toEqual([0.25, 0.25, 0.25, 0.25]);
+    expect(merged.values.instanceCount.ref.value).toBe(7);
   });
 
   it('finds the member of the most levels once a sync, again after one its levels changed by', () => {
@@ -300,18 +331,7 @@ describe('merged values of an instance source', () => {
     const before = geometryArrays(values) as SegmentedArray[];
     // a member of another geometry, more vertices than the arrays have room for (at least 16k)
     const count = 20_000;
-    const builder = SpheresBuilder.create(count);
-    for (let i = 0; i < count; ++i) builder.add(i, 0, 0, i);
-    const p = PD.getDefaultValues(Spheres.Params);
-    const big = Spheres.Utils.createValuesSimple(
-      builder.getSpheres(),
-      p,
-      ColorNames.orange,
-      1,
-    ) as unknown as MergeableValues;
-    ValueCell.update(big.colorType, 'instance');
-    ValueCell.update(big.markerType, 'instance');
-    fill(members[1], big);
+    fill(members[1], createSpheres(count));
     merged.replaceGeometry(1);
     merged.sync();
     const after = geometryArrays(values) as SegmentedArray[];
@@ -330,6 +350,55 @@ describe('merged values of an instance source', () => {
     after.forEach((a, k) => {
       if (k !== i) expect(a).toBe(before[k]);
     });
+  });
+
+  it("lays a source's arrays out with next to no room to spare (a list given whole), half again once outgrown", () => {
+    const members = createMembers(3);
+    setCounts(members, [1, 1, 0]);
+    // more than twice the room to spare, so that half as much again is told from it
+    const count = 40_000;
+    fill(members[0], createSpheres(count));
+    const merged = createMergedValues('spheres', members[0], members, true, false, createSource(64));
+    const values = merged.values as unknown as Record<string, ValueCell<unknown>>;
+    const getPositions = () => (values.tPositionGroup.ref.value as { array: SegmentedArray }).array;
+    const getUsed = (a: SegmentedArray) => Math.max(...a.parts.map((p) => p.offset + p.count));
+    expect(getUsed(getPositions())).toBeGreaterThanOrEqual(count * 4);
+    expect(getPositions().length - getUsed(getPositions())).toBe((1 << 14) * 4);
+
+    fill(members[1], createSpheres(count));
+    merged.replaceGeometry(1);
+    merged.sync();
+    const used = getUsed(getPositions());
+    expect(used).toBeGreaterThanOrEqual(2 * count * 4);
+    expect(getPositions().length).toBe(Math.ceil(used / 4 + used / 8) * 4);
+  });
+
+  it("writes a surface's group offset to its segment row, laid out whole and after the others'", () => {
+    const members = createMembers(4) as (MergeableValues & { dIsoArena?: ValueCell<boolean> })[];
+    // as a surface in the vertex arena, by its define alone
+    for (const m of members) m.dIsoArena = ValueCell.create(true);
+    setCounts(members, [1, 1, 1, 0]);
+    // past 16 bits
+    [70_000, 3, 500, 1].forEach((c, i) => ValueCell.update(members[i].uGroupCount, c));
+    const merged = createMergedValues('spheres', members[0], members, true, false, createSource(64));
+    const { segments, values } = merged;
+    const offsets = () => {
+      const { array } = (values as unknown as { tSegment: ValueCell<{ array: Float32Array }> }).tSegment.ref.value;
+      return members.map((_, i) => {
+        const o = (i * SegmentTexels + 4) * 4;
+        return array[o] * 65536 + array[o + 1];
+      });
+    };
+    expect(segments.groupBases).toEqual([0, 70_000, 70_003, 70_503]);
+    expect(offsets()).toEqual(segments.groupBases);
+    const [other] = createMembers(1) as typeof members;
+    other.dIsoArena = ValueCell.create(true);
+    ValueCell.update(other.uGroupCount, 40);
+    fill(members[1], other);
+    merged.replaceGeometry(1);
+    merged.sync();
+    expect(segments.groupBases).toEqual([0, 70_504, 70_003, 70_503]);
+    expect(offsets()).toEqual(segments.groupBases);
   });
 
   it("lays out a member's new geometry after the others', theirs kept; the draws' max of the live ones", () => {

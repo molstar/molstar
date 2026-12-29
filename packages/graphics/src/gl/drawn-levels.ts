@@ -23,7 +23,13 @@ export interface DrawnSegments {
    * coarser one's where none is made at it); none: the list's
    */
   getLevel(segment: number, j: number): number | undefined;
+  /** the segment of an instance (a list's of the CPU's culling, `baseInstances`) */
   ofInstance(instance: number): number;
+  /**
+   * the segment of an instance by what `classIndices` hold of it (`CulledData`), of the slots as they are now: taken
+   * before the indices are read back, which may take the object's next update
+   */
+  getOfSlot(): (slot: number) => number;
   /** the instances drawn by a list whose records are of several segments each (`MergedCuller.getClassIndices`) */
   classIndices(list: MultiDrawBaseData): StorageBuffer | undefined;
   /** where the cull counted them by segment itself (`MergedCuller.getClassCounts`): not read an instance at a time */
@@ -65,7 +71,11 @@ export async function readDrawnLevels(draws: Iterable<ObjectDraws>): Promise<Dra
   const buffers = new Map<StorageBuffer, Promise<Uint32Array>>();
   const readBuffer = (buffer: StorageBuffer) => {
     let read = buffers.get(buffer);
-    if (!read) buffers.set(buffer, (read = buffer.readAsync().then((data) => new Uint32Array(data))));
+    if (!read) {
+      // quiet: no frame depends on it (`PendingWork.track`)
+      read = buffer.readAsync(undefined, undefined, true).then((data) => new Uint32Array(data));
+      buffers.set(buffer, read);
+    }
     return read;
   };
   for (const { kind, lists, segments, instanceCount } of draws) {
@@ -110,6 +120,7 @@ export async function readDrawnLevels(draws: Iterable<ObjectDraws>): Promise<Dra
         const records = indirect.records?.slice(0, count) ?? Uint32Array.from({ length: count }, (_, i) => i);
         const indices = segments?.classIndices(list);
         const instances = indices && readBuffer(indices);
+        const ofSlot = indices && segments!.getOfSlot();
         if (segments && !indices) for (const r of records) getLevel(r);
         reads.push(
           Promise.all([readBuffer(indirect.buffer), instances]).then(([args, drawn]) => {
@@ -124,7 +135,7 @@ export async function readDrawnLevels(draws: Iterable<ObjectDraws>): Promise<Dra
               else {
                 const base = args[o + words - 1];
                 for (let i = base; i < base + copies; ++i) {
-                  add(kind, getLevel(segments.ofInstance(drawn[i] & ~CulledRegionAnyLevel)), 1);
+                  add(kind, getLevel(ofSlot!(drawn[i] & ~CulledRegionAnyLevel)), 1);
                 }
               }
             }

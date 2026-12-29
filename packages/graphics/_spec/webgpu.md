@@ -18,7 +18,11 @@
 - **An item invalidates the recordings it is drawn in** (`RecordingToken`) where what they bind or hold changes: a range
   moved, a count, a program, a texture. The draw list's own check compares versions of the cells, and a draw before the
   update has already seen those.
+- **Layers several items read tell each of them** (`LayerPages.placement`): the update of one of the items moves them,
+  the others compare the place with the one they last bound. Why: held once, no cell of theirs says that they moved.
 - **Data written in place invalidates nothing**: the recording replays with it, and hovers and animations stay cheap.
+- **Nothing is recorded where a device's bundles forget their dynamic offsets after a draw** (`testBundleDraws`, probed;
+  drawn directly until known). Why: Safari up to 27.2 does, and drew nothing right once a view came to rest.
 - `recordRenderBundle`'s caller has no token: it replays its bundle only while no item in it is updated.
 
 ## 3. The canvas's image, kept

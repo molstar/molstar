@@ -528,12 +528,12 @@ export class MarkingPass {
   redraw(ctx: RenderContext, props: Props, offsets: number[][], restart: boolean, samples: number): boolean {
     if (!this.base) return false;
 
-    // a view culled on the GPU since the last render (a ray's pick) left the objects culled there with its lists: this
-    // view's again, no pass open (the pyramid the last render's, set by the caller)
+    // the objects another view was culled for since the last render (a ray's pick), or that changed: for this one again
+    // as that render did, by its depth levels (the caller's: hidden marks shown as in it)
     const { renderer, camera, scene, frame } = ctx;
-    if (!(camera instanceof StereoCamera) && renderer.isGpuCullStale(scene.primitives, frame)) {
+    if (!(camera instanceof StereoCamera) && MarkingPass.hasMarking(scene, props)) {
       renderer.update(camera, scene, frame);
-      renderer.prepareCull(scene.primitives, false, false);
+      renderer.prepareCull(scene.primitives);
     }
 
     if (isTimingMode) this.graphics.timer.group('MarkingPass.redraw');

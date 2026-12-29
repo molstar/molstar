@@ -61,7 +61,7 @@ export function UnitsLevelsRepresentation<P extends StructureParams>(
   const serialize = Representation.createUpdateQueue();
   const currentState = StructureRepresentationStateBuilder.create();
   let currentTheme = Theme.createEmpty();
-  let currentGraphics: GraphicsContext | undefined;
+  let currentGraphics: GraphicsContext | undefined = ctx.graphics;
   let objectsChanged: (() => void) | undefined;
   let destroyed = false;
 
@@ -86,7 +86,10 @@ export function UnitsLevelsRepresentation<P extends StructureParams>(
     stateless.add(repr);
     repr.setTheme(currentTheme);
     if (currentGraphics) repr.setGraphics?.(currentGraphics);
-    repr.setObjectsChanged?.(() => objectsChanged?.());
+    repr.setObjectsChanged?.(() => {
+      markPartial();
+      objectsChanged?.();
+    });
     // the coarsest (of every unit) stays the last
     reprs.unshift(repr);
     return repr;
@@ -94,6 +97,12 @@ export function UnitsLevelsRepresentation<P extends StructureParams>(
   add();
 
   const coarsest = () => reprs.length - 1;
+
+  /** the finer levels' objects hold units near the view the coarsest holds too: no new content a camera resets to */
+  function markPartial() {
+    for (let j = 0; j < coarsest(); ++j) for (const ro of reprs[j].renderObjects) ro.state.partial = true;
+  }
+
   const told = () => {
     if (objectsChanged) objectsChanged();
     else updated.next(version++);
@@ -115,13 +124,14 @@ export function UnitsLevelsRepresentation<P extends StructureParams>(
       }
       for (let j = 0; j < reprs.length; ++j) geometryState.add(j, reprs[j].geometryVersion);
       geometryState.snapshot();
+      markPartial();
       return true;
     },
     written: (level) => reprs[level]?.valuesWritten(),
     told,
     retell() {
       const repr = reprs[coarsest()];
-      repr.setView({ levels: levels.getViewLevels(levelProps)!, tell: onDemand.tell, whenMade, letGoAll });
+      repr.setView({ levels: levels.getViewLevels(levelProps)!, tell: onDemand.tell, whenMade, letGoAll, holdFinest });
       repr.valuesWritten();
       told();
     },
@@ -132,6 +142,16 @@ export function UnitsLevelsRepresentation<P extends StructureParams>(
   /** what the views told want made (`UnitsView.whenMade`): the finer levels' units, read as drawing */
   const whenMade = () => onDemand.whenSettled();
   const letGoAll = () => onDemand.letGoAll();
+  /**
+   * every unit at its finest level (`UnitsView.holdFinest`); none of a quality by the structure's size: its coarsest
+   * is the grid the whole structure affords, what it is made at without levels
+   */
+  const holdFinest = () => onDemand.holdFinest(getHeldUnits());
+  function getHeldUnits() {
+    if ((currentProps as { quality?: string }).quality === 'auto' || !currentData) return [];
+    const repr = reprs[coarsest()];
+    return currentData.unitSymmetryGroups.map((g) => g.units[0].id).filter((id) => repr.getUnitValues(id));
+  }
 
   return {
     label,
@@ -162,7 +182,8 @@ export function UnitsLevelsRepresentation<P extends StructureParams>(
       }
       // the same object over its updates, as `createMulti`'s: what compares props by identity sees none changed
       Object.assign(currentProps, props);
-      const next = levels.getLevels(currentProps, data ?? currentData);
+      // without a context no view wants the finer levels: the props' own quality alone
+      const next = currentGraphics ? levels.getLevels(currentProps, data ?? currentData) : [currentProps];
 
       const task = Task.create(`Creating or updating '${label}' representation`, async (runtime) => {
         if (data) currentData = data;
@@ -188,16 +209,21 @@ export function UnitsLevelsRepresentation<P extends StructureParams>(
           for (let j = 0; j <= c; ++j) {
             const repr = reprs[j];
             repr.setUnits(j < c ? new Set(onDemand.getHeld(j)) : undefined);
-            repr.setView(j === c && view ? { levels: view, tell: onDemand.tell, whenMade, letGoAll } : undefined);
+            repr.setView(
+              j === c && view ? { levels: view, tell: onDemand.tell, whenMade, letGoAll, holdFinest } : undefined,
+            );
             await repr.createOrUpdate(next[j], currentData).runInContext(runtime);
             if (stateless.delete(repr) && currentData) repr.setState(currentState);
             geometryState.add(j, repr.geometryVersion);
           }
           geometryState.snapshot();
+          markPartial();
         } finally {
           // also where an update threw: a level made again read anew before it draws (`refreshAll`)
           onDemand.setPaused(false);
           onDemand.refreshAll();
+          // held while updated (an export's): the levels made anew at their finest too
+          onDemand.holdAgain(getHeldUnits());
         }
         if (removed) objectsChanged?.();
         updated.next(version++);
@@ -234,6 +260,8 @@ export function UnitsLevelsRepresentation<P extends StructureParams>(
     setState: (state) => {
       StructureRepresentationStateBuilder.update(currentState, state);
       for (let i = 0, il = reprs.length; i < il; ++i) reprs[i].setState(state);
+      // a layer may regroup the units into other objects
+      markPartial();
     },
     setTheme: (theme: Theme) => {
       currentTheme = theme;

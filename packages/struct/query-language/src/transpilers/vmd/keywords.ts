@@ -4,6 +4,7 @@
  * @author Alexander Rose <alexander.rose@weirdbyte.de>
  * @author Panagiotis Tourlas <panagiot_tourlov@hotmail.com>
  * @author David Sehnal <david.sehnal@gmail.com>
+ * @author Paul Pillot <paul.pillot@tandemai.com>
  *
  * Adapted from MolQL project
  */
@@ -208,6 +209,8 @@ export const keywords: KeywordDict = {
     '@desc': '"not (protein or nucleic)"',
     map: () => h.invertExpr(B.struct.combinator.merge([proteinExpr(), nucleicExpr()])),
   },
+  // Parity with VMD, whose `hydrogen` is this atom-name pattern: it ignores D and T (atoms named D...). Every hydrogen
+  // isotope is `atomicnumber 1`; H alone, `element H`.
   hydrogen: {
     '@desc': 'name "[0-9]?H.*"',
     map: () => B.struct.generator.atomGroups({ 'atom-test': hydrogenTest() }),

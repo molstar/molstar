@@ -109,6 +109,19 @@ describe('getSceneOccluder', () => {
     expect(getSceneOccluder([object(near, one, gridOne, 1), object(far, one, gridOne, 1)])?.range).toEqual(Every);
   });
 
+  it("reads ranges by size on screen in the view's scale, none where it is not known", () => {
+    const list = {};
+    const screen = (lod: ArrayLike<number>) => [...Array.from(lod), 1];
+    const [n, f] = VisualBands.handOverScreen([0.1], 0.4);
+    const objects = [object(screen(n), list, gridOf()), object(screen(f), list)];
+    expect(getSceneOccluder(objects, false, 0.001)?.range).toEqual(Every);
+    const near = getSceneOccluder(objects.slice(0, 1), false, 0.001)!.range;
+    expect(near[0]).toBe(0);
+    expect(near[1]).toBeCloseTo(80, 6);
+    expect(getSceneOccluder(objects.slice(0, 1), false, 0.002)!.range[1]).toBeCloseTo(40, 6);
+    expect(getSceneOccluder(objects)).toBeUndefined();
+  });
+
   it('is asked for one drawn at every distance alone', () => {
     const list = {};
     const objects = [object(near, list, gridOf()), object(far, list)];

@@ -7,7 +7,7 @@
 
 import type { ValueCell } from '@molstar/core/util';
 import { idFactory } from '@molstar/core/util/id-factory';
-import { BoxItems, type ItemIndexPattern, LineItems, QuadItems, TubeCountItems } from './quad-indices.js';
+import { type ItemIndexPattern, LineItems, QuadItems, TubeCountItems } from './quad-indices.js';
 
 export type DefineKind = 'boolean' | 'string' | 'number';
 export type DefineType = boolean | string;
@@ -46,7 +46,7 @@ export interface ShaderCode {
   readonly extensions: ShaderExtensions;
   readonly ignoreDefine?: IgnoreDefine;
   /**
-   * The pattern of items of six vertex ids without elements (quads, boxes): drawn indexed by the context's shared
+   * The pattern of items of six vertex ids without elements (quads, lines): drawn indexed by the context's shared
    * indices of the pattern (`quad-indices.ts`)
    */
   readonly itemIndices?: ItemIndexPattern;
@@ -114,7 +114,7 @@ export const CylindersShaderCode = ShaderCode(
   'cylinders',
   { fragDepth: 'required', drawBuffers: 'optional', shaderTextureLod: 'optional' },
   ignoreDefine,
-  BoxItems,
+  QuadItems,
 );
 /** tubes: counted by their coarsest grid's pattern, drawn by a level's (`ItemLevelsSchema`); WGSL's alone */
 export const TubesShaderCode = ShaderCode(

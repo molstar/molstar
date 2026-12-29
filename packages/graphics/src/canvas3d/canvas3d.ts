@@ -13,8 +13,7 @@ import { BehaviorSubject, type Observable, Subject, debounceTime, merge } from '
 import type { PickingId } from '@molstar/graphics/geo/geometry/picking';
 import type { GraphicsRenderObject } from '@molstar/graphics/gl/render-object';
 import { type Frame, createFrame } from '@molstar/graphics/gl/renderable';
-import { type ColorSpace, getEnvironmentMode, RendererParams, type RendererStats } from '@molstar/graphics/gl/renderer';
-import { getHdrColorType } from './passes/hdr.js';
+import { getEnvironmentMode, RendererParams, type RendererStats } from '@molstar/graphics/gl/renderer';
 import { MaxLightCount } from '@molstar/graphics/gl/renderable/schema';
 import { Scene } from '@molstar/graphics/gl/scene';
 import { type PrecompileList, PrecompileRecorder } from '@molstar/graphics/gl/precompile';
@@ -39,7 +38,15 @@ import { StereoCamera } from './camera/stereo.js';
 import type { CameraTransitionManager } from './camera/transition.js';
 import type { TransitionTrajectory } from './camera/transition-functions.js';
 import { Viewport } from './camera/util.js';
-import { setViewFrame } from './util.js';
+import {
+  cancelAnimationFrame,
+  requestAnimationFrame,
+  setDrawnViewport,
+  setViewFrame,
+  untilPolled,
+  syncCanvasBackground,
+  untilAborted,
+} from './util.js';
 import { TrackballControls } from './controls/trackball.js';
 import { isCameraAxesLoci } from './helper/camera-helper.js';
 import type { DebugRegistry } from './helper/debug-registry.js';
@@ -89,7 +96,7 @@ import {
 } from './canvas3d-params.js';
 import { ImagePass, type ImageProps } from './passes/image.js';
 import { isMaterialColorMarker } from './passes/marking.js';
-import { createSupportedPropsLimiter } from './passes/supported-props.js';
+import { createColorSpaceLimiter, createSupportedPropsLimiter } from './passes/supported-props.js';
 import { EffectList } from './effects/effect-list.js';
 import { createEffectPointer, readsPointer, releasePointer, updatePointer } from './effects/effect.js';
 import type { MultiSampleHelper, MultiSamplePass } from './passes/multi-sample.js';
@@ -98,6 +105,7 @@ import { FrameProductTable, type FrameProducts } from './passes/products.js';
 import { createCanvas3DCameraReset } from './camera-reset.js';
 import { createCanvas3DContextParts, disposeCanvas3DContextParts } from './context-parts.js';
 import { createCanvas3DFrameRender } from './frame-render.js';
+import { FrameRequests } from './frame-requests.js';
 import type { PickQueryHit } from './helper/pick-helper.js';
 import { getJitterOffsets } from './passes/jitter.js';
 import { OverlayPass } from './passes/overlay.js';
@@ -105,7 +113,7 @@ import type { Canvas3DLayers } from './layers.js';
 import { type Canvas3DFrame, createCanvas3DFrameEvents } from './frame-events.js';
 import { EnvironmentImages } from './environment-images.js';
 import type { Canvas3DParts } from './parts.js';
-import { createCanvas3DPreparer, getSceneGlobals } from './prepare.js';
+import { createCanvas3DPreparer, getSceneGlobals, LevelsWaitMs, MaxCommitHoldMs, MaxFrameHoldMs } from './prepare.js';
 import { logCanvas3DStats } from './console-stats.js';
 import { createCanvas3DRepresentations } from './representations.js';
 import { createCanvas3DMarks } from './marks.js';
@@ -356,6 +364,13 @@ interface Canvas3D {
    */
   whenLevelsMade(options?: { maxMs?: number; anew?: boolean }): Promise<boolean>;
   /**
+   * Settles once the finest level of detail of all that is visible, in the view or not, is made where it is made as a
+   * view wants it (structures'; `MergedWants.holdFinest`): kept until the function given is called, whatever the memory
+   * for levels. For what reads the render objects (`getRenderObjects` after it: a geometry export). Rejects where
+   * `signal` aborts meanwhile, nothing held then
+   */
+  holdFinestLevels(signal?: AbortSignal): Promise<() => void>;
+  /**
    * The copies in the current view at each level of detail, by the kind of geometry, nothing drawn: for debugging and
    * tests, a pass over the scene's objects and a read back. The levels as made now (`whenLevelsMade` before for the
    * settled view's), what hides a copy not looked at (`DrawnLevels`, `levels-of-detail.md §9`)
@@ -386,46 +401,6 @@ interface Canvas3D {
   };
 
   dispose(): void;
-}
-
-const requestAnimationFrame =
-  typeof window !== 'undefined'
-    ? window.requestAnimationFrame
-    : (f: (time: number) => void) => setImmediate(() => f(Date.now())) as unknown as number;
-const cancelAnimationFrame =
-  typeof window !== 'undefined'
-    ? window.cancelAnimationFrame
-    : (handle: number) => clearImmediate(handle as unknown as NodeJS.Immediate);
-
-/** Longest time `Canvas3D.whenLevelsMade` waits by default: as an image does (`ImageWaitTimes`) */
-const LevelsWaitMs = 10_000;
-
-/** Longest time frames wait for the work a props change started, see `holdFramesUntilPrepared` */
-const MaxFrameHoldMs = 1000;
-/**
- * Longest time frames wait for the pipelines of objects a commit added (`prepareObjects` requested them while they
- * built): a representation appears whole rather than in parts (spheres before their cylinders) where they compile
- * within it (most do, 50-100 ms), without stalling the canvas long for a large one (a 3j3q cartoon, 1.1 s)
- */
-const MaxCommitHoldMs = 200;
-
-function syncCanvasBackground(canvas: HTMLCanvasElement | undefined, canvasProps: Canvas3DProps) {
-  // A HeadlessPluginContext has no HTML canvas to style.
-  if (!canvas) return;
-  if (canvasProps.transparentBackground && canvasProps.checkeredTransparentBackground) {
-    Object.assign(canvas.style, {
-      'background-image':
-        'linear-gradient(45deg, lightgrey 25%, transparent 25%, transparent 75%, lightgrey 75%, lightgrey), linear-gradient(45deg, lightgrey 25%, transparent 25%, transparent 75%, lightgrey 75%, lightgrey)',
-      'background-size': '60px 60px',
-      'background-position': '0 0, 30px 30px',
-    });
-  } else {
-    Object.assign(canvas.style, {
-      'background-image': '',
-      'background-size': '',
-      'background-position': '',
-    });
-  }
 }
 
 namespace Canvas3D {
@@ -472,17 +447,7 @@ namespace Canvas3D {
       supportedPropsLimiter(p, effects.all, passes.set);
     }
     limitToSupported(p);
-    /**
-     * Linear colour needs half-float colour targets (8-bit linear bands in the darks): display where the
-     * context has none it filters, said once
-     */
-    let linearNoted = false;
-    function limitColorSpace<R extends { colorSpace?: ColorSpace }>(r: R): R {
-      if (r.colorSpace !== 'linear' || getHdrColorType(graphics) !== 'uint8') return r;
-      if (!linearNoted) console.info('Not supported by the graphics backend, turned off: linear colour space');
-      linearNoted = true;
-      return { ...r, colorSpace: 'display' };
-    }
+    let limitColorSpace = createColorSpaceLimiter(graphics);
     p.renderer = limitColorSpace(p.renderer);
     const a = { ...deepClone(DefaultCanvas3DAttribs), ...deepClone(attribs) };
 
@@ -502,15 +467,17 @@ namespace Canvas3D {
     // the frame (`props.viewport`) and what of it is drawn: its part inside the drawing buffer (`updateViewport`)
     const viewFrame = Viewport.create(0, 0, 128, 128);
     const viewCrop = Camera.Crop();
-    const tmpViewport = Viewport.zero();
+    const drawn = Viewport.zero();
     let x = 0;
     let y = 0;
     let width = 128;
     let height = 128;
 
-    let forceNextRender = false;
-    /** only the output-phase effects asked for a frame (`EffectView.requestOutputFrame`): not the scene */
-    let outputFrameRequested = false;
+    /** the drawing buffer's size the viewport was last taken from (`updateViewport`) */
+    let sizedWidth = 0;
+    let sizedHeight = 0;
+
+    const requests = new FrameRequests();
     let currentTime = 0;
 
     // The idle state (`isIdle`): set by a tick that found nothing to do, cleared, with one `wake`, by whatever gives the
@@ -532,8 +499,7 @@ namespace Canvas3D {
     let output: 'drawing-buffer' | RenderTarget = 'drawing-buffer';
 
     syncCanvasBackground(canvas, p);
-    // the canvas may have been sized since the context made its passes
-    passes.syncSize();
+    // (the passes with it: the canvas may have been sized since the context made them)
     updateViewport();
     const scene = Scene.create(graphics, passes.draw.transparency, {
       dColorMarker: isMaterialColorMarker(p.renderer, p.marking),
@@ -563,8 +529,15 @@ namespace Canvas3D {
 
     const controls = TrackballControls.create(input, camera, scene, p.trackball, a.trackball);
     const helper = new Helper(graphics, scene, p);
+    /** what changes what is shown but the camera and the scene's objects: props set, an animation's and XR's frames */
+    let otherChanges = 0;
+    /** the occlusion tests told what is shown now (a sum of counts, all advancing): as a frame starts, as it is culled */
+    const tellShown = () => hiZ.setShown(camera.viewVersion + scene.contentVersion + otherChanges);
     /** the depth pyramid of the previous frame, for GPU culling (`Renderer.setOcclusionPyramid`) */
-    const getOcclusionPyramid = () => hiZ.gpuPyramid;
+    const getOcclusionPyramid = () => {
+      tellShown();
+      return hiZ.gpuPyramid;
+    };
     const pickOptions = {
       pickPadding: p.pickPadding,
       maxAsyncReadLag: DefaultPickOptions.maxAsyncReadLag,
@@ -730,23 +703,23 @@ namespace Canvas3D {
         p.transparentBackground = xrPassthrough;
       }
 
-      const markingUpdated = marks.resolve() && (renderer.props.colorMarker || p.marking.enabled);
       // the frame's draw of them requested by what changed them (a read back settled: `requestDraw`), not forced here:
-      // a mark's values are drawn by its marking alone
+      // a mark's values are drawn by its marking alone. Before the marks, whose update takes every changed object's and
+      // is no change of what is drawn (`Scene.contentVersion`)
       applyChangedValues();
+      const markingUpdated = marks.resolve() && (renderer.props.colorMarker || p.marking.enabled);
 
       controls.update(currentTime);
-      const cameraChanged = camera.update();
+      // moved since the last frame, also where an update outside of one found it (a host's, `prepareView`)
+      const cameraChanged = camera.update() || history.hasMoved(camera);
       // the scale line at the camera, before the frame's passes (a few operations when unchanged)
       helper.scaleLine.update(camera, helper.screen.pixelRatio);
       const xrChanged = xrManager.update(xrFrame);
       if (!xrChanged && xrFrame) return false;
 
       const activeAnimation = renderer.props.enableAnimation && scene.hasAnimation;
-      const shouldRender = force || cameraChanged || resized || forceNextRender || xrChanged || activeAnimation;
-      forceNextRender = false;
-      const outputOnly = outputFrameRequested && !shouldRender;
-      outputFrameRequested = false;
+      const shouldRender = requests.takeScene(force || cameraChanged || resized || xrChanged || activeAnimation);
+      const outputOnly = requests.takeOutput() && !shouldRender;
       if (helper.stats.isEnabled) helper.stats.update(now());
 
       // only a new frameId when something that can affect culling actually changed, so idle
@@ -755,6 +728,8 @@ namespace Canvas3D {
         frame = createFrame();
         if (isDebugMode) console.log('New frame');
       }
+      if (activeAnimation || xrChanged) otherChanges += 1;
+      tellShown();
 
       const didRender = renderFrame(shouldRender, cameraChanged, xrChanged, xrFrame, markingUpdated, plan, outputOnly);
 
@@ -829,11 +804,13 @@ namespace Canvas3D {
       isActivelyInteracting: () => isActivelyInteracting,
       isControlsAnimating: () => controls.isAnimating,
       isMarkingHelperUpdated: () => marks.helperUpdated,
-      requestFrame: () => {
-        forceNextRender = true;
+      requests,
+      didMove: () => {
+        frame = createFrame();
+        helper.scaleLine.update(camera, helper.screen.pixelRatio);
       },
       requestOutputFrame: () => {
-        outputFrameRequested = true;
+        requests.requestOutput();
         busy();
       },
       didDrawFrame: (drawn) => {
@@ -947,7 +924,7 @@ namespace Canvas3D {
       if (drawPaused || isContextLost) return false;
       syncOverlayDrawn();
       if (propsPreparing > 0 || commitHolding > 0 || !shaderManager.finalizeRequired(options?.isSynchronous)) {
-        forceNextRender = true;
+        requests.request();
         return false;
       }
       // a frame's time on the CPU for the stats display: read only where it is on
@@ -981,8 +958,7 @@ namespace Canvas3D {
 
     /** whether a tick would draw: requested, changes pending, moving, accumulating (`Canvas3D.wantsFrames`) */
     function wantsDraw() {
-      if (forceNextRender || forceDrawAfterAllCommited || cameraReset.requested || resizeRequested) return true;
-      if (outputFrameRequested) return true;
+      if (requests.isPending || forceDrawAfterAllCommited || cameraReset.requested || resizeRequested) return true;
       if (marks.pending || scene.needsCommit) return true;
       if (camera.transition.inTransition || controls.isAnimating || controls.isMoving || isActivelyInteracting) {
         return true;
@@ -1055,24 +1031,16 @@ namespace Canvas3D {
     function queryPoints(points: readonly Vec2[]): Promise<readonly (PickQueryHit | undefined)[]> {
       const none = () => points.map(() => undefined);
       if (graphics.isContextLost || points.length === 0) return Promise.resolve(none());
+      syncPickSize();
       shaderManager.finalize(['pick'], true);
       const cam = p.camera.stereo.name === 'on' ? stereoCamera : camera;
       const poll = pickHelper.query(points, cam, frame);
-      return new Promise((resolve) => {
-        const check = () => {
-          // the context lost meanwhile (and not restored, which disposes the helper and ends the poll): no read comes
-          if (isContextLost || graphics.isContextLost) return resolve(none());
-          const result = poll();
-          if (result !== 'pending') return resolve(result ?? none());
-          if (typeof requestAnimationFrame !== 'undefined') requestAnimationFrame(check);
-          else setTimeout(check, 16);
-        };
-        check();
-      });
+      // the context lost meanwhile (and not restored, which disposes the helper and ends the poll): no read comes
+      return untilPolled(() => (isContextLost || graphics.isContextLost ? undefined : poll())).then((r) => r ?? none());
     }
 
     function requestDraw() {
-      forceNextRender = true;
+      requests.request();
       busy();
     }
 
@@ -1102,7 +1070,7 @@ namespace Canvas3D {
       cameraReset.afterMove();
       hiZ.tick();
       // the last frame culled against older levels, these of its view arrived: drawn again (`HiZPass.noteCulled`)
-      if (hiZ.takeCatchUp()) forceNextRender = true;
+      if (hiZ.takeCatchUp()) requests.requestFollowUp();
 
       // the caller draws (`renderView`): idle where nothing would be drawn or completed
       if (!options?.manualDraw) renderView({ isSynchronous: options?.isSynchronous, xrFrame: options?.xrFrame });
@@ -1157,10 +1125,11 @@ namespace Canvas3D {
 
     function identify(target: Vec2 | Ray3D): PickResult {
       if (graphics.isContextLost) return undefined;
+      syncPickSize();
       shaderManager.finalize(['pick'], true);
 
       if ('origin' in target) {
-        return rayHelper.identify(target, camera);
+        return rayHelper.identify(target, camera, xrManager.session ? stereoCamera.left : undefined);
       } else {
         const cam = p.camera.stereo.name === 'on' ? stereoCamera : camera;
         return pickHelper.identify(target[0], target[1], cam, frame);
@@ -1169,10 +1138,11 @@ namespace Canvas3D {
 
     function asyncIdentify(target: Vec2 | Ray3D): AsyncPickData | undefined {
       if (graphics.isContextLost) return undefined;
+      syncPickSize();
       shaderManager.finalize(['pick'], true);
 
       if ('origin' in target) {
-        return rayHelper.asyncIdentify(target, camera);
+        return rayHelper.asyncIdentify(target, camera, xrManager.session ? stereoCamera.left : undefined);
       } else {
         const cam = p.camera.stereo.name === 'on' ? stereoCamera : camera;
         return pickHelper.asyncIdentify(target[0], target[1], cam, frame);
@@ -1192,7 +1162,7 @@ namespace Canvas3D {
         cameraReset.resolve();
         if (forceDrawAfterAllCommited) {
           if (helper.debug.isEnabled) helper.debug.update();
-          if (deferDraw) forceNextRender = true;
+          if (deferDraw) requests.request();
           else draw({ force: true });
           forceDrawAfterAllCommited = false;
         }
@@ -1413,7 +1383,6 @@ namespace Canvas3D {
 
     function handleResize(draw = true) {
       busy();
-      passes.updateSize();
       updateViewport();
       syncViewport();
       if (draw) requestDraw();
@@ -1500,6 +1469,7 @@ namespace Canvas3D {
       helper.stats.setContext(graphics);
       xrManager.setContext(graphics);
       supportedPropsLimiter = createSupportedPropsLimiter(graphics);
+      limitColorSpace = createColorSpaceLimiter(graphics);
       limitToSupported(p);
       // linear colour where the new context has half-float targets only (a fallback to one without: display)
       const limitedRenderer = limitColorSpace(rendererProps);
@@ -1577,7 +1547,7 @@ namespace Canvas3D {
       if (reads === 'frame') {
         requestDraw();
       } else if (reads === 'output') {
-        outputFrameRequested = true;
+        requests.requestOutput();
         busy();
       }
     }
@@ -1785,6 +1755,7 @@ namespace Canvas3D {
         let props: PartialCanvas3DProps =
           typeof properties === 'function' ? produce(getProps(), properties as any) : properties;
         if (props.renderer?.colorSpace) props = { ...props, renderer: limitColorSpace(props.renderer) };
+        otherChanges += 1;
         busy();
 
         if (props.sceneRadiusFactor !== undefined) {
@@ -1976,6 +1947,21 @@ namespace Canvas3D {
         requestDraw();
         return settled && !lost;
       },
+      holdFinestLevels: async (signal) => {
+        signal?.throwIfAborted();
+        if (!(await prepareView())) return () => {};
+        const { made, release } = scene.holdFinest();
+        try {
+          await untilAborted(made, signal);
+          // what was made in the scene and prepared
+          await prepareView();
+        } catch (e) {
+          release();
+          throw e;
+        }
+        requestDraw();
+        return release;
+      },
       readDrawnLevels: async () => {
         const ready = await prepareView();
         requestDraw();
@@ -2080,31 +2066,16 @@ namespace Canvas3D {
         oldHeight = height;
       const oldFrame = Viewport.clone(viewFrame);
       const drs = graphics.getDrawingBufferSize();
+      // the targets with it (nothing where unchanged): props may come between a canvas's resize and its next frame,
+      // and a pick then read past them
+      passes.syncSize();
+      sizedWidth = drs.width;
+      sizedHeight = drs.height;
 
       setViewFrame(viewFrame, p.viewport, drs, graphics.pixelRatio);
 
-      // the frame's part inside the drawing buffer is drawn, the camera projecting that part of the frame's frustum
-      // (`Camera.Crop`): implementations may reject a viewport outside the target (Safari's WebGPU). Not in stereo
-      // (the eyes' projections are of `camera.viewport`) or where nothing is inside: the frame as given
-      const x0 = Math.max(viewFrame.x, 0);
-      const y0 = Math.max(viewFrame.y, 0);
-      const x1 = Math.min(viewFrame.x + viewFrame.width, drs.width);
-      const y1 = Math.min(viewFrame.y + viewFrame.height, drs.height);
-      const cropped =
-        x1 > x0 && y1 > y0 && !Viewport.equals(Viewport.set(tmpViewport, x0, y0, x1 - x0, y1 - y0), viewFrame);
-      if (cropped && p.camera.stereo.name !== 'on') {
-        x = x0;
-        y = y0;
-        width = x1 - x0;
-        height = y1 - y0;
-        Camera.setCrop(viewCrop, viewFrame.width, viewFrame.height, x0 - viewFrame.x, y0 - viewFrame.y);
-      } else {
-        x = viewFrame.x;
-        y = viewFrame.y;
-        width = viewFrame.width;
-        height = viewFrame.height;
-        viewCrop.enabled = false;
-      }
+      setDrawnViewport(drawn, viewCrop, viewFrame, drs, p.camera.stereo.name === 'on');
+      ({ x, y, width, height } = drawn);
 
       if (
         oldX !== x ||
@@ -2113,8 +2084,20 @@ namespace Canvas3D {
         oldHeight !== height ||
         !Viewport.equals(oldFrame, viewFrame)
       ) {
-        forceNextRender = true;
+        requests.request();
       }
+    }
+
+    /**
+     * The viewport by the drawing buffer as it is, before a pick: another canvas of the context may have sized the
+     * targets they share since (`passes`), and this one's rectangle is read past them until its own resize
+     */
+    function syncPickSize() {
+      if (graphics.xr.session) return;
+      const drs = graphics.getDrawingBufferSize();
+      if (drs.width === sizedWidth && drs.height === sizedHeight) return;
+      updateViewport();
+      syncViewport();
     }
 
     function syncViewport() {

@@ -205,8 +205,9 @@ function findBonds(unit: Unit.Atomic, props: BondComputationProps): IntraUnitBon
   const elementIdx = new Int8Array(atomCount);
   for (let _aI = 0; _aI < atomCount; _aI++) {
     const elem = type_symbol.value(atoms[_aI]);
-    if (isWatery && elem !== 'H' && elem !== 'O') isWatery = false;
-    elementIdx[_aI] = getElementIdx(elem);
+    const eI = getElementIdx(elem);
+    if (isWatery && elem !== 'O' && !isHydrogen(eI)) isWatery = false;
+    elementIdx[_aI] = eI;
   }
 
   /** A bond from distance (`dist` > 0) between atoms not both hydrogen */

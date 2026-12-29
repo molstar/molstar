@@ -21,6 +21,7 @@ import { Renderer } from '@molstar/graphics/gl/renderer';
 import { createFrame, LodView } from '@molstar/graphics/gl/renderable';
 import type { SpheresValues } from '@molstar/graphics/gl/renderable/spheres';
 import type { LodLevels } from '@molstar/graphics/geo/geometry/lod-levels';
+import { watchCulledView } from './culled-view.js';
 import { setLodLevelsByDistance } from './lod-levels-by-distance.js';
 import {
   createSiteTypeSize,
@@ -198,13 +199,12 @@ describe.skipIf(!WebGPU.module)('sphere sites on WebGPU', () => {
       const renderer = Renderer.create(graphics, { sphereRaster: 'only' });
       renderer.setViewport(0, 0, Size, Size);
       const renderable = mergedScene.renderables[0];
-      const cullFrustum = Frustum3D.fromProjectionMatrix(Frustum3D(), camera.projectionView);
+      const culledView = watchCulledView(renderable);
       let culled;
       for (let i = 0; i < 50 && !culled; ++i) {
-        const frame = createFrame();
-        renderer.update(camera, mergedScene, frame);
+        renderer.update(camera, mergedScene, createFrame());
         renderer.prepareCull(mergedScene);
-        culled = renderable.getRasterInput?.(frame, plane, cullFrustum);
+        culled = renderable.getRasterInput?.(culledView());
         await graphics.resources.pending.whenReady();
       }
       expect(culled).toBeDefined();

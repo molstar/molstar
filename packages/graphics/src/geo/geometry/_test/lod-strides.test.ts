@@ -11,7 +11,11 @@ import {
   getDimensionStrides,
   getLodLevelsValue,
   getLodPixelLevels,
+  getLodBallsLevelsValue,
+  type LodBare,
   getLodPixelLevelsValue,
+  LodBallsGrowth,
+  LodBallsUntil,
   LodNominalRadius,
 } from '../lod-levels.js';
 
@@ -25,6 +29,70 @@ function levelsBy(d: number) {
   const value = getLodPixelLevelsValue(Count, 3, 1, LodNominalRadius, 1, d, Own);
   return { strides: value.slice(1).map((l) => l[4]), scales: value.slice(1).map((l) => l[3]) };
 }
+
+describe('levels of a ball & stick', () => {
+  const get = (count: number, bare: LodBare = false, base = 1, growth: number = LodBallsGrowth, until = 1.15) =>
+    getLodBallsLevelsValue(count, 3, 0.15, 1.7, growth, until, bare, base, 3);
+  const spacefill = (count: number, base = 1) => getLodPixelLevelsValue(count, 3, 1, 1.7, base, 3);
+  const ranges = (v: ReturnType<typeof get>) => v.map((l) => l.slice(0, 2));
+
+  it("has every ball about as far as spacefill's every sphere, then spacefill's levels", () => {
+    const levels = get(Count);
+    const of = spacefill(Count);
+    expect(levels[0][3]).toBe(1);
+    expect(ranges(levels).slice(2)).toEqual(ranges(of).slice(2));
+    expect(levels.slice(0, 2).map((l) => l[1])).toEqual([1.15, of[1][1]]);
+    expect(levels[1][0]).toBe(1.15);
+    expect(levels.map((l) => [l[2], l[4]])).toEqual(of.map((l) => [l[2], l[4]]));
+    for (let i = 1; i < levels.length; ++i) expect(levels[i][3] * 0.15).toBeCloseTo(of[i][3], 6);
+  });
+
+  it('ends its balls by default within the finest level of spacefill', () => {
+    expect(LodBallsUntil).toBeLessThan(spacefill(Count)[0][1]);
+  });
+
+  it("has spacefill's size at its finest level where it has no sticks at all", () => {
+    const levels = get(Count, 'whole');
+    expect(levels[0][3] * 0.15).toBeCloseTo(spacefill(Count)[0][3], 6);
+    expect(ranges(levels)).toEqual(ranges(get(Count)));
+    expect(levels.bare).toBe('whole');
+  });
+
+  it('has every sphere solid after balls that end early, up to the third of spacefill', () => {
+    const levels = get(Count, false, 1, LodBallsGrowth, 0.5);
+    const of = spacefill(Count);
+    expect(ranges(levels)).toEqual([[0, 0.5], [0.5, of[1][1]], ...ranges(of).slice(2)]);
+    expect([levels[1][2], levels[1][4]]).toEqual([Count * 6, 1]);
+    expect(levels[1][3] * 0.15).toBeCloseTo(of[0][3], 6);
+    expect(levels.slice(2).map((l) => [l[2], l[4]])).toEqual(of.slice(2).map((l) => [l[2], l[4]]));
+  });
+
+  it('leaves out the levels that balls drawn far reach past, its ranges in order', () => {
+    const levels = get(Count, false, 1, LodBallsGrowth, 3);
+    const of = spacefill(Count);
+    expect(ranges(levels)).toEqual([[0, 3], [3, 3], [3, of[2][1]], ranges(of)[3]]);
+  });
+
+  it('grows the finest without its sticks alone, the ranges the same', () => {
+    expect(get(Count, true)[0][3]).toBe(LodBallsGrowth);
+    expect(get(Count, true).slice(1)).toEqual(get(Count).slice(1));
+    expect(ranges(get(Count, true, 1, 1))).toEqual(ranges(get(Count)));
+  });
+
+  it("is spacefill's at every level of a coarse read", () => {
+    const coarse = get(Count / 10, false, 10);
+    const of = spacefill(Count / 10, 10);
+    coarse.forEach((l, i) => expect(l[3] * 0.15).toBeCloseTo(of[i][3], 6));
+    expect(ranges(coarse)).toEqual(ranges(get(Count)));
+  });
+
+  it('is the chain of a value asked for it alone', () => {
+    const value = getLodPixelLevelsValue(Count, 3, 0.15, LodNominalRadius, 1, 3, { balls: 1.5, bare: true });
+    expect([value.balls, value.bare, value.sizeFactor]).toEqual([1.5, true, 0.15]);
+    expect(getLodPixelLevelsValue(Count, 0, 0.15, LodNominalRadius, 1, 3, { balls: 1.5 }).length).toBe(0);
+    expect(getLodPixelLevelsValue(Count, 3, 0.15).balls).toBeUndefined();
+  });
+});
 
 describe('sphere strides by a layout dimension', () => {
   it('compact (d 3) at size factor 1: the chain of strides as without a dimension, its scales', () => {

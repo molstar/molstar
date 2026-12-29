@@ -1,5 +1,5 @@
 /**
- * Copyright (c) 2019 mol* contributors, licensed under MIT, See LICENSE file for more info.
+ * Copyright (c) 2019-2026 mol* contributors, licensed under MIT, See LICENSE file for more info.
  *
  * @author Alexander Rose <alexander.rose@weirdbyte.de>
  */
@@ -50,10 +50,8 @@ function getCoarseCompId(unit: Unit.Spheres | Unit.Gaussians, element: ElementIn
   }
 }
 
-export function HydrophobicityColorTheme(
-  ctx: ThemeDataContext,
-  props: PD.Values<HydrophobicityColorThemeParams>,
-): ColorTheme<HydrophobicityColorThemeParams> {
+/** The scale of `props` and a residue's color on it by its name (`label_comp_id`); of none or an unlisted one: at 0 */
+export function getHydrophobicityScale(props: PD.Values<HydrophobicityColorThemeParams>) {
   const scaleIndex = scaleIndexMap[props.scale];
 
   // get domain
@@ -71,6 +69,14 @@ export function HydrophobicityColorTheme(
     minLabel: 'Hydrophilic',
     maxLabel: 'Hydrophobic',
   });
+  return { scale, color: (compId?: string) => scale.color(compId ? hydrophobicity(compId, scaleIndex) : 0) };
+}
+
+export function HydrophobicityColorTheme(
+  ctx: ThemeDataContext,
+  props: PD.Values<HydrophobicityColorThemeParams>,
+): ColorTheme<HydrophobicityColorThemeParams> {
+  const { scale, color: colorOf } = getHydrophobicityScale(props);
 
   function color(location: Location): Color {
     let compId: string | undefined;
@@ -87,7 +93,7 @@ export function HydrophobicityColorTheme(
         compId = getCoarseCompId(location.aUnit, location.aUnit.elements[location.aIndex]);
       }
     }
-    return scale.color(compId ? hydrophobicity(compId, scaleIndex) : 0);
+    return colorOf(compId);
   }
 
   return {

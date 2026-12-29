@@ -40,6 +40,7 @@ import {
   InstanceCopySchema,
 } from '../compute/cell-cull.js';
 import { type LodLevelsValue, LodWholeCount } from '../renderable.js';
+import { isSiteColorTable, SiteTypeBytes } from './site-color.js';
 
 // What can merge (`merged.ts`): a member's record, a type's descriptor (its schema, shader, textures and their
 // granularity), the merge key, and whether values merge.
@@ -73,6 +74,7 @@ export const MergeRecordOptionalKeys = [
   'sizeType',
   'tSize',
   'tSiteColor',
+  'tSiteType',
   'instancePoses',
   'lodLevels',
   'padding',
@@ -221,17 +223,51 @@ export function getTexArrayCtor(spec: MergedTexSpec) {
   return spec.float ? Float32Array : spec.int16 ? Int16Array : Uint8Array;
 }
 
-/** The granularity of spheres' second color (`SiteColorSchema`) */
-function getSiteColorGranularity(v: MergeableValues): Granularity {
-  const type = (v as { dSiteColor?: ValueCell<string> }).dSiteColor?.ref.value;
-  return type === 'siteType' ? 'table' : type === 'group' ? 'group' : 'none';
-}
+const getSiteColorType = (v: MergeableValues) => (v as { dSiteColor?: ValueCell<string> }).dSiteColor?.ref.value;
+const getListColorLevels = (v: MergeableValues, key: 'dTargetColorLevels' | 'dCopyColorLevels') =>
+  (v as { [k in typeof key]?: ValueCell<number> })[key]?.ref.value ?? 0;
+
+/**
+ * The colors by group (`SiteColorSchema`): a table by type (a member's packed after the others', its first texel in its
+ * segment data, `siteColorTableBases`; its count its texels, of all levels) or a texel a group (one color, no levels)
+ */
+const SiteColorTexSpecs: MergedTexSpec[] = [
+  {
+    tex: 'tSiteColor',
+    itemSize: 4,
+    granularity: (v) => {
+      const type = getSiteColorType(v);
+      return isSiteColorTable(type) ? 'table' : type === 'group' ? 'group' : 'none';
+    },
+  },
+  {
+    tex: 'tSiteType',
+    itemSize: 1,
+    granularity: (v) => (getSiteColorType(v) === 'groupType' ? 'group' : 'none'),
+    factor: () => SiteTypeBytes,
+  },
+  {
+    tex: 'tTargetColor',
+    itemSize: 4,
+    // its texels, of all levels, by the segment
+    granularity: (v) => (getListColorLevels(v, 'dTargetColorLevels') > 0 ? 'table' : 'none'),
+    bySegment: (v) => getListColorLevels(v, 'dTargetColorLevels') > 0,
+  },
+  {
+    tex: 'tCopyColor',
+    itemSize: 4,
+    granularity: (v) => (getListColorLevels(v, 'dCopyColorLevels') > 0 ? 'instance' : 'none'),
+    factor: (v) => Math.max(1, getListColorLevels(v, 'dCopyColorLevels')),
+  },
+];
 
 /** Whether spheres' values draw quantized centers (`dSites`): their `tSite` merged, else `tPositionGroup` */
 /** a page store's `aInstance`: none (its ids its culled poses') */
 export const EmptyInstances = new Uint32Array(0);
 
 const hasSites = (v: MergeableValues) => !!(v as { dSites?: ValueCell<boolean> }).dSites?.ref.value;
+const hasCylinderSites = (v: MergeableValues) =>
+  !!(v as { dCylinderSites?: ValueCell<boolean> }).dCylinderSites?.ref.value;
 
 function pickGranularity(type: string): Granularity {
   switch (type) {
@@ -270,7 +306,8 @@ export const BaseTexSpecs: MergedTexSpec[] = [
 
     itemSize: 4,
     granularity: (v) => pickGranularity(v.colorType.ref.value),
-    factor: (v) => (v.dDualColor?.ref.value ? 2 : 1),
+    // two colors a group (`dDualColor`), as the shaders read them: by another granularity one
+    factor: (v) => (v.dDualColor?.ref.value && String(v.colorType.ref.value).startsWith('group') ? 2 : 1),
     bySegment: (v) => v.colorType.ref.value === 'object',
   },
   { tex: 'tSize', itemSize: 4, granularity: (v) => pickGranularity(v.sizeType.ref.value) },
@@ -368,7 +405,7 @@ export function canCullOnGpu(ctx: GraphicsContext | undefined) {
   return (
     !!compute &&
     !!ctx.capabilities.indirectInstanceRanges &&
-    // the instance copy binds 6 storage buffers, within the core limits' 8
+    // the instance copy binds 8 storage buffers, all the core limits allow
     compute.isKernelSupported(CellCullKernel, CellCullSchema) &&
     compute.isKernelSupported(InstanceCopyKernel, InstanceCopySchema) &&
     compute.isKernelSupported(CullArgsKernel, CullArgsSchema)
@@ -387,9 +424,7 @@ export const MergedTypeDescriptors: { [k in MergedType]: MergedTypeDescriptor } 
     extraTextures: [
       { tex: 'tPositionGroup', itemSize: 4, float: true, granularity: (v) => (hasSites(v) ? 'none' : 'item') },
       { tex: 'tSite', itemSize: 4, int16: true, granularity: (v) => (hasSites(v) ? 'item' : 'none') },
-      // the second color: a table by site type (a member's packed after the others', its first entry in its segment
-      // data, `siteColorTableBases`) or a texel a group
-      { tex: 'tSiteColor', itemSize: 4, granularity: (v) => getSiteColorGranularity(v) },
+      ...SiteColorTexSpecs,
     ],
     vertexAttributes: getVertexAttributes(SpheresSchema),
   },
@@ -399,7 +434,7 @@ export const MergedTypeDescriptors: { [k in MergedType]: MergedTypeDescriptor } 
     schema: MeshSchema,
     hasElements: true,
     itemTexels: () => 0,
-    extraTextures: [],
+    extraTextures: SiteColorTexSpecs,
     vertexAttributes: getVertexAttributes(MeshSchema),
   },
   cylinders: {
@@ -407,9 +442,20 @@ export const MergedTypeDescriptors: { [k in MergedType]: MergedTypeDescriptor } 
     shaderCode: CylindersShaderCode,
     schema: CylindersSchema,
     hasElements: false,
-    // three data texels per cylinder, drawn as 12 indices
-    itemTexels: (v) => (v.drawCount.ref.value / 12) * 3,
-    extraTextures: [{ tex: 'tCylinder', itemSize: 4, float: true, granularity: () => 'item' }],
+    // drawn as 6 indices, three data texels each, or one of the two sites they are between and the sites by group
+    itemTexels: (v) => v.drawCount.ref.value / 6,
+    extraTextures: [
+      {
+        tex: 'tCylinder',
+        itemSize: 4,
+        float: true,
+        granularity: (v) => (hasCylinderSites(v) ? 'none' : 'item'),
+        factor: () => 3,
+      },
+      { tex: 'tCylinderSites', itemSize: 4, int16: true, granularity: (v) => (hasCylinderSites(v) ? 'item' : 'none') },
+      { tex: 'tSite', itemSize: 4, int16: true, granularity: (v) => (hasCylinderSites(v) ? 'group' : 'none') },
+      ...SiteColorTexSpecs,
+    ],
     vertexAttributes: getVertexAttributes(CylindersSchema),
   },
   tubes: {
@@ -419,7 +465,7 @@ export const MergedTypeDescriptors: { [k in MergedType]: MergedTypeDescriptor } 
     hasElements: false,
     // three data texels per control point, counted by its shader code's pattern
     itemTexels: (v) => (v.drawCount.ref.value / TubesShaderCode.itemIndices!.pattern.length) * 3,
-    extraTextures: [{ tex: 'tTube', itemSize: 4, float: true, granularity: () => 'item' }],
+    extraTextures: [{ tex: 'tTube', itemSize: 4, float: true, granularity: () => 'item' }, ...SiteColorTexSpecs],
     vertexAttributes: getVertexAttributes(TubesSchema),
   },
   lines: {
@@ -450,7 +496,7 @@ export const MergedTypeDescriptors: { [k in MergedType]: MergedTypeDescriptor } 
     schema: TextureMeshSchema,
     hasElements: false,
     itemTexels: () => 0,
-    extraTextures: [],
+    extraTextures: SiteColorTexSpecs,
     vertexAttributes: getVertexAttributes(TextureMeshSchema),
     localVertexIndex: true,
   },
@@ -530,6 +576,8 @@ export function getMergeKey(values: MergeableValues): string {
     // items with levels by patterns: their finest grid, set again as a quality changes (`computeMergeKey`)
     const itemLevel = (values as { itemLevel?: ValueCell<number> }).itemLevel;
     if (itemLevel) cells.push(itemLevel);
+    const { uDoubleSided } = values as { uDoubleSided?: ValueCell<boolean> };
+    if (uDoubleSided) cells.push(uDoubleSided);
     // a surface in the vertex arena: its arena (`getArenaKey`) read again where its vertices' buffer changed (grown, or
     // the surface moved)
     const isoVertices = (values as { sIsoVertices?: ValueCell<unknown> }).sIsoVertices;
@@ -598,6 +646,7 @@ export function sharesMergeKey(values: MergeableValues, shared: MergeableValues,
   if (!Vec4.exactEquals(values.uLod.ref.value as Vec4, seen[lod] as Vec4)) return false;
   if (getMergeLodKey(values.lodLevels) !== getMergeLodKey(shared.lodLevels)) return false;
   if (getItemLevel(values) !== getItemLevel(shared)) return false;
+  if (getDoubleSided(values) !== getDoubleSided(shared)) return false;
   const arena = (values as { dIsoArena?: ValueCell<boolean> }).dIsoArena?.ref.value;
   return !arena || getArenaKey(values) === getArenaKey(shared);
 }
@@ -678,6 +727,8 @@ function computeMergeKey(values: MergeableValues, defineKeys: readonly string[])
   // items with levels by patterns (`ItemLevelsSchema`): an object is drawn from one finest grid on
   const itemLevel = getItemLevel(values);
   if (itemLevel !== undefined) parts.push(`il:${itemLevel}`);
+  const doubleSided = getDoubleSided(values);
+  if (doubleSided !== undefined) parts.push(`ds:${doubleSided}`);
   parts.push(getMergeLodKey(values.lodLevels));
   if ((values as { dIsoArena?: ValueCell<boolean> }).dIsoArena?.ref.value) parts.push(`arena:${getArenaKey(values)}`);
   return parts.join('|');
@@ -689,13 +740,25 @@ export function getItemLevel(values: MergeableValues | object): number | undefin
 }
 
 /**
- * `getMergeKey` without the finest grid of items with levels by patterns: what a merged object's layout is of. Why: a
- * grid is an index pattern over the same vertex ids, so members that change it together keep their data where it is
+ * Whether both sides are drawn (`uDoubleSided`), none of a type without: part of the merge key. Why: an object is drawn
+ * by one value, and it is by a member's quality (`getQualityProps`), so members of two qualities may be of two
+ */
+export function getDoubleSided(values: MergeableValues | object): boolean | undefined {
+  return (values as { uDoubleSided?: ValueCell<boolean> }).uDoubleSided?.ref.value;
+}
+
+/**
+ * `getMergeKey` without the finest grid of items with levels by patterns and the sides drawn: what a merged object's
+ * layout is of. Why: a grid is an index pattern over the same vertex ids and the sides a draw's state, so members that
+ * change one together keep their data where it is
  */
 export function getLayoutMergeKey(values: MergeableValues): string {
-  const key = getMergeKey(values);
   const itemLevel = getItemLevel(values);
-  return itemLevel === undefined ? key : key.replace(`|il:${itemLevel}|`, '|');
+  const doubleSided = getDoubleSided(values);
+  let key = getMergeKey(values);
+  if (itemLevel !== undefined) key = key.replace(`|il:${itemLevel}|`, '|');
+  if (doubleSided !== undefined) key = key.replace(`|ds:${doubleSided}|`, '|');
+  return key;
 }
 
 const arenaKeys = new WeakMap<object, number>();

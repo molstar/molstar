@@ -9,7 +9,7 @@ import { Unit } from '@molstar/model/model/structure';
 import type { ElementIndex } from '@molstar/model/model/structure/model/indexing';
 import { BondType } from '@molstar/model/model/structure/model/types';
 import { calculateHydrogensCharge, explicitValence } from '@molstar/model/props/computed/chemistry/valence-model';
-import { isHydrogen } from './input.ts';
+import { isHydrogenElement } from '@molstar/model/model/structure/model/properties/atomic/types';
 
 /**
  * A V2000 mol block of every atom of `structure` with its covalent bonds (plan §4.1). Charges from Mol*'s valence model
@@ -26,7 +26,7 @@ export function toMolBlock(structure: Structure, name: string, isCap?: (element:
   for (const unit of structure.units) {
     const { type_symbol } = unit.model.atomicHierarchy.atoms;
     for (let i = 0; i < unit.elements.length; i++) {
-      if (isHydrogen(type_symbol.value(unit.elements[i]))) hasExplicitH = true;
+      if (isHydrogenElement(type_symbol.value(unit.elements[i]))) hasExplicitH = true;
     }
   }
 

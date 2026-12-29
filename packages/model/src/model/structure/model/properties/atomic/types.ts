@@ -1,11 +1,12 @@
 /**
- * Copyright (c) 2019 mol* contributors, licensed under MIT, See LICENSE file for more info.
+ * Copyright (c) 2019-2026 mol* contributors, licensed under MIT, See LICENSE file for more info.
  *
  * @author Alexander Rose <alexander.rose@weirdbyte.de>
+ * @author Paul Pillot <paul.pillot@tandemai.com>
  */
 
 import type { ElementSymbol } from '../../types.js';
-import { AtomNumber } from './measures.js';
+import { AtomicNumbers, AtomNumber } from './measures.js';
 
 /**
  * Enum of element symbols
@@ -253,6 +254,16 @@ export const ElementNames: { [k: string]: string } = {
   TS: 'Tennessine',
   OG: 'Oganesson',
 };
+
+const AtomicNumberH = AtomicNumbers['H']!;
+
+/**
+ * Whether the element is hydrogen of any isotope (H, D or T: atomic number 1).
+ * Test hydrogen this way, never by `=== 'H'`
+ */
+export function isHydrogenElement(element: ElementSymbol) {
+  return AtomNumber(element) === AtomicNumberH;
+}
 
 export const AlkaliMetals = new Set<ElementSymbol>(['LI', 'NA', 'K', 'RB', 'CS', 'FR'] as ElementSymbol[]);
 export function isAlkaliMetal(element: ElementSymbol) {

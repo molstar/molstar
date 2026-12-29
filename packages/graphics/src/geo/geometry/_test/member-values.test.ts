@@ -136,6 +136,8 @@ describe('member and template values', () => {
     it(`${type}: every prop changed changes the member cells tagged only (MemberPropKeys)`, () => {
       const skipped: string[] = [];
       const changed = perturb(utils.Params, defaults, skipped);
+      // what is no param: a ball & stick's owner sets it (`Cylinders.LodSticksProps`)
+      if (type === 'cylinders') Object.assign(changed, { lodPixelSize: 3, lodSticksUntil: 1, stickMinPixels: 1 });
       const a = make(defaults).member,
         b = make(changed).member,
         again = make(defaults).member;

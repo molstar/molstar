@@ -11,12 +11,13 @@ import { transformPositionArray, type GroupMapping, createGroupMapping } from '.
 import type { GeometryUtils } from '../geometry.js';
 import { createColors } from '../color-data.js';
 import { createMarkers } from '../marker-data.js';
-import { type TransformData, getInstanceRows } from '../transform-data.js';
+import { type TransformData, getInstanceRows, getInstanceTransforms } from '../transform-data.js';
+import { InstanceTransforms } from '@molstar/core/math/geometry/instance-transforms';
 import { LocationIterator, PositionLocation } from '../../util/location-iterator.js';
 import { ParamDefinition as PD } from '@molstar/core/util/param-definition';
 import {
   calculateInvariantBoundingSphere,
-  calculateTransformBoundingSphere,
+  calculateTransformDataBoundingSphere,
   createDataArray,
   type DataArray,
 } from '@molstar/graphics/gl/renderable/util';
@@ -31,6 +32,7 @@ import type { RenderableState } from '@molstar/graphics/gl/renderable';
 import type { LodLevelsValue } from '@molstar/graphics/gl/renderable';
 import { getInteriorParam, updateInteriorValues, createInteriorValues } from '../interior.js';
 import { getAnimationParam, createAnimationValues, updateAnimationValues } from '../animation.js';
+import { createSiteColorMemberValues, createSiteColorPropValues } from '@molstar/graphics/gl/renderable/site-color';
 import { TubeCountItems, getTubePatterns } from '@molstar/graphics/gl/quad-indices';
 
 /** Floats per control point of `Tubes.pointData` (3 texels of `tTube`) */
@@ -212,6 +214,8 @@ export namespace Tubes {
   export const Params = {
     ...BaseGeometry.Params,
     doubleSided: PD.Boolean(false, BaseGeometry.CustomQualityParamInfo),
+    flipSided: PD.Boolean(false, BaseGeometry.ShadingCategory),
+    flatShaded: PD.Boolean(false, BaseGeometry.ShadingCategory),
     ignoreLight: PD.Boolean(false, BaseGeometry.ShadingCategory),
     celShaded: PD.Boolean(false, BaseGeometry.ShadingCategory),
     xrayShaded: PD.Select<boolean | 'inverted'>(
@@ -261,7 +265,8 @@ export namespace Tubes {
     const location = PositionLocation();
     const p = location.position;
     const d = tubes.pointData.ref.value.array;
-    const m = transform.aTransform.ref.value;
+    const t = getInstanceTransforms(transform);
+    const local = Vec3();
     // the instance's row: the grid stores them in its order (`getInstanceRows`)
     const rows = getInstanceRows(transform);
     const getLocation = (groupIndex: number, instanceIndex: number) => {
@@ -269,7 +274,7 @@ export namespace Tubes {
       if (instanceIndex < 0) {
         Vec3.fromArray(p, d, o);
       } else {
-        Vec3.transformMat4Offset(p, d, m, 0, o, (rows ? rows[instanceIndex] : instanceIndex) * 16);
+        InstanceTransforms.getPoint(t, rows ? rows[instanceIndex] : instanceIndex, Vec3.fromArray(local, d, o), p);
       }
       return location;
     };
@@ -318,12 +323,7 @@ export namespace Tubes {
     };
 
     const invariantBoundingSphere = Sphere3D.clone(tubes.boundingSphere);
-    const boundingSphere = calculateTransformBoundingSphere(
-      invariantBoundingSphere,
-      transform.aTransform.ref.value,
-      instanceCount,
-      0,
-    );
+    const boundingSphere = calculateTransformDataBoundingSphere(invariantBoundingSphere, transform);
     return {
       tTube: tubes.pointData,
       boundingSphere: ValueCell.create(boundingSphere),
@@ -332,6 +332,8 @@ export namespace Tubes {
       ...color,
       ...marker,
       ...createEmptyLayersMember(),
+      // set by a particle target (`setTargetSiteColor`)
+      ...createSiteColorMemberValues(),
       ...transform,
 
       itemPatterns: ValueCell.create(getTubePatterns(tubes.octahedron)),
@@ -350,6 +352,8 @@ export namespace Tubes {
       uDoubleSided: ValueCell.create(props.doubleSided),
       dIgnoreLight: ValueCell.create(props.ignoreLight),
       dCelShaded: ValueCell.create(props.celShaded),
+      dFlatShaded: ValueCell.create(props.flatShaded),
+      dFlipSided: ValueCell.create(props.flipSided),
       dXrayShaded: ValueCell.create(
         props.xrayShaded === 'inverted' ? 'inverted' : props.xrayShaded === true ? 'on' : 'off',
       ),
@@ -360,6 +364,7 @@ export namespace Tubes {
       uBumpAmplitude: ValueCell.create(props.bumpAmplitude),
       ...createInteriorValues(props.interior),
       ...createAnimationValues(props.animation),
+      ...createSiteColorPropValues(),
     };
   }
 
@@ -380,6 +385,8 @@ export namespace Tubes {
     ValueCell.updateIfChanged(values.uDoubleSided, props.doubleSided);
     ValueCell.updateIfChanged(values.dIgnoreLight, props.ignoreLight);
     ValueCell.updateIfChanged(values.dCelShaded, props.celShaded);
+    ValueCell.updateIfChanged(values.dFlatShaded, props.flatShaded);
+    ValueCell.updateIfChanged(values.dFlipSided, props.flipSided);
     ValueCell.updateIfChanged(
       values.dXrayShaded,
       props.xrayShaded === 'inverted' ? 'inverted' : props.xrayShaded === true ? 'on' : 'off',
@@ -395,12 +402,7 @@ export namespace Tubes {
 
   function updateBoundingSphere(values: TubesValues, tubes: Tubes) {
     const invariantBoundingSphere = Sphere3D.clone(tubes.boundingSphere);
-    const boundingSphere = calculateTransformBoundingSphere(
-      invariantBoundingSphere,
-      values.aTransform.ref.value,
-      values.instanceCount.ref.value,
-      0,
-    );
+    const boundingSphere = calculateTransformDataBoundingSphere(invariantBoundingSphere, values);
 
     if (!Sphere3D.equals(boundingSphere, values.boundingSphere.ref.value)) {
       ValueCell.update(values.boundingSphere, boundingSphere);

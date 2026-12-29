@@ -2,6 +2,7 @@
  * Copyright (c) 2026 mol* contributors, licensed under MIT, See LICENSE file for more info.
  *
  * @author David Sehnal <david.sehnal@gmail.com>
+ * @author Alexander Rose <alexander.rose@weirdbyte.de>
  */
 
 import fs from 'node:fs';
@@ -27,7 +28,10 @@ import { SizeTheme } from '@molstar/graphics/theme/size';
 import { BuiltInSizeThemes } from '@molstar/graphics/theme/size/catalog';
 import { VisualSet, type VisualSetCanvas } from '../visual-set.js';
 
-const graphics = { capabilities: { flatInterpolation: true } } as unknown as GraphicsContext;
+const graphics = {
+  capabilities: { flatInterpolation: true },
+  isProgramSupported: () => false,
+} as unknown as GraphicsContext;
 
 function fakeCanvas() {
   const added = new Set<Representation.Any>();

@@ -2,11 +2,13 @@
  * Copyright (c) 2026 mol* contributors, licensed under MIT, See LICENSE file for more info.
  *
  * @author Sebastian Bittrich <sebastian.m.bittrich@gmail.com>
+ * @author Paul Pillot <paul.pillot@tandemai.com>
  */
 
 import { SortedArray } from '@molstar/core/data/int';
 import type { ElementIndex } from '../../model.js';
-import { BondType } from '../../model/types.js';
+import { BondType, type ElementSymbol } from '../../model/types.js';
+import { isHydrogenElement } from '../../model/properties/atomic/types.js';
 import { IntAdjacencyGraph } from '@molstar/core/math/graph';
 import { Mccs } from '@molstar/core/math/graph/mccs';
 import { Mat4 } from '@molstar/core/math/linear-algebra';
@@ -22,7 +24,7 @@ export interface LigandGraphVertex {
   readonly index: number;
   readonly element: ElementIndex;
   readonly atomName: string;
-  readonly elementSymbol: string;
+  readonly elementSymbol: ElementSymbol;
 }
 
 /** Bond order and BondType flags, stored as parallel per-edge arrays on the adjacency graph. */
@@ -48,7 +50,7 @@ export interface LigandMccsOptions {
   readonly vertexTest: LigandMccsVertexTest;
   /** Whether a bond in A may be paired with a bond in B (default: equal order, unknown = wildcard). */
   readonly edgeTest: LigandMccsEdgeTest;
-  /** skip hydrogen/deuterium atoms */
+  /** skip hydrogen atoms of any isotope (H, D, T) */
   readonly ignoreHydrogens: boolean;
   /**
    * Topological-distance tolerance for "d-edges" (pairs of atoms that are non-bonded in both
@@ -251,8 +253,7 @@ export function matchLigandsByAtomName(a: LigandGraph, b: LigandGraph): Array<[n
 }
 
 function isHydrogenVertex(v: LigandGraphVertex): boolean {
-  const s = v.elementSymbol.toUpperCase();
-  return s === 'H' || s === 'D';
+  return isHydrogenElement(v.elementSymbol);
 }
 
 /** Optional out-parameter reporting whether the MCCS search hit its time/iteration budget. */

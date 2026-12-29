@@ -15,7 +15,7 @@ import type { GraphicsContext } from '../context.js';
 import { DrawFact, getDrawState } from '../draw-table.js';
 import type { GlobalBindings, GraphicsRenderVariant } from '../render-item.js';
 import type { RenderState } from '../render-state.js';
-import type { GraphicsRenderable } from '../renderable.js';
+import type { GraphicsRenderable, InstanceCut } from '../renderable.js';
 import {
   type FactTest,
   Flag,
@@ -31,12 +31,11 @@ export interface SolidInteriorCapsHost {
   readonly globals: GlobalBindings;
   /** the scaled bounding sphere of the object being drawn (`isVisible`, `setRowBoundingSphere`) */
   readonly boundingSphere: Sphere3D;
+  /** the camera's own (the levels' may be frozen: `RendererProps.freezeLevels`) */
   readonly cameraPlane: Plane3D;
   readonly cameraPosition: Vec3;
   readonly modelScale: number;
   readonly near: number;
-  /** objects whose second phase of GPU culling is to come */
-  readonly cullSecondPending: number;
   /** drawing the opaque pass's second part (what the second phase found) */
   readonly drawingSecond: boolean;
   /** draws `r` (visible, `boundingSphere` set) with `flag` in `passState`, its `segments` only where given */
@@ -48,6 +47,8 @@ export interface SolidInteriorCapsHost {
     segments?: readonly number[],
     cap?: number,
   ) => void;
+  /** a cap's surface (-1 the near plane's, else the clip object's index) as it cuts `r`'s instances */
+  getCut: (r: GraphicsRenderable, cap: number) => InstanceCut;
   /** whether `r` is drawn in `variant`, `boundingSphere` set */
   isVisible: (r: GraphicsRenderable, variant: GraphicsRenderVariant) => boolean;
 }
@@ -149,23 +150,26 @@ export function createSolidInteriorCaps(host: SolidInteriorCapsHost): SolidInter
   const capSegments: number[][] = [];
 
   /**
-   * The segments `cuts` (by the segment's sphere, unscaled) into `capSegments[k]` (empty where all, or without
-   * `spheres`); false where none
+   * The segments `cuts` (by the segment's sphere, unscaled) into `capSegments[k]` (empty where all, without `spheres`,
+   * or with `whole`: an object whose segments are not drawn apart); false where none
    */
   const setCapSegments = (
     spheres: readonly Sphere3D[] | undefined,
     k: number,
     cuts: (s: Sphere3D, objectIndex: number) => boolean,
     objectIndex: number,
+    whole: boolean,
   ) => {
     const segments = (capSegments[k] ??= []);
     segments.length = 0;
     if (!spheres) return true;
-    for (let i = 0, il = spheres.length; i < il; ++i) if (cuts(spheres[i], objectIndex)) segments.push(i);
+    for (let i = 0, il = spheres.length; i < il; ++i) {
+      if (!cuts(spheres[i], objectIndex)) continue;
+      if (whole) return true;
+      segments.push(i);
+    }
     if (segments.length === 0) return false;
-    // whole also where it cuts all while a second phase of GPU culling is to come: its part draws no caps of an object with segments, and the
-    // object's lists hold the first phase's instances only
-    if (segments.length === spheres.length && host.cullSecondPending === 0) segments.length = 0;
+    if (segments.length === spheres.length) segments.length = 0;
     return true;
   };
 
@@ -180,9 +184,12 @@ export function createSolidInteriorCaps(host: SolidInteriorCapsHost): SolidInter
   const getSolidInteriorCaps = (r: GraphicsRenderable, mode: SolidInteriorMode, out: number[]) => {
     out.length = 0;
     const back = mode === 'back';
-    const spheres = r.renderSegments ? r.getSegmentSpheres?.() : undefined;
-    if (!back && cutsNear(boundingSphere, host.near)) {
-      if (setCapSegments(spheres, 0, cutsNearSegment, -1)) out.push(-1);
+    const spheres = r.getSegmentSpheres?.();
+    const whole = !r.renderSegments;
+    /** a page store's copies cut by cap `i`; else its segments' spheres are asked */
+    const cutsCopies = (i: number) => !r.cutsCopies || r.cutsCopies(host.getCut(r, i));
+    if (!back && cutsNear(boundingSphere, host.near) && cutsCopies(-1)) {
+      if (setCapSegments(spheres, 0, cutsNearSegment, -1, whole)) out.push(-1);
     }
 
     const clipInfo = r.getClipInfo();
@@ -196,7 +203,7 @@ export function createSolidInteriorCaps(host: SolidInteriorCapsHost): SolidInter
           const d = Plane3D.distanceToPoint(planes[i], solidInteriorEye) * host.modelScale;
           if (back ? d >= -1e-4 : d <= 1e-4) continue;
         }
-        if (setCapSegments(spheres, out.length, clipsSegment, i)) out.push(i);
+        if (cutsCopies(i) && setCapSegments(spheres, out.length, clipsSegment, i, whole)) out.push(i);
       }
     }
     return out;

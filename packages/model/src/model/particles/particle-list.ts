@@ -6,6 +6,7 @@
  * @author David Sehnal <david.sehnal@gmail.com>
  */
 
+import type { ParticlePackedBonds } from './particle-packed-bonds.js';
 import { OrderedSet } from '@molstar/core/data/int';
 import { type RadixSortScratch, radixSortIndices } from '@molstar/core/data/util/sort';
 import { Column } from '@molstar/core/data/db';
@@ -319,8 +320,10 @@ export interface ParticleList {
    */
   readonly cell?: Cell;
 
-  /** Unique keys for each particle for mapping to source data; none: a particle's key is its index. */
+  /** Unique keys for each particle for mapping to source data; none: they follow `firstKey` (`Particle.getKey`). */
   readonly keys?: Int32Array;
+  /** The first particle's key where `keys` is none, the others' following it (a range of a larger list); none: 0 */
+  readonly firstKey?: number;
 
   /**
    * Per-particle target index (`ParticleValues`: an array, or runs of particles). Each value identifies which
@@ -498,6 +501,16 @@ export interface ParticleSites {
    * where `quantized`, from its `typeElements`); read a site by `ParticleSites.getElement`
    */
   readonly elements?: Uint8Array;
+  /**
+   * the name of a site's residue, where the sites are atoms of known residues (decoded where `quantized`, from its
+   * `typeResidues`); read a site by `ParticleSites.getResidueName`
+   */
+  readonly residues?: ParticleSiteResidues;
+  /**
+   * what a site's residue is of by its polymer's trace, `ParticleSiteTrace.Kind` and one more, 0 where not known: its
+   * secondary structure (decoded where `quantized`, from its `typeKinds`); read a site by `ParticleSites.getKind`
+   */
+  readonly kinds?: Uint8Array;
   readonly label?: string;
   /** the sites' chains, their sites consecutive (as a structure's units): runs, a few bytes a chain, not an index a site */
   readonly chains?: ParticleSiteChains;
@@ -518,6 +531,17 @@ export interface ParticleSites {
    * target has lost those, `coarsen`, and keeps its trace)
    */
   readonly trace?: ParticleSiteTrace;
+  /**
+   * the sites' bonds, where a pack has them, by the sites' order (none of a coarse read or in another order); found by
+   * distance where none (`getParticlePackedSiteBonds`)
+   */
+  readonly bonds?: ParticlePackedBonds;
+}
+
+/** The names of residues (`label_comp_id`) by index: `names[indices[i]]`, an empty one where not known */
+export interface ParticleSiteResidues {
+  readonly names: readonly string[];
+  readonly indices: Uint16Array;
 }
 
 /**
@@ -538,22 +562,64 @@ export interface ParticleSiteTrace {
   /** the points of a point's chain before it, up to 2, and those after it */
   readonly before: Uint8Array;
   readonly after: Uint8Array;
+  /** the name of a point's residue, where known */
+  readonly residues?: ParticleSiteResidues;
 }
 
 export namespace ParticleSiteTrace {
-  /** What a point is of: stored, so fixed */
-  export const Kind = { Coil: 0, Helix: 1, Sheet: 2, Nucleic: 3, Coarse: 4 } as const;
+  /**
+   * What a point is of, as the secondary structure theme tells apart: stored (4 bits), so fixed. `Helix` an alpha helix
+   * (or of no known type), `Nucleic` RNA (or not known which)
+   */
+  export const Kind = {
+    Coil: 0,
+    Helix: 1,
+    Sheet: 2,
+    Nucleic: 3,
+    Coarse: 4,
+    Helix3Ten: 5,
+    HelixPi: 6,
+    Turn: 7,
+    Bend: 8,
+    Dna: 9,
+  } as const;
+
+  /** by kind, the one of the first five a point is drawn as */
+  const Shapes = Uint8Array.of(
+    Kind.Coil,
+    Kind.Helix,
+    Kind.Sheet,
+    Kind.Nucleic,
+    Kind.Coarse,
+    Kind.Helix,
+    Kind.Helix,
+    Kind.Coil,
+    Kind.Coil,
+    Kind.Nucleic,
+  );
+
+  /** The kinds `trace`'s points are drawn as: coil, helix, sheet, nucleic or coarse (every helix one, a turn a coil) */
+  export function getShapes(trace: ParticleSiteTrace): Uint8Array {
+    return trace.kinds.map((k) => Shapes[k] ?? Kind.Coil);
+  }
+
   /** A point's span closed at its start, its end; a sheet's last, its arrow: bits, stored */
   export const Cap = { start: 1, end: 2, arrow: 4 } as const;
 
   /** Int16 values a point as a pack holds it (`pack`) */
-  export const PackedStride = 5;
+  export const PackedStride = 6;
 
   /**
    * `trace` as int16, `PackedStride` a point: x, y, z as the sites' quantized positions are (`origin + q * scale`,
-   * clamped), the direction octahedral (two int8 in one value), and kind, caps, before and after as bits (4, 4, 2, 2)
+   * clamped), the direction octahedral (two int8 in one value), kind, caps, before and after as bits (4, 4, 2, 2), and
+   * the residue's name as `residueOf` tells (an index of the pack's names, a uint16; 0 without)
    */
-  export function pack(trace: ParticleSiteTrace, origin: Vec3, scale: number): Int16Array {
+  export function pack(
+    trace: ParticleSiteTrace,
+    origin: Vec3,
+    scale: number,
+    residueOf?: (name: string) => number,
+  ): Int16Array {
     const out = new Int16Array(trace.count * PackedStride);
     const bytes = new Int8Array(out.buffer);
     for (let i = 0; i < trace.count; ++i) {
@@ -581,12 +647,18 @@ export namespace ParticleSiteTrace {
         ((trace.caps[i] & 15) << 4) |
         ((trace.before[i] & 3) << 8) |
         ((trace.after[i] & 3) << 10);
+      if (residueOf) out[o + 5] = residueOf(getResidueName(trace, i) ?? '');
     }
     return out;
   }
 
-  /** The trace of `data` (`pack`'s: its points alone) */
-  export function unpack(data: Int16Array, origin: Vec3, scale: number): ParticleSiteTrace {
+  /** Point `i`'s residue's name, undefined where not known */
+  export function getResidueName(trace: ParticleSiteTrace, i: number): string | undefined {
+    return trace.residues?.names[trace.residues.indices[i]] || undefined;
+  }
+
+  /** The trace of `data` (`pack`'s: its points alone), `names` the pack's residue names where it has them */
+  export function unpack(data: Int16Array, origin: Vec3, scale: number, names?: readonly string[]): ParticleSiteTrace {
     const count = Math.floor(data.length / PackedStride);
     const bytes = new Int8Array(data.buffer, data.byteOffset, data.length * 2);
     const positions = new Float32Array(count * 3);
@@ -595,8 +667,10 @@ export namespace ParticleSiteTrace {
     const caps = new Uint8Array(count);
     const before = new Uint8Array(count);
     const after = new Uint8Array(count);
+    const residues = names && { names, indices: new Uint16Array(count) };
     for (let i = 0; i < count; ++i) {
       const o = i * PackedStride;
+      if (residues) residues.indices[i] = data[o + 5];
       for (let d = 0; d < 3; ++d) positions[i * 3 + d] = origin[d] + data[o + d] * scale;
       const u = bytes[(o + 3) * 2] / 127;
       const v = bytes[(o + 3) * 2 + 1] / 127;
@@ -617,7 +691,7 @@ export namespace ParticleSiteTrace {
       before[i] = (code >> 8) & 3;
       after[i] = (code >> 10) & 3;
     }
-    return { count, positions, directions, kinds, caps, before, after };
+    return { count, positions, directions, kinds, caps, before, after, residues };
   }
 }
 
@@ -632,6 +706,10 @@ export interface ParticleSitesQuantized {
   readonly typeRadii: Float32Array;
   /** the atomic number a type (`ParticleSites.elements`), where the sites' elements are known */
   readonly typeElements?: Uint8Array;
+  /** the residue's name a type (`ParticleSites.residues`), where the sites' residues are known */
+  readonly typeResidues?: ParticleSiteResidues;
+  /** the kind a type (`ParticleSites.kinds`), where the sites' kinds are known */
+  readonly typeKinds?: Uint8Array;
   /**
    * the extremes of the quantized positions of each chain (`ParticleSites.chains`; without, of all sites): min x, y, z,
    * max x, y, z, six a chain (`getQuantizedExtremes`); a pack's, where it has them: a chain's box with no pass
@@ -780,6 +858,27 @@ export namespace ParticleSites {
     return q.typeElements ? q.typeElements[q.data[i * 4 + 3] & 0xffff] : 0;
   }
 
+  /** Whether the names of the sites' residues are known (`residues`, a quantized type's `typeResidues`) */
+  export function hasResidues(sites: ParticleSites): boolean {
+    return sites.quantized ? !!sites.quantized.typeResidues : !!sites.residues;
+  }
+
+  /** The name of site `i`'s residue, by its type where quantized; undefined where not known */
+  export function getResidueName(sites: ParticleSites, i: number): string | undefined {
+    const q = sites.quantized;
+    const residues = q ? q.typeResidues : sites.residues;
+    if (!residues) return undefined;
+    return residues.names[residues.indices[q ? q.data[i * 4 + 3] & 0xffff : i]] || undefined;
+  }
+
+  /** Site `i`'s `ParticleSiteTrace.Kind` (`kinds`), by its type where quantized; undefined where not known */
+  export function getKind(sites: ParticleSites, i: number): number | undefined {
+    const q = sites.quantized;
+    const kinds = q ? q.typeKinds : sites.kinds;
+    const kind = kinds ? kinds[q ? q.data[i * 4 + 3] & 0xffff : i] : 0;
+    return kind > 0 ? kind - 1 : undefined;
+  }
+
   /**
    * Every `stride`-th of `sites` (their `stride` times `stride`): a copy, the sites' order as the levels of detail
    * take it (a level every stride-th site), so the coarse sites are a level's. A chain's first site the first of its
@@ -806,7 +905,11 @@ export namespace ParticleSites {
     const positions = new Float32Array(count * 3);
     const radii = new Float32Array(count);
     const elements = sites.elements && new Uint8Array(count);
+    const residues = sites.residues && { names: sites.residues.names, indices: new Uint16Array(count) };
+    const kinds = sites.kinds && new Uint8Array(count);
     for (let i = 0, j = 0; i < count; ++i, j += stride) {
+      if (residues) residues.indices[i] = sites.residues!.indices[j];
+      if (kinds) kinds[i] = sites.kinds![j];
       positions.set(sites.positions.subarray(j * 3, j * 3 + 3), i * 3);
       radii[i] = sites.radii[j];
       if (elements) elements[i] = sites.elements![j];
@@ -816,6 +919,8 @@ export namespace ParticleSites {
       positions,
       radii,
       elements,
+      residues,
+      kinds,
       label: sites.label,
       chains,
       stride: base,
@@ -948,8 +1053,8 @@ export namespace ParticleSites {
   }
 
   /**
-   * `sites` in their spatial order (`getSpatialOrder`): a copy, its positions, radii and elements (or quantized data)
-   * reordered, its chains, extremes, trace and dimension as they were (a site is drawn and colored by its own values:
+   * `sites` in their spatial order (`getSpatialOrder`): a copy, its positions, radii, elements, residues and kinds
+   * (or quantized data) reordered, its chains, extremes, trace and dimension as they were (a site is drawn and colored by its own values:
    * no index of the source's kept); `sites` itself where in that order already. `inPlace`: its arrays reordered in
    * place, none made (a reader's own arrays, no one else's view of them: the mmCIF reader's). `scratch`: the order made
    * in its arrays (`OrderScratch`: one across a reader's or writer's targets)
@@ -959,11 +1064,22 @@ export namespace ParticleSites {
     if (!order) return sites;
     const n = sites.count;
     const q = sites.quantized;
-    if (inPlace) {
+    // bonds are by the order: sites with them copied, without
+    if (inPlace && !sites.bonds) {
       const done = scratchArray(scratch, 'done', (n + 31) >>> 5, makeUint32);
       done.fill(0);
       if (q) permuteInPlace(order, done, q.data, 4);
-      else permuteInPlace(order, done, sites.positions, 3, sites.radii, sites.elements);
+      else
+        permuteInPlace(
+          order,
+          done,
+          sites.positions,
+          3,
+          sites.radii,
+          sites.elements,
+          sites.residues?.indices,
+          sites.kinds,
+        );
       return sites;
     }
     if (q) {
@@ -977,12 +1093,16 @@ export namespace ParticleSites {
     permute(order, sites.positions, positions, 3);
     permute(order, sites.radii, radii, 1);
     if (elements) permute(order, sites.elements!, elements, 1);
+    const residues = sites.residues && { names: sites.residues.names, indices: new Uint16Array(n) };
+    if (residues) permute(order, sites.residues!.indices, residues.indices, 1);
+    const kinds = sites.kinds && new Uint8Array(n);
+    if (kinds) permute(order, sites.kinds!, kinds, 1);
     const { label, chains, stride, trace, dimension } = sites;
-    return { count: n, positions, radii, elements, label, chains, stride, trace, dimension };
+    return { count: n, positions, radii, elements, residues, kinds, label, chains, stride, trace, dimension };
   }
 
   /** `to[k]` the `components` values of `from[order[k]]`, a site at a time */
-  function permute<A extends Int16Array | Float32Array | Uint8Array>(
+  function permute<A extends Int16Array | Uint16Array | Float32Array | Uint8Array>(
     order: Int32Array,
     from: A,
     to: A,
@@ -998,8 +1118,8 @@ export namespace ParticleSites {
   const heldValues = new Float64Array(4);
 
   /**
-   * `permute` in place, of `values` (`components` a site) and, where given, `radii` and `elements` (one a site): along
-   * each cycle of `order` a site's values moved once, a bit a site marking those done (`done`, zeroed); no array of the
+   * `permute` in place, of `values` (`components` a site) and, where given, `radii`, `elements`, `residues` and `kinds`
+   * (one a site): along each cycle of `order` a site's values moved once, a bit a site marking those done (`done`, zeroed); no array of the
    * values made, nor is `order` changed
    */
   function permuteInPlace(
@@ -1009,6 +1129,8 @@ export namespace ParticleSites {
     components: number,
     radii?: Float32Array,
     elements?: Uint8Array,
+    residues?: Uint16Array,
+    kinds?: Uint8Array,
   ) {
     const n = order.length;
     const held = heldValues;
@@ -1017,6 +1139,8 @@ export namespace ParticleSites {
       for (let c = 0; c < components; ++c) held[c] = values[start * components + c];
       const r = radii ? radii[start] : 0;
       const e = elements ? elements[start] : 0;
+      const name = residues ? residues[start] : 0;
+      const kind = kinds ? kinds[start] : 0;
       let j = start;
       for (;;) {
         done[j >>> 5] |= 1 << (j & 31);
@@ -1025,11 +1149,15 @@ export namespace ParticleSites {
         for (let c = 0; c < components; ++c) values[j * components + c] = values[k * components + c];
         if (radii) radii[j] = radii[k];
         if (elements) elements[j] = elements[k];
+        if (residues) residues[j] = residues[k];
+        if (kinds) kinds[j] = kinds[k];
         j = k;
       }
       for (let c = 0; c < components; ++c) values[j * components + c] = held[c];
       if (radii) radii[j] = r;
       if (elements) elements[j] = e;
+      if (residues) residues[j] = name;
+      if (kinds) kinds[j] = kind;
     }
   }
 
@@ -1048,9 +1176,18 @@ export namespace ParticleSites {
   /** `sites` with `trace` (their polymers': `ParticleSites.trace`) */
   export function withTrace(sites: ParticleSites, trace: ParticleSiteTrace | undefined): ParticleSites {
     if (sites.quantized)
-      return ofQuantized(sites.count, sites.quantized, sites.label, sites.chains, sites.stride, trace, sites.dimension);
-    const { count, positions, radii, elements, label, chains, stride, dimension } = sites;
-    return { count, positions, radii, elements, label, chains, stride, trace, dimension };
+      return ofQuantized(
+        sites.count,
+        sites.quantized,
+        sites.label,
+        sites.chains,
+        sites.stride,
+        trace,
+        sites.dimension,
+        sites.bonds,
+      );
+    const { count, positions, radii, elements, residues, kinds, label, chains, stride, dimension, bonds } = sites;
+    return { count, positions, radii, elements, residues, kinds, label, chains, stride, trace, dimension, bonds };
   }
 
   /**
@@ -1065,6 +1202,7 @@ export namespace ParticleSites {
     stride?: number,
     trace?: ParticleSiteTrace,
     dimension?: number,
+    bonds?: ParticlePackedBonds,
   ): ParticleSites {
     const sites: ParticleSites = {
       count,
@@ -1074,6 +1212,7 @@ export namespace ParticleSites {
       stride,
       trace,
       dimension,
+      bonds,
       get positions() {
         const out = new Float32Array(count * 3);
         const p = Vec3();
@@ -1089,6 +1228,20 @@ export namespace ParticleSites {
         if (!quantized.typeElements) return undefined;
         const out = new Uint8Array(count);
         for (let i = 0; i < count; ++i) out[i] = getElement(sites, i);
+        return out;
+      },
+      get residues() {
+        const { typeResidues, data } = quantized;
+        if (!typeResidues) return undefined;
+        const indices = new Uint16Array(count);
+        for (let i = 0; i < count; ++i) indices[i] = typeResidues.indices[data[i * 4 + 3] & 0xffff];
+        return { names: typeResidues.names, indices };
+      },
+      get kinds() {
+        const { typeKinds, data } = quantized;
+        if (!typeKinds) return undefined;
+        const out = new Uint8Array(count);
+        for (let i = 0; i < count; ++i) out[i] = typeKinds[data[i * 4 + 3] & 0xffff];
         return out;
       },
     };
@@ -1501,6 +1654,11 @@ export function getFiberParticleMask(data: ParticleList): Uint8Array | undefined
 }
 
 export namespace Particle {
+  /** The key of the particle at `index` (`ParticleList.keys`, `firstKey`) */
+  export function getKey(particles: ParticleList, index: number) {
+    return particles.keys ? particles.keys[index] : (particles.firstKey ?? 0) + index;
+  }
+
   export function is(x: any): x is ParticleList {
     return (
       typeof x?.count === 'number' &&
@@ -2346,7 +2504,7 @@ export namespace Particle {
     particles: ParticleList,
     first: number,
     count: number,
-    options: { readonly label?: string; readonly keys?: Int32Array } = {},
+    options: { readonly label?: string; readonly firstKey?: number } = {},
   ): ParticleList {
     const end = first + count;
     let attributes: Map<string, ParticleAttribute> | undefined;
@@ -2362,7 +2520,8 @@ export namespace Particle {
       label: options.label ?? particles.label,
       count,
       cell: particles.cell,
-      keys: options.keys ?? particles.keys?.subarray(first, end),
+      keys: options.firstKey === undefined ? particles.keys?.subarray(first, end) : undefined,
+      firstKey: options.firstKey ?? (particles.firstKey === undefined ? undefined : particles.firstKey + first),
       targets: ParticleValues.slice(particles.targets, first, count),
       targetInfo: particles.targetInfo,
       targetMapping: particles.targetMapping,

@@ -1,17 +1,30 @@
 /**
- * Copyright (c) 2019-2020 mol* contributors, licensed under MIT, See LICENSE file for more info.
+ * Copyright (c) 2019-2026 mol* contributors, licensed under MIT, See LICENSE file for more info.
  *
  * @author Alexander Rose <alexander.rose@weirdbyte.de>
+ * @author Terry <186405119+tlq5l@users.noreply.github.com>
+ * @author Paul Pillot <paul.pillot@tandemai.com>
  */
 
 import type { Structure, Unit } from '@molstar/model/model/structure';
 import type { StructureElement } from '@molstar/model/model/structure/structure';
 import type { Elements } from '@molstar/model/model/structure/model/properties/atomic/types';
+import { AtomicNumbers } from '@molstar/model/model/structure/model/properties/atomic/measures';
 import { BondType } from '@molstar/model/model/structure/model/types';
 import { SortedArray } from '@molstar/core/data/int';
 
 export function typeSymbol(unit: Unit.Atomic, index: StructureElement.UnitIndex) {
   return unit.model.atomicHierarchy.atoms.type_symbol.value(unit.elements[index]);
+}
+
+const AtomicNumberH = AtomicNumbers['H']!;
+
+/**
+ * Whether the atom is hydrogen of any isotope (H, D or T: atomic number 1). Never test hydrogen by `typeSymbol`:
+ * neutron structures type hydrogens as D or T (`properties.md` §2).
+ */
+export function isHydrogen(unit: Unit.Atomic, index: StructureElement.UnitIndex) {
+  return unit.model.atomicHierarchy.derived.atom.atomicNumber[unit.elements[index]] === AtomicNumberH;
 }
 
 export function formalCharge(unit: Unit.Atomic, index: StructureElement.UnitIndex) {
@@ -58,15 +71,33 @@ export function bondCount(structure: Structure, unit: Unit.Atomic, index: Struct
   return interBondCount(structure, unit, index) + intraBondCount(unit, index);
 }
 
+/**
+ * The number of atoms of exactly `element` covalently bonded to the atom. Not for hydrogen, which the type refuses:
+ * `Elements.H` would miss D and T, use `bondToHydrogenCount` (`properties.md` §2). `Elements.D` or `Elements.T` is an
+ * isotope asked for by name.
+ */
 export function bondToElementCount(
   structure: Structure,
   unit: Unit.Atomic,
   index: StructureElement.UnitIndex,
-  element: Elements,
+  element: Exclude<Elements, Elements.H>,
 ): number {
   let count = 0;
   eachBondedAtom(structure, unit, index, (unit: Unit.Atomic, index: StructureElement.UnitIndex) => {
     if (typeSymbol(unit, index) === element) count += 1;
+  });
+  return count;
+}
+
+/** The number of hydrogens (H, D or T) covalently bonded to the atom */
+export function bondToHydrogenCount(
+  structure: Structure,
+  unit: Unit.Atomic,
+  index: StructureElement.UnitIndex,
+): number {
+  let count = 0;
+  eachBondedAtom(structure, unit, index, (unit: Unit.Atomic, index: StructureElement.UnitIndex) => {
+    if (isHydrogen(unit, index)) count += 1;
   });
   return count;
 }

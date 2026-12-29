@@ -46,6 +46,18 @@ export interface RenderCamera {
    * a target of whole texels (`ReducedCamera`): the frame rect's offset in those texels for its draws
    */
   readonly targetScale?: number;
+  /** its projection where `projection` maps onto a reduced target (`ReducedCamera`): what sizes on screen are by */
+  readonly fullProjection?: Mat4;
+  /**
+   * the scale objects' own ranges by size on screen are read by (`LodView.layerScale`) where not this camera's: an
+   * image's and a ray's are the canvas's, what they show is what the canvas does
+   */
+  readonly layerScale?: number;
+  /**
+   * the plane distances for ranges and levels are from where not this camera's own: a ray's is the canvas's, along a ray
+   * off the view's axis a copy is farther than it is drawn as
+   */
+  readonly levelPlane?: Plane3D;
 }
 
 /** A tile of a frame: its offset in the frame (from the frame's top-left) and the frame's size, in pixels */
@@ -57,8 +69,10 @@ export interface RenderCrop {
   readonly offsetY: number;
 }
 
-/** The culling of views drawn together: a frustum enclosing all of them and the camera plane of their levels */
+/** The culling of views drawn together: a frustum enclosing all of them, the camera plane and projection of their levels */
 export interface CullView {
   readonly frustum: Frustum3D;
   readonly cameraPlane: Plane3D;
+  /** what sizes on screen are by */
+  readonly projection: Mat4;
 }

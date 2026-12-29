@@ -54,6 +54,19 @@ float calcDepth(const in vec3 pos) {
     return clipZToDepth(clipZW.x / clipZW.y);
 }
 
+// the depth an impostor's emissive render is tested with against the one its color render stored: before it by the
+// rounding two programs may differ in, or a thin one drops some of its own pixels; relative, as the depth is about
+// \`near / z\`. Not the inside's and the caps', ordered by less than that
+float emissiveDepth(const in float depth, const in bool interior) {
+    if (interior) return depth;
+    #ifdef clipZeroToOne
+        return min(1.0, depth * (1.0 + 0.000002));
+    #else
+        // and a step of \`0.5 + 0.5 * z\`, no more: far off it is some of what lies between
+        return min(1.0, depth * (1.0 + 0.000002) + 0.00000006);
+    #endif
+}
+
 vec3 perturbNormal(in vec3 modelPosition, in vec3 viewPosition, in vec3 normal, in float frequency, in float scale) {
     vec3 t1 = normalize(cross(normal, abs(normal.x) < 0.9 ? vec3(1.0, 0.0, 0.0) : vec3(0.0, 1.0, 0.0)));
     vec3 t2 = cross(normal, t1);

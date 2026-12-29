@@ -18,8 +18,9 @@ import type { KernelRequest } from './compute.js';
 import { SphereRasterKernels } from './compute/sphere-raster.js';
 import { Mat3, Mat4, Vec3, Vec4, Vec2 } from '@molstar/core/math/linear-algebra';
 import { Euler } from '@molstar/core/math/linear-algebra/3d/euler';
-import { type GraphicsRenderable, type Frame, createFrame, LodView } from './renderable.js';
+import { type GraphicsRenderable, type Frame, createFrame, LevelSpread, LodView } from './renderable.js';
 import { getDrawnBoundingSphere } from './renderable/util.js';
+import { getLodDistances } from './lod-range.js';
 import { type DrawnLevels, type ObjectDraws, readDrawnLevels } from './drawn-levels.js';
 import {
   DrawFact,
@@ -42,6 +43,7 @@ import type { GraphicsRenderVariant, ProgramItem } from './render-item.js';
 import type { ObjectSignature } from './precompile.js';
 import { getRenderableProgramSource } from './render-object.js';
 import { ParamDefinition as PD } from '@molstar/core/util/param-definition';
+import { clamp } from '@molstar/core/math/interpolate';
 import { degToRad } from '@molstar/core/math/misc';
 import { hasCubeLevelsTexture, type Texture, type Textures } from './texture.js';
 import { arrayMapUpsert } from '@molstar/core/util/array';
@@ -73,6 +75,7 @@ import {
 import { createRendererDrawLists, type PassPart, WholePass } from './renderer/draw-lists.js';
 import { createSolidInteriorCaps } from './renderer/solid-interior-caps.js';
 import { createGpuCulling } from './renderer/gpu-culling.js';
+import { createViewNumbers } from './renderer/view-numbers.js';
 import { createRenderPassAttachments } from './render-pass-attachments.js';
 
 export interface RendererStats {
@@ -124,13 +127,12 @@ interface Renderer {
   clear: (toBackgroundColor: boolean, ignoreTransparentBackground?: boolean, forceToTransparency?: boolean) => void;
   clearDepth: (packed?: boolean) => void;
   /**
-   * `side`: a frame of a pass's own within the frame (culled anew, e.g. the tracing's thickness), not counted as one:
-   * the frame updated before it and after it are the same one. `tellView` (default true): the scene's objects that go
-   * by a view (their levels of detail made as one wants them) are told it, and those it changes updated; false for a
-   * camera that is not the drawn one (a ray's: its view asks for nothing) and for an update with a render pass open
-   * (a pick's: such an update may copy or compute, which ends the pass)
+   * `tellView` (default true): the scene's objects that go by a view (their levels of detail made as one wants them) are
+   * told it, and those it changes updated; false for a camera that is not the drawn one (a ray's: its view asks for
+   * nothing) and for an update with a render pass open (a pick's: such an update may copy or compute, which ends the
+   * pass)
    */
-  update: (camera: RenderCamera, scene: Scene, frame: Frame, side?: boolean, tellView?: boolean) => void;
+  update: (camera: RenderCamera, scene: Scene, frame: Frame, tellView?: boolean) => void;
   /**
    * Culls on the GPU (merged render objects, `Renderable.prepareCull`) with the planes of the last `update`: outside of
    * passes (compute), before the passes of the frame that draw with it; others draw the CPU culling's lists
@@ -143,18 +145,14 @@ interface Renderer {
    */
   prepareGaussianSplats: (scene: Scene, camera: RenderCamera) => void;
   /**
-   * Culls on the GPU for a view of its own (a frame of its own: the thickness pass, a ray's pick) with the planes of the
-   * last `update`, no pass open: the objects culled on the GPU (`Renderable.prepareCullView`); the others draw the CPU
-   * culling's lists there. Not tested against a pyramid. Required of every pass of a view of its own (a shadow map, a
-   * custom camera): the objects culled on the GPU have no CPU fallback, so a view not culled for them draws none of
-   * them (a warning once an object in debug mode)
+   * Asked of every pass that draws a view but a frame's first, whose `prepareCull` culls it (a pick, a further
+   * iteration; a view of its own: a shadow map, a custom camera; marks redrawn over a frame by its `prepareCull` again),
+   * after its `update`, no pass open: the objects culled on the GPU that hold no lists of the view (another was culled
+   * since, or they changed) culled for it, not tested against a pyramid (`Renderable.prepareCullView`); nothing where all
+   * do. They have no CPU fallback: a view not culled for them draws none of them (a warning once an object in debug
+   * mode). `isWhole`: all of them, nothing left out as hidden by what is in front (the thickness)
    */
-  prepareCullView: (scene: Scene.Group) => void;
-  /**
-   * Whether an object of `scene` culled on the GPU for `frame` holds another view's lists since (`prepareCullView`),
-   * so `frame` drawn again needs `update` and `prepareCull` first (`Renderable.isGpuCullStale`)
-   */
-  isGpuCullStale: (scene: Scene.Group, frame: Frame) => boolean;
+  prepareCullView: (scene: Scene.Group, isWhole?: boolean) => void;
   /** The objects whose second phase is to run after the last `prepareCull` with `twoPhase` (none: no second part) */
   readonly cullSecondPending: number;
   /**
@@ -204,10 +202,11 @@ interface Renderer {
     depthTexture: Texture | null,
     markInvisible?: boolean,
   ) => void;
+  /** `depthTexture`: the transparent layer's depth and alpha, dimming emitters behind it; null without the layer */
   renderEmissiveOpaque: (
     group: Scene.Group,
     camera: RenderCamera,
-    depthTexture: Texture,
+    depthTexture: Texture | null,
     occludeWithOpaqueDepth: boolean,
   ) => void;
   renderEmissiveTransparent: (group: Scene.Group, camera: RenderCamera, depthTexture: Texture) => void;
@@ -434,6 +433,14 @@ export const RendererParams = {
     description:
       'Draw small opaque spheres by compute kernels instead of impostor quads (WebGPU with 64-bit atomics, perspective views). "auto" draws those of objects culled on the GPU (merged, many instances: their instances split), where measured faster; "on" also those of unmerged objects (split per sphere, their quads drawn all the same: no faster); merged objects need GPU culling either way (`gpuCulling`); "only" (for testing) draws all spheres of the eligible objects by the kernels, whatever their size, and none as quads of the objects it draws whole (their spheres through the near plane are missing; an instance of a merged object through it drawn as quads).',
   }),
+  levelSpread: PD.Numeric(
+    LevelSpread,
+    { min: 0, max: 1, step: 0.05 },
+    {
+      description:
+        'How far the copies at one distance are apart in changing their level of detail: each at a distance of its own within this share of it (0.5: up to a quarter nearer or farther, by its placement). 0 changes them all at the same distance: no scatter of two levels, but a line across the view where they change, moving with the camera.',
+    },
+  ),
   freezeLevels: PD.Boolean(false, {
     isHidden: true,
     description:
@@ -687,10 +694,14 @@ namespace Renderer {
      * levels chosen as unscaled (XR's world scale); the same as them unscaled
      */
     const cullPlane = Plane3D();
+    /** the camera's own plane, the levels' frozen or not (`RendererProps.freezeLevels`), and unscaled */
+    const ownPlane = Plane3D();
+    const cullOwnPlane = Plane3D();
     const cullFrustum = Frustum3D();
     /** a cap's surface as it cuts instances, for an object's cap (`drawObject`) */
     const capCut = {
       plane: cullPlane,
+      ownPlane: cullOwnPlane,
       frustum: cullFrustum,
       distance: 0,
       clipObjects: undefined as Clip.Objects | undefined,
@@ -698,35 +709,17 @@ namespace Renderer {
       frame: undefined as unknown as Frame,
     };
     const lodView = LodView();
-    lodView.spread = ctx.capabilities.integerArithmetic;
-    /** the culling view of the last update (camera plane, frustum, level scales), see `LodView.version` */
-    const lastView = new Float64Array(30);
-    let viewVersions = 0;
-    /** whether the view was compared since the last update (`updateViewVersion`) */
-    let viewChecked = false;
-    /** compares the culling view with that of the last cull: a new `lodView.version` where it differs */
-    const updateViewVersion = () => {
-      let changed = lodView.version === 0;
-      const set = (i: number, v: number) => {
-        if (lastView[i] !== v) {
-          lastView[i] = v;
-          changed = true;
-        }
-      };
-      const setPlane = (p: Plane3D, o: number) => {
-        set(o, p.normal[0]);
-        set(o + 1, p.normal[1]);
-        set(o + 2, p.normal[2]);
-        set(o + 3, p.constant);
-      };
-      setPlane(cullPlane, 0);
-      for (let i = 0; i < 6; ++i) setPlane(cullFrustum[i as Frustum3D.PlaneIndex], (i + 1) * 4);
-      set(28, lodView.depthScale);
-      set(29, lodView.pixelSize);
-      if (changed) lodView.version = ++viewVersions;
+    /** the levels' spread as drawn (`levelSpread`, a share: 0 to 1): none without integers in shaders */
+    const getLevelSpreadShare = () => {
+      if (!ctx.capabilities.integerArithmetic) return 0;
+      return Number.isFinite(p.levelSpread) ? clamp(p.levelSpread, 0, 1) : LevelSpread;
     };
+    lodView.spread = getLevelSpreadShare();
+    const getViewVersion = createViewNumbers();
 
     let modelScale = 1;
+    /** an object's own range as distances (`isVisible`) */
+    const ownRange: [number, number] = [0, 0];
     /** of the object being drawn, with `drawFacts` (`isVisible`, `setRowBoundingSphere`) */
     const boundingSphere = Sphere3D();
     /** the facts of the object being drawn (`DrawFact`): its render states and culling read them */
@@ -737,19 +730,16 @@ namespace Renderer {
      * own, its levels coarser (`ClipGhostLevelScale`), a version of its own
      */
     const ghostLodView = LodView();
-    ghostLodView.spread = ctx.capabilities.integerArithmetic;
-    let ghostLodOf = -1;
     const updateGhostCull = () => {
-      if (ghostLodOf !== lodView.version || lodView.version === 0) {
-        ghostLodView.depthScale = lodView.depthScale * ClipGhostLevelScale;
-        ghostLodView.pixelSize = lodView.pixelSize * ClipGhostLevelScale;
-        ghostLodView.version = lodView.version === 0 ? 0 : ++viewVersions;
-        ghostLodOf = lodView.version;
-      }
+      ghostLodView.depthScale = lodView.depthScale * ClipGhostLevelScale;
+      ghostLodView.pixelSize = lodView.pixelSize * ClipGhostLevelScale;
+      ghostLodView.layerScale = lodView.layerScale;
+      ghostLodView.spread = lodView.spread;
+      ghostLodView.version = LodView.getGhostVersion(lodView.version);
     };
-    /** frames updated (`update` with another frame, not a side one): what the visible sets' changes are counted in */
+    /** frames updated (`update` with another frame, counted): what the visible sets' changes are counted in */
     let frameCount = 0;
-    /** the last frame counted (`frameCount`): a pass's side frame and back to it is one frame */
+    /** the last frame counted (`frameCount`): one not counted (`primeView`) and back to it is one frame */
     let countedFrame: Frame | undefined;
 
     const environmentTransform = Mat4.identity();
@@ -871,6 +861,7 @@ namespace Renderer {
       uPickType: ValueCell.create(PickType.None),
       uMarkingType: ValueCell.create(MarkingType.None),
       uMarkInvisible: ValueCell.create(true),
+      uLevelSpread: ValueCell.create(lodView.spread),
       uSolidInteriorPass: ValueCell.create(0),
       uSolidInteriorClip: ValueCell.create(-1),
 
@@ -897,6 +888,7 @@ namespace Renderer {
       uXrayEdgeFalloff: ValueCell.create(p.xrayEdgeFalloff),
       uCssHeight: ValueCell.create(1),
       uDrawnCssHeight: ValueCell.create(1),
+      uLayerScale: ValueCell.create(0),
       uFrameRect: ValueCell.create(Vec4.create(0, 0, 1, 1)),
       uOccluderNear: ValueCell.create(1),
       uOccluderFar: ValueCell.create(10000),
@@ -971,7 +963,7 @@ namespace Renderer {
       // pass draws what the clip objects remove
       if (clipGhost ? !isClipGhosted(r, drawnBoundingSphere) : isClippedWhole(r, drawnBoundingSphere)) return false;
 
-      const [minDistance, maxDistance] = r.values.uLod.ref.value;
+      const [minDistance, maxDistance] = getLodDistances(r.values.uLod.ref.value, lodView.layerScale, ownRange);
       if (minDistance !== 0 || maxDistance !== 0) {
         const { center, radius } = boundingSphere;
         const d = Plane3D.distanceToPoint(cameraPlane, center);
@@ -1005,11 +997,11 @@ namespace Renderer {
     };
 
     /**
-     * The planes deciding visibility, the frustum's six and the camera plane (normal, constant), as of the last `update`;
-     * with the model scale and the occlusion test, the view what was derived from it (the tables' visibility, the draw
-     * lists' snapshots) compares by value: passes of several cameras alternate in a frame (e.g. the camera helper's)
+     * What is culled by of a view, as of the last `update`: the frustum's six planes and the camera plane (normal,
+     * constant), the scales levels and ranges by size on screen go by (`LodView`) and the model scale (the instances'
+     * culling's planes are unscaled: `cullFrustum`). Its number (`LodView.version`) is what was made for it kept by
      */
-    const viewPlanes = new Float64Array(28);
+    const viewPlanes = new Float64Array(33);
     const setViewPlane = (o: number, plane: Plane3D) => {
       const { normal, constant } = plane;
       viewPlanes[o] = normal[0];
@@ -1020,21 +1012,22 @@ namespace Renderer {
     const setViewPlanes = () => {
       for (let i = 0; i < 6; ++i) setViewPlane(i * 4, frustum[i as Frustum3D.PlaneIndex]);
       setViewPlane(24, cameraPlane);
-    };
-    const isSameView = (planes: Float64Array) => {
-      for (let i = 0; i < 28; ++i) if (planes[i] !== viewPlanes[i]) return false;
-      return true;
+      // the frustum alone is the same at another height of the viewport
+      viewPlanes[28] = lodView.depthScale;
+      viewPlanes[29] = lodView.pixelSize;
+      viewPlanes[30] = lodView.layerScale ?? 0;
+      viewPlanes[31] = lodView.spread;
+      viewPlanes[32] = modelScale;
     };
 
     /**
      * The visibility of a table's rows for a view, by slot (1 visible): state (not disposed, visible), draw count,
-     * frustum, lod, occlusion; as `isVisible` without the pass (`isPassDrawn`). Its key: the table's and the view's
-     * versions, the model scale, the occlusion test and with it the frame (Hi-Z changes between frames)
+     * frustum, lod, occlusion; as `isVisible` without the pass (`isPassDrawn`). Its key: the table's version, the view's
+     * number, the occlusion test and with it the frame (Hi-Z changes between frames)
      */
     type RowVisibility = {
       tableVersion: number;
-      readonly view: Float64Array;
-      modelScale: number;
+      view: number;
       isOccluded: ((s: Sphere3D) => boolean) | null;
       frame: Frame | undefined;
       visible: Uint8Array;
@@ -1082,8 +1075,7 @@ namespace Renderer {
       if (!v) {
         v = {
           tableVersion: -1,
-          view: new Float64Array(28).fill(NaN),
-          modelScale: NaN,
+          view: 0,
           isOccluded: null,
           frame: undefined,
           visible: new Uint8Array(0),
@@ -1096,16 +1088,14 @@ namespace Renderer {
       }
       if (
         v.tableVersion === table.version &&
-        isSameView(v.view) &&
-        v.modelScale === modelScale &&
+        v.view === lodView.version &&
         v.isOccluded === isOccluded &&
         (isOccluded === null || v.frame === currentFrame)
       ) {
         return v;
       }
       v.tableVersion = table.version;
-      v.view.set(viewPlanes);
-      v.modelScale = modelScale;
+      v.view = lodView.version;
       v.isOccluded = isOccluded;
       v.frame = currentFrame;
       if (v.visible.length < table.capacity) {
@@ -1120,6 +1110,8 @@ namespace Renderer {
       const s = modelScale;
       const occlude = s === 1 ? isOccluded : null;
       const p = viewPlanes;
+      // ranges by size on screen as distances (`getLodDistances`)
+      const layerInverse = lodView.layerScale ? 1 / lodView.layerScale : 0;
       // inlined plane tests: the loop runs over every row per view
       for (let k = 0; k < count; ++k) {
         const slot = order[k];
@@ -1167,8 +1159,9 @@ namespace Renderer {
             clipSphere.radius = floats[o + DrawRow.Radius];
             if (isClippedWhole(table.objects[slot]!, clipSphere)) drawn = false;
           }
-          const minDistance = floats[o + DrawRow.LodMin];
-          const maxDistance = floats[o + DrawRow.LodMax];
+          const k = (bits[o + DrawRow.Facts] & DrawFact.LodScreen) !== 0 ? layerInverse : 1;
+          const minDistance = floats[o + DrawRow.LodMin] * k;
+          const maxDistance = floats[o + DrawRow.LodMax] * k;
           if (drawn && (minDistance !== 0 || maxDistance !== 0)) {
             const d = p[24] * x + p[25] * y + p[26] * z + p[27];
             if (d + r < minDistance * s || d - r > maxDistance * s) drawn = false;
@@ -1210,10 +1203,6 @@ namespace Renderer {
       const hasInstanceGrid = (drawFacts & DrawFact.InstanceGrid) !== 0;
       const hasMultipleInstances = (drawFacts & DrawFact.MultipleInstances) !== 0;
       if (hasInstanceGrid && (hasMultipleInstances || lodLevels)) {
-        if (!viewChecked) {
-          updateViewVersion();
-          viewChecked = true;
-        }
         // the marking mask drawing the marked instances alone needs no culling
         if (drawingMarked && r.prepareMarked?.(cullPlane, cullFrustum, lodView)) return;
         // in the unscaled world (`cullFrustum`); the occlusion pyramid's spheres scaled: not tested scaled
@@ -1236,7 +1225,8 @@ namespace Renderer {
 
     /**
      * assumes `isVisible` returned true, which also set `boundingSphere`; `segments`: of an object drawing several, those
-     * to draw (`Renderable.renderSegments`), all where empty
+     * a cap cuts (`Renderable.renderSegments`), all where empty; the object whole where they are not drawn apart (the
+     * cull may have changed that since they were listed)
      */
     const drawObject = (
       r: GraphicsRenderable,
@@ -1262,8 +1252,7 @@ namespace Renderer {
       if (drawingSecond) r.renderSecond!(variant, globals);
       else if (segments && cap !== undefined && r.renderSegments) {
         r.renderSegments(variant, globals, segments, setCapCut(r, cap));
-      } else if (segments && segments.length > 0) r.renderSegments!(variant, globals, segments);
-      else if (drawingMarked && r.renderMarked) r.renderMarked(variant, globals);
+      } else if (drawingMarked && r.renderMarked) r.renderMarked(variant, globals);
       else r.render(variant, globals);
     };
 
@@ -1288,7 +1277,7 @@ namespace Renderer {
       ctx,
       globals,
       boundingSphere,
-      cameraPlane,
+      cameraPlane: ownPlane,
       cameraPosition,
       get modelScale() {
         return modelScale;
@@ -1296,13 +1285,11 @@ namespace Renderer {
       get near() {
         return globalUniforms.uNear.ref.value;
       },
-      get cullSecondPending() {
-        return culling.secondPending;
-      },
       get drawingSecond() {
         return drawingSecond;
       },
       drawObject,
+      getCut: setCapCut,
       isVisible,
     });
 
@@ -1310,11 +1297,11 @@ namespace Renderer {
     let drawingSecond = false;
     /** drawing the marking mask: objects draw their marked instances (`Renderable.renderMarked`) */
     let drawingMarked = false;
-    /** the camera's own plane, the levels' frozen or not (`RendererProps.freezeLevels`), and unscaled */
-    const ownPlane = Plane3D();
-    const cullOwnPlane = Plane3D();
     /** the level scales and the camera plane of each camera's last update not frozen (`RendererProps.freezeLevels`) */
-    const levelViews = new WeakMap<RenderCamera, { depthScale: number; pixelSize: number; cameraPlane: Plane3D }>();
+    const levelViews = new WeakMap<
+      RenderCamera,
+      { depthScale: number; pixelSize: number; layerScale: number; cameraPlane: Plane3D }
+    >();
     /** `setPixelRatio`'s `viewRatio`; the context's until set */
     let viewPixelRatio: number | undefined;
     const culling = createGpuCulling({
@@ -1330,10 +1317,15 @@ namespace Renderer {
         return currentFrame;
       },
     });
-    const update = (camera: RenderCamera, scene: Scene, frame: Frame, side = false, tellView = true) => {
-      if (!side && frame !== countedFrame) {
+    const update = (camera: RenderCamera, scene: Scene, frame: Frame, tellView = true, isCounted = true) => {
+      if (isCounted && frame !== countedFrame) {
         frameCount += 1;
         countedFrame = frame;
+      }
+      if (frame !== currentFrame) {
+        // from a new frame on: lists culled in this one are drawn again (a pick), the shaders' spread that of the lists
+        lodView.spread = getLevelSpreadShare();
+        ValueCell.updateIfChanged(globalUniforms.uLevelSpread, lodView.spread);
       }
       currentFrame = frame;
 
@@ -1400,19 +1392,31 @@ namespace Renderer {
       if (levelView) {
         lodView.depthScale = levelView.depthScale;
         lodView.pixelSize = levelView.pixelSize;
+        lodView.layerScale = levelView.layerScale;
         Plane3D.copy(cameraPlane, levelView.cameraPlane);
       } else {
         // levels of detail by size on screen: in CSS pixels, of the camera's viewport (not a pass's target), as drawn
-        // whatever scale the view is shown at (canvas.md §4)
-        LodView.set(lodView, camera.projection, drawnCssHeight, camera.state.mode === 'orthographic');
+        // whatever scale the view is shown at (canvas.md §4); of views culled as one the same for all, to the bit
+        const { projection } = cullView ?? camera;
+        LodView.set(lodView, projection, drawnCssHeight, camera.state.mode === 'orthographic');
+        lodView.layerScale =
+          camera.layerScale ??
+          LodView.getLayerScale(
+            camera.fullProjection ?? projection,
+            drawnCssHeight,
+            camera.state.mode === 'orthographic' ? Vec3.distance(cameraPosition, cameraTarget) : 0,
+          );
 
-        Plane3D.copy(cameraPlane, ownPlane);
+        Plane3D.copy(cameraPlane, camera.levelPlane ?? ownPlane);
         let view = levelViews.get(camera);
-        if (!view) levelViews.set(camera, (view = { depthScale: 0, pixelSize: 0, cameraPlane: Plane3D() }));
+        if (!view)
+          levelViews.set(camera, (view = { depthScale: 0, pixelSize: 0, layerScale: 0, cameraPlane: Plane3D() }));
         view.depthScale = lodView.depthScale;
         view.pixelSize = lodView.pixelSize;
+        view.layerScale = lodView.layerScale;
         Plane3D.copy(view.cameraPlane, cameraPlane);
       }
+      ValueCell.updateIfChanged(globalUniforms.uLayerScale, lodView.layerScale);
       Plane3D.copy(cullPlane, cameraPlane);
       Frustum3D.copy(cullFrustum, frustum);
       if (camera.scale !== 1) {
@@ -1424,13 +1428,13 @@ namespace Renderer {
       // frozen plane puts past the near plane and the camera's own not none's
       Plane3D.copy(cullOwnPlane, ownPlane);
       cullOwnPlane.constant /= camera.scale;
+      modelScale = camera.scale;
+      setViewPlanes();
+      lodView.version = getViewVersion(viewPlanes, frameCount);
       culling.setView(camera, cullOwnPlane);
       // before anything is culled for the view: what the objects that go by it change is drawn in its frame
       // an image's render none: its view primed before it (`primeView`)
       if (tellView && !lodView.still) scene.tellView(cullPlane, cullFrustum, lodView);
-      // compared at the first cull after this update: updates of other cameras between (picking) don't cull
-      viewChecked = false;
-      setViewPlanes();
       updateArray(globalUniforms.uCameraPlane, Plane3D.toArray(cameraPlane, globalUniforms.uCameraPlane.ref.value, 0));
 
       ValueCell.updateIfChanged(globalUniforms.uMarkerAverage, scene.markerAverage);
@@ -1491,8 +1495,6 @@ namespace Renderer {
     ) => {
       arrayMapUpsert(sharedTexturesList, 'tDepth', depthTexture || emptyDepthTexture);
       arrayMapUpsert(sharedTexturesList, 'tDepthAlpha', depthAlphaTexture || emptyDepthAlphaTexture);
-
-      modelScale = camera.scale;
 
       updateArray(globalUniforms.uModel, Mat4.scaleUniformly(model, group.view, modelScale));
       updateArray(globalUniforms.uModelView, Mat4.mul(modelView, camera.view, model));
@@ -1617,7 +1619,9 @@ namespace Renderer {
     const drawLists = createRendererDrawLists({
       ctx,
       globals,
-      viewPlanes,
+      get view() {
+        return lodView.version;
+      },
       capSegments,
       get modelScale() {
         return modelScale;
@@ -1645,8 +1649,14 @@ namespace Renderer {
       isCapsDrawn: () => solidInteriorCapSupported && canRenderSolidInteriorCaps(),
       hasSolidInteriorCap,
       getSolidInteriorCaps,
-      getCapVersion: (r, cap, segments) => r.getSegmentsVersion?.(segments, setCapCut(r, cap)) ?? 0,
-      isSameView,
+      getCapVersion: (r, cap, segments) => {
+        // its caps then of its marked lists (`drawObject`), of this view
+        if (drawingMarked && r.renderMarked) {
+          cullObject(r);
+          if (!r.renderSegments) return r.markedDrawVersion!;
+        }
+        return r.getSegmentsVersion?.(segments, setCapCut(r, cap)) ?? 0;
+      },
       setDrawingFromList: (value) => {
         drawingFromList = value;
       },
@@ -1839,7 +1849,7 @@ namespace Renderer {
     const renderEmissiveOpaque = (
       group: Scene.Group,
       camera: RenderCamera,
-      depthTexture: Texture,
+      depthTexture: Texture | null,
       occludeWithOpaqueDepth: boolean,
     ) => {
       // tDepthAlpha = front transparent depth+alpha; emissive shader dims emitters behind it
@@ -1993,14 +2003,7 @@ namespace Renderer {
       prepareGaussianSplats: (scene: Scene, camera: RenderCamera) => {
         if (scene.hasGaussianSplats) sortGaussianSplats(scene, camera);
       },
-      prepareCullView: culling.prepareView,
-      isGpuCullStale: (scene: Scene.Group, frame: Frame) => {
-        const { renderables } = scene;
-        for (let i = 0, il = renderables.length; i < il; ++i) {
-          if (renderables[i].state.visible && renderables[i].isGpuCullStale?.(frame)) return true;
-        }
-        return false;
-      },
+      prepareCullView: (scene: Scene.Group, isWhole?: boolean) => culling.prepareView(scene, isWhole),
       prepareSphereRaster: culling.prepareRaster,
       get cullSecondPending() {
         return culling.secondPending;
@@ -2073,6 +2076,8 @@ namespace Renderer {
         }
         if (props.sphereRasterRadius !== undefined) p.sphereRasterRadius = props.sphereRasterRadius;
         if (props.freezeLevels !== undefined) p.freezeLevels = props.freezeLevels;
+        // drawn from the next frame on (`update`)
+        if (props.levelSpread !== undefined) p.levelSpread = props.levelSpread;
         if (props.debugLevels !== undefined && props.debugLevels !== p.debugLevels) {
           p.debugLevels = props.debugLevels;
           ValueCell.update(globalUniforms.uDebugLevels, p.debugLevels);
@@ -2201,8 +2206,8 @@ namespace Renderer {
         const still = lodView.still;
         lodView.still = false;
         try {
-          update(camera, scene, createFrame(), true, true);
-          culling.prepareView(scene.primitives);
+          update(camera, scene, createFrame(), true, false);
+          culling.prepareView(scene.primitives, true, true);
           const { renderables } = scene.primitives;
           for (let i = 0, il = renderables.length; i < il; ++i) {
             const r = renderables[i];
@@ -2219,8 +2224,8 @@ namespace Renderer {
         isOccluded = null;
         const draws: ObjectDraws[] = [];
         try {
-          update(camera, scene, createFrame(), true, false);
-          culling.prepareView(scene.primitives);
+          update(camera, scene, createFrame(), false, false);
+          culling.prepareView(scene.primitives, true);
           const { renderables } = scene.primitives;
           for (let i = 0, il = renderables.length; i < il; ++i) {
             const r = renderables[i];

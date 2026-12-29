@@ -15,6 +15,11 @@ the page store, with levels by distance as every other kind.
   where the sticks are dropped; this work takes the part for the visuals of one representation.
 - **"No sharing yet"** (the author) was said of several representations of a list; it stays so for those.
 - **Both paths, comparable cost, the same features** (the author); differences explained and inherent.
+- **A target's values differ within an object** (`slice-11`): what is read of an object's first target is wrong for the
+  others (sides, groups' offsets); such a value is in the merge key or read by target. Sticks and balls are two objects.
+- **One bounding sphere a copy**, for every kind, level and path (`slice-11`): balls and sticks take their target's.
+- **A color level reads a group a vertex** (`slice-11`): a stick has an atom at each end, so two groups.
+- **The testbed's action stays** through this work (the author); FINALIZE here removes it or keeps it.
 - **Structures have the parts**: sphere and cylinder impostors, and a ball & stick representation to compare with.
 
 ## Where this is heading

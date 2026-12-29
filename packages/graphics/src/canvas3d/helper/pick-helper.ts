@@ -5,7 +5,7 @@
  * @author David Sehnal <david.sehnal@gmail.com>
  */
 
-import { prepareOverlayCull } from '../passes/overlay.js';
+import { preparePickCull } from '../passes/overlay.js';
 import { createRenderBuilder, type PassBuilder } from '../passes/pass-builder.js';
 import type { Renderer } from '@molstar/graphics/gl/renderer';
 import { type Frame, createFrame } from '@molstar/graphics/gl/renderable';
@@ -134,25 +134,26 @@ export class PickHelper {
       renderer.setPixelRatio(this.pickRatio * helper.screen.pixelScale, helper.screen.pixelRatio);
     }
 
-    // the overlay picked but not drawn: no frame culled its objects for the camera (`OverlayPass.render` does where it
-    // draws them), so they are before the eye's pick pass opens
-    const { overlay } = helper;
-    const cullsOverlay = b.drawing && overlay.isPicked && !overlay.isEnabled;
+    // before the eye's pick pass opens, what no frame culled for the camera (an overlay picked but not drawn) or what
+    // changed since one did (an object, or another canvas's of the same poses)
+    const cull = (c: ICamera) => {
+      if (b.drawing) preparePickCull(renderer, c, scene, helper, f);
+    };
 
     if (StereoCamera.is(camera)) {
       if (b.drawing) renderer.setViewport(pickX, pickY, halfPickWidth, pickHeight);
-      if (cullsOverlay) prepareOverlayCull(renderer, camera.left, helper, f);
+      cull(camera.left);
       this.pickPass.render(b, renderer, camera.left, scene, helper, f);
 
       // preparing: the right eye draws as the left one
       if (b.drawing) {
         renderer.setViewport(pickX + halfPickWidth, pickY, pickWidth - halfPickWidth, pickHeight);
-        if (cullsOverlay) prepareOverlayCull(renderer, camera.right, helper, f);
+        cull(camera.right);
         this.pickPass.render(b, renderer, camera.right, scene, helper, f);
       }
     } else {
       if (b.drawing) renderer.setViewport(pickX, pickY, pickWidth, pickHeight);
-      if (cullsOverlay) prepareOverlayCull(renderer, camera, helper, f);
+      cull(camera);
       this.pickPass.render(b, renderer, camera, scene, helper, f);
     }
 

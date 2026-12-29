@@ -134,7 +134,7 @@ fn vertexMain(in: VertexInput) -> VertexOutput {
 
     var mvPosition = uGlobal.uModelView * position4;
     out.vViewPosition = mvPosition.xyz;
-    ${assign_site_color_wgsl('segmentSiteColorBase(in)', 'length(aTransform[0].xyz)', 'lodFactor')}
+    ${assign_site_color_wgsl('segmentSiteColorBase(in)', 'length(aTransform[0].xyz)', 'lodFactor', 'applyTumble(aTransform, invariantBoundingSphere(in))')}
 
     // through the near plane with none of it beyond
     var nearNone = false;
@@ -240,8 +240,8 @@ struct Resolved {
 fn resolveSphere(position: vec4<f32>) -> Resolved {
     var resolved: Resolved;
     resolved.hit = false;
-    // the view's pixel (\`uRasterOrigin\`: a view offset in its target, stereo's right eye)
-    let pixel = vec2<u32>(position.xy - uObject.uRasterOrigin);
+    // the view's pixel: a view offset in its target (stereo's right eye)
+    let pixel = vec2<u32>(position.xy - uGlobal.uViewport.xy);
     let v = sRasterVisibility[pixel.y * u32(uObject.uRasterWidth) + pixel.x];
     if (v.x == 0u) {
         return resolved;
@@ -255,12 +255,14 @@ fn resolveSphere(position: vec4<f32>) -> Resolved {
     let instance = sRasterChunks[chunk * 2u + 1u];
     // lane \`k\` of the chunk: item \`first + k * stride\` (\`SphereRasterChunkWords\`)
     let vertexId = i32(e.y + ((v.x - 1u) % 64u) * ((e.w & ${CulledRegionAnyLevel - 1}u) >> 2u));
+    #if defined(dSegmented)
+        let sitePart = rasterPart(e.x);
+    #endif
     #if defined(dSites)
         // quantized centers by the object's origin and scale (merged: the slot's segment's, \`CulledData\`)
         #if defined(dSegmented)
-            let siteSegment = u32(rasterSegment(e.x).w);
-            let siteOriginScale = rasterSegmentSites(siteSegment);
-            let group = i32(u32(vertexId) - rasterSegmentItem(siteSegment));
+            let siteOriginScale = rasterSegmentSites(sitePart);
+            let group = i32(u32(vertexId) - rasterSegmentItem(sitePart));
         #else
             let siteOriginScale = vec4<f32>(uObject.uSiteOrigin, uObject.uSiteScale);
             let group = vertexId;
@@ -269,7 +271,7 @@ fn resolveSphere(position: vec4<f32>) -> Resolved {
         let positionGroup = vec4<f32>(siteOriginScale.xyz + site.xyz * siteOriginScale.w, f32(group));
         // the index of the site's type in the size table (\`siteType\` sizes; merged, the segment's table)
         #if defined(dSegmented)
-            let siteSizeIndex = i32(rasterSegmentSizeBase(siteSegment)) + i32(site.w);
+            let siteSizeIndex = i32(rasterSegmentSizeBase(sitePart)) + i32(site.w);
         #else
             let siteSizeIndex = i32(site.w);
         #endif
@@ -292,7 +294,7 @@ fn resolveSphere(position: vec4<f32>) -> Resolved {
     #endif
     #if defined(dSegmented)
         // and the segment (an object color its texel)
-        in.aSegment = vec4<i32>(0, i32(instance.y), i32(instance.z), rasterSegment(e.x).w);
+        in.aSegment = vec4<i32>(0, i32(instance.y), i32(instance.z), rasterSegment(sitePart).w);
     #endif
     var out: VertexOutput;
     ${assign_varyings_wgsl}
@@ -313,7 +315,7 @@ fn resolveSphere(position: vec4<f32>) -> Resolved {
         rasterLevelIndex = f32(e.w & 3u);
         // spread by the instance's placement, as the quads' (\`assign_lod_factor\`)
         let d = (dot(uGlobal.uCameraPlane.xyz, out.vModelPosition) + uGlobal.uCameraPlane.w) / uGlobal.uModelScale *
-            levelSpreadAt(vec3<f32>(rows[0].w, rows[1].w, rows[2].w));
+            levelSpreadAt(vec3<f32>(rows[0].w, rows[1].w, rows[2].w), uGlobal.uLevelSpread);
         // a page store's at the level its cull picked, at its scale (\`assign_lod_factor\`); one of any distance too
         let picked = rasterPaged() || e.w >= ${CulledRegionAnyLevel}u;
         lodFactor = select(lodAt(d, vec3<f32>(lod.xy, levelOverlap(lod.x, lod.z)), scale).factor, scale, picked);
@@ -327,7 +329,7 @@ fn resolveSphere(position: vec4<f32>) -> Resolved {
     radius *= levelSizeFactor(levelFadeOf(rasterFade));
     let mvPosition = uGlobal.uModelView * placed;
     out.vViewPosition = mvPosition.xyz;
-    ${assign_site_color_wgsl('i32(rasterSegmentSiteColorBase(siteSegment))', 'length(vec3<f32>(rows[0].x, rows[1].x, rows[2].x))', 'lodFactor')}
+    ${assign_site_color_wgsl('i32(rasterSegmentSiteColorBase(sitePart))', 'length(vec3<f32>(rows[0].x, rows[1].x, rows[2].x))', 'lodFactor', 'affineTransform(rows[0], rows[1], rows[2])')}
     out.vSphere = vec4<f32>(-mvPosition.xyz / mvPosition.w, radius);
     #if defined(dCulledPaged)
         out.vLevelFade = in.levelFade;
@@ -338,9 +340,9 @@ fn resolveSphere(position: vec4<f32>) -> Resolved {
     #endif
     // the view ray through the pixel's center as the raster casts it (\`sphere-raster.wgsl.ts\`), as the quad's point:
     // perspective a point on its ray from the eye, orthographic the pixel's point at the sphere's depth (the quad's)
-    let viewport = uGlobal.uViewport.zw;
-    let local = position.xy - uObject.uRasterOrigin;
-    let ndc = vec2<f32>(local.x / viewport.x * 2.0 - 1.0, 1.0 - local.y / viewport.y * 2.0);
+    let viewport = uGlobal.uViewport;
+    let local = position.xy - viewport.xy;
+    let ndc = vec2<f32>(local.x / viewport.z * 2.0 - 1.0, 1.0 - local.y / viewport.w * 2.0);
     let projection = uGlobal.uProjection;
     if (uGlobal.uIsOrtho == 1.0) {
         out.vPoint = vec3<f32>((ndc - projection[3].xy) / vec2<f32>(projection[0][0], projection[1][1]), mvPosition.z);
@@ -536,7 +538,11 @@ fn fragmentMain(fragmentIn: VertexOutput) -> FragmentOutput {
         if (!h.hit || h.depth < 0.0 || h.depth > 1.0) {
             discard;
         }
-        out.fragDepth = h.depth;
+        #if defined(dRenderVariant_emissive)
+            out.fragDepth = emissiveDepth(h.depth, h.interior);
+        #else
+            out.fragDepth = h.depth;
+        #endif
         let viewPosition = h.viewPosition;
         let modelPosition = h.modelPosition;
         let fragmentDepth = h.depth;

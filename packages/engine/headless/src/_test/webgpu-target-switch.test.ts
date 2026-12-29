@@ -6,6 +6,7 @@
 
 import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest';
 import { Vec3 } from '@molstar/core/math/linear-algebra';
+import { Scheduler } from '@molstar/core/task';
 import { getVertexArenas } from '@molstar/graphics/gl/compute/marching-cubes/arena';
 import { TargetBatchTimes } from '@molstar/graphics/repr/particles/representation/target/target-batches';
 import { writeParticlePack } from '@molstar/model/formats/particles/pack';
@@ -26,6 +27,9 @@ import { WebGPU } from './webgpu-module.js';
 
 const Size = 128;
 const Side = 16;
+/** The first turns of an update that last a frame each, a time at most (`drawWhile`) */
+const HeldTurns = 6;
+const HeldMs = 1000;
 
 /** A grid of targets in a plane, a particle of each: one missing is a hole, making them all takes several turns */
 function createList(): ParticleList {
@@ -146,13 +150,36 @@ describe.skipIf(!WebGPU.module)('a list switched to another representation', { t
     return cells;
   }
 
-  /** `f` called after each frame drawn while `update` runs; a failure of it thrown */
+  /**
+   * `f` called after each frame drawn while `update` runs; a failure of it thrown. The first turns of the update last a
+   * frame each: all of an update of spheres takes 100 ms, as one frame may where others use the GPU too
+   */
   async function drawWhile(update: Promise<unknown>, f: (image: Float32Array) => void) {
     let done = false;
     const ended = update.finally(() => (done = true));
     ended.catch(() => {});
-    while (!done) f(await drawSettled(plugin.canvas3d!, 1));
-    await ended;
+    let held: (() => void)[] = [];
+    let turns = 0;
+    const { immediatePromise } = Scheduler;
+    const turn = vi.spyOn(Scheduler, 'immediatePromise').mockImplementation(() => {
+      if (++turns > HeldTurns) return immediatePromise();
+      // (not for good: a frame may wait for what takes turns itself)
+      return new Promise((r) => {
+        held.push(r);
+        setTimeout(r, HeldMs);
+      });
+    });
+    try {
+      while (!done) {
+        f(await drawSettled(plugin.canvas3d!, 1));
+        const last = held;
+        held = [];
+        for (const go of last) go();
+      }
+      await ended;
+    } finally {
+      turn.mockRestore();
+    }
   }
 
   const getSurfaces = () =>

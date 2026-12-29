@@ -10,12 +10,15 @@ import {
   TubeLinear,
   TubeProfileTurned,
   TubeRadial,
+  TubeSideEnds,
+  getTubeAround,
   TubeRoundCaps,
   TubeShortShift,
   TubeShortSpan,
   TubeStraightEnd,
   TubeStraightStart,
   TubeStraightStep,
+  TubeTightTurn,
 } from '@molstar/graphics/gl/quad-indices';
 import { TubeStride } from './tubes.js';
 
@@ -42,13 +45,17 @@ const mul = (a: V3, s: number): V3 => [a[0] * s, a[1] * s, a[2] * s];
 const dot = (a: V3, b: V3) => a[0] * b[0] + a[1] * b[1] + a[2] * b[2];
 const cross = (a: V3, b: V3): V3 => [a[1] * b[2] - a[2] * b[1], a[2] * b[0] - a[0] * b[2], a[0] * b[1] - a[1] * b[0]];
 const normalize = (a: V3): V3 => mul(a, 1 / Math.max(Math.hypot(a[0], a[1], a[2]), 1e-20));
+const unit = (v: V3): V3 => (dot(v, v) > 1e-12 ? normalize(v) : [0, 0, 1]);
+const tubeAlong = (chord: V3, across: V3) => unit(sub(chord, mul(across, dot(chord, across))));
+const tubeTransport = (v: V3, along: V3, to: V3) =>
+  sub(v, mul(add(along, to), dot(v, to) / Math.max(1 + dot(along, to), 1e-3)));
 const mix = (a: number, b: number, t: number) => a + (b - a) * t;
 
 /**
  * Vertex `around` (of `TubeRadial`, or a corner after them: `TubeCorners`) of a profile (`TubeProfile`) of half the
  * width `w` and half the height `h`
  */
-function tubeSection(profile: number, around: number, w: number, h: number) {
+function tubeSection(profile: number, around: number, sideEnd: boolean, w: number, h: number) {
   if (around >= TubeRadial) {
     const angle = Math.PI / 4 + (Math.PI / 2) * (around - TubeRadial);
     const sx = Math.sign(Math.cos(angle));
@@ -69,8 +76,8 @@ function tubeSection(profile: number, around: number, w: number, h: number) {
     return {
       x: nx * en * toSide - ny * ea * toCorner,
       y: ny * en * toSide + nx * ea * toCorner,
-      nx: own ? nx : -ny,
-      ny: own ? ny : nx,
+      nx: own || sideEnd ? nx : -ny,
+      ny: own || sideEnd ? ny : nx,
     };
   }
   if (profile === 1 && w > h) {
@@ -98,9 +105,8 @@ function tubeSection(profile: number, around: number, w: number, h: number) {
 export function createTubeMesh(data: Float32Array, pointCount: number, level: number): TubeMesh {
   const [l, r] = TubeLevelSegments[Math.max(0, Math.min(TubeLevelSegments.length - 1, level))];
   const ls = TubeLinear / l;
-  const rs = TubeRadial / r;
-  /** the vertex id around of a level's `b`-th: four around the corners */
-  const at = (b: number) => (r === 4 ? TubeRadial + b : b * rs);
+  /** the vertex id around of a level's `b`-th (`end`: as a quad's end) */
+  const at = (b: number, end = false) => getTubeAround(TubeRadial, r, b, end);
   const words = new Int32Array(data.buffer, data.byteOffset, data.length);
   const vertices: number[] = [];
   const normals: number[] = [];
@@ -129,14 +135,18 @@ export function createTubeMesh(data: Float32Array, pointCount: number, level: nu
     const straightEnd = (code & TubeStraightEnd) !== 0;
     const dirNext = direction(after >= 1 && !straightEnd ? item + 1 : item);
 
-    /** the vertex of ring `ring` (of `TubeLinear`) and `around` (of `TubeRadial`): its position, normal, tangent */
-    const vertex = (ring: number, around: number) => {
+    /**
+     * What the vertices of ring `ring` (of `TubeLinear`) have in common, those around it or its corners (`isCorner`): the
+     * curve and its frame there. Why apart from `vertex`: made again for each vertex it was most of a pack's load where
+     * cartoons are meshes
+     */
+    const createFrame = (ring: number, isCorner: boolean) => {
       let spanT = ring / TubeLinear;
       // a round cap: the half span next to it in half its rings, the other half a quarter circle beyond its end
       let dome = 0;
       // how far into the half span next to the cap: its rings back by as much of the cap's radius
       let domeIn = 0;
-      if ((code & TubeRoundCaps) !== 0 && around < TubeRadial) {
+      if ((code & TubeRoundCaps) !== 0 && !isCorner) {
         if (endCap && spanT > 0.5) {
           const u = (spanT - 0.5) * 4;
           spanT = 0.5 + 0.5 * Math.min(u, 1);
@@ -167,7 +177,6 @@ export function createTubeMesh(data: Float32Array, pointCount: number, level: nu
       let p1 = position(ia);
       let p2 = position(ib);
       let p3 = position(hasN ? ib + 1 : ib);
-      const unit = (v: V3): V3 => (dot(v, v) > 1e-12 ? normalize(v) : [0, 0, 1]);
       if (beyondStart) {
         const d = mul(unit(sub(p1, position(item + 1))), TubeStraightStep);
         p3 = position(item + 1);
@@ -187,15 +196,8 @@ export function createTubeMesh(data: Float32Array, pointCount: number, level: nu
           p3 = add(p2, mul(unit(sub(p2, p1)), TubeStraightStep));
         }
       }
-      const own = firstHalf ? startCap : endCap;
-      const capTension = own ? 0.5 : pointTension;
+      const capTension = (firstHalf ? startCap : endCap) ? 0.5 : pointTension;
       const tension = mix(capTension, pointTension, firstHalf ? spanT : 1 - spanT);
-      const sizeA = own ? width : data[ia * TubeStride + 7];
-      const sizeB = own ? width : data[ib * TubeStride + 7];
-      const heightA = own ? height : data[ia * TubeStride + 8];
-      const heightB = own ? height : data[ib * TubeStride + 8];
-      const codeA = own ? code : data[ia * TubeStride + 9];
-      const codeB = own ? code : data[ib * TubeStride + 9];
       const v0 = mul(sub(p2, p0), tension);
       const v1 = mul(sub(p3, p1), tension);
       const c3 = add(add(mul(sub(p1, p2), 2), v0), v1);
@@ -206,23 +208,67 @@ export function createTubeMesh(data: Float32Array, pointCount: number, level: nu
       tangent = dot(tangent, tangent) > 1e-12 ? normalize(tangent) : [0, 0, 1];
       const dirDot = Math.max(-1, Math.min(1, dot(dirHere, dirNext)));
       let across: V3 = add(mul(dirHere, 1 - t), mul(dirNext, t));
-      const dirOff = sub(dirNext, mul(dirHere, dirDot));
-      if (dirDot < 0.9995 && dot(dirOff, dirOff) > 1e-12) {
-        const angle = Math.acos(dirDot) * t;
-        across = add(mul(dirHere, Math.cos(angle)), mul(normalize(dirOff), Math.sin(angle)));
+      const chordIn = firstHalf ? sub(p2, p1) : sub(p1, p0);
+      const chordOut = firstHalf ? sub(p3, p2) : sub(p2, p1);
+      const midAlong = dot(unit(add(dirHere, dirNext)), unit(add(unit(chordIn), unit(chordOut))));
+      if (after >= 1 && !straightEnd && dot(chordIn, chordIn) > 1e-12 && midAlong * midAlong > TubeTightTurn) {
+        const alongHere = tubeAlong(chordIn, dirHere);
+        const alongNext = tubeAlong(chordOut, dirNext);
+        const side = dot(tubeTransport(dirHere, alongHere, alongNext), dirNext) < 0 ? -1 : 1;
+        const acrossHere = tubeTransport(dirHere, alongHere, tangent);
+        const acrossNext = mul(tubeTransport(dirNext, alongNext, tangent), side);
+        const acrossSide = cross(tangent, acrossHere);
+        const angle = t * Math.atan2(dot(acrossSide, acrossNext), dot(acrossHere, acrossNext));
+        across = add(mul(acrossHere, Math.cos(angle)), mul(acrossSide, Math.sin(angle)));
+      } else {
+        const dirOff = sub(dirNext, mul(dirHere, dirDot));
+        if (dirDot < 0.9995 && dot(dirOff, dirOff) > 1e-12) {
+          const angle = Math.acos(dirDot) * t;
+          across = add(mul(dirHere, Math.cos(angle)), mul(normalize(dirOff), Math.sin(angle)));
+        }
       }
       across = sub(across, mul(tangent, dot(across, tangent)));
       if (dot(across, across) < 1e-12) across = cross(tangent, Math.abs(tangent[0]) > 0.9 ? [0, 1, 0] : [1, 0, 0]);
       across = normalize(across);
+      if (domeIn !== 0) {
+        const angle = (Math.abs(dome) * Math.PI) / 2;
+        const out = 0.5 * (width + height) * (Math.sin(angle) - Math.abs(domeIn));
+        curve = add(curve, mul(mul(tangent, Math.sign(domeIn)), out));
+      }
+      if (before === 0 && spanT <= 0.5 && !straightStart) curve = sub(curve, mul(tangent, 2 * height));
+      else if (after === 0 && spanT >= 0.5 && !straightEnd) curve = add(curve, mul(tangent, 2 * height));
       const binormal = cross(tangent, across);
+      return { spanT, dome, domeIn, firstHalf, ia, ib, s, p1, spanLength, curve, tangent, across, binormal };
+    };
+    const frames: ReturnType<typeof createFrame>[] = [];
+    const getFrame = (ring: number, isCorner: boolean) =>
+      (frames[ring * 2 + (isCorner ? 1 : 0)] ??= createFrame(ring, isCorner));
+
+    /** the profiles at both ends of a half span at vertex `id` around: one for all its rings */
+    const createSections = (firstHalf: boolean, ia: number, ib: number, id: number) => {
+      const sideEnd = id >= TubeSideEnds;
+      const around = sideEnd ? (id - TubeSideEnds) * (TubeRadial / 4) + TubeRadial / 8 : id;
+      const own = firstHalf ? startCap : endCap;
       const section = (c: number, w: number, h: number) => {
         const profile = (c >> 6) & 7;
-        const q = tubeSection(profile % TubeProfileTurned, around, w, h);
+        const q = tubeSection(profile % TubeProfileTurned, around, sideEnd, w, h);
         const flat = around >= TubeRadial ? 2 : profile % TubeProfileTurned === 2 ? 1 : 0;
         return profile >= TubeProfileTurned ? { x: -q.y, y: q.x, nx: -q.ny, ny: q.nx, flat } : { ...q, flat };
       };
-      const a = section(codeA, sizeA, heightA);
-      const b = section(codeB, sizeB, heightB);
+      const of = (i: number) => {
+        const k = i * TubeStride;
+        return own ? section(code, width, height) : section(data[k + 9], data[k + 7], data[k + 8]);
+      };
+      return { around, a: of(ia), b: of(ib) };
+    };
+    const sections: [ReturnType<typeof createSections>[], ReturnType<typeof createSections>[]] = [[], []];
+
+    /** the vertex of ring `ring` (of `TubeLinear`) and `id` around (of `TubeRadial`): its position, normal, tangent */
+    const vertex = (ring: number, id: number) => {
+      const isCorner = id < TubeSideEnds && id >= TubeRadial;
+      const f = getFrame(ring, isCorner);
+      const { spanT, dome, domeIn, s, curve, tangent, across, binormal } = f;
+      const { around, a, b } = (sections[f.firstHalf ? 0 : 1][id] ??= createSections(f.firstHalf, f.ia, f.ib, id));
       let x = mix(a.x, b.x, s);
       let y = mix(a.y, b.y, s);
       const nl = Math.max(Math.hypot(mix(a.nx, b.nx, s), mix(a.ny, b.ny, s)), 1e-20);
@@ -231,19 +277,16 @@ export function createTubeMesh(data: Float32Array, pointCount: number, level: nu
       let normal = add(mul(across, nx), mul(binormal, ny));
       if (arrow > 0) {
         x *= arrow * (1 - spanT);
-        const taper = (arrow * width) / Math.max(spanLength, 1e-6);
+        const taper = (arrow * width) / Math.max(f.spanLength, 1e-6);
         normal = normalize(add(normal, mul(tangent, Math.abs(nx) * taper)));
       }
       if (domeIn !== 0) {
         const angle = (Math.abs(dome) * Math.PI) / 2;
-        const axis = mul(tangent, Math.sign(domeIn));
         x *= Math.cos(angle);
         y *= Math.cos(angle);
+        const axis = mul(tangent, Math.sign(domeIn));
         normal = normalize(add(mul(normal, Math.cos(angle)), mul(axis, Math.sin(angle))));
-        curve = add(curve, mul(axis, 0.5 * (width + height) * (Math.sin(angle) - Math.abs(domeIn))));
       }
-      if (before === 0 && spanT <= 0.5 && !straightStart) curve = sub(curve, mul(tangent, 2 * height));
-      else if (after === 0 && spanT >= 0.5 && !straightEnd) curve = add(curve, mul(tangent, 2 * height));
       let at = add(add(curve, mul(across, x)), mul(binormal, y));
       if (before === 0 && after === 0) {
         // a chain of one point: a sphere of twice the height
@@ -256,7 +299,7 @@ export function createTubeMesh(data: Float32Array, pointCount: number, level: nu
           mul(tangent, -Math.cos(polar)),
           mul(add(mul(across, Math.cos(azimuth)), mul(binormal, Math.sin(azimuth))), Math.sin(polar)),
         );
-        at = add(p1, mul(normal, 2 * height));
+        at = add(f.p1, mul(normal, 2 * height));
       }
       return { at, normal, tangent, curve, flat: before === 0 && after === 0 ? 0 : mix(a.flat, b.flat, s) };
     };
@@ -270,19 +313,19 @@ export function createTubeMesh(data: Float32Array, pointCount: number, level: nu
     };
 
     /**
-     * A side's triangle: by its vertices' normals, or flat where they are far from its own (a profile's flat side at
-     * a coarse grid, a fold), as the fragment stage shades it: `flat` by its first vertex
+     * A side's triangle: by its vertices' normals, or flat where they are far from its own (a fold), or of a flat
+     * strip, as the fragment stage shades it: `flat` by its first vertex
      */
     const triangle = (i: number, j: number, k: number, flat: number) => {
       const [a, b, c] = [i, j, k].map((v): V3 => [vertices[v * 3], vertices[v * 3 + 1], vertices[v * 3 + 2]]);
       const face = cross(sub(b, a), sub(c, a));
       if (dot(face, face) < 1e-20) return;
       const n = normalize(face);
-      const limit = flat > 0.001 ? 0.9 : 0.5;
       const smooth =
+        r !== 2 &&
         flat <= 1.5 &&
         [i, j, k].every(
-          (v) => Math.abs(n[0] * normals[v * 3] + n[1] * normals[v * 3 + 1] + n[2] * normals[v * 3 + 2]) >= limit,
+          (v) => Math.abs(n[0] * normals[v * 3] + n[1] * normals[v * 3 + 1] + n[2] * normals[v * 3 + 2]) >= 0.5,
         );
       if (smooth) indices.push(i, j, k);
       else indices.push(push(a, n), push(b, n), push(c, n));
@@ -291,19 +334,27 @@ export function createTubeMesh(data: Float32Array, pointCount: number, level: nu
     // the span's rings
     const base = vertices.length / 3;
     const flats: number[] = [];
+    // by ring and vertex around, of the quad it starts and of the one it ends (the same but at a rectangle's corners)
+    const starts: number[] = [];
+    const ends: number[] = [];
+    const ringVertex = (ring: number, id: number) => {
+      const v = vertex(ring, id);
+      flats.push(v.flat);
+      return push(v.at, v.normal);
+    };
     for (let a = 0; a <= l; ++a) {
       for (let b = 0; b < r; ++b) {
-        const v = vertex(a * ls, at(b));
-        push(v.at, v.normal);
-        flats.push(v.flat);
+        const start = ringVertex(a * ls, at(b));
+        starts.push(start);
+        ends.push(at(b, true) === at(b) ? start : ringVertex(a * ls, at(b, true)));
       }
     }
     for (let a = 0; a < l; ++a) {
       for (let b = 0; b < r; ++b) {
-        const v00 = base + a * r + b;
-        const v01 = base + a * r + ((b + 1) % r);
-        const v10 = base + (a + 1) * r + b;
-        const v11 = base + (a + 1) * r + ((b + 1) % r);
+        const v00 = starts[a * r + b];
+        const v01 = ends[a * r + ((b + 1) % r)];
+        const v10 = starts[(a + 1) * r + b];
+        const v11 = ends[(a + 1) * r + ((b + 1) % r)];
         triangle(v00, v01, v10, flats[v00 - base]);
         triangle(v01, v11, v10, flats[v01 - base]);
       }

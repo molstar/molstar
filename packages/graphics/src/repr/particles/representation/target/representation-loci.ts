@@ -48,7 +48,8 @@ export interface TargetLociHost {
   getSlots(): TargetSlotsObject | undefined;
   getMergedByType(): ReadonlyMap<string, MergedEntry<TargetVisual>>;
   getState(): Representation.State;
-  getLevelCount(): number;
+  /** whether visuals are made later of what is drawn */
+  keepsMarks(): boolean;
 }
 
 export type TargetLoci = ReturnType<typeof createTargetLoci>;
@@ -189,8 +190,8 @@ export function createTargetLoci(host: TargetLociHost) {
     // a flattened slot list: its loci by slot, its visuals' by index
     if (drawn !== _particles) return false;
     if (expandedVisuals.size > 0) return markExpanded(_particles, loci, action);
-    if (host.getLevelCount() > 1) {
-      // kept for the visuals a level is given later
+    if (host.keepsMarks()) {
+      // kept for the visuals made later (a level's, a target's sticks)
       levelMarks.record(loci, action);
     }
     let changed = false;

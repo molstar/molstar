@@ -61,6 +61,14 @@ export const KnownDifferences: KnownDifference[] = [
       'the interpolated value to either side, so the ray turns opaque one step earlier or later.',
     action: { kind: 'tolerance', tolerance: { maxDiffRatio: 0.004 } },
   },
+  {
+    profiles: ['webgpu-core'],
+    tests: ['particles/nested/far'],
+    reason:
+      'Without indirect first instances the list is not culled on the GPU but flattened, as on WebGL1: the two ' +
+      "farthest copies are drawn whole, not at their template's coarse level.",
+    action: { kind: 'tolerance', tolerance: { maxDiffRatio: 0.002 } },
+  },
 ];
 
 export function findKnownDifference(profileId: string, testId: string): KnownDifference | undefined {

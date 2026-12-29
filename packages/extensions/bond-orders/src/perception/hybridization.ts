@@ -26,7 +26,8 @@ import { Elements } from '@molstar/model/model/structure/model/properties/atomic
 import type { UnitIndex } from '@molstar/model/model/structure/structure/element/util';
 import { AtomGeometry } from '@molstar/model/props/computed/chemistry/geometry';
 import { atomId } from '@molstar/model/props/computed/chemistry/util';
-import { Ambiguity, getOrder, isAssignedBond, isHydrogenElement, pos, type State, setAssignedBond } from './common.js';
+import { isHydrogenElement } from '@molstar/model/model/structure/model/properties/atomic/types';
+import { Ambiguity, getOrder, isAssignedBond, pos, type State, setAssignedBond } from './common.js';
 import { exceedsMaxDoubleLength, hasPlanarDihedral } from './thresholds.js';
 
 // Per-atom dimensionality: threshold from which the principal component of the coordinates of

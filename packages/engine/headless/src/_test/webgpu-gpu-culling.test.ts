@@ -6,7 +6,7 @@
  */
 
 import { until } from '@molstar/test-harness/wait';
-import { afterAll, describe, expect, it, vi } from 'vitest';
+import { afterAll, describe, expect, it, onTestFinished, vi } from 'vitest';
 import { ColorNames } from '@molstar/core/util/color/names';
 import { ParamDefinition as PD } from '@molstar/core/util/param-definition';
 import { Mat4, Quat, Vec2, Vec3 } from '@molstar/core/math/linear-algebra';
@@ -23,6 +23,7 @@ import {
   type TransformData,
 } from '@molstar/graphics/geo/geometry/transform-data';
 import { BaseGeometry } from '@molstar/graphics/geo/geometry/base';
+import { InstanceStorageLimits } from '@molstar/graphics/gl/instance-storage';
 import { AutoItemClass } from '@molstar/graphics/gl/compute/cell-cull';
 import { SphereRasterKernels } from '@molstar/graphics/gl/compute/sphere-raster';
 import { Renderer } from '@molstar/graphics/gl/renderer';
@@ -48,6 +49,7 @@ import { Camera } from '@molstar/graphics/canvas3d/camera';
 import { Viewport } from '@molstar/graphics/canvas3d/camera/util';
 import { HeadlessPluginContext } from '@molstar/engine-headless/context';
 import { DefaultPluginSpec } from '@molstar/engine/default-spec';
+import { cullByGroups } from './instance-groups.js';
 import { createWebGPUPlugin } from './webgpu-plugin.js';
 // contexts of their own (`own`): two at once compared (what one compiles, the other does not)
 import { WebGPU } from './webgpu-module.js';
@@ -56,23 +58,29 @@ const Size = 64;
 const Copies = 6;
 
 /**
- * Five spheres, as `copies` × `copies` instances on a grid in the xy plane, the grid's origin at `offset`; `params`
- * besides the defaults (clip objects)
+ * Five spheres, as `copies` × `copies` instances on a grid in the xy plane (`at` else), the grid's origin at `offset`;
+ * `params` besides the defaults (clip objects)
  */
-function createMember(offset: Vec3, color: number, params: Partial<PD.Values<Spheres.Params>> = {}) {
+function createMember(
+  offset: Vec3,
+  color: number,
+  params: Partial<PD.Values<Spheres.Params>> = {},
+  copies = Copies * Copies,
+  at = (i: number) => Vec3.create((i % Copies) * 6, Math.floor(i / Copies) * 6, 0),
+) {
   const centers = new Float32Array([0, 0, 0, 1.2, 0, 0, 0, 1.2, 0, -1.2, 0, 0, 0, -1.2, 0]);
   const groups = new Float32Array([0, 1, 2, 3, 4]);
   const spheres = Spheres.create(centers, groups, 5);
-  const transforms = new Float32Array(Copies * Copies * 16);
-  for (let i = 0; i < Copies * Copies; ++i) {
-    const t = Vec3.add(Vec3(), offset, Vec3.create((i % Copies) * 6, Math.floor(i / Copies) * 6, 0));
+  const transforms = new Float32Array(copies * 16);
+  for (let i = 0; i < copies; ++i) {
+    const t = Vec3.add(Vec3(), offset, at(i));
     Mat4.toArray(Mat4.fromTranslation(Mat4(), t), transforms, i * 16);
   }
   // cells of a few instances each (the default 200 Å holds a member's whole grid)
   const props = { ...PD.getDefaultValues(Spheres.Params), cellSize: 8, batchSize: 32, ...params };
   // with the invariant sphere (the five spheres') the instances get a grid
   const sphere = Sphere3D.create(Vec3(), 2.5);
-  const transform = createTransform(transforms, Copies * Copies, sphere, props.cellSize, props.batchSize);
+  const transform = createTransform(transforms, copies, sphere, props.cellSize, props.batchSize);
   const simple = BaseGeometry.createSimple(color as never, 1, transform);
   const values = Spheres.Utils.createValues(spheres, simple.transform, simple.locationIterator, simple.theme, props);
   return createRenderObject('spheres', values, Spheres.Utils.createRenderableState(props), -1);
@@ -286,6 +294,68 @@ describe.skipIf(!WebGPU.module)('GPU culling of merged render objects', () => {
     expect(prepared).toBe(0);
     renderer.prepareCull(gpuScene);
     expect(prepared).toBe(1);
+  }, 60_000);
+
+  // passes that cull nothing (marks, a pick) draw what the last frame culled, for as long as its view rests
+  it('leaves out the draws without instances once a view rested, no frame drawn for it', async () => {
+    const plugin = await sharedPlugin();
+    const graphics = plugin.canvas3d!.graphics;
+    const members = [
+      createMember(Vec3(), ColorNames.orange),
+      // on both sides of the view: in it by its bounds alone
+      createMember(Vec3(), ColorNames.green, {}, 2, (i) => Vec3.create(i ? 400 : -400, 0, 0)),
+    ];
+    const scene = Scene.create(graphics);
+    scene.add(createMergedRenderObject(members, { gpuCulling: true }));
+    scene.commit();
+    const camera = new Camera();
+    Viewport.set(camera.viewport, 0, 0, Size, Size);
+    const view = (x: number) => {
+      camera.setState(camera.getFocus(Vec3.create(x, 15, 0), 20), 0);
+      camera.update();
+    };
+    const renderer = Renderer.create(graphics, { sphereRaster: 'off' });
+    const target = graphics.createRenderTarget(Size, Size, 'depth-stencil');
+    await graphics.resources.preparePipelines(
+      renderer.collect({ name: 'opaque' }, scene, graphics.describeTarget(target)),
+    );
+    const [renderable] = scene.renderables;
+    let list: MultiDrawBaseData | undefined;
+    const { render } = renderable.renderItem;
+    renderable.renderItem.render = (variant, globals, l) => {
+      list = l?.[0];
+      render(variant, globals, l);
+    };
+    const draw = async (frame: ReturnType<typeof createFrame>, isCulled = true) => {
+      renderer.update(camera, scene, frame);
+      if (isCulled) renderer.prepareCull(scene);
+      graphics.beginRenderPass(target);
+      renderer.setViewport(0, 0, Size, Size);
+      renderer.clear(true);
+      renderer.renderOpaque(scene, camera);
+      graphics.flush();
+      const pixels = Array.from(await graphics.readRenderTarget(target, 0, 0, Size, Size));
+      await graphics.resources.pending.whenReady();
+      return pixels;
+    };
+    // the culling kernels compile in the background
+    view(10);
+    for (let i = 0; i < 20 && !list?.indirect; ++i) await draw(createFrame());
+
+    for (const x of [15, 20]) {
+      view(x);
+      const frame = createFrame();
+      const image = await draw(frame);
+      expect(new Set(image).size).toBeGreaterThan(2);
+      expect(list!.count).toBe(2);
+      await until(() => !!renderable.recordsCompact);
+      // more of the frame's view
+      expect(await draw(frame, false)).toEqual(image);
+      expect(list!.count).toBe(1);
+    }
+    renderer.dispose();
+    target.destroy();
+    scene.clear();
   }, 60_000);
 
   it('culls the same in rows of workgroups past the per-dimension limit', async () => {
@@ -508,11 +578,12 @@ describe.skipIf(!WebGPU.module)('GPU culling of merged render objects', () => {
     expect(instances()).toBe(all);
   }, 60_000);
 
-  it("tells a frame culled on the GPU stale after a side view's culling (a ray's pick), current culled again", async () => {
+  it("culls for a view's further passes only what holds none of it: another view culled since (a ray's pick), a change", async () => {
     const plugin = await sharedPlugin();
     const graphics = plugin.canvas3d!.graphics;
     const scene = Scene.create(graphics);
-    scene.add(createMergedRenderObject([createMember(Vec3.create(0, 0, 0), ColorNames.orange)], { gpuCulling: true }));
+    const member = createMember(Vec3.create(0, 0, 0), ColorNames.orange);
+    scene.add(createMergedRenderObject([member], { gpuCulling: true }));
     scene.commit();
     const camera = new Camera();
     Viewport.set(camera.viewport, 0, 0, Size, Size);
@@ -551,31 +622,75 @@ describe.skipIf(!WebGPU.module)('GPU culling of merged render objects', () => {
       await graphics.resources.pending.whenReady();
     }
     expect(drawn![0].indirect).toBeDefined();
-    expect(renderer.isGpuCullStale(scene, frame)).toBe(false);
+    const passes = vi.spyOn(graphics.compute!, 'beginComputePass');
+    onTestFinished(() => passes.mockRestore());
+    /** a further pass of a view (a pick) asks for it: how often it was culled for that */
+    const ask = (c = camera, s = scene, f = frame) => {
+      passes.mockClear();
+      renderer.update(c, s, f);
+      renderer.prepareCullView(s);
+      return passes.mock.calls.length;
+    };
+    const image = async () => Array.from(await graphics.readRenderTarget(target, 0, 0, Size, Size));
+    /** the frame's further pass drawn */
+    const redraw = (c = camera) => {
+      graphics.beginRenderPass(target);
+      renderer.setViewport(0, 0, Size, Size);
+      renderer.clear(true);
+      renderer.renderOpaque(scene, c);
+      graphics.flush();
+    };
+    const plain = await image();
+    // the frame's own lists, of whatever frame it is a pass of
+    expect(ask()).toBe(0);
+    expect(ask(camera, scene, createFrame())).toBe(0);
 
-    // a side view culled on the GPU (a ray's pick): the frame's lists that view's now
-    renderer.update(side, scene, createFrame());
-    renderer.prepareCullView(scene);
-    expect(renderer.isGpuCullStale(scene, frame)).toBe(true);
+    // a side view culled on the GPU (a ray's pick), drawn or not: the frame's again, once
+    for (const isDrawn of [false, true]) {
+      expect(ask(side, scene, createFrame())).toBe(1);
+      expect(ask(side, scene, createFrame())).toBe(0);
+      if (isDrawn) {
+        redraw(side);
+        expect(await image()).not.toEqual(plain);
+      }
+      expect(ask()).toBe(1);
+      expect(ask()).toBe(0);
+      redraw();
+      expect(await image()).toEqual(plain);
+    }
 
-    // the frame's view culled again (as a marking redraw does): current
-    renderer.update(camera, scene, frame);
-    renderer.prepareCull(scene);
-    expect(renderer.isGpuCullStale(scene, frame)).toBe(false);
+    // its instances changed since: what the frame's cull wrote is of those before
+    ValueCell.update(member.values.aTransform, member.values.aTransform.ref.value);
+    renderable.update();
+    expect(ask()).toBe(1);
+    expect(ask()).toBe(0);
+    redraw();
+    expect(await image()).toEqual(plain);
 
-    // a ray's pick: its view culled on the GPU, then its pass culls with a frame of its own (the object's last cull
-    // that frame's, not `frame`'s): stale for `frame` as well
-    const ray = createFrame();
-    renderer.update(side, scene, ray);
-    renderer.prepareCullView(scene);
-    graphics.beginRenderPass(target);
-    renderer.setViewport(0, 0, Size, Size);
-    renderer.renderOpaque(scene, side);
-    graphics.flush();
-    expect(renderer.isGpuCullStale(scene, frame)).toBe(true);
-    renderer.update(camera, scene, frame);
-    renderer.prepareCull(scene);
-    expect(renderer.isGpuCullStale(scene, frame)).toBe(false);
+    // its transient transform written alone, no update of it: taken by the cull, its lists the view's
+    const transform = renderable.values.uObjectTransform;
+    ValueCell.update(transform, transform.ref.value);
+    expect(ask()).toBe(1);
+    expect(ask()).toBe(0);
+    redraw();
+    expect(await image()).toEqual(plain);
+
+    // nothing left out as hidden (the thickness): the view's own lists, not tested against a pyramid, stand for it
+    passes.mockClear();
+    renderer.prepareCullView(scene, true);
+    expect(passes).not.toHaveBeenCalled();
+
+    // the frame's next pass of its first kind culls by its own key: a still view nothing
+    draw(createFrame());
+    expect(passes).not.toHaveBeenCalled();
+    expect(await image()).toEqual(plain);
+
+    // an object without copies: nothing culled for it, however often asked
+    const empty = Scene.create(graphics);
+    empty.add(createMergedRenderObject([createMember(Vec3(), ColorNames.blue, {}, 0)], { gpuCulling: true }));
+    empty.commit();
+    expect(ask(camera, empty)).toBe(0);
+    expect(ask(camera, empty)).toBe(0);
   }, 60_000);
 
   it('draws and picks in a canvas with draw lists (passes that update the renderer inside their render pass)', {
@@ -860,84 +975,89 @@ describe.skipIf(!WebGPU.module)('GPU culling of merged render objects', () => {
 
   // the merged object's transient transform (a drag's frame, `uObjectTransform`): a uniform of the draws and the culling
   // kernels, nothing of the layout redone; drawn as the same move baked into the members' instances
-  it('draws a merged object moved by its transient transform as the move baked, culled on the GPU and the CPU', async () => {
-    const plugin = await sharedPlugin();
-    const graphics = plugin.canvas3d!.graphics;
-    const move = Vec3.create(4, -14, 0);
-    const offsets = [Vec3.create(0, 0, 0), Vec3.create(2.5, 2.5, 1), Vec3.create(-2.5, 3, -1)];
-    const colors = [ColorNames.orange, ColorNames.green, ColorNames.blue];
-    const members = offsets.map((o, i) => createMember(o, colors[i]));
-    const baked = offsets.map((o, i) => createMember(Vec3.add(Vec3(), o, move), colors[i]));
-    const scene = (o: GraphicsRenderObject) => {
-      const s = Scene.create(graphics);
-      s.add(o);
-      s.commit();
-      return s;
-    };
-    const gpuObject = createMergedRenderObject(members, { gpuCulling: true });
-    const cpuObject = createMergedRenderObject(members);
-    const gpuScene = scene(gpuObject);
-    const cpuScene = scene(cpuObject);
-    const bakedScene = scene(createMergedRenderObject(baked));
+  it.each([false, true])(
+    'draws a merged object moved by its transient transform as the move baked, culled on the GPU and the CPU (by groups: %s)',
+    async (grouped) => {
+      if (grouped) cullByGroups();
+      const plugin = await sharedPlugin();
+      const graphics = plugin.canvas3d!.graphics;
+      const move = Vec3.create(4, -14, 0);
+      const offsets = [Vec3.create(0, 0, 0), Vec3.create(2.5, 2.5, 1), Vec3.create(-2.5, 3, -1)];
+      const colors = [ColorNames.orange, ColorNames.green, ColorNames.blue];
+      const members = offsets.map((o, i) => createMember(o, colors[i]));
+      const baked = offsets.map((o, i) => createMember(Vec3.add(Vec3(), o, move), colors[i]));
+      const scene = (o: GraphicsRenderObject) => {
+        const s = Scene.create(graphics);
+        s.add(o);
+        s.commit();
+        return s;
+      };
+      const gpuObject = createMergedRenderObject(members, { gpuCulling: true });
+      const cpuObject = createMergedRenderObject(members);
+      const gpuScene = scene(gpuObject);
+      const cpuScene = scene(cpuObject);
+      const bakedScene = scene(createMergedRenderObject(baked));
 
-    // all of the moved grid in view, the frustum culling some of the members'
-    const camera = new Camera();
-    Viewport.set(camera.viewport, 0, 0, Size, Size);
-    const { center, radius } = bakedScene.boundingSphere;
-    camera.setState(camera.getFocus(Vec3.add(Vec3(), center, Vec3.create(0, -radius * 0.3, 0)), radius * 0.6), 0);
-    camera.update();
+      // all of the moved grid in view, the frustum culling some of the members'
+      const camera = new Camera();
+      Viewport.set(camera.viewport, 0, 0, Size, Size);
+      const { center, radius } = bakedScene.boundingSphere;
+      camera.setState(camera.getFocus(Vec3.add(Vec3(), center, Vec3.create(0, -radius * 0.3, 0)), radius * 0.6), 0);
+      camera.update();
 
-    const renderer = Renderer.create(graphics, { sphereRaster: 'off' });
-    const target = graphics.createRenderTarget(Size, Size, 'depth-stencil');
-    for (const s of [gpuScene, cpuScene, bakedScene]) {
-      await graphics.resources.preparePipelines(
-        renderer.collect({ name: 'opaque' }, s, graphics.describeTarget(target)),
-      );
-    }
-    let gpuDrawn: MultiDrawBaseData[] | undefined;
-    const item = gpuScene.renderables[0].renderItem;
-    const render = item.render;
-    item.render = (variant, globals, list) => {
-      if (list) gpuDrawn = list;
-      render(variant, globals, list);
-    };
-    const frame = async (s: Scene) => {
-      renderer.update(camera, s, createFrame());
-      renderer.prepareCull(s);
-      graphics.beginRenderPass(target);
-      renderer.setViewport(0, 0, Size, Size);
-      renderer.clear(true);
-      renderer.renderOpaque(s, camera);
-      graphics.flush();
-      const pixels = await graphics.readRenderTarget(target, 0, 0, Size, Size);
-      await graphics.resources.pending.whenReady();
-      return Array.from(pixels);
-    };
-    /** the pixels further than 10 levels apart (any channel): float rounding of the two ways at the edges */
-    const differing = (a: number[], b: number[]) => {
-      let n = 0;
-      for (let i = 0; i < a.length; i += 4) {
-        if (Math.max(...[0, 1, 2].map((c) => Math.abs(a[i + c] - b[i + c]))) > 10) n += 1;
+      const renderer = Renderer.create(graphics, { sphereRaster: 'off' });
+      const target = graphics.createRenderTarget(Size, Size, 'depth-stencil');
+      for (const s of [gpuScene, cpuScene, bakedScene]) {
+        await graphics.resources.preparePipelines(
+          renderer.collect({ name: 'opaque' }, s, graphics.describeTarget(target)),
+        );
       }
-      return n;
-    };
-    for (let i = 0; i < 20 && !gpuDrawn?.[0].indirect; ++i) await frame(gpuScene);
-    const still = await frame(gpuScene);
+      let gpuDrawn: MultiDrawBaseData[] | undefined;
+      const item = gpuScene.renderables[0].renderItem;
+      const render = item.render;
+      item.render = (variant, globals, list) => {
+        if (list) gpuDrawn = list;
+        render(variant, globals, list);
+      };
+      const frame = async (s: Scene) => {
+        renderer.update(camera, s, createFrame());
+        renderer.prepareCull(s);
+        graphics.beginRenderPass(target);
+        renderer.setViewport(0, 0, Size, Size);
+        renderer.clear(true);
+        renderer.renderOpaque(s, camera);
+        graphics.flush();
+        const pixels = await graphics.readRenderTarget(target, 0, 0, Size, Size);
+        await graphics.resources.pending.whenReady();
+        return Array.from(pixels);
+      };
+      /** the pixels further than 10 levels apart (any channel): float rounding of the two ways at the edges */
+      const differing = (a: number[], b: number[]) => {
+        let n = 0;
+        for (let i = 0; i < a.length; i += 4) {
+          if (Math.max(...[0, 1, 2].map((c) => Math.abs(a[i + c] - b[i + c]))) > 10) n += 1;
+        }
+        return n;
+      };
+      for (let i = 0; i < 20 && !gpuDrawn?.[0].indirect; ++i) await frame(gpuScene);
+      const still = await frame(gpuScene);
 
-    // the object moved after merging, as a drag moves it
-    for (const o of [gpuObject, cpuObject])
-      ValueCell.update(o.values.uObjectTransform, Mat4.fromTranslation(Mat4(), move));
-    for (const s of [gpuScene, cpuScene]) s.renderables[0].update();
-    const expected = await frame(bakedScene);
-    const gpuImage = await frame(gpuScene);
-    expect(gpuDrawn![0].indirect).toBeDefined();
-    const cpuImage = await frame(cpuScene);
-    expect(differing(expected, still)).toBeGreaterThan(50);
-    expect(differing(gpuImage, expected)).toBeLessThan(6);
-    expect(differing(cpuImage, expected)).toBeLessThan(6);
-    target.destroy();
-    expect(graphics.takeErrors?.() ?? []).toEqual([]);
-  }, 60_000);
+      // the object moved after merging, as a drag moves it
+      for (const o of [gpuObject, cpuObject])
+        ValueCell.update(o.values.uObjectTransform, Mat4.fromTranslation(Mat4(), move));
+      for (const s of [gpuScene, cpuScene]) s.renderables[0].update();
+      const expected = await frame(bakedScene);
+      const gpuImage = await frame(gpuScene);
+      expect(gpuDrawn![0].indirect).toBeDefined();
+      const cpuImage = await frame(cpuScene);
+      expect(differing(expected, still)).toBeGreaterThan(50);
+      expect(differing(gpuImage, expected)).toBeLessThan(6);
+      expect(differing(cpuImage, expected)).toBeLessThan(6);
+      target.destroy();
+      expect(graphics.takeErrors?.() ?? []).toEqual([]);
+    },
+    60_000,
+  );
 
   // a placement moved as a whole (the release of a drag): the members' grids moved (`moveInstanceGrid`), not built again;
   // the culler moves its cells instead of splitting them again, drawn as members built at the moved place
@@ -1119,102 +1239,106 @@ describe.skipIf(!WebGPU.module)('GPU culling of merged render objects', () => {
 
   // the ghost of what the clip objects remove (`Renderer.renderClipGhost`) culled on the GPU into a region of its own:
   // the instances in view the clip objects reach, drawing what the CPU culling's ghost draws
-  it('culls the ghost of what clip objects remove into its own region, drawing what the CPU culling draws', async () => {
-    const plugin = await sharedPlugin();
-    const graphics = plugin.canvas3d!.graphics;
-    const clip = {
-      variant: 'pixel' as const,
-      objects: [
-        {
-          type: 'plane' as const,
-          invert: false,
-          position: Vec3.create(15, 14, 0),
-          rotation: { axis: Vec3.create(0, 0, 1), angle: 20 },
-          scale: Vec3.create(1, 1, 1),
-          transform: Mat4.identity(),
-        },
-      ],
-    };
-    const members = (params: Partial<PD.Values<Spheres.Params>>) => [
-      createMember(Vec3.create(0, 0, 0), ColorNames.orange, params),
-      createMember(Vec3.create(2.5, 2.5, 1), ColorNames.green, params),
-    ];
-    const scene = (o: GraphicsRenderObject) => {
-      const s = Scene.create(graphics);
-      s.add(o);
-      s.commit();
-      return s;
-    };
-    const cpuScene = scene(createMergedRenderObject(members({ clip })));
-    const gpuScene = scene(createMergedRenderObject(members({ clip }), { gpuCulling: true }));
-    const wholeScene = scene(createMergedRenderObject(members({}), { gpuCulling: true }));
-
-    const camera = new Camera();
-    Viewport.set(camera.viewport, 0, 0, Size, Size);
-    const { center, radius } = wholeScene.boundingSphere;
-    camera.setState(camera.getFocus(center, radius), 0);
-    camera.update();
-
-    const renderer = Renderer.create(graphics, { sphereRaster: 'off' });
-    const target = graphics.createRenderTarget(Size, Size, 'depth-stencil');
-    // packed depth, as the ghost pass's target
-    const ghostTarget = graphics.createRenderTarget(Size, Size, 'depth-stencil', 'uint8', 'nearest');
-    for (const s of [cpuScene, gpuScene, wholeScene]) {
-      await graphics.resources.preparePipelines([
-        ...renderer.collect({ name: 'opaque' }, s, graphics.describeTarget(target)),
-        ...renderer.collect({ name: 'clipGhost' }, s, graphics.describeTarget(ghostTarget)),
-      ]);
-    }
-    const drawn = new Map<Scene, MultiDrawBaseData[]>();
-    let drawingGhost = false;
-    for (const s of [cpuScene, gpuScene, wholeScene]) {
-      const item = s.renderables[0].renderItem;
-      const render = item.render;
-      item.render = (variant, globals, list) => {
-        if (list && drawingGhost) drawn.set(s, list);
-        render(variant, globals, list);
+  it.each([false, true])(
+    'culls the ghost of what clip objects remove into its own region, drawing what the CPU culling draws (by groups: %s)',
+    async (grouped) => {
+      if (grouped) cullByGroups();
+      const plugin = await sharedPlugin();
+      const graphics = plugin.canvas3d!.graphics;
+      const clip = {
+        variant: 'pixel' as const,
+        objects: [
+          {
+            type: 'plane' as const,
+            invert: false,
+            position: Vec3.create(15, 14, 0),
+            rotation: { axis: Vec3.create(0, 0, 1), angle: 20 },
+            scale: Vec3.create(1, 1, 1),
+            transform: Mat4.identity(),
+          },
+        ],
       };
-    }
-    const frame = async (s: Scene) => {
-      renderer.update(camera, s, createFrame());
-      renderer.prepareCull(s, false, true);
-      graphics.beginRenderPass(target);
-      renderer.setViewport(0, 0, Size, Size);
-      renderer.clear(true);
-      renderer.renderOpaque(s, camera);
-      graphics.beginRenderPass(ghostTarget);
-      renderer.clearDepth(true);
-      drawingGhost = true;
-      renderer.renderClipGhost(s, camera);
-      drawingGhost = false;
-      graphics.flush();
-      const pixels = Array.from(await graphics.readRenderTarget(ghostTarget, 0, 0, Size, Size));
-      await graphics.resources.pending.whenReady();
-      return pixels;
-    };
-    const gpuInstances = async (s: Scene) => {
-      const list = drawn.get(s)![0];
-      const { buffer, byteOffset, indexed, records } = list.indirect!;
-      const words = indexed ? 5 : 4;
-      const args = new Uint32Array(await buffer.readAsync(byteOffset));
-      let n = 0;
-      for (let i = 0; i < list.count; ++i) n += args[(records ? records[i] : i) * words + 1];
-      return n;
-    };
-    for (let i = 0; i < 20 && !drawn.get(gpuScene)?.[0].indirect; ++i) await frame(gpuScene);
-    const gpuGhost = await frame(gpuScene);
-    const ghostCount = await gpuInstances(gpuScene);
-    const cpuGhost = await frame(cpuScene);
-    const instanceCount = wholeScene.renderables[0].values.instanceCount.ref.value as number;
-    expect(ghostCount).toBeGreaterThan(0);
-    expect(ghostCount).toBeLessThan(instanceCount);
-    // something removed, drawn as packed depth
-    expect(new Set(cpuGhost).size).toBeGreaterThan(2);
-    expect(gpuGhost).toEqual(cpuGhost);
-    target.destroy();
-    ghostTarget.destroy();
-    expect(graphics.takeErrors?.() ?? []).toEqual([]);
-  });
+      const members = (params: Partial<PD.Values<Spheres.Params>>) => [
+        createMember(Vec3.create(0, 0, 0), ColorNames.orange, params),
+        createMember(Vec3.create(2.5, 2.5, 1), ColorNames.green, params),
+      ];
+      const scene = (o: GraphicsRenderObject) => {
+        const s = Scene.create(graphics);
+        s.add(o);
+        s.commit();
+        return s;
+      };
+      const cpuScene = scene(createMergedRenderObject(members({ clip })));
+      const gpuScene = scene(createMergedRenderObject(members({ clip }), { gpuCulling: true }));
+      const wholeScene = scene(createMergedRenderObject(members({}), { gpuCulling: true }));
+
+      const camera = new Camera();
+      Viewport.set(camera.viewport, 0, 0, Size, Size);
+      const { center, radius } = wholeScene.boundingSphere;
+      camera.setState(camera.getFocus(center, radius), 0);
+      camera.update();
+
+      const renderer = Renderer.create(graphics, { sphereRaster: 'off' });
+      const target = graphics.createRenderTarget(Size, Size, 'depth-stencil');
+      // packed depth, as the ghost pass's target
+      const ghostTarget = graphics.createRenderTarget(Size, Size, 'depth-stencil', 'uint8', 'nearest');
+      for (const s of [cpuScene, gpuScene, wholeScene]) {
+        await graphics.resources.preparePipelines([
+          ...renderer.collect({ name: 'opaque' }, s, graphics.describeTarget(target)),
+          ...renderer.collect({ name: 'clipGhost' }, s, graphics.describeTarget(ghostTarget)),
+        ]);
+      }
+      const drawn = new Map<Scene, MultiDrawBaseData[]>();
+      let drawingGhost = false;
+      for (const s of [cpuScene, gpuScene, wholeScene]) {
+        const item = s.renderables[0].renderItem;
+        const render = item.render;
+        item.render = (variant, globals, list) => {
+          if (list && drawingGhost) drawn.set(s, list);
+          render(variant, globals, list);
+        };
+      }
+      const frame = async (s: Scene) => {
+        renderer.update(camera, s, createFrame());
+        renderer.prepareCull(s, false, true);
+        graphics.beginRenderPass(target);
+        renderer.setViewport(0, 0, Size, Size);
+        renderer.clear(true);
+        renderer.renderOpaque(s, camera);
+        graphics.beginRenderPass(ghostTarget);
+        renderer.clearDepth(true);
+        drawingGhost = true;
+        renderer.renderClipGhost(s, camera);
+        drawingGhost = false;
+        graphics.flush();
+        const pixels = Array.from(await graphics.readRenderTarget(ghostTarget, 0, 0, Size, Size));
+        await graphics.resources.pending.whenReady();
+        return pixels;
+      };
+      const gpuInstances = async (s: Scene) => {
+        const list = drawn.get(s)![0];
+        const { buffer, byteOffset, indexed, records } = list.indirect!;
+        const words = indexed ? 5 : 4;
+        const args = new Uint32Array(await buffer.readAsync(byteOffset));
+        let n = 0;
+        for (let i = 0; i < list.count; ++i) n += args[(records ? records[i] : i) * words + 1];
+        return n;
+      };
+      for (let i = 0; i < 20 && !drawn.get(gpuScene)?.[0].indirect; ++i) await frame(gpuScene);
+      const gpuGhost = await frame(gpuScene);
+      const ghostCount = await gpuInstances(gpuScene);
+      const cpuGhost = await frame(cpuScene);
+      const instanceCount = wholeScene.renderables[0].values.instanceCount.ref.value as number;
+      expect(ghostCount).toBeGreaterThan(0);
+      expect(ghostCount).toBeLessThan(instanceCount);
+      // something removed, drawn as packed depth
+      expect(new Set(cpuGhost).size).toBeGreaterThan(2);
+      expect(gpuGhost).toEqual(cpuGhost);
+      target.destroy();
+      ghostTarget.destroy();
+      expect(graphics.takeErrors?.() ?? []).toEqual([]);
+    },
+  );
 
   it('draws members with pending grids as with built ones: their data in their order, the grids built for a CPU cull (raster alone)', async () => {
     const plugin = await sharedPlugin();
@@ -1357,11 +1481,11 @@ describe.skipIf(!WebGPU.module)('GPU culling of merged render objects', () => {
       const draw = async (
         camera: Camera,
         frame: ReturnType<typeof createFrame>,
-        prepare: 'frame' | 'view' | 'none',
+        prepare: 'frame' | 'view' | 'whole' | 'none',
       ) => {
         renderer.update(camera, scene, frame);
         if (prepare === 'frame') renderer.prepareCull(scene);
-        else if (prepare === 'view') renderer.prepareCullView(scene);
+        else if (prepare !== 'none') renderer.prepareCullView(scene, prepare === 'whole');
         graphics.beginRenderPass(target);
         renderer.setViewport(0, 0, Size, Size);
         renderer.clear(true);
@@ -1394,11 +1518,10 @@ describe.skipIf(!WebGPU.module)('GPU culling of merged render objects', () => {
       expect(indirect).toBe(true);
       // the main view's next frame culled again
       expect(countDifferentPixels(await draw(main, createFrame(), 'frame'), mainImage)).toBe(0);
-      // the same camera's frame of its own (the thickness pass) after the frame's: culled for it, and the frame's
-      // passes after it draw that view's lists
+      // the frame's view culled whole (the thickness pass), and the frame's passes after it draw those lists
       const frame = createFrame();
       await draw(main, frame, 'frame');
-      expect(countDifferentPixels(await draw(main, createFrame(), 'view'), mainImage)).toBe(0);
+      expect(countDifferentPixels(await draw(main, frame, 'whole'), mainImage)).toBe(0);
       expect(indirect).toBe(true);
       expect(countDifferentPixels(await draw(main, frame, 'none'), mainImage)).toBe(0);
       expect(indirect).toBe(true);
@@ -1421,209 +1544,219 @@ describe.skipIf(!WebGPU.module)('GPU culling of merged render objects', () => {
     }
   }, 60_000);
 
-  it('tells the levels its members want by the nearest instances it drew, read back, as the search of them on the CPU', async () => {
-    const plugin = await sharedPlugin();
-    const graphics = plugin.canvas3d!.graphics;
-    // members one behind the other, every other off to a side: in view whole, in part and not at all
-    const members = Array.from({ length: 12 }, (_, i) =>
-      createMember(Vec3.create((i % 4) * 45 - 70, (i % 3) * 40 - 55, i * -30), 0xff0000 + i * 20),
-    );
-    const levels = Object.assign(
-      [0, 60, 120, 200, 300].map((min, j, all): LodLevelsValue[0] => [min, all[j + 1] ?? 1e9, 0, 1, 1]),
-      { ranges: true },
-    ) as LodLevelsValue;
-    const renderer = Renderer.create(graphics, { sphereRaster: 'off' });
-    const target = graphics.createRenderTarget(Size, Size, 'depth-stencil');
-    const tell = async (drawn: boolean) => {
-      const told: Map<number, [level: number, distance: number]>[] = [];
-      let last = new Map<number, [number, number]>();
-      let count = 0;
-      const wants: MergedWants = {
-        finest: new Uint8Array(members.length),
-        count: members.length,
-        version: 0,
-        made: false,
-        levels,
-        byInstance: true,
-        drawn,
-        want(ids, wanted, distances) {
-          count += 1;
-          last = new Map(ids.map((id, k) => [id, [wanted[k], distances[k]]]));
-        },
-      };
-      const scene = Scene.create(graphics);
-      scene.add(createMergedRenderObject(members, { gpuCulling: true, wants }));
-      scene.commit();
-      await graphics.resources.preparePipelines(
-        renderer.collect({ name: 'opaque' }, scene, graphics.describeTarget(target)),
+  it.each([false, true])(
+    'tells the levels its members want by the nearest instances it drew, read back, as the search of them on the CPU (by groups: %s)',
+    async (grouped) => {
+      if (grouped) cullByGroups();
+      const plugin = await sharedPlugin();
+      const graphics = plugin.canvas3d!.graphics;
+      // members one behind the other, every other off to a side: in view whole, in part and not at all
+      const members = Array.from({ length: 12 }, (_, i) =>
+        createMember(Vec3.create((i % 4) * 45 - 70, (i % 3) * 40 - 55, i * -30), 0xff0000 + i * 20),
       );
-      const draw = async (camera: Camera) => {
-        const frame = createFrame();
-        renderer.update(camera, scene, frame);
-        renderer.prepareCull(scene);
+      const levels = Object.assign(
+        [0, 60, 120, 200, 300].map((min, j, all): LodLevelsValue[0] => [min, all[j + 1] ?? 1e9, 0, 1, 1]),
+        { ranges: true },
+      ) as LodLevelsValue;
+      const renderer = Renderer.create(graphics, { sphereRaster: 'off' });
+      const target = graphics.createRenderTarget(Size, Size, 'depth-stencil');
+      const tell = async (drawn: boolean) => {
+        const told: Map<number, [level: number, distance: number]>[] = [];
+        let last = new Map<number, [number, number]>();
+        let count = 0;
+        const wants: MergedWants = {
+          finest: new Uint8Array(members.length),
+          count: members.length,
+          version: 0,
+          made: false,
+          levels,
+          byInstance: true,
+          drawn,
+          want(ids, wanted, distances) {
+            count += 1;
+            last = new Map(ids.map((id, k) => [id, [wanted[k], distances[k]]]));
+          },
+        };
+        const scene = Scene.create(graphics);
+        scene.add(createMergedRenderObject(members, { gpuCulling: true, wants }));
+        scene.commit();
+        await graphics.resources.preparePipelines(
+          renderer.collect({ name: 'opaque' }, scene, graphics.describeTarget(target)),
+        );
+        const draw = async (camera: Camera) => {
+          const frame = createFrame();
+          renderer.update(camera, scene, frame);
+          renderer.prepareCull(scene);
+          graphics.beginRenderPass(target);
+          renderer.setViewport(0, 0, Size, Size);
+          renderer.clear(true);
+          renderer.renderOpaque(scene, camera);
+          graphics.flush();
+          await graphics.resources.pending.whenReady();
+        };
+        /** from the front, `offset` to the side and `distance` from the first members, the whole depth in view */
+        const cameraAt = (offset: number, distance: number) => {
+          const camera = new Camera();
+          Viewport.set(camera.viewport, 0, 0, Size, Size);
+          camera.setState(
+            {
+              target: Vec3.create(offset, 0, -165),
+              position: Vec3.create(offset, 0, distance),
+              up: Vec3.create(0, 1, 0),
+              radius: 600,
+              radiusMax: 600,
+              clipFar: false,
+            },
+            0,
+          );
+          camera.update();
+          return camera;
+        };
+        for (const camera of [cameraAt(0, 200), cameraAt(40, 60), cameraAt(-30, -90)]) {
+          await draw(camera);
+          await scene.renderables[0].whenViewMade!();
+          // the search's: told at most once in `byInstanceMs`
+          wants.version += 1;
+          await draw(camera);
+          // told, or read back and told: nothing to make either way
+          expect((await scene.renderables[0].whenViewMade!()) ?? false).toBe(false);
+          told.push(last);
+        }
+        const camera = cameraAt(0, 150);
+        await draw(camera);
+        await scene.renderables[0].whenViewMade!();
+        const moved = count;
+        // a still view tells none again
+        for (let i = 0; i < 3; ++i) await draw(camera);
+        expect(count).toBe(moved);
+        // a view primed, a frame of another drawn while it is waited for: the primed one told, not the frame's alone
+        if (drawn) {
+          const primed = cameraAt(40, 60);
+          const history: string[] = [];
+          const { want } = wants;
+          wants.want = (ids, wanted, distances) => {
+            history.push(ids.map((id, k) => `${id}:${wanted[k]}`).join());
+            want(ids, wanted, distances);
+          };
+          // one alone, then with the read of the frame before it in flight
+          renderer.primeView(primed, scene);
+          await scene.renderables[0].whenViewMade!();
+          const alone = history[history.length - 1];
+          await draw(cameraAt(-30, -90));
+          await scene.renderables[0].whenViewMade!();
+          expect(history[history.length - 1]).not.toBe(alone);
+          await draw(camera);
+          wants.version += 1;
+          history.length = 0;
+          renderer.primeView(primed, scene);
+          const made = scene.renderables[0].whenViewMade!();
+          await draw(cameraAt(-30, -90));
+          await made;
+          expect(history).toContain(alone);
+        }
+        scene.clear();
+        return told;
+      };
+      const read = await tell(true);
+      const searched = await tell(false);
+      const seen = new Set<number>();
+      for (let v = 0; v < searched.length; ++v) {
+        const levelsOf = (m: Map<number, [number, number]>) => [...m].map(([id, [level]]) => `${id}:${level}`).sort();
+        expect(levelsOf(read[v])).toEqual(levelsOf(searched[v]));
+        for (const [id, [level, distance]] of searched[v]) {
+          seen.add(level);
+          // the search stops at the first instance of the finest level
+          if (level > 0) expect(read[v].get(id)![1]).toBeCloseTo(distance, 1);
+          else expect(read[v].get(id)![1]).toBeLessThanOrEqual(distance + 0.1);
+        }
+      }
+      // members of several levels, some views without some members
+      expect(seen.size).toBeGreaterThan(2);
+      expect(Math.min(...searched.map((m) => m.size))).toBeLessThan(members.length);
+      renderer.dispose();
+      target.destroy();
+      expect(graphics.takeErrors?.() ?? []).toEqual([]);
+    },
+    60_000,
+  );
+
+  it.each([false, true])(
+    'updates pending members whose poses changed alone without a layout: the cells and the poses again (by groups: %s)',
+    async (grouped) => {
+      if (grouped) cullByGroups();
+      const plugin = await sharedPlugin();
+      const graphics = plugin.canvas3d!.graphics;
+      const shift = Vec3.create(1.5, -2, 0.5);
+      const posed = createPosedMembers(true);
+      const reference = createPosedMembers(true, shift);
+      const scene = (objects: GraphicsRenderObject[]) => {
+        const s = Scene.create(graphics);
+        for (const o of objects) s.add(o);
+        s.commit();
+        return s;
+      };
+      const scenes = [
+        scene([createMergedRenderObject(posed.poses, { gpuCulling: true })]),
+        scene([createMergedRenderObject(reference.poses, { gpuCulling: true })]),
+      ];
+      const camera = new Camera();
+      Viewport.set(camera.viewport, 0, 0, Size, Size);
+      const { center, radius } = scenes[1].boundingSphere;
+      camera.setState(camera.getFocus(Vec3.add(Vec3(), center, Vec3.create(radius * 0.2, 0, 0)), radius * 0.5), 0);
+      camera.update();
+      const renderer = Renderer.create(graphics, { sphereRaster: 'off' });
+      const target = graphics.createRenderTarget(Size, Size, 'depth-stencil');
+      const indirect = new Set<Scene>();
+      for (const s of scenes) {
+        await graphics.resources.preparePipelines(
+          renderer.collect({ name: 'opaque' }, s, graphics.describeTarget(target)),
+        );
+        const item = s.renderables[0].renderItem;
+        const render = item.render;
+        item.render = (variant, globals, list) => {
+          if (list?.[0]?.indirect) indirect.add(s);
+          render(variant, globals, list);
+        };
+      }
+      const frame = async (s: Scene) => {
+        renderer.update(camera, s, createFrame());
+        renderer.prepareCull(s);
         graphics.beginRenderPass(target);
         renderer.setViewport(0, 0, Size, Size);
         renderer.clear(true);
-        renderer.renderOpaque(scene, camera);
+        renderer.renderOpaque(s, camera);
         graphics.flush();
+        const pixels = Array.from(await graphics.readRenderTarget(target, 0, 0, Size, Size));
         await graphics.resources.pending.whenReady();
+        return pixels;
       };
-      /** from the front, `offset` to the side and `distance` from the first members, the whole depth in view */
-      const cameraAt = (offset: number, distance: number) => {
-        const camera = new Camera();
-        Viewport.set(camera.viewport, 0, 0, Size, Size);
-        camera.setState(
-          {
-            target: Vec3.create(offset, 0, -165),
-            position: Vec3.create(offset, 0, distance),
-            up: Vec3.create(0, 1, 0),
-            radius: 600,
-            radiusMax: 600,
-            clipFar: false,
-          },
-          0,
-        );
-        camera.update();
-        return camera;
-      };
-      for (const camera of [cameraAt(0, 200), cameraAt(40, 60), cameraAt(-30, -90)]) {
-        await draw(camera);
-        await scene.renderables[0].whenViewMade!();
-        // the search's: told at most once in `byInstanceMs`
-        wants.version += 1;
-        await draw(camera);
-        // told, or read back and told: nothing to make either way
-        expect((await scene.renderables[0].whenViewMade!()) ?? false).toBe(false);
-        told.push(last);
+      for (let i = 0; i < 20 && !(indirect.has(scenes[0]) && indirect.has(scenes[1])); ++i) {
+        await frame(scenes[0]);
+        await frame(scenes[1]);
       }
-      const camera = cameraAt(0, 150);
-      await draw(camera);
-      await scene.renderables[0].whenViewMade!();
-      const moved = count;
-      // a still view tells none again
-      for (let i = 0; i < 3; ++i) await draw(camera);
-      expect(count).toBe(moved);
-      // a view primed, a frame of another drawn while it is waited for: the primed one told, not the frame's alone
-      if (drawn) {
-        const primed = cameraAt(40, 60);
-        const history: string[] = [];
-        const { want } = wants;
-        wants.want = (ids, wanted, distances) => {
-          history.push(ids.map((id, k) => `${id}:${wanted[k]}`).join());
-          want(ids, wanted, distances);
-        };
-        // one alone, then with the read of the frame before it in flight
-        renderer.primeView(primed, scene);
-        await scene.renderables[0].whenViewMade!();
-        const alone = history[history.length - 1];
-        await draw(cameraAt(-30, -90));
-        await scene.renderables[0].whenViewMade!();
-        expect(history[history.length - 1]).not.toBe(alone);
-        await draw(camera);
-        wants.version += 1;
-        history.length = 0;
-        renderer.primeView(primed, scene);
-        const made = scene.renderables[0].whenViewMade!();
-        await draw(cameraAt(-30, -90));
-        await made;
-        expect(history).toContain(alone);
-      }
-      scene.clear();
-      return told;
-    };
-    const read = await tell(true);
-    const searched = await tell(false);
-    const seen = new Set<number>();
-    for (let v = 0; v < searched.length; ++v) {
-      const levelsOf = (m: Map<number, [number, number]>) => [...m].map(([id, [level]]) => `${id}:${level}`).sort();
-      expect(levelsOf(read[v])).toEqual(levelsOf(searched[v]));
-      for (const [id, [level, distance]] of searched[v]) {
-        seen.add(level);
-        // the search stops at the first instance of the finest level
-        if (level > 0) expect(read[v].get(id)![1]).toBeCloseTo(distance, 1);
-        else expect(read[v].get(id)![1]).toBeLessThanOrEqual(distance + 0.1);
-      }
-    }
-    // members of several levels, some views without some members
-    expect(seen.size).toBeGreaterThan(2);
-    expect(Math.min(...searched.map((m) => m.size))).toBeLessThan(members.length);
-    renderer.dispose();
-    target.destroy();
-    expect(graphics.takeErrors?.() ?? []).toEqual([]);
-  }, 60_000);
+      const before = await frame(scenes[0]);
+      const expected = await frame(scenes[1]);
+      expect(countDifferentPixels(before, expected)).toBeGreaterThan(20);
 
-  it('updates pending members whose poses changed alone without a layout: the cells and the poses again', async () => {
-    const plugin = await sharedPlugin();
-    const graphics = plugin.canvas3d!.graphics;
-    const shift = Vec3.create(1.5, -2, 0.5);
-    const posed = createPosedMembers(true);
-    const reference = createPosedMembers(true, shift);
-    const scene = (objects: GraphicsRenderObject[]) => {
-      const s = Scene.create(graphics);
-      for (const o of objects) s.add(o);
-      s.commit();
-      return s;
-    };
-    const scenes = [
-      scene([createMergedRenderObject(posed.poses, { gpuCulling: true })]),
-      scene([createMergedRenderObject(reference.poses, { gpuCulling: true })]),
-    ];
-    const camera = new Camera();
-    Viewport.set(camera.viewport, 0, 0, Size, Size);
-    const { center, radius } = scenes[1].boundingSphere;
-    camera.setState(camera.getFocus(Vec3.add(Vec3(), center, Vec3.create(radius * 0.2, 0, 0)), radius * 0.5), 0);
-    camera.update();
-    const renderer = Renderer.create(graphics, { sphereRaster: 'off' });
-    const target = graphics.createRenderTarget(Size, Size, 'depth-stencil');
-    const indirect = new Set<Scene>();
-    for (const s of scenes) {
-      await graphics.resources.preparePipelines(
-        renderer.collect({ name: 'opaque' }, s, graphics.describeTarget(target)),
-      );
-      const item = s.renderables[0].renderItem;
-      const render = item.render;
-      item.render = (variant, globals, list) => {
-        if (list?.[0]?.indirect) indirect.add(s);
-        render(variant, globals, list);
-      };
-    }
-    const frame = async (s: Scene) => {
-      renderer.update(camera, s, createFrame());
-      renderer.prepareCull(s);
-      graphics.beginRenderPass(target);
-      renderer.setViewport(0, 0, Size, Size);
-      renderer.clear(true);
-      renderer.renderOpaque(s, camera);
-      graphics.flush();
-      const pixels = Array.from(await graphics.readRenderTarget(target, 0, 0, Size, Size));
-      await graphics.resources.pending.whenReady();
-      return pixels;
-    };
-    for (let i = 0; i < 20 && !(indirect.has(scenes[0]) && indirect.has(scenes[1])); ++i) {
-      await frame(scenes[0]);
-      await frame(scenes[1]);
-    }
-    const before = await frame(scenes[0]);
-    const expected = await frame(scenes[1]);
-    expect(countDifferentPixels(before, expected)).toBeGreaterThan(20);
-
-    // the members' poses changed alone (the reference's), in place: their pending grids kept
-    const { layouts, poses } = MergedCullerCounts;
-    posed.poseTransforms.forEach((t, k) => {
-      const grid = t.instanceGrid.ref.value;
-      const next = reference.poseTransforms[k].poses.ref.value!;
-      createPosesTransform(next, Sphere3D.create(Vec3(), 2.5), 8, 32, t, true);
-      expect(t.instanceGrid.ref.value).toBe(grid);
-      const values = posed.poses[k].values;
-      ValueCell.update(values.boundingSphere, reference.poses[k].values.boundingSphere.ref.value);
-    });
-    scenes[0].renderables[0].update();
-    expect(MergedCullerCounts.layouts).toBe(layouts);
-    expect(MergedCullerCounts.poses).toBe(poses + 1);
-    expect(countDifferentPixels(await frame(scenes[0]), expected)).toBeLessThanOrEqual(Size * Size * 0.002);
-    target.destroy();
-    expect(graphics.takeErrors?.() ?? []).toEqual([]);
-  }, 60_000);
+      // the members' poses changed alone (the reference's), in place: their pending grids kept
+      const { layouts, poses } = MergedCullerCounts;
+      posed.poseTransforms.forEach((t, k) => {
+        const grid = t.instanceGrid.ref.value;
+        const next = reference.poseTransforms[k].poses.ref.value!;
+        createPosesTransform(next, Sphere3D.create(Vec3(), 2.5), 8, 32, t, true);
+        expect(t.instanceGrid.ref.value).toBe(grid);
+        const values = posed.poses[k].values;
+        ValueCell.update(values.boundingSphere, reference.poses[k].values.boundingSphere.ref.value);
+      });
+      scenes[0].renderables[0].update();
+      expect(MergedCullerCounts.layouts).toBe(layouts);
+      expect(MergedCullerCounts.poses).toBe(poses + 1);
+      expect(countDifferentPixels(await frame(scenes[0]), expected)).toBeLessThanOrEqual(Size * Size * 0.002);
+      target.destroy();
+      expect(graphics.takeErrors?.() ?? []).toEqual([]);
+    },
+    60_000,
+  );
 
   it('draws members placed by poses, read by index, as members of the same matrices', {
     tags: ['medium'],
@@ -1764,12 +1897,23 @@ describe.skipIf(!WebGPU.module)('instances of poses on WebGPU', () => {
       return scene;
     };
     // unmerged, and merged culled on the CPU
-    const scenes = [
+    const createScenes = () => [
       createScene(poses),
       createScene(matrices),
       createScene([createMergedRenderObject(poses)]),
       createScene([createMergedRenderObject(matrices)]),
     ];
+    // few instances: packed as rows whatever they are placed by
+    for (const scene of createScenes()) {
+      for (const r of scene.renderables) expect(r.values.dInstanceStorage?.ref.value).toBeFalsy();
+      scene.clear();
+    }
+    const { minInstances } = InstanceStorageLimits;
+    InstanceStorageLimits.minInstances = 1;
+    onTestFinished(() => {
+      InstanceStorageLimits.minInstances = minInstances;
+    });
+    const scenes = createScenes();
     // the instances read from storage by index (`dInstanceStorage`), not packed as rows into vertex buffers
     for (const scene of [scenes[0], scenes[2]]) {
       for (const r of scene.renderables) expect(r.values.dInstanceStorage?.ref.value).toBe(true);

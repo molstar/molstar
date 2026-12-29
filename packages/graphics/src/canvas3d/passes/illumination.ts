@@ -716,6 +716,8 @@ export class IlluminationPass {
       renderer.setPixelRatio(ctx.helper.screen.pixelRatio);
       renderer.setViewport(x, y, width, height);
       renderer.update(camera, scene, frame);
+      // what was culled for the input may hold no longer in an iteration after it (a ray's pick culled since)
+      renderer.prepareCullView(scene.primitives);
     }
 
     // the producers (outline, bloom; SSAO drawn with the input), drawn once per input, bound into the compose program

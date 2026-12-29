@@ -11,7 +11,7 @@ import type { PluginRegistryEntry } from '@molstar/engine/spec';
 import { DataFormatProvider } from '@molstar/engine/state/formats/provider';
 import { ScreenEffects } from '@molstar/screen-effects-extension';
 import { ShaderBackground } from '@molstar/shader-backgrounds-extension';
-import { VisualEffectTestEntry, VisualEffectTestPackProvider } from './visual-effect-test.js';
+import { ViewerParticlePackProvider } from './particle-packs.js';
 
 /**
  * `DefaultRegistry`, `ParticlesRegistry` (the Viewer has read particle lists since 5.12: v6 keeps them) and the
@@ -33,11 +33,11 @@ export function createViewerRegistry(
         e === DefaultFormats ? { ...e, formats: e.formats!.filter((f) => !customNames.has(f.name)) } : e,
       )
     : DefaultRegistry;
-  // the visual-effect testbed (temporary): an action on a particle list, and what a particle pack is opened with
+  // a particle pack opened with the canvas set for it
   const particles = ParticlesRegistry.map((e) =>
     e.formats
-      ? { ...e, formats: e.formats.map((f) => (f.name === 'particle_pack' ? VisualEffectTestPackProvider : f)) }
+      ? { ...e, formats: e.formats.map((f) => (f.name === 'particle_pack' ? ViewerParticlePackProvider : f)) }
       : e,
   );
-  return [...registry, ...particles, ScreenEffects, ShaderBackground, VisualEffectTestEntry, { formats }];
+  return [...registry, ...particles, ScreenEffects, ShaderBackground, { formats }];
 }

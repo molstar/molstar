@@ -4,6 +4,7 @@
  * @author Alexander Rose <alexander.rose@weirdbyte.de>
  */
 
+import { getLodFadeWidths } from './lod-range.js';
 import type { Vec3 } from '@molstar/core/math/linear-algebra/3d/vec3';
 import type { ValueCell } from '@molstar/core/util/value-cell';
 import { type ClipStorageValues, isSameStorageClip } from './clip-storage.js';
@@ -49,10 +50,15 @@ export function setOccluderContent(state: object, content: object | undefined) {
   else contents.delete(state);
 }
 
-/** An object's distance range (`uLodRange`: min, max, overlap; no max where 0), and whether its instances fade whole */
+/**
+ * An object's distance range (`uLodRange` as distances: min, max, overlap; no max where 0), and whether its instances
+ * fade whole
+ */
 export interface OccluderLod {
   readonly lod: ArrayLike<number>;
   readonly byInstance: boolean;
+  /** the overlap before the max where not that after the min (`getLodFadeWidths`) */
+  readonly fadeOut?: number;
 }
 
 /** a min or a max past every distance of a scene (Å; `VisualBands.BehindCamera`, `BaseGeometry.UnboundedLodMax`) */
@@ -76,26 +82,27 @@ export function getOccluderRange(lods: readonly OccluderLod[]): [near: number, f
 /** The longest range from the camera plane on that `lods` draw whole, one after another */
 function joinRanges(lods: readonly OccluderLod[]): [near: number, far: number] | undefined {
   const ranges = lods
-    .map(({ lod }) => ({
+    .map(({ lod, fadeOut }) => ({
       min: lod[0],
       max: lod[1] > 0 && lod[1] < Unbounded ? lod[1] : Infinity,
-      overlap: Math.max(0, lod[2]),
+      fadeIn: Math.max(0, lod[2]),
+      fadeOut: Math.max(0, fadeOut ?? lod[2]),
     }))
     .sort((a, b) => a.min - b.min);
   let best: [number, number] | undefined;
   for (let i = 0; i < ranges.length; ++i) {
-    let { max, overlap } = ranges[i];
+    let { max, fadeOut } = ranges[i];
     for (let j = i + 1; j < ranges.length; ++j) {
       const next = ranges[j];
       // whole past the last: from where the last begins to fade, the next's fade in done by the last's end
       const eps = 1e-4 * Math.max(1, Math.abs(next.min));
-      if (next.min > max - overlap + eps || next.min + next.overlap > max + eps) continue;
-      if (next.max - next.overlap > max - overlap) {
+      if (next.min > max - fadeOut + eps || next.min + next.fadeIn > max + eps) continue;
+      if (next.max - next.fadeOut > max - fadeOut) {
         max = next.max;
-        overlap = next.overlap;
+        fadeOut = next.fadeOut;
       }
     }
-    const range: [number, number] = [ranges[i].min + ranges[i].overlap, max - overlap];
+    const range: [number, number] = [ranges[i].min + ranges[i].fadeIn, max - fadeOut];
     if (range[1] > Math.max(0, range[0]) && (!best || isLonger(range, best))) best = range;
   }
   return best;
@@ -122,12 +129,26 @@ export interface SceneOccluder {
   readonly range: [near: number, far: number];
 }
 
+/** `range` (`uLodRange`) as distances in a view of `layerScale`, none where not known */
+function getOccluderLod(range: ArrayLike<number>, byInstance: boolean, layerScale?: number): OccluderLod | undefined {
+  if (!range[3] || (range[0] === 0 && range[1] === 0)) return { lod: range, byInstance };
+  if (!layerScale) return;
+  const k = 1 / layerScale;
+  const [fadeIn, fadeOut] = getLodFadeWidths(range[0], range[1], range[2], 'screen');
+  return { lod: [range[0] * k, range[1] * k, fadeIn * k], fadeOut: fadeOut * k, byInstance };
+}
+
 /**
  * What `objects` (those that hide: visible, wholly opaque, at rest) hide: of the contents with a grid
  * (`setOccluderContent`), each cut by the same clip objects, the one drawn whole over the most distances (the first of
- * several alike). `every`: only one drawn at every distance
+ * several alike). `every`: only one drawn at every distance. `layerScale`: the view's (`LodView.layerScale`), none:
+ * objects with a range by size on screen are not known to hide
  */
-export function getSceneOccluder(objects: Iterable<OccluderObject>, every = false): SceneOccluder | undefined {
+export function getSceneOccluder(
+  objects: Iterable<OccluderObject>,
+  every = false,
+  layerScale?: number,
+): SceneOccluder | undefined {
   const groups: { content: object; clip: ClipStorageValues; grid?: OccluderGrid; lods: OccluderLod[] }[] = [];
   for (const { state, values } of objects) {
     const grid = grids.get(state);
@@ -136,7 +157,8 @@ export function getSceneOccluder(objects: Iterable<OccluderObject>, every = fals
     let group = groups.find((g) => g.content === content && isSameStorageClip(g.clip, values));
     if (!group) groups.push((group = { content, clip: values, lods: [] }));
     group.grid ??= grid;
-    group.lods.push({ lod: values.uLodRange.ref.value, byInstance: values.dLodFadeInstance.ref.value });
+    const lod = getOccluderLod(values.uLodRange.ref.value, values.dLodFadeInstance.ref.value, layerScale);
+    if (lod) group.lods.push(lod);
   }
   let best: SceneOccluder | undefined;
   for (const { grid, clip, lods } of groups) {

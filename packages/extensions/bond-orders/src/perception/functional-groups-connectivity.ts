@@ -15,19 +15,11 @@
 
 import { Vec3 } from '@molstar/core/math/linear-algebra';
 import { isDebugMode } from '@molstar/core/util/debug';
-import { Elements } from '@molstar/model/model/structure/model/properties/atomic/types';
+import { Elements, isHydrogenElement } from '@molstar/model/model/structure/model/properties/atomic/types';
 import type { ElementSymbol } from '@molstar/model/model/structure/model/types';
 import { AtomGeometry } from '@molstar/model/props/computed/chemistry/geometry';
 import { atomId } from '@molstar/model/props/computed/chemistry/util';
-import {
-  computeOpenValence,
-  hasMultipleBond,
-  isHydrogenElement,
-  pos,
-  setAssignedBond,
-  setBond,
-  type State,
-} from './common.js';
+import { computeOpenValence, hasMultipleBond, pos, setAssignedBond, setBond, type State } from './common.js';
 import { isAromaticCandidate } from './huckel.js';
 
 /** Element spec for functional-group matching: an element symbol or '*' = any heavy atom. */
@@ -314,7 +306,7 @@ export function applyFunctionalGroups(state: State) {
     // Skip common cases that are not in patterns
     if (el === Elements.C && geom !== AtomGeometry.Trigonal && geom !== AtomGeometry.Linear) continue;
     if (el === Elements.O) continue;
-    if (el === Elements.H) continue;
+    if (isHydrogenElement(el)) continue;
     if (geom === AtomGeometry.Terminal) continue;
 
     const nb = candidates(state, i);

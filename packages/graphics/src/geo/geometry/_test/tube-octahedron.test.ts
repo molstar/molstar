@@ -114,7 +114,7 @@ describe('the octahedron of a tube', () => {
 });
 
 describe("the octahedron's level", () => {
-  const limits = { maxQuadItemCount: 1e6, maxBoxItemCount: 1e6, maxLineItemCount: 1e6 };
+  const limits = { maxQuadItemCount: 1e6, maxLineItemCount: 1e6 };
 
   it("comes after the tube's other levels, all of them kept, one item a geometry", () => {
     const patterns = getTubePatterns(true);
@@ -134,7 +134,7 @@ describe("the octahedron's level", () => {
   });
 
   it('never stands in near for a grid too many for a buffer', () => {
-    const none = { maxQuadItemCount: 1, maxBoxItemCount: 1, maxLineItemCount: 1 };
+    const none = { maxQuadItemCount: 1, maxLineItemCount: 1 };
     expect(getItemListPattern(none, getTubePatterns(true), 0, true, 0, 300)).toBe(TubeLevels);
   });
 

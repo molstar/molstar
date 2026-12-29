@@ -355,7 +355,7 @@ export const PassDraws = {
     select: (f, s) => !isDirectVolume(f, s),
   },
   tracing: simplePassDraws('tracing', checkOpaque, OpaqueState, { mode: 'opaque' }),
-  // the second part's caps: of the objects whose first part's are of the copies drawn so far (a page store's)
+  // the second part's caps: of the objects whose first part's are of the copies drawn so far (the GPU culls them)
   tracingSecond: simplePassDraws('tracing', checkOpaque, OpaqueState, { mode: 'opaque' }),
   opaque: simplePassDraws('color', checkOpaque, OpaqueState, { mode: 'opaque' }),
   opaqueSecond: simplePassDraws('color', checkOpaque, OpaqueState, { mode: 'opaque' }),

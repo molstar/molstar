@@ -359,7 +359,15 @@ export function withImagePass(
 ) {
   Object.assign(standIn.canvas3d, {
     getImagePass: () => fake.pass,
-    graphics: { resources: { limits: { maxRenderbufferSize: maxTarget, maxTextureSize: maxTarget } } },
+    graphics: {
+      capabilities: {},
+      isProgramSupported: () => false,
+      resources: {
+        ownsTexture: () => true,
+        limits: { maxRenderbufferSize: maxTarget, maxTextureSize: maxTarget },
+        pending: { track: () => {} },
+      },
+    },
   });
   fake.drawnOn.background = () => standIn.canvas3d.props.renderer.backgroundColor as number;
   return standIn;

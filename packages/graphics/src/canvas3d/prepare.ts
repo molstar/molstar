@@ -33,6 +33,18 @@ import { createPrepareBuilder, type PassBuilder, type PrepareCollect } from './p
 import { createTargetCollector } from './passes/pass-targets.js';
 import type { Canvas3DParts } from './parts.js';
 
+/** Longest time `Canvas3D.whenLevelsMade` waits by default: as an image does (`ImageWaitTimes`) */
+export const LevelsWaitMs = 10_000;
+
+/** Longest time frames wait for the work a props change started, see `holdFramesUntilPrepared` */
+export const MaxFrameHoldMs = 1000;
+/**
+ * Longest time frames wait for the pipelines of objects a commit added (`prepareObjects` requested them while they
+ * built): a representation appears whole rather than in parts (spheres before their cylinders) where they compile
+ * within it (most do, 50-100 ms), without stalling the canvas long for a large one (a 3j3q cartoon, 1.1 s)
+ */
+export const MaxCommitHoldMs = 200;
+
 export interface Canvas3DPreparer {
   /** Compiles the pipelines frames with the props draw (`Canvas3D.prepare`) */
   prepare: (options?: Canvas3DPrepareOptions) => Promise<void>;

@@ -171,10 +171,10 @@ export namespace ParticleTileView {
       const { tile, list, indices, start, end } = segments[s];
       segmentStarts[s] = o;
       const base = tileOf.get(tile)!.base;
-      const keysOf = list.keys;
+      const { keys: keysOf, firstKey = base } = list;
       for (let i = start; i < end; ++i, ++o) {
         // a tile's own keys where it has them (the whole's indices), else its base and the index in it
-        keys[o] = keysOf ? keysOf[indices[i]] : base + indices[i];
+        keys[o] = keysOf ? keysOf[indices[i]] : firstKey + indices[i];
       }
     }
     segmentStarts[segments.length] = count;

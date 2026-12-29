@@ -23,6 +23,7 @@ import { createFrame, LodView } from '@molstar/graphics/gl/renderable';
 import { ReversedZeroToOne } from '@molstar/graphics/gl/depth-range';
 import type { SpheresValues } from '@molstar/graphics/gl/renderable/spheres';
 import type { LodLevels } from '@molstar/graphics/geo/geometry/lod-levels';
+import { watchCulledView } from './culled-view.js';
 import { setLodLevelsByDistance } from './lod-levels-by-distance.js';
 import {
   createSphereRaster,
@@ -266,6 +267,9 @@ describe.skipIf(!WebGPU.module)('sphere raster on WebGPU', () => {
         near: 1,
         far: camera.far,
         version: ++version,
+        now: 0,
+        of: 0,
+        isSettled: false,
       };
     };
     const visible = (data: Uint32Array) => data.filter((v, i) => i % 2 === 0 && v !== 0).length;
@@ -402,14 +406,12 @@ describe.skipIf(!WebGPU.module)('sphere raster on WebGPU', () => {
       const renderer = Renderer.create(graphics, { sphereRaster: 'only' });
       renderer.setViewport(0, 0, Size, Size);
       const renderable = mergedScene.renderables[0];
-      // the view the renderer culls with
-      const cullFrustum = Frustum3D.fromProjectionMatrix(Frustum3D(), camera.projectionView);
+      const culledView = watchCulledView(renderable);
       let culled;
       for (let i = 0; i < 50 && !culled; ++i) {
-        const frame = createFrame();
-        renderer.update(camera, mergedScene, frame);
+        renderer.update(camera, mergedScene, createFrame());
         renderer.prepareCull(mergedScene);
-        culled = renderable.getRasterInput?.(frame, plane, cullFrustum);
+        culled = renderable.getRasterInput?.(culledView());
         await graphics.resources.pending.whenReady();
       }
       expect(culled).toBeDefined();
@@ -500,13 +502,12 @@ describe.skipIf(!WebGPU.module)('sphere raster on WebGPU', () => {
     const renderer = Renderer.create(graphics, { sphereRaster: 'only' });
     renderer.setViewport(0, 0, Size, Size);
     const renderable = mergedScene.renderables[0];
-    const cullFrustum = Frustum3D.fromProjectionMatrix(Frustum3D(), camera.projectionView);
+    const culledView = watchCulledView(renderable);
     let culled;
     for (let i = 0; i < 50 && !culled; ++i) {
-      const frame = createFrame();
-      renderer.update(camera, mergedScene, frame);
+      renderer.update(camera, mergedScene, createFrame());
       renderer.prepareCull(mergedScene);
-      culled = renderable.getRasterInput?.(frame, plane, cullFrustum);
+      culled = renderable.getRasterInput?.(culledView());
       await graphics.resources.pending.whenReady();
     }
     expect(culled).toBeDefined();
@@ -554,10 +555,9 @@ describe.skipIf(!WebGPU.module)('sphere raster on WebGPU', () => {
     for (const r of memberScene.renderables) r.update();
     culled = undefined;
     for (let i = 0; i < 50 && !culled; ++i) {
-      const frame = createFrame();
-      renderer.update(camera, mergedScene, frame);
+      renderer.update(camera, mergedScene, createFrame());
       renderer.prepareCull(mergedScene);
-      culled = renderable.getRasterInput?.(frame, plane, cullFrustum);
+      culled = renderable.getRasterInput?.(culledView());
       await graphics.resources.pending.whenReady();
     }
     expect(culled).toBeDefined();

@@ -129,10 +129,11 @@ async function hoverReads(pages: number) {
 /** the object's marker average and the store's markers as read whole */
 function expectAverage(paged: Awaited<ReturnType<typeof createStore>>['paged']) {
   const values = paged.renderObjects[0]!.values;
-  const array = (values.tMarker.ref.value as { array: Uint8Array }).array;
+  const { array, count } = values.tMarker.ref.value as { array: Uint8Array; count: number };
   const capacity = paged.store.pageCapacity * StorePageSize;
   const before = read.entries;
-  const average = getMarkersAverage(array, capacity);
+  // none made while nothing of the store is marked
+  const average = count === 1 ? 0 : getMarkersAverage(array, capacity);
   read.entries = before;
   expect(values.markerAverage.ref.value).toBe(average);
   expect(values.markerStatus.ref.value === 0).toBe(average === 0);
@@ -144,10 +145,11 @@ function expectAverage(paged: Awaited<ReturnType<typeof createStore>>['paged']) 
  */
 function expectStoreAverage(paged: Awaited<ReturnType<typeof createStore>>['paged']) {
   const values = paged.renderObjects[0]!.values;
-  const array = (values.tMarker.ref.value as { array: Uint8Array }).array;
+  const { array, count } = values.tMarker.ref.value as { array: Uint8Array; count: number };
   const capacity = paged.store.pageCapacity * StorePageSize;
   const before = read.entries;
-  const average = getMarkersAverage(array, capacity);
+  // none made while nothing of the store is marked
+  const average = count === 1 ? 0 : getMarkersAverage(array, capacity);
   read.entries = before;
   const object = values.markerAverage.ref.value;
   if (average > 0 || object === 0) expect(object).toBe(average);

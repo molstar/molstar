@@ -32,6 +32,7 @@ import { createMarkers } from '@molstar/graphics/geo/geometry/marker-data';
 import { type BaseGeometry, resolveInstanceGranularity } from '@molstar/graphics/geo/geometry/base';
 import { MarkerAction } from '@molstar/core/util/marker-action';
 import { ValueCell, deepEqual } from '@molstar/core/util';
+import { updateTransformData } from '@molstar/graphics/geo/geometry/transform-data';
 import { createSizes } from '@molstar/graphics/geo/geometry/size-data';
 import { createColors } from '@molstar/graphics/geo/geometry/color-data';
 import type { Mat4 } from '@molstar/core/math/linear-algebra';
@@ -41,7 +42,6 @@ import { Mesh } from '@molstar/graphics/geo/geometry/mesh/mesh';
 import {
   cutMeshLodLevels,
   MaxMeshLodLevels,
-  MeshLodFade,
   type MeshLodLevel,
   setMeshLodLevels,
 } from '@molstar/graphics/geo/geometry/mesh/mesh-levels';
@@ -144,7 +144,15 @@ interface UnitsVisualBuilder<P extends StructureParams, G extends Geometry> {
    * How many levels of detail `props` give its geometry where they are made as a view wants them (`createGeometry`'s
    * `finest`: the coarsest alone at first, a merged visual's `MergedWants`); 0 where every level is made at once
    */
-  levelsOnDemand?: (props: PD.Values<P>) => number;
+  levelsOnDemand?: (props: PD.Values<P>, structure: Structure) => number;
+  /**
+   * With `levelsOnDemand`: `props` of a quality by the structure's size (`auto`) with a finer finest level, made as a
+   * view wants it alone, and the level (of those) about as fine as `props`' own: what the whole structure affords, as
+   * fine as an export has it made (`MergedWants.holdFinest`). None: `props` as they are
+   */
+  refineOnDemand?: (props: PD.Values<P>, structure: Structure) => RefinedProps<PD.Values<P>> | undefined;
+  /** whether `geometry` is without the levels of detail `props` ask for: made without a context to draw it */
+  lacksLevels?: (props: PD.Values<P>, geometry: G) => boolean;
   /**
    * With `levelsOnDemand`: the bytes of geometry kept with a finer level than the coarsest (about: `Geometry`'s
    * vertices and indices; the coarsest levels, made at first, not counted), over which the
@@ -239,6 +247,8 @@ export function setUnitsUpdateState<P extends StructureParams & Geometry.Params<
   if (graphics && geometry && builder.geometryUtils.isCompatible?.(geometry, graphics) === false) {
     updateState.createGeometry = true;
   }
+  // made without a context, the finest level alone
+  if (graphics && geometry && builder.lacksLevels?.(newProps, geometry)) updateState.createGeometry = true;
 
   if (!Structure.areHierarchiesEqual(currentStructureGroup.structure, newStructureGroup.structure)) {
     updateState.updateTransform = true;
@@ -369,6 +379,15 @@ export function updateUnitsValues<P extends StructureParams & Geometry.Params<G>
       newProps.batchSize,
       values,
     );
+  } else if (updateState.updateGrid) {
+    updateTransformData(
+      values,
+      newGeometry?.boundingSphere || values.invariantBoundingSphere.ref.value,
+      newProps.cellSize,
+      newProps.batchSize,
+    );
+  }
+  if (updateState.updateMatrix || updateState.updateGrid) {
     if ('lodLevels' in values) {
       // to trigger `uLod` update in `renderable.cull`
       ValueCell.update(values.lodLevels, values.lodLevels.ref.value);
@@ -408,16 +427,17 @@ export function updateUnitsValues<P extends StructureParams & Geometry.Params<G>
     updateState.createGeometry ||
     updateState.updateTransform ||
     updateState.updateMatrix ||
+    updateState.updateGrid ||
     updateState.updateSize
   ) {
     updateValues(values, newProps);
-    // the bounds' padding by the size factor (written by `updateValues`): again where it changed alone
+    // the bounds' padding by the size factor (written by `updateValues`) and the sizes (`createSizes`): again where one
+    // changed, both written after the bounds of a geometry made again
     if (
-      (newProps as { sizeFactor?: number }).sizeFactor !== (currentProps as { sizeFactor?: number }).sizeFactor &&
-      !updateState.updateTransform &&
-      !updateState.createGeometry
+      (newProps as { sizeFactor?: number }).sizeFactor !== (currentProps as { sizeFactor?: number }).sizeFactor ||
+      (updateState.updateSize && 'uSize' in values)
     ) {
-      updateBoundingSphere(values, geometry);
+      updateBoundingSphere(values, newGeometry || geometry);
     }
     return true;
   }
@@ -827,6 +847,32 @@ export interface UnitsMeshLevels<P extends UnitsMeshParams> {
   create(ctx: VisualContext, unit: Unit, structure: Structure, theme: Theme, props: PD.Values<P>, level: number): Mesh;
   /** whether level `level` (1..) is of flat pieces with a front face on either side (`MeshLodLevel.flat`) */
   flat?(props: PD.Values<P>, level: number): boolean;
+  /** with levels made on demand: `props` with a finer finest one (`refineOnDemand`); none where they are as fine */
+  refine?(props: PD.Values<P>): RefinedProps<PD.Values<P>> | undefined;
+}
+
+/** Props with a finer finest level, and the level of them about as fine as the ones they are of */
+export interface RefinedProps<T> {
+  readonly props: T;
+  readonly afforded: number;
+}
+
+/**
+ * From how many polymer residues (of the units meshes are made of: one a symmetry group) a structure's levels are made
+ * as a view wants them (`lodOnDemand`), a module value: 0 in a test of a small structure's (and set back after). Under
+ * it every level at load. Why: some 8 KB a residue and 80 residues a ms, so little to save, and no frame drawn coarse
+ */
+export const MeshLevelsOnDemand = { minResidues: 5000 };
+
+const uniqueResidueCounts = new WeakMap<Structure, number>();
+function getUniqueResidueCount(structure: Structure) {
+  let count = uniqueResidueCounts.get(structure);
+  if (count === undefined) {
+    count = 0;
+    for (const { units } of structure.unitSymmetryGroups) count += units[0].polymerElements.length;
+    uniqueResidueCounts.set(structure, count);
+  }
+  return count;
 }
 
 export interface UnitsMeshVisualBuilder<P extends UnitsMeshParams> extends UnitsVisualBuilder<P, Mesh> {
@@ -839,6 +885,9 @@ function getLodTolerance(props: object) {
   const tolerance = (props as { lodTolerance?: number }).lodTolerance;
   return tolerance !== undefined && tolerance > 0 ? tolerance : 0;
 }
+
+/** The share of a level's start its band with the finer one takes (`LodLevelsValue.fade`) */
+const getLodFade = (props: object) => (props as { lodFade?: number }).lodFade ?? 0;
 
 type CreateMesh<P extends UnitsMeshParams> = UnitsMeshVisualBuilder<P>['createGeometry'];
 
@@ -853,7 +902,8 @@ function getLeveledCreateMesh<P extends UnitsMeshParams>(builder: UnitsMeshVisua
   if (!leveled) {
     leveled = (ctx, unit, structure, theme, props, geometry, finest = 0) => {
       const tolerance = getLodTolerance(props);
-      if (tolerance === 0) return createGeometry(ctx, unit, structure, theme, props, geometry);
+      // without a context nothing is drawn: the finest level alone, what reads its mesh reads
+      if (tolerance === 0 || !ctx.graphics) return createGeometry(ctx, unit, structure, theme, props, geometry);
       const errors = levels.errors(props);
       const from = Math.min(finest, errors.length);
       const addLevels = (m: Mesh) => {
@@ -866,7 +916,7 @@ function getLeveledCreateMesh<P extends UnitsMeshParams>(builder: UnitsMeshVisua
           });
         }
         const flat = from > 0 && !!levels.flat?.(props, from);
-        return setMeshLodLevels(m, coarser, tolerance, MeshLodFade, errors.slice(0, from), flat);
+        return setMeshLodLevels(m, coarser, tolerance, getLodFade(props), errors.slice(0, from), flat);
       };
       if (from > 0) {
         // the levels from a coarser one on (made as a view wants them): that one in the finer ones' ranges
@@ -897,18 +947,34 @@ export function UnitsMeshVisual<P extends UnitsMeshParams>(
   builder: UnitsMeshVisualBuilder<P>,
   materialId: number,
 ): UnitsVisual<P> {
+  const { levels } = builder;
+  const isOnDemand = (props: PD.Values<P>, structure: Structure) =>
+    getLodTolerance(props) > 0 &&
+    !!(props as { lodOnDemand?: boolean }).lodOnDemand &&
+    getUniqueResidueCount(structure) >= MeshLevelsOnDemand.minResidues;
   return UnitsVisual<Mesh, P>(
     {
       ...builder,
       createGeometry: getLeveledCreateMesh(builder),
-      levelsOnDemand: builder.levels
-        ? (props) =>
-            getLodTolerance(props) > 0 && (props as { lodOnDemand?: boolean }).lodOnDemand
-              ? Math.min(builder.levels!.errors(props).length, MaxMeshLodLevels - 1) + 1
-              : 0
+      levelsOnDemand: levels
+        ? (props, structure) =>
+            isOnDemand(props, structure) ? Math.min(levels.errors(props).length, MaxMeshLodLevels - 1) + 1 : 0
+        : undefined,
+      refineOnDemand: levels?.refine
+        ? (props, structure) =>
+            (props as { quality?: string }).quality === 'auto' && isOnDemand(props, structure)
+              ? levels.refine!(props)
+              : undefined
         : undefined,
       levelsMemory: (props) => ((props as { lodMemory?: number }).lodMemory ?? 0) * 1024 * 1024,
       letGoLevels: builder.levels ? cutMeshLodLevels : undefined,
+      lacksLevels: levels
+        ? (props, mesh) =>
+            getLodTolerance(props) > 0 &&
+            mesh.triangleCount > 0 &&
+            mesh.lodLevels.ref.value.length === 0 &&
+            levels.errors(props).length > 0
+        : undefined,
       setUpdateState: (
         state: VisualUpdateState,
         newProps: PD.Values<P>,
@@ -928,7 +994,11 @@ export function UnitsMeshVisual<P extends UnitsMeshParams>(
           currentStructureGroup,
         );
         if (!SizeTheme.areEqual(newTheme.size, currentTheme.size)) state.createGeometry = true;
-        if (builder.levels && getLodTolerance(newProps) !== getLodTolerance(currentProps)) state.createGeometry = true;
+        if (builder.levels) {
+          const tolerance = getLodTolerance(newProps);
+          if (tolerance !== getLodTolerance(currentProps)) state.createGeometry = true;
+          if (tolerance > 0 && getLodFade(newProps) !== getLodFade(currentProps)) state.createGeometry = true;
+        }
       },
       geometryUtils: Mesh.Utils,
     },

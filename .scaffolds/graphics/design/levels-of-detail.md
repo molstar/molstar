@@ -199,8 +199,9 @@ Levels-of-detail › 6. What follows is the design as agreed.
   to 18 Å apart), left pixels undrawn at a hand-over.
 - **Out of its range a layer costs nothing**: every cull drops its copies, and a density grid hides only at distances
   its list is drawn whole.
-- **Not built**: visuals of a copy sharing its poses and one cull (the author: "No sharing yet"); a copy's color by the
-  same metric as its visuals (the next work).
+- **A cull a layer** (the author): a list's layers share its poses, values and cells, each culls by its own ranges. Not
+  one cull for all: with copies looked at by group it would save 1 ms at most on the largest cell, and tie the layers'
+  ranges and levels together. A copy is colored by the same metric its layers hand over by.
 
 ## Defaults
 
@@ -229,7 +230,7 @@ per-ingredient sphere levels in mesoscale viewers.
 | `lodPixelSize` (exists) | as now | sets `y₀` | — |
 | a copy's `PagedCoarsePixels` | 4, internal | a level's spacing 4 px; 2.5 keeps the worst popping frame at the ladder's | 2.5–3 |
 | a target's dimension `d` | given by the data, else estimated | strides per layout | estimated only; given only |
-| the spread (exists) | `LevelSpread` 0.5, internal; every kind, in the store and off it | no seam | none |
+| the spread (exists) | `levelSpread` 0.5, a renderer setting; every kind, in the store and off it | no seam | none |
 | a stage's colour rule | not built (Tensions) | — | sample, average, most common, the theme's |
 
 ## Rejected alternatives
@@ -238,7 +239,7 @@ per-ingredient sphere levels in mesoscale viewers.
   limit; for a sheet a level's own factor serves better (3).
 - **A second store for sheets**: a cull and an object more, about 40 ms a frame near a membrane.
 - **A level of two kinds** (balls and sticks one stage): concurrent visuals overlap, each its own stages over the one
-  cull; `slice-10`'s, not stages.
+  cull; not stages: ball & stick is an object and its companion (`slice-12`, `_spec/particle-store.md`, section 2).
 - **Larger balls for dropped bonds**: one visual imitating another; a coupled correction (`slice-10`) instead.
 - **A table of boundaries** (the chain's three, then times `q`): today's sphere images kept exactly, but a rule
   becomes a table, and meshes, tubes and surfaces would still move.
