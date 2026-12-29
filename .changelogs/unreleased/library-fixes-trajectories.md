@@ -10,6 +10,8 @@
 
 - The frames made whole that are kept are bounded by their atoms, between 2 and 16 source frames, instead of always 16:
   400,000 atoms by default, set by `ModelPeriodicity.setFrameBudget` (up to 25,000 atoms nothing changes)
+- [5.x] Fix the bonds of a structure moved to a frame that lists its own (the models of an mmCIF file with
+  `_molstar_bond_site`): the bonds between units, and all where the frame before had no list, stayed that frame's
 
 ## Plugin
 
