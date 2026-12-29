@@ -10,8 +10,8 @@
 // builds) and checks the modules in the output by their metafile, `gl/webgl/` (including the GLSL
 // sources) and `gl/webgpu/` (including the WGSL sources). Likewise a bundle listing one antialiasing mode contains no
 // code of the other (FXAA's or SMAA's pass and programs), and a bundle of one backend no program module of the other
-// (`*.glsl-programs.ts`, `*.wgsl-programs.ts`: the passes', the extensions', the shader backgrounds' presets). Prints
-// the bundle sizes; fails listing the modules of an excluded part and the imports that pulled them in.
+// (`*.glsl-programs.ts`, `*.wgsl-programs.ts`: the passes', the GPU surfaces', the extensions', the shader backgrounds'
+// presets). Prints the bundle sizes; fails listing the modules of an excluded part and the imports that pulled them in.
 //
 // usage: node scripts/check-backend-bundles.mjs [--list]
 //

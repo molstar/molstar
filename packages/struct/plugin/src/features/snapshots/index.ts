@@ -2,6 +2,7 @@
  * Copyright (c) 2026 mol* contributors, licensed under MIT, See LICENSE file for more info.
  *
  * @author David Sehnal <david.sehnal@gmail.com>
+ * @author Alexander Rose <alexander.rose@weirdbyte.de>
  */
 
 // The `snapshots` feature (plugin › Session › Snapshots): `plugin.models.snapshots` and the `snapshot.*` commands. The
@@ -22,7 +23,7 @@ import { isSceneEdit } from '../../models/overlay.js';
 import { optional, Unchanged } from '../../models/scene-edit.js';
 import { SessionLevels, type SessionLevel } from '../../session/types.js';
 import type { StructFeature, StructFeatureContext } from '../../spec.js';
-import { backgroundsOf } from '../../security/canvas-owner.js';
+import { stepImages } from '../../security/canvas-owner.js';
 import { securityPartOf } from '../security/index.js';
 import type { LinkCommand } from './links.js';
 import { GivenUp, SnapshotsModel } from './model.js';
@@ -603,7 +604,7 @@ export const Snapshots: StructFeature = {
       listed: (snapshot) => {
         const { data, transition } = snapshot;
         const { grants, canvas } = securityPartOf(ctx.config) ?? {};
-        for (const b of backgroundsOf(snapshot)) canvas?.keep(b, canvas.brought);
+        for (const images of stepImages(snapshot)) canvas?.keep(images, canvas.brought);
         for (const d of [data, ...(transition?.frames.map((f) => f.data) ?? [])])
           for (const t of d?.tree.transforms ?? []) if (t.params && t.version) grants?.keep(t.version, t.params);
       },

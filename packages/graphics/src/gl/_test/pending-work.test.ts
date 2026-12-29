@@ -106,6 +106,24 @@ describe('pending work', () => {
     expect(pending.isReady()).toBe(true);
   });
 
+  it('holds no frame (whenSettled) for work that they can be drawn without, but whoever waits for all', async () => {
+    const pending = createPendingWork();
+    const [image, pipeline] = [deferred(), deferred()];
+    pending.track(image.promise, 'image', { holdsFrames: false });
+    await expect(pending.whenSettled()).resolves.toBeUndefined();
+    pending.track(pipeline.promise, 'pipeline');
+    const settled = pending.whenSettled();
+    pipeline.resolve();
+    await settled;
+    expect(pending.isReady()).toBe(false);
+    let done = false;
+    const ready = pending.whenReady().then(() => (done = true));
+    await Promise.resolve();
+    expect(done).toBe(false);
+    image.resolve();
+    await ready;
+  });
+
   it('settles the work pending now (whenSettled), not what is tracked after; also on clear', async () => {
     const pending = createPendingWork();
     await expect(pending.whenSettled()).resolves.toBeUndefined();

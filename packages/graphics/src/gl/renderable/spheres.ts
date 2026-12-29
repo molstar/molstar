@@ -22,6 +22,7 @@ import {
   DataSpec,
   type GlobalDefineValues,
   type GlobalDefines,
+  createGlobalDefineValues,
   GlobalDefineSchema,
   InteriorSchema,
   AnimationSchema,
@@ -159,9 +160,7 @@ export function SpheresRenderable(
   const renderValues: SpheresValues & InternalValues & GlobalDefineValues = {
     ...values,
     uObjectId: ValueCell.create(id),
-    dLightCount: ValueCell.create(globals.dLightCount),
-    dColorMarker: ValueCell.create(globals.dColorMarker),
-    dLinearColor: ValueCell.create(globals.dLinearColor),
+    ...createGlobalDefineValues(globals),
   };
   // poses read by index from storage where the context does (`instance-storage.ts`), not packed as rows
   const storage = usesInstanceStorage(ctx, values) ? createInstanceStorage(ctx.compute!, renderValues) : undefined;

@@ -406,6 +406,8 @@ export function createCanvas3DFrameRender(host: Canvas3DFrameRenderHost) {
         host.didDrawFrame(products);
         drawAfterFrame(camera);
         host.events.drawn(products);
+      } else {
+        illumination.pause(history);
       }
     } else {
       // a host's frame draws no samples: the helper left as it was, or it would restart on every one and never be done

@@ -5,7 +5,7 @@
  */
 
 import { describe, expect, it } from 'vitest';
-import { migrateCanvas3DProps, normalizeCanvas3DProps } from '../canvas3d.js';
+import { Canvas3DParams, migrateCanvas3DProps, normalizeCanvas3DProps } from '../canvas3d.js';
 
 const occlusion = (params: object) => ({ postprocessing: { occlusion: { name: 'on', params } } });
 
@@ -30,6 +30,12 @@ describe('saved canvas props of renamed params', () => {
     const p = normalizeCanvas3DProps(undefined, old).postprocessing!.dof as any;
     expect(p.params).toMatchObject({ blurReach: 0.01, inFocus: 3, focusRange: 100 });
     expect('PPM' in p.params).toBe(false);
+  });
+
+  it("illumination's `denoiseThreshold`, of colors, is not read as the light's `denoiseTolerance`: the default is", () => {
+    const old = { illumination: { enabled: true, denoiseThreshold: [0.15, 1] } };
+    const { illumination } = normalizeCanvas3DProps(undefined, old);
+    expect(illumination).toEqual({ ...Canvas3DParams.illumination.defaultValue, enabled: true });
   });
 
   it('a new value wins over an old one; the props given are not changed; others pass through', () => {

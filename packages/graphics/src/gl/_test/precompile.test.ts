@@ -42,7 +42,7 @@ describe('precompile signatures', () => {
     // the signature's defines in another order (e.g. read from JSON), without the context defines
     const defines: { [k: string]: string | number | boolean } = {};
     for (const k of [...defineKeys].reverse()) {
-      if (k === 'dLightCount' || k === 'dColorMarker' || k === 'dLinearColor') continue;
+      if (k === 'dLightCount' || k === 'dColorMarker' || k === 'dLinearColor' || k === 'dEnvironment') continue;
       defines[k] = k === 'dGeometryType' ? 'spheres' : false;
     }
     const signature: ObjectSignature = {
@@ -58,6 +58,7 @@ describe('precompile signatures', () => {
       dLightCount: 2,
       dColorMarker: true,
       dLinearColor: true,
+      dEnvironment: 'mirrored',
     });
     expect(created.length).toBe(1);
     // WebGL keys programs by the define values in order: as render items have them (`splitValues`)
@@ -65,6 +66,7 @@ describe('precompile signatures', () => {
     expect(created[0].dLightCount.ref.value).toBe(2);
     expect(created[0].dColorMarker.ref.value).toBe(true);
     expect(created[0].dLinearColor.ref.value).toBe(true);
+    expect(created[0].dEnvironment.ref.value).toBe('mirrored');
   });
 
   it('take the linear textures from the schema, as far as their conditions hold', () => {
@@ -87,7 +89,8 @@ describe('precompile signatures on WebGL', () => {
         k === 'dRenderVariant' ||
         k === 'dLightCount' ||
         k === 'dColorMarker' ||
-        k === 'dLinearColor'
+        k === 'dLinearColor' ||
+        k === 'dEnvironment'
       )
         continue;
       const kind = (schema[k] as { kind: string }).kind;

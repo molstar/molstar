@@ -8,8 +8,11 @@ import { Subject } from 'rxjs';
 
 /** Asynchronous work a frame may depend on, e.g. images loading into textures */
 export interface PendingWork {
-  /** Tracks `promise` until it settles; a rejection is reported with `label` */
-  track<T>(promise: Promise<T>, label: string): Promise<T>;
+  /**
+   * Tracks `promise` until it settles; a rejection is reported with `label`. `holdsFrames` (default): the next frames
+   * may wait for it (`whenSettled`), as something would be missing in them
+   */
+  track<T>(promise: Promise<T>, label: string, options?: { readonly holdsFrames?: boolean }): Promise<T>;
   /** Whether nothing tracked is pending */
   isReady(): boolean;
   /**
@@ -22,8 +25,8 @@ export interface PendingWork {
   /** Resolves when nothing tracked is pending, including work tracked while waiting */
   whenReady(): Promise<void>;
   /**
-   * Resolves when the work pending now has settled, not what is tracked after (e.g. what a commit requested, not an
-   * idle warm-up started while waiting); also when cleared
+   * Resolves when the work pending now that holds frames (`track`) has settled, not what is tracked after (e.g. what a
+   * commit requested, not an idle warm-up started while waiting); also when cleared
    */
   whenSettled(): Promise<void>;
   /** Emits when tracked work settles, e.g. to request a redraw */
@@ -35,7 +38,8 @@ export interface PendingWork {
 const RecentLabelCount = 64;
 
 export function createPendingWork(): PendingWork {
-  const pending = new Map<Promise<unknown>, string>();
+  /** what is pending, and whether it holds frames */
+  const pending = new Map<Promise<unknown>, boolean>();
   const settled = new Subject<void>();
   let waiters: (() => void)[] = [];
   /** `whenSettled`'s waiters: the work they wait for left, resolved as the last of it settles (in its step, as `release`) */
@@ -51,8 +55,8 @@ export function createPendingWork(): PendingWork {
   };
 
   return {
-    track: <T>(promise: Promise<T>, label: string) => {
-      pending.set(promise, label);
+    track: <T>(promise: Promise<T>, label: string, { holdsFrames = true } = {}) => {
+      pending.set(promise, holdsFrames);
       trackedCount += 1;
       recent.push(label);
       if (recent.length > RecentLabelCount) recent.shift();
@@ -83,8 +87,10 @@ export function createPendingWork(): PendingWork {
     trackedSince: (count: number) => recent.slice(Math.max(0, recent.length - (trackedCount - count))),
     whenReady: () => (pending.size === 0 ? Promise.resolve() : new Promise<void>((resolve) => waiters.push(resolve))),
     whenSettled: () => {
-      if (pending.size === 0) return Promise.resolve();
-      return new Promise<void>((resolve) => settleWaiters.push({ left: new Set(pending.keys()), resolve }));
+      const left = new Set<Promise<unknown>>();
+      for (const [promise, holdsFrames] of pending) if (holdsFrames) left.add(promise);
+      if (left.size === 0) return Promise.resolve();
+      return new Promise<void>((resolve) => settleWaiters.push({ left, resolve }));
     },
     settled,
     clear: () => {

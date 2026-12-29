@@ -164,10 +164,10 @@ fn positionAt(uv: vec2<f32>) -> vec3<f32> {
 
 @fragment
 fn fragmentMain(in: VertexOutput) -> @location(0) vec4<f32> {
-    // the full-size uv of this pixel of the target (half the size, or the full), at the centre of the first full-size
-    // pixel it covers (\`uSampleShift\`): at half the size its centre falls between four, the one a read takes there
-    // decided by rounding, which a tile's size changes
-    let uv = (in.position.xy + uObject.uSampleShift) * uObject.uOutSizeInv;
+    // the full-size uv of this pixel of the target (half the size, or the full; the view from its first), at the centre
+    // of the first full-size pixel it covers (\`uSampleShift\`): at half the size its centre falls between four, the one
+    // a read takes there decided by rounding, which a tile's size changes
+    let uv = uObject.uBounds.xy + (in.position.xy + uObject.uSampleShift) * uObject.uOutSizeInv;
     let depth = getDepth(uv);
     // the background (the far plane, depth is reversed): nothing lit, at the far plane for the upsampling
     if (depth == 0.0) {

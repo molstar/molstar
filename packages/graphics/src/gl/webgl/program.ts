@@ -25,6 +25,7 @@ import { asGLTexture, type GLTexture, type TextureId } from './texture.js';
 import { isDataPageTexture } from './data-pages.js';
 import { isNullTexture, type Texture, type Textures } from '../texture.js';
 import { idFactory } from '@molstar/core/util/id-factory';
+import { ValueCell } from '@molstar/core/util/value-cell';
 import {
   type DefineLookup,
   getDefineLookup,
@@ -453,7 +454,12 @@ export function createProgram(
   props: ProgramProps,
   useBlocks: boolean,
 ): Program {
-  const { defineValues, shaderCode: _shaderCode, schema } = props;
+  const { shaderCode: _shaderCode, schema } = props;
+  // as they are now, which the program is cached by: a render item's cells may have changed until it is linked
+  const defineValues: DefineValues = {};
+  for (const k of Object.keys(props.defineValues)) {
+    defineValues[k] = ValueCell.create(props.defineValues[k].ref.value);
+  }
 
   const programId = getNextProgramId();
   const variant = normalizeVariant(defineValues.dRenderVariant.ref.value);

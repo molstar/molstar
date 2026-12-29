@@ -19,7 +19,7 @@ import { ValueCell } from '@molstar/core/util';
 import { createComputeRenderable, type ComputeRenderable } from '@molstar/graphics/gl/renderable';
 import { Mat4, Vec2, Vec3, Vec4 } from '@molstar/core/math/linear-algebra';
 import { Camera, type ICamera } from '../camera.js';
-import { Viewport } from '../camera/util.js';
+import { getTargetProjection, Viewport } from '../camera/util.js';
 import type { Scene } from '@molstar/graphics/gl/scene';
 import { createRenderPassAttachments, type RenderPassAttachments } from '@molstar/graphics/gl/render-pass-attachments';
 import { isTimingMode } from '@molstar/core/util/debug';
@@ -179,18 +179,18 @@ export function getCssPixels(
  * most `radius` from a surface, which is at `near` or farther: on screen at most `radius * sqrt(1 + t^2) / (near -
  * radius)` focal lengths away (`t`: the tangent of the widest angle off the axis), a view space distance of `radius`
  * with an orthographic projection. All of them where the kernel reaches the camera. Zoomed out none: the pyramid is
- * not built then (`DepthLevels.plan`; `effects.md` §3)
+ * not built then (`DepthLevels.plan`; `effects.md` §3). `width`, `height`: the view's, in texels
  */
 export function getLevelsInReach(
   projection: ArrayLike<number>,
   near: number,
   radius: number,
-  texWidth: number,
-  texHeight: number,
+  width: number,
+  height: number,
   count: number,
 ) {
   // texels a unit of the projection plane: the larger of the axes'
-  const focal = Math.max((Math.abs(projection[0]) * texWidth) / 2, (Math.abs(projection[5]) * texHeight) / 2);
+  const focal = Math.max((Math.abs(projection[0]) * width) / 2, (Math.abs(projection[5]) * height) / 2);
   let texels: number;
   if (projection[15] !== 0) {
     texels = focal * radius;
@@ -449,12 +449,14 @@ export class SsaoPass {
     let needsUpdateSsaoBlur = false;
 
     const orthographic = camera.state.mode === 'orthographic' ? 1 : 0;
-    const invProjection = Mat4.invert(this.invProjection, camera.projection);
 
     const [w, h] = this.texSize;
     const v = camera.viewport;
 
-    ValueCell.update(this.renderable.values.uProjection, camera.projection);
+    // onto the target, not onto the view's part of it: the shaders go by the target's uv (graphics spec, effects.md §5)
+    const projection = getTargetProjection(this.renderable.values.uProjection.ref.value, camera.projection, v, w, h);
+    const invProjection = Mat4.invert(this.invProjection, projection);
+    ValueCell.update(this.renderable.values.uProjection, projection);
     ValueCell.update(this.renderable.values.uInvProjection, invProjection);
     ValueCell.updateIfChanged(this.renderable.values.uNear, camera.near);
     ValueCell.updateIfChanged(this.renderable.values.uFar, camera.far);
@@ -632,15 +634,14 @@ export class SsaoPass {
 
     // the levels of the depth pyramid in reach of the kernel: the others are not built (multi-scale: its radii follow
     // the size on screen, every level in reach)
-    const [texWidth, texHeight] = this.renderable.values.uTexSize.ref.value;
     this.levelsInReach = multiScale
       ? MaxDepthLevels
       : getLevelsInReach(
           camera.projection,
           camera.near,
           props.distance * camera.scale,
-          texWidth,
-          texHeight,
+          v.width * this.ssaoScale,
+          v.height * this.ssaoScale,
           MaxDepthLevels,
         );
     ValueCell.updateIfChanged(this.renderable.values.uLevelCount, Math.min(this.levels.count, this.levelsInReach));

@@ -114,7 +114,7 @@ function maxRasterSpheres(a: number | undefined, b: number | undefined) {
  * The defines a context sets for all objects (`GlobalDefines`): not in signatures, taken from the context that prepares
  * one
  */
-export const ContextDefines = new Set<string>(['dLightCount', 'dColorMarker', 'dLinearColor']);
+export const ContextDefines = new Set<string>(['dLightCount', 'dColorMarker', 'dLinearColor', 'dEnvironment']);
 
 /** The signature of `renderable`, `undefined` if it wasn't created from a render object (see `createRenderable`) */
 export function getObjectSignature(renderable: GraphicsRenderable): ObjectSignature | undefined {
@@ -337,7 +337,7 @@ export function createSignatureProgramItem(
               : k === InstanceStorageDefine
                 ? !!signature.instancePoses && !gpuCulled && canUseInstanceStorage(graphics)
                 : ContextDefines.has(k)
-                  ? globals[k as keyof GlobalDefines]
+                  ? (globals[k as keyof GlobalDefines] ?? (k === 'dEnvironment' ? 'off' : undefined))
                   : signature.defines[k];
     // number defines (e.g. counts) are define values as well, see `getWgslDefines`
     if (value !== undefined) defineValues[k] = ValueCell.create(value as DefineType);

@@ -16,7 +16,8 @@ import type { Scene } from './scene.js';
 import type { GraphicsContext, PipelineRequest, TargetDescriptor } from './context.js';
 import type { KernelRequest } from './compute.js';
 import { SphereRasterKernels } from './compute/sphere-raster.js';
-import { Mat4, Vec3, Vec4, Vec2 } from '@molstar/core/math/linear-algebra';
+import { Mat3, Mat4, Vec3, Vec4, Vec2 } from '@molstar/core/math/linear-algebra';
+import { Euler } from '@molstar/core/math/linear-algebra/3d/euler';
 import { type GraphicsRenderable, type Frame, createFrame, LodView } from './renderable.js';
 import { getDrawnBoundingSphere } from './renderable/util.js';
 import { type DrawnLevels, type ObjectDraws, readDrawnLevels } from './drawn-levels.js';
@@ -31,13 +32,18 @@ import {
 } from './draw-table.js';
 import { Color } from '@molstar/core/util/color';
 import { ValueCell, deepEqual } from '@molstar/core/util';
-import { GlobalUniformSchema, type GlobalUniformValues, MaxLightCount } from './renderable/schema.js';
+import {
+  type EnvironmentMode,
+  GlobalUniformSchema,
+  type GlobalUniformValues,
+  MaxLightCount,
+} from './renderable/schema.js';
 import type { GraphicsRenderVariant, ProgramItem } from './render-item.js';
 import type { ObjectSignature } from './precompile.js';
 import { getRenderableProgramSource } from './render-object.js';
 import { ParamDefinition as PD } from '@molstar/core/util/param-definition';
 import { degToRad } from '@molstar/core/math/misc';
-import type { Texture, Textures } from './texture.js';
+import { hasCubeLevelsTexture, type Texture, type Textures } from './texture.js';
 import { arrayMapUpsert } from '@molstar/core/util/array';
 import { Frustum3D } from '@molstar/core/math/geometry/primitives/frustum3d';
 import { Plane3D } from '@molstar/core/math/geometry/primitives/plane3d';
@@ -56,6 +62,14 @@ import {
   type Pass as PassDrawsPass,
   PassDraws,
 } from './renderer/pass-draws.js';
+import type { EnvironmentImage } from './renderer/environment-image.js';
+import {
+  type EnvironmentLight,
+  EvenLight,
+  type EnvironmentSourceName,
+  getEnvironmentLight,
+  getRoomLight,
+} from './renderer/environment-light.js';
 import { createRendererDrawLists, type PassPart, WholePass } from './renderer/draw-lists.js';
 import { createSolidInteriorCaps } from './renderer/solid-interior-caps.js';
 import { createGpuCulling } from './renderer/gpu-culling.js';
@@ -95,6 +109,10 @@ interface Renderer {
   readonly props: Readonly<RendererProps>;
   readonly light: Readonly<Light>;
   readonly ambientColor: Vec3;
+  /** the room around the scene, a factor on the ambient light by direction; none where off */
+  readonly environment: Renderer.Environment | undefined;
+  /** What `environment` is lit with where it is of images (`skybox`, `image`); none: an even light, e.g. until loaded */
+  setEnvironmentImage: (image: EnvironmentImage | undefined) => void;
 
   /**
    * Calls `draw` with the colour uniforms (background and fog, highlight, select and dim, lights, ambient) in display
@@ -276,6 +294,44 @@ interface Renderer {
   dispose: () => void;
 }
 
+const getEnvironmentPlacement = (fixedTo: 'camera' | 'scene') => ({
+  fixedTo: PD.Select(fixedTo, PD.arrayToOptions(['camera', 'scene'] as const), {
+    description:
+      'Camera: as the lights, the scene looks the same lit from every side. Scene: the light turns with the scene.',
+  }),
+  rotation: PD.Group(
+    {
+      x: PD.Numeric(0, { min: 0, max: 360, step: 1 }, { immediateUpdate: true }),
+      y: PD.Numeric(0, { min: 0, max: 360, step: 1 }, { immediateUpdate: true }),
+      z: PD.Numeric(0, { min: 0, max: 360, step: 1 }, { immediateUpdate: true }),
+    },
+    { isFlat: true, description: 'In degrees.' },
+  ),
+});
+const getEnvironmentLook = (saturation: number) => ({
+  saturation: PD.Numeric(
+    saturation,
+    { min: 0, max: 1, step: 0.01 },
+    { description: 'Of its colors; 0 is gray light, which keeps the colors of the data.' },
+  ),
+  reflections: PD.Boolean(true, {
+    description: 'Glossy and metal surfaces mirror it. Off, they only get its light by the side they face.',
+  }),
+});
+/** The file of a picture of all directions, that lights the scene or is shown behind it */
+export const PanoramaSourceParam = PD.MappedStatic(
+  'url',
+  { url: PD.Text(''), file: PD.File({ accept: '.hdr,image/*' }) },
+  { description: 'A picture of all directions (equirectangular, twice as wide as high): HDR (.hdr), JPEG, PNG…' },
+);
+const RoomParams = { ...getEnvironmentPlacement('camera'), ...getEnvironmentLook(1) };
+// (gray by default: the colors of an image, unlike a room's, are any)
+const EnvironmentImageParams = {
+  source: PanoramaSourceParam,
+  ...getEnvironmentPlacement('scene'),
+  ...getEnvironmentLook(0),
+};
+
 export const RendererParams = {
   backgroundColor: PD.Color(Color(0x000000), { description: 'Background color of the 3D canvas' }),
 
@@ -329,6 +385,28 @@ export const RendererParams = {
   ),
   ambientColor: PD.Color(Color.fromNormalizedRgb(1.0, 1.0, 1.0)),
   ambientIntensity: PD.Numeric(0.4, { min: 0.0, max: 2.0, step: 0.01 }),
+  environment: PD.MappedStatic(
+    'off',
+    {
+      off: PD.Group({}),
+      studio: PD.Group(RoomParams, { isFlat: true }),
+      sky: PD.Group(RoomParams, { isFlat: true }),
+      skybox: PD.Group(getEnvironmentLook(0), { isFlat: true }),
+      image: PD.Group(EnvironmentImageParams, { isFlat: true }),
+    },
+    {
+      label: 'Environment Light',
+      options: [
+        ['off', 'Off'],
+        ['studio', 'Studio'],
+        ['sky', 'Sky'],
+        ['skybox', 'Background'],
+        ['image', 'Image'],
+      ],
+      description:
+        'A room around the scene that the ambient light comes from: brighter from some sides than from others, and mirrored by glossy and metal surfaces. Off, it is the same from everywhere. The ambient color and intensity scale it, the lights stay. Studio: a gray room with soft lamps, which shifts no colors. Sky: blue over brown ground. Background: the skybox or panorama shown, turned with it. Image: a file of all directions; of brighter light than white (.hdr) its lamps and sun are mirrored as such. Until an image is loaded, and without a skybox shown, the light is even.',
+    },
+  ),
 
   colorSpace: PD.Select<ColorSpace>(
     'display',
@@ -386,6 +464,18 @@ export type ColorSpace = 'display' | 'linear';
 /** `color` as a shader's colour in `colorSpace`: decoded to linear light where `linear` (`Color.toVec3Linear`) */
 export function colorToVec3(out: Vec3, color: Color, colorSpace: ColorSpace): Vec3 {
   return colorSpace === 'linear' ? Color.toVec3Linear(out, color) : Color.toVec3Normalized(out, color);
+}
+
+/**
+ * How the scene's programs are lit with `environment` (`GlobalDefines.dEnvironment`): what is mirrored needs a cube
+ * texture of floats read by level (`hasCubeLevelsTexture`), else its diffuse light alone
+ */
+export function getEnvironmentMode(
+  ctx: GraphicsContext,
+  environment: RendererProps['environment'] | undefined,
+): EnvironmentMode {
+  if (!environment || environment.name === 'off') return 'off';
+  return environment.params.reflections && hasCubeLevelsTexture(ctx.capabilities) ? 'mirrored' : 'diffuse';
 }
 
 export type Light = {
@@ -463,6 +553,13 @@ export function getTransformedLightDirection(light: Light, t: Mat4): Light['dire
 }
 
 namespace Renderer {
+  export type Environment = {
+    /** `EnvironmentLight.diffuse`, in the colour space lit in */
+    readonly light: number[];
+    /** from the view space of `camera` to the room's */
+    readonly getTransform: (out: Mat4, camera: RenderCamera) => Mat4;
+  };
+
   /**
    * The scene's depth an overlay is drawn over: the opaque depth's texture (`tDepth`), the front transparent depth with
    * its alpha (`tDepthAlpha`, where the frame wrote it) and the planes they were drawn with
@@ -535,6 +632,8 @@ namespace Renderer {
       ['tDepthAlpha', emptyDepthAlphaTexture],
       ['tDpoitDepth', emptyDepthAlphaTexture],
       ['tDpoitFrontColor', emptyDepthAlphaTexture],
+      // (read by programs of `dEnvironment` mirrored alone, `setEnvironment` has made it then)
+      ['tEnvironment', emptyDepthAlphaTexture],
     ];
 
     /** The values each cell was last set to (`updateArray`) */
@@ -648,6 +747,79 @@ namespace Renderer {
     /** the last frame counted (`frameCount`): a pass's side frame and back to it is one frame */
     let countedFrame: Frame | undefined;
 
+    const environmentTransform = Mat4.identity();
+    const environmentRotation = Mat4.identity();
+    let environmentTexture: Texture | undefined;
+    let environmentImage: EnvironmentImage | undefined;
+    /** what the uniforms and the texture are of, as `setEnvironmentLight` has them */
+    let environmentShown: readonly [light?: EnvironmentLight, ...of: unknown[]] = [];
+    /** the room whose light is waited for */
+    let roomAwaited: EnvironmentSourceName | undefined;
+    /** that the context can't mirror it, said once */
+    let mirroredNoted = false;
+    /** How the room around the scene is turned, from the props: no other light, so none is made */
+    const setEnvironmentRotation = () => {
+      const { environment: e } = p;
+      if (e.name === 'off') return;
+      const rotation = (e.name === 'skybox' ? environmentImage?.rotation : e.params.rotation) ?? { x: 0, y: 0, z: 0 };
+      // as the skybox's (`BackgroundPass`)
+      const euler = Euler.create(degToRad(rotation.x), degToRad(rotation.y), degToRad(rotation.z));
+      Mat4.fromMat3(environmentRotation, Mat3.fromEuler(Mat3(), euler, 'XYZ'));
+    };
+    /**
+     * The light that `name` asks for. A room's first is made between frames (pending work that holds none): until then it
+     * is the one before, an even one after none
+     */
+    const getLightOf = (name: Exclude<RendererProps['environment']['name'], 'off'>): EnvironmentLight => {
+      if (name === 'skybox' || name === 'image') return environmentImage?.light ?? EvenLight;
+      const light = getRoomLight(name);
+      if (!(light instanceof Promise)) return light;
+      if (roomAwaited !== name) {
+        roomAwaited = name;
+        const show = () => {
+          if (roomAwaited !== name) return;
+          roomAwaited = undefined;
+          if (p.environment.name === name) setEnvironmentLight(p.colorSpace);
+        };
+        ctx.resources.pending.track(light.then(show), 'environment light', { holdsFrames: false });
+      }
+      return environmentShown[0] ?? EvenLight;
+    };
+    /** The room's light in `cs`, from the props; made again (some milliseconds) where it is another than shown */
+    const setEnvironmentLight = (cs: ColorSpace) => {
+      const { environment: e } = p;
+      const isMirrored = getEnvironmentMode(ctx, e) === 'mirrored';
+      if (e.name !== 'off' && e.params.reflections && !isMirrored && !mirroredNoted) {
+        console.info('Not supported by the graphics backend, turned off: reflections of the environment light');
+        mirroredNoted = true;
+      }
+      const light = e.name === 'off' ? undefined : getLightOf(e.name);
+      const shown = [light, e.name === 'off' ? undefined : e.params.saturation, isMirrored, cs] as const;
+      if (shown.every((v, i) => v === environmentShown[i])) return;
+      environmentShown = shown;
+      environmentTexture?.destroy();
+      environmentTexture = undefined;
+      if (light && e.name !== 'off') {
+        const { diffuse, levels } = getEnvironmentLight(light, e.params.saturation, cs);
+        ValueCell.update(globalUniforms.uEnvironmentLight, Array.from(diffuse));
+        if (isMirrored) environmentTexture = ctx.resources.cubeLevelsTexture(levels);
+      }
+      arrayMapUpsert(sharedTexturesList, 'tEnvironment', environmentTexture ?? emptyDepthAlphaTexture);
+    };
+    const getEnvironmentTransform = (out: Mat4, camera: RenderCamera) => {
+      const { environment: e } = p;
+      const isInHeadset = !Mat4.isZero(camera.headRotation);
+      // (in a headset the skybox turns with the head alone, `BackgroundPass`: its light comes from where it is shown)
+      if (e.name === 'skybox' ? !isInHeadset : e.name !== 'off' && e.params.fixedTo === 'scene') {
+        Mat4.transpose(out, Mat4.extractRotation(out, camera.view));
+      } else if (!isInHeadset) {
+        return Mat4.copy(out, environmentRotation);
+      } else {
+        Mat4.copy(out, camera.headRotation);
+      }
+      return Mat4.mul(out, environmentRotation, out);
+    };
+
     const ambientColor = Vec3();
     Vec3.scale(ambientColor, colorToVec3(ambientColor, p.ambientColor, p.colorSpace), intensities.ambient);
 
@@ -727,7 +899,12 @@ namespace Renderer {
 
       uTime: ValueCell.create(0),
       uEnableAnimation: ValueCell.create(p.enableAnimation),
+
+      uEnvironmentLight: ValueCell.create(new Array<number>(27).fill(0)),
+      uEnvironmentTransform: ValueCell.create(environmentTransform),
     };
+    setEnvironmentRotation();
+    setEnvironmentLight(p.colorSpace);
     const globals = ctx.createGlobalBindings(GlobalUniformSchema, Object.entries(globalUniforms), sharedTexturesList);
 
     /**
@@ -1261,6 +1438,9 @@ namespace Renderer {
         ValueCell.updateIfChanged(globalUniforms.uHasHeadRotation, false);
         ValueCell.updateIfChanged(globalUniforms.uInvHeadRotation, Mat4.id);
         updateArray(globalUniforms.uLightDirection, light.direction);
+      }
+      if (p.environment.name !== 'off') {
+        updateArray(globalUniforms.uEnvironmentTransform, getEnvironmentTransform(environmentTransform, camera));
       }
     };
 
@@ -1974,6 +2154,12 @@ namespace Renderer {
           ValueCell.update(globalUniforms.uAmbientColor, ambientColor);
         }
 
+        if (props.environment !== undefined && !deepEqual(props.environment, p.environment)) {
+          p.environment = props.environment;
+          setEnvironmentRotation();
+        }
+        setEnvironmentLight(cs);
+
         if (props.enableAnimation !== undefined && props.enableAnimation !== p.enableAnimation) {
           p.enableAnimation = props.enableAnimation;
           ValueCell.update(globalUniforms.uEnableAnimation, p.enableAnimation);
@@ -2077,10 +2263,21 @@ namespace Renderer {
       get ambientColor(): Vec3 {
         return globalUniforms.uAmbientColor.ref.value;
       },
+      get environment() {
+        if (p.environment.name === 'off') return undefined;
+        return { light: globalUniforms.uEnvironmentLight.ref.value, getTransform: getEnvironmentTransform };
+      },
+      setEnvironmentImage: (image: EnvironmentImage | undefined) => {
+        environmentImage = image;
+        setEnvironmentRotation();
+        setEnvironmentLight(p.colorSpace);
+      },
       dispose: () => {
         culling.destroy();
         splatSorter?.sorter.destroy();
         globals.destroy();
+        environmentTexture?.destroy();
+        roomAwaited = undefined;
         if (emptyDepthTexture !== emptyDepthAlphaTexture) emptyDepthTexture.destroy();
         emptyDepthAlphaTexture.destroy();
         // TODO

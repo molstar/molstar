@@ -259,17 +259,20 @@ describe('one image path: export.image and StructView.image', () => {
     const fake = fakeImagePass();
     const standIn = withImagePass(standInCanvasHost(), fake);
     await p.plugin.attachCanvas(standIn.host);
-    const ill = () => fake.props.at(-1)!.illumination as { maxIterations: number };
-    await p.run('export.image', { size: { width: 64, height: 48 }, format: 'rgba' });
-    // `config.illumination.exportIterations`: 128, the pass's log2
-    expect(ill().maxIterations).toBe(7);
+    const ill = () => fake.props.at(-1)!.illumination as Pick<typeof own, 'maxIterations' | 'rendersPerFrame'>;
     const own = standIn.props.illumination;
+    await p.run('export.image', { size: { width: 64, height: 48 }, format: 'rgba' });
+    // `config.illumination.exportIterations`: 128 of the canvas's iterations, the pass's log2
+    expect(ill().maxIterations).toBe(7);
+    expect(ill().rendersPerFrame).toEqual(own.rendersPerFrame);
     await p.run('export.image', {
       size: { width: 64, height: 48 },
       format: 'rgba',
       illumination: { extraIterations: 2 },
     });
-    expect(ill().maxIterations).toBe(Math.ceil(Math.log2(2 ** (own.maxIterations + 2) * own.rendersPerFrame[1])));
+    // the canvas's rays doubled twice, each an iteration of its own
+    expect(2 ** ill().maxIterations).toBe(2 ** (own.maxIterations + 2) * own.rendersPerFrame[1]);
+    expect(ill().rendersPerFrame).toEqual([1, 1]);
   });
 
   it('a crop box reads only its part of the frame; auto crops to the content box', async () => {

@@ -38,7 +38,7 @@ import { IsosurfaceBrickSize } from './marching-cubes/compute.js';
 import { createPrefixSum, getDispatchSize, PrefixSumKernels } from './prefix-sum.js';
 import { getScratchBuffer } from './scratch.js';
 
-import '../extend/blob-surface-wgsl.js';
+import '../extend/blob-surface.wgsl-programs.js';
 import {
   BlobShDegreeBound,
   BlobShFitMaxDegree,

@@ -4,6 +4,7 @@
  * @author Alexander Rose <alexander.rose@weirdbyte.de>
  */
 
+import { bounded_uv_glsl } from '../chunks/bounded-uv.glsl.js';
 import { common } from '../chunks/common.glsl.js';
 
 /**
@@ -17,12 +18,14 @@ export const markingDepth_frag = `
 precision highp float;
 
 ${common}
+${bounded_uv_glsl}
 
 vec2 getDepth(const in vec2 coords) {
-    float depth = texture2D(tDepth, coords).r;
+    vec2 uv = bounded(coords);
+    float depth = texture2D(tDepth, uv).r;
     float alpha = 1.0;
     if (uHasTransparentDepth) {
-        vec2 layer = unpackRGBAToDepthWithAlpha(texture2D(tTransparentDepth, coords));
+        vec2 layer = unpackRGBAToDepthWithAlpha(texture2D(tTransparentDepth, uv));
         // depth is reversed: nearer is larger
         if (layer.x > depth && 1.0 - layer.y < uTransparentThreshold) {
             depth = layer.x;

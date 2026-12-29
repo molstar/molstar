@@ -67,11 +67,11 @@ function ignoreDefine(name: string, variant: string, defines: ShaderDefines): bo
   // WebGL bounds the clip loops by the uniform `uClipObjectCount` (a define on WebGL1): one program for all counts
   if (name === 'dClipObjectCount') return true;
   if (variant.startsWith('color') || variant === 'tracing') {
-    if (name === 'dLightCount') {
+    if (name === 'dLightCount' || name === 'dEnvironment') {
       return !!defines.dIgnoreLight?.ref.value;
     }
   } else {
-    const ignore = ['dSubstanceType', 'dSubstance', 'dColorMarker', 'dCelShaded', 'dLightCount'];
+    const ignore = ['dSubstanceType', 'dSubstance', 'dColorMarker', 'dCelShaded', 'dLightCount', 'dEnvironment'];
     if (variant !== 'depth' && variant !== 'marking' && !variant.startsWith('pick')) {
       ignore.push('dXrayShaded');
     }
@@ -93,7 +93,7 @@ function ignoreDefine(name: string, variant: string, defines: ShaderDefines): bo
 }
 
 function ignoreDefineUnlit(name: string, variant: string, defines: ShaderDefines): boolean {
-  if (name === 'dLightCount') return true;
+  if (name === 'dLightCount' || name === 'dEnvironment') return true;
   return ignoreDefine(name, variant, defines);
 }
 
@@ -106,13 +106,13 @@ export const GaussianSplatsShaderCode = ShaderCode(
 );
 export const SpheresShaderCode = ShaderCode(
   'spheres',
-  { fragDepth: 'required', drawBuffers: 'optional' },
+  { fragDepth: 'required', drawBuffers: 'optional', shaderTextureLod: 'optional' },
   ignoreDefine,
   QuadItems,
 );
 export const CylindersShaderCode = ShaderCode(
   'cylinders',
-  { fragDepth: 'required', drawBuffers: 'optional' },
+  { fragDepth: 'required', drawBuffers: 'optional', shaderTextureLod: 'optional' },
   ignoreDefine,
   BoxItems,
 );
@@ -130,7 +130,11 @@ export const TextShaderCode = ShaderCode(
   LineItems,
 );
 export const LinesShaderCode = ShaderCode('lines', { drawBuffers: 'optional' }, ignoreDefineUnlit, LineItems);
-export const MeshShaderCode = ShaderCode('mesh', { fragDepth: 'optional', drawBuffers: 'optional' }, ignoreDefine);
+export const MeshShaderCode = ShaderCode(
+  'mesh',
+  { fragDepth: 'optional', drawBuffers: 'optional', shaderTextureLod: 'optional' },
+  ignoreDefine,
+);
 export const DirectVolumeShaderCode = ShaderCode(
   'direct-volume',
   { fragDepth: 'optional', drawBuffers: 'optional' },

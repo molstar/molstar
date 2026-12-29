@@ -117,7 +117,7 @@ export function imageParams(formats: readonly PictureFormatId[] = PictureFormats
     legend: PD.Boolean(false, { label: 'Legend', description: 'The color themes in use' }),
     name: PD.Text('', { label: 'Name', placeholder: 'molstar-image' }),
     // v5's path tracer option, for an image with the look's illumination on (its iteration time retired: an image
-    // traces at the quality its iteration sets)
+    // traces at full quality)
     extraIterations: PD.Numeric(
       1,
       { min: 0, max: 5, step: 1 },

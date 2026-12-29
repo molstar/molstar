@@ -47,7 +47,8 @@
   the image cases (`features/export/_test/ image-cases.ts`) run on Dawn, not yet on native GL (`gl` not installed here);
   a tile edge off the occlusion's 4×4 dither and quarter-depth lattice (8 px at its default half resolution) may differ
   where occlusion tiles: the grid could keep its edges on that lattice (the image pass; untested, as the cases' sizes
-  are on it already).
+  are on it already); a MolViewSpec story loaded while no canvas is attached sets what it says nothing of in the look
+  (the light, the exposure) to the defaults, where one that is attached keeps it.
 - **Hover and events followups (HOVER)**: `plugin.events.session` and `.snapshot` emitted by their areas; `models.drag`
   and `models.input` (the drag in progress, the modifiers held); a particle's hover (`HoverState.particle`,
   `particleLine`); the engine's rxjs on the hover path (the rxjs lane); the code mocks' `HoverState.lines`,

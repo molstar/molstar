@@ -39,7 +39,7 @@ export interface CanvasLook {
      * in a look saved before it: judged by the color when restored (the defaults' is unset). No Canvas3D prop.
      */
     readonly own?: boolean;
-    /** off, horizontal gradient, radial gradient, image, skybox: `postprocessing.background.variant`. */
+    /** off, horizontal gradient, radial gradient, image, skybox, panorama: `postprocessing.background.variant`. */
     readonly style: { readonly name: string; readonly params?: Readonly<Record<string, unknown>> };
   };
   readonly lighting: {
@@ -51,7 +51,7 @@ export interface CanvasLook {
      * saved before it (the engine's default then).
      */
     readonly colorSpace?: Canvas3DProps['renderer']['colorSpace'];
-    /** The renderer's other look params (x-ray edge falloff, cel steps). */
+    /** The renderer's other look params (what lights the scene from around it, x-ray edge falloff, cel steps). */
     readonly params?: Readonly<Record<string, unknown>>;
   };
   readonly occlusion: LookEffect;
@@ -163,7 +163,7 @@ export const CanvasPropSides = {
     enabled: L,
     maxIterations: D,
     denoise: L,
-    denoiseThreshold: L,
+    denoiseTolerance: L,
     ignoreOutline: L,
     rendersPerFrame: D,
     targetFps: D,
@@ -199,6 +199,7 @@ export const CanvasPropSides = {
     light: L,
     ambientColor: L,
     ambientIntensity: L,
+    environment: L,
     colorSpace: L,
     enableAnimation: D,
     drawLists: D,
@@ -272,13 +273,13 @@ export function pick<T extends object>(o: T, keys: readonly string[]): Record<st
   return out;
 }
 
-export const RendererLookRest = ['xrayEdgeFalloff', 'celSteps'] as const;
+export const RendererLookRest = ['environment', 'xrayEdgeFalloff', 'celSteps'] as const;
 export const MarkingRendererRest = ['dimColor', 'dimStrength', 'markerPriority', 'colorMarker'] as const;
 /** Illumination's look items (the table's `look` ones: a test keeps them equal); the rest is the device's budget. */
 export const IlluminationLook = [
   'enabled',
   'denoise',
-  'denoiseThreshold',
+  'denoiseTolerance',
   'ignoreOutline',
   'steps',
   'refineSteps',
@@ -312,7 +313,8 @@ export function lookOf(p: Canvas3DProps): CanvasLook {
       ambient: { color: r.ambientColor, intensity: r.ambientIntensity },
       exposure: r.exposure,
       colorSpace: r.colorSpace,
-      params: pick(r, RendererLookRest),
+      // (an object of its own, as the background's style: whose its image is goes by it)
+      params: { ...pick(r, RendererLookRest), environment: { ...r.environment } },
     },
     occlusion: effectOf(p.postprocessing.occlusion as Mapped, onDefaults(PP.occlusion)),
     shadow: effectOf(p.postprocessing.shadow as Mapped, onDefaults(PP.shadow)),
@@ -378,7 +380,8 @@ function merge(now: unknown, patch: unknown, key = ''): unknown {
   if (patch === undefined) return now;
   if (key === 'color' || key.endsWith('Color')) return toColor(patch);
   if (Array.isArray(patch)) return patch.map((v) => merge(undefined, v));
-  if (!isPlain(patch)) return patch;
+  // (a file somebody picked is one value: no copy of its items has its content)
+  if (!isPlain(patch) || patch.kind === 'file') return patch;
   const out: Record<string, unknown> = isPlain(now) ? { ...now } : {};
   for (const [k, v] of Object.entries(patch)) out[k] = merge(out[k], v, k);
   return out;
@@ -386,15 +389,21 @@ function merge(now: unknown, patch: unknown, key = ''): unknown {
 
 /**
  * `look` with `patch` over it, by section and item (colors as numbers, lists whole, the effects' order whole); a
- * background style of another name starts from its own params.
+ * background style or an environment of another name starts from its own params.
  */
 export function patchLook(look: CanvasLook, patch: CanvasLookPatch): CanvasLook {
-  const out = merge(look, patch) as { background: { style: { name: string; params?: object } } };
+  const out = merge(look, patch) as {
+    background: { style: { name: string; params?: object } };
+    lighting: { params: { environment?: Mapped } };
+  };
   // the effects' order is replaced whole (an id it no longer names runs at its own order)
   if (patch.effectOrder !== undefined) (out as { effectOrder?: object }).effectOrder = { ...patch.effectOrder };
   const style = patch.background?.style;
   if (style?.name && style.name !== look.background.style.name)
     out.background.style = { name: style.name, params: { ...(style.params ?? {}) } };
+  const light = patch.lighting?.params?.environment as Partial<Mapped> | undefined;
+  if (light?.name && light.name !== (look.lighting.params?.environment as Mapped | undefined)?.name)
+    out.lighting.params.environment = { name: light.name, params: { ...(light.params ?? {}) } };
   return out as unknown as CanvasLook;
 }
 

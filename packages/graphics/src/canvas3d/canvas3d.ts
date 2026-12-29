@@ -13,7 +13,7 @@ import { BehaviorSubject, type Observable, Subject, debounceTime, merge } from '
 import type { PickingId } from '@molstar/graphics/geo/geometry/picking';
 import type { GraphicsRenderObject } from '@molstar/graphics/gl/render-object';
 import { type Frame, createFrame } from '@molstar/graphics/gl/renderable';
-import { type ColorSpace, RendererParams, type RendererStats } from '@molstar/graphics/gl/renderer';
+import { type ColorSpace, getEnvironmentMode, RendererParams, type RendererStats } from '@molstar/graphics/gl/renderer';
 import { getHdrColorType } from './passes/hdr.js';
 import { MaxLightCount } from '@molstar/graphics/gl/renderable/schema';
 import { Scene } from '@molstar/graphics/gl/scene';
@@ -103,8 +103,9 @@ import { getJitterOffsets } from './passes/jitter.js';
 import { OverlayPass } from './passes/overlay.js';
 import type { Canvas3DLayers } from './layers.js';
 import { type Canvas3DFrame, createCanvas3DFrameEvents } from './frame-events.js';
+import { EnvironmentImages } from './environment-images.js';
 import type { Canvas3DParts } from './parts.js';
-import { createCanvas3DPreparer } from './prepare.js';
+import { createCanvas3DPreparer, getSceneGlobals } from './prepare.js';
 import { logCanvas3DStats } from './console-stats.js';
 import { createCanvas3DRepresentations } from './representations.js';
 import { createCanvas3DMarks } from './marks.js';
@@ -526,6 +527,7 @@ namespace Canvas3D {
       // `props.renderer` may be partial (shallow merge above); the renderer fills in its defaults
       dLightCount: Math.min(p.renderer.light?.length ?? RendererParams.light.defaultValue.length, MaxLightCount),
       dLinearColor: p.renderer.colorSpace === 'linear',
+      dEnvironment: getEnvironmentMode(graphics, p.renderer.environment),
     });
 
     function getSceneRadius() {
@@ -594,9 +596,15 @@ namespace Canvas3D {
     // never have one)
     syncViewport();
 
-    passes.draw.postprocessing.background.update(camera, p.postprocessing.background, (changed) => {
-      if (changed) requestDraw();
-    });
+    const environmentImages = new EnvironmentImages(graphics, assetManager, (i) => renderer.setEnvironmentImage(i));
+    /** Loads the images of the background and of the environment light, drawn once they are there */
+    const updateImages = (isDrawn = true) => {
+      passes.draw.postprocessing.background.update(camera, p.postprocessing.background, (changed) => {
+        if (changed && isDrawn) requestDraw();
+      });
+      environmentImages.update(p.renderer.environment, p.postprocessing.background);
+    };
+    updateImages();
 
     let resizeRequested = false;
 
@@ -1122,10 +1130,10 @@ namespace Canvas3D {
 
     function pause(noDraw = false) {
       drawPaused = noDraw;
-      if (animationFrameHandle !== 0) {
-        _cancelAnimationFrame(animationFrameHandle);
-        animationFrameHandle = 0;
-      }
+      // the wait is not a slow frame; not once disposed, which would make the view's targets again
+      if (p.illumination.enabled && !canvasDisposed) passes.illumination?.pause(history);
+      if (animationFrameHandle !== 0) _cancelAnimationFrame(animationFrameHandle);
+      animationFrameHandle = 0;
     }
 
     function resume() {
@@ -1482,7 +1490,11 @@ namespace Canvas3D {
       // linear colour where the new context has half-float targets only (a fallback to one without: display)
       const limitedRenderer = limitColorSpace(rendererProps);
       p.renderer = limitColorSpace(p.renderer);
-      if (limitedRenderer !== rendererProps) scene.setGlobals({ ...scene.globals, dLinearColor: false });
+      scene.setGlobals({
+        ...scene.globals,
+        dLinearColor: limitedRenderer.colorSpace === 'linear',
+        dEnvironment: getEnvironmentMode(graphics, limitedRenderer.environment),
+      });
 
       ({ hiZ, renderer, shaderManager, pickHelper, rayHelper, history } = createCanvas3DContextParts({
         graphics,
@@ -1500,9 +1512,8 @@ namespace Canvas3D {
       p.hiZ = hiZ.props;
       syncViewport();
       interactionHelper.resetPicks(pickHelper.synchronous);
-      passes.draw.postprocessing.background.update(camera, p.postprocessing.background, (changed) => {
-        if (changed) requestDraw();
-      });
+      environmentImages.setContext(graphics);
+      updateImages();
       scene.setTransparency(passes.draw.transparency);
       contextSubs = subscribeContext();
 
@@ -1839,12 +1850,8 @@ namespace Canvas3D {
           }
         }
 
-        if (props.postprocessing?.background) {
-          Object.assign(p.postprocessing.background, props.postprocessing.background);
-          passes.draw.postprocessing.background.update(camera, p.postprocessing.background, (changed) => {
-            if (changed && !doNotRequestDraw) requestDraw();
-          });
-        }
+        const { background } = props.postprocessing ?? {};
+        if (background) Object.assign(p.postprocessing.background, background);
         if (props.postprocessing) Object.assign(p.postprocessing, props.postprocessing);
         if (props.marking) Object.assign(p.marking, props.marking);
         if (props.clipGhost) p.clipGhost = props.clipGhost;
@@ -1853,16 +1860,7 @@ namespace Canvas3D {
         if (props.postprocessing || props.marking || props.multiSample) limitToSupported(p);
         if (props.hiZ) hiZ.setProps(props.hiZ);
         if (props.renderer || props.marking) {
-          scene.setGlobals({
-            dColorMarker: isMaterialColorMarker(
-              {
-                colorMarker: props.renderer?.colorMarker ?? renderer.props.colorMarker,
-              },
-              p.marking,
-            ),
-            dLightCount: Math.min(props.renderer?.light?.length ?? renderer.props.light.length, MaxLightCount),
-            dLinearColor: (props.renderer?.colorSpace ?? renderer.props.colorSpace) === 'linear',
-          });
+          scene.setGlobals(getSceneGlobals({ graphics, renderer }, props.renderer, p.marking));
         }
         if (props.renderer) {
           renderer.setProps(props.renderer);
@@ -1870,6 +1868,7 @@ namespace Canvas3D {
           // preparing can give props the canvas is not set to); stale, dimming set after the canvas was created was lost
           Object.assign(p.renderer, props.renderer);
         }
+        if (props.renderer || background) updateImages(!doNotRequestDraw);
         if (props.trackball) controls.setProps(props.trackball);
         if (props.interaction) interactionHelper.setProps(props.interaction);
 
@@ -2018,6 +2017,7 @@ namespace Canvas3D {
         helper.debug.clear();
         preparer.destroyItems();
         controls.dispose();
+        environmentImages.dispose();
         renderer.dispose();
         axesHoverSub.unsubscribe();
         interactionHelper.dispose();

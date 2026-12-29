@@ -1955,6 +1955,12 @@ export function createWebGPUContext(device: GPUDevice, options: WebGPUContextOpt
       };
       return texture;
     },
+    cubeLevelsTexture: (levels) => {
+      const isBytes = levels[0] instanceof Uint8Array;
+      const texture = createWebGPUCubeTexture(env, isBytes, isBytes ? 'rgba8unorm' : 'rgba16float');
+      texture.loadLevels(levels);
+      return texture;
+    },
     renderPassAttachments: (color, depth) => createBackendRenderPassAttachments(attachmentsBackend, color, depth),
     renderbuffer: (format, attachment, width, height) =>
       createWebGPURenderbuffer(env, format, attachment, width, height),

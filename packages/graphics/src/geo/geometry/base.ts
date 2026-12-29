@@ -71,6 +71,8 @@ export function getColorSmoothingProps(
     resolution &&
     resolution < 3
   ) {
+    // on WebGPU the vertices of a surface are in another order every run: so are the sampled ones, and the colors differ
+    // a little (graphics spec, geometry.md §5)
     let stride = 3;
     if (smoothColors.name === 'on') {
       resolution *= smoothColors.params.resolutionFactor;

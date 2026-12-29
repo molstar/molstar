@@ -57,7 +57,6 @@ const Expected: { [program: string]: { glsl: string[]; wgsl: string[] } } = {
       'uRasterMaxRadius',
       'uRasterOrigin',
       'uRasterWidth',
-      'uViewport',
     ],
   },
   cylinders: {

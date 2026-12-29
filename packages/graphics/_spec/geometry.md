@@ -86,3 +86,12 @@ The geometries (`geo/geometry/`) and their builders: what a builder adds, what a
   transfer works object by object, and each would end with a copy of its own.
 - **A visual destroyed while its geometry is made disposes it on arrival** (`VolumeVisual`). Why: its destroy had
   nothing to let go yet.
+
+## 5. A surface's smoothed colors
+
+- **On WebGPU they differ a little from run to run, and that is accepted.** The smoothing samples every second or third
+  vertex (`getColorSmoothingProps`), and a surface made there has its vertices in the order in which the GPU's
+  workgroups reserved room for them (`gl/compute/marching-cubes/arena.ts`). Of an image of 1cbs a fifth of the pixels
+  differ, one in a hundred by more than 10 levels of 255, at most 39; the shape and the normals are the same. Why: with
+  every vertex sampled, runs are the same to the bit, but new colors take 3.2 ms in place of 2.3 (1cbs, RTX 4070 Ti).
+  Images compared to the bit take a `sampleStride` of 1, no smoothing or no surface.

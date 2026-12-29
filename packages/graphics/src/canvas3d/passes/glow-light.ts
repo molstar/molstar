@@ -61,12 +61,15 @@ export function getGlowLightPixelReach(radiusPixels: number) {
  * falling off with the 3D distance (`radius`, in scene units: the reach, not the brightness) and faded by its
  * distance to the pixel in cells: no cell enters or leaves at once, the light the same at any cell size, so neither
  * edges nor steps with zoom; added in the compose program. Not shadowed: a bounded tint, not lighting. The cells are
- * the frame's: a tile of an image (`Camera.Crop`) has them where the whole frame has them (`frameOffset`), its first
- * ones in part
+ * the frame's: a tile of an image (`Camera.Crop`) has them where the whole frame has them, a view of part of the target
+ * from its own first pixel (`frameOffset`), its first ones in part
  */
 export class GlowLightPass {
   private readonly graphics: GraphicsContext;
-  /** the light per pixel of the opaque scene, added by the compose program */
+  /**
+   * the light per pixel of the opaque scene, added by the compose program; a view of part of the canvas from the
+   * target's first pixel, two of the view's own pixels to one of the light's (`render`)
+   */
   readonly target: RenderTarget;
   /** the light per pixel of the transparent front surface (`GlowLightProps.transparency`), added before its blend */
   readonly transparentTarget: RenderTarget;
@@ -93,7 +96,7 @@ export class GlowLightPass {
   private transparent = false;
   /**
    * the frame's pixel the target's first is, from its first row (its top on WebGPU, its bottom on WebGL: the cells'
-   * index the backend's): a tile of an image's offset in it, 0 untiled
+   * index the backend's): a tile of an image's offset in it, less a view's in the target (negative there)
    */
   private readonly frameOffset: [x: number, y: number] = [0, 0];
 
@@ -137,6 +140,11 @@ export class GlowLightPass {
     this.gatherTransparentRenderable = getGatherRenderable(graphics, nullTexture, true, this.halving);
     this.gathers = [this.gatherRenderable, this.gatherTransparentRenderable];
     this.setTexSizes(width, height);
+  }
+
+  /** whether a target's first row is its top (WebGPU), not its bottom */
+  private get isTopDown() {
+    return this.graphics.capabilities.backend === 'webgpu';
   }
 
   /** the light's target size: half the canvas's (rounded up) or the full */
@@ -304,14 +312,14 @@ export class GlowLightPass {
     const distance = isOrthoCamera
       ? 1
       : Math.max(camera.near, Vec3.distance(camera.state.position, camera.state.target) - 2 * props.radius);
-    // a tile's offset in its frame (the crop's from its top-left), from the target's first row
-    const crop = camera.crop;
-    const fx = crop?.enabled ? crop.offsetX : 0;
-    const fy = !crop?.enabled
-      ? 0
-      : this.graphics.capabilities.backend === 'webgpu'
-        ? crop.offsetY
-        : crop.fullHeight - crop.offsetY - camera.viewport.height;
+    // the view's offset in its frame (a tile's: the crop's from its top-left), less its own in the target, from their
+    // first rows
+    const { crop, viewport } = camera;
+    const tile = crop?.enabled ? crop : undefined;
+    const fx = (tile ? tile.offsetX : 0) - viewport.x;
+    const fy = this.isTopDown
+      ? (tile ? tile.offsetY : 0) - viewport.y
+      : (tile ? tile.fullHeight - tile.offsetY - viewport.height : 0) - (this.height - viewport.y - viewport.height);
     const offsetChanged = this.frameOffset[0] !== fx || this.frameOffset[1] !== fy;
     this.frameOffset[0] = fx;
     this.frameOffset[1] = fy;
@@ -389,7 +397,6 @@ export class GlowLightPass {
     const timing = isTimingMode && b.drawing;
     if (timing) graphics.timer.group('GlowLightPass.render');
     const state = RenderState.Default;
-    const { x, y, width, height } = viewport;
 
     // the cells of the whole target (a view's, side by side, among them: the gather reads within its own) of this
     // view's emitters alone (a cell at the seam none of the other view's), at the reduction's level, then halved up to
@@ -414,21 +421,20 @@ export class GlowLightPass {
       }
     }
 
-    // the view's rectangle in the target (half of it at half the resolution: the target's pixels of its uv bounds)
-    const sx = this.target.getWidth() / this.width;
-    const sy = this.target.getHeight() / this.height;
-    const vx = Math.floor(x * sx);
-    const vy = Math.floor(y * sy);
-    const vw = Math.ceil((x + width) * sx) - vx;
-    const vh = Math.ceil((y + height) * sy) - vy;
+    // the view from the target's first pixel, wherever it is in the canvas: half the resolution's pairs of pixels are
+    // the view's own, at an odd offset too
+    const scale = this.halfResolution ? 0.5 : 1;
+    const vw = Math.ceil(viewport.width * scale);
+    const vh = Math.ceil(viewport.height * scale);
+    const vy = this.isTopDown ? 0 : this.target.getHeight() - vh;
     const gathers: [RenderTarget, GatherRenderable, string][] = [[this.target, this.gatherRenderable, 'glow light']];
     if (this.transparent) {
       gathers.push([this.transparentTarget, this.gatherTransparentRenderable, 'glow light transparent']);
     }
     for (const [target, gather, label] of gathers) {
       if (b.drawing) {
-        graphics.setViewport(vx, vy, vw, vh);
-        graphics.setScissor(vx, vy, vw, vh);
+        graphics.setViewport(0, vy, vw, vh);
+        graphics.setScissor(0, vy, vw, vh);
         updateBounds(gather.values.uBounds, viewport, this.width, this.height);
       }
       b.begin(target, { label });
@@ -545,7 +551,7 @@ export const GatherSchema = {
   dCellPositions: DefineSpec('boolean'),
   uTexSizeInv: UniformSpec('v2'),
   uCellTexSizeInv: UniformSpec('v2'),
-  /** the inverse of the canvas's size in the target's pixels (`GlowLightPass.gridSize`): the uv of its pixels */
+  /** the inverse of the canvas's size in the target's pixels (`GlowLightPass.gridSize`): the uv its pixels take */
   uOutSizeInv: UniformSpec('v2'),
   /**
    * what a target pixel's centre adds to be at the centre of the first full-size pixel it covers, in its pixels

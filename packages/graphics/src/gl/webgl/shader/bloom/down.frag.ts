@@ -13,11 +13,10 @@ export const down_frag = `
 precision highp float;
 precision highp int;
 
-// the view's rectangle (\`uBounds\`, inset by half a texel of the input): no texel of another view sharing the target
-// is read, the clamp at the texture's edge where the view is the whole target
-vec2 bounded(vec2 uv) {
+// the view in the input (\`uInputBounds\`, inset by half a texel): the clamp at the texture's edge where it is the whole
+vec4 readInput(vec2 uv) {
     vec2 h = 0.5 * uInputTexSizeInv;
-    return clamp(uv, uBounds.xy + h, uBounds.zw - h);
+    return texture2D(tInput, clamp(uv, uInputBounds.xy + h, uInputBounds.zw - h));
 }
 
 float karis(const in vec4 c) {
@@ -25,13 +24,13 @@ float karis(const in vec4 c) {
 }
 
 void main(void) {
-    vec2 uv = gl_FragCoord.xy * uTexSizeInv;
+    vec2 uv = gl_FragCoord.xy * uTexSizeInv * uInputRect.zw + uInputRect.xy;
     vec2 d = uInputTexSizeInv;
-    vec4 c = texture2D(tInput, bounded(uv));
-    vec4 a = texture2D(tInput, bounded(uv + vec2(-d.x, -d.y)));
-    vec4 b = texture2D(tInput, bounded(uv + vec2(d.x, -d.y)));
-    vec4 e = texture2D(tInput, bounded(uv + vec2(-d.x, d.y)));
-    vec4 f = texture2D(tInput, bounded(uv + vec2(d.x, d.y)));
+    vec4 c = readInput(uv);
+    vec4 a = readInput(uv + vec2(-d.x, -d.y));
+    vec4 b = readInput(uv + vec2(d.x, -d.y));
+    vec4 e = readInput(uv + vec2(-d.x, d.y));
+    vec4 f = readInput(uv + vec2(d.x, d.y));
     if (uKaris) {
         float wc = 4.0 * karis(c);
         float wa = karis(a);

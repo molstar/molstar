@@ -15,6 +15,7 @@ import {
 } from './chunks/solid-interior.wgsl.js';
 import { common_wgsl } from './chunks/common.wgsl.js';
 import { light_wgsl } from './chunks/light.wgsl.js';
+import { mesh_normal_change_wgsl } from './chunks/environment-light.wgsl.js';
 import {
   apply_interior_wgsl,
   apply_light_wgsl,
@@ -220,6 +221,7 @@ fn fragmentMain(in: VertexOutput, @builtin(front_facing) frontFacing: bool) -> F
     // derivatives in uniform control flow; framebuffer y points down, so dpdy has the opposite sign of GL's dFdy
     let fdx = dpdx(in.vViewPosition);
     let fdy = dpdy(in.vViewPosition);
+    ${mesh_normal_change_wgsl('in.vNormal')}
 
     #if defined(dSolidInterior)
         ${solid_interior_cap_wgsl}
@@ -294,7 +296,7 @@ fn fragmentMain(in: VertexOutput, @builtin(front_facing) frontFacing: bool) -> F
         ${apply_light_wgsl}
         ${apply_marker_wgsl}
         #if defined(dRenderVariant_tracing)
-            ${tracing_output_wgsl('normal')}
+            ${tracing_output_wgsl('normal', 'ambientPart')}
         #else
             ${apply_fog_wgsl}
             ${wboit_output_wgsl}

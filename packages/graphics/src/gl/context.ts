@@ -34,6 +34,7 @@ import type { ProgramStatus } from './runtime-program.js';
 import type { GraphicsStats, ResourceByteCounts } from './stats.js';
 import type {
   CubeFaces,
+  CubeLevels,
   Texture,
   TextureFilter,
   TextureFormat,
@@ -70,6 +71,11 @@ export interface GraphicsResources {
   ownsTexture: (texture: Texture) => boolean;
   /** Loads the faces, tracked in `pending`; `onload` reports when they are loaded or failed to */
   cubeTexture: (faces: CubeFaces, mipmaps: boolean, onload?: (errored?: boolean) => void) => Texture;
+  /**
+   * A cube texture (linear between texels and levels) of data: half floats, of all levels down to one texel, where
+   * `hasCubeLevelsTexture`; or bytes
+   */
+  cubeLevelsTexture: (levels: CubeLevels) => Texture;
   /** The attachments a render pass draws into, named as a whole (see `RenderPassAttachments`) */
   renderPassAttachments: (
     color: readonly RenderPassColorAttachment[],

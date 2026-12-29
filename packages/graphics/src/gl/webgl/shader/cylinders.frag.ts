@@ -9,6 +9,7 @@ import { common } from './chunks/common.glsl.js';
 import { common_frag_params } from './chunks/common-frag-params.glsl.js';
 import { color_frag_params } from './chunks/color-frag-params.glsl.js';
 import { light_frag_params } from './chunks/light-frag-params.glsl.js';
+import { round_normal_change } from './chunks/environment-light.glsl.js';
 import { common_clip } from './chunks/common-clip.glsl.js';
 import { fade_lod_instance, lod_instance_varying } from './chunks/fade-lod.glsl.js';
 import { clip_pixel } from './chunks/clip-pixel.glsl.js';
@@ -334,6 +335,7 @@ void main() {
     #ifdef dNeedsNormal
         mat3 normalMatrix = adjoint(uView);
         vec3 normal = normalize(normalMatrix * -normalize(cameraNormal));
+        ${round_normal_change('vCylinderStart.w')}
     #endif
 
     ${assign_material_color}
@@ -367,8 +369,8 @@ void main() {
             ${wboit_write}
             ${dpoit_write}
         #elif defined(dRenderVariant_tracing)
-            // the lit colour at most 1, as an 8-bit input stores it (the emission is the normal's alpha)
-            gl_FragColor = clamp(gl_FragColor, 0.0, 1.0);
+            // the lit color at most 1, as an 8-bit input stores it, and what it emits (its strength the normal's alpha)
+            gl_FragColor = vec4(clamp(gl_FragColor.rgb, 0.0, 1.0 + emissive), ambientPart);
             gl_FragData[1] = packNormalToRGBA(normal, emissive);
             gl_FragData[2] = vec4(material.rgb, uDensity);
         #endif

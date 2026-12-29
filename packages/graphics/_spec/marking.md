@@ -26,8 +26,8 @@ Hover and selection mark parts of what is drawn: a marker an element, an object'
 - **A gap narrower than the edge is closed** (`MarkingParams.closeGaps`, on by default): a sample is marked where marked
   coverage lies within two `uEdgeScale` steps on both sides of it, along either axis (half covered counts), before the
   edge is read; wider gaps keep an edge on each side, and the fill is not closed. It reads up to three `uEdgeScale`
-  steps out of the pixel: past the target's border the reads clamp, and in a target shared by views a neighbouring
-  view's mask may be read. Why: two edges across a narrower gap merge into one line, a lattice between marked parts.
+  steps out of the pixel, clamped to the view's sides ([effects.md](effects.md) §5). Why: two edges across a narrower
+  gap merge into one line, a lattice between marked parts.
 - **An edge where an unmarked occluder crosses a mark** (`MarkingParams.occluderEdges`, on by default): where two
   opposite samples are both marked and one is hidden (the mask's green) and the other not, an edge of the visible
   sample's kind, at full strength, its inner side the visible mark's (`innerEdgeFactor`). Why: the outline of what is

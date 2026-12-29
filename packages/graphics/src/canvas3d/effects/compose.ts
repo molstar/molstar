@@ -177,6 +177,12 @@ export interface ComposeIO extends ComposeScope {
    * `compose`: before the compose program. The draw pass plans `compose` only
    */
   readonly phase: 'input' | 'compose';
+  /**
+   * which drawing of what the producers read (colours, depths, emitters) this is, a number of its own each: planned
+   * again for the same one, `compose` keeps what they drew (illumination's iterations). 0: drawn by every plan (the
+   * draw pass, which draws the scene each time)
+   */
+  readonly input: number;
   /** whether the occlusion of the last sample is reused (multi-sampling's `reuseOcclusion`, after its first sample) */
   readonly reuseOcclusion: boolean;
   readonly renderer: Renderer;
@@ -260,9 +266,15 @@ export class ComposeProducers implements EffectHolder {
     this.ref = listenUnlisted(this);
   }
 
+  /** the input (`ComposeIO.input`) and props the producers' results are of, 0 where another plan came after */
+  private drawnInput = 0;
+  private drawnProps: PostprocessingProps | undefined;
+
   /** Draws `producers` (`EffectList.producers`) from now on: the view's */
   use(producers: readonly ComposeProducer[]) {
+    if (producers === this.producers) return;
     this.producers = producers;
+    this.drawnInput = 0;
   }
 
   private entryOf(producer: ComposeProducer) {
@@ -326,9 +338,14 @@ export class ComposeProducers implements EffectHolder {
 
   /**
    * Draws the producers active with `props` (in order), those of `io.phase`; the active ones bound after (`bind`).
-   * `only`: the producer of that id alone (a tiled image's gathering pass, `FrameContext.gathering`)
+   * `only`: the producer of that id alone (a tiled image's gathering pass, `FrameContext.gathering`). Nothing is drawn
+   * where the last plan drew the same for the same `io.input`; any other plan between, a preparing one too, sets what
+   * the producers bind
    */
   plan(b: PassBuilder, io: ComposeIO, props: PostprocessingProps, only?: string) {
+    const kept = b.drawing && io.phase === 'compose' && only === undefined ? io.input : 0;
+    if (kept !== 0 && kept === this.drawnInput && props === this.drawnProps) return;
+    this.drawnInput = 0;
     for (const entry of this.all) entry.active = false;
     this.ctx.emissive.reset();
     for (const producer of this.producers) {
@@ -340,6 +357,8 @@ export class ComposeProducers implements EffectHolder {
       if (instance) instance.plan(b, io, (props as Record<string, any>)[producer.id]);
       else entry.active = false;
     }
+    this.drawnInput = kept;
+    this.drawnProps = props;
   }
 
   /** Whether a listed producer (`use`) of `id` has an instance: it binds the slots of that id */
@@ -374,6 +393,7 @@ export class ComposeProducers implements EffectHolder {
     this.entries.delete(entry.producer);
     entry.active = false;
     entry.dropped = true;
+    this.drawnInput = 0;
     if (!entry.instance) {
       this.all.splice(this.all.indexOf(entry), 1);
       return;
@@ -396,6 +416,8 @@ export class ComposeProducers implements EffectHolder {
   }
 
   setSize(width: number, height: number) {
+    // called every frame
+    if (width !== this.ctx.width || height !== this.ctx.height) this.drawnInput = 0;
     this.ctx.width = width;
     this.ctx.height = height;
     this.ctx.emissive.setSize(width, height);
@@ -410,6 +432,8 @@ export class ComposeProducers implements EffectHolder {
 
   dispose() {
     unlisten(this.ref);
+    this.drawnInput = 0;
+    this.drawnProps = undefined;
     // the dropped ones disposed already
     for (const entry of this.entries.values()) entry.instance?.dispose();
     this.entries.clear();

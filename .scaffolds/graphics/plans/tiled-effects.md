@@ -33,7 +33,7 @@ of the tiled one. Three things broke it, each with its fix:
 | FXAA / SMAA / CAS        | ≤ 26.5 (default) / 58.5; `2·maxSearchSteps + 4`; +1                                      | none; not counted                                                                                |
 | Bloom                    | `(spread + 3)·2^(levels+1)`: up to 7 levels by `reach` of the frame's height             | its level count by the target's height (fixed: the frame's)                                      |
 | Depth of field           | `(round(blurSize·pr)−1)/2·blurSpread`, ≤ ~155·pr                                         | none (focus from the scene and camera)                                                           |
-| Illumination             | unbounded: rays and bounces cross the frame; denoise ±6                                  | RNG on `gl_FragCoord` (WebGPU: tile height too); clamp to the tile; quality adapts to frame time |
+| Illumination             | unbounded: rays and bounces cross the frame; denoise ±15                                 | RNG on `gl_FragCoord` (WebGPU: tile height too); clamp to the tile; quality adapts to frame time |
 | Clip ghost, volumes      | `1/r`, `1/volumeResolutionScale`                                                         | none (fixed: their texels and the jitter's noise the frame's)                                    |
 | Background               | 0                                                                                        | crop handled, except the ortho skybox (uncropped) and the gradient dither                        |
 | Lines, points (attenuated) | 0                                                                                      | sized by the renderer's `uViewport.w`: the tile's height                                         |
@@ -392,7 +392,7 @@ Measured, not changed:
 
 - RNG on frame pixels (step 2); in an image render, no adaptation to frame time (`getAdjustedProps` off: fixed `steps`,
   `refineSteps`, `rendersPerFrame`), so every tile runs the same samples.
-- Denoise's ±6 and the compose chain count in the overlap (step 4); rays past it read the context (step 5).
+- Denoise's ±15 and the compose chain count in the overlap (step 4); rays past it read the context (step 5).
 - Out of `untileable`.
 
 Done:
@@ -402,7 +402,7 @@ Done:
   iteration (`maxIterations` 0): its tracing input is what it keeps.
 - Reach (`illuminationReach`, shared with Struct\*'s plan): a path of `bounces` rays, each `rayDistance` projected at
   the nearest depth (a bounce starts where the last hit; one ray measured short: a forced overlap of 48 instead of 16
-  took 71 pixels to 7), and the denoise's ±6. Past what the chain leaves of the budget the paths read the context, the
+  took 71 pixels to 7), and the denoise's ±15. Past what the chain leaves of the budget the paths read the context, the
   denoise stays in the tile (`denoise + 1`); past the frame its guard band (`guard`). The bound is at the camera's near
   plane, so in practice the paths always read the context.
 - The context keeps the tracing input (`FrameContext.trace`, `TraceInput`): colour (half float where it renders, else

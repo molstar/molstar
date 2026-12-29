@@ -19,6 +19,7 @@ import {
   GlobalTextureSchema,
   type GlobalDefineValues,
   type GlobalDefines,
+  createGlobalDefineValues,
   GlobalDefineSchema,
   TextureSpec,
   ValueSpec,
@@ -108,9 +109,7 @@ export function GaussianSplatsRenderable(
   const renderValues: GaussianSplatsValues & InternalValues & GlobalDefineValues = {
     ...values,
     uObjectId: ValueCell.create(id),
-    dLightCount: ValueCell.create(globals.dLightCount),
-    dColorMarker: ValueCell.create(globals.dColorMarker),
-    dLinearColor: ValueCell.create(globals.dLinearColor),
+    ...createGlobalDefineValues(globals),
   };
   // each splat is a quad of two triangles, see the gaussian splats vertex shader; blended whatever the scene's
   // transparency (`_transparency` unused): their own pass blends them back to front over the other transparency

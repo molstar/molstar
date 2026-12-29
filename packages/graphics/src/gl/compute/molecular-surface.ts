@@ -25,7 +25,7 @@ import { getScratchBuffer } from './scratch.js';
 import type { PackedAtomStore } from './packed-atoms.js';
 import { GatherAtomsKernel, GatherAtomsSchema, type PackedAtomsUnit, writePackedAtoms } from './packed-atoms-gather.js';
 // the kernels' WGSL, registered there: bundled only with the GPU molecular surface
-import '../extend/molecular-surface-wgsl.js';
+import '../extend/molecular-surface.wgsl-programs.js';
 
 /**
  * The exact molecular surface field (SES) with compute kernels, as `calcMolecularSurface` computes it on the CPU: the
