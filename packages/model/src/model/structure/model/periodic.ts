@@ -63,8 +63,24 @@ namespace ModelPeriodicity {
   // The frames made, by source frame and mode: the same model for the same frame while it is recent. Not every frame:
   // a trajectory read in full would be held twice. One LRU per topology (the frames of a topology share the hierarchy,
   // and so do the made models), held weakly by it: a dropped trajectory takes its frames with it (perf-audit-3 05/P23)
-  const CacheSize = 16;
   const recent = new WeakMap<object, Map<Model, Map<unknown, Model>>>();
+  /** The source frames a topology keeps, whatever their size: at least these, at most these */
+  const MinFrames = 2;
+  const MaxFrames = 16;
+
+  /** `setFrameBudget`'s default: about 5 MB of coordinates */
+  export const DefaultFrameBudget = 400_000;
+  let frameBudget = DefaultFrameBudget;
+
+  /**
+   * How many atoms of made frames are kept for a topology, counting every mode's frame of a source frame; the least
+   * recently asked source frames go first. Between 2 and 16 source frames are kept whatever the budget, so systems of
+   * up to 25,000 atoms keep 16 in one mode. Process-wide, applied from the next frame made.
+   */
+  export function setFrameBudget(atoms: number) {
+    if (typeof atoms !== 'number' || !(atoms >= 0)) throw new Error(`Invalid frame budget: ${atoms}`);
+    frameBudget = atoms;
+  }
 
   function cached(model: Model, key: unknown) {
     const lru = recent.get(model.atomicHierarchy);
@@ -81,13 +97,20 @@ namespace ModelPeriodicity {
       lru = new Map();
       recent.set(model.atomicHierarchy, lru);
     }
-    let byMode = lru.get(model);
-    if (!byMode) {
-      byMode = new Map();
-      lru.set(model, byMode);
-      if (lru.size > CacheSize) lru.delete(lru.keys().next().value!);
-    }
+    const byMode = lru.get(model) ?? new Map<unknown, Model>();
+    lru.delete(model);
+    lru.set(model, byMode);
     byMode.set(key, made);
+
+    // the frames of one topology: as many atoms in each
+    const atoms = model.atomicHierarchy.atoms._rowCount;
+    let kept = 0;
+    for (const modes of lru.values()) kept += modes.size * atoms;
+    for (const [source, modes] of lru) {
+      if (lru.size <= MinFrames || (lru.size <= MaxFrames && kept <= frameBudget)) break;
+      lru.delete(source);
+      kept -= modes.size * atoms;
+    }
   }
 
   /**
