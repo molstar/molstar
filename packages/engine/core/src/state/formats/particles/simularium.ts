@@ -21,6 +21,7 @@ import type { Asset } from '@molstar/core/util/assets';
 import { createSimulariumGeometryResolver } from '@molstar/engine/state/helpers/particle-targets';
 import { DataFormatProvider } from '@molstar/engine/state/formats/provider';
 import { SimulariumParticlesDeclaration } from './declarations.js';
+import { ShowParticleDetail } from './detail.js';
 import { type ParticleFormatData, complexVisuals, ComplexParticleVisuals } from './provider.js';
 import { ParticleListFromTrajectory } from '@molstar/engine/state/transforms/particles/ops';
 import type { PluginRegistryEntry } from '@molstar/engine/spec';
@@ -134,6 +135,6 @@ export const SimulariumParticlesProvider = DataFormatProvider({
 /** The SimulariumParticles data format with its actions and the representations its visuals use. */
 export const SimulariumParticles: PluginRegistryEntry = {
   formats: [SimulariumParticlesProvider],
-  actions: [ParticleTrajectoryFromSimularium],
+  actions: [ParticleTrajectoryFromSimularium, ShowParticleDetail],
   ...ComplexParticleVisuals,
 };

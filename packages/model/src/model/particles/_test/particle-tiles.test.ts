@@ -151,7 +151,12 @@ describe('ParticleTiles.fromList', () => {
       // no targets' data: the catalog's ids only
       expect(t.targetMapping).toBeUndefined();
       expect(t.targetInfo).toBe(set.catalog.targetInfo);
-      expect(Array.from(t.keys!)).toEqual(Array.from({ length: tile.count }, (_, i) => tile.base + i));
+      // by its first key: no array of them
+      expect(t.keys).toBeUndefined();
+      expect(t.firstKey).toBe(tile.base);
+      expect(Particle.getKey(t, tile.count - 1)).toBe(tile.base + tile.count - 1);
+      // a range of it keeps them
+      expect(Particle.getKey(Particle.range(t, tile.count - 1, 1), 0)).toBe(tile.base + tile.count - 1);
       const targets = new Set<number>();
       for (let i = 0; i < t.count; ++i) {
         const src = sourceIndex(t, i);

@@ -62,6 +62,33 @@ describe('texture changes', () => {
     expect(TextureChanges.get(cell.ref.value, all, cell.ref.version, n)).toBeUndefined();
   });
 
+  it('grow an array: what it held at its place, its log kept, the ranges told alone uploaded', () => {
+    const cell = ValueCell.create(createDataArray(10_000, 4, Uint8Array));
+    const first = cell.ref.value;
+    for (let i = 0; i < first.array.length; ++i) first.array[i] = 1 + (i % 251);
+    const from = cell.ref.version;
+    TextureChanges.update(cell, [10, 11]);
+    TextureChanges.defer(cell, [2000, 2001]);
+    TextureChanges.grow(cell, 30_000, 4, [10_000, 10_010]);
+    const { value } = cell.ref;
+    expect([value.count, value.hasRoom]).toEqual([30_000, true]);
+    expect(value.array.length).toBeGreaterThanOrEqual(120_000);
+    expect(Buffer.compare(value.array.subarray(0, 40_000), first.array.subarray(0, 40_000))).toBe(0);
+    expect(value.array.subarray(40_000).every((v) => v === 0)).toBe(true);
+    // the update logged of the array before it and the change noted meanwhile with it
+    expect(TextureChanges.get(value, from, cell.ref.version)).toEqual([10, 11, 2000, 2001, 10_000, 10_010]);
+    // none told: nothing to upload
+    const next = cell.ref.version;
+    TextureChanges.grow(cell, 60_000, 4, []);
+    expect(cell.ref.version).toBeGreaterThan(next);
+    expect(TextureChanges.get(cell.ref.value, next, cell.ref.version)).toEqual([]);
+    // all of the array before it changed, not told yet: all of this one
+    const all = cell.ref.version;
+    TextureChanges.defer(cell, undefined);
+    TextureChanges.grow(cell, 90_000, 4, [1, 2]);
+    expect(TextureChanges.get(cell.ref.value, all, cell.ref.version)).toBeUndefined();
+  });
+
   it('merge near ranges, the scattered across their smallest gaps, and upload all where filling much', () => {
     const n = 100_000;
     expect(TextureChanges.mergeRanges([10, 20, 30, 40, 1000, 1010], n)).toEqual([10, 40, 1000, 1010]);

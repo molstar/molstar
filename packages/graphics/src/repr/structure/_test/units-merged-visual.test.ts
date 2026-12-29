@@ -1501,11 +1501,10 @@ describe('the merged units visual', async () => {
     bounded.clear();
     // a theme of its own (not props alone: no part's first segment updated apart), every segment in the window
     repr.setTheme(
-      Theme.create(
-        registries as any,
-        { structure },
-        { colorTheme: { name: 'uniform' }, sizeTheme: { name: 'uniform' } },
-      ),
+      Theme.create(registries as any, { structure }, {
+        colorTheme: { name: 'uniform', params: { value: 0x123456 } },
+        sizeTheme: { name: 'physical' },
+      } as never),
     );
     await repr.createOrUpdate().run();
     expect(made.size).toBe(ids.length - 1);

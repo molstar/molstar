@@ -6,6 +6,7 @@
  */
 
 import { Vec3 } from '@molstar/core/math/linear-algebra';
+import { TubeTightTurn } from '@molstar/graphics/gl/quad-indices';
 import type { NumberArray } from '@molstar/core/util/type-helpers';
 import { clamp, lerp, smoothstep, spline } from '@molstar/core/math/interpolate';
 
@@ -172,6 +173,7 @@ export function interpolateNormals(state: CurveSegmentState, controls: CurveSegm
 
   v3orthogonalize(firstNormalVec, firstTangentVec, firstDirection);
   v3orthogonalize(lastNormalVec, lastTangentVec, lastDirection);
+  if (turnNormals(state, controls)) return;
   v3matchDirection(lastNormalVec, lastNormalVec, firstNormalVec);
 
   const lx = lastNormalVec[0],
@@ -258,6 +260,82 @@ export function interpolateNormals(state: CurveSegmentState, controls: CurveSegm
 
     setBinormal(binormalVectors, i3, tangentVectors[i3], tangentVectors[i3 + 1], tangentVectors[i3 + 2], nx, ny, nz);
   }
+}
+
+const chordIn = Vec3();
+const chordOut = Vec3();
+const midChord = Vec3();
+const midNormal = Vec3();
+const alongFirst = Vec3();
+const alongLast = Vec3();
+const turnedFirst = Vec3();
+const turnedLast = Vec3();
+const turnedSide = Vec3();
+const turnTangent = Vec3();
+const tmpSum = Vec3();
+
+/** What of `v` is across the unit direction `a`, unit (zero: none is) */
+function across(out: Vec3, a: Vec3, v: Vec3) {
+  return Vec3.normalize(out, Vec3.scaleAndSub(out, v, a, Vec3.dot(a, v)));
+}
+
+/** `v`, across the unit direction `along`, turned with it to the unit direction `to` (the least rotation) */
+function transport(out: Vec3, v: Vec3, along: Vec3, to: Vec3) {
+  Vec3.add(tmpSum, along, to);
+  return Vec3.scaleAndSub(out, v, tmpSum, Vec3.dot(v, to) / Math.max(1 + Vec3.dot(along, to), 1e-3));
+}
+
+/**
+ * The normals in a tight turn, where one blended from `firstNormalVec` to `lastNormalVec` passes by the curve's own
+ * direction (`TubeTightTurn`) and what is left across it snaps around: both turned along with the curve to a point,
+ * then one into the other, evenly around it. As the tubes' vertex stage makes them; `false`: not a tight turn
+ */
+function turnNormals(state: CurveSegmentState, controls: CurveSegmentControls) {
+  const { tangentVectors, normalVectors, binormalVectors } = state;
+  Vec3.sub(chordIn, controls.p2, controls.p1);
+  Vec3.sub(chordOut, controls.p3, controls.p2);
+  if (Vec3.squaredMagnitude(chordIn) < 1e-12 || Vec3.squaredMagnitude(chordOut) < 1e-12) return false;
+
+  // the profile is the same turned half around: the last of the first's side
+  v3matchDirection(midNormal, lastNormalVec, firstNormalVec);
+  Vec3.normalize(midNormal, Vec3.add(midNormal, midNormal, firstNormalVec));
+  Vec3.normalize(alongFirst, chordIn);
+  Vec3.normalize(alongLast, chordOut);
+  Vec3.normalize(midChord, Vec3.add(midChord, alongFirst, alongLast));
+  const midAlong = Vec3.dot(midNormal, midChord);
+  if (midAlong * midAlong <= TubeTightTurn) return false;
+
+  across(alongFirst, firstNormalVec, chordIn);
+  across(alongLast, lastNormalVec, chordOut);
+  transport(turnedFirst, firstNormalVec, alongFirst, alongLast);
+  const side = Vec3.dot(turnedFirst, lastNormalVec) < 0 ? -1 : 1;
+
+  const n = tangentVectors.length / 3;
+  for (let i = 0; i < n; ++i) {
+    const i3 = i * 3;
+    v3fromArray(turnTangent, tangentVectors, i3);
+    transport(turnedFirst, firstNormalVec, alongFirst, turnTangent);
+    transport(turnedLast, lastNormalVec, alongLast, turnTangent);
+    Vec3.scale(turnedLast, turnedLast, side);
+    Vec3.cross(turnedSide, turnTangent, turnedFirst);
+    const angle = (i / (n - 1)) * Math.atan2(Vec3.dot(turnedSide, turnedLast), Vec3.dot(turnedFirst, turnedLast));
+    Vec3.scale(tmpDirection, turnedFirst, Math.cos(angle));
+    Vec3.scaleAndAdd(tmpDirection, tmpDirection, turnedSide, Math.sin(angle));
+    across(tmpNormal, turnTangent, tmpDirection);
+    if (Vec3.isZero(tmpNormal)) v3orthogonalize(tmpNormal, turnTangent, tmpDirection);
+    Vec3.toArray(tmpNormal, normalVectors, i3);
+    setBinormal(
+      binormalVectors,
+      i3,
+      turnTangent[0],
+      turnTangent[1],
+      turnTangent[2],
+      tmpNormal[0],
+      tmpNormal[1],
+      tmpNormal[2],
+    );
+  }
+  return true;
 }
 
 /** `Vec3.normalize(Vec3.cross(tangent, normal))` */

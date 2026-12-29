@@ -10,6 +10,7 @@ import type { GraphicsContext } from './context.js';
 import { CulledData, type CulledSegments } from './culled-data.js';
 import { type AttributeSpec, DefineSpec, type RenderableSchema } from './renderable/schema.js';
 import { getTransformParts, hasInstancePoses, type InstancePosesValue } from './transform-parts.js';
+import { SerialInstances } from './serial-instances.js';
 
 /**
  * Objects of poses drawn without GPU culling on WebGPU (`dInstanceStorage`): their instanced attributes read from
@@ -50,12 +51,28 @@ export function canUseInstanceStorage(ctx: GraphicsContext | undefined) {
   return ctx?.capabilities.backend === 'webgpu' && !!ctx.compute;
 }
 
-/** Whether an object of `values` in `ctx` reads its instances from storage: it has poses (`instancePoses`) */
+/**
+ * The instances from which an object of poses not culled on the GPU reads them from storage: fewer are packed as rows,
+ * vertex inputs (3 MB at most), as WebGL's. A pose read and its rows built for each vertex cost more than they save
+ * there: a cartoon's objects of 3,400 instances of large targets, 1.3 of the 13.7 ms of a whole view. Tests
+ * lower it to read few from storage
+ */
+export const InstanceStorageLimits = { minInstances: 1 << 16 };
+
+/** Whether `values` hold poses enough to be read from storage (`InstanceStorageLimits`), where a context does */
+export function hasStoredInstancePoses(values: {
+  readonly instancePoses?: ValueCell<InstancePosesValue>;
+  readonly instanceCount?: ValueCell<number>;
+}) {
+  return hasInstancePoses(values) && (values.instanceCount?.ref.value ?? 0) >= InstanceStorageLimits.minInstances;
+}
+
+/** Whether an object of `values` in `ctx` reads its instances from storage: it has many poses (`instancePoses`) */
 export function usesInstanceStorage(
   ctx: GraphicsContext | undefined,
-  values: { readonly instancePoses?: ValueCell<InstancePosesValue> },
+  values: { readonly instancePoses?: ValueCell<InstancePosesValue>; readonly instanceCount: ValueCell<number> },
 ) {
-  return canUseInstanceStorage(ctx) && hasInstancePoses(values);
+  return canUseInstanceStorage(ctx) && hasStoredInstancePoses(values);
 }
 
 export interface InstanceStorageValues {
@@ -98,7 +115,7 @@ export function createInstanceStorage(
     };
     const layout = CulledData.layout(
       parts,
-      values.aInstance.ref.value as Uint32Array,
+      SerialInstances.getOrder(values.aInstance),
       segments,
       merged?.groups,
       count,

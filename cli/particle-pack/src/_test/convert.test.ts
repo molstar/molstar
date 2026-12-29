@@ -58,7 +58,9 @@ function createList(cellpack: boolean): ParticleList {
     const chains = cellpack
       ? { offsets: Int32Array.from([0, count]), labels: [`C${t}`] }
       : { offsets: Int32Array.from([0, 2, count]), labels: ['A', 'B'] };
-    const sites = { count, positions, radii, elements, label: `t${t}`, chains };
+    // the first site's residue not known
+    const residues = { names: ['', 'ALA', 'TRP'], indices: Uint16Array.from({ length: count }, (_, k) => k % 3) };
+    const sites = { count, positions, radii, elements, residues, label: `t${t}`, chains };
     // the center the reader computes: the sites' centroid
     const center = Vec3();
     for (let k = 0; k < count; ++k) Vec3.add(center, center, Vec3.fromArray(Vec3(), positions, k * 3));
@@ -135,6 +137,9 @@ function expectSameList(a: ParticleList, b: ParticleList) {
     expect(Array.from(other.sites.radii)).toEqual(Array.from(target.sites.radii));
     const elementsOf = (s: ParticleSites) => Array.from({ length: s.count }, (_, k) => ParticleSites.getElement(s, k));
     expect(elementsOf(other.sites)).toEqual(elementsOf(target.sites));
+    const namesOf = (s: ParticleSites) => Array.from({ length: s.count }, (_, k) => ParticleSites.getResidueName(s, k));
+    expect(namesOf(other.sites)).toEqual(namesOf(target.sites));
+    expect(new Set(namesOf(target.sites))).toEqual(new Set([undefined, 'ALA', 'TRP']));
     expect(Array.from(other.sites.chains!.offsets)).toEqual(Array.from(target.sites.chains!.offsets));
     // the centroid of the sites as read back (quantized), the center the pack keeps
     for (let k = 0; k < 3; ++k) expect(other.center![k]).toBeCloseTo(target.center![k], 3);

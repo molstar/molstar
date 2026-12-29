@@ -7,6 +7,11 @@
   which our programs and draw lists always have (spheres, cylinders, solid-interior meshes invisible). A probe at
   context creation (`bundle-frag-depth.ts`, one bundle of two pipelines read back) decides; where the depth is lost,
   or until the probe answers, recordings with a depth-writing draw fail and their chunks are drawn directly.
+- Safari (27.2, iOS): the draws of a bundle after the first read their uniforms at dynamic offset 0 until bind groups
+  are set again, plain or indirect, indexed or not (1 of 8, 1 of 300 right; in the pass all; WebKit bug 330069, fixed in
+  326480@main, as the depth above in 325682@main): the surfaces of a resting particle list missing, merged objects issuing several draws with nothing set in between. A second probe (`bundle-draws.ts`)
+  decides; where draws are lost, or until it answers, no pass is recorded (`DrawLists.isEnabled`), so a resting view
+  costs there what a moving one does.
 - Since the paragraph below: steps 2 (layer A) and 3 done (caps recorded, a draw block per cap,
   `setSolidInteriorCap`, not drawn directly after a bundle), 4 in part (theme layers in shared storage pages,
   [shared-draw-resources.md](shared-draw-resources.md) 3.1), 5 superseded (shared object groups with dynamic offsets

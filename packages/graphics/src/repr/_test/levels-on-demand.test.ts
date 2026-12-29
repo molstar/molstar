@@ -107,6 +107,29 @@ describe('levels of detail made as a view draws them', () => {
     onDemand.dispose();
   });
 
+  it('makes every item at the finest level and lets none go till released (holdFinest)', async () => {
+    vi.useFakeTimers();
+    const { onDemand, settle, retold } = create();
+    const release = onDemand.holdFinest([1, 2, 3]);
+    let settled = false;
+    void Promise.resolve(onDemand.whenSettled()).then(() => {
+      settled = true;
+    });
+    for (let k = 0; k < 6; ++k) await settle();
+    expect([...onDemand.getHeld(0)].sort()).toEqual([1, 2, 3]);
+    expect(settled).toBe(true);
+    // a view that draws none of them fine, a while on
+    await vi.advanceTimersByTimeAsync(5000);
+    onDemand.tell([1, 2, 3], [2, 2, 2], [10, 20, 30]);
+    await settle();
+    expect([...onDemand.getHeld(0)].sort()).toEqual([1, 2, 3]);
+    const before = retold();
+    release();
+    await vi.advanceTimersByTimeAsync(5000);
+    expect(retold()).toBe(before + 1);
+    onDemand.dispose();
+  });
+
   it('lets go of every level and wants nothing told before (letGoAll), till a view tells again', async () => {
     vi.useFakeTimers();
     const { onDemand, levels, updates, settle } = create();

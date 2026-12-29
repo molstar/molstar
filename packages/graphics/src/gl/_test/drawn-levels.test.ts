@@ -42,12 +42,14 @@ describe('readDrawnLevels', () => {
           [0, 1],
         ][s][j],
       ofInstance: (i: number) => (i < 3 ? 0 : 1),
+      // the first's instances at slots 10 on, the second's at 4 on
+      getOfSlot: () => (slot: number) => (slot >= 10 ? 0 : 1),
       classIndices: (l: MultiDrawBaseData) => (l === classes ? indices : undefined),
     };
     const buffer = (words: number[]) =>
       ({ readAsync: async () => new Uint32Array(words).buffer }) as unknown as StorageBuffer;
     // the second member's, one of them with the flag of another level's region, then the first's
-    const indices = buffer([9, 4, 0x80000003, 2]);
+    const indices = buffer([9, 5, 0x80000004, 12]);
     const cpu = { ...list(3, [2, 1]), uniforms, baseInstances: new Uint32Array([1, 3]) };
     const gpu = {
       ...list(3, [0, 0], { buffer: buffer([6, 5, 0, 0, 0, 6, 7, 0, 0, 0]), byteOffset: 0, indexed: true }),
@@ -78,6 +80,7 @@ describe('readDrawnLevels', () => {
     const segments = {
       getLevel: (s: number) => (s === 4 ? 2 : 1),
       ofInstance: () => 0,
+      getOfSlot: () => () => 0,
       classIndices: () => undefined,
       classCounts: () => ({
         counts: buffer([0, 7, 0, 9, 0, 5]),
@@ -90,6 +93,31 @@ describe('readDrawnLevels', () => {
     expect(await readDrawnLevels([{ kind: 'textureMesh', lists: [l], segments, instanceCount: 12 }])).toEqual({
       textureMesh: [0, 7, 5],
     });
+  });
+
+  it('takes the slots of the members before it returns: the next update moves them', async () => {
+    const buffer = (words: number[]) =>
+      ({ readAsync: async () => new Uint32Array(words).buffer }) as unknown as StorageBuffer;
+    const l = {
+      ...list(0, [0], { buffer: buffer([6, 3, 0, 0]), byteOffset: 0, indexed: false }),
+      uniforms: [
+        ['uLodIndex', ValueCell.create(0)],
+        ['uLodLevel', ValueCell.create(0)],
+      ],
+    } as unknown as MultiDrawBaseData;
+    let first = 10;
+    const segments = {
+      getLevel: (s: number) => s,
+      ofInstance: () => 0,
+      getOfSlot: () => {
+        const of = first;
+        return (slot: number) => (slot >= of ? 1 : 0);
+      },
+      classIndices: () => buffer([9, 10, 11]),
+    };
+    const read = readDrawnLevels([{ kind: 'mesh', lists: [l], segments, instanceCount: 5 }]);
+    first = 0;
+    expect(await read).toEqual({ mesh: [1, 2] });
   });
 
   it('reads the lists before it returns: the next cull writes them', async () => {

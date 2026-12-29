@@ -53,6 +53,15 @@ ${lod_instance_varying('in')}
 #endif
 
 void main() {
+    // a level of detail of flat pieces (a ribbon: two strips back to back, each side a front face, flipped a back face):
+    // no other faces, as WebGPU's
+    #if defined(dFlipSided)
+        bool inward = gl_FrontFacing;
+    #else
+        bool inward = !gl_FrontFacing;
+    #endif
+    if (vLevelFade > 4.0 && inward) discard;
+
     #ifdef dSolidInterior
         float fragmentDepth = gl_FragCoord.z;
         bool capPass = uSolidInteriorPass != 0;

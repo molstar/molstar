@@ -9,14 +9,11 @@ import { ValueCell } from '@molstar/core/util';
 import { isDebugMode } from '@molstar/core/util/debug';
 import { now } from '@molstar/core/util/now';
 import { Mat4 } from '@molstar/core/math/linear-algebra/3d/mat4';
-import { Vec2 } from '@molstar/core/math/linear-algebra/3d/vec2';
 import { Vec4 } from '@molstar/core/math/linear-algebra/3d/vec4';
 import type { ComputeContext, StorageBuffer } from '../compute.js';
 import type { GraphicsResources } from '../context.js';
 import type { GlobalBindings } from '../render-item.js';
-import type { Frame, Renderable } from '../renderable.js';
-import type { Frustum3D } from '@molstar/core/math/geometry/primitives/frustum3d';
-import type { Plane3D } from '@molstar/core/math/geometry/primitives/plane3d';
+import type { Renderable } from '../renderable.js';
 import type { SpheresValues } from '../renderable/spheres.js';
 import { isStorageClipSupported } from '../clip-storage.js';
 import {
@@ -99,10 +96,6 @@ export interface SphereRasterPassView extends Omit<SphereRasterView, 'cameraPlan
   /** the renderer's camera plane (world space); into the objects' space by the model matrix */
   readonly cameraPlane: Vec4;
   readonly model: Mat4;
-  /** the view's origin in its target in pixels (top-left): the resolve's fragments relative to it */
-  readonly origin: readonly [number, number];
-  /** the view's frame and culling planes: merged objects only in the view culled on the GPU */
-  readonly cull: { readonly frame: Frame; readonly cameraPlane: Plane3D; readonly frustum: Frustum3D };
   /** a second phase of GPU culling follows (`SphereRasterPass.second`) */
   readonly twoPhase?: boolean;
   /**
@@ -205,7 +198,7 @@ export function createSphereRasterPass(compute: ComputeContext, resources: Graph
     for (const o of objects) {
       const input = o.culled;
       if (!input) continue;
-      input.records.readAsync().then((data) => {
+      input.records.readAsync(0, undefined, true).then((data) => {
         const records = new Uint32Array(data);
         const count = (from: number, to: number) => {
           let n = 0;
@@ -261,8 +254,8 @@ export function createSphereRasterPass(compute: ComputeContext, resources: Graph
           if (isDebugMode) report.push(`${id} not eligible`);
           continue;
         }
-        // merged objects only where culled on the GPU this frame (the CPU culling's lists are not the raster's input)
-        const culled = r.getRasterInput?.(view.cull.frame, view.cull.cameraPlane, view.cull.frustum);
+        // merged objects only where culled on the GPU for the view (the CPU culling's lists are not the raster's input)
+        const culled = r.getRasterInput?.(view.lod);
         if ((values as { dSegmented?: ValueCell<boolean> }).dSegmented?.ref.value && !culled) {
           if (isDebugMode) report.push(`${id} not culled on the GPU in this view`);
           continue;
@@ -312,15 +305,6 @@ export function createSphereRasterPass(compute: ComputeContext, resources: Graph
         ValueCell.updateIfChanged(values.uRasterChunkBase, range.chunkBase);
         ValueCell.updateIfChanged(values.uRasterChunkCount, range.chunkCapacity);
         ValueCell.updateIfChanged(values.uRasterWidth, size.width);
-        if (
-          values.uRasterOrigin.ref.value[0] !== view.origin[0] ||
-          values.uRasterOrigin.ref.value[1] !== view.origin[1]
-        ) {
-          ValueCell.update(
-            values.uRasterOrigin,
-            Vec2.set(values.uRasterOrigin.ref.value, view.origin[0], view.origin[1]),
-          );
-        }
         if (!Mat4.areEqual(values.uRasterLevels.ref.value, range.levels, 0)) {
           ValueCell.update(values.uRasterLevels, Mat4.copy(values.uRasterLevels.ref.value, range.levels));
         }

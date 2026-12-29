@@ -2,7 +2,7 @@
 
 `@molstar/graphics` is Mol\*'s drawing layer, specified in `packages/graphics/_spec/` (today its README and
 `effects.md`). This scaffold is partial and new: its designs describe the areas the first works touch, as they stand on
-`master`. `slice-1` closed (the page store's leak), `slice-9` closed (levels of detail), `slice-10` closed (a copy's visual effects), `slice-13` closed (ambient occlusion without artefacts); `slice-2` to `slice-5` built, reviewed and merged on the integration branch,
+`master`. `slice-1` closed (the page store's leak), `slice-9` closed (levels of detail), `slice-10` closed (a copy's visual effects), `slice-11` closed (levels of color), `slice-12` closed (ball & stick targets), `slice-13` closed (ambient occlusion without artefacts), `slice-14` closed (levels of structures' ball & stick), `slice-15` closed (less memory for a list's layers), `slice-21` closed (what a particle pack opens with), `slice-22` closed (a faster cull for a list's layers); `slice-2` to `slice-5` built, reviewed and merged on the integration branch,
 each at its last gate: the author's end review. Each starts at its Gate 0, where the author answers the plan's
 questions (the public API ones among them).
 
@@ -15,6 +15,12 @@ questions (the public API ones among them).
 | the page store's leak | a store disposes what it drops; its object's state its own; the raster's debug report (`slice-1`) | `_spec/particle-store.md`, section 3, `_spec/sphere-raster.md`, section 2 |
 | levels of detail | each stage at its own distance: strides by dimension, a boundary spread by copy, bands and fades, far levels inside each kind's own objects (an octahedron of a surface's or cartoon's target), GPU geometry resident off the store, switches without a missing copy, coarse surfaces of sparse targets kept (`slice-9`) | `_spec/levels-of-detail.md`, `_spec/particle-store.md`, `_spec/sphere-raster.md`; open items in `packages/graphics/TODO.md` |
 | a copy's visual effects | a list's representations as layers handing over by distance, faded by the copy; the page store with the cost and features of a list drawn off it (`slice-10`) | `_spec/levels-of-detail.md`, sections 1 and 9, `_spec/particle-store.md`, `_spec/canvas.md`; open items in `packages/graphics/TODO.md` |
+| levels of color | a copy colored by element, residue or its list's themes over ranges of the size on screen, which its layers hand over by too; residue names and secondary structure in packs; caps at the cost of what is drawn; structures' cartoons from control points (`slice-11`) | `_spec/levels-of-detail.md`, sections 1 and 10, `_spec/geometry.md`, section 5; open items in `packages/graphics/TODO.md` |
+| ball & stick targets | a target's balls and sticks over one cull on the store, sticks made as views come near, to a distance and then spacefill's levels; bonds in packs, unpacked on the GPU; cylinder impostors as quads; the largest cell without stalls, in less memory (`slice-12`) | `_spec/levels-of-detail.md`, section 8, `_spec/particle-store.md`, section 2, `_spec/geometry.md`, section 6; open items in `packages/graphics/TODO.md` |
+| ball & stick of structures | sticks to a distance and then spacefill's levels, on by default for large structures; a least width of sticks on screen, for targets too (`slice-14`) | `_spec/levels-of-detail.md`, section 8; open items in `packages/graphics/TODO.md` |
+| less memory | what a list's layers have in common held once, on the page store and off it: poses, values, members, cells; marks as something is marked; very large surfaces in bricks; what is made for a view kept by the view's number (`slice-15`) | `_spec/particle-store.md`, sections 1, 2 and 5, `_spec/canvas.md`, section 1; open items in `packages/graphics/TODO.md` |
+| what a pack opens with | Automatic Detail: a surface, a cartoon, ball & stick over it by distance, a function and an action of the engine; what a layer draws in place of what it can't shows only where no other layer draws the molecule (`slice-21`) | `_spec/levels-of-detail.md`, section 1; open items in `packages/graphics/TODO.md` |
+| a faster cull | copies looked at by group, by the view and the layer's distances, on the page store and off it; each layer its own cull; a list's cartoons culled on the GPU at any count; the store's CPU time a frame halved (`slice-22`) | `_spec/particle-store.md`, section 2; open items in `packages/graphics/TODO.md` |
 | ambient occlusion | no contour at the near plane, the packed texel's view z at 24 bits, a flat surface not occluding itself, the normal from adjacent pixels, only the depth levels in reach built, a kernel a multi-sample (`slice-13`) | `_spec/effects.md`, section 3; open items in `packages/graphics/TODO.md` |
 | designs | the page store and its paged object, the sphere-raster pass, marking, text, the trackball, interaction picks: each as it stands | [design/README.md](design/README.md) |
 
@@ -36,8 +42,6 @@ them), the package's `AGENTS.md` (none exists; the scaffold's pointer is the roo
 | `slice-5` (built; last gate) | marking's edges per object and through what is in front (G10): design first | `execution/slice-5/` |
 | `slice-6` (parked before Gate 0: notes) | the object's transform in named parts; a marker layer that counts its own writes; the store's update decided apart; a note on the boundary helper's `'ritter'` mode (core's): design first | `execution/slice-6/` |
 | `slice-7` (at Gate 0) | the canvas and its images as their settings say (G12–G17) | `execution/slice-7/` |
-| `slice-11` (a draft plan, before Gate 0) | levels of color: a copy's coloring by the metric its visuals change by; the cost of caps on cut surfaces | `execution/slice-11/` |
-| `slice-12` (a draft plan, after `slice-11`) | ball & stick for particle targets (G43 in part) | `execution/slice-12/` |
 
 Placed in other scaffolds, by their `status.md`: `@molstar/core`'s `slice-5` (C1 a Ritter mode of the boundary helper, C2 bytes across
 realms, G8 the input observer's wheel and pinch: `InputObserver` is core's), `../core/execution/slice-5/`;
@@ -51,5 +55,3 @@ each closes.
 
 `slice-7`'s Gate 0. After it, each a work of its own with a design first: the volumes' (G22–G24), the clips' (G25, G26),
 the page store's (G18, G27–G35, after `slice-6`'s Gate 0) ([sources](sources/README.md)).
-
-`slice-11`'s design, then its Gate 0 (the metric of color and visuals among its questions).

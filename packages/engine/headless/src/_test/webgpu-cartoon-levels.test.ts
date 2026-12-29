@@ -8,13 +8,15 @@
 import fs from 'node:fs';
 import path from 'node:path';
 import { now } from '@molstar/core/util/now';
-import { describe, expect, it, vi } from 'vitest';
+import { afterAll, beforeAll, describe, expect, it, vi } from 'vitest';
 import { SortedArray } from '@molstar/core/data/int';
 import { Vec2, Vec3 } from '@molstar/core/math/linear-algebra';
 import { MarkerAction } from '@molstar/core/util/marker-action';
 import { ImagePass, ImageWaitTimes } from '@molstar/graphics/canvas3d/passes/image';
 import type { LodLevelsValue } from '@molstar/graphics/geo/geometry/lod-levels';
 import type { Representation } from '@molstar/graphics/repr/representation';
+import { DefaultQualityThresholds } from '@molstar/graphics/repr/util';
+import { MeshLevelsOnDemand } from '@molstar/graphics/repr/structure/units-visual';
 import {
   DefaultPolymerTraceMeshProps,
   getPolymerTraceLevelSegments,
@@ -24,9 +26,19 @@ import { DefaultPluginSpec } from '@molstar/engine/default-spec';
 import { createWebGPUPlugin } from './webgpu-plugin.js';
 import { WebGPU } from './webgpu-module.js';
 
+// a small structure's levels made as a view wants them too
+const { minResidues } = MeshLevelsOnDemand;
+beforeAll(() => {
+  MeshLevelsOnDemand.minResidues = 0;
+});
+afterAll(() => {
+  MeshLevelsOnDemand.minResidues = minResidues;
+});
+
 const Size = 64;
 const Tolerance = 2;
-const Finest = { quality: 'custom', linearSegments: 8, radialSegments: 16 } as const;
+/** the built mesh's (levels of the trace drawn from control points: `webgpu-polymer-trace-tube.test.ts`) */
+const Finest = { quality: 'custom', linearSegments: 8, radialSegments: 16, tryUseGpu: false } as const;
 
 const Crambin = fs.readFileSync(path.resolve(import.meta.dirname, '../../../../../data/examples/1crn.cif'), 'utf8');
 
@@ -72,7 +84,7 @@ async function expectLevelsAsBuilt(levels: readonly number[], marks: boolean, on
     const add = async (typeParams: object) => {
       const cartoon = await plugin.builders.structure.representation.addRepresentation(structure, {
         type: 'cartoon',
-        typeParams: { ...Finest, ...typeParams },
+        typeParams: { ...Finest, lodTolerance: 0, ...typeParams },
       } as never);
       const repr = cartoon.cell!.obj!.data.repr as Representation<Structure>;
       // as made, before a view of it
@@ -551,7 +563,276 @@ async function expectImageWaits(gpuCulling: 'on' | 'off') {
   }
 }
 
+/**
+ * The finest levels held (`Canvas3D.holdFinestLevels`, an export's) from a view far off are all of `type`'s, as made at
+ * first without levels, kept over the memory while frames are drawn, and let go once released
+ */
+async function expectFinestHeld(type: 'cartoon' | 'gaussian-surface') {
+  const plugin = await createWebGPUPlugin(DefaultPluginSpec(), { width: Size, height: Size });
+  try {
+    await plugin.init();
+    const canvas = plugin.canvas3d!;
+    canvas.setProps({ camera: { ...canvas.props.camera, mode: 'perspective' } });
+    const data = await plugin.builders.data.rawData({ data: P53, label: '1tup' });
+    const trajectory = await plugin.builders.structure.parseTrajectory(data, 'mmcif');
+    const model = await plugin.builders.structure.createModel(trajectory);
+    const structure = await plugin.builders.structure.createStructure(model);
+    const { center, radius } = (structure.data as Structure).boundary.sphere;
+    let time = now();
+    const frames = async (ms: number) => {
+      for (const start = now(); now() - start < ms; ) {
+        canvas.commit(true);
+        canvas.requestDraw();
+        canvas.tick((time += 1000) as now.Timestamp, { isSynchronous: true });
+        await new Promise((resolve) => setTimeout(resolve, 20));
+      }
+    };
+    /** the triangles of the finest level each unit has: what is exported */
+    const add = async (lodTolerance: number) => {
+      const added = await plugin.builders.structure.representation.addRepresentation(structure, {
+        type,
+        typeParams: { ...Finest, resolution: 1, tryUseGpu: false, lodTolerance, lodMemory: 0.01 },
+      } as never);
+      canvas.commit(true);
+      return added;
+    };
+    const getDrawCount = () => {
+      let count = 0;
+      for (const o of canvas.getRenderObjects()) count += o.values.drawCount.ref.value as number;
+      return count;
+    };
+    const whole = await add(0);
+    const wholeCount = getDrawCount();
+    await plugin.build().delete(whole.ref).commit();
+
+    canvas.camera.setState({
+      target: center,
+      position: Vec3.add(Vec3(), center, Vec3.create(0, 0, radius * 40)),
+      up: Vec3.create(0, 1, 0),
+    });
+    const added = await add(Tolerance);
+    await frames(100);
+    const coarsest = getDrawCount();
+    expect(coarsest).toBeLessThan(wholeCount / 2);
+    const release = await canvas.holdFinestLevels();
+    const held = getDrawCount();
+    expect(held).toBeGreaterThanOrEqual(wholeCount);
+    await frames(2500);
+    expect(getDrawCount()).toBe(held);
+    release();
+    release();
+    await frames(3000);
+    expect(getDrawCount()).toBe(coarsest);
+
+    // given up: nothing held
+    const abort = new AbortController();
+    const aborted = canvas.holdFinestLevels(abort.signal);
+    abort.abort(new Error('no more'));
+    await expect(aborted).rejects.toThrow('no more');
+    await frames(3000);
+    expect(getDrawCount()).toBe(coarsest);
+
+    // updated while held: made again at the finest, not left at the coarsest it starts from
+    const { type: old, ...rest } = added.cell!.transform.params as { type: { name: string; params: object } };
+    const other = { ...old, params: { ...old.params, resolution: 1.5, linearSegments: 6 } };
+    const holding = canvas.holdFinestLevels();
+    await plugin
+      .build()
+      .to(added.ref)
+      .update({ ...rest, type: other } as never)
+      .commit();
+    canvas.commit(true);
+    (await holding)();
+    const releaseOther = await canvas.holdFinestLevels();
+    const otherHeld = getDrawCount();
+    releaseOther();
+    const releaseBefore = await canvas.holdFinestLevels();
+    await plugin
+      .build()
+      .to(added.ref)
+      .update({ ...rest, type: old } as never)
+      .commit();
+    await canvas.whenLevelsMade();
+    expect(getDrawCount()).toBe(held);
+    expect(otherHeld).not.toBe(held);
+    expect(otherHeld).toBeGreaterThan(coarsest * 2);
+    releaseBefore();
+  } finally {
+    plugin.dispose();
+  }
+}
+
+/** A cartoon and a surface made without a canvas have their finest level alone, and their levels in one attached after */
+async function expectLevelsOnceAttached() {
+  const plugin = await createWebGPUPlugin(DefaultPluginSpec(), { width: Size, height: Size });
+  try {
+    await plugin.init();
+    const data = await plugin.builders.data.rawData({ data: Crambin, label: '1crn' });
+    const trajectory = await plugin.builders.structure.parseTrajectory(data, 'mmcif');
+    const model = await plugin.builders.structure.createModel(trajectory);
+    const structure = await plugin.builders.structure.createStructure(model);
+    const { center, radius } = (structure.data as Structure).boundary.sphere;
+    const detached = plugin.detachCanvas3d()!;
+    const add = async (type: string, typeParams: object) => {
+      const added = await plugin.builders.structure.representation.addRepresentation(structure, {
+        type,
+        typeParams: { tryUseGpu: false, ...typeParams },
+      } as never);
+      return added.cell!.obj!.data.repr as Representation<Structure>;
+    };
+    const count = (repr: Representation<Structure>) =>
+      repr.renderObjects.reduce((n, o) => n + (o.values.drawCount.ref.value as number), 0);
+    const surface = { quality: 'custom', resolution: 1, tryUseGpu: false };
+    const reprs = [await add('cartoon', Finest), await add('gaussian-surface', surface)];
+    const counts = reprs.map(count);
+    expect(counts).toEqual([
+      count(await add('cartoon', { ...Finest, lodTolerance: 0 })),
+      count(await add('gaussian-surface', { ...surface, lodTolerance: 0 })),
+    ]);
+
+    plugin.attachCanvas3d(detached.canvas3d, detached.canvas3dContext!);
+    const canvas = plugin.canvas3d!;
+    await canvas.graphics.resources.pending.whenReady();
+    canvas.camera.setState({
+      target: center,
+      position: Vec3.add(Vec3(), center, Vec3.create(0, 0, radius * 40)),
+      up: Vec3.create(0, 1, 0),
+    });
+    expect(await canvas.whenLevelsMade({ anew: true })).toBe(true);
+    // the coarsest alone, as far off as this
+    for (let i = 0; i < reprs.length; ++i) expect(count(reprs[i])).toBeLessThan(counts[i] / 2);
+    expect(canvas.graphics.takeErrors?.() ?? []).toEqual([]);
+  } finally {
+    plugin.dispose();
+  }
+}
+
+/**
+ * A structure whose size gives a cartoon a low quality (`auto`) has it as fine as a medium one's up close, from far off
+ * its coarsest level alone; held for an export at the level about as fine as its size's quality
+ */
+async function expectAutoRefined() {
+  const plugin = await createWebGPUPlugin(DefaultPluginSpec(), { width: Size, height: Size });
+  const thresholds = { ...DefaultQualityThresholds };
+  try {
+    await plugin.init();
+    const canvas = plugin.canvas3d!;
+    canvas.setProps({ camera: { ...canvas.props.camera, mode: 'perspective' } });
+    const data = await plugin.builders.data.rawData({ data: P53, label: '1tup' });
+    const trajectory = await plugin.builders.structure.parseTrajectory(data, 'mmcif');
+    const model = await plugin.builders.structure.createModel(trajectory);
+    const structure = await plugin.builders.structure.createStructure(model);
+    const { center, radius } = (structure.data as Structure).boundary.sphere;
+    const look = (distance: number) =>
+      canvas.camera.setState({
+        target: center,
+        position: Vec3.add(Vec3(), center, Vec3.create(0, 0, distance)),
+        up: Vec3.create(0, 1, 0),
+      });
+    const show = async (typeParams: object) => {
+      const added = await plugin.builders.structure.representation.addRepresentation(structure, {
+        type: 'cartoon',
+        // the trace alone: the nucleotides' quality is the size's
+        typeParams: { visuals: ['polymer-trace'], tryUseGpu: false, ...typeParams },
+      } as never);
+      canvas.commit(true);
+      const count = () => canvas.getRenderObjects().reduce((n, o) => n + (o.values.drawCount.ref.value as number), 0);
+      return { count, remove: () => plugin.build().delete(added.ref).commit() };
+    };
+    const image = async () => Array.from((await plugin.getImageRaw({ width: Size, height: Size })).data);
+
+    const run = async (typeParams: object) => {
+      look(radius * 40);
+      const shown = await show(typeParams);
+      const far = shown.count();
+      const release = await canvas.holdFinestLevels();
+      const held = shown.count();
+      release();
+      look(radius * 0.15);
+      expect(await canvas.whenLevelsMade()).toBe(true);
+      const near = { count: shown.count(), image: await image() };
+      await shown.remove();
+      return { far, held, near };
+    };
+    const whole = { quality: 'custom', lodTolerance: 0, detail: 0, doubleSided: false };
+    const medium = await run({ ...whole, linearSegments: 8, radialSegments: 12 });
+    const lower = await run({ ...whole, linearSegments: 2, radialSegments: 4 });
+    const lowest = await run({ ...whole, linearSegments: 1, radialSegments: 2 });
+
+    DefaultQualityThresholds.lowestElementCount = 0;
+    const autoLowest = await run({});
+    expect(autoLowest.far).toBe(lowest.far);
+    expect(autoLowest.held).toBe(lowest.far);
+    expect(autoLowest.near.count).toBeGreaterThan(lowest.far * 2);
+    expect(autoLowest.near.image).toEqual(medium.near.image);
+
+    DefaultQualityThresholds.lowestElementCount = Infinity;
+    DefaultQualityThresholds.lowerElementCount = 0;
+    const autoLower = await run({});
+    expect(autoLower.far).toBe(lowest.far);
+    expect(autoLower.held).toBeGreaterThanOrEqual(lower.far);
+    expect(autoLower.held).toBeLessThan(medium.far / 2);
+
+    // every level at load: no finer than its size's quality
+    const atLoad = await run({ lodOnDemand: false });
+    expect(atLoad.far).toBeLessThan(medium.far / 2);
+    expect(atLoad.near.count).toBe(atLoad.far);
+  } finally {
+    Object.assign(DefaultQualityThresholds, thresholds);
+    plugin.dispose();
+  }
+}
+
+/** A small structure's cartoon with the default props has every level at once: no frame of it drawn coarse */
+async function expectSmallWhole() {
+  const plugin = await createWebGPUPlugin(DefaultPluginSpec(), { width: Size, height: Size });
+  MeshLevelsOnDemand.minResidues = minResidues;
+  try {
+    await plugin.init();
+    const data = await plugin.builders.data.rawData({ data: Crambin, label: '1crn' });
+    const trajectory = await plugin.builders.structure.parseTrajectory(data, 'mmcif');
+    const model = await plugin.builders.structure.createModel(trajectory);
+    const structure = await plugin.builders.structure.createStructure(model);
+    const getLevels = async (typeParams: object) => {
+      const added = await plugin.builders.structure.representation.addRepresentation(structure, {
+        type: 'cartoon',
+        typeParams: { tryUseGpu: false, ...typeParams },
+      } as never);
+      const repr = added.cell!.obj!.data.repr as Representation<Structure>;
+      let count = 0;
+      for (const o of repr.renderObjects) count += o.values.drawCount.ref.value as number;
+      await plugin.build().delete(added.ref).commit();
+      return count;
+    };
+    const byDefault = await getLevels({});
+    expect(byDefault).toBe(await getLevels({ lodOnDemand: false }));
+    expect(byDefault).toBeGreaterThan(await getLevels({ lodTolerance: 0 }));
+    // as a large one's: the coarsest alone
+    MeshLevelsOnDemand.minResidues = 0;
+    expect(await getLevels({})).toBeLessThan(byDefault / 4);
+  } finally {
+    MeshLevelsOnDemand.minResidues = 0;
+    plugin.dispose();
+  }
+}
+
 describe.skipIf(!WebGPU.module)("a cartoon's levels of detail", () => {
+  it(
+    "of a structure of a low quality by its size are a medium one's up close",
+    { tags: ['medium'], timeout: 120_000 },
+    () => expectAutoRefined(),
+  );
+
+  it('are made once a canvas is attached, the finest alone before', () => expectLevelsOnceAttached(), 60_000);
+
+  it('of a small structure are all made at load', () => expectSmallWhole(), 60_000);
+
+  it.each(['cartoon', 'gaussian-surface'] as const)(
+    'held at the finest for an export, from far off and over the memory, till released: %s',
+    { tags: ['medium'], timeout: 120_000 },
+    (type) => expectFinestHeld(type),
+  );
+
   it(
     'in an image taken at once after the view moved, waits for the levels its view wants',
     { tags: ['medium'], timeout: 120_000 },

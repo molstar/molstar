@@ -53,6 +53,7 @@ function setup(keepPlacedCamera = true) {
   const graphics = createWebGPUContext(createStubDevice(), {
     width: 64,
     height: 64,
+    drawsInBundles: true,
     fragDepthInBundles: true,
     viewportOutsideTarget: true,
   });

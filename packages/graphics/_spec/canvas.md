@@ -54,9 +54,92 @@ takes from it.
   a `static-frame`'s CSS px times the pixel ratio rounded as a `relative-frame`'s shares are. Why: per-pixel buffers
   (the sphere raster's visibility, the pick's targets) are sized from it, and a fractional ratio (1.7) made their sizes
   fractional.
-- **`create` sizes the passes to the drawing buffer** (`Passes.syncSize`): nothing done where the size is theirs. Why: a
-  canvas sized after its context was made, and before its `Canvas3D`, drew nothing until a resize; the passes may be
-  shared with other views.
+- **The passes are sized wherever the viewport is taken from the drawing buffer** (`Passes.syncSize`), `create`
+  included: nothing done where the size and the pick's ratio are theirs. Why: a canvas sized after its context was made,
+  and before its `Canvas3D`, drew nothing until a resize; the passes may be shared with other views.
+- **A view has a number by its values** (`LodView.version`, `createViewNumbers`): its planes, its levels' scales and the
+  model scale compared once, as it is set (`Renderer.update`); the same values the same number, whatever the camera, the
+  pass or the frame. What is made for a view (culled lists, visible rows, recorded draws, the levels it wants) is kept
+  by that number and compares nothing else of it. Why: a dozen places compared planes, matrices and frames each in its
+  own way, and each missed another case. A view of the last two frames keeps its number, however many they set (each
+  screen object has a camera): what a frame culled is what its passes draw.
+- **What was culled is drawn only for the view it is of** (`MergedCuller.view`; the CPU's lists once a frame and view,
+  `CullView.isOf`): every pass that draws a view but a frame's first asks for it, no pass open
+  (`Renderer.prepareCullView`: a pick, illumination's iterations and its thickness), and an object culls where its lists
+  are of another view (a ray's pick culled its own) or of none: it changed since (its clip objects and transient
+  transform too, which no update of it tells), or its copies' slots were moved (`particle-store.md`, a list's poses held
+  once: also by what another canvas let go). Why: the pick went through it, its marks were gone till a frame was drawn,
+  and its glow was missing in the accumulated image; and by the number, a mark over a still view or a further iteration
+  culls nothing.
+- **Marks redrawn over a frame are culled as it was**, by its depth levels (`MarkingPass.redraw`, `prepareCull`), not as
+  a further view against none. Why: the outline of a hidden copy is drawn too (a ghost), so copies the frame left out as
+  hidden showed theirs once marks were redrawn after a ray's pick, and were gone again with the next frame.
+- **What is shown has a number, and a cull against the depth of before holds for the same number only**
+  (`HiZPass.setShown`, `OcclusionPyramid.now`): the view (`Camera.viewVersion`), the objects (`Scene.contentVersion`),
+  the props set and the frames of an animation or XR. The objects' advances where one is shown, hidden, added, removed,
+  updated, moved (a drag too), clipped or made transparent, or a member's geometry is another; not by a mark or picking,
+  nor by what culls and draws write into an object (`DrawTable.hasChangedMembers`). Why: a still view culls nothing
+  again, so what was left out behind an object stayed missing at rest once that was hidden, moved or clipped. The levels
+  of before are kept, as those of another number, not cleared: each frame of a drag or a trajectory would be drawn with
+  nothing hidden.
+- **A still view's cull holds once what it left out cannot be in view** (`createCulledAgainst`): once a second phase
+  tested that against the frame's own depth (the page store's), else once made against settled levels
+  (`OcclusionPyramid.isSettled`): of the number shown now, and built after others of it. Why after others: the first
+  such levels are of a frame culled against older ones, which can lack occluders. Where no second phase runs (stereo,
+  XR, `hiZ.twoPhase` off) a frame is asked for while the levels are of another number (after `frameStarted`, in which a
+  host may change that), for the CPU's test as they are read back, or failed to be (`HiZPass.takeCatchUp`): what comes
+  into view shows a frame late.
+- **At most four frames in a row only follow the one before, the last culled by the frustum alone**
+  (`FrameRequests.requestFollowUp`). Why: a host that writes in each `frameStarted` makes every frame one of another
+  number than its levels, so each asked for the next, without end; the last must hide nothing by what was before it, or
+  what it lacks stays missing.
+- **A frame that gives no levels is culled by the frustum alone** (`DrawPass.planScene`): its depth in no texture (drawn
+  straight to the drawing buffer, opaque and blended), or no opaque object to draw (`Scene.hasOpaque`). Why: neither a
+  second phase nor a next frame finds what the levels of the frame before hide and this view shows (the effects turned
+  off as the camera moved last, the one opaque object hidden or made transparent).
+- **What was culled with the CPU's test stands for no later frame** (`createCullView`), nor do the draws recorded of it
+  (a snapshot's `occlusionTest`). Why: its lists lack what was hidden then, and at the same view a frame culled by the
+  frustum alone (above), or one with the test turned off, would keep them.
+- **What a frame culls is submitted before its passes are recorded** (`GpuCulling.prepare`), once, and only where
+  something is culled anew (a sample or a view at rest takes what stands: nothing to submit). Why: the GPU culls while
+  the CPU records the passes; all of it submitted at the frame's end, a frame of a full cell drawn alone took 2 ms of 25
+  longer. What the culls wrote is read after the frame is recorded: each read begun within it submitted on its own (11
+  submissions a frame), and read a frame's second phase as another's.
+- **What pays off at rest alone, and changes no image, is done once a view rested, no frame drawn for it**
+  (`createViewRest`: draws without instances left out of its lists, `recordsCompact`). Why: no frame of it may follow
+  the one that culled it, but marks over it and picks draw its lists, each empty draw with them.
+- **What a cull reads back asks for a frame only where one would differ** (a room to grow, other draws, a level or a
+  page wanted): reading it is quiet work (`PendingWork.track`), which no frame follows, but `whenReady` waits for from
+  the cull on. The last cull's is always read, those before it as they can be, by the kind of view: a frame's, another
+  of a frame, an image's (`createCullReads`). Why: the canvas draws again as pending work settles, and each of two culls
+  of a frame (illumination: its input by the depth of before, its thickness without) takes the other's place, so both
+  are new in every frame: a view at rest was drawn without end. A view read a few times only would rest too, but not
+  find what changed after.
+- **A frame's jittered samples are culled as its unjittered view**, a camera's (`setJitterCullView`) and a stereo one's
+  eyes, whose joint view stays (`StereoCamera.update`; a host's own view offset is no sample's, followed). Why: one cull
+  for all of them, and a view that is another at every sample is never at rest: its levels were told and its samples
+  begun again without end.
+- **All of a frame is of the view it began with**: a sample's jitter changes the projection alone, by the view and lens
+  last updated (`Camera.updateOffset`, `StereoCamera.updateOffset`), so a camera a host moves in `frameStarted` is the
+  next tick's. Without the jitter it is that view again to the bit, also after samples of no view (a viewport without a
+  size, a state without one: `Camera.update` keeps all of the view before). Why: a sample made its matrices from the
+  state, so the samples after a move were of another view than what was culled, and the tick after found nothing
+  changed: the picture stayed a blend of both.
+- **What a host changes in `frameStarted` is that frame's**: where it moves the camera and updates it, the frame is
+  culled for the new view (also where the host picked before that), the eyes, the scale line and the views told in
+  `frameDrawn` made again; and what the levels are primed from (`OccluderGrid`) is taken after it. A further sample or
+  iteration is then over ones of the view before, for that one frame: the next tick begins them again. Why: nothing
+  follows such a frame, so what was made before the event stayed at rest: copies missing behind an object hidden there,
+  a scale line of the view before.
+- **The camera's matrices change where it counts a move, and only there** (`Camera.viewVersion`; a sample's jitter
+  apart): a move too small to be one (a damped move's last steps) leaves them as they were, to the bit. So what is made
+  for a view (a cull, the levels, a recording) is compared with it exactly.
+- **A move is found by that count since the last frame drawn** (`ViewHistory.hasMoved`), not by the tick's own
+  `Camera.update` alone. Why: any update between frames (a host's, a view prepared, a warm-up's eyes) took the change
+  the tick asks for. To another view and back counts too: a frame may have been of the one between, or a pick.
+- **What is not of the canvas's view is culled without its levels**: a ray's pick, and each iteration of an illuminated
+  image (`ImagePass.clearOcclusion`), between which the canvas draws and sets its own on the renderer they share. Why:
+  they hide what the ray or the image sees.
 
 ## 2. The overlay and the screen layer
 
@@ -69,7 +152,7 @@ takes from it.
   keep.
 - **Asked of it apart**: what picks (`isPicked`: also pick-only objects and those of alpha 0) and what it holds
   (`hasObjects`). Why: an object that draws nothing may still be picked.
-- **Where no frame draws it, its picking stands alone**: the pick culls its objects for the view (`prepareOverlayCull`),
+- **Where no frame draws it, its picking stands alone**: the pick culls its objects for the view (`preparePickCull`),
   and a frame without it clears the depths its picking tests. Why: both are otherwise what the last draw left, of an
   earlier view.
 - **Prepared both ways**: while it holds objects, preparing plans the frames with it drawn and without it; a state that
@@ -98,8 +181,8 @@ An image pass (`ImagePass`, `Canvas3D.getImagePass`) draws the canvas's scene wi
   is the viewer's, for depth while moving, and is set where an image is to show the viewer's view.
 - **Its CSS pixels are the canvas's, as laid out** (`ScreenHelper.pixelScale`: the frame's height over the canvas's,
   times the scale the view is shown at, §4): lines, fixed-size labels and gizmos, the axes, the scale line and
-  occlusion's levels take the share of it they take on the canvas. Why: an export looks like the canvas, larger, and the
-  same whether the view is shown small or whole.
+  occlusion's levels take the share of it they take on the canvas, and layers by size on screen change where they do
+  there. Why: an export looks like the canvas, larger, and the same whether the view is shown small or whole.
 - **One laid-out height** (`ImageTiles.laidOutHeight`), for the render, the tiles' reach and Struct\*'s export plan; the
   scale read at each render. Why: another in one of them shows the tiles' seams in the occlusion; a pass is kept between
   renders.
@@ -123,8 +206,8 @@ views on one canvas again at the size each is shown (a zoomable board: its zoom)
 - **Two CSS heights in the shaders**: `uCssHeight`, the view's (`Renderer.setPixelRatio`'s `viewRatio`: not derived from
   `uPixelRatio`, which a pick sets for its own target), for what is sized in its CSS pixels; `uDrawnCssHeight`, the
   device's, for what goes by the pixels drawn, with `LodView`: the levels of detail, a far tube's least width (a pixel:
-  thinner it falls between the pixels' centers), the site colors. Why: a small view needs no more detail than its pixels
-  show, on the canvas and in a small image.
+  thinner it falls between the pixels' centers), the site colors, and on the canvas the layers by size on screen. Why: a
+  small view needs no more detail than its pixels show, on the canvas and in a small image.
 - **Not the pointer**: the size of the pick targets, the pick padding and `preferAtomPixelPadding` stay. Why: a finger
   is as large at any zoom.
 - **Cheap at each step of a zoom**: uniforms and the scale line; no target made, nothing compiled.

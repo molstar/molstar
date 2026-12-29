@@ -16,29 +16,33 @@ import type { PassTargets } from './pass-targets.js';
 import { createRenderPassAttachments, type RenderPassAttachments } from '@molstar/graphics/gl/render-pass-attachments';
 import type { Renderer } from '@molstar/graphics/gl/renderer';
 import type { Frame } from '@molstar/graphics/gl/renderable';
-
-/** `prepareLayerCulls` of the overlay alone: also of a pick's, where no frame draws it but it can be picked */
-export function prepareOverlayCull(renderer: Renderer, camera: ICamera, helper: Helper, frame: Frame) {
-  const { overlay, screen } = helper;
-  renderer.update(overlay.getCamera(camera, screen.pixelRatio), overlay.scene, frame);
-  renderer.prepareCullView(overlay.scene);
-}
+import type { Scene } from '@molstar/graphics/gl/scene';
 
 /**
  * The overlay's and the screen layer's objects culled on the GPU (a merged object culled there draws no CPU lists) for
- * their cameras of `camera` (`Renderer.prepareCullView`), no pass open: before the layers are drawn or picked. A pick
- * of the drawn camera draws the draw's (the same planes; `PickHelper` where the overlay is not drawn), a ray's culls its
- * own (`picking`: also an overlay only picked)
+ * their cameras of `camera`, those that hold no lists of the view (`Renderer.prepareCullView`), no pass open: before the
+ * layers are drawn or picked (`picking`: also an overlay no frame draws, but that can be picked)
  */
 export function prepareLayerCulls(renderer: Renderer, camera: ICamera, helper: Helper, frame: Frame, picking = false) {
   const { overlay, screen } = helper;
-  if (overlay.isEnabled || (picking && overlay.isPicked)) prepareOverlayCull(renderer, camera, helper, frame);
+  if (overlay.isEnabled || (picking && overlay.isPicked)) {
+    renderer.update(overlay.getCamera(camera, screen.pixelRatio), overlay.scene, frame);
+    renderer.prepareCullView(overlay.scene);
+  }
   if (screen.isEnabled) {
     screen.forEach(camera, (scene, screenCamera) => {
       renderer.update(screenCamera, scene, frame);
       renderer.prepareCullView(scene);
     });
   }
+}
+
+/** What is picked and culled on the GPU culled for `camera`: the scene's objects, as its layers' (`prepareLayerCulls`) */
+export function preparePickCull(renderer: Renderer, camera: ICamera, scene: Scene, helper: Helper, frame: Frame) {
+  // a pick asks for nothing: the objects that go by a view keep the drawn one's
+  renderer.update(camera, scene, frame, false);
+  renderer.prepareCullView(scene.primitives);
+  prepareLayerCulls(renderer, camera, helper, frame, true);
 }
 
 /**

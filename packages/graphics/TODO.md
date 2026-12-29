@@ -2,8 +2,10 @@
 
 ## Particle page store
 
-- The store's leaf-page requests (`paged-cull-wants`) and its predicted records ignore an object's distance range: pages
-  written and room kept for copies the cull drops (a far layer asking for near leaves).
+- The store's leaf-page requests (`paged-cull-wants`) ignore an object's distance range: pages written and room kept for
+  copies the cull drops (a far layer asking for near leaves).
+- A scene's bounds differ on and off the store (`MG_1184`: radius 2,239 and 2,532 Å, centers 190 Å apart), so does the
+  view a camera reset gives: off it the objects' spheres together, on it the store's own.
 - An update interrupted after a reset (a member that fails to build, a cancelled task) keeps `list` and `currentProps`
   of the list before it, so the next update diffs against pages the empty store no longer has
   (`repr/particles/representation/target/paged.ts`, `update`): take the new list's identity at the reset, or reset again
@@ -30,14 +32,51 @@
 - Not compared on and off the store: trajectories, shapes, volumes, wiggle, illumination, stereo.
 - Switching a representation from off the store to on it has crashed the viewer's controls once (reading `color` of the
   particle representation's params): not looked into.
-- A copy's resident data is 44 bytes (1,385 MB in the full yeast cell); 12 of them index words that may be derivable.
+- The store holds a copy's pose twice, as stored and as drawn (496 and 963 MB in the full yeast cell): the rotations as
+  stored could be let go once composed (240 to 350 MB), a second layout of a page.
+- The store's lists of drawn copies hold room for a frame that hides nothing (1,110 MB in the full yeast cell, 21 used
+  by a view at rest): less of it leaves copies out of a frame.
+- What a page is of keeps the placement of the last layer that asked (`StoreNumbers.getContents`), and with it what that
+  layer holds, once the layer is gone and another draws the list still.
+- A list a page store refuses as it is added (rotations in a store without) leaves its pages' numbers taken.
 - The occluder pass takes 3 to 5 ms of GPU time in `isg_mature` and `yeast_atoms_3x3x3`, 0.3 in the full cell: unknown.
 - The arena's free pages read back stay short where pages are returned while a read is in flight.
+- `representation-support.ts` predicts the programs of a type's instances together, the renderables decide each by its
+  own (`InstanceStorageLimits`): a wrong prediction compiles at the first draw.
+- Lists of drawn copies grow to their need in up to three frames; an image renders four times at most for it, just
+  enough in what was measured.
 - `tiles.test.ts`' camera cases wait by the real clock and fail in a large parallel run: fake timers.
-- Particle targets have no ball & stick: neither the packs nor the target code have bonds.
+- With illumination a stereo view is drawn by its middle camera, and picked by an eye's that its frames do not update.
+- A stereo view's samples (multi-sampling) are jittered up and down alone: the eyes' shift replaces what a sample moves
+  sideways (`camera/stereo.ts`, `projection[8]`).
+- A host's frame (`renderView` with a plan) after a move takes it: samples and iterations left go on over ones of the
+  view before.
+- The sky and the renderer's view direction, fog switch and orthographic flag go by the camera's state, not by what it
+  last updated to (`Camera.lens`): where a host moves it in `frameStarted` without updating it, one frame draws both.
+- A view offset a host sets on the canvas's camera is lost to the samples' (`clearJitter`): with multi-sampling the view
+  is drawn whole.
+- A chunk of draws that changes each frame is recorded each time where a frame has more than one submission, not drawn
+  directly: `gl/renderer/draw-lists.ts` takes the submissions since it changed for frames. Counting only submissions
+  that drew would do.
+
+## Poses shared by a list's layers
+
+- The full yeast cell off the store holds 2.6 GB on the GPU at its whole view and 3.1 after a tour in and out: what the
+  tour made or grew is kept.
+- WebGL holds an object's rows of its own: its memory was not measured.
+- Off the store, an object of 60 % of a list, one of the other 40 %, then one of all of it hold 1.4 times its poses: the
+  last joins a set only where that holds about half of what it needs, and none is put together with another later.
+- A layer sized by radius shares only with objects of the same runs of particles of one radius.
+- A list moved in place (its arrays written, `InstancePoses.source`) and drawn by a layer made after it is held twice
+  until the layers of before are updated.
+- Poses of more than 64 MB written within a frame a host encodes (`beginFrame({ encoder })`) take the last batch's
+  values: `createCulledPoseExpander` writes its buffers again after a `submit`, which does nothing there.
 
 ## Levels of detail
 
+- Spacefill's instance grid keeps its cells as `sizeFactor` alone is raised (the object's sphere follows), till its
+  geometry is made again: a copy can be culled at the view's edge while a part of its larger atoms is in view. Made
+  again it would cost the geometry a step of the slider.
 - A sphere target's far level of one sphere a copy, from `lodFarPixels` as the surfaces' and cartoons' octahedra, in the
   same sphere objects: its coarsest level is now the chain's last stride (343), about 5,000 spheres a copy of a 1.7
   M-atom target.
@@ -62,12 +101,70 @@
   and sites targets' band params, and levels drawn as their own objects off the store, untested.
 - Regions by what is drawn for spheres' levels, and bands by each part's distance: full regions still.
 - The raster's buffers released as a scene shrinks, by a policy (budget, cooldown).
+- The first wait for a full cell's levels takes 6 to 9 s on the store, close up, of the 10 s `whenLevelsMade` waits
+  (`LevelsWaitMs`): on a busy machine it ends before they are made, and says so (false).
 - Lumps by depth against full detail: the headless harness reads no depth; SSIM and blurred luma stand in.
 - A colour by a data column a copy: one read every kind does.
 - No page on levels of detail in `apps/docs`.
 
+## Ball & stick, cylinders
+
+- Units moved by a state (`unitTransforms`: exploded, spinning) are put back where `cellSize`, `instanceGranularity` or
+  the units' transforms change (`updateUnitsValues`, `createUnitsTransform`); the state applied again would keep them.
+- The bounds of the sticks within units keep to an older size factor or size theme by up to the difference, and are
+  padded by the size factor alone, whatever the sizes (`bond-intra-unit-cylinder.ts`).
+- A large structure's sticks are made at once with its balls: 3J3Q (2.4M atoms, 1,356 chains) appears in about 4 s, in
+  0.4 s as balls, and holds 340 MB of GPU memory more. On demand as particle targets' are.
+- Bonds between units of a structure have no levels: a structure's one draw, at every distance.
+- WebGL draws the sticks of a target of few copies past their end (each dropped in the vertex stage; 32 ms a frame on
+  WebGPU before its cull dropped them).
+- A list with templates gets balls alone on the store, larger ones in place of the sticks.
+- Sticks of balls the raster draws take a draw a member (`MG_1184` 1,130 to 1,430 draws, spacefill's 265): classes for
+  the raster's regions.
+- A pack with templates opens as spheres, not by Automatic Detail: surfaces and cartoons need it flattened.
+- A list's cartoon culled by the CPU (WebGL, or as meshes) draws a grid's cell whole: a few copies of long chains out of
+  view cost up to 27 ms a frame (`isg_mature` from inside, before tubes were culled on the GPU). A structure's units:
+  not measured.
+- Packs open slowly without WebGPU, a cartoon a mesh made on the CPU for each molecule (`MG_1184` 39 s on WebGL2).
+- A streamed pack ordered by tiles does not draw its particles without a target.
+- A target of a trace and no atoms shows as beads in ball & stick over its own cartoon: a layer's fallback range is one
+  for all its targets, not by what the other layers draw of each.
+- Off WebGPU a material's size factor is one for a layer's spheres: a cartoon's atoms (`fallbackSize`) and a volume
+  target's dots in one list could take each other's (by reading, not seen).
+- A pack's bonds are by distance, as a search finds them: the converter could write the source's (metals, alternate
+  locations; none where chains overlap).
+- `sticksUntil` near its most (2), and an ordinary structure's cylinders as quads: not timed.
+- A stick started at its thinner atom reads one size, not two (0.2 ms a frame).
+- A stick's padding is of the sizes before after a change of sizes alone.
+- Without `EXT_clip_control`, an emitter some angstroms behind an object thousands away glows through it
+  (`emissiveDepth`); an emitter hidden far off has no kept test. Cylinders were not looked at in a headset (WebXR).
+
+## Levels of color, cartoons
+
+- Colors by hydrophobicity: nucleotides stored as an atom a residue take the scale's middle color; modified residues not
+  known by name (MLY, CSO) their particle's.
+- Shapes of lines, points and text take no color levels; a level's theme takes its defaults, no palette of one's own.
+- A geometry export is by the theme alone, without color levels; an mmCIF file written of a list gives all atoms of a
+  chain one sequence id.
+- `siteColor` (spacefill's default) and `colorLevels` are two measures, one in place of the other.
+- A surface made on the CPU has its first group's color on its far octahedron; the sphere raster and marking with color
+  levels are untested.
+- A list with templates draws one object a type on the store, two-sided by its first target's quality.
+- Two paths' spheres change level apart: one level a copy on the store, one a sphere off it.
+- `isg_mature` close up is 3 ms slower off the store than on it (26.7 and 23.7 ms), its scene's radius another on the
+  two paths: not looked into.
+- The records' prediction and the kernel's raster size test (`rasterized`) are compared by one placed list, not over
+  random scales, distances and levels.
+- A representation updated after its canvas is detached keeps coarse levels.
+- A tube's shading is by half where a round profile blends into a rectangle in one chain (no such chain seen).
+- The nucleotides' own visuals keep the structure's quality up close in large structures.
+
 ## Vertex arenas
 
+- A surface destroyed while its update waits (for its batch, or a large one's count) is extracted into ranges already
+  freed, then freed again: two surfaces can get one range. Shown with a stand-in extraction, not seen in the app: state
+  updates run one after another, updates not awaited (`updateForCanvas`) could reach it. A destroyed allocation should
+  be skipped.
 - An arena's triangle buffer is made smaller only down to its last range in use (`trimTriangleBuffer`, no compaction): a
   surface in its second half holds the whole. In a test's leavings (1.9 M triangles, 23 MB) 5.8 MB of it was free; at
   most the buffer less that surface, up to the storage buffer limit.
@@ -76,12 +173,13 @@
 
 - A list's density grid holds all its particles: targets a representation does not draw still hide what is behind.
 - A density grid is misplaced where the camera has a scale (XR).
+- Clip objects written into an object's values with no update of it (a host's; representations update): in one phase or
+  stereo culled by the levels of the cut before, and no frame follows for what the new one uncovers.
+- `webgpu-particle-target-levels.test.ts` and `webgpu-level-bands-target.test.ts` set `renderer.gpuCulling`, which is no
+  setting: what they draw with it on and off is the same. The representation's `gpuCulling` is meant.
 - `auto` GPU culling of 500 to 850 targets just over 50,000 copies, and of structures of 500 units on: not measured.
 
 ## Surfaces
-
-- Caps (`solidInterior`) off the store take about 20 ms a frame close to a pack's Gaussian surface, none on it: not
-  profiled.
 
 - Surfaces made on the GPU and structures' surface levels get no volume offset (their finest is not at hand): an offset
   along the normal in the arena's marching cubes (`emitVertex`).
@@ -89,12 +187,16 @@
   view's edge.
 - `createPolymerTraceTubeMesh` builds coarser grids without the width scale: on WebGL a cartoon narrows at each
   boundary.
-- A small target without levels is gone at a grid too coarse for it (crambin at `blobSize` 200, at quality lowest); a
-  structure's unit empty at its coarsest level has nothing far.
+- A small target without levels is gone at a grid too coarse for it (crambin at `blobSize` 200, at quality lowest).
+- A structure's unit empty at its coarsest level has nothing far: scattered atoms (a unit of waters), a small unit of a
+  very large structure at quality `auto` (its grid is the structure's), a small one as a blob surface.
+- Units held to finer grids (`getUnitLevelProps`): structures of very many small units not timed.
 - Coarse models drawn with larger radii, at the model layer: a coarse-grained or Cα model's beads are drawn at an atom's
   radius (thin chains, beads apart). An offset or radius of its own for every surface and spacefill representation;
   where it is set (the model, the size theme, the representations' defaults) is open.
-- Solid interior slow near in the yeast cell (blob and Gaussian): 25 to 29 frames/s and a 2.9 s block once.
+- Caps (`solidInterior`) close up cost 1.2 ms a frame more off the store than on it (the full yeast cell): the
+  vertices', as the surface's own draw; why not found. XR eyes turned against each other are culled by one plane, a cap
+  only the second eye's near cuts missed; a Simularium list's particles out of their box not capped (from reading).
 - Gaussian surfaces at the default quality near in the yeast cell: 31 to 37 ms of the CPU a frame turning.
 - Batches of units of 20 to 50 atoms at 0.4 to 0.5 Å may run short of bricks: extracted again.
 - Sites not quantized (mmCIF) are gathered on the CPU.
@@ -104,10 +206,26 @@
 - The raster's least chunks past the largest buffer (about 67 M) leave copies out; copies at two levels over both culls
   may exceed the room kept for a frame (from reading).
 - A transform set during a switch reaches what is drawn only at its end.
-- What two representations of a list need made once; a representation a copy; one copy of a list's atoms, poses and
-  colors for several representations (set aside: "No sharing yet").
+- What two representations of a list need made once; a representation a copy. (Not one cull for a list's layers:
+  `particle-store.md`.)
+- A list off the store is ordered by molecule, not by place, so its groups of 64 copies are wide (4,600 Å in the median
+  of a yeast cell): close up a quarter of them are looked at for a few copies. By place within a molecule they would be
+  small.
 - The longest blocks of a load: one target of very many copies, a batch's extraction (0.25 to 0.5 s), the arena's table
   ranges once (`allocateTableRange`).
+- A page store's stage rows are keyed by how many objects share it and their counts, not by which (`writeStageRows`): an
+  object replaced by one of the same counts with no cull between leaves the rows of the objects before, and both draw
+  nothing. A representation's objects are made and disposed together, so not reachable today. A version of the parts,
+  advanced as one is attached or detached, in the key.
+- Before a host sets `setPagedStageHooks` (tests alone do): a cull of another view of an object at rest lets go of every
+  stage that view does not reach (`predictedAt` is an object's, not a view's); an object that replaces one is taken to
+  have made the stages that one made (`detach` leaves `making`).
+- With `freezeLevels`, a sphere without levels behind the frozen camera's plane is drawn by neither the raster nor an
+  impostor: the prediction squares a negative distance, the kernel clamps it at 0 (`predictStoreRecords`,
+  `merged-culler.ts`).
+- The prediction's near test on the store has less margin than an f32's error at large coordinates: a single sphere
+  within 0.01 Å of the raster's near distance can be drawn by neither (in a model of the kernel 4 of 182,000 such at
+  5,000 Å, 3,316 at 50,000 Å). Off the store the radius is padded.
 
 ## WebGPU backend
 
@@ -132,5 +250,9 @@
 
 - A worker crashes (access violation, `webgpu-scene-cells` named) in about half of the full WebGPU runs on Windows; not
   reproduced by that file or by its worker's files alone.
-- `color-space/linear/postprocessing/bloom/emissive` on WebGPU drew without part or all of its emissive glow twice,
-  right when run again: cause unknown.
+- `placed-webgpu.test.ts` (`struct/plugin`) times out in about half of the full WebGPU runs on Windows: the sequence
+  viewer's code not imported after 30 s; alone it passes.
+- Thirteen quick tests fail on Windows alone (`model`, `ui`, `struct`, `seq`, `scripts/workspace`, `apps/docs`), most
+  for matching `/` in paths.
+- `page-leftovers` (`ui`) fails by timing: an announcement's frame after the last root is gone puts the announcer's
+  region back on the page (`announce.ts`, `write`).

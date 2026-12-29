@@ -17,11 +17,12 @@ import {
   StorageBufferSpec,
 } from '../compute.js';
 import { UniformSpec } from '../renderable/schema.js';
+import { getScratchBuffer, releaseScratchBuffer } from './scratch.js';
 
 /**
  * The scene cells of a merged object culled on the GPU (`merged-culler.ts`), built on the GPU from the instances' data
  * (`CulledData`): one grid over all instances by position, a grid per size class (`getSceneGrid`, on the CPU from the
- * members' bounds). `scene-cell-bin` (a thread per instance) writes each instance's cell and segment and grows its
+ * members' bounds). `scene-cell-bin` (a thread per instance) writes each instance's cell and grows its
  * cell's box of centers and largest radius by atomics (floats as ordered `u32`s); `scene-cell-spheres` (a thread per
  * cell) writes each cell's sphere from its box, an empty cell's radius negative. The cells are the grids' dense cells,
  * not compacted: their count known on the CPU (no read back), the empty ones a thread of the cell test each
@@ -29,27 +30,37 @@ import { UniformSpec } from '../renderable/schema.js';
 export const SceneCellBinKernel = KernelCode('scene-cell-bin', [64]);
 export const SceneCellSpheresKernel = KernelCode('scene-cell-spheres', [64]);
 
+/** in place of a segment's class: its instances' cells are there, written by another object's build (`PoseHolder.holdCells`) */
+export const PlacedCells = 0xffffffff;
+
 /** u32 words of a cell's box (`cellBoxes`): its centers' min (inverted) and max as ordered bits, its largest radius */
 export const SceneCellBoxWords = 7;
 
 export const SceneCellBinSchema = {
   uInstanceCount: UniformSpec('i'),
+  /** the first vec4 in `segmentData` of the segments the workgroups start in (`getWorkgroupSegments`) */
+  uWorkgroupBase: UniformSpec('i'),
   /** the grids' lower corner (xyz) */
   uSceneMin: UniformSpec('v4'),
   /** per class (column) its cell side's inverse and its dimensions */
   uSceneGrids: UniformSpec('m4'),
   /** per class its first cell */
   uSceneFirsts: UniformSpec('iv4'),
-  /** per segment four vec4s (`CullSegmentFloats`), the first its invariant sphere (the culling's `segmentData`) */
+  /** per segment four vec4s (`CullSegmentFloats`), the first its invariant sphere, its instances (the culling's `segmentData`) */
   segmentData: StorageBufferSpec('vec4<f32>', 'read'),
-  /** per segment its class (`SceneGrid.classes`) */
+  /** 1: `instanceCells` by slot (`PoseHolder.holdCells`), 0: by instance */
+  uSharedCells: UniformSpec('i'),
+  /** per segment its class (`SceneGrid.classes`), or `PlacedCells` */
   cellClasses: StorageBufferSpec('u32', 'read'),
   /** the instances' data (`CulledData`) */
   data: StorageBufferSpec('vec4<f32>', 'read'),
-  /** per instance its cell and segment, written */
-  instanceCells: StorageBufferSpec('vec2<u32>', 'read-write'),
+  /** per instance its cell, written but where it is there */
+  instanceCells: StorageBufferSpec('u32', 'read-write'),
   /** per cell its box (`SceneCellBoxWords`), zeroed before */
   cellBoxes: StorageBufferSpec('atomic<u32>', 'read-write'),
+  /** 1: `groupSpheres` written, a group's sphere (`instance-groups.ts`) */
+  uGroups: UniformSpec('i'),
+  groupSpheres: StorageBufferSpec('vec4<f32>', 'read-write'),
 };
 
 export const SceneCellSpheresSchema = {
@@ -73,8 +84,9 @@ const MaxSceneCells = 1 << 22;
 
 /** The grids of a merged object's scene cells, a grid per size class over the scene's box (`getSceneGrid`) */
 export interface SceneGrid {
-  /** the box's lower corner */
+  /** the box's lower corner and its size */
   readonly min: Vec4;
+  readonly size: Vec4;
   /** per class (column) its cell side's inverse and its dimensions (`uSceneGrids`) */
   readonly grids: Mat4;
   /** per class its first cell (`uSceneFirsts`) */
@@ -147,17 +159,62 @@ export function getSceneGrid(
     grids[k * 4 + 3] = nz;
     cellCount += nx * ny * nz;
   }
-  return { min: Vec4.create(lo[0], lo[1], lo[2], 0), grids, firsts, cellCount, classes };
+  return {
+    min: Vec4.create(lo[0], lo[1], lo[2], 0),
+    size: Vec4.create(ex, ey, ez, 0),
+    grids,
+    firsts,
+    cellCount,
+    classes,
+  };
+}
+
+/**
+ * Whether the cells of `grid` serve the instances of `other` as its own would: its box in that of `grid`, but for an
+ * eighth of it at a side, and not under an eighth as large. Any grid is right, an instance past its box in the nearest
+ * cell (a cell's sphere is of what is in it), but culls worse
+ */
+export function isGridAlike(grid: SceneGrid, other: SceneGrid): boolean {
+  let share = 1;
+  for (let a = 0; a < 3; ++a) {
+    const slack = grid.size[a] / 8;
+    if (other.min[a] < grid.min[a] - slack) return false;
+    if (other.min[a] + other.size[a] > grid.min[a] + grid.size[a] + slack) return false;
+    share *= other.size[a] / grid.size[a];
+  }
+  return share >= 1 / 8;
+}
+
+/** Per member of `radii` its class in `grid`: the first whose cells are its sphere's diameter at least, else the last */
+export function getCellClasses(grid: SceneGrid, radii: ArrayLike<number>): Uint32Array {
+  const out = new Uint32Array(radii.length);
+  for (let s = 0; s < radii.length; ++s) {
+    for (let k = 0; k < SceneCellClasses; ++k) {
+      const inverse = grid.grids[k * 4];
+      if (inverse === 0) continue;
+      out[s] = k;
+      if (2 * radii[s] * inverse <= 1) break;
+    }
+  }
+  return out;
 }
 
 /** What a build reads and writes: the culling's buffers */
 export interface SceneCellTargets {
   readonly instanceCount: number;
+  /** the first vec4 in `segmentData` of the workgroups' segments (`getWorkgroupSegments`) */
+  readonly workgroupBase: number;
   readonly segmentData: ValueCell<StorageBuffer>;
   readonly data: ValueCell<StorageBuffer>;
   readonly instanceCells: ValueCell<StorageBuffer>;
+  /** whether by slot (`PoseHolder.holdCells`), not by instance */
+  readonly isShared: boolean;
   readonly cellSpheres: ValueCell<StorageBuffer>;
+  /** the spheres of the instances' groups (`instance-groups.ts`), written where given */
+  readonly groupSpheres?: ValueCell<StorageBuffer>;
 }
+
+let builders = 0;
 
 /** Builds scene cells on the GPU (`SceneCellBinKernel`), its kernels prepared (`SceneCellKernels`) */
 export interface SceneCellBuilder {
@@ -173,7 +230,10 @@ export interface SceneCellBuilder {
 export function createSceneCellBuilder(compute: ComputeContext): SceneCellBuilder {
   const buffer = (label: string) => ValueCell.create(compute.createBuffer(16, label));
   const cellClasses = buffer('scene cell classes');
-  const cellBoxes = buffer('scene cell boxes');
+  // of a build alone: let go a while after the last (28 B a cell, the yeast cell's 89 MB). Of its own, not all builders':
+  // the builds of a frame are cleared together before their pass
+  const boxesKey = `scene cell boxes ${++builders}`;
+  const cellBoxes = ValueCell.create(getScratchBuffer(compute, boxesKey, 16));
   const ensure = (cell: ValueCell<StorageBuffer>, bytes: number, label: string) => {
     if (cell.ref.value.byteLength >= bytes) return;
     cell.ref.value.destroy();
@@ -181,17 +241,27 @@ export function createSceneCellBuilder(compute: ComputeContext): SceneCellBuilde
   };
   const binValues = {
     uInstanceCount: ValueCell.create(0),
+    uWorkgroupBase: ValueCell.create(0),
     uSceneMin: ValueCell.create(Vec4()),
     uSceneGrids: ValueCell.create(Mat4.zero()),
     uSceneFirsts: ValueCell.create(Vec4()),
+    uSharedCells: ValueCell.create(0),
     segmentData: ValueCell.create(compute.createBuffer(16)),
     cellClasses,
     data: ValueCell.create(compute.createBuffer(16)),
     instanceCells: ValueCell.create(compute.createBuffer(16)),
     cellBoxes,
+    uGroups: ValueCell.create(0),
+    groupSpheres: ValueCell.create(compute.createBuffer(16)),
   };
   // placeholders until `set` binds the culling's buffers
-  const placeholders = [binValues.segmentData.ref.value, binValues.data.ref.value, binValues.instanceCells.ref.value];
+  const noGroups = binValues.groupSpheres.ref.value;
+  const placeholders = [
+    binValues.segmentData.ref.value,
+    binValues.data.ref.value,
+    binValues.instanceCells.ref.value,
+    noGroups,
+  ];
   const spheresValues = {
     uCellCount: ValueCell.create(0),
     cellBoxes,
@@ -211,8 +281,11 @@ export function createSceneCellBuilder(compute: ComputeContext): SceneCellBuilde
       cellCount = grid.cellCount;
       ensure(cellClasses, grid.classes.byteLength, 'scene cell classes');
       cellClasses.ref.value.write(grid.classes);
-      ensure(cellBoxes, cellCount * SceneCellBoxWords * 4, 'scene cell boxes');
+      const boxes = getScratchBuffer(compute, boxesKey, Math.max(16, cellCount * SceneCellBoxWords * 4));
+      ValueCell.updateIfChanged(cellBoxes, boxes);
+      ValueCell.updateIfChanged(binValues.uSharedCells, targets.isShared ? 1 : 0);
       ValueCell.updateIfChanged(binValues.uInstanceCount, instanceCount);
+      ValueCell.updateIfChanged(binValues.uWorkgroupBase, targets.workgroupBase);
       ValueCell.update(binValues.uSceneMin, Vec4.copy(binValues.uSceneMin.ref.value, grid.min));
       ValueCell.update(binValues.uSceneGrids, Mat4.copy(binValues.uSceneGrids.ref.value, grid.grids));
       ValueCell.update(binValues.uSceneFirsts, Vec4.copy(binValues.uSceneFirsts.ref.value, grid.firsts));
@@ -220,6 +293,8 @@ export function createSceneCellBuilder(compute: ComputeContext): SceneCellBuilde
       bind(binValues.segmentData, targets.segmentData);
       bind(binValues.data, targets.data);
       bind(binValues.instanceCells, targets.instanceCells);
+      ValueCell.updateIfChanged(binValues.uGroups, targets.groupSpheres ? 1 : 0);
+      ValueCell.updateIfChanged(binValues.groupSpheres, targets.groupSpheres?.ref.value ?? noGroups);
       bind(spheresValues.cellSpheres, targets.cellSpheres);
     },
     clear: () => cellBoxes.ref.value.clear(0, cellCount * SceneCellBoxWords * 4),
@@ -231,7 +306,7 @@ export function createSceneCellBuilder(compute: ComputeContext): SceneCellBuilde
       bin.destroy();
       spheres.destroy();
       cellClasses.ref.value.destroy();
-      cellBoxes.ref.value.destroy();
+      releaseScratchBuffer(compute, boxesKey);
       for (const b of placeholders) b.destroy();
     },
   };

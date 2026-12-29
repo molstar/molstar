@@ -24,6 +24,7 @@ import {
 } from '../renderable.js';
 import type { MergeRecord } from './merge-key.js';
 import type { MergedCuller } from './merged-culler.js';
+import type { createMergedListShift } from './merged-list-shift.js';
 import type { Merged } from './merged.js';
 
 /** What a merged renderable's marked lists (`createMergedMarkedLists`) read of it */
@@ -43,14 +44,14 @@ export interface MergedMarkedHost {
   isIndexBuilt(i: number): boolean;
   /** the order of a member's built grid (`indexOrders`) */
   readonly indexOrders: readonly (ValueCell<Uint32Array> | undefined)[];
-  /** `lists` shifted to the identity region of the compacted attributes into `out` */
-  shiftLists(lists: MultiDrawBaseData[], out: MultiDrawBaseData[]): MultiDrawBaseData[];
+  /** with a culler: the lists shifted to the identity region of the compacted attributes */
+  readonly listShift: ReturnType<typeof createMergedListShift> | undefined;
 }
 
 /** A merged renderable's marked instances alone (`Renderable.renderMarked`), at the levels of the view of the last cull */
 export function createMergedMarkedLists(host: MergedMarkedHost) {
   const { merged, members, memberCull, culler, syncCullCounts, setSegment, getMemberLod } = host;
-  const { isIndexBuilt, indexOrders, shiftLists } = host;
+  const { isIndexBuilt, indexOrders, listShift } = host;
 
   /** the view of the last cull for the marked lists (`renderMarked`), undefined where not culled by it */
   let markedLod: LodView | undefined;
@@ -85,8 +86,9 @@ export function createMergedMarkedLists(host: MergedMarkedHost) {
     markedKey.add(merged.markerVersion.ref.value);
     markedKey.add(merged.cullVersion.ref.value);
     markedKey.add(merged.values.uObjectTransform.ref.version);
-    // shifted to the identity region (`shiftLists`): moved where the ghost's or raster regions are added
+    // shifted to the identity region (`listShift`): moved where the ghost's or raster regions are added
     markedKey.add(culler ? culler.identityBase : -1);
+    markedKey.add(culler?.slotsVersion ?? 0);
     if (markedKey.isSame()) return;
 
     const levelCount = (merged.cullLevels()?.ref.value as LodLevelsValue | undefined)?.length ?? 0;
@@ -132,7 +134,7 @@ export function createMergedMarkedLists(host: MergedMarkedHost) {
         markedFrustum,
       );
     }
-    markedLists = culler ? shiftLists(markedMdb.list, shiftedMarked) : markedMdb.list;
+    markedLists = listShift ? listShift.shift(markedMdb.list, shiftedMarked) : markedMdb.list;
     markedVersion = getMarkedVersion();
   }
 

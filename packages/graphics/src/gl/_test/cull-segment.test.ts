@@ -20,8 +20,9 @@ import {
   createInstancePositions,
   createSegmentedMdbList,
   getLevelSpread,
-  LevelSpreadLeast,
-  LevelSpreadMost,
+  getLevelSpreadLeast,
+  getLevelSpreadMost,
+  LevelSpread,
   type LodLevelsValue,
   LodView,
   setInstanceSpreads,
@@ -30,7 +31,7 @@ import {
 import { createGraphicsStats } from '../stats.js';
 
 /** a view of a context with integers in shaders (the renderer's `spread`): the levels by stride spread */
-const SpreadView = () => ({ ...LodView(), spread: true });
+const SpreadView = (spread = LevelSpread) => ({ ...LodView(), spread });
 
 /** 20^3 instances 10 Å apart, of spheres of radius 2, in cells of 20 Å, batches of 64 Å (up to 27 cells) */
 function createGrid(): InstanceGrid {
@@ -83,6 +84,7 @@ function referenceDraws(
   cameraPlane: Plane3D,
   clip?: Clip.Objects,
   drop: Clip.SphereClass = Clip.SphereClass.All,
+  spread = LevelSpread,
 ) {
   const draws: number[][] = levels.map(() => []);
   const s = Sphere3D();
@@ -95,8 +97,8 @@ function referenceDraws(
     if (clip && Clip.classifySphere(clip, s) === drop) continue;
     const d = Plane3D.distanceToPoint(cameraPlane, s.center);
     for (let j = 0; j < levels.length; ++j) {
-      // over the instances' spread (`LevelSpread`): a cell at every level its instances may be at
-      const [min, max] = [levels[j][0] / LevelSpreadMost, levels[j][1] / LevelSpreadLeast];
+      // over the instances' spread (`LodView.spread`): a cell at every level its instances may be at
+      const [min, max] = [levels[j][0] / getLevelSpreadMost(spread), levels[j][1] / getLevelSpreadLeast(spread)];
       if (d + s.radius < min || d - s.radius > max) continue;
       const list = draws[j];
       const last = list.length - 2;
@@ -171,6 +173,36 @@ describe('culling a segment', () => {
     expect(draws).toEqual(reference);
     // something drawn, and in the views with levels at more than one level
     expect(reference.flat().length).toBeGreaterThan(0);
+  });
+
+  it("draws by the view's spread, none to the most", () => {
+    const { frustum, cameraPlane } = view(Vec3.create(95, 95, -300), Vec3.create(95, 95, 95));
+    const value = [
+      [0, 600, 600, 1],
+      [600, 1e7, 60, 2],
+    ] as unknown as LodLevelsValue;
+    const lodLevels = ValueCell.create(value);
+    const drawn = [0, LevelSpread, 1].map((spread) => {
+      const mdb = createSegmentedMdbList();
+      const prepared = mdb.prepare(lodLevels, grid.cellCount, false, SpreadView(spread));
+      const stats = createGraphicsStats();
+      mdb.cullSegment({ ...values, lodLevels }, ZeroCullSegment, prepared, cameraPlane, frustum, null, stats, false);
+      const draws = mdb.list.map((l) => {
+        const out: number[] = [];
+        for (let i = 0; i < l.count; ++i) out.push(l.baseInstances[i], l.instanceCounts[i]);
+        return out;
+      });
+      expect(draws, `${spread}`).toEqual(
+        referenceDraws(grid, value, frustum, cameraPlane, undefined, undefined, spread),
+      );
+      return mdb.list.reduce(
+        (n, l) => n + Array.from(l.instanceCounts.slice(0, l.count)).reduce((a, b) => a + b, 0),
+        0,
+      );
+    });
+    // the wider the spread, the more cells at both levels
+    expect(drawn[1]).toBeGreaterThan(drawn[0]);
+    expect(drawn[2]).toBeGreaterThan(drawn[1]);
   });
 
   it("draws an instance at the levels of its own spread distance, given the instances' factors", () => {
@@ -329,6 +361,7 @@ describe('culling a segment', () => {
       mdb.prepare(lodLevels, 1, true, SpreadView()),
       spheres,
       cut,
+      true,
       undefined,
       () => spreads,
     );
@@ -361,6 +394,27 @@ describe('culling a segment', () => {
     // not at every level its sphere reaches: most reach both
     const both = reference.flat().filter((k) => nearest(k) < boundary && nearest(k) + 4 > boundary);
     expect(drawn[0].length + drawn[1].length).toBeLessThan(reference.flat().length + both.length / 2);
+  });
+
+  it("draws the instances a cap's plane cuts without cells, in view alone where asked", () => {
+    const { frustum, cameraPlane } = view(Vec3.create(0, 0, -100), Vec3.create(0, 0, 0));
+    const distance = Plane3D.distanceToPoint(cameraPlane, Vec3.create(0, 0, 0));
+    // at the plane in view, at it far aside, behind it in view
+    const spheres = Float32Array.of(0, 0, 0, 2, 5000, 0, 0, 2, 0, 0, 40, 2);
+    const few = {
+      ...values,
+      instanceCount: ValueCell.create(3),
+      instanceGrid: ValueCell.create({ ...grid, batchCount: 0 }),
+    };
+    const cut = { plane: cameraPlane, frustum, distance, clipObjects: undefined, clipIndex: -1, frame: {} as never };
+    const drawn = (inView: boolean) => {
+      const mdb = createSegmentedMdbList();
+      mdb.cutSegment(few, ZeroCullSegment, mdb.prepare(undefined, 1, true, LodView()), spheres, cut, inView);
+      const [l] = mdb.list;
+      return [l.count, l.baseInstances[0], l.instanceCounts[0]];
+    };
+    expect(drawn(true)).toEqual([1, 0, 1]);
+    expect(drawn(false)).toEqual([1, 0, 2]);
   });
 
   it('draws the instances of a cell across the distance range or two levels of ranges one by one, with their spheres', () => {

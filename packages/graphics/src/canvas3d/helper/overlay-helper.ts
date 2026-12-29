@@ -5,6 +5,7 @@
  * @author David Sehnal <david.sehnal@gmail.com>
  */
 
+import type { Plane3D } from '@molstar/core/math/geometry/primitives/plane3d';
 import { Mat4, Vec3 } from '@molstar/core/math/linear-algebra';
 import type { GraphicsContext } from '@molstar/graphics/gl/context';
 import type { GraphicsRenderable } from '@molstar/graphics/gl/renderable';
@@ -71,6 +72,9 @@ export class OverlayCamera implements ICamera {
   forceFull = false;
   scale = 1;
   minTargetDistance = 0;
+  /** its source's, as the levels' plane: an image's and a ray's overlay shows the layers the canvas's does */
+  layerScale: number | undefined = undefined;
+  levelPlane: Plane3D | undefined = undefined;
   disabled = false;
 
   update(source: ICamera, objects: ArrayLike<OverlayObject>, pixelRatio: number) {
@@ -88,6 +92,8 @@ export class OverlayCamera implements ICamera {
     this.forceFull = source.forceFull;
     this.scale = source.scale;
     this.minTargetDistance = source.minTargetDistance;
+    this.layerScale = source.layerScale;
+    this.levelPlane = source.levelPlane;
     this.disabled = source.disabled;
 
     const [near, far] = getPlanes(source, objects, pixelRatio);

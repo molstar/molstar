@@ -11,6 +11,7 @@ import { SortedArray } from '@molstar/core/data/int';
 import { Vec3 } from '@molstar/core/math/linear-algebra';
 import { RuntimeContext } from '@molstar/core/task';
 import { MarkerAction } from '@molstar/core/util/marker-action';
+import type { ValueCell } from '@molstar/core/util/value-cell';
 import { DefaultAssetManager } from '@molstar/core/util/assets';
 import { ParamDefinition as PD } from '@molstar/core/util/param-definition';
 import { CIF } from '@molstar/io/reader/cif';
@@ -27,6 +28,8 @@ import { Theme } from '@molstar/graphics/theme/theme';
 import { Representation } from '../../representation.js';
 import { StructureRepresentationStateBuilder } from '../representation.js';
 import { CartoonRepresentationProvider } from '../representation/cartoon.js';
+import { GaussianSurfaceRepresentationProvider } from '../representation/gaussian-surface.js';
+import { MolecularSurfaceRepresentationProvider } from '../representation/molecular-surface.js';
 import {
   DefaultPolymerTraceMeshProps,
   getPolymerTraceError,
@@ -37,6 +40,7 @@ import {
   PolymerFrameCap,
   PolymerFrameKind,
 } from '@molstar/model/props/computed/polymer-trace/frames';
+import { createTubeMesh } from '@molstar/graphics/geo/geometry/tubes/tube-mesh';
 import { TubeCountItems, TubeHidden, TubeProfile } from '@molstar/graphics/gl/quad-indices';
 import { PolymerTraceTubeVisual, TubePiecePoints } from '../visual/polymer-trace-tube.js';
 import { UnitsRepresentation } from '../units-representation.js';
@@ -83,8 +87,15 @@ function loadP53() {
 
 const Segments = { quality: 'custom', linearSegments: 8, radialSegments: 16 } as const;
 
+/** a context to draw with: levels of detail are made for one */
+const graphics = {
+  capabilities: { fragDepth: true },
+  resources: { ownsTexture: () => true },
+  isProgramSupported: () => false,
+} as any;
+
 /** A cartoon of `structure`; `tube`: its trace alone, drawn from control points (chosen with a context that draws them) */
-async function createCartoon(structure: Structure, props: object, tube = false) {
+async function createCartoon(structure: Structure, props: object, tube = false, context: any = undefined) {
   const provider = CartoonRepresentationProvider;
   await provider.ensureCustomProperties?.attach(propCtx, structure);
   const themeProps = {
@@ -105,11 +116,12 @@ async function createCartoon(structure: Structure, props: object, tube = false) 
               UnitsRepresentation('Polymer trace', ctx, getParams, PolymerTraceTubeVisual as never),
           } as never,
         )
-      : provider.factory({ ...registries }, provider.getParams as never)
+      : provider.factory({ ...registries, graphics: context }, provider.getParams as never)
   ) as Representation<Structure>;
   repr.setTheme(Theme.create(registries, { structure }, themeProps));
   const params = PD.getDefaultValues(provider.getParams(registries as never, structure));
-  const all = { ...params, ...Segments, ...props };
+  // no levels unless asked for
+  const all = { ...params, ...Segments, lodTolerance: 0, ...props };
   await repr.createOrUpdate(all, structure).run();
   return { repr, props: all };
 }
@@ -235,7 +247,7 @@ describe("a cartoon trace's levels of detail", () => {
     plain.repr.destroy();
 
     const tolerance = 2;
-    const { repr } = await createCartoon(structure, { lodTolerance: tolerance });
+    const { repr } = await createCartoon(structure, { lodTolerance: tolerance }, false, graphics);
     const mesh = getTraceMesh(repr);
     const { levels } = mesh;
     expect(levels.length).toBe(4);
@@ -276,13 +288,59 @@ describe("a cartoon trace's levels of detail", () => {
     repr.destroy();
   });
 
+  it('are not made without a context to draw them: the finest alone, the others once there is one', async () => {
+    const structure = await load1crn();
+    const plain = await createCartoon(structure, {});
+    const { repr } = await createCartoon(structure, { lodTolerance: 4 });
+    expect(getTraceMesh(repr).levels.length).toBe(0);
+    expect(getTraceMesh(repr).indices).toEqual(getTraceMesh(plain.repr).indices);
+    // as a canvas attached after a load has it
+    repr.setGraphics!(graphics);
+    await repr.createOrUpdate().run();
+    const version = repr.geometryVersion;
+    expect(getTraceMesh(repr).levels.length).toBe(4);
+    await repr.createOrUpdate().run();
+    expect(repr.geometryVersion).toBe(version);
+    plain.repr.destroy();
+    repr.destroy();
+  });
+
+  it.each([GaussianSurfaceRepresentationProvider, MolecularSurfaceRepresentationProvider])(
+    'of a surface are not made without a context: its quality alone (%#)',
+    async (provider) => {
+      const structure = await load1crn();
+      const count = async (props: object) => {
+        const repr = provider.factory({ ...registries }, provider.getParams as never) as Representation<Structure>;
+        repr.setTheme(
+          Theme.create(registries, { structure }, {
+            colorTheme: { name: 'uniform', params: {} },
+            sizeTheme: { name: 'uniform', params: { value: 1 } },
+          } as never),
+        );
+        const params = PD.getDefaultValues(provider.getParams(registries as never, structure));
+        await repr.createOrUpdate({ ...params, quality: 'custom', resolution: 1, ...props }, structure).run();
+        const { length } = repr.renderObjects;
+        const n = repr.renderObjects.reduce((s, o) => s + (o.values.drawCount.ref.value as number), 0);
+        repr.destroy();
+        return [length, n];
+      };
+      const [objects, triangles] = await count({ lodTolerance: 0 });
+      expect(triangles).toBeGreaterThan(0);
+      expect(await count({ lodTolerance: 4 })).toEqual([objects, triangles]);
+    },
+  );
+
   it('are made and dropped with the tolerance', async () => {
     const structure = await load1crn();
-    const { repr, props } = await createCartoon(structure, {});
+    const { repr, props } = await createCartoon(structure, {}, false, graphics);
     await repr.createOrUpdate({ ...props, lodTolerance: 1 }, structure).run();
     const mesh = getTraceMesh(repr);
     expect(mesh.levels.length).toBe(4);
     expect(mesh.levels.pixelSize).toBe(1);
+    // the band before a level's start by the props, none by default: a switch
+    expect(mesh.levels.fade).toBe(0);
+    await repr.createOrUpdate({ ...props, lodTolerance: 1, lodFade: 0.1 }, structure).run();
+    expect(getTraceMesh(repr).levels.fade).toBe(0.1);
     await repr.createOrUpdate({ ...props, lodTolerance: 0 }, structure).run();
     expect(getTraceMesh(repr).levels.length).toBe(0);
     repr.destroy();
@@ -553,10 +611,87 @@ describe("a polymer trace's frames and its control points", () => {
     expect(getMergedMembers(again).length).toBe(2);
   });
 
+  it('takes flat and flipped faces drawn from control points too', async () => {
+    const structure = await load1crn();
+    const tubes = { ...graphics, isProgramSupported: () => true } as typeof graphics;
+    const { repr } = await createCartoon(structure, { flatShaded: true, flipSided: true }, false, tubes);
+    const [o] = repr.renderObjects;
+    expect(o.type).toBe('tubes');
+    const faces = () => {
+      const { dFlatShaded, dFlipSided } = o.values as Record<string, ValueCell<boolean>>;
+      return [dFlatShaded.ref.value, dFlipSided.ref.value];
+    };
+    expect(faces()).toEqual([true, true]);
+    await repr.createOrUpdate({ flatShaded: false, flipSided: false }).run();
+    expect(repr.renderObjects[0]).toBe(o);
+    expect(faces()).toEqual([false, false]);
+  });
+
+  it('keeps its marks where another context draws it another way', async () => {
+    const structure = await load1crn();
+    const tubes = { ...graphics, isProgramSupported: () => true } as typeof graphics;
+    const { repr } = await createCartoon(structure, {}, false, tubes);
+    const residue = StructureElement.Loci(structure, [
+      { unit: structure.units[0], indices: SortedArray.ofSingleton(3 as StructureElement.UnitIndex) },
+    ]);
+    const average = () => {
+      const [o] = repr.renderObjects;
+      const member = isMergedRenderObject(o) ? getMergedMembers(o)[0] : o;
+      return [o.type, (member.values as { markerAverage: ValueCell<number> }).markerAverage.ref.value];
+    };
+    repr.mark(residue, MarkerAction.Select);
+    const [kind, marked] = average();
+    expect(kind).toBe('tubes');
+    expect(marked).toBeGreaterThan(0);
+    repr.setGraphics!(graphics);
+    await repr.createOrUpdate().run();
+    expect(average()).toEqual(['mesh', marked]);
+    repr.mark(residue, MarkerAction.Deselect);
+    repr.setGraphics!(tubes);
+    await repr.createOrUpdate().run();
+    expect(average()).toEqual(['tubes', 0]);
+  });
+
   it('is the built mesh without a context that draws control points, whatever `tryUseGpu`', async () => {
     const structure = await load1crn();
     const { repr } = await createCartoon(structure, { visuals: ['polymer-trace'], tryUseGpu: true });
     expect(repr.renderObjects.some((o) => o.type === 'tubes')).toBe(false);
     expect(getTraceMesh(repr).indices.length).toBeGreaterThan(0);
+  });
+});
+
+describe("a cartoon trace's bounding sphere", () => {
+  const sizes = {
+    default: {},
+    'a size factor of 2': { sizeFactor: 2 },
+    'tubular helices of a size factor of 1': { sizeFactor: 1, tubularHelices: true },
+    'wide arrows': { sizeFactor: 1, aspectRatio: 10, arrowFactor: 3 },
+  };
+
+  it.each(Object.entries(sizes))('holds the tube and the built mesh, one for both: %s', async (_, props) => {
+    const structure = await load1crn();
+    const spheres = [true, false].map((tube) => async () => {
+      const { repr } = await createCartoon(structure, { ...props, tryUseGpu: tube }, tube);
+      const object = (repr.renderObjects as ReadonlyArray<GraphicsRenderObject>)
+        .flatMap((o) => (isMergedRenderObject(o) ? getMergedMembers(o) : [o]))
+        .find((o) => o.type === (tube ? 'tubes' : 'mesh'))!;
+      const values = object.values as any;
+      const positions: ArrayLike<number> = tube
+        ? createTubeMesh(values.tTube.ref.value.array, structure.units[0].polymerElements.length, 0).vertices
+        : values.aPosition.ref.value;
+      const count = tube ? positions.length / 3 : values.uVertexCount.ref.value;
+      const { center, radius } = values.invariantBoundingSphere.ref.value;
+      let far = 0;
+      for (let i = 0; i < count; ++i) {
+        far = Math.max(
+          far,
+          Math.hypot(positions[3 * i] - center[0], positions[3 * i + 1] - center[1], positions[3 * i + 2] - center[2]),
+        );
+      }
+      expect(far).toBeGreaterThan(5);
+      expect(far).toBeLessThanOrEqual(radius);
+      return { center: Array.from(center as ArrayLike<number>), radius };
+    });
+    expect(await spheres[0]()).toEqual(await spheres[1]());
   });
 });

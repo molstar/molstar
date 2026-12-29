@@ -316,6 +316,8 @@ describe('layers on surfaces', async () => {
   const props = {
     quality: 'custom',
     resolution: 2,
+    // the surface alone: a coarser level's grid is above that resolution
+    lodTolerance: 0,
     smoothColors: { name: 'on', params: { resolutionFactor: 2, sampleStride: 3 } },
   };
   const protein = model.units.find((u) => Unit.isAtomic(u) && u.polymerElements.length > 0)!;

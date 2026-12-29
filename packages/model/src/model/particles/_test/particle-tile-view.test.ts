@@ -307,7 +307,7 @@ describe('particle tile slot view', () => {
       expect(page.start).toBe(tile.base);
       // the tile's list as it is
       expect(page.list).toBe(source.getTile(id, 0));
-      for (let i = 0; i < tile.count; ++i) expect(page.list.keys![i]).toBe(tile.base + i);
+      for (let i = 0; i < tile.count; ++i) expect(Particle.getKey(page.list, i)).toBe(tile.base + i);
     }
     // the same particles as the concatenated view's, by key
     const flat = ParticleTileView.create(set, source, ids, 0).list;

@@ -638,7 +638,7 @@ export function createRenderItem<T extends string>(
   let materialUniforms: { buffer: UniformBuffer; write: UniformBlockWriter } | undefined;
   const materialLayout = useUniformBuffers ? getUniformBlockLayout('material', schema) : undefined;
   if (materialLayout) {
-    const buffer = resources.materialUniformBuffer(materialId, materialLayout);
+    const buffer = resources.materialUniformBuffer(materialId, shaderCode.name, materialLayout);
     materialUniforms = { buffer, write: buffer.createWriter(materialBlockValueEntries) };
     materialUniforms.write();
   }
@@ -751,7 +751,7 @@ export function createRenderItem<T extends string>(
   if (elements && elements.ref.value) {
     elementsBuffer = resources.elements(elements.ref.value);
   }
-  /** items without elements of their own (quads, boxes) draw indexed by the shared indices of their pattern */
+  /** items without elements of their own (quads, lines) draw indexed by the shared indices of their pattern */
   const items = !elementsBuffer && isItemIndexing(shaderCode.itemIndices) ? shaderCode.itemIndices : undefined;
 
   // attribute locations are fixed per schema, so all variants share one vertex array
@@ -832,6 +832,8 @@ export function createRenderItem<T extends string>(
       if (!program.isReady()) program.finalize(true);
       // a program that failed to link never draws (a runtime program's errors are its status, `getProgramStatus`)
       if (program.getErrors()) return;
+      // before the globals, which make it the current one: another program's material is another buffer
+      const programChanged = program.id !== state.currentProgramId;
       if (globals) asWebGLGlobalBindings(globals).apply(program);
       if (program.id === currentProgramId && state.currentRenderItemId === id) {
         program.setUniforms(uniformValueEntries);
@@ -843,7 +845,7 @@ export function createRenderItem<T extends string>(
         program.bindTextures(textures);
       } else {
         if (
-          program.id !== state.currentProgramId ||
+          programChanged ||
           program.id !== currentProgramId ||
           materialId === -1 ||
           materialId !== state.currentMaterialId
@@ -879,7 +881,7 @@ export function createRenderItem<T extends string>(
         state.currentRenderItemId = id;
       }
       // the shared indices of the items' pattern, bound on every draw (shared, and replaced when grown); quads
-      // unindexed past their limit, boxes and lines (no unindexed form) not drawn
+      // unindexed past their limit, lines (no unindexed form) not drawn
       const eb = items
         ? getItemIndices(resources, items).get(drawCount / items.pattern.length)?.buffer
         : elementsBuffer;

@@ -10,7 +10,6 @@ import { BoundaryHelper } from '@molstar/core/math/geometry/boundary-helper';
 import { GridPositions } from '@molstar/core/math/geometry/grid-positions';
 import { Vec3 } from '@molstar/core/math/linear-algebra/3d/vec3';
 import { type RuntimeContext, Task } from '@molstar/core/task';
-import { getSharedSerial } from '@molstar/core/util/array';
 import { mortonOrder3d } from '@molstar/core/data/util/hash-functions';
 import { CustomPropertyDescriptor } from '../custom-property.js';
 import type { Cell } from '@molstar/core/math/geometry/spacegroup/cell';
@@ -939,19 +938,16 @@ export namespace ParticleTiles {
     }
 
     // a tile's list a view of the ordered list's range (kept: the same object a request), its keys its particles'
-    // indices in tile order (`base + i`: a view of the shared serial array); its frames the same particles posed
-    let serial: ReturnType<typeof getSharedSerial> | undefined;
+    // indices in tile order (`base + i`); its frames the same particles posed
     const firstLists = new Map<number, ParticleList>();
     const getFirst = (id: number) => {
       let first = firstLists.get(id);
       if (!first) {
         const tile = tiles.get(id);
         if (!tile) throw new Error(`particle tiles: no tile ${id}`);
-        serial ??= getSharedSerial(n);
-        const keys = new Int32Array(serial.buffer, serial.byteOffset + tile.base * 4, tile.count);
         const view = Particle.range(ordered, tile.base, tile.count, {
           label: `${label ?? 'Particles'} tile ${id}`,
-          keys,
+          firstKey: tile.base,
         });
         first = { ...view, targetMapping: undefined };
         // its bounds: its centers' box padded by its largest radius (by its radii's runs), not a pass over it

@@ -222,6 +222,13 @@ export interface SegmentLodHost {
 export function createSegmentLodWriter(host: SegmentLodHost) {
   const { members, source, segments, getObjectRanges } = host;
   const { sizeTableBases, siteColorTableBases, vertexInstanceOffsets, isoVertexBases } = host;
+  /** member i's group offset in its own segment data, in place of the sites' origin, high and low 16 bits */
+  function writeGroupBase(i: number, array: Float32Array) {
+    const o = (i * SegmentTexels + 4) * 4;
+    array[o] = Math.floor(segments.groupBases[i] / 65536);
+    array[o + 1] = segments.groupBases[i] % 65536;
+  }
+
   /**
    * member i's own (sphere-count-dependent) per-level scales and strides, its first item in the merged items, its
    * quantized centers' origin and scale (spheres' `dSites`; elements 1 to 4 of its segment data), its data's offset by
@@ -257,7 +264,7 @@ export function createSegmentLodWriter(host: SegmentLodHost) {
     array[o + 9] = first % 65536;
     // the member's first entry of the merged size table (`siteType` sizes: the members' tables packed)
     array[o + 10] = sizeTableBases[i];
-    // the member's first entry of the merged second color table (`dSiteColor` 'siteType')
+    // the member's first texel of the merged table of colors by type (`isSiteColorTable`)
     array[o + 11] = siteColorTableBases[i];
     const origin = (member as { uSiteOrigin?: ValueCell<Vec3> }).uSiteOrigin?.ref.value;
     array[o + 12] = origin?.[0] ?? 0;
@@ -282,7 +289,9 @@ export function createSegmentLodWriter(host: SegmentLodHost) {
     const ownQuads = !levels?.ranges && quads && !(member as { dIsoArena?: ValueCell<boolean> }).dIsoArena;
     if (ownRanges || ownQuads) {
       const own = levels && (levels.pixelSize ?? 0) > 0 && !source ? levels : undefined;
-      for (let j = 1; j <= 7; ++j) array[j <= 3 ? o + 23 + j : high + 12 + j - 4] = own ? (own[j]?.[0] ?? Infinity) : 0;
+      // past the last level its end: none of spheres' (their last drawn to any distance), a stick's one level's
+      const end = own && own.length > 0 ? own[own.length - 1][1] : Infinity;
+      for (let j = 1; j <= 7; ++j) array[j <= 3 ? o + 23 + j : high + 12 + j - 4] = own ? (own[j]?.[0] ?? end) : 0;
     } else {
       for (let j = 1; j <= 7; ++j) array[j <= 3 ? o + 23 + j : high + 12 + j - 4] = 0;
     }
@@ -303,7 +312,8 @@ export function createSegmentLodWriter(host: SegmentLodHost) {
     // a surface in the vertex arena: its page table's base a level in place of the strides (spheres' and points'; a
     // level a surface of its own, `LodLevelsValue.isoBases`, else its own), read by the list's level
     // (`segmentIsoTableBase`), and its first vertex of the merged data by vertex in place of the first item, high and
-    // low 16 bits (`segmentIsoVertexBase`; a page store has no data by vertex)
+    // low 16 bits (`segmentIsoVertexBase`; a page store has no data by vertex), and its group offset in place of the
+    // sites' origin, high and low 16 bits (`segmentGroups`)
     if ((member as { dIsoArena?: ValueCell<boolean> }).dIsoArena?.ref.value) {
       const base = getIsoTableBase(member);
       const bases = memberLevels?.isoBases;
@@ -311,6 +321,14 @@ export function createSegmentLodWriter(host: SegmentLodHost) {
       const vertexBase = source?.paged ? 0 : isoVertexBases[i];
       array[o + 8] = Math.floor(vertexBase / 65536);
       array[o + 9] = vertexBase % 65536;
+      writeGroupBase(i, array);
+    } else if ('tCylinder' in member) {
+      // cylinders: no strides, and of one level: their sites' origin and scale (`dCylinderSites`) in the strides of
+      // levels 4 to 7 (`segmentCylinderSites`)
+      for (let j = 0; j < 4; ++j) array[high + 4 + j] = array[o + 12 + j];
+      if (!source?.paged) return;
+      // sticks', drawn from their balls' segments: their groups elsewhere (`segmentGroups`)
+      writeGroupBase(i, array);
     }
   }
   return writeSegmentLod;

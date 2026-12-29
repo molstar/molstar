@@ -12,12 +12,14 @@ import { packIntToRGBArray } from '@molstar/core/util/number-packing';
 import { ParamDefinition as PD } from '@molstar/core/util/param-definition';
 import { ValueCell } from '@molstar/core/util/value-cell';
 import { int32ToFloatBits } from '@molstar/graphics/geo/geometry/center-group';
+import { CylinderStride } from '@molstar/graphics/geo/geometry/cylinders/cylinders';
 import { LineStride } from '@molstar/graphics/geo/geometry/lines/lines';
 import { sizeDataFactor } from '@molstar/graphics/geo/geometry/size-data';
 import { ArenaSurface } from '@molstar/graphics/geo/geometry/arena-surface';
 import { addSphere } from '@molstar/graphics/geo/geometry/mesh/builder/sphere';
 import { Mesh } from '@molstar/graphics/geo/geometry/mesh/mesh';
 import { MeshBuilder } from '@molstar/graphics/geo/geometry/mesh/mesh-builder';
+import { packSiteTypes } from '@molstar/graphics/gl/renderable/site-color';
 import { createRenderObject } from '@molstar/graphics/gl/render-object';
 import { describe, expect, it, vi } from 'vitest';
 import { ObjExporter } from '../obj-exporter.js';
@@ -64,6 +66,73 @@ describe('mesh exporter', () => {
     }
     expect(radii[0]).toBeCloseTo(0.03, 4);
     expect(radii[1]).toBeCloseTo(0.06, 4);
+  });
+
+  it("exports sticks each sized by its start's type", async () => {
+    // two along x at y 0 and 5, from types 1 and 2 to types 2 and 0
+    const data = new Float32Array(2 * CylinderStride);
+    data.set([0, 0, 0, int32ToFloatBits(0), 1, 0, 0, 1, 3, 2, 1, packSiteTypes(1, 2)], 0);
+    data.set([0, 5, 0, int32ToFloatBits(2), 1, 5, 0, 1, 3, 2, 3, packSiteTypes(2, 0)], CylinderStride);
+    const tSize = new Uint8Array(3 * 4);
+    [9, 1, 2].forEach((r, i) => packIntToRGBArray(r * sizeDataFactor, tSize, i * 4));
+    const values = {
+      dGeometryType: ValueCell.create('cylinders'),
+      tCylinder: ValueCell.create({ array: data }),
+      instanceCount: ValueCell.create(1),
+      uVertexCount: ValueCell.create(4),
+      sizeType: ValueCell.create('siteType'),
+      tSize: ValueCell.create({ array: tSize }),
+      uSizeFactor: ValueCell.create(1),
+    };
+    const exporter = new ObjExporter('sticks', Box3D.create(Vec3.create(0, 0, 0), Vec3.create(1, 5, 0)));
+    let mesh: Mesh | undefined;
+    const e = exporter as unknown as {
+      addMeshWithColors: (input: { meshes: Mesh[] }) => Promise<void>;
+      addCylinders: (values: unknown, graphics: unknown, ctx: RuntimeContext) => Promise<void>;
+    };
+    e.addMeshWithColors = async (input) => {
+      mesh = input.meshes[0];
+    };
+    await e.addCylinders(values, undefined, RuntimeContext.Synchronous);
+    const positions = mesh!.vertexBuffer.ref.value;
+    const radii = [0, 0];
+    for (let i = 0; i < mesh!.vertexCount; ++i) {
+      const y = positions[i * 3 + 1];
+      const stick = y < 2.5 ? 0 : 1;
+      radii[stick] = Math.max(radii[stick], Math.hypot(y - stick * 5, positions[i * 3 + 2]));
+    }
+    expect(radii[0]).toBeCloseTo(1, 4);
+    expect(radii[1]).toBeCloseTo(2, 4);
+  });
+
+  it('exports the balls of atoms without bonds at the size they are drawn at', async () => {
+    const getRadius = async (bare: boolean | 'whole') => {
+      const values = {
+        dGeometryType: ValueCell.create('spheres'),
+        dSites: ValueCell.create(false),
+        tPositionGroup: ValueCell.create({ array: Float32Array.of(0, 0, 0, int32ToFloatBits(0)) }),
+        instanceCount: ValueCell.create(1),
+        uVertexCount: ValueCell.create(1),
+        sizeType: ValueCell.create('uniform'),
+        uSize: ValueCell.create(2),
+        tSize: ValueCell.create({ array: new Uint8Array(4) }),
+        uSizeFactor: ValueCell.create(0.25),
+        lodLevels: ValueCell.create(Object.assign([[0, 1, 6, 4, 1]], { bare })),
+      };
+      const exporter = new ObjExporter('balls', Box3D.create(Vec3.create(-2, -2, -2), Vec3.create(2, 2, 2)));
+      let mesh: Mesh | undefined;
+      const e = exporter as unknown as {
+        addMeshWithColors: (input: { meshes: Mesh[] }) => Promise<void>;
+        addSpheres: (values: unknown, graphics: unknown, ctx: RuntimeContext) => Promise<void>;
+      };
+      e.addMeshWithColors = async (input) => {
+        mesh = input.meshes[0];
+      };
+      await e.addSpheres(values, undefined, RuntimeContext.Synchronous);
+      return Math.hypot(...mesh!.vertexBuffer.ref.value.slice(0, 3));
+    };
+    expect(await getRadius('whole')).toBeCloseTo(2, 4);
+    expect(await getRadius(false)).toBeCloseTo(0.5, 4);
   });
 
   it('exports the finest level of detail made of a mesh alone, and no geometry that is a coarser level', async () => {

@@ -2,6 +2,7 @@
  * Copyright (c) 2018-2026 mol* contributors, licensed under MIT, See LICENSE file for more info.
  *
  * @author David Sehnal <david.sehnal@gmail.com>
+ * @author Alexander Rose <alexander.rose@weirdbyte.de>
  */
 
 import { PluginStateObject as SO } from '@molstar/engine/state/objects';
@@ -23,6 +24,7 @@ export function SyncRepresentationToCanvas(ctx: PluginContext) {
     updateVisibility(e.state.cells.get(e.ref)!, e.obj.data.repr);
     e.obj.data.repr.setState({ syncManually: true });
     ctx.canvas3d?.add(e.obj.data.repr);
+    updateMadeMeanwhile(ctx, e.ref);
   });
   events.object.updated.subscribe((e) => {
     if (e.oldObj && SO.isRepresentation3D(e.oldObj)) {
@@ -39,6 +41,7 @@ export function SyncRepresentationToCanvas(ctx: PluginContext) {
       e.obj.data.repr.setState({ syncManually: true });
     }
     ctx.canvas3d?.add(e.obj.data.repr);
+    if (e.action === 'recreate') updateMadeMeanwhile(ctx, e.ref);
   });
   events.object.removed.subscribe((e) => {
     if (!SO.isRepresentation3D(e.obj)) return;
@@ -73,7 +76,8 @@ export function SyncStructureRepresentation3DState(ctx: PluginContext) {
 
 /**
  * Adds the representations that exist to the plugin's canvas, as `SyncRepresentationToCanvas` and
- * `SyncStructureRepresentation3DState` add each when it is made: a canvas attached after a load draws the scene.
+ * `SyncStructureRepresentation3DState` add each when it is made: a canvas attached after a load draws the scene. Each is
+ * then updated for the canvas's context: what was made without one lacks what is made for drawing (levels of detail).
  */
 export function addRepresentationsToCanvas(ctx: PluginContext) {
   const canvas3d = ctx.canvas3d;
@@ -94,6 +98,40 @@ export function addRepresentationsToCanvas(ctx: PluginContext) {
     data.repr.setState(data.state);
     canvas3d.update(data.repr);
   }
+  const making = new Set<string>();
+  for (const cell of ctx.state.data.cells.values()) {
+    if (cell.status === 'pending' || cell.status === 'processing') making.add(cell.transform.ref);
+    updateForCanvas(ctx, cell);
+  }
+  MadeMeanwhile.set(ctx, making);
+}
+
+/** by plugin, the cells being made as its canvas was attached: maybe without the canvas's context */
+const MadeMeanwhile = new WeakMap<PluginContext, Set<string>>();
+
+function updateMadeMeanwhile(ctx: PluginContext, ref: string) {
+  if (MadeMeanwhile.get(ctx)?.delete(ref)) updateForCanvas(ctx, ctx.state.data.cells.get(ref));
+}
+
+/** The representation of `cell` updated for the attached canvas's context, and added again */
+function updateForCanvas(ctx: PluginContext, cell: StateObjectCell | undefined) {
+  const { canvas3d } = ctx;
+  const graphics = canvas3d?.graphics;
+  if (!canvas3d || !graphics || !cell || !SO.isRepresentation3D(cell.obj)) return;
+  const { repr } = cell.obj.data;
+  if (!repr.setGraphics) return;
+  repr.setGraphics(graphics);
+  const updating = repr
+    .createOrUpdate()
+    .run()
+    .then(() => {
+      // not where it is gone or the canvas is another meanwhile
+      if (ctx.canvas3d === canvas3d && SO.isRepresentation3D(cell.obj) && cell.obj.data.repr === repr) {
+        canvas3d.add(repr);
+      }
+    })
+    .catch((e) => console.error('Updating a representation for the attached canvas failed', e));
+  graphics.resources.pending.track(updating, 'representation update for the attached canvas');
 }
 
 /** Removes the scene's representations from `canvas3d` (not destroyed: the scene stays), see `PluginContext.detachCanvas3d`. */

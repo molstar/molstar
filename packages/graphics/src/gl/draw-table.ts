@@ -7,6 +7,7 @@
 
 import { ValueCell } from '@molstar/core/util/value-cell';
 import { type GraphicsRenderable, RenderableState } from './renderable.js';
+import { isScreenLod } from './lod-range.js';
 import { getDrawnBoundingSphere } from './renderable/util.js';
 
 /**
@@ -77,6 +78,8 @@ export enum DrawFact {
   ClipGhost = 1 << 27,
   /** `dGeometryType` 'gaussianSplats': blended back to front by a pass of their own, after the other transparency */
   GaussianSplats = 1 << 28,
+  /** its own range (`uLod`) by size on screen (`LodUnit`): the row's by the view's scale (`LodView.layerScale`) */
+  LodScreen = 1 << 29,
 }
 
 /** The cells `getDrawFacts` and the row's bounds read: a change of any refreshes the row */
@@ -198,6 +201,7 @@ export function getCullFacts(values: Values): number {
   // empty (no levels) where the geometry has none set, as spheres by default
   if ((getValue(values, 'lodLevels') as ArrayLike<unknown> | undefined)?.length) f |= DrawFact.LodLevels;
   if (getValue(values, 'dClipObjects') && !getValue(values, 'dClipping')) f |= DrawFact.ClipCull;
+  if (isScreenLod(values.uLod.ref.value)) f |= DrawFact.LodScreen;
   return f;
 }
 
@@ -310,6 +314,11 @@ export interface DrawTable {
   readonly version: number;
   /** advances when a row's visibility (`DrawState.Visible`, not disposed) changes: objects shown, hidden, added, removed */
   readonly visibleVersion: number;
+  /**
+   * advances when a row changes but for what a mark or picking changes of it: objects shown, hidden, added, removed,
+   * moved, made transparent, cut
+   */
+  readonly drawnVersion: number;
   /** advances with `invalidate` only: with the rows' and values' versions, what a part of the table derived from */
   readonly invalidations: number;
   /** what each slot's object adds to the scene's averages, written with its row (by slot; replaced when growing) */
@@ -334,6 +343,11 @@ export interface DrawTable {
    * change again
    */
   dropChanged(slot: number): void;
+  /**
+   * whether cells of its members changed since the slot's object was updated last (`dropChanged`): a merged object's
+   * (`Renderable.memberCells`), written by their owners; its own values are written by culls and draws too
+   */
+  hasChangedMembers(slot: number): boolean;
   /** the slot of `r`, -1 if not in the table */
   getSlot(r: GraphicsRenderable): number;
   add(r: GraphicsRenderable): void;
@@ -380,12 +394,21 @@ class ValuesObserver implements ValueCell.Observer {
   }
 }
 
-/** What a slot observes: its row's cells and state, all its values, and the volatile ones among them */
+/** What a slot observes: its row's cells and state, all its values, its members' cells, and the volatile ones among them */
 type SlotObservers = {
   readonly row: SlotObserver;
   readonly values: ValuesObserver;
   readonly cells: ValueCell<unknown>[];
+  readonly members: ValuesObserver;
+  readonly memberCells: readonly ValueCell<unknown>[];
   readonly volatile: { readonly cell: ValueCell<unknown>; version: number }[];
+};
+
+/** The bits of a row's word `k` that say what is drawn (`DrawTable.drawnVersion`): not of a mark, nor of picking */
+const getDrawnBits = (k: number) => {
+  if (k === DrawRow.Facts) return ~(DrawFact.MarkerAny | DrawFact.MarkerFull);
+  if (k === DrawRow.State) return ~DrawState.Pickable;
+  return ~0;
 };
 
 /** The value cells of `values` (the entries holding a `ref`) */
@@ -427,6 +450,7 @@ export function createDrawTable(renderables: ReadonlyArray<GraphicsRenderable>):
   let orderDirty = false;
   let version = 0;
   let visibleVersion = 0;
+  let drawnVersion = 0;
   let invalidations = 0;
   let valuesEpoch = 0;
 
@@ -448,6 +472,12 @@ export function createDrawTable(renderables: ReadonlyArray<GraphicsRenderable>):
     if (inChanged[slot] === 1) return;
     if (inChanged[slot] === 0) changed.push(slot);
     inChanged[slot] = 1;
+  };
+  /** the slots with changed cells of their members (`hasChangedMembers`) */
+  let inChangedMembers = new Uint8Array(0);
+  const changedMembers = (slot: number) => {
+    inChangedMembers[slot] = 1;
+    changedValues(slot);
   };
 
   const grow = (min: number) => {
@@ -476,20 +506,19 @@ export function createDrawTable(renderables: ReadonlyArray<GraphicsRenderable>):
       transparencyMin: grown(contributions.transparencyMin),
       opaque: grown(contributions.opaque),
     };
-    const nextQueued = new Uint8Array(next);
-    nextQueued.set(queued);
-    queued = nextQueued;
-    const nextInChanged = new Uint8Array(next);
-    nextInChanged.set(inChanged);
-    inChanged = nextInChanged;
+    queued = grown(queued);
+    inChanged = grown(inChanged);
+    inChangedMembers = grown(inChangedMembers);
     capacity = next;
   };
 
   const isVisibleState = (state: number) => (state & (DrawState.Visible | DrawState.Disposed)) === DrawState.Visible;
+  /** the row being written as it was */
+  const previous = new Uint32Array(DrawRow.Stride);
   const write = (slot: number) => {
     const r = objects[slot];
     const o = slot * DrawRow.Stride;
-    const wasVisible = isVisibleState(bits[o + DrawRow.State]);
+    for (let k = 0; k < DrawRow.Stride; ++k) previous[k] = bits[o + k];
     if (r) {
       const { values } = r;
       const { center, radius } = getDrawnBoundingSphere(values);
@@ -508,7 +537,12 @@ export function createDrawTable(renderables: ReadonlyArray<GraphicsRenderable>):
       for (let k = 0; k < DrawRow.Stride; ++k) bits[o + k] = 0;
       bits[o + DrawRow.State] = DrawState.Disposed;
     }
-    if (isVisibleState(bits[o + DrawRow.State]) !== wasVisible) visibleVersion += 1;
+    if (isVisibleState(bits[o + DrawRow.State]) !== isVisibleState(previous[DrawRow.State])) visibleVersion += 1;
+    for (let k = 0; k < DrawRow.Stride; ++k) {
+      if (((bits[o + k] ^ previous[k]) & getDrawnBits(k)) === 0) continue;
+      drawnVersion += 1;
+      break;
+    }
     rowVersions[slot] += 1;
     version += 1;
   };
@@ -523,17 +557,21 @@ export function createDrawTable(renderables: ReadonlyArray<GraphicsRenderable>):
     }
     // with the members' cells of a merged object: its values change where theirs do (`Renderable.memberCells`)
     const cells = getValueCells(r.values);
-    // not spread: millions of cells with many members
-    if (r.memberCells) for (const cell of r.memberCells) cells.push(cell);
+    const members = new ValuesObserver(slot, changedMembers);
+    const memberCells = r.memberCells ?? [];
     const volatile: SlotObservers['volatile'] = [];
-    for (const cell of cells) {
-      ValueCell.observe(cell, valuesObserver);
-      if (cell.volatile) volatile.push({ cell, version: cell.ref.version });
-    }
+    const observeAll = (of: readonly ValueCell<unknown>[], by: ValuesObserver) => {
+      for (const cell of of) {
+        ValueCell.observe(cell, by);
+        if (cell.volatile) volatile.push({ cell, version: cell.ref.version });
+      }
+    };
+    observeAll(cells, valuesObserver);
+    observeAll(memberCells, members);
     if (volatile.length > 0) withVolatile.add(slot);
     if (RenderableState.isObservable(r.state)) RenderableState.observe(r.state, row);
     else polled.push(slot);
-    return { row, values: valuesObserver, cells, volatile };
+    return { row, values: valuesObserver, cells, members, memberCells, volatile };
   };
 
   const unobserve = (r: GraphicsRenderable, slot: number, o: SlotObservers) => {
@@ -543,6 +581,7 @@ export function createDrawTable(renderables: ReadonlyArray<GraphicsRenderable>):
       if (cell) ValueCell.unobserve(cell, o.row);
     }
     for (const cell of o.cells) ValueCell.unobserve(cell, o.values);
+    for (const cell of o.memberCells) ValueCell.unobserve(cell, o.members);
     withVolatile.delete(slot);
     RenderableState.unobserve(r.state, o.row);
     const p = polled.indexOf(slot);
@@ -586,6 +625,9 @@ export function createDrawTable(renderables: ReadonlyArray<GraphicsRenderable>):
     get visibleVersion() {
       return visibleVersion;
     },
+    get drawnVersion() {
+      return drawnVersion;
+    },
     get invalidations() {
       return invalidations;
     },
@@ -619,7 +661,9 @@ export function createDrawTable(renderables: ReadonlyArray<GraphicsRenderable>):
     },
     dropChanged(slot) {
       if (inChanged[slot] === 1) inChanged[slot] = 2;
+      inChangedMembers[slot] = 0;
     },
+    hasChangedMembers: (slot) => inChangedMembers[slot] === 1,
     getSlot(r) {
       return slots.get(r) ?? -1;
     },
@@ -634,6 +678,7 @@ export function createDrawTable(renderables: ReadonlyArray<GraphicsRenderable>):
       }
       objects[slot] = r;
       slots.set(r, slot);
+      inChangedMembers[slot] = 0;
       observers[slot] = observe(r, slot);
       changedValues(slot);
       enqueue(slot);

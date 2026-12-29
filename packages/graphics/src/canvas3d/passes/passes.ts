@@ -134,11 +134,15 @@ export class Passes {
     return { width: Math.max(drs.width, 2), height: Math.max(drs.height, 2) };
   }
 
-  /** `updateSize` only where the drawing buffer no longer has the targets' size (no work otherwise) */
+  /**
+   * `updateSize` only where the drawing buffer no longer has the targets' size, or its pixel ratio is not the one the
+   * pick's were sized at (no work otherwise)
+   */
   syncSize() {
     const { width, height } = this.targetSize();
     const { colorTarget } = this.draw;
-    if (width !== colorTarget.getWidth() || height !== colorTarget.getHeight()) this.updateSize();
+    const isSized = width === colorTarget.getWidth() && height === colorTarget.getHeight();
+    if (!isSized || !this.pick.isSizedFor(width, height)) this.updateSize();
   }
 
   updateSize() {

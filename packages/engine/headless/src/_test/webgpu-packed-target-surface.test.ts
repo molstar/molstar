@@ -11,7 +11,7 @@ import { ParamDefinition as PD } from '@molstar/core/util/param-definition';
 import { BaseGeometry } from '@molstar/graphics/geo/geometry/base';
 import type { TextureMesh } from '@molstar/graphics/geo/geometry/texture-mesh/texture-mesh';
 import type { StorageBuffer } from '@molstar/graphics/gl/compute';
-import { releaseScratchBuffers } from '@molstar/graphics/gl/compute/scratch';
+import { releaseScratchBuffers, ScratchIdleMs } from '@molstar/graphics/gl/compute/scratch';
 import type { GraphicsContext } from '@molstar/graphics/gl/context';
 import {
   createTargetGeometry,
@@ -109,6 +109,35 @@ describe.skipIf(!WebGPU.module)("a particle target's surfaces of packed atoms on
       }
     });
   }
+
+  // the texture a surface made alone reads its density from: shared, only grown, held for good before
+  it('let their density texture go once unused for a while, the next surface as the one before', async () => {
+    const target = createTargets(300, 3).packed;
+    const props = getProps({ type: 'gaussian-surface', lodTolerance: 0, resolution: 0.5 });
+    // the release armed as the surface is made: faked from before it, none armed by the tests before
+    releaseScratchBuffers(graphics.compute!);
+    vi.useFakeTimers({ toFake: ['setTimeout', 'clearTimeout', 'performance'] });
+    try {
+      const create = async () => {
+        const mesh = (await createTargetGeometry(ctx, target, theme, props, graphics)) as TextureMesh;
+        await mesh.arena.extracted;
+        await graphics.resources.pending.whenReady();
+        const count = mesh.arena.readCount!;
+        destroyTargetGeometry(mesh);
+        return count;
+      };
+      const count = await create();
+      expect(count).toBeGreaterThan(0);
+      const held = graphics.resources.getByteCounts().texture;
+      vi.advanceTimersByTime(ScratchIdleMs + 100);
+      // 8 bytes a cell of a grid of 21 Å at least a side, at half an Å
+      expect(held - graphics.resources.getByteCounts().texture).toBeGreaterThan(8 * 40 ** 3);
+      expect(await create()).toBe(count);
+      expect(graphics.resources.getByteCounts().texture).toBe(held);
+    } finally {
+      vi.useRealTimers();
+    }
+  });
 
   it("keep a list's atoms on the GPU till most are unused or it is gone, none of a surface made after", async () => {
     const compute = graphics.compute!;

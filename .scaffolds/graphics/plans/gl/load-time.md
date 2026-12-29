@@ -271,8 +271,9 @@ Each step measured as in Why (the load's CPU profile, the first frame), the fram
   58 ms for the yeast cell's 31.5 M instances), a merged object's a copy of them all (126 MB), CulledData's runs a scan of
   it (`isSerial`, 41 ms). Now views of one serial array shared by all (`getSharedSerial`, core `util/array`; read only:
   replaced, never written; a grid's order its own array), a merged object's of serial members a view too
-  (`rebuildInstances`), known serial without a scan (`isSharedSerial`). The CPU 58 + 41 ms and the copy's loop to the
-  shared array's growth (25 ms, once), the JS heap after load 1.52 -> 1.32 GB.
+  (`rebuildInstances`), known serial without a scan. The CPU 58 + 41 ms and the copy's loop to the shared array's growth
+  (25 ms, once), the JS heap after load 1.52 -> 1.32 GB. Since not made at all where nothing reads it
+  (`gl/serial-instances.ts`).
 - **Chains' extremes in the pack**: a sites target's boundary took each chain's box from a pass over its quantized
   positions (`getSitesBox`, 113-140 ms for the yeast cell's 20 M sites). A pack keeps each chain's extremes
   (`ParticlePackSites.extremes`, `ParticleSitesQuantized.extremes`; computed where a pack has none): the box decoded

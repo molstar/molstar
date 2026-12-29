@@ -24,9 +24,13 @@ import {
   getSerialElementLoci,
   eachSerialElement,
   createStructureElementSphereMesh,
+  getBoundsSizeFactor,
 } from './util/element.js';
 import type { VisualUpdateState } from '../../util.js';
 import { BaseGeometry } from '@molstar/graphics/geo/geometry/base';
+import type { Spheres } from '@molstar/graphics/geo/geometry/spheres/spheres';
+import { SizeTheme } from '@molstar/graphics/theme/size';
+import type { Theme } from '@molstar/graphics/theme/theme';
 import { checkSphereImpostorSupport } from './util/common.js';
 import {
   ComplexMeshParams,
@@ -62,6 +66,11 @@ export const ElementSphereVisual = chooseVisual(
     props.tryUseImpostor && checkSphereImpostorSupport(graphics) ? 'impostor' : 'mesh',
 );
 
+/** whether `props` are of a ball & stick with levels */
+function hasBalls(props: PD.Values<ElementSphereParams> & Spheres.LodBallsProps) {
+  return !!props.lodBalls && props.lodPixelSize > 0;
+}
+
 export function ElementSphereImpostorVisual(materialId: number): UnitsVisual<ElementSphereParams> {
   return UnitsSpheresVisual<ElementSphereParams>(
     {
@@ -74,12 +83,25 @@ export function ElementSphereImpostorVisual(materialId: number): UnitsVisual<Ele
         state: VisualUpdateState,
         newProps: PD.Values<ElementSphereParams>,
         currentProps: PD.Values<ElementSphereParams>,
+        newTheme: Theme,
+        currentTheme: Theme,
       ) => {
         state.createGeometry =
           newProps.ignoreHydrogens !== currentProps.ignoreHydrogens ||
           newProps.ignoreHydrogensVariant !== currentProps.ignoreHydrogensVariant ||
           newProps.traceOnly !== currentProps.traceOnly ||
           newProps.stride !== currentProps.stride;
+        // the bounds are by the sizes and hold a ball & stick's solid spheres: they and the instance grid again. A
+        // size factor changed alone makes nothing again (a uniform, dragged): the object's sphere is padded by it
+        // (`updateBoundingSphere`), the grid's cells keep to the one before till a geometry is made again
+        if (
+          !SizeTheme.areEqual(newTheme.size, currentTheme.size) ||
+          hasBalls(newProps) !== hasBalls(currentProps) ||
+          (hasBalls(newProps) && getBoundsSizeFactor(newProps) !== getBoundsSizeFactor(currentProps))
+        ) {
+          state.createGeometry = true;
+        }
+        state.updateGrid = state.createGeometry;
       },
     },
     materialId,
@@ -98,6 +120,8 @@ export function ElementSphereMeshVisual(materialId: number): UnitsVisual<Element
         state: VisualUpdateState,
         newProps: PD.Values<ElementSphereParams>,
         currentProps: PD.Values<ElementSphereParams>,
+        newTheme: Theme,
+        currentTheme: Theme,
       ) => {
         state.createGeometry =
           newProps.sizeFactor !== currentProps.sizeFactor ||
@@ -106,6 +130,8 @@ export function ElementSphereMeshVisual(materialId: number): UnitsVisual<Element
           newProps.ignoreHydrogensVariant !== currentProps.ignoreHydrogensVariant ||
           newProps.traceOnly !== currentProps.traceOnly ||
           newProps.stride !== currentProps.stride;
+        // the instance grid by the bounds, larger with the spheres
+        state.updateGrid = state.createGeometry || !SizeTheme.areEqual(newTheme.size, currentTheme.size);
       },
     },
     materialId,
@@ -139,12 +165,20 @@ export function StructureElementSphereImpostorVisual(materialId: number): Comple
         state: VisualUpdateState,
         newProps: PD.Values<StructureElementSphereParams>,
         currentProps: PD.Values<StructureElementSphereParams>,
+        newTheme: Theme,
+        currentTheme: Theme,
       ) => {
         state.createGeometry =
           newProps.ignoreHydrogens !== currentProps.ignoreHydrogens ||
           newProps.ignoreHydrogensVariant !== currentProps.ignoreHydrogensVariant ||
           newProps.traceOnly !== currentProps.traceOnly ||
           newProps.stride !== currentProps.stride;
+        // the bounds are by the sizes
+        if (!SizeTheme.areEqual(newTheme.size, currentTheme.size)) {
+          state.createGeometry = true;
+        }
+        // of one instance: by the size factor alone too
+        state.updateGrid = state.createGeometry || newProps.sizeFactor !== currentProps.sizeFactor;
       },
     },
     materialId,
@@ -163,6 +197,8 @@ export function StructureElementSphereMeshVisual(materialId: number): ComplexVis
         state: VisualUpdateState,
         newProps: PD.Values<StructureElementSphereParams>,
         currentProps: PD.Values<StructureElementSphereParams>,
+        newTheme: Theme,
+        currentTheme: Theme,
       ) => {
         state.createGeometry =
           newProps.sizeFactor !== currentProps.sizeFactor ||
@@ -171,6 +207,7 @@ export function StructureElementSphereMeshVisual(materialId: number): ComplexVis
           newProps.ignoreHydrogensVariant !== currentProps.ignoreHydrogensVariant ||
           newProps.traceOnly !== currentProps.traceOnly ||
           newProps.stride !== currentProps.stride;
+        state.updateGrid = state.createGeometry || !SizeTheme.areEqual(newTheme.size, currentTheme.size);
       },
     },
     materialId,

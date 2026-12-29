@@ -2,6 +2,7 @@
  * Copyright (c) 2026 mol* contributors, licensed under MIT, See LICENSE file for more info.
  *
  * @author David Sehnal <david.sehnal@gmail.com>
+ * @author Alexander Rose <alexander.rose@weirdbyte.de>
  */
 
 import { readFileSync } from 'node:fs';
@@ -11,6 +12,10 @@ import type { StructPluginInternals } from '../../../plugin.js';
 import { type ManualClock, manualClock, testStructPlugin } from '../../../testing.js';
 import { Trajectory } from '../../trajectory/index.js';
 import { Particles } from '../index.js';
+import { StateTransformer } from '@molstar/core/state';
+import { ParticleActions } from '@molstar/engine/particles-registry';
+import { ParticlesRepresentation3D } from '@molstar/engine/state/transforms/particles/representation';
+import { ParticleTransformers } from '../engine.js';
 import { ParticleTileSetFromList, ParticleTilesView } from '@molstar/engine/state/transforms/particles/tiles';
 
 // Particle lists on the two smallest fixtures (5 spheres over 5 frames; 300 picks), one plugin for the file, reset by
@@ -44,6 +49,14 @@ const row = (ref: string) => p.models.particles.value.find((l) => l.ref === ref)
 const loadSim = () => value<LoadResult>(p.api.data.loadFiles({ files: [file('small.simularium')] }));
 const loadStar = (params?: object) =>
   value<LoadResult>(p.api.data.loadFiles({ files: [file('relion-subtomo.star')], ...(params ? { params } : {}) }));
+
+describe('the kinds of particle cells', () => {
+  it('are the transforms alone, not the actions a cell is not made with', () => {
+    expect(ParticleTransformers).toContain(ParticlesRepresentation3D);
+    expect(ParticleTransformers.every(StateTransformer.is)).toBe(true);
+    expect(ParticleActions.actions!.every(StateTransformer.is)).toBe(false);
+  });
+});
 
 describe('a particle list', () => {
   it('loads as one step: one list node (its reader and frames plumbing), its facts, its frames', async () => {

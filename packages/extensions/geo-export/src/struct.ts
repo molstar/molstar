@@ -97,12 +97,20 @@ export const GeometryExport: StructExtension = {
         const blob = await engine()!.runTask(
           Task.create('Export geometry', async (rt) => {
             // as shown now: the exporter's chunk was waited for
-            const objects = getObjects();
-            if (!objects.length) throw codedError('struct.export.nothing', 'Nothing is shown to export');
-            await exporter.addAll(objects, canvas3d.graphics, rt, (i, count) => {
+            // levels of detail made as a view wants them: the finest of all, whatever the view
+            await rt.update({ message: 'Preparing geometry' });
+            const release = await canvas3d.holdFinestLevels(signal);
+            try {
               if (signal.aborted) throw signal.reason ?? new Error('Aborted');
-              return rt.update({ message: `Exporting object ${i + 1}/${count}` });
-            });
+              const objects = getObjects();
+              if (!objects.length) throw codedError('struct.export.nothing', 'Nothing is shown to export');
+              await exporter.addAll(objects, canvas3d.graphics, rt, (i, count) => {
+                if (signal.aborted) throw signal.reason ?? new Error('Aborted');
+                return rt.update({ message: `Exporting object ${i + 1}/${count}` });
+              });
+            } finally {
+              release();
+            }
             return exporter.getBlob(rt);
           }),
         );

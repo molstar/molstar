@@ -13,15 +13,19 @@ import {
   type ParticleList,
   ParticleValues,
 } from '@molstar/model/model/particles/particle-list';
-import { InstanceTransforms } from '@molstar/core/math/geometry/instance-transforms';
+import { type InstancePoses, InstanceTransforms } from '@molstar/core/math/geometry/instance-transforms';
 import { calculateTransformDataBoundingSphere } from '@molstar/graphics/gl/renderable/util';
 import { getObjectTransforms } from '@molstar/graphics/gl/transform-parts';
+import type { GraphicsContext } from '@molstar/graphics/gl/context';
 import { Sphere3D } from '@molstar/core/math/geometry';
 import { Mat4, Quat, Vec3 } from '@molstar/core/math/linear-algebra';
+import { CylindersBuilder } from '@molstar/graphics/geo/geometry/cylinders/cylinders-builder';
+import { Cylinders } from '@molstar/graphics/geo/geometry/cylinders/cylinders';
 import { TextureMesh } from '@molstar/graphics/geo/geometry/texture-mesh/texture-mesh';
 import {
   createTargetParticleTransform,
   getTargetCellSize,
+  getTargetGpuCulling,
   isPosesGeometry,
   isTargetCulledOnGpu,
 } from '../target/particle-transform.js';
@@ -68,9 +72,15 @@ const sphereOffCenter = Sphere3D.create(Vec3.create(10, 20, 30), 1);
 // a target spread over the scene: its grid's cells grown to hold a few instances each, not one each
 describe('isTargetOccluderOff', () => {
   it('turns the occluder grid off as asked only, on with clip objects (its rays skip what they cut away)', () => {
-    expect(isTargetOccluderOff({ occluder: 'auto' })).toBe(false);
-    expect(isTargetOccluderOff({ occluder: 'compute' })).toBe(false);
-    expect(isTargetOccluderOff({ occluder: 'off' })).toBe(true);
+    const structure = { type: 'spacefill' };
+    expect(isTargetOccluderOff({ occluder: 'auto', structure })).toBe(false);
+    expect(isTargetOccluderOff({ occluder: 'compute', structure })).toBe(false);
+    expect(isTargetOccluderOff({ occluder: 'off', structure })).toBe(true);
+  });
+  it("has none of a cartoon or a ball & stick: they hide less than their atoms' densities", () => {
+    expect(isTargetOccluderOff({ occluder: 'auto', structure: { type: 'cartoon' } })).toBe(true);
+    expect(isTargetOccluderOff({ occluder: 'auto', structure: { type: 'ball-and-stick' } })).toBe(true);
+    expect(isTargetOccluderOff({ occluder: 'compute', structure: { type: 'cartoon' } })).toBe(true);
   });
 });
 
@@ -99,6 +109,23 @@ describe('isTargetCulledOnGpu', () => {
   const particles = { count: 10_000_000, targetInfo: new Map([[0, {}]]) } as unknown as ParticleList;
   it('is false without a GPU culler', () => {
     expect(isTargetCulledOnGpu(particles, { gpuCulling: true } as never, undefined)).toBe(false);
+  });
+
+  it("culls a few copies' tubes on the GPU too, unless off, the CPU drawing a grid's cell whole", () => {
+    const graphics = {
+      capabilities: { indirectInstanceRanges: true },
+      compute: { isKernelSupported: () => true },
+    } as unknown as GraphicsContext;
+    const few = { ...particles, count: 100 } as unknown as ParticleList;
+    const props = (gpuCulling: boolean | 'auto') => ({ gpuCulling, lodPixelSize: 0 }) as never;
+    expect(isTargetCulledOnGpu(few, props('auto'), graphics, 'tubes')).toBe(true);
+    expect(isTargetCulledOnGpu(few, props(false), graphics, 'tubes')).toBe(false);
+    expect(isTargetCulledOnGpu(few, props('auto'), graphics, 'spheres')).toBe(false);
+    expect(isTargetCulledOnGpu(particles, props('auto'), graphics, 'spheres')).toBe(true);
+    // the merged object's as its members'
+    expect(getTargetGpuCulling('tubes', 'auto')).toBe(true);
+    expect(getTargetGpuCulling('tubes', false)).toBe(false);
+    expect(getTargetGpuCulling('mesh', 'auto')).toBe('auto');
   });
 });
 
@@ -416,6 +443,34 @@ describe('createTargetParticleTransform', () => {
     expect(byPoses.sphere.radius).toBeCloseTo(byMatrices.sphere.radius, 3);
   });
 
+  it('sticks by poses: their bounds and positions those by matrices', () => {
+    const particles = createTestParticles();
+    const q = Quat.setAxisAngle(Quat(), Vec3.create(0, 0, 1), Math.PI / 3);
+    particles.rotations = new Float32Array([0, 0, 0, 1, ...q, 0, 0, 0, 1]);
+    const builder = CylindersBuilder.create();
+    builder.add(1, 2, 3, 7, 5, 4, 1, true, true, 2, 0);
+    const sticks = builder.getCylinders();
+    const [byMatrices, byPoses] = [false, true].map((poses) => {
+      const at = Vec3.create(2, 0, 1);
+      const byKind = poses && isPosesGeometry('cylinders');
+      const indices = OrderedSet.ofBounds(0, 3);
+      const transform = createTargetParticleTransform(
+        ...([particles, indices, sticks.boundingSphere, 100, 1000, true, undefined, at, poses, byKind] as const),
+      );
+      expect(getObjectTransforms(transform).kind).toBe(poses ? 'poses' : 'matrices');
+      const values = Cylinders.Utils.createValuesSimple(sticks, {}, 0 as never, 1, transform);
+      Cylinders.Utils.updateBoundingSphere(values, sticks);
+      const it = Cylinders.Utils.createPositionIterator(sticks, transform);
+      const points: number[][] = [];
+      while (it.hasNext) points.push([...(it.move().location as { position: Vec3 }).position]);
+      return { sphere: values.boundingSphere.ref.value, points };
+    });
+    expect(byPoses.points.length).toBe(6);
+    byPoses.points.forEach((p, i) => p.forEach((x, k) => expect(x).toBeCloseTo(byMatrices.points[i][k], 3)));
+    expect(Vec3.distance(byPoses.sphere.center, byMatrices.sphere.center)).toBeLessThan(1e-3);
+    expect(byPoses.sphere.radius).toBeCloseTo(byMatrices.sphere.radius, 3);
+  });
+
   it("sizes a pack's target's cells by its particles' bounds, no pass over them", () => {
     // two targets as runs (a pack's), a radius each; positions spread, rotated
     const count = 40;
@@ -530,6 +585,11 @@ describe('createTargetParticleTransform', () => {
     );
     expect(data.instanceCellSize.ref.value).not.toBe(cellSize);
     expect(data.instanceGrid.ref.value.pending).toBeDefined();
+    // the arrays the same, perhaps written in place: what is held of them is another list's (`pose-sets.ts`)
+    const sourceOf = (particles: ParticleList) => (getObjectTransforms(create(particles)) as InstancePoses).source;
+    expect(sourceOf(list)).toBeDefined();
+    expect(sourceOf(Particle.withPoses(list, coordinates))).not.toBe(sourceOf(list));
+    expect(sourceOf(Particle.withTargets(list, new Map()))).toBe(sourceOf(list));
   });
 });
 

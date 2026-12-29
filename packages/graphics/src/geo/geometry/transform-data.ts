@@ -6,7 +6,7 @@
 
 import { ValueCell } from '@molstar/core/util';
 import { Mat4 } from '@molstar/core/math/linear-algebra';
-import { getSharedSerial, isSharedSerial } from '@molstar/core/util/array';
+import { getSharedSerial } from '@molstar/core/util/array';
 
 import { Sphere3D } from '@molstar/core/math/geometry';
 import {
@@ -17,6 +17,7 @@ import {
   moveInstanceGrid,
 } from '@molstar/core/math/geometry/instance-grid';
 import { InstanceTransforms, type InstancePoses } from '@molstar/core/math/geometry/instance-transforms';
+import { SerialInstances } from '@molstar/graphics/gl/serial-instances';
 import { getObjectTransforms, type InstancePosesValue } from '../../gl/transform-parts.js';
 import { setTransformDataCenters } from '../../gl/renderable/util.js';
 
@@ -58,8 +59,8 @@ export type TransformData = {
   uInstanceCount: ValueCell<number>;
   instanceCount: ValueCell<number>;
   /**
-   * the instance of each row: in the instances' own order a view of the shared serial array (`getSharedSerial`, read
-   * only: replaced, never written), in a grid's its `cellInstance`
+   * the instance of each row: in the instances' own order `SerialInstances` (read only: replaced, never written), in a
+   * grid's its `cellInstance`
    */
   aInstance: ValueCell<Uint32Array>;
 
@@ -96,6 +97,10 @@ const instanceRows = new WeakMap<object, { version: number; rows: Uint32Array | 
  */
 export function getInstanceRows(t: Pick<TransformData, 'aInstance' | 'instanceCount'>): Uint32Array | undefined {
   const cell = t.aInstance;
+  if (SerialInstances.is(cell)) {
+    instanceRows.delete(cell);
+    return undefined;
+  }
   const version = cell.ref.version;
   const kept = instanceRows.get(cell);
   if (kept && kept.version === version) return kept.rows;
@@ -217,7 +222,7 @@ export function createTransform(
     ValueCell.updateIfChanged(transformData.poses, undefined);
     ValueCell.updateIfChanged(transformData.instancePoses, undefined);
 
-    ValueCell.update(transformData.aInstance, getSharedSerial(instanceCount));
+    SerialInstances.update(transformData.aInstance, instanceCount);
 
     ValueCell.update(transformData.hasReflection, hasReflection);
   } else {
@@ -235,7 +240,7 @@ export function createTransform(
       instancePoses: ValueCell.create(undefined),
       uInstanceCount: ValueCell.create(instanceCount),
       instanceCount: ValueCell.create(instanceCount),
-      aInstance: ValueCell.create(getSharedSerial(instanceCount)),
+      aInstance: SerialInstances.create(instanceCount),
       hasReflection: ValueCell.create(hasReflection),
       instanceGrid: ValueCell.create(createEmptyInstanceGrid()),
       instanceCellSize: ValueCell.create(cellSize),
@@ -283,7 +288,7 @@ export function createPosesTransform(
       instancePoses: ValueCell.create(undefined),
       uInstanceCount: ValueCell.create(instanceCount),
       instanceCount: ValueCell.create(instanceCount),
-      aInstance: ValueCell.create(getSharedSerial(instanceCount)),
+      aInstance: SerialInstances.create(instanceCount),
       hasReflection: ValueCell.create(false),
       instanceGrid: ValueCell.create(createEmptyInstanceGrid()),
       instanceCellSize: ValueCell.create(cellSize),
@@ -341,24 +346,22 @@ function updatePosesData(
       grid.cellSize === cellSize &&
       grid.batchSize === batchSize &&
       Sphere3D.exactEquals(grid.pending.invariantBoundingSphere, invariantBoundingSphere!) &&
-      transformData.aInstance.ref.value.length === instanceCount &&
       // in the instances' own order: not a built grid's (a built grid made pending keeps its cells' order otherwise)
-      isSharedSerial(transformData.aInstance.ref.value) &&
+      SerialInstances.getCount(transformData.aInstance) === instanceCount &&
       !grid.placement;
     if (!same) {
       ValueCell.update(
         transformData.instanceGrid,
         createPendingInstanceGrid(cellSize, batchSize, invariantBoundingSphere!),
       );
-      ValueCell.update(transformData.aInstance, getSharedSerial(instanceCount));
+      SerialInstances.update(transformData.aInstance, instanceCount);
     }
     ValueCell.update(transformData.instancePoses, placed);
   } else if (hasInstanceGrid(invariantBoundingSphere, instanceCount)) {
-    const aInstance = getSharedSerial(instanceCount);
     const instanceGrid = calcInstanceGrid(
       {
         instanceCount,
-        instance: aInstance,
+        instance: getSharedSerial(instanceCount),
         transform: EmptyTransform,
         poses: placed,
         invariantBoundingSphere: invariantBoundingSphere!,
@@ -370,7 +373,7 @@ function updatePosesData(
     ValueCell.update(transformData.aInstance, instanceGrid.cellInstance);
     ValueCell.update(transformData.instancePoses, { ...placed, order: instanceGrid.cellInstance });
   } else {
-    ValueCell.update(transformData.aInstance, getSharedSerial(instanceCount));
+    SerialInstances.update(transformData.aInstance, instanceCount);
     ValueCell.update(transformData.instancePoses, placed);
   }
   // a new value each time: what packs rows reads `aTransform`'s version
@@ -402,7 +405,7 @@ function restoreInstanceOrder(transformData: TransformData, instanceCount: numbe
   }
   ValueCell.update(transformData.transform, transform);
   ValueCell.update(transformData.aTransform, new Float32Array(instanceCount * 16));
-  ValueCell.update(transformData.aInstance, getSharedSerial(instanceCount));
+  SerialInstances.update(transformData.aInstance, instanceCount);
 }
 
 /**
@@ -512,8 +515,6 @@ export function updateTransformData(
   const keepOneCopy = oneCopy ?? wasOneCopy;
   const aTransform = transformData.aTransform.ref.value;
   const instanceCount = transformData.instanceCount.ref.value;
-  // the instances in their own order (the grid's order its `cellInstance`)
-  const aInstance = getSharedSerial(instanceCount);
   const matrix = transformData.matrix.ref.value;
   const transform = transformData.transform.ref.value;
   const extraTransform = transformData.extraTransform.ref.value;
@@ -548,7 +549,8 @@ export function updateTransformData(
     const instanceGrid = calcInstanceGrid(
       {
         instanceCount,
-        instance: aInstance,
+        // in their own order (the grid's its `cellInstance`)
+        instance: getSharedSerial(instanceCount),
         transform: isTransform ? transform : aTransform,
         invariantBoundingSphere: invariantBoundingSphere!,
       },
@@ -564,7 +566,7 @@ export function updateTransformData(
     // the grid's pass over the centers, the instances' bounding sphere's (`calculateTransformDataBoundingSphere`)
     if (instanceGrid.centers) setTransformDataCenters(transformData, instanceGrid.centers);
   } else {
-    ValueCell.update(transformData.aInstance, aInstance);
+    SerialInstances.update(transformData.aInstance, instanceCount);
     ValueCell.update(transformData.aTransform, aTransform);
   }
 }

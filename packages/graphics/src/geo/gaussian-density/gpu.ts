@@ -352,24 +352,30 @@ function computeDensityTexture3d(
   };
 }
 
-/** As `GaussianDensityTexture3d` with compute kernels, of packed `atoms` (`preparePackedGaussianDensityGrid`) */
-export function PackedGaussianDensityTexture3d(
+/**
+ * The 3d density of atoms and grid laid out (`prepareGaussianDensityGrid`), over the whole grid into `texture`, grown
+ * where smaller, with compute kernels
+ */
+export function computeGaussianDensityGrid(
   graphics: GraphicsContext & { compute: ComputeContext },
-  atoms: PackedAtoms,
-  box: Box3D,
-  maxRadius: number,
-  props: GaussianDensityProps,
-  store: PackedAtomStore | undefined,
-  texture?: Texture,
-  growTexture?: boolean,
-): GaussianDensityTextureData {
-  const layout = getGaussianDensityLayout(box, maxRadius, props.resolution);
-  const unit = { atoms, min: layout.expandedBox.min, z: 0, quadScale: [0, 0] as const };
-  const input = { count: atoms.count, maxRadius, units: [unit], store };
+  { count, atoms, maxRadius, box, dim, resolution, radiusFactor }: GaussianDensityGridData,
+  smoothness: number,
+  texture: Texture,
+) {
+  const input =
+    'packed' in atoms
+      ? {
+          count,
+          maxRadius,
+          units: [{ atoms: atoms.packed, min: box.min, z: 0, quadScale: [0, 0] as const }],
+          store: atoms.store,
+        }
+      : { count, maxRadius, positions: atoms.positions, radii: atoms.radii, groups: atoms.groups };
   if (isTimingMode) graphics.timer.group('GaussianDensityTexture3d');
-  const data = computeDensityTexture3d(graphics, input, layout, props, texture, growTexture);
+  computeGaussianDensity(graphics.compute, input, { box, dim, resolution, smoothness, radiusFactor }, texture, {
+    growTexture: true,
+  });
   if (isTimingMode) graphics.timer.groupEnd('GaussianDensityTexture3d');
-  return finalizeGaussianDensityTexture(data);
 }
 
 function calcGaussianDensityTexture3d(

@@ -60,7 +60,10 @@ export type HeadlessScreenshotHelperOptions = {
   backend?: 'webgl' | 'webgpu';
   webgl?: WebGLContextAttributes;
   /** of the WebGPU context, e.g. a lower data binding size (`maxDataBindingSize`) */
-  webgpu?: Pick<WebGPUContextOptions, 'maxDataBindingSize' | 'fragDepthInBundles' | 'viewportOutsideTarget'>;
+  webgpu?: Pick<
+    WebGPUContextOptions,
+    'maxDataBindingSize' | 'drawsInBundles' | 'fragDepthInBundles' | 'viewportOutsideTarget'
+  >;
   /**
    * an existing WebGPU context to draw with (`HeadlessScreenshotHelper.create`), its drawing buffer resized to the
    * canvas size: not destroyed with the helper. Several helpers in turn on one device (tests: its pipelines compiled

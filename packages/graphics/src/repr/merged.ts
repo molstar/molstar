@@ -14,7 +14,13 @@ import {
 } from '@molstar/graphics/gl/render-object';
 import { getCulledDrawCount, type GpuCullingValue, resolveGpuCulling } from '@molstar/graphics/geo/geometry/base';
 import type { PickingId } from '@molstar/graphics/geo/geometry/picking';
-import { getItemLevel, getMergeArena, getMergeLodKey, type MergeRecord } from '@molstar/graphics/gl/renderable/merged';
+import {
+  getDoubleSided,
+  getItemLevel,
+  getMergeArena,
+  getMergeLodKey,
+  type MergeRecord,
+} from '@molstar/graphics/gl/renderable/merged';
 import type { MergedWants } from '@molstar/graphics/gl/renderable/merged-wants';
 import { type Loci, EmptyLoci } from '@molstar/model/model/loci';
 import type { ValueCell } from '@molstar/core/util/value-cell';
@@ -50,7 +56,8 @@ function isMergeRelevantKey(k: string) {
     (k.length > 1 && k[0] === 'd' && k[1] >= 'A' && k[1] <= 'Z') ||
     MergeTypeKeys.has(k) ||
     k === 'uInstanceGranularity' ||
-    k === 'itemLevel'
+    k === 'itemLevel' ||
+    k === 'uDoubleSided'
   );
 }
 
@@ -215,6 +222,8 @@ export function mergeRenderObjectsByType<V>(
     // items with levels by patterns merge by their finest grid (`getMergeKey`): members of two qualities two groups
     const itemLevel = getItemLevel(e.renderObject.values);
     if (itemLevel !== undefined) typeKey += `|il:${itemLevel}`;
+    // as do the sides drawn, by a member's quality too
+    typeKey += `|ds:${getDoubleSided(e.renderObject.values)}`;
     const groupKey = e.group === undefined ? typeKey : `${typeKey}|${e.group}`;
     const group = byType.get(groupKey);
     if (group) group.push(e);

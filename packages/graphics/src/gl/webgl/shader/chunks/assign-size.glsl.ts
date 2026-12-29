@@ -14,7 +14,7 @@ export const assign_size = `
     float size = uSize;
 #elif defined(dSizeType_texture)
     // the texture's index by the size type (SizeTypeIndex): instance, group, groupInstance, vertex, vertexInstance,
-    // siteType (quantized centers' types, siteSizeIndex of the quad chunk)
+    // siteType (quantized centers' types, siteSizeIndex of the quad chunk; a stick's start's)
     int sizeIndex = int(aInstance);
     if (uSizeIndexType == 1) {
         sizeIndex = groupIndex(group);
@@ -25,7 +25,7 @@ export const assign_size = `
     } else if (uSizeIndexType == 4) {
         sizeIndex = vertexInstanceIndex(aInstance, vertexId);
     }
-    #if defined(dSites)
+    #if defined(dSites) || defined(dSecondGroup)
         if (uSizeIndexType == 5) sizeIndex = siteSizeIndex;
     #endif
     float size = unpackRGBToInt(read_tSize(sizeIndex).rgb);

@@ -17,6 +17,7 @@ import { assign_group } from './chunks/assign-group.glsl.js';
 import { assign_marker_varying } from './chunks/assign-marker-varying.glsl.js';
 import { assign_clipping_varying } from './chunks/assign-clipping-varying.glsl.js';
 import { assign_position } from './chunks/assign-position.glsl.js';
+import { assign_level_color } from './chunks/assign-site-color.glsl.js';
 import { assign_color_varying } from './chunks/assign-color-varying.glsl.js';
 import { clip_instance } from './chunks/clip-instance.glsl.js';
 import { cull_level_instance } from './chunks/assign-lod-factor.glsl.js';
@@ -71,6 +72,7 @@ void main(){
     #endif
 
     ${assign_color_varying}
+    ${assign_level_color}
     ${clip_instance}
     ${cull_level_instance}
     ${lod_instance_distance('transform')}

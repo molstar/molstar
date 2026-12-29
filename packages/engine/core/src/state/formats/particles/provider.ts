@@ -6,7 +6,7 @@
  * @author David Sehnal <david.sehnal@gmail.com>
  */
 
-import { StateObjectRef } from '@molstar/core/state';
+import { type StateBuilder, StateObjectRef } from '@molstar/core/state';
 import type { PluginStateObject } from '@molstar/engine/state/objects';
 import { Particle, type ParticleList, getParticleTargetGroups } from '@molstar/model/model/particles/particle-list';
 import { ParticleNesting } from '@molstar/model/model/particles/particle-nesting';
@@ -91,7 +91,8 @@ export function complexVisuals(
 ) {
   const builder = plugin.state.data.build();
   const particleList = StateObjectRef.resolveAndCheck(plugin.state.data, data.list)?.obj?.data;
-  const { hasTargets, hasUntargeted, hasFibers, colorTheme } = getComplexVisualsPlan(particleList);
+  const plan = getComplexVisualsPlan(particleList);
+  const { hasTargets, colorTheme } = plan;
 
   if (hasTargets) {
     builder.to(data.list).apply(ParticlesRepresentation3D, {
@@ -99,6 +100,22 @@ export function complexVisuals(
       colorTheme: targetProps?.colorTheme ?? { name: colorTheme, params: {} },
     });
   }
+
+  addUntargetedVisuals(builder, data, plan, targetProps);
+  return builder.commit();
+}
+
+/**
+ * What `complexVisuals` draws beside the targets, by its `plan`: spacefill of the particles without one, the fibers, the
+ * unit cell
+ */
+export function addUntargetedVisuals(
+  builder: StateBuilder.Root,
+  data: ParticleFormatData,
+  plan: ReturnType<typeof getComplexVisualsPlan>,
+  targetProps?: { colorTheme?: { name: string; params: {} }; sizeTheme?: { name: string; params: {} } },
+) {
+  const { hasTargets, hasUntargeted, hasFibers, colorTheme } = plan;
 
   if (hasUntargeted) {
     builder.to(data.list).apply(ParticlesRepresentation3D, {
@@ -117,8 +134,6 @@ export function complexVisuals(
   }
 
   builder.to(data.list).apply(ParticleListUnitcell3D, { attachment: 'center' });
-
-  return builder.commit();
 }
 
 export function simpleVisuals(plugin: PluginContext, data: ParticleFormatData) {

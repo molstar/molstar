@@ -8,6 +8,7 @@ import { describe, expect, it } from 'vitest';
 import { GridPositions } from '@molstar/core/math/geometry/grid-positions';
 import { Box3D } from '@molstar/core/math/geometry/primitives/box3d';
 import { Quat, Vec3 } from '@molstar/core/math/linear-algebra';
+import { ParamDefinition as PD } from '@molstar/core/util/param-definition';
 import { CustomProperties } from '@molstar/model/model/custom-property';
 import {
   Particle,
@@ -19,21 +20,25 @@ import {
 import { ParticleNesting } from '@molstar/model/model/particles/particle-nesting';
 import { ParticlePageCache } from '@molstar/model/model/particles/particle-page-cache';
 import { ParticleTiles } from '@molstar/model/model/particles/particle-tiles';
+import { NoPageMember } from '@molstar/graphics/gl/compute/page-members';
 import {
   CopyPoseFloats,
-  getStoreFormatOf,
-  ExtraWords,
+  countStorePages,
   PageFlagsWord,
   TemplatePage,
   writeCopyPose,
-  NoMember,
   PageReadRetryMs,
   PageRecordWords,
   ParticlePageStore,
-  PerParticleMembers,
   StorePageSize,
+  StoreSparePages,
   type StorePlacement,
 } from '../target/page-store.js';
+import { getStoreFormatOf } from '../target/page-values.js';
+import { isNestedPagedDrawable } from '../target/paged-targets.js';
+import { ParticleTargetRepresentationParams } from '../target/common.js';
+import { createGl } from '../../../../gl/_test/gl.shim.js';
+import { createContext } from '../../../../gl/webgl/context.js';
 
 /** `n` particles, targets by `targetOf`, rotated by `i` about an axis of their own, radii a particle or by run */
 function createList(n: number, targetOf: (i: number) => number, radii?: 'particle' | 'runs'): ParticleList {
@@ -189,8 +194,7 @@ describe('particle page store', () => {
     // the first page two runs (the second cut at its end), the second one
     expect(r[p0 * PageRecordWords + 5]).toBe(2);
     expect(r[p1 * PageRecordWords + 5]).toBe(1);
-    const first = r[p1 * PageRecordWords + 4];
-    expect(Array.from(store.runs.subarray(first * 4, first * 4 + 3))).toEqual([0, 1000, store.pool.get(3)]);
+    expect(Array.from(store.members[p1]!.words)).toEqual([store.pool.get(3)]);
     // its box: the positions' extent
     const f = store.recordFloats;
     expect(f[p1 * PageRecordWords + 8]).toBeCloseTo(StorePageSize * 0.5, 2);
@@ -207,11 +211,13 @@ describe('particle page store', () => {
     const list = createList(64, (i) => [1, 2, 4][i % 3], 'particle');
     const block = pages.add(1, list, 0, placement);
     const p = block.pages[0];
-    expect(pages.records[p * PageRecordWords + 5]).toBe(PerParticleMembers);
-    // its extras: a member and a scale a particle, target 4's particles no member
-    const e = pages.records[p * PageRecordWords + 11];
-    expect(pages.extras[(e + 2) * ExtraWords]).toBe(NoMember);
-    expect(pages.extras[e * ExtraWords]).toBe(pages.pool.get(1));
+    expect(pages.records[p * PageRecordWords + 5]).toBe(0);
+    // a member and a scale a particle, target 4's particles no member
+    const members = pages.members[p]!;
+    expect(members.words.length).toBe(32 + 64);
+    expect(pages.records[p * PageRecordWords + 4]).toBe(32);
+    expect(members.words[0] & 0xffff).toBe(pages.pool.get(1));
+    expect(members.words[1] & 0xffff).toBe(NoPageMember);
     expectInstances(pages, [1], expected(list, 0));
   });
 
@@ -231,7 +237,6 @@ describe('particle page store', () => {
     );
     const changes = store.takeChanges();
     expect(changes.written.length).toBe(2);
-    expect(changes.runs.length).toBe(4);
     const m2 = store.pool.get(2);
     store.remove(2);
     const removed = store.takeChanges();
@@ -241,6 +246,7 @@ describe('particle page store', () => {
     expect(store.pool.counts[store.pool.get(1)]).toBe(10);
     // its record cleared, its page reused
     expect(store.records[second.pages[0] * PageRecordWords + 6]).toBe(0);
+    expect(store.members[second.pages[0]]).toBeUndefined();
     const third = store.add(
       3,
       createList(4, () => 2),
@@ -270,7 +276,7 @@ describe('particle page store', () => {
     expectInstances(pages, [1, 2], new Map([...expected(float, 0), ...expected(float, 100)]), 2e-3);
   });
 
-  it('grows its pages and runs, what is there kept', () => {
+  it('grows its pages, what is there kept', () => {
     const store = new ParticlePageStore({ pageCapacity: 4 });
     for (let k = 0; k < 6; ++k) {
       store.add(
@@ -287,6 +293,19 @@ describe('particle page store', () => {
       expect(slots.length).toBe(300);
       expect(slots[0]).toBe(k * 300);
     }
+  });
+
+  it('has room for the pages it is made for, grown twice as large, by `StoreSparePages` at most', () => {
+    expect(countStorePages([0, 1, StorePageSize, StorePageSize + 1])).toBe(4);
+    const capacityOf = (pages: number) => {
+      const store = new ParticlePageStore({ pageCapacity: pages });
+      expect(store.pageCapacity).toBe(pages);
+      const one = createList(1, () => 1);
+      for (let k = 0; k <= pages; ++k) store.add(k, one, k, placement);
+      return store.pageCapacity;
+    };
+    expect(capacityOf(20)).toBe(40);
+    expect(capacityOf(StoreSparePages + 8)).toBe(2 * StoreSparePages + 8);
   });
 
   it("gives a target of a large id (past the members' table) its member as a small one's, again after it is freed", () => {
@@ -358,6 +377,25 @@ describe('particle page store of a nested list', () => {
     ]);
     return { template, top };
   }
+
+  it('is of one object where its targets are of one size factor and range, else of none', () => {
+    const { template, top } = createNested();
+    const sites = { count: 2, positions: Float32Array.of(0, 0, 0, 1.5, 0, 0), radii: Float32Array.of(1.7, 1.7) };
+    template.targetMapping = new Map<number, ParticleTarget>([
+      [1, { kind: 'sites', sites: { ...sites, elements: Uint8Array.of(6, 8) } }],
+      [3, { kind: 'sites', sites }],
+    ]);
+    (top.targetMapping as Map<number, ParticleTarget>).set(2, { kind: 'sites', sites });
+    const defaults = PD.getDefaultValues(ParticleTargetRepresentationParams);
+    const graphics = createContext(createGl(32, 32, {}));
+    const isDrawable = (structure: Partial<typeof defaults.structure>) =>
+      isNestedPagedDrawable(top, { ...defaults, structure: { ...defaults.structure, ...structure } }, graphics);
+    // atoms as balls of the beads' size: the beads, what stands in for them, in another range or not
+    expect(isDrawable({ type: 'spacefill' })).toBe(true);
+    expect(isDrawable({ type: 'ball-and-stick', ballSize: 1 })).toBe(true);
+    expect(isDrawable({ type: 'ball-and-stick', ballSize: 0.3 })).toBe(false);
+    expect(isDrawable({ type: 'ball-and-stick', ballSize: 1, fallbackLod: Vec3.create(100, 300, 10) })).toBe(false);
+  });
 
   it("holds a template's particles once, its pages its copies' alone, its copies' poses its instances' composed", () => {
     const { template, top } = createNested();

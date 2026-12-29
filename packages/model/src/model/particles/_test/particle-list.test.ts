@@ -596,7 +596,9 @@ describe('ParticleSites.inSpatialOrder', () => {
       data.set([positions[i * 3] * 100, positions[i * 3 + 1] * 100, positions[i * 3 + 2] * 100, i % 3], i * 4);
     }
     const chains = { offsets: Int32Array.of(0, 500, 1300, n), labels: ['A', 'B', 'C'] };
-    const plain: ParticleSites = { count: n, positions, radii, elements, chains, label: 'p' };
+    const residues = { names: ['', 'A', 'B', 'C'], indices: Uint16Array.from(radii, (_, i) => (i * 5) % 4) };
+    const kinds = Uint8Array.from(radii, (_, i) => (i * 3) % 5);
+    const plain: ParticleSites = { count: n, positions, radii, elements, residues, kinds, chains, label: 'p' };
     const quantized = ParticleSites.ofQuantized(
       n,
       { data, origin: Vec3.create(0, 0, 0), scale: 0.01, typeRadii: Float32Array.of(1, 2, 3) },
@@ -620,6 +622,10 @@ describe('ParticleSites.inSpatialOrder', () => {
     expect(plain.positions).toBe(positions);
     expect(plain.radii).toBe(radii);
     expect(plain.elements).toBe(elements);
+    expect(plain.residues).toBe(residues);
+    expect(Array.from(residues.indices)).toEqual(Array.from(copy.residues!.indices));
+    expect(plain.kinds).toBe(kinds);
+    expect(Array.from(kinds)).toEqual(Array.from(copy.kinds!));
     expect(quantized.quantized!.data).toBe(data);
     expect(Array.from(positions)).toEqual(Array.from(copy.positions));
     expect(Array.from(radii)).toEqual(Array.from(copy.radii));

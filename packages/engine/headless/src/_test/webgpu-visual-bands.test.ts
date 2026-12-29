@@ -8,10 +8,13 @@ import { readFileSync } from 'node:fs';
 import { createRequire } from 'node:module';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { Vec3 } from '@molstar/core/math/linear-algebra/3d/vec3';
+import { Ray3D } from '@molstar/core/math/geometry/primitives/ray3d';
+import { Task } from '@molstar/core/task';
 import { Asset } from '@molstar/core/util/assets';
 import { Color } from '@molstar/core/util/color';
 import { now } from '@molstar/core/util/now';
 import { ParamDefinition as PD } from '@molstar/core/util/param-definition';
+import type { LodUnit } from '@molstar/graphics/gl/lod-range';
 import { VisualBands } from '@molstar/graphics/repr/visual-bands';
 import type { PluginContext } from '@molstar/engine/context';
 import { DefaultPluginSpec } from '@molstar/engine/default-spec';
@@ -19,13 +22,16 @@ import { ParticlesRegistry } from '@molstar/engine/particles-registry';
 import {
   clearParticleLayers,
   getParticleLayerCells,
+  getParticleLayerColors,
   getParticleLayerBands,
   type ParticleLayer,
+  type ParticleLayersSpec,
   setParticleLayers,
 } from '@molstar/engine/state/helpers/particle-layers';
 import { RelionStarParticlesProvider } from '@molstar/engine/state/formats/particles/star';
 import { ParticleListWithTargets } from '@molstar/engine/state/transforms/particles/ops';
 import { ParticlesRepresentation3D } from '@molstar/engine/state/transforms/particles/representation';
+import { defaultImagePassParams } from '@molstar/engine-headless/screenshot';
 import { HeadlessPluginContext } from '@molstar/engine-headless/context';
 import type { GraphicsRenderObject } from '@molstar/graphics/gl/render-object';
 import { SegmentTexels } from '@molstar/graphics/gl/renderable/schema';
@@ -135,12 +141,12 @@ async function settle(plugin: PluginContext) {
   }
 }
 
-/** pixels drawn, those mostly red, those mostly blue */
-async function count(plugin: PluginContext) {
+/** pixels drawn, those mostly red, those mostly blue; of a viewport of `size` in the frame's corner */
+async function count(plugin: PluginContext, size = Size) {
   await settle(plugin);
   const canvas = plugin.canvas3d!;
   const passes = plugin.canvas3dContext!.passes;
-  const img = await canvas.graphics.readRenderTarget(passes.draw.drawTarget, 0, 0, Size, Size);
+  const img = await canvas.graphics.readRenderTarget(passes.draw.drawTarget, 0, 0, size, size);
   let drawn = 0;
   let red = 0;
   let blue = 0;
@@ -161,7 +167,7 @@ async function count(plugin: PluginContext) {
  * drawn as by one layer at every distance (no hole). A pixel drawn by both (a double) shows only where a kind draws one
  * fragment a pixel: spacefill's impostors, each layer drawn alone; other kinds' doubles by the mirror (`VisualBands`)
  */
-async function handsOver(kind: Kind, pageStore: 'auto' | 'on') {
+async function handsOver(kind: Kind, pageStore: 'auto' | 'on', unit: LodUnit = 'distance') {
   const { plugin, list, distance, radius } = scene!;
   const layer = (color: number): ParticleLayer => ({
     structure: { type: kind, quality: 'low' },
@@ -173,16 +179,19 @@ async function handsOver(kind: Kind, pageStore: 'auto' | 'on') {
   // a cartoon is thin at this distance: a few dozen pixels
   expect(one.drawn, `${kind} drawn`).toBeGreaterThan(20);
 
-  const overlap = radius / 2;
+  // by size on screen what those distances are in this view, the overlap as wide at the scene's center
+  const k = unit === 'screen' ? getScale(plugin) : 1;
+  const width = radius / 2;
+  const overlap = unit === 'screen' ? width / distance : width;
   const results: Record<string, Awaited<ReturnType<typeof count>>> = {};
   for (const [name, boundary] of [
-    ['past', distance + radius + overlap],
-    ['across', distance],
-    ['before', distance - radius - overlap],
+    ['past', (distance + radius + width) * k],
+    ['across', distance * k],
+    ['before', (distance - radius - width) * k],
   ] as const) {
     const layers = [layer(0xff0000), layer(0x0000ff)];
     const refs = await setParticleLayers(plugin, list.ref, {
-      handOver: { layers, boundaries: [boundary], overlap },
+      handOver: { layers, boundaries: [boundary], overlap, unit },
       pageStore,
     });
     // the first layer the cell before, updated in place (its copies drawn until the new are); the second added
@@ -192,15 +201,15 @@ async function handsOver(kind: Kind, pageStore: 'auto' | 'on') {
     if (name === 'across' && kind === 'spacefill') {
       // each layer alone: a sphere's impostor draws one fragment a pixel, so a pixel both draw alone is one both
       // would draw together (copies over each other in the view aside)
-      const spec = { handOver: { layers, boundaries: [boundary], overlap }, pageStore };
+      const spec = { handOver: { layers, boundaries: [boundary], overlap, unit }, pageStore };
       const [near, far] = getParticleLayerBands(spec);
       await setParticleLayers(plugin, list.ref, {
-        overlays: [near].map((b) => ({ layer: b.layer, lod: b.lod })),
+        overlays: [near],
         pageStore,
       });
       const a = (await count(plugin)).mask;
       await setParticleLayers(plugin, list.ref, {
-        overlays: [far].map((b) => ({ layer: b.layer, lod: b.lod })),
+        overlays: [far],
         pageStore,
       });
       const b = (await count(plugin)).mask;
@@ -225,6 +234,157 @@ async function handsOver(kind: Kind, pageStore: 'auto' | 'on') {
   // both across the boundary
   expect(results.across.red, `${label}: near across`).toBeGreaterThan(one.drawn * 0.1);
   expect(results.across.blue, `${label}: far across`).toBeGreaterThan(one.drawn * 0.1);
+}
+
+/** the Å a CSS pixel covers per Å from the camera plane, of the scene's canvas (`VisualBands.toScreen`) */
+function getScale(plugin: PluginContext) {
+  const canvas = plugin.canvas3d!;
+  return VisualBands.toScreen(1, canvas.camera.state.fov, Size / canvas.graphics.pixelRatio);
+}
+
+/** the scene's canvas in an orthographic view meanwhile */
+async function inOrthographic(work: () => Promise<void>) {
+  const canvas = scene!.plugin.canvas3d!;
+  const mode = (m: 'orthographic' | 'perspective') =>
+    canvas.setProps((p) => ({ camera: { ...p.camera, mode: m, manualReset: true } }));
+  mode('orthographic');
+  try {
+    await work();
+  } finally {
+    mode('perspective');
+  }
+}
+
+const spacefillLayer = (color: number): ParticleLayer => ({
+  structure: { type: 'spacefill', quality: 'low' },
+  colorTheme: { name: 'uniform', params: { value: color } },
+  sizeTheme: { name: 'particle-size', params: { scale: 1, defaultSize: 50 } },
+});
+
+/** red near and blue far spacefill handing over by size on screen at `boundary` radii from the camera, a narrow overlap */
+async function showScreenHandOver(boundary: number, pageStore: 'auto' | 'on') {
+  const { plugin, list, radius } = scene!;
+  const layers = [spacefillLayer(0xff0000), spacefillLayer(0x0000ff)];
+  const boundaries = [boundary * radius * getScale(plugin)];
+  return setParticleLayers(plugin, list.ref, {
+    handOver: { layers, boundaries, overlap: 0.1, unit: 'screen' },
+    pageStore,
+  });
+}
+
+/**
+ * An image twice the canvas's size and rays through it show and pick the canvas's layers, not those of their own view:
+ * the scene two to four radii off, handing over at 1.7, all of it the far layer; the image's own pixels half as large
+ * would have most of it the near one
+ */
+async function followsCanvas(pageStore: 'auto' | 'on') {
+  const { plugin, list } = scene!;
+  const canvas = plugin.canvas3d!;
+  const refs = await showScreenHandOver(1.7, pageStore);
+  const drawn = await count(plugin);
+  expect(drawn.red).toBe(0);
+  expect(drawn.blue).toBeGreaterThan(20);
+
+  const pass = canvas.getImagePass({
+    ...defaultImagePassParams(),
+    postprocessing: canvas.props.postprocessing,
+    multiSample: { ...canvas.props.multiSample, mode: 'off' },
+  });
+  // whole, and as tiles (each its part of the frame's camera)
+  for (const maxTargetSize of [undefined, Size + 32]) {
+    const { data } = await plugin.runTask(
+      Task.create('image', (runtime) => pass.getPixels(runtime, Size * 2, Size * 2, { maxTargetSize })),
+    );
+    let red = 0;
+    let blue = 0;
+    for (let i = 0; i < data.length; i += 4) {
+      if (data[i] + data[i + 1] + data[i + 2] < 8 || data[i + 3] === 0) continue;
+      if (data[i] > data[i + 2]) red += 1;
+      else blue += 1;
+    }
+    expect(red, 'the near layer in the image').toBe(0);
+    expect(blue, 'the far layer in the image').toBeGreaterThan(drawn.blue * 2);
+  }
+
+  const far = getObjectIds(plugin, refs[1]);
+  let picked = 0;
+  const step = Math.max(1, Math.floor(drawn.drawn / 12));
+  for (let i = 0, n = 0; i < drawn.mask.length; ++i) {
+    if (!drawn.mask[i] || n++ % step !== 0) continue;
+    // the mask's rows as the viewport's
+    const ray = canvas.camera.getRay(Ray3D(), (i % Size) + 0.5, Math.floor(i / Size) + 0.5);
+    const pick = await canvas.asyncIdentify(ray)?.wait();
+    if (!pick) continue;
+    picked += 1;
+    expect(far, 'the picked object').toContain(pick.id.objectId);
+  }
+  expect(picked, 'rays that pick').toBeGreaterThan(2);
+  await clearParticleLayers(plugin, list.ref);
+}
+
+/** the ids of the objects a layer draws */
+function getObjectIds(plugin: PluginContext, ref: string) {
+  const { repr } = plugin.state.data.cells.get(ref)!.obj!.data as { repr: { renderObjects: GraphicsRenderObject[] } };
+  return repr.renderObjects.map((o) => o.id);
+}
+
+/**
+ * Rays through a wide view with the scene toward its corner, all of it the near layer, pick that layer: along such a
+ * ray the scene is far enough for the other one, whose distances are from the camera's plane as the drawn ones are
+ */
+async function picksOffAxis(pageStore: 'auto' | 'on', unit: LodUnit) {
+  const { plugin, list, distance, radius } = scene!;
+  const canvas = plugin.canvas3d!;
+  const { camera } = canvas;
+  const { fov, radius: sceneRadius, radiusMax } = camera.state;
+  const position = Vec3.clone(camera.state.position);
+  const target = Vec3.clone(camera.state.target);
+  const along = Vec3.normalize(Vec3(), Vec3.sub(Vec3(), target, position));
+  const right = Vec3.normalize(Vec3(), Vec3.cross(Vec3(), along, camera.state.up));
+  const aside = Vec3.add(Vec3(), right, Vec3.cross(Vec3(), right, along));
+  Vec3.scale(aside, aside, distance * 0.6);
+  camera.setState(
+    {
+      position: Vec3.add(Vec3(), position, aside),
+      target: Vec3.add(Vec3(), target, aside),
+      fov: Math.PI / 2,
+      radius: radius * 4,
+      radiusMax: radius * 4,
+    },
+    0,
+  );
+  try {
+    const k = unit === 'screen' ? getScale(plugin) : 1;
+    const refs = await setParticleLayers(plugin, list.ref, {
+      handOver: {
+        layers: [spacefillLayer(0xff0000), spacefillLayer(0x0000ff)],
+        boundaries: [4.2 * radius * k],
+        overlap: unit === 'screen' ? 0.1 : 0.42 * radius,
+        unit,
+      },
+      pageStore,
+    });
+    const drawn = await count(plugin);
+    expect([drawn.red > 20, drawn.blue]).toEqual([true, 0]);
+    const near = getObjectIds(plugin, refs[0]);
+    const step = Math.max(1, Math.floor(drawn.drawn / 20));
+    let rays = 0;
+    let picked = 0;
+    for (let i = 0, n = 0; i < drawn.mask.length; ++i) {
+      if (!drawn.mask[i] || n++ % step !== 0) continue;
+      rays += 1;
+      const ray = camera.getRay(Ray3D(), (i % Size) + 0.5, Math.floor(i / Size) + 0.5);
+      const pick = await canvas.asyncIdentify(ray)?.wait();
+      if (!pick) continue;
+      picked += 1;
+      expect(near, 'the picked object').toContain(pick.id.objectId);
+    }
+    // some miss at the spheres' outlines, as many without a range
+    expect(picked, `rays that pick, of ${rays}`).toBeGreaterThan(rays / 2);
+    await clearParticleLayers(plugin, list.ref);
+  } finally {
+    camera.setState({ position, target, fov, radius: sceneRadius, radiusMax }, 0);
+  }
 }
 
 /**
@@ -307,9 +467,150 @@ describe.skipIf(!WebGPU.module)("a particle list's layers handing over by distan
     scene = undefined;
   });
 
+  it('colors all layers by the levels given once, then by their theme', async () => {
+    const { plugin, list, distance, radius } = scene!;
+    const canvas = plugin.canvas3d!;
+    const k = getScale(plugin);
+    const getSpecOf = (theme: number, until: number): ParticleLayersSpec => ({
+      handOver: {
+        layers: (['spacefill', 'gaussian-surface'] as const).map((type) => {
+          const l = spacefillLayer(theme);
+          return { ...l, structure: { ...l.structure, type } };
+        }),
+        boundaries: [distance * k],
+        overlap: 0.1,
+        unit: 'screen',
+      },
+      colorLevels: { levels: [{ coloring: 'element', until, carbonColor: 'element' }], overlap: 0 },
+    });
+    // a layer alone (`index`), or both handing over: the pixels off between two themes, of those drawn
+    const themesDiffer = async (until: number, index?: number) => {
+      const images: ArrayLike<number>[] = [];
+      let drawn = 0;
+      for (const theme of [0xff0000, 0x0000ff]) {
+        const { handOver, colorLevels } = getSpecOf(theme, until);
+        const layer = index !== undefined ? handOver!.layers[index] : undefined;
+        await setParticleLayers(
+          plugin,
+          list.ref,
+          layer ? { overlays: [{ layer }], colorLevels } : { handOver, colorLevels },
+        );
+        drawn = (await count(plugin)).drawn;
+        const target = plugin.canvas3dContext!.passes.draw.drawTarget;
+        images.push(await canvas.graphics.readRenderTarget(target, 0, 0, Size, Size));
+      }
+      expect(drawn).toBeGreaterThan(20);
+      let off = 0;
+      const [a, b] = images;
+      for (let i = 0; i < a.length; i += 4)
+        if (Math.abs(a[i] - b[i]) > 8 || Math.abs(a[i + 2] - b[i + 2]) > 8) off += 1;
+      return off / drawn;
+    };
+    const past = (distance + 2 * radius) * k;
+    for (const index of [0, 1, undefined]) {
+      // the level's colors whatever the theme's; past its end the theme's
+      expect(await themesDiffer(past, index)).toBe(0);
+      expect(await themesDiffer((distance - 2 * radius) * k, index)).toBeGreaterThan(0.9);
+    }
+    const spec = getSpecOf(0xff0000, past);
+    for (const layer of spec.handOver!.layers) {
+      expect(getParticleLayerColors(spec, layer, distance * k)[0]).toEqual({ coloring: 'element', share: 1 });
+    }
+    await clearParticleLayers(plugin, list.ref);
+  });
+
   it('hands spacefill over, each pixel by one layer, off the store', { timeout: 60_000 }, async () => {
     await handsOver('spacefill', 'auto');
   });
+
+  it('hands spacefill over by size on screen, off the store', { timeout: 60_000 }, async () => {
+    await handsOver('spacefill', 'auto', 'screen');
+  });
+
+  for (const pageStore of ['auto', 'on'] as const) {
+    const where = `${pageStore === 'on' ? 'on' : 'off'} the store`;
+    for (const kind of ['spacefill', 'cartoon', 'gaussian-surface'] as const) {
+      it(`hands ${kind} over by size on screen, in both views alike, ${where}`, {
+        tags: ['medium'],
+        timeout: 120_000,
+      }, async () => {
+        if (kind !== 'spacefill' || pageStore === 'on') await handsOver(kind, pageStore, 'screen');
+        // at the same distances from the same camera (its frame is at them the perspective one's)
+        await inOrthographic(() => handsOver(kind, pageStore, 'screen'));
+      });
+    }
+
+    it(`shows the canvas's layers in an image and to a ray, ${where}`, {
+      tags: ['medium'],
+      timeout: 120_000,
+    }, async () => {
+      await followsCanvas(pageStore);
+    });
+
+    it(`hands over nearer by a wider field of view, ${where}`, { tags: ['medium'], timeout: 120_000 }, async () => {
+      const { plugin, list } = scene!;
+      const { camera } = plugin.canvas3d!;
+      const { fov } = camera.state;
+      await showScreenHandOver(5, pageStore);
+      const narrow = await count(plugin);
+      expect([narrow.red > 20, narrow.blue]).toEqual([true, 0]);
+      // a pixel covers three times as much: at 5 / 3 radii, nearer than the scene
+      camera.setState({ fov: 2 * Math.atan(3 * Math.tan(fov / 2)) }, 0);
+      const wide = await count(plugin);
+      camera.setState({ fov }, 0);
+      expect([wide.red, wide.blue > 0]).toEqual([0, true]);
+      await clearParticleLayers(plugin, list.ref);
+    });
+  }
+
+  for (const pageStore of ['auto', 'on'] as const) {
+    const where = `${pageStore === 'on' ? 'on' : 'off'} the store`;
+
+    it(`hands over by the canvas's new height with the camera still, ${where}`, {
+      tags: ['medium'],
+      timeout: 120_000,
+    }, async () => {
+      const { plugin, list } = scene!;
+      const canvas = plugin.canvas3d!;
+      await showScreenHandOver(6, pageStore);
+      const whole = await count(plugin);
+      expect([whole.red > 20, whole.blue]).toEqual([true, 0]);
+      // a quarter as high, the frustum as it was: a pixel covers four times as much, at 1.5 radii, before the scene
+      const s = Size / 4;
+      canvas.setProps({ viewport: { name: 'static-frame', params: { x: 0, y: 0, width: s, height: s } } });
+      const small = await count(plugin, s);
+      canvas.setProps({ viewport: { name: 'canvas', params: {} } });
+      const back = await count(plugin);
+      await clearParticleLayers(plugin, list.ref);
+      expect([small.red, small.blue > 0]).toEqual([0, true]);
+      expect([back.red, back.blue]).toEqual([whole.red, 0]);
+    });
+
+    for (const unit of ['distance', 'screen'] as const) {
+      it(`picks along a ray off the view's axis what is drawn, by ${unit}, ${where}`, {
+        tags: ['medium'],
+        timeout: 120_000,
+      }, async () => {
+        await picksOffAxis(pageStore, unit);
+      });
+    }
+
+    it(`draws a range by distance of an overlap below 0 as of none, ${where}`, {
+      tags: ['medium'],
+      timeout: 120_000,
+    }, async () => {
+      const { plugin, list, radius } = scene!;
+      const drawn: number[] = [];
+      for (const overlap of [0, -1]) {
+        const lod = Vec3.create(radius, 6 * radius, overlap);
+        await setParticleLayers(plugin, list.ref, { overlays: [{ layer: spacefillLayer(0xff0000), lod }], pageStore });
+        drawn.push((await count(plugin)).drawn);
+      }
+      await clearParticleLayers(plugin, list.ref);
+      expect(drawn[0]).toBeGreaterThan(20);
+      expect(drawn[1]).toBe(drawn[0]);
+    });
+  }
 
   for (const kind of ['cartoon', 'gaussian-surface', 'blob-surface', 'molecular-surface'] as const) {
     it(`hands ${kind} over, no pixel left out, off the store`, {
@@ -393,6 +694,14 @@ describe.skipIf(!glModule)("a particle list's layers of different kinds handing 
       expect(r.blue, 'far drawn').toBeGreaterThan(0);
     });
   }
+
+  it('hands spacefill over by size on screen, in both views alike', {
+    tags: ['medium'],
+    timeout: 120_000,
+  }, async () => {
+    await handsOver('spacefill', 'auto', 'screen');
+    await inOrthographic(() => handsOver('spacefill', 'auto', 'screen'));
+  });
 
   it('leaves pixels of a cartoon handing over to a surface undrawn by the fragment', {
     tags: ['medium'],

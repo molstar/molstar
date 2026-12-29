@@ -325,6 +325,8 @@ export interface UnitsView {
   whenMade?(): Promise<void> | undefined;
   /** the finer levels let go, made anew as told from then on (`MergedWants.letGoAll`) */
   letGoAll?(): void;
+  /** the finest level of every group made and kept until released (`MergedWants.holdFinest`) */
+  holdFinest?(): () => void;
 }
 
 /** What the loci of a segment are applied by: its group and its location iterator's counts */
@@ -409,7 +411,14 @@ function getGroupPiece(group: Unit.SymmetryGroup, piece: number): GroupPiece {
 
 /** What of a segment's own values an update makes again: its geometry, transforms, colors or sizes (not the props') */
 function hasRecordUpdates(state: VisualUpdateState) {
-  return state.createGeometry || state.updateTransform || state.updateMatrix || state.updateColor || state.updateSize;
+  return (
+    state.createGeometry ||
+    state.updateTransform ||
+    state.updateMatrix ||
+    state.updateGrid ||
+    state.updateColor ||
+    state.updateSize
+  );
 }
 
 /** The versions of the cells of `seg`'s record (its own keys, not the shared values beneath) */
@@ -506,14 +515,35 @@ export function UnitsMergedVisual<G extends Geometry, P extends StructureParams 
    * wants them: the coarsest of a builder that makes them so (`levelsOnDemand`), whose geometry is made at once and
    * whose values are its geometry's alone (not smoothed by the segment, not batched on the GPU: those make every level)
    */
-  function getFirstFinest(props: PD.Values<P>) {
-    if (builder.processValues || builder.batched) return 0;
-    return Math.max(0, (builder.levelsOnDemand?.(props) ?? 0) - 1);
+  function getFirstFinest(props: PD.Values<P>, structure: Structure) {
+    // nothing drawn, so no view to want them (e.g. render objects read without a canvas): the finest, at the quality given
+    if (builder.processValues || builder.batched || !hasGraphics) return 0;
+    return Math.max(0, (builder.levelsOnDemand?.(props, structure) ?? 0) - 1);
+  }
+  /** whether the last update was for a context (set as it starts) */
+  let hasGraphics = false;
+  /** the props given and what they are refined to (`refineOnDemand`): the same given, the same again */
+  let refinedOf: { given: PD.Values<P>; structure: Structure; graphics: boolean; props: PD.Values<P> } | undefined;
+  /** the level `holdFinest` has made: 0, or of refined props the one the whole structure affords */
+  let heldLevel = 0;
+  function refineProps(given: PD.Values<P>, structure: Structure) {
+    const r = refinedOf;
+    // refined ones again: a rebuild's nested update
+    if (r && r.structure === structure && r.graphics === hasGraphics && (r.given === given || r.props === given)) {
+      return r.props;
+    }
+    const refined = getFirstFinest(given, structure) > 0 ? builder.refineOnDemand?.(given, structure) : undefined;
+    heldLevel = refined?.afforded ?? 0;
+    const props = refined?.props ?? given;
+    refinedOf = { given, structure, graphics: hasGraphics, props };
+    return props;
   }
   /** the segments a view wanted finer, the levels wanted and their distances (`MergedWants.want`) */
   const wanted = new Map<Segment<G>, { level: number; distance: number }>();
   /** when a view last told its needs (`MergedWants.want`) */
   let lastNeeds = 0;
+  /** how many hold every segment at its finest level (`holdFinest`): nothing let go meanwhile */
+  let finestHolds = 0;
   /** levels to let go a turn later: the last turn's time was up, or the needs were asked again for it */
   let letGoPending = false;
   /** every finer level (`letGoAll`), whatever the memory */
@@ -546,6 +576,23 @@ export function UnitsMergedVisual<G extends Geometry, P extends StructureParams 
     letGoPending = true;
     letGoAllPending = true;
     scheduleWanted();
+  }
+  function wantFinest() {
+    for (const seg of segments) if (seg.finest > heldLevel) wanted.set(seg, { level: heldLevel, distance: 0 });
+    if (wanted.size > 0) scheduleWanted();
+  }
+  /** every segment at its finest level, kept so until released (`MergedWants.holdFinest`) */
+  function holdFinest(): () => void {
+    if (view) return view.holdFinest?.() ?? (() => {});
+    finestHolds += 1;
+    wantFinest();
+    let released = false;
+    return () => {
+      if (released) return;
+      released = true;
+      finestHolds -= 1;
+      if (finestHolds === 0) scheduleNeeds();
+    };
   }
   /**
    * The wanted segments' geometries made from the level wanted on, nearest first, a slice of a few milliseconds a turn
@@ -619,13 +666,14 @@ export function UnitsMergedVisual<G extends Geometry, P extends StructureParams 
     const all = letGoAllPending;
     letGoPending = false;
     letGoAllPending = false;
+    if (finestHolds > 0 && !all) return 0;
     const memory = all ? -1 : (builder.levelsMemory?.(currentProps!) ?? 0);
     if (memory <= 0 && !all) return 0;
     let held = 0;
     const items: { seg: Segment<G>; level: number }[] = [];
     for (const part of parts) {
       for (const seg of part.segments) {
-        const first = getFirstFinest(seg.props as PD.Values<P>);
+        const first = getFirstFinest(seg.props as PD.Values<P>, seg.structure);
         // of the segments with a finer level than the coarsest: what making them as wanted added
         if (seg.finest < first) held += geometryBytes(seg.geometry);
         const level = all || lastNeeds - seg.needTime > getLetGoCooldownMs() ? first : Math.min(seg.need, first);
@@ -639,7 +687,7 @@ export function UnitsMergedVisual<G extends Geometry, P extends StructureParams 
     for (const { seg, level } of items) {
       if (held <= memory || (count > 0 && now() - start > LetGoSliceMs)) break;
       held -= geometryBytes(seg.geometry);
-      const first = getFirstFinest(seg.props as PD.Values<P>);
+      const first = getFirstFinest(seg.props as PD.Values<P>, seg.structure);
       const making = updateSegment(
         ctx,
         seg,
@@ -671,7 +719,7 @@ export function UnitsMergedVisual<G extends Geometry, P extends StructureParams 
     let held = 0;
     for (const part of parts) {
       for (const seg of part.segments) {
-        if (seg.finest < getFirstFinest(seg.props as PD.Values<P>)) held += geometryBytes(seg.geometry);
+        if (seg.finest < getFirstFinest(seg.props as PD.Values<P>, seg.structure)) held += geometryBytes(seg.geometry);
       }
     }
     return held > memory;
@@ -949,13 +997,19 @@ export function UnitsMergedVisual<G extends Geometry, P extends StructureParams 
               seg.need = levels[i];
               seg.needTime = lastNeeds;
             }
-            if (levels[i] < seg.finest) wanted.set(seg, { level: levels[i], distance: distances[i] });
+            if (levels[i] < seg.finest) {
+              wanted.set(seg, {
+                level: finestHolds > 0 ? Math.min(levels[i], heldLevel) : levels[i],
+                distance: distances[i],
+              });
+            }
           }
           if (wanted.size > 0 || letGoPending) scheduleWanted();
           if (slack) scheduleNeeds();
         },
         whenMade,
         letGoAll,
+        holdFinest,
       },
     };
     parts.push(part);
@@ -1307,7 +1361,7 @@ export function UnitsMergedVisual<G extends Geometry, P extends StructureParams 
     const currentProps = seg.props as PD.Values<P>;
     // the levels it holds stay through an update that keeps its geometry; every level where these props make none as
     // wanted
-    const first = getFirstFinest(props);
+    const first = getFirstFinest(props, structureGroup.structure);
     let finest = first === 0 ? 0 : Math.min(seg.finest, wantedLevel ?? seg.finest);
     if (coarser && wantedLevel !== undefined) finest = Math.min(first, wantedLevel);
     VisualUpdateState.reset(updateState);
@@ -1518,10 +1572,10 @@ export function UnitsMergedVisual<G extends Geometry, P extends StructureParams 
     wants.count = 0;
     wants.levels = view?.levels;
     for (let i = 0, il = part.drawn.length; i < il; ++i) {
-      const { finest, props } = part.drawn[i];
+      const { finest, props, structure } = part.drawn[i];
       wants.finest[i] = view ? 0 : finest;
       // a level to make, or made ones to let go
-      if (view || getFirstFinest(props as PD.Values<P>) > 0) wants.count += 1;
+      if (view || getFirstFinest(props as PD.Values<P>, structure) > 0) wants.count += 1;
     }
     wants.version += 1;
   }
@@ -1816,7 +1870,7 @@ export function UnitsMergedVisual<G extends Geometry, P extends StructureParams 
           const old = rebuild ? oldByGroup.get(group) : undefined;
           const kept = rebuild ? keepGeometry(ctx, old, structureGroup, props, theme) : undefined;
           // the coarsest level where finer ones are made as a view wants them; a kept one's levels as they stood
-          const finest = kept ? old!.finest : getFirstFinest(props);
+          const finest = kept ? old!.finest : getFirstFinest(props, structure);
           const geometry = kept ?? createGeometry(ctx, structureGroup, props, theme, undefined, finest);
           let prepared: G | undefined;
           making = Visual.withPreparedGeometry(geometry, utils, theme, graphics, (g) => {
@@ -1973,8 +2027,10 @@ export function UnitsMergedVisual<G extends Geometry, P extends StructureParams 
     get mergeable() {
       return !unmergeable && parts.length > 0 && parts.every((part) => canMergeValues(type, [part.shared]));
     },
-    async createOrUpdate(ctx, theme, props, structure, groups) {
+    async createOrUpdate(ctx, theme, given, structure, groups) {
       updateDepth += 1;
+      hasGraphics = !!ctx.graphics;
+      const props = refineProps(given, structure);
       try {
         await update(ctx, theme, props, structure, getPieceGroups(groups, structure, props));
       } finally {
@@ -1990,6 +2046,8 @@ export function UnitsMergedVisual<G extends Geometry, P extends StructureParams 
           pendingState = undefined;
           visual.setState(next, pendingCurrent!);
         }
+        // held at the finest (an export's): what the update made again from the coarsest too
+        if (updateDepth === 0 && finestHolds > 0) wantFinest();
       }
     },
     getLoci(pickingId) {

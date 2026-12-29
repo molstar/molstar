@@ -40,6 +40,7 @@ import {
 } from './transform-parts.js';
 import { Vec3 } from '@molstar/core/math/linear-algebra/3d/vec3';
 import { Clip } from '@molstar/core/util/clip';
+import { getLodDistances } from './lod-range.js';
 import { getLodLevelsBase, type LodFadeBy, LodFadeBys, type LodFadeMode, LodFadeModes } from './lod-pixels.js';
 import {
   getCopyBuckets,
@@ -72,11 +73,13 @@ export type Frame = { readonly [frameBrand]: never };
 
 /**
  * A cap's surface as it cuts instances (`Renderable.renderSegments`): the camera's plane and frustum as an object is
- * culled by (unscaled), the near plane's distance or the clip object (`clipObjects` and its index), and the frame (the
+ * culled by (unscaled), the camera's own plane (`plane` may be frozen: `RendererProps.freezeLevels`), the near plane's
+ * distance or the clip object (`clipObjects` and its index), and the frame (the
  * lists of one kept for its passes)
  */
 export type InstanceCut = {
   readonly plane: Plane3D;
+  readonly ownPlane: Plane3D;
   readonly frustum: Frustum3D;
   readonly distance: number;
   readonly clipObjects: Clip.Objects | undefined;
@@ -97,8 +100,6 @@ const CellByInstanceMax = 4096;
  * larger cell's levels by their random factors take more draw entries than the cell whole nearly always, rolled back
  */
 const SpreadCellPerLevel = 4;
-/** from as many instances an object's cap draws those in view alone (`SegmentedMdbList.cutSegment`) */
-const CutInViewInstances = 1024;
 
 const cutSphere = Sphere3D();
 const cutCenter = Vec3();
@@ -112,13 +113,19 @@ const spreadRows = new Float32Array(SpreadRowsChunk * 12);
  * the float32 rows the vertex stage reads (`InstanceTransforms.writeAffineRows`), not a pose's double translation, so
  * an instance near an eighth of an Å hashes as the shaders do
  */
-export function setInstanceSpreads(out: Float32Array, transforms: InstanceTransforms, count: number) {
+export function setInstanceSpreads(
+  out: Float32Array,
+  transforms: InstanceTransforms,
+  count: number,
+  spread = LevelSpread,
+) {
   const spreads = out.length < count ? new Float32Array(count) : out;
   for (let first = 0; first < count; first += SpreadRowsChunk) {
     const n = Math.min(SpreadRowsChunk, count - first);
     InstanceTransforms.writeAffineRows(transforms, first, n, spreadRows);
     for (let k = 0; k < n; ++k) {
-      spreads[first + k] = getLevelSpread(spreadRows[k * 12 + 3], spreadRows[k * 12 + 7], spreadRows[k * 12 + 11]);
+      const o = k * 12;
+      spreads[first + k] = getLevelSpread(spreadRows[o + 3], spreadRows[o + 7], spreadRows[o + 11], spread);
     }
   }
   return spreads;
@@ -149,7 +156,7 @@ export function setInstanceSpheres(
   }
   return spheres;
 }
-/** Mint a new frame token - call this whenever an owner starts a new logical "frame". */
+/** Mint a new frame token - call this whenever an owner starts a new logical "frame" */
 export function createFrame(): Frame {
   return {} as Frame;
 }
@@ -162,6 +169,8 @@ export function createFrame(): Frame {
 export interface CullBatch {
   readonly clears: (() => void)[];
   readonly dispatches: (() => void)[];
+  /** an object recorded its own passes (a page store's: several objects culled as one, by passes in an order) */
+  hasOwnPasses: boolean;
 }
 
 export type RenderableState = {
@@ -340,6 +349,11 @@ export interface Renderable<T extends RenderableValues> {
    */
   letGoViewMade?: () => Promise<void> | undefined;
   /**
+   * every member's finest level made, in a view or not, and kept until released: `made` once it is
+   * (`MergedWants.holdFinest`; `levels-of-detail.md §5`)
+   */
+  holdFinest?: () => { readonly made: Promise<void> | undefined; readonly release: () => void };
+  /**
    * The lists of the visible instances its last `cull` or `uncull` left to draw, the sphere raster's too; none: drawn
    * whole, by no list (`readDrawnLevels`)
    */
@@ -350,8 +364,9 @@ export interface Renderable<T extends RenderableValues> {
   readonly cullKernels?: readonly KernelRequest[];
   /**
    * Culls on the GPU, where the renderable does (merged render objects, see `merged-culler.ts`): called by
-   * `Renderer.prepareCull` before the passes of `frame` (no pass open), its `cull` with the same planes then draws the
-   * result; with `batch` its clears and dispatches recorded there, run with those of the other objects
+   * `Renderer.prepareCull` before the passes of `frame` (no pass open), once for a view of it; its `cull` of the same view
+   * (`LodView.version`) then draws the result, whatever the frame, till it is culled for another or what was culled
+   * changes; with `batch` its clears and dispatches recorded there, run with those of the other objects
    */
   prepareCull?: (
     cameraPlane: Plane3D,
@@ -370,34 +385,38 @@ export interface Renderable<T extends RenderableValues> {
     twoPhase?: boolean,
   ) => boolean;
   /**
-   * Culls on the GPU for a view of its own (`Renderer.prepareCullView`: the thickness pass, a ray's pick; no pass
-   * open), not tested against a pyramid: every renderable culled on the GPU (a page store's draws nothing without, it
-   * has no CPU culling; the others no CPU culling for it, no grids built); its `cull` of the same view then draws the
-   * result, the frame's passes after it too. The view's culling replaces the last one: the next `prepareCull` culls the
-   * frame's view again
+   * Culls on the GPU for a view drawn by other passes than a frame's first (`Renderer.prepareCullView`; no pass open), not
+   * tested against a pyramid: nothing where what was culled last is of that view and stands, or the CPU culls it
+   * (`leaveCull`). `isWhole`: all the same, nothing left out as hidden (the thickness). It replaces the last culling: the
+   * next `prepareCull` culls the frame's view again. `isPrimed`: whole, nothing drawn of it, what it wants made for an
+   * image or a frame after it (`Renderer.primeView`)
    */
-  prepareCullView?: (cameraPlane: Plane3D, frustum: Frustum3D, frame: Frame, lod: LodView) => boolean;
+  prepareCullView?: (
+    cameraPlane: Plane3D,
+    frustum: Frustum3D,
+    lod: LodView,
+    isWhole?: boolean,
+    isPrimed?: boolean,
+  ) => boolean;
   /**
-   * Whether `frame` was culled on the GPU and another view (`prepareCullView`: a ray's pick) culled since: its GPU
-   * lists that view's, so a pass of `frame` drawn again without a new `prepareCull` (a marking redraw) would draw the
-   * other view (`Renderer.isGpuCullStale`)
+   * A frame that leaves it to the CPU culling (`rasterSpheres`): what the GPU culled for an earlier one let go. Why: that
+   * was hidden by what was drawn then, and nothing culls it again while the frames leave it out
    */
-  isGpuCullStale?: (frame: Frame) => boolean;
+  leaveCull?: () => void;
   /**
    * Culled on the GPU for the sphere raster only (`gpuCulling` 'auto' by its spheres, not its instances): its spheres;
    * `Renderer.prepareCull` leaves it to the CPU culling where the raster does not take it. Undefined for the others
    */
   readonly rasterSpheres?: number;
-  /** Whether the second phase of the GPU culling of `frame` is to run (`MergedCuller.dispatchSecond`) */
-  needsCullSecond?: (frame: Frame) => boolean;
+  /** Whether the second phase of the last GPU culling is to run (`MergedCuller.dispatchSecond`) */
+  needsCullSecond?: () => boolean;
   /** That second phase against `pyramid` (no pass open); none: left out; `batch` as `prepareCull`'s */
-  prepareCullSecond?: (frame: Frame, pyramid: OcclusionPyramid | undefined, batch?: CullBatch) => boolean;
+  prepareCullSecond?: (pyramid: OcclusionPyramid | undefined, batch?: CullBatch) => boolean;
   /**
-   * The instances culled on the GPU for the view of `frame` with these planes, for kernels drawing them (the sphere
-   * raster): where the view draws the GPU culling's lists (`cull` decides alike); undefined where it draws the CPU
-   * culling's
+   * The instances culled on the GPU for this view, for kernels drawing them (the sphere raster): where it draws the GPU
+   * culling's lists (`cull` decides alike); undefined where it draws the CPU culling's
    */
-  getRasterInput?: (frame: Frame, cameraPlane: Plane3D, frustum: Frustum3D) => MergedRasterInput | undefined;
+  getRasterInput?: (lod: LodView) => MergedRasterInput | undefined;
   /**
    * Whether the sphere raster draws the instances of `getRasterInput` in the pass being drawn (set by the renderer for
    * the raster view's opaque pass, `sphere-raster-pass.ts`): the impostors leave them out; part of `drawVersion`
@@ -419,18 +438,23 @@ export interface Renderable<T extends RenderableValues> {
   renderSecond?: (variant: GraphicsRenderVariant, globals: GlobalBindings) => void;
   /** Cached clip info, `undefined` if there are no clip objects */
   getClipInfo: () => ClipInfo | undefined;
-  /** The bounding spheres of the objects drawn together (merged render objects), unscaled */
+  /**
+   * whether a cap's surface may cut a copy of a page store's object: without, every one drawn would be marked and
+   * filled where none is cut
+   */
+  readonly cutsCopies?: (cut: InstanceCut) => boolean;
+  /** The bounding spheres of the objects drawn together (merged render objects), unscaled; none where not known */
   getSegmentSpheres?: () => readonly Sphere3D[];
   /**
-   * Draws the listed objects of those drawn together (`getSegmentSpheres`, ascending indices), each whole: the
-   * solid-interior caps of the members a cap cuts, not every member drawn. With `cut` (the cap's surface): of the
-   * listed objects (all where none is listed) the instances it cuts alone, each at its level
+   * Draws a solid-interior cap's instances: of the listed objects of those drawn together (`getSegmentSpheres`,
+   * ascending indices; all where none is listed) those its surface `cut` cuts, each at its level. Undefined while the
+   * GPU culls the object: its caps are then of all it draws (`render`, `renderSecond`)
    */
-  renderSegments?: (
+  readonly renderSegments?: (
     variant: GraphicsRenderVariant,
     globals: GlobalBindings,
     segments: readonly number[],
-    cut?: InstanceCut,
+    cut: InstanceCut,
   ) => void;
   /**
    * A version of what `renderSegments` draws of `segments` with `cut` (the instances cut move with the view while the
@@ -641,6 +665,8 @@ export type LodLevelsValue = [
   offset?: number,
 ][] & {
   readonly pixelSize?: number;
+  /** the pixels across cylinders are drawn at least at (`uLodOffset`): the object's, not a member's */
+  readonly minPixels?: number;
   /**
    * each level a range of the indices of its own (a mesh's levels: `first` and `count`), not every stride-th item of
    * the same ones: drawn by its range without a grid too; an instance at one level, chosen in the vertex stage
@@ -711,23 +737,24 @@ export function hasLevelBandByPart(levels: LodLevelsValue | undefined) {
 }
 
 /**
- * The share of a level's distance an instance's own distance is spread over (`levelSpreadAt`): an instance is at the
- * level of its distance times `1 + LevelSpread (h - 1/2)`, `h` a hash of its placement in [0, 1), the same every frame
+ * The share of a level's distance an instance's own distance is spread over (`levelSpreadAt`), by default
+ * (`RendererProps.levelSpread`; a view's, `LodView.spread`): an instance is at the level of its distance times
+ * `1 + spread (h - 1/2)`, `h` a hash of its placement in [0, 1), the same every frame
  * and in every object that draws it. Why: the instances at one distance change level over a range of the camera's
  * distances, not all at once along one line of the view (a seam sweeping over a layer of many as the camera crosses a
  * boundary)
  */
 export const LevelSpread = 0.5;
-/** the least of an instance's factor on its distance (`LevelSpread`): a level holds instances to its end over it */
-export const LevelSpreadLeast = 1 - LevelSpread / 2;
-/** the most of an instance's factor on its distance (`LevelSpread`) */
-export const LevelSpreadMost = 1 + LevelSpread / 2;
+/** the least of an instance's factor on its distance by `spread`: a level holds instances to its end over it */
+export const getLevelSpreadLeast = (spread: number) => 1 - spread / 2;
+/** the most of an instance's factor on its distance by `spread` */
+export const getLevelSpreadMost = (spread: number) => 1 + spread / 2;
 
 /**
- * The factor on the distance of an instance placed at (x, y, z) (`LevelSpread`), as the shaders' `levelSpreadAt`
- * (`lod.wgsl.ts`): its translation in eighths of an Å hashed
+ * The factor on the distance of an instance placed at (x, y, z) by `spread` (`LevelSpread`), as the shaders'
+ * `levelSpreadAt` (`lod.wgsl.ts`): its translation in eighths of an Å hashed
  */
-export function getLevelSpread(x: number, y: number, z: number) {
+export function getLevelSpread(x: number, y: number, z: number, spread = LevelSpread) {
   const qx = (Math.floor(x * 8) + 1048576) >>> 0;
   const qy = (Math.floor(y * 8) + 1048576) >>> 0;
   const qz = (Math.floor(z * 8) + 1048576) >>> 0;
@@ -736,7 +763,7 @@ export function getLevelSpread(x: number, y: number, z: number) {
   let h = (Math.imul(key, 747796405) + 2891336453) >>> 0;
   h = Math.imul(((h >>> ((h >>> 28) + 4)) ^ h) >>> 0, 277803737) >>> 0;
   h = ((h >>> 22) ^ h) >>> 0;
-  return 1 + LevelSpread * ((h >>> 8) * (1 / 16777216) - 0.5);
+  return 1 + spread * ((h >>> 8) * (1 / 16777216) - 0.5);
 }
 
 /** The largest distance of a level converted from pixel sizes (`LodView`), for an open end */
@@ -752,8 +779,8 @@ export interface LodView {
   /** Å per CSS pixel everywhere, for orthographic (0 for perspective) */
   pixelSize: number;
   /**
-   * The renderer's culling view (the frustum, the camera plane and these scales), a new value where any of them changed:
-   * culls of the same view and data are skipped (`createCullView`); 0 for none known (never skipped)
+   * The number of the renderer's culling view (the frustum, the camera plane and these scales): the same for the same
+   * (`createViewNumbers`). What was culled for a view is kept by it; 0 for none known (never the same)
    */
   version: number;
   /**
@@ -762,24 +789,45 @@ export interface LodView {
    */
   still: boolean;
   /**
-   * whether the vertex stage spreads an instance's distance for its level (`LevelSpread`, `levelSpreadAt`; not
-   * without integers in shaders): the culls' then too, else neither
+   * the share the vertex stage spreads an instance's distance for its level over (`RendererProps.levelSpread`,
+   * `levelSpreadAt`), 0 none (always without integers in shaders): the culls' the same
    */
-  spread: boolean;
+  spread: number;
+  /**
+   * the Å a CSS pixel covers per Å from the camera plane, of the canvas (an image's too), orthographic views as the
+   * perspective one of their camera: what objects' own ranges by size on screen are read by (`LodUnit`); 0 or none:
+   * not known, such a range every distance
+   */
+  layerScale?: number;
 }
 
 export function LodView(): LodView {
   // spread as the renderer sets it (its context's integers in shaders): none where unknown
-  return { depthScale: 0, pixelSize: 0, version: 0, still: false, spread: false };
+  return { depthScale: 0, pixelSize: 0, version: 0, still: false, spread: 0, layerScale: 0 };
 }
 
 export namespace LodView {
+  /** the version of the ghost pass's view (`Renderer.renderClipGhost`, its levels coarser) of the view of `version` */
+  export function getGhostVersion(version: number) {
+    return version > 0 ? version + 1 : 0;
+  }
+
   /** `2 / P[1][1]` is `2 tan(fov / 2)` (perspective) or the view's height (orthographic), `height` in CSS pixels */
   export function set(out: LodView, projection: Mat4, height: number, orthographic: boolean) {
     const s = height > 0 ? 2 / (projection[5] * height) : 0;
     out.depthScale = orthographic ? 0 : s;
     out.pixelSize = orthographic ? s : 0;
     return out;
+  }
+
+  /**
+   * The Å a CSS pixel covers per Å from the camera plane (`layerScale`), `height` in CSS pixels; an orthographic view's
+   * by the distance to its target (`targetDistance`, else 0), where its size on screen is the perspective one's
+   */
+  export function getLayerScale(projection: Mat4, height: number, targetDistance: number) {
+    const s = height > 0 ? 2 / (projection[5] * height) : 0;
+    // by the projection, not the camera's mode: an XR eye's is a perspective one whatever the canvas's
+    return targetDistance > 0 && projection[15] !== 0 ? s / targetDistance : s;
   }
 
   /**
@@ -1035,7 +1083,8 @@ export interface SegmentedMdbList {
     frustum: Frustum3D,
   ) => void;
   /**
-   * Appends a draw an instance a cap's surface cuts (`cut`: the near plane, or a clip object), in the frustum, at its
+   * Appends a draw an instance a cap's surface cuts (`cut`: the near plane, or a clip object), with `inView` those the
+   * frustum holds alone, at its
    * levels as `markedSegment`; `spheres` the instances' as drawn (`setInstanceSpheres`), `spreads` their factors on
    * their distances in the same order (`setInstanceSpreads`)
    */
@@ -1045,6 +1094,7 @@ export interface SegmentedMdbList {
     lodLevels: LodLevelsValue | undefined,
     spheres: Float32Array,
     cut: InstanceCut,
+    inView: boolean,
     own?: MemberGrid,
     spreads?: () => Float32Array,
   ) => void;
@@ -1136,6 +1186,9 @@ export function createSegmentedMdbList(): SegmentedMdbList {
   const levelMax: number[] = [];
   /** whether the levels of the last `prepare` are spread (the view's `spread`) */
   let levelsSpread = false;
+  /** the view's scale the objects' own ranges are read by (`LodView.layerScale`), of the last `prepare` */
+  let layerScale = 0;
+  const ownRange: [number, number] = [0, 0];
   /** the lists' counts and their last entries' instances before a cell's one by one by the spread (`cullSegment`) */
   const spreadCounts: number[] = [];
   const spreadLasts: number[] = [];
@@ -1174,6 +1227,7 @@ export function createSegmentedMdbList(): SegmentedMdbList {
     lod: LodView,
     expanded = false,
   ): LodLevelsValue | undefined {
+    layerScale = lod.layerScale ?? 0;
     const lodLevels = lodCell?.ref.value as LodLevelsValue | undefined;
     const hasLodLevels = !!lodLevels && lodLevels.length > 0;
     const levelCount = hasLodLevels ? lodLevels.length : 1;
@@ -1191,7 +1245,7 @@ export function createSegmentedMdbList(): SegmentedMdbList {
     const uniformsNeedUpdate =
       hasLodLevels && (lodCell !== lodLevelsCell || lodCell!.ref.version !== lodLevelsVersion || viewChanged);
     const levelUniform = segmented ? 'uLodLevel' : 'uLodStride';
-    levelsSpread = hasLodLevels && lod.spread;
+    levelsSpread = hasLodLevels && lod.spread > 0;
     for (let j = 0; j < levelCount; ++j) {
       let l = getMdbData(capacity, list[j]);
       // a level's uniforms are those of its draw block (WebGPU's, made at the level's first draw, by the level): a
@@ -1211,8 +1265,8 @@ export function createSegmentedMdbList(): SegmentedMdbList {
         LodView.getRange(lodLevels, j, lod, range);
         levelMin[j] = range[0];
         levelMax[j] = range[1];
-        lodMin[j] = levelsSpread ? range[0] / LevelSpreadMost : range[0];
-        lodMax[j] = levelsSpread ? range[1] / LevelSpreadLeast : range[1];
+        lodMin[j] = levelsSpread ? range[0] / getLevelSpreadMost(lod.spread) : range[0];
+        lodMax[j] = levelsSpread ? range[1] / getLevelSpreadLeast(lod.spread) : range[1];
         let created = false;
         if (l.uniforms[0]?.[0] !== 'uLod') {
           l.uniforms.length = uniformCount;
@@ -1240,7 +1294,14 @@ export function createSegmentedMdbList(): SegmentedMdbList {
           );
           if (!segmented) ValueCell.updateIfChanged(l.uniforms[1][1], lodLevels[j][4] ?? 1);
           ValueCell.updateIfChanged(l.uniforms[2][1], lodLevels[j][6] ?? j);
-          ValueCell.updateIfChanged(l.uniforms[3][1], lodLevels[j][7] ?? 0);
+          // of cylinders the least radius: by the distance, or below 0 of any (orthographic, `min_pixels`)
+          const { minPixels } = lodLevels;
+          const offset = !minPixels
+            ? (lodLevels[j][7] ?? 0)
+            : lod.depthScale > 0
+              ? (minPixels / 2) * lod.depthScale
+              : (-minPixels / 2) * lod.pixelSize;
+          ValueCell.updateIfChanged(l.uniforms[3][1], offset);
           // a merged member's own level starts into distances (`uLodView`, as `LodView.getRange` the object's)
           if (segmented) {
             const pixelLevels = (lodLevels.pixelSize ?? 0) > 0;
@@ -1320,7 +1381,7 @@ export function createSegmentedMdbList(): SegmentedMdbList {
     if (drawCount === 0 || instanceCount === 0) return false;
 
     const { first, offset, instanceBase } = segment;
-    const [minDistance, maxDistance] = values.uLod.ref.value;
+    const [minDistance, maxDistance] = getLodDistances(values.uLod.ref.value, layerScale, ownRange);
     const hasLod = minDistance !== 0 || maxDistance !== 0;
 
     const levelCount = setLevelDraws(lodLevels, drawCount);
@@ -1615,7 +1676,7 @@ export function createSegmentedMdbList(): SegmentedMdbList {
     if (drawCount === 0 || instanceCount === 0) return;
 
     const { first, offset, instanceBase } = segment;
-    const [minDistance, maxDistance] = values.uLod.ref.value;
+    const [minDistance, maxDistance] = getLodDistances(values.uLod.ref.value, layerScale, ownRange);
     const hasLod = minDistance !== 0 || maxDistance !== 0;
     // gridless segments are drawn at full detail at their levels (`cullSegment`)
     const gridless = !hasInstanceCells(values) && !lodLevels?.ranges;
@@ -1663,6 +1724,7 @@ export function createSegmentedMdbList(): SegmentedMdbList {
     lodLevels: LodLevelsValue | undefined,
     spheres: Float32Array,
     cut: InstanceCut,
+    inView: boolean,
     own?: MemberGrid,
     spreads?: () => Float32Array,
   ) {
@@ -1671,7 +1733,7 @@ export function createSegmentedMdbList(): SegmentedMdbList {
     if (drawCount === 0 || instanceCount === 0) return;
 
     const { first, offset, instanceBase } = segment;
-    const [minDistance, maxDistance] = values.uLod.ref.value;
+    const [minDistance, maxDistance] = getLodDistances(values.uLod.ref.value, layerScale, ownRange);
     const hasLod = minDistance !== 0 || maxDistance !== 0;
     const gridless = !hasInstanceCells(values) && !lodLevels?.ranges;
     const levelCount = setLevelDraws(lodLevels, drawCount);
@@ -1688,9 +1750,6 @@ export function createSegmentedMdbList(): SegmentedMdbList {
     const pz = cullPlanes[26];
     const pw = cullPlanes[27];
     const { clipObjects, clipIndex, distance } = cut;
-    // those in view alone of many (a list's copies along the whole of the plane, each at its finest level); of a few
-    // all the surface cuts: they stay as the view turns, and a recording of the draws with them (draw lists)
-    const inView = instanceCount > CutInViewInstances;
     const exact = lodLevels?.ranges === true;
     // each instance at the level of its own factor (`LevelSpread`); none known: every level the spread reaches
     const sf = exact && levelsSpread && spreads ? spreads() : undefined;
@@ -1740,7 +1799,7 @@ export function createSegmentedMdbList(): SegmentedMdbList {
       }
     };
     // the near plane's cut in a grid: by its batches and cells (their spheres hold their instances', which are
-    // consecutive), those at the plane (of many those in the frustum too); every level's object of a list walks its
+    // consecutive), those at the plane (`inView`: and in the frustum); every level's object of a list walks its
     // copies; a grid not built yet (a member culled on the GPU keeps its pending one) holds no batches: every instance
     const grid = clipObjects ? undefined : (own?.grid ?? (hasInstanceCells(values) ? getCullGrid(values) : undefined));
     if (grid && grid.batchCount > 0) {
@@ -1815,7 +1874,7 @@ export function createSegmentedMdbList(): SegmentedMdbList {
       poseIds = new Uint32Array(count);
     }
 
-    const [minDistance, maxDistance] = values.uLod.ref.value;
+    const [minDistance, maxDistance] = getLodDistances(values.uLod.ref.value, layerScale, ownRange);
     const hasLod = minDistance !== 0 || maxDistance !== 0;
     const clip = frustum ? getCullClipObjects(values) : undefined;
     const shrink = clip ? getCullClipShrink(values) : 0;
@@ -2050,14 +2109,17 @@ type GraphicsRenderableValues = RenderableValues & BaseValues;
 /**
  * What a cull read, to skip the next with the same (still frames redo every object's culling otherwise): the view's
  * version (`LodView.version`, the renderer compares the view once per update) and the versions of the culled values'
- * cells. Not for an occlusion test (its levels change between frames) nor in timing mode (the culled counts are per
- * frame); `invalidate` where the lists changed otherwise (`uncull`)
+ * cells. Not for an occlusion test (its levels change between frames), not after a cull with one, whatever the next is
+ * culled by (its lists lack what was hidden then), nor in timing mode (the culled counts are per frame); `invalidate`
+ * where the lists changed otherwise (`uncull`)
  */
 export function createCullView() {
   let viewVersion = 0;
   const versions: number[] = [];
   let valid = false;
   return {
+    /** whether the last cull was of this view, whatever changed since (a frame culls a view once) */
+    isOf: (lod: LodView) => lod.version === viewVersion,
     /** whether a cull with these would cull as the last did */
     isSame(lod: LodView, isOccluded: unknown, cells: readonly (ValueCell<unknown> | undefined)[]) {
       if (!valid || lod.version === 0 || lod.version !== viewVersion || isOccluded !== null || isTimingMode)
@@ -2065,11 +2127,13 @@ export function createCullView() {
       for (let i = 0, il = cells.length; i < il; ++i) if ((cells[i]?.ref.version ?? -1) !== versions[i]) return false;
       return true;
     },
-    set(lod: LodView, cells: readonly (ValueCell<unknown> | undefined)[]) {
+    /** as a cull with these begins */
+    set(lod: LodView, isOccluded: unknown, cells: readonly (ValueCell<unknown> | undefined)[]) {
       viewVersion = lod.version;
+      valid = isOccluded === null;
+      if (!valid) return;
       versions.length = cells.length;
       for (let i = 0, il = cells.length; i < il; ++i) versions[i] = cells[i]?.ref.version ?? -1;
-      valid = true;
     },
     invalidate() {
       valid = false;
@@ -2303,15 +2367,18 @@ export function createRenderable<T extends GraphicsRenderableValues>(
 
   /** the instances' factors on their distances (`setInstanceSpreads`), made where a cull looks at a cell's one by one */
   let instanceSpreads: Float32Array = new Float32Array(0);
-  const instanceSpreadsKey = [-1, -1, -1];
+  const instanceSpreadsKey = [-1, -1, -1, -1];
+  /** the view's (`LodView.spread`), of the last `cull` */
+  let viewSpread = 0;
   const getInstanceSpreads = () => {
     const count = values.instanceCount.ref.value;
-    const key = [values.aTransform.ref.version, values.aInstance.ref.version, count];
+    const key = [values.aTransform.ref.version, values.aInstance.ref.version, count, viewSpread];
     if (key.some((v, i) => v !== instanceSpreadsKey[i])) {
       instanceSpreads = setInstanceSpreads(
         instanceSpreads,
         getObjectTransforms(values as unknown as TransformValues),
         count,
+        viewSpread,
       );
       for (let i = 0; i < key.length; ++i) instanceSpreadsKey[i] = key[i];
     }
@@ -2328,7 +2395,8 @@ export function createRenderable<T extends GraphicsRenderableValues>(
     clipGhost: boolean,
   ) => {
     set.cullEnabled = false;
-    set.cullView.set(lod, cullCells);
+    set.cullView.set(lod, isOccluded, cullCells);
+    viewSpread = lod.spread;
 
     if (expanded) {
       expand(lod, cameraPlane, frustum, isOccluded, stats, clipGhost);
@@ -2445,8 +2513,9 @@ export function createRenderable<T extends GraphicsRenderableValues>(
       clipGhost = false,
     ) => {
       set = getSet(clipGhost);
-      // skip recomputation if this renderable was already culled for the current frame, or for the same view and data
-      if (frame === set.lastCullFrame) {
+      // skip recomputation if this renderable was already culled for the view in the current frame (a pick may draw
+      // another by it), or for the same view and data
+      if (frame === set.lastCullFrame && set.cullView.isOf(lod)) {
         stats.cacheHits.cull++;
         return;
       }

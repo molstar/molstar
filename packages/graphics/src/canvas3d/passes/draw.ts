@@ -569,8 +569,10 @@ export class DrawPass {
     if (occludeWithOpaqueDepth) {
       b.begin(this.pass(target, 'opaque-texture'), { label: 'emissive' });
     }
+    // an opaque scene writes no transparent depth: the target holds an earlier scene's, which would dim the emitters
+    const blockers = scene.opacityAverage < 1 ? this.depthTextureTransparent : null;
     b.renderer({ name: 'emissiveOpaque', occludeWithOpaqueDepth }, scene.primitives, () =>
-      renderer.renderEmissiveOpaque(scene.primitives, camera, this.depthTextureTransparent, occludeWithOpaqueDepth),
+      renderer.renderEmissiveOpaque(scene.primitives, camera, blockers, occludeWithOpaqueDepth),
     );
     if (transparency && scene.opacityAverage < 1) {
       b.renderer({ name: 'emissiveTransparent' }, scene.primitives, () =>
@@ -1038,7 +1040,7 @@ export class DrawPass {
     const opaqueDepthTexture = wboit || dpoit || (!direct && !this.packedDepth);
     // packed: the depth pass after the opaque pass writes the texture's target
     this.opaqueDepthDrawn = wboit || dpoit || !direct;
-    this.occlusion = opaqueDepthTexture ? ctx.occlusion : undefined;
+    this.occlusion = opaqueDepthTexture && scene.hasOpaque ? ctx.occlusion : undefined;
     this.layerContext = ctx;
     this.direct = direct;
     // also preparing: marking reads it in place of its depth pass (`MarkingPass.getSceneDepth`), what it prepares;
@@ -1058,6 +1060,12 @@ export class DrawPass {
       const { x, y, width, height } = camera.viewport;
       renderer.setViewport(x, y, width, height);
       renderer.update(camera, scene, frame);
+      if (!this.opaqueDepthDrawn || !scene.hasOpaque) {
+        // what an earlier frame's levels hide and this one shows, no second phase nor a next frame would find: no levels
+        // of its own depth where drawn straight to the drawing buffer, no second phase without an opaque object
+        renderer.setOcclusionTest(null);
+        renderer.setOcclusionPyramid(null);
+      }
       // no pass open yet: GPU culling for the frame's passes with this camera (others draw the CPU culling's lists)
       renderer.prepareCull(scene.primitives, !!this.occlusion, spec.clipGhost);
       // and the gaussian splats' order for this view (compute on WebGPU)

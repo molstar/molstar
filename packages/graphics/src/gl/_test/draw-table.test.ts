@@ -9,6 +9,7 @@ import { ValueCell } from '@molstar/core/util/value-cell';
 import { ColorNames } from '@molstar/core/util/color/names';
 import { ParamDefinition as PD } from '@molstar/core/util/param-definition';
 import { Sphere3D } from '@molstar/core/math/geometry/primitives/sphere3d';
+import { Mat4 } from '@molstar/core/math/linear-algebra/3d/mat4';
 import { Vec3 } from '@molstar/core/math/linear-algebra/3d/vec3';
 import { Vec4 } from '@molstar/core/math/linear-algebra/3d/vec4';
 import { Mesh } from '@molstar/graphics/geo/geometry/mesh/mesh';
@@ -405,6 +406,43 @@ describe('draw table', () => {
     expect(table.takeChanged()).toEqual([table.getSlot(r)]);
   });
 
+  it("tells a change of a merged object's members from its own values', until it is updated", () => {
+    const renderables: GraphicsRenderable[] = [];
+    const table = createDrawTable(renderables);
+    const members = [meshObject(), meshObject()];
+    const merged = createMergedValues(
+      'mesh',
+      members[0].values as unknown as MergeableValues,
+      members.map((m) => m.values as unknown as MergeableValues),
+    );
+    const r = {
+      values: merged.values,
+      state: members[0].state,
+      memberCells: merged.memberCells,
+    } as unknown as GraphicsRenderable;
+    renderables.push(r);
+    table.add(r);
+    const slot = table.getSlot(r);
+    table.takeChanged();
+    expect(table.hasChangedMembers(slot)).toBe(false);
+    // as a cull or a draw writes it
+    ValueCell.update(r.values.uMetalness, 0.3);
+    expect(table.takeChanged()).toEqual([slot]);
+    expect(table.hasChangedMembers(slot)).toBe(false);
+    ValueCell.update(members[1].values.markerStatus, -1);
+    expect(table.hasChangedMembers(slot)).toBe(true);
+    expect(table.takeChanged()).toEqual([slot]);
+    expect(table.hasChangedMembers(slot)).toBe(true);
+    table.dropChanged(slot);
+    expect(table.hasChangedMembers(slot)).toBe(false);
+    // no longer observed
+    renderables.length = 0;
+    table.remove(r);
+    table.takeChanged();
+    ValueCell.update(members[1].values.markerStatus, 0);
+    expect(table.takeChanged()).toEqual([]);
+  });
+
   it("follows a merged object's members' aggregates, back to the defaults", () => {
     const members = [meshObject(), meshObject()];
     const merged = createMergedValues(
@@ -480,6 +518,47 @@ describe('draw table', () => {
     table.remove(b);
     table.refresh();
     expect(table.visibleVersion).toBeGreaterThan(version);
+  });
+
+  it('advances the drawn version with what an object draws, not with a mark or its picking', () => {
+    const renderables: GraphicsRenderable[] = [];
+    const table = createDrawTable(renderables);
+    const a = meshObject();
+    renderables.push(a);
+    let version = table.drawnVersion;
+    /** whether the version advanced since the last time */
+    const isAdvanced = () => {
+      table.refresh();
+      const is = table.drawnVersion > version;
+      version = table.drawnVersion;
+      return is;
+    };
+    table.add(a);
+    expect(isAdvanced()).toBe(true);
+    a.state.pickable = false;
+    expect(isAdvanced()).toBe(false);
+    ValueCell.update(a.values.markerAverage, 1);
+    expect(isAdvanced()).toBe(false);
+    // moved, a drag's preview too: what is behind it seen
+    ValueCell.update(a.values.boundingSphere, Sphere3D.create(Vec3.create(1, 2, 3), 4));
+    expect(isAdvanced()).toBe(true);
+    ValueCell.update(a.values.uObjectTransform, Mat4.fromTranslation(Mat4(), Vec3.create(5, 0, 0)));
+    expect(isAdvanced()).toBe(true);
+    // made transparent, its depth not written
+    ValueCell.update(a.values.uAlpha, 0.5);
+    expect(isAdvanced()).toBe(true);
+    a.state.opaque = false;
+    expect(isAdvanced()).toBe(true);
+    a.state.writeDepth = false;
+    expect(isAdvanced()).toBe(true);
+    a.state.visible = false;
+    expect(isAdvanced()).toBe(true);
+    expect(isAdvanced()).toBe(false);
+    a.state.visible = true;
+    expect(isAdvanced()).toBe(true);
+    renderables.length = 0;
+    table.remove(a);
+    expect(isAdvanced()).toBe(true);
   });
 
   it('grows, keeping the rows', () => {

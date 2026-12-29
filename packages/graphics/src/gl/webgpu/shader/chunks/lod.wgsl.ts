@@ -4,18 +4,12 @@
  * @author Alexander Rose <alexander.rose@weirdbyte.de>
  */
 
-import { LevelSpread } from '../../../renderable.js';
-
 /**
- * An instance's factor on its distance for its level (`LevelSpread`), free of any binding: by its placement (its
+ * An instance's factor on its distance for its level (`LodView.spread`), free of any binding: by its placement (its
  * transform's translation, `levelSpreadAt`), so a culling pass picks one level for it wherever it is drawn
  */
 export const level_spread_wgsl = /* wgsl */ `
-/** the least and the most of an instance's factor on its distance (\`levelSpreadOf\`) */
-const LevelSpreadMin = ${1 - LevelSpread / 2};
-const LevelSpreadMax = ${1 + LevelSpread / 2};
-
-fn levelSpreadOf(key: u32) -> f32 {
+fn levelSpreadOf(key: u32, spread: f32) -> f32 {
     // none for a key of 0
     if (key == 0u) {
         return 1.0;
@@ -24,14 +18,14 @@ fn levelSpreadOf(key: u32) -> f32 {
     x = ((x >> ((x >> 28u) + 4u)) ^ x) * 277803737u;
     x = (x >> 22u) ^ x;
     // by 2^-24 multiplied (exact: a division may be approximate in a shader)
-    return 1.0 + ${LevelSpread} * (f32(x >> 8u) * (1.0 / 16777216.0) - 0.5);
+    return 1.0 + spread * (f32(x >> 8u) * (1.0 / 16777216.0) - 0.5);
 }
 
-/** the factor of an instance placed at \`t\` (its translation, without a transient or animated one) */
-fn levelSpreadAt(t: vec3<f32>) -> f32 {
+/** the factor of an instance placed at \`t\` (its translation, without a transient or animated one) by \`spread\` */
+fn levelSpreadAt(t: vec3<f32>, spread: f32) -> f32 {
     // in eighths of an Å, made positive (to 2^17 Å either way)
     let q = vec3<u32>(vec3<i32>(floor(t * 8.0)) + vec3<i32>(1048576));
-    return levelSpreadOf((q.x * 73856093u) ^ (q.y * 19349663u) ^ (q.z * 83492791u));
+    return levelSpreadOf((q.x * 73856093u) ^ (q.y * 19349663u) ^ (q.z * 83492791u), spread);
 }
 `;
 

@@ -5,20 +5,24 @@
  * @author David Sehnal <david.sehnal@gmail.com>
  */
 
+import { until } from '@molstar/test-harness/wait';
 import { describe, expect, it, vi } from 'vitest';
 import { ColorNames } from '@molstar/core/util/color/names';
 import { ParamDefinition as PD } from '@molstar/core/util/param-definition';
+import { InstanceTransforms } from '@molstar/core/math/geometry/instance-transforms';
 import { Mat4, Vec3 } from '@molstar/core/math/linear-algebra';
 import { Sphere3D } from '@molstar/core/math/geometry/primitives/sphere3d';
 import { Mesh } from '@molstar/graphics/geo/geometry/mesh/mesh';
 import { MeshBuilder } from '@molstar/graphics/geo/geometry/mesh/mesh-builder';
 import { addSphere } from '@molstar/graphics/geo/geometry/mesh/builder/sphere';
 import { Spheres } from '@molstar/graphics/geo/geometry/spheres/spheres';
-import { createTransform } from '@molstar/graphics/geo/geometry/transform-data';
+import { createPosesTransform, createTransform } from '@molstar/graphics/geo/geometry/transform-data';
 import { BaseGeometry } from '@molstar/graphics/geo/geometry/base';
 import type { OcclusionPyramid } from '@molstar/graphics/gl/compute/cell-cull';
+import { getPoseSetStats } from '@molstar/graphics/gl/compute/pose-sets';
 import { Renderer, type RendererProps } from '@molstar/graphics/gl/renderer';
 import { createFrame } from '@molstar/graphics/gl/renderable';
+import type { GraphicsContext } from '@molstar/graphics/gl/context';
 import { createMergedRenderObject, createRenderObject } from '@molstar/graphics/gl/render-object';
 import { Scene } from '@molstar/graphics/gl/scene';
 import { Camera } from '@molstar/graphics/canvas3d/camera';
@@ -27,6 +31,7 @@ import { HeadlessPluginContext } from '@molstar/engine-headless/context';
 import { DefaultPluginSpec } from '@molstar/engine/default-spec';
 import { now } from '@molstar/core/util/now';
 import { HiZPass } from '@molstar/graphics/canvas3d/passes/hi-z';
+import { cullByGroups } from './instance-groups.js';
 import { createWebGPUPlugin } from './webgpu-plugin.js';
 import { WebGPU } from './webgpu-module.js';
 
@@ -67,6 +72,40 @@ function createMember(offset: Vec3, color: number, single: boolean, extra: objec
   const simple = BaseGeometry.createSimple(color as never, 1, transform);
   const values = Spheres.Utils.createValues(spheres, simple.transform, simple.locationIterator, simple.theme, props);
   return createRenderObject('spheres', values, Spheres.Utils.createRenderableState(props), -1);
+}
+
+/**
+ * levels of `camera`'s view as it is now, by default at the near plane: hiding all behind it; `depth`: of the texel at
+ * `x` of a level's size; `now` another number where another is shown since
+ */
+function createHidingPyramid(graphics: GraphicsContext, camera: Camera, depth: (x: number) => number = () => 1) {
+  const levelSize = 64;
+  const width = 2 * levelSize - 1;
+  const array = new Float32Array(width * levelSize);
+  for (let size = levelSize, offset = 0; size >= 1; offset += size, size /= 2) {
+    for (let y = 0; y < size; ++y) {
+      for (let x = 0; x < size; ++x) array[y * width + offset + x] = depth(x / size);
+    }
+  }
+  const texture = graphics.resources.texture('image-float32', 'r', 'float', 'nearest');
+  texture.load({ array, width, height: levelSize });
+  const view = Mat4.clone(camera.view);
+  const projection = Mat4.clone(camera.projection);
+  return (version: number, now = 0, isSettled = false): OcclusionPyramid => ({
+    texture,
+    levelCount: Math.log2(levelSize) + 1,
+    minLevel: 0,
+    width: levelSize,
+    height: levelSize,
+    view,
+    projection,
+    near: camera.near,
+    far: camera.far,
+    version,
+    now,
+    of: 0,
+    isSettled,
+  });
 }
 
 // the second phase's inputs by hand: a pyramid hiding all stands for a previous frame's depth that hid what is visible
@@ -125,6 +164,9 @@ describe.skipIf(!WebGPU.module)('two-phase GPU culling on WebGPU', () => {
             near: camera.near,
             far: camera.far,
             version: ++version,
+            now: 0,
+            of: 0,
+            isSettled: false,
           }),
         };
       };
@@ -232,6 +274,19 @@ describe.skipIf(!WebGPU.module)('two-phase GPU culling on WebGPU', () => {
         expect(renderer.cullSecondPending).toBe(0);
         expect(await read()).toEqual(reference);
 
+        // the view at rest, the draws without instances left out: not those of what the second phase alone found
+        await whole();
+        renderer.setOcclusionPyramid(hiding.get);
+        const resting = first();
+        renderer.prepareCullSecond(scene, clear.get());
+        graphics.beginRenderPass(target);
+        renderer.renderOpaqueSecond(scene, camera);
+        expect(await read()).toEqual(reference);
+        await until(() => !!renderable.recordsCompact);
+        first(resting);
+        expect(renderer.cullSecondPending).toBe(0);
+        expect(await read()).toEqual(reference);
+
         // hidden by the frame's own too: stays out
         await whole();
         renderer.setOcclusionPyramid(hiding.get);
@@ -282,25 +337,7 @@ describe.skipIf(!WebGPU.module)('two-phase GPU culling on WebGPU', () => {
       Viewport.set(camera.viewport, 0, 0, Size, Size);
       camera.setState({ ...camera.getFocus(Vec3.create(0, 2, -44), 90), radius: 120, radiusMax: 120 }, 0);
       camera.update();
-      const levelSize = 64;
-      const width = 2 * levelSize - 1;
-      const array = new Float32Array(width * levelSize).fill(1);
-      const texture = graphics.resources.texture('image-float32', 'r', 'float', 'nearest');
-      texture.load({ array, width, height: levelSize });
-      const view = Mat4.clone(camera.view);
-      const projection = Mat4.clone(camera.projection);
-      const getPyramid = (version: number): OcclusionPyramid => ({
-        texture,
-        levelCount: Math.log2(levelSize) + 1,
-        minLevel: 0,
-        width: levelSize,
-        height: levelSize,
-        view,
-        projection,
-        near: camera.near,
-        far: camera.far,
-        version,
-      });
+      const getPyramid = createHidingPyramid(graphics, camera);
       const target = graphics.createRenderTarget(Size, Size, 'depth-stencil');
       const renderer = Renderer.create(graphics, { sphereRaster: 'off' });
       renderer.setViewport(0, 0, Size, Size);
@@ -325,15 +362,168 @@ describe.skipIf(!WebGPU.module)('two-phase GPU culling on WebGPU', () => {
         frame(getPyramid(++version));
         await graphics.resources.pending.whenReady();
       }
-      const settled = getPyramid(version);
-      expect(frame(settled)).toBe(0);
+      expect(frame(getPyramid(version, 0, true))).toBe(1);
+      expect(frame(getPyramid(version, 0, true))).toBe(0);
       // a jump, the same levels: culled, its second phase not run
       camera.setState({ ...camera.getFocus(Vec3.create(0, 3, -44), 90), radius: 120, radiusMax: 120 }, 0);
       camera.update();
-      expect(frame(settled)).toBe(1);
+      expect(frame(getPyramid(version, 1))).toBe(1);
       // the frame after: culled again, so it has a second phase
-      expect(frame(settled)).toBe(1);
+      expect(frame(getPyramid(version, 1))).toBe(1);
       await graphics.resources.pending.whenReady();
+      renderer.dispose();
+      target.destroy();
+      expect(graphics.takeErrors?.() ?? []).toEqual([]);
+    } finally {
+      plugin.dispose();
+    }
+  });
+
+  // its last lists of the GPU's lack what was hidden then, whatever is in front since: not drawn for a view they are of
+  // what a first phase drew is told in the word of a copy's cell, held once with the poses of a list's objects
+  it.each([false, true])(
+    'draws in the second phase what the first left out of each of two objects of the same poses (by groups: %s)',
+    async (grouped) => {
+      if (grouped) cullByGroups();
+      const plugin = await createWebGPUPlugin(DefaultPluginSpec(), { width: Size, height: Size });
+      try {
+        await plugin.init();
+        const graphics = plugin.canvas3d!.graphics;
+        const compute = graphics.compute!;
+        const columns = 12;
+        const count = columns * columns;
+        const positions = Float32Array.from({ length: count * 3 }, (_, k) =>
+          k % 3 === 2
+            ? 0
+            : ((k % 3 ? Math.floor(k / 3 / columns) : Math.floor(k / 3) % columns) - (columns - 1) / 2) * 6,
+        );
+        const rotations = Float32Array.from({ length: count * 4 }, (_, k) => (k % 4 === 3 ? 1 : 0));
+        const poses = InstanceTransforms.ofPoses({ positions, rotations, count, first: 0, center: Vec3() });
+        // the one's spheres beside the other's: at the edge of what is hidden the one's copy is, the other's not
+        const objects = [-2, 2].map((x, i) => {
+          const sphere = Sphere3D.create(Vec3.create(x, 0, 0), 1);
+          const props = { ...PD.getDefaultValues(Spheres.Params), cellSize: 8, batchSize: 32 };
+          const spheres = Spheres.create(new Float32Array([x, 0, 0]), new Float32Array(1), 1);
+          const simple = BaseGeometry.createSimple(
+            [ColorNames.orange, ColorNames.blue][i],
+            1,
+            createPosesTransform(poses, sphere, 8, 32, undefined, true),
+          );
+          const values = Spheres.Utils.createValues(
+            spheres,
+            simple.transform,
+            simple.locationIterator,
+            simple.theme,
+            props,
+          );
+          const member = createRenderObject('spheres', values, Spheres.Utils.createRenderableState(props), -1);
+          return createMergedRenderObject([member], { gpuCulling: true });
+        });
+        const target = graphics.createRenderTarget(Size, Size, 'depth-stencil');
+        const camera = new Camera();
+        Viewport.set(camera.viewport, 0, 0, Size, Size);
+        camera.setState({ ...camera.getFocus(Vec3(), 45), radius: 60, radiusMax: 60 }, 0);
+        camera.update();
+        const half = createHidingPyramid(graphics, camera, (x) => (x < 0.5 ? 1 : 0));
+        const clear = createHidingPyramid(graphics, camera, () => 0);
+
+        for (const order of [objects, [...objects].reverse()]) {
+          const scene = Scene.create(graphics);
+          for (const o of order) scene.add(o);
+          scene.commit();
+          const renderer = Renderer.create(graphics, { sphereRaster: 'off' });
+          renderer.setViewport(0, 0, Size, Size);
+          await graphics.resources.preparePipelines(
+            renderer.collect({ name: 'opaque' }, scene, graphics.describeTarget(target)),
+          );
+          let version = 0;
+          const read = async () => {
+            graphics.flush();
+            return Array.from(await graphics.readRenderTarget(target, 0, 0, Size, Size));
+          };
+          const draw = async (pyramid?: OcclusionPyramid) => {
+            renderer.setOcclusionPyramid(pyramid ? () => pyramid : null);
+            renderer.update(camera, scene, createFrame());
+            renderer.prepareCull(scene, true);
+            graphics.beginRenderPass(target);
+            renderer.clear(true);
+            renderer.renderOpaque(scene, camera);
+            return read();
+          };
+          // (the kernels compile in the background)
+          for (let i = 0; i < 8; ++i) {
+            await draw();
+            await graphics.resources.pending.whenReady();
+          }
+          expect(getPoseSetStats(compute)).toMatchObject([{ holders: 2, parts: 1 }]);
+          const all = await draw();
+          for (let i = 0; i < 2; ++i) {
+            expect(await draw(half(++version))).not.toEqual(all);
+            expect(renderer.cullSecondPending).toBe(2);
+            renderer.prepareCullSecond(scene, clear(++version));
+            graphics.beginRenderPass(target);
+            renderer.renderOpaqueSecond(scene, camera);
+            expect(await read()).toEqual(all);
+          }
+          await graphics.resources.pending.whenReady();
+          renderer.dispose();
+          scene.clear();
+        }
+        target.destroy();
+        expect(graphics.takeErrors?.() ?? []).toEqual([]);
+      } finally {
+        plugin.dispose();
+      }
+    },
+  );
+
+  it('draws whole an object left to the CPU culling, what hid it as the GPU last culled it gone', async () => {
+    const plugin = await createWebGPUPlugin(DefaultPluginSpec(), { width: Size, height: Size });
+    try {
+      await plugin.init();
+      const graphics = plugin.canvas3d!.graphics;
+      if (!graphics.capabilities.atomicMinMax64) return;
+      const scene = Scene.create(graphics);
+      // culled on the GPU for the sphere raster alone
+      scene.add(
+        createMergedRenderObject([createMember(Vec3.create(0, 0, 0), ColorNames.orange, false)], {
+          gpuCulling: true,
+          rasterOnly: true,
+        }),
+      );
+      scene.commit();
+      const camera = new Camera();
+      Viewport.set(camera.viewport, 0, 0, Size, Size);
+      camera.setState({ ...camera.getFocus(Vec3.create(0, 2, -44), 90), radius: 120, radiusMax: 120 }, 0);
+      camera.update();
+      const target = graphics.createRenderTarget(Size, Size, 'depth-stencil');
+      const renderer = Renderer.create(graphics, { sphereRaster: 'on', sphereRasterRadius: 8 });
+      renderer.setViewport(0, 0, Size, Size);
+      await graphics.resources.preparePipelines(
+        renderer.collect({ name: 'opaque' }, scene, graphics.describeTarget(target)),
+      );
+      /** the colors of a frame */
+      const draw = async () => {
+        renderer.update(camera, scene, createFrame());
+        renderer.prepareCull(scene);
+        renderer.prepareSphereRaster(scene, camera);
+        graphics.beginRenderPass(target);
+        renderer.clear(true);
+        renderer.renderOpaque(scene, camera);
+        graphics.flush();
+        const pixels = await graphics.readRenderTarget(target, 0, 0, Size, Size);
+        await graphics.resources.pending.whenReady();
+        return new Set(pixels).size;
+      };
+      const getPyramid = createHidingPyramid(graphics, camera);
+      renderer.setOcclusionPyramid(() => getPyramid(1));
+      // (the kernels compile in the background)
+      let colors = 0;
+      for (let i = 0; i < 20 && (i === 0 || colors > 2); ++i) colors = await draw();
+      expect(colors).toBeLessThanOrEqual(2);
+      renderer.setOcclusionPyramid(null);
+      renderer.setProps({ sphereRaster: 'off' });
+      expect(await draw()).toBeGreaterThan(2);
       renderer.dispose();
       target.destroy();
       expect(graphics.takeErrors?.() ?? []).toEqual([]);
@@ -476,6 +666,9 @@ describe.skipIf(!WebGPU.module)('two-phase GPU culling on WebGPU', () => {
           near: camera.near,
           far: camera.far,
           version: ++version,
+          now: 0,
+          of: 0,
+          isSettled: false,
         });
       };
       const half = createPyramid((x) => (x < 0.5 ? 1 : 0));

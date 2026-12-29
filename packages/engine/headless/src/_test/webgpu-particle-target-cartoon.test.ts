@@ -64,11 +64,22 @@ describe.skipIf(!WebGPU.module)("a particle target's cartoon on WebGPU", () => {
       expect(differing(leveled[1], fine[1])).toBeGreaterThan(0);
       expect(covered(leveled[1])).toBeGreaterThan(covered(fine[1]) * 0.5);
 
-      // culled on the GPU: the same copies at the same grids
-      plugin.canvas3d!.setProps({ renderer: { ...plugin.canvas3d!.props.renderer, gpuCulling: true } } as never);
-      const culled = (await draw(settings[2], [], {}, [0], 'cartoon')).images[0];
-      expect(differing(culled, leveled[0])).toBeLessThan(apart / 10);
-      plugin.canvas3d!.setProps({ renderer: { ...plugin.canvas3d!.props.renderer, gpuCulling: false } } as never);
+      // culled on the GPU, few as the copies are, unless off: by the CPU the same copies at the same grids
+      const onGpu: boolean[] = [];
+      const watch = (r: { renderObjects: readonly unknown[] }) => {
+        for (const o of r.renderObjects as GraphicsRenderObject[]) {
+          const { gpuCulling } = o.values as { gpuCulling?: { ref: { value: boolean } } };
+          onGpu.push(isMergedRenderObject(o) && !!gpuCulling?.ref.value);
+        }
+      };
+      const drawWatched = async (params: object) =>
+        (await draw(settings[2], [], params, [0], 'cartoon', 1, 0, undefined, watch)).images[0];
+      const byGpu = await drawWatched({});
+      expect(onGpu).toEqual([true]);
+      onGpu.length = 0;
+      const byCpu = await drawWatched({ gpuCulling: false });
+      expect(onGpu).toEqual([false]);
+      expect(differing(byCpu, byGpu)).toBeLessThan(apart / 10);
 
       // the target as sites of a pack, their trace with them: the same tubes (a point within the sites' grid)
       expect(await usePack()).toBe(46);

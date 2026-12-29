@@ -5,7 +5,7 @@
  */
 
 /**
- * Quad items (sphere impostors, points: six vertex ids per item, two triangles, no elements) drawn indexed: four
+ * Quad items (sphere and cylinder impostors, points: six vertex ids per item, two triangles, no elements) drawn indexed: four
  * vertex shader invocations per item instead of six (indexed quads). Item `i` is the indices
  * `6i + QuadIndexPattern`, ids of the six-vertex quad whose corners the shaders map (0 (-1, 1), 1 (-1, -1), 2 (1, 1),
  * 4 (1, -1)): its triangles are those of the six vertices, so the shaders, the draw counts (6 per item, indices now)
@@ -17,12 +17,6 @@ export const QuadIndexPattern = [0, 1, 2, 1, 4, 2] as const;
 export const QuadIndicesPerItem = 6;
 
 /**
- * Box items (cylinder impostors: six vertex ids per item, the corners of the box the shader maps from `id % 6`), four
- * triangles: item `i` is the indices `6i + BoxIndexPattern`, 12 per item (the draw counts and bases count indices)
- */
-export const BoxIndexPattern = [0, 1, 2, 1, 4, 2, 2, 4, 3, 4, 5, 3] as const;
-
-/**
  * Line items (wide lines: four vertex ids per item, the corners left and right of the start and the end; text: the
  * corners of a glyph, background or tether): two triangles, item `i` the indices `4i + LineIndexPattern`
  */
@@ -30,7 +24,7 @@ export const LineIndexPattern = [0, 1, 2, 1, 3, 2] as const;
 
 /** Items drawn by a shared index pattern: `pattern` the indices of an item, of its `verticesPerItem` vertex ids */
 export interface ItemIndexPattern {
-  /** 'quad', 'box', 'line', or another's key (a tube grid's, `getTubeItems`) */
+  /** 'quad', 'line', or another's key (a tube grid's, `getTubeItems`) */
   readonly name: string;
   readonly pattern: readonly number[];
   readonly verticesPerItem: number;
@@ -73,7 +67,6 @@ export function getItemListLevels(count: number, finest: number, far = 0): reado
 const ItemListLevels = new Map<number, readonly number[]>();
 
 export const QuadItems: ItemIndexPattern = { name: 'quad', pattern: QuadIndexPattern, verticesPerItem: 6 };
-export const BoxItems: ItemIndexPattern = { name: 'box', pattern: BoxIndexPattern, verticesPerItem: 6 };
 export const LineItems: ItemIndexPattern = { name: 'line', pattern: LineIndexPattern, verticesPerItem: 4 };
 
 /** The finest grid of a tube item: its segments along and around */
@@ -85,8 +78,14 @@ export const TubeRadial = 32;
  * trace's of four radial segments: an ellipse's own four vertices were a smaller one's)
  */
 export const TubeCorners = 4;
+/**
+ * The first of four vertex ids around more, after the corners': the vertices where a rectangle's sides meet (an eighth
+ * turn, by the quarter) with the normal of the side before, what a grid of every second or fourth vertex ends that side
+ * with (`getTubeAround`; the finest has a vertex there for either side). Another profile's are the vertices there
+ */
+export const TubeSideEnds = TubeRadial + TubeCorners;
 /** The vertex ids of a ring */
-export const TubeRing = TubeRadial + TubeCorners;
+export const TubeRing = TubeSideEnds + 4;
 /** The levels of a tube item, the finest first: the segments along and around, each dividing the finest grid's */
 export const TubeLevelSegments: readonly (readonly [linear: number, radial: number])[] = [
   [16, 32],
@@ -168,6 +167,13 @@ export const TubeRoundCaps = 1024;
 export const TubeStraightStart = 2048;
 export const TubeStraightEnd = 4096;
 export const TubeStraightStep = 1.5;
+
+/**
+ * How far (its cosine's square) the direction across a tube, blended halfway between two points', may be along the
+ * curve there: more, a tight turn, and it is turned along with the curve instead (what is left across it snaps around)
+ */
+export const TubeTightTurn = 0.5;
+
 /**
  * In a tube point's code: its span from `TubeShortShift` of the way from the point before to as far to the next (a
  * nucleotide's), else from halfway
@@ -196,11 +202,24 @@ const TubeItemsByName = new Map<string, ItemIndexPattern>();
 const TubeIndexItems = 256;
 
 /**
- * Tube items (a span of a tube drawn from its control points: `linear + 1` rings of `radial + TubeCorners` vertex ids,
- * id `ring * (radial + TubeCorners) + r`, the shader making the vertex of an id), of `l` segments along and `r`
+ * The vertex id around (of a grid of `radial`, `TubeCorners` and the sides' ends after them) of the `b`-th of `r`
+ * around, `end`: as the end of the quad from the one before it, a side's end where it is a rectangle's corner
+ */
+export function getTubeAround(radial: number, r: number, b: number, end = false) {
+  if (r === 4) return radial + (b % r);
+  const rs = radial / r;
+  const quarter = radial / 4;
+  const around = (b % r) * rs;
+  if (end && rs > 1 && around % quarter === quarter / 2) return radial + TubeCorners + Math.floor(around / quarter);
+  return around;
+}
+
+/**
+ * Tube items (a span of a tube drawn from its control points: `linear + 1` rings of `radial + TubeCorners + 4` vertex
+ * ids, id `ring * (radial + TubeCorners + 4) + r`, the shader making the vertex of an id), of `l` segments along and `r`
  * around: the quads of every `linear / l`-th ring and `radial / r`-th vertex around (so a level's vertices are the
  * finest's: the same ids, the same shader, and a ring two spans share is the same at any level), four around the
- * corners' ids. Outward faces are front faces
+ * corners' ids, a rectangle's side ended by its own (`getTubeAround`). Outward faces are front faces
  */
 export function getTubeItems(linear: number, radial: number, l: number, r: number): ItemIndexPattern {
   const name = `tube-${linear}-${radial}-${l}-${r}`;
@@ -212,8 +231,9 @@ export function getTubeItems(linear: number, radial: number, l: number, r: numbe
       throw new Error(`tube items: ${linear}/${radial} not by ${l}/${r}`);
     // the vertices around of a level: every `rs`-th, from the first (two: a strip across the width), but four the
     // corners (`TubeCorners`)
-    const ring = radial + TubeCorners;
-    const at = (b: number) => (r === 4 ? radial + (b % r) : (b % r) * rs);
+    const ring = radial + TubeCorners + 4;
+    const at = (b: number) => getTubeAround(radial, r, b);
+    const end = (b: number) => getTubeAround(radial, r, b, true);
     // the rings: a cap's (its middle, or the first ring again), the span's `linear + 1`, a cap's
     const pattern: number[] = [];
     const last = (linear + 2) * ring;
@@ -225,9 +245,9 @@ export function getTubeItems(linear: number, radial: number, l: number, r: numbe
     for (let a = 0; a < l; ++a) {
       for (let b = 0; b < r; ++b) {
         const v00 = (1 + a * ls) * ring + at(b);
-        const v01 = (1 + a * ls) * ring + at(b + 1);
+        const v01 = (1 + a * ls) * ring + end(b + 1);
         const v10 = (1 + (a + 1) * ls) * ring + at(b);
-        const v11 = (1 + (a + 1) * ls) * ring + at(b + 1);
+        const v11 = (1 + (a + 1) * ls) * ring + end(b + 1);
         pattern.push(v00, v01, v10, v01, v11, v10);
       }
     }
@@ -309,7 +329,7 @@ export interface QuadIndexBuffer<B> {
 }
 
 /**
- * The shared index buffer of a context's items of one pattern (quads, boxes): one for all, grown by doubling to the
+ * The shared index buffer of a context's items of one pattern (quads, lines): one for all, grown by doubling to the
  * largest range drawn, never per item (the pattern is the same for every item, merged or not)
  */
 export interface QuadIndices<B> {
@@ -336,7 +356,7 @@ export function isQuadIndexing() {
 }
 
 /**
- * Whether items of `items` draw indexed by the shared indices of their pattern: boxes and lines always (they have no
+ * Whether items of `items` draw indexed by the shared indices of their pattern: lines always (they have no
  * unindexed form), quads unless turned off (`setQuadIndexing`)
  */
 export function isItemIndexing(items: ItemIndexPattern | undefined): items is ItemIndexPattern {
@@ -347,14 +367,12 @@ export function isItemIndexing(items: ItemIndexPattern | undefined): items is It
 export function getItemIndices<B>(
   resources: {
     readonly quadIndices: QuadIndices<B>;
-    readonly boxIndices: QuadIndices<B>;
     readonly lineIndices: QuadIndices<B>;
     /** the indices of another pattern (a tube grid's), made at its first use */
     readonly patternIndices?: (items: ItemIndexPattern) => QuadIndices<B>;
   },
   items: ItemIndexPattern,
 ): QuadIndices<B> {
-  if (items.name === 'box') return resources.boxIndices;
   if (items.name === 'line') return resources.lineIndices;
   if (items.name !== 'quad' && resources.patternIndices) return resources.patternIndices(items);
   return resources.quadIndices;
@@ -398,10 +416,9 @@ export function getGhostLevel(patterns: readonly ItemIndexPattern[] | undefined,
 
 /** The most items of `items` a draw of the shared indices reaches (`GraphicsLimits`) */
 export function getMaxItemCount(
-  limits: { readonly maxQuadItemCount: number; readonly maxBoxItemCount: number; readonly maxLineItemCount: number },
+  limits: { readonly maxQuadItemCount: number; readonly maxLineItemCount: number },
   items: ItemIndexPattern,
 ) {
-  if (items.name === 'box') return limits.maxBoxItemCount;
   if (items.name === 'line') return limits.maxLineItemCount;
   if (items.geometryItems !== undefined) return Infinity;
   // by the bytes a buffer holds (`getMaxQuadItemCount`: the quads' six indices an item)
@@ -409,7 +426,7 @@ export function getMaxItemCount(
   return limits.maxQuadItemCount;
 }
 
-/** The most items of `items` a buffer of `maxBytes` holds (`GraphicsLimits.maxQuadItemCount`, `maxBoxItemCount`) */
+/** The most items of `items` a buffer of `maxBytes` holds (`GraphicsLimits.maxQuadItemCount`, `maxLineItemCount`) */
 export function getMaxQuadItemCount(maxBytes: number, items: ItemIndexPattern = QuadItems) {
   return Math.floor(maxBytes / (items.pattern.length * 4));
 }

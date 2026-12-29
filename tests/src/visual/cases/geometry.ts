@@ -43,6 +43,7 @@ import {
   volumeRepr,
 } from '../scenes/volume.js';
 import { SegmentRepresentationProvider } from '@molstar/graphics/repr/volume/segment';
+import { BallAndStickRepresentationProvider } from '@molstar/graphics/repr/structure/representation/ball-and-stick';
 import { exampleStructure, globuleStructure, helixStructure, structureRepr } from '../scenes/structure.js';
 import { GaussianSurfaceRepresentationProvider } from '@molstar/graphics/repr/structure/representation/gaussian-surface';
 import { BlobSurfaceRepresentationProvider } from '@molstar/graphics/repr/structure/representation/blob-surface';
@@ -533,6 +534,26 @@ export const GeometryCases: VisualTestCase[] = [
     requires: Impostor,
     view: ObliqueView,
     scene: async () => [await shapeRepr('cylinders', cylinderStar(4), { size: 0.4 })],
+  },
+  {
+    id: 'geometry/cylinders/ball-and-stick-levels',
+    description:
+      '1cbs over three unit cells receding from the camera, ball & stick with levels: balls and sticks near, solid ' +
+      'spheres far, no gaps between.',
+    requires: Impostor,
+    camera: {
+      target: Vec3.create(70, 25, 40),
+      position: Vec3.create(-45, 40, 75),
+      up: Vec3.create(0, 1, 0),
+      radius: 100,
+      radiusMax: 200,
+    },
+    scene: async ({ graphics }) => {
+      const model = await exampleStructure('1cbs_updated.cif');
+      const cells = StructureSymmetry.buildSymmetryRange(model, Vec3.create(0, 0, 0), Vec3.create(2, 0, 0));
+      const props = { visuals: ['element-sphere', 'intra-bond'], lodPixelSize: 3, sticksUntil: 0.4 };
+      return [await structureRepr(graphics, BallAndStickRepresentationProvider, await cells.run(), props as {})];
+    },
   },
   {
     id: 'geometry/points/square',

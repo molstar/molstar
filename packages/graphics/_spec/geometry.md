@@ -86,3 +86,59 @@ The geometries (`geo/geometry/`) and their builders: what a builder adds, what a
   transfer works object by object, and each would end with a copy of its own.
 - **A visual destroyed while its geometry is made disposes it on arrival** (`VolumeVisual`). Why: its destroy had
   nothing to let go yet.
+
+## 5. A cartoon: the tube and the built mesh
+
+A polymer's trace is drawn from its control points (`Tubes`, the surface made in the vertex stage: WebGPU) or as a built
+mesh (`polymer-trace-mesh.ts`: WebGL, `tryUseGpu` off, no canvas).
+
+- **The two look the same, whatever the options.** An option of the trace or of a surface's shading works in both, or in
+  neither; a look changed in one is changed in the other, in the same change. Why: the backend and `tryUseGpu` choose
+  how a cartoon is drawn, not what it is; who sees one has no way to tell why it differs. No option falls back to the
+  mesh. Why: a shading option would then cost a large structure its mesh.
+- **Held by images** (`webgpu-polymer-trace-parity.test.ts`: a case an option, the share of pixels one alone covers and
+  the shades' difference bounded). A new option gets a case; a bound is raised only with its reason beside it.
+- **The CPU's copy of the vertex stage too** (`createTubeMesh`, a geometry export's): the same surface, held by its own
+  tests.
+- **Both have one bounding sphere** (`getPolymerTraceBoundingSphere`): the unit's out by the size factor, farther where
+  the profiles reach past it (large sizes); a piece of a long chain has its own points'. Why: a camera fitted to it, its
+  levels and the layers beside it would else change with how it is drawn.
+- **In a tight turn the direction across is turned along with the curve** (`TubeTightTurn`; the mesh's `turnNormals`).
+  Why: blended from a span's start to its end it passes by the curve's own direction there, and what is left across the
+  curve snaps around: the ribbon folds or pinches. Elsewhere each blends its own way, less than a pixel apart.
+- **The inside of a surface cut open is the interior** in both (a back face: `interior`), and flat or flipped faces are
+  by the mesh's rules (`flatShaded`, `flipSided`: the winding's sense swapped, smooth normals lit as before). A flat
+  strip (a tube's coarsest grids, a mesh's level of two around) has no inside: its back lies in its front's place and is
+  not drawn, whatever is culled, flipped or see-through, on every backend (a mesh's `MeshLodLevel.flat`). Why: it would
+  be drawn over the front in the interior's color, or blended with it twice.
+- **A flat side is shaded by its own normals at every grid**: a rectangle's corner is two vertices in a tube too, one a
+  side: the finest grid's own, a coarser one ends a side with a vertex id more (`TubeSideEnds`, `getTubeAround`). Never
+  decided by the pixel: normals mixed between two sides, replaced where they lean too far, drew teeth along a ribbon's
+  edges. A flat strip is shaded by its faces.
+- **What differs, and why**: how fine they are is set by `linearSegments` and `radialSegments` in the mesh and by
+  `tubeLevel` in the tube at a custom quality (its grids are a fixed set of index patterns); at the qualities by name
+  the tube is the finer (`getTubeLevel`), as it costs no memory. Whole and far off, a tube's last level is strips and
+  covers more than the mesh's coarsest. A tube's normals far off its face are replaced by the face's in the fragment
+  stage, the mesh has vertices twice at its edges.
+
+## 6. Cylinder impostors
+
+- **A quad a cylinder** (`QuadItems`, the spheres' shared indices), across the view before the whole cylinder, as long
+  and wide as it is from there; the fragment stage finds the cylinder and its caps by the ray, whatever drew the pixel.
+  Why: most sticks are a few pixels, their cost their vertices and triangles; a box (6 vertices, 4 triangles) took a
+  frame of ball & stick targets 1.3 to 1.4 times as long. In perspective a quad before the cylinder covers it, as what
+  is farther off is seen smaller.
+- **The whole view where no quad fits before it**: the camera in, beside or right before a cylinder. Those out of the
+  view, by the bounding sphere, are left out before. Why: every cylinder that crosses the camera's plane would else fill
+  the view; so it is those next to the camera.
+- **What varies along the axis is mixed by where the ray hits** (`colorMode` `interpolate`, a stick's two halves), not
+  by the corners. Why: the quad's corners are not on the axis. A color by data vertex (a volume's) without either is
+  still mixed over the quad, start to end: exact seen from the side, not end on nor over the whole view.
+- **A ray along the axis meets the caps** (`k2` by the cross product, kept off 0). Why: a cylinder seen end on in an
+  orthographic view was not drawn, a long one nearly end on in part.
+- **An impostor's emissive depth is a little before its color's** (`emissiveDepth`, spheres and cylinders), tested
+  against the depth the color render stored. Why: two programs round the same hit differently, and a thin stick lost
+  some of its own pixels in the emissive render: its glow changed with the view, and at a tile's edge. Relative to the
+  depth (2e-6), as a constant is angstroms far from a near plane close by; a step (6e-8) besides without a clip range of
+  0 to 1, where an emitter some angstroms behind another object thousands away still glows. The inside's and the caps'
+  depth stays: caps are ordered by less.

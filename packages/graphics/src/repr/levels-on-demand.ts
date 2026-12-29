@@ -103,6 +103,13 @@ export interface LevelsOnDemand {
    * told from then on make is by them alone (`whenSettled` waits for it; `levels-of-detail.md §5`)
    */
   letGoAll(): void;
+  /**
+   * every one of `items` made at its finest level and nothing let go, whatever the memory, until released
+   * (`whenSettled` waits for it; `levels-of-detail.md §5`)
+   */
+  holdFinest(items: readonly number[]): () => void;
+  /** `items` wanted at their finest level again where held (`holdFinest`): the levels or the items are others */
+  holdAgain(items: readonly number[]): void;
   dispose(): void;
 }
 
@@ -161,6 +168,8 @@ export function createLevelsOnDemand(kind: LevelsOnDemandKind, host: LevelsOnDem
   let paused = false;
   /** nothing made or let go (`setHeld`) */
   let isHeld = false;
+  /** how many hold the items at their finest level (`holdFinest`) */
+  let finestHolds = 0;
   /** the items' geometries whose drawing is waited for (`probe`) */
   let probing = 0;
   /** `whenSettled`'s waiters */
@@ -339,6 +348,7 @@ export function createLevelsOnDemand(kind: LevelsOnDemandKind, host: LevelsOnDem
   }
 
   function isOverMemory() {
+    if (finestHolds > 0) return false;
     const memory = host.getMemory() * 1024 * 1024;
     return memory > 0 && heldBytes() > memory;
   }
@@ -400,7 +410,7 @@ export function createLevelsOnDemand(kind: LevelsOnDemandKind, host: LevelsOnDem
    */
   function letGo(changed: Set<number>) {
     const memory = host.getMemory() * 1024 * 1024;
-    if (memory <= 0) return;
+    if (memory <= 0 || finestHolds > 0) return;
     let bytes = heldBytes();
     if (bytes <= memory) return;
     const time = lastTold;
@@ -447,7 +457,8 @@ export function createLevelsOnDemand(kind: LevelsOnDemandKind, host: LevelsOnDem
       for (const item of items) refresh(item);
     }
     // what no view wants any more (wanted on the way to this one) is not made, and holds no coarser level (`letGo`)
-    for (const [key, p] of pending) if (lastTold - p.told > LevelsOnDemandTimes.letGoCooldownMs) pending.delete(key);
+    if (finestHolds === 0)
+      for (const [key, p] of pending) if (lastTold - p.told > LevelsOnDemandTimes.letGoCooldownMs) pending.delete(key);
     letGo(changed);
     // what is left over the memory was drawn too lately: looked at again later, where the view left some of it (the
     // view's own is kept, and made, over the memory: what it draws)
@@ -534,7 +545,8 @@ export function createLevelsOnDemand(kind: LevelsOnDemandKind, host: LevelsOnDem
       pending.clear();
       partials.clear();
       again.clear();
-      checkSettled();
+      // held at the finest: wanted again once the levels are made (`holdAgain`), waited for till then
+      if (finestHolds === 0) checkSettled();
     },
     forget(item) {
       bytesOfHeld = -1;
@@ -577,6 +589,25 @@ export function createLevelsOnDemand(kind: LevelsOnDemandKind, host: LevelsOnDem
       letGoWanted = true;
       letGoAllWanted = true;
       schedule();
+    },
+    holdFinest(items) {
+      finestHolds += 1;
+      const zeros = items.map(() => 0);
+      tell(items, zeros, zeros);
+      let released = false;
+      return () => {
+        if (released) return;
+        released = true;
+        finestHolds -= 1;
+        // over the memory: let go as a view not drawing them is told
+        if (finestHolds === 0 && !disposed && host.coarsest() > 0) retellLater();
+      };
+    },
+    holdAgain(items) {
+      if (finestHolds === 0) return;
+      const zeros = items.map(() => 0);
+      tell(items, zeros, zeros);
+      checkSettled();
     },
     whenSettled() {
       if (isSettled()) return undefined;

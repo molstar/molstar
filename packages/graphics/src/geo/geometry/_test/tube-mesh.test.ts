@@ -8,6 +8,7 @@ import {
   TubeHidden,
   TubeLevelSegments,
   TubeProfile,
+  TubeProfileTurned,
   TubeRoundCaps,
   TubeShortShift,
   TubeShortSpan,
@@ -15,6 +16,7 @@ import {
   TubeStraightStart,
   TubeStraightStep,
 } from '@molstar/graphics/gl/quad-indices';
+import { Vec3 } from '@molstar/core/math/linear-algebra';
 import { describe, expect, it } from 'vitest';
 import { createTubeMesh } from '../tubes/tube-mesh.js';
 import { TubeStride } from '../tubes/tubes.js';
@@ -83,6 +85,37 @@ describe('tube mesh', () => {
     expect(max).toBeCloseTo(5, 5);
   });
 
+  it("has a rectangle's sides smooth along the curve at any grid, by the normals of the side alone, a strip flat", () => {
+    // turning around its axis: a side is no plane, its triangles' own normals lean along the axis
+    const n = 6;
+    for (const profile of [TubeProfile.square, TubeProfile.square + TubeProfileTurned]) {
+      const data = chain(n, 2, 0.5, profile);
+      for (let i = 0; i < n; ++i) {
+        data[i * TubeStride + 5] = Math.cos(0.1 * i);
+        data[i * TubeStride + 6] = Math.sin(0.1 * i);
+      }
+      const at = (a: ArrayLike<number>, v: number) => Vec3.create(a[v * 3], a[v * 3 + 1], a[v * 3 + 2]);
+      for (const level of [0, 1, 2, 4]) {
+        const mesh = createTubeMesh(data, n, level);
+        let sides = 0;
+        for (let i = 0; i < mesh.indices.length; i += 3) {
+          const [a, b, c] = [0, 1, 2].map((k) => at(mesh.vertices, mesh.indices[i + k]));
+          const face = Vec3.triangleNormal(Vec3(), a, b, c);
+          // a cap's, or of no area
+          if (Math.abs(face[0]) > 0.999 || Vec3.magnitude(face) < 0.5) continue;
+          for (let k = 0; k < 3; ++k) {
+            const normal = at(mesh.normals, mesh.indices[i + k]);
+            // a side's own, not the next side's: near the face's; across the axis, not the face's, but a strip's
+            expect(Vec3.dot(face, normal)).toBeGreaterThan(level === 4 ? 0.9999 : 0.9);
+            if (level !== 4) expect(Math.abs(normal[0])).toBeLessThan(1e-5);
+          }
+          sides += 1;
+        }
+        expect(sides).toBeGreaterThan(0);
+      }
+    }
+  });
+
   it('is a coarser grid of the same surface at a level, a rectangle of its corners at four around', () => {
     const data = chain(4, 2, 0.5, TubeProfile.square);
     const fine = createTubeMesh(data, 4, 0);
@@ -93,6 +126,35 @@ describe('tube mesh', () => {
     // the box of 4 by 1 over the length (the ends out by twice the height, 1): at either grid
     expect(volume(fine)).toBeCloseTo(4 * 1 * 5, 3);
     expect(volume(coarse)).toBeCloseTo(4 * 1 * 5, 3);
+  });
+
+  it('turns its profile evenly through a tight turn whose directions across pass by the curve between them', () => {
+    const data = chain(5, 1, 0.2, TubeProfile.elliptical);
+    const corner = [0, 0, 1, 0, 2, 0, 2, 1, 2, 2];
+    const tilt = 0.15;
+    for (let i = 0; i < 5; ++i) {
+      const o = i * TubeStride;
+      data.set([corner[i * 2], corner[i * 2 + 1], 0], o);
+      // across x before the turn and across y after it: halfway from one to the other is along the curve
+      if (i <= 2) data.set([0, Math.cos(tilt), Math.sin(tilt)], o + 4);
+      else data.set([Math.cos(tilt), 0, Math.sin(tilt)], o + 4);
+    }
+    const mesh = createTubeMesh(data, 5, 0);
+    const [l, r] = TubeLevelSegments[0];
+    const base = mesh.points.indexOf(2);
+    const across = (ring: number) => {
+      const [a, b] = [(base + ring * r) * 3, (base + ring * r + r / 2) * 3];
+      const v = [0, 1, 2].map((k) => mesh.vertices[a + k] - mesh.vertices[b + k]);
+      const n = Math.hypot(v[0], v[1], v[2]);
+      expect(n).toBeCloseTo(2, 4);
+      return v.map((x) => x / n);
+    };
+    for (let ring = 1; ring <= l; ++ring) {
+      const [a, b] = [across(ring - 1), across(ring)];
+      const angle = Math.acos(Math.min(1, a[0] * b[0] + a[1] * b[1] + a[2] * b[2]));
+      // 90 degrees of curve over the rings, no snap
+      expect(angle).toBeLessThan((20 / 180) * Math.PI);
+    }
   });
 
   it('closes round caps as half spheres, their poles at the ends', () => {

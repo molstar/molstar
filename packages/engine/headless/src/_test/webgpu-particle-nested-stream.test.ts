@@ -8,6 +8,7 @@
 import { describe, expect, it, vi } from 'vitest';
 import { Vec3 } from '@molstar/core/math/linear-algebra';
 import { now } from '@molstar/core/util/now';
+import { SyncRuntimeContext } from '@molstar/core/task/execution/synchronous';
 import { ParamDefinition as PD } from '@molstar/core/util/param-definition';
 import { CustomProperties } from '@molstar/model/model/custom-property';
 import { Particle, type ParticleList, type ParticleTarget } from '@molstar/model/model/particles/particle-list';
@@ -21,6 +22,7 @@ import {
 import { ParticleTargetRepresentationParams } from '@molstar/graphics/repr/particles/representation/target/common';
 import type { WebGPUContext } from '@molstar/graphics/gl/webgpu/context';
 import { HeadlessPluginContext } from '@molstar/engine-headless/context';
+import { defaultImagePassParams } from '@molstar/engine-headless/screenshot';
 import { DefaultPluginSpec } from '@molstar/engine/default-spec';
 import { ParticlesRegistry } from '@molstar/engine/particles-registry';
 import { PluginStateTransform, PluginStateObject as SO } from '@molstar/engine/state/objects';
@@ -113,7 +115,7 @@ const ListOf = PluginStateTransform.BuiltIn({
 // Medium: a nested pack of 204,800 particles a template (25 store pages), drawn read whole and by range
 
 describe.skipIf(!WebGPU.module)('a nested pack read by range on WebGPU', () => {
-  it("draws as the pack read whole, near: its template's pages there read alone (16 pages, a small canvas)", async () => {
+  it("draws as the pack read whole, near, its template's pages there read alone; an image of a view not drawn too", async () => {
     const size = 32;
     const spec = DefaultPluginSpec();
     const plugin = await createWebGPUPlugin(
@@ -187,13 +189,25 @@ describe.skipIf(!WebGPU.module)('a nested pack read by range on WebGPU', () => {
         }
         return n;
       };
-      // a corner of the first copy (its particles about its center): the pages there alone
+      /** an image of a view no frame draws */
+      const image = async (focus: Vec3, radius: number) => {
+        canvas.camera.setState(canvas.camera.getFocus(focus, radius), 0);
+        const { multiSample, postprocessing, marking, cameraFog, renderer } = canvas.props;
+        const props = { multiSample, postprocessing, marking, cameraFog, renderer };
+        const pass = canvas.getImagePass({ ...defaultImagePassParams(), ...props });
+        const { data } = await pass.getPixels(SyncRuntimeContext, size, size);
+        return Array.from(data);
+      };
+      // a corner of the first copy (its particles about its center): the pages there alone; and another
       const near: [Vec3, number] = [Vec3.create(-100, -100, 62), 10];
+      const other: [Vec3, number] = [Vec3.create(100, 100, 62), 10];
 
       const bytes = writeParticlePack(createNested(true));
       const whole = await draw(createParticleListFromPack(readParticlePack(bytes)));
       const wholeNear = await frame(...near);
       expect(new Set(wholeNear).size).toBeGreaterThan(3);
+      const wholeOther = await image(...other);
+      expect(new Set(wholeOther).size).toBeGreaterThan(3);
       await plugin.build().delete(whole.ref).commit();
 
       // by range, the bytes read counted
@@ -214,6 +228,9 @@ describe.skipIf(!WebGPU.module)('a nested pack read by range on WebGPU', () => {
       // the pages its view wants read (some, not all of the template's particles' bytes), drawn as whole
       expect(differing(await frame(...near), wholeNear)).toBeLessThanOrEqual(4);
       expect(read - opened).toBeGreaterThan(0);
+      const nearRead = read;
+      expect(differing(await image(...other), wholeOther)).toBeLessThanOrEqual(4);
+      expect(read).toBeGreaterThan(nearRead);
       expect(read - opened).toBeLessThan(template.count * 8);
       await plugin.build().delete(streamed.ref).commit();
       expect(graphics.takeErrors?.() ?? []).toEqual([]);

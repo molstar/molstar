@@ -38,7 +38,7 @@ export interface StructureTargetProps {
 export function structureTargetUseImpostor(props: StructureTargetProps, graphics?: GraphicsContext): boolean {
   // a cartoon where it is not drawn as one (sites, a backend without tubes): as spacefill
   return (
-    (props.type === 'spacefill' || props.type === 'cartoon') &&
+    (props.type === 'spacefill' || props.type === 'ball-and-stick' || props.type === 'cartoon') &&
     props.tryUseImpostor &&
     checkSphereImpostorSupport(graphics)
   );

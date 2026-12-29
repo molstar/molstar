@@ -70,7 +70,7 @@ import type { UniformBlockLayout } from '../uniform-layout.js';
 import type { AttributeLayout } from '../attribute-layout.js';
 import { getShaderDeclarations } from './shader-declarations.js';
 import { createSharedTextures, type SharedTextures } from '../shared-texture.js';
-import { BoxItems, createQuadIndices, getMaxQuadItemCount, LineItems, type QuadIndices } from '../quad-indices.js';
+import { createQuadIndices, getMaxQuadItemCount, LineItems, type QuadIndices } from '../quad-indices.js';
 import { getDefineLookup, getDefineValueNames } from '../renderable/schema.js';
 import { now } from '@molstar/core/util/now';
 import type { ProgramVariant, RenderItem } from '../render-item.js';
@@ -130,10 +130,8 @@ export interface WebGLResources extends GraphicsResources {
   cubeTexture: (faces: CubeFaces, mipmaps: boolean, onload?: (errored?: boolean) => void) => GLTexture;
   /** Textures shared by render items, from `texture` */
   sharedTextures: SharedTextures;
-  /** The index buffer of quad items (spheres, points), shared by all (`quad-indices.ts`) */
+  /** The index buffer of quad items (spheres, cylinders, points), shared by all (`quad-indices.ts`) */
   quadIndices: QuadIndices<ElementsBuffer>;
-  /** The index buffer of box items (cylinders), shared by all */
-  boxIndices: QuadIndices<ElementsBuffer>;
   /** The index buffer of line items, shared by all */
   lineIndices: QuadIndices<ElementsBuffer>;
   /** The pages of the data arrays (`DataSpec`) of a format, shared by render items (`data-pages.ts`) */
@@ -368,8 +366,9 @@ export function createResources(
   }
 
   const materialUniformBufferCache = createReferenceCache(
-    (props: { materialId: number; layout: UniformBlockLayout }) => `${props.materialId}|${props.layout.hash}`,
-    (props: { materialId: number; layout: UniformBlockLayout }) => uniformBuffer(props.layout),
+    (props: { materialId: number; shader: string; layout: UniformBlockLayout }) =>
+      `${props.materialId}|${props.shader}|${props.layout.hash}`,
+    (props: { materialId: number; shader: string; layout: UniformBlockLayout }) => uniformBuffer(props.layout),
     (buffer: UniformBuffer) => {
       buffer.destroy();
     },
@@ -382,7 +381,6 @@ export function createResources(
     maxDrawBuffers: parameters.maxDrawBuffers,
     maxTextureImageUnits: parameters.maxTextureImageUnits,
     maxQuadItemCount: getMaxQuadItemCount(QuadIndicesMaxBytes),
-    maxBoxItemCount: getMaxQuadItemCount(QuadIndicesMaxBytes, BoxItems),
     maxLineItemCount: getMaxQuadItemCount(QuadIndicesMaxBytes, LineItems),
   };
 
@@ -401,12 +399,6 @@ export function createResources(
     (indices) => wrap('elements', createElementsBuffer(gl, indices)),
     (buffer) => buffer.destroy(),
     QuadIndicesMaxBytes,
-  );
-  const boxIndices = createQuadIndices(
-    (indices) => wrap('elements', createElementsBuffer(gl, indices)),
-    (buffer) => buffer.destroy(),
-    QuadIndicesMaxBytes,
-    BoxItems,
   );
   const lineIndices = createQuadIndices(
     (indices) => wrap('elements', createElementsBuffer(gl, indices)),
@@ -460,10 +452,10 @@ export function createResources(
     uniformRingBuffer: (layout: UniformBlockLayout) => {
       return wrap('uniform', createUniformRingBuffer(getUniformArena(), layout));
     },
-    materialUniformBuffer: (materialId: number, layout: UniformBlockLayout) => {
+    materialUniformBuffer: (materialId: number, shader: string, layout: UniformBlockLayout) => {
       // -1 means unique material, no sharing possible
       if (materialId === -1) return uniformBuffer(layout);
-      const item = materialUniformBufferCache.get({ materialId, layout });
+      const item = materialUniformBufferCache.get({ materialId, shader, layout });
       // released when its last user is: a material's buffer is cheap to make again, unlike shaders and programs,
       // whose caches keep them until the context goes (`clear` drops the entries no one uses)
       return {
@@ -489,7 +481,6 @@ export function createResources(
     texture,
     sharedTextures,
     quadIndices,
-    boxIndices,
     lineIndices,
     ownsTexture: (texture: Texture) => ownTextures.has(texture),
     cubeTexture: (faces: CubeFaces, mipmaps: boolean, onload?: (errored?: boolean) => void) => {

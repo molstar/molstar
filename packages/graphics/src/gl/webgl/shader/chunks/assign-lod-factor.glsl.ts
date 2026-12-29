@@ -12,7 +12,8 @@
  * One level of detail an instance, of levels that are ranges of a mesh's indices (a level's draw: `uLod`'s scale not
  * 0), after `gl_Position` and with the instance's `transform`: as WebGPU's (`cull_level_instance_wgsl`). Over a band
  * before a boundary an instance is drawn at both levels, a fragment by one (`vLevelFade`, `fade_level`): 0 for the
- * whole instance, from 1 the coarser level's share of the pixels less 1, to -1 the same of the finer level's draw
+ * whole instance, from 1 the coarser level's share of the pixels less 1, to -1 the same of the finer level's draw;
+ * 8 more for a level of flat pieces, whose back faces are not drawn (`MeshLodLevel.flat`)
  */
 export const cull_level_instance = `
 vLevelFade = 0.0;
@@ -30,7 +31,7 @@ if (uLod.w != 0.0 && (uLod.x != 0.0 || uLod.y != 0.0)) {
     // unscaled, as the instances are culled (any camera scale)
     float levelCenterDistance = (dot(uCameraPlane.xyz, levelCenter) + uCameraPlane.w) / uModelScale;
     // spread by the instance's placement (\`levelSpreadAt\`), as the quads' (\`assign_lod_factor\`)
-    float levelSpread = levelSpreadAt(aTransform[3].xyz);
+    float levelSpread = levelSpreadAt(aTransform[3].xyz, uLevelSpread);
     float levelDistance = max(levelCenterDistance - levelSphere.w * levelScale, 0.0) * levelSpread;
     vec2 levelRange = uLod.xy;
     #if defined(dSegmented)
@@ -66,6 +67,12 @@ if (uLod.w != 0.0 && (uLod.x != 0.0 || uLod.y != 0.0)) {
         vLevelFade = abs(levelFade) >= 3.0 ? 0.0 : levelFade;
     }
     #endif
+    // a level of flat pieces (its scale below 0, a merged member's its own): 8 more
+    #if defined(dSegmented)
+        if (segmentLod(uLodLevel) < 0.0) vLevelFade += 8.0;
+    #else
+        if (uLod.w < 0.0) vLevelFade += 8.0;
+    #endif
 }
 `;
 
@@ -82,7 +89,7 @@ if (uLod.w != 0.0 && (uLod.x != 0.0 || uLod.y != 0.0)) {
     #endif
     // the distance unscaled, as the instances are culled (any camera scale); spread by the instance's placement
     // (\`levelSpreadAt\`): the instances at one distance change level over a range of distances
-    float d = (dot(uCameraPlane.xyz, vModelPosition) + uCameraPlane.w) / uModelScale * levelSpreadAt(aTransform[3].xyz);
+    float d = (dot(uCameraPlane.xyz, vModelPosition) + uCameraPlane.w) / uModelScale * levelSpreadAt(aTransform[3].xyz, uLevelSpread);
     vec2 levelRange = uLod.xy;
     #if defined(dSegmented)
         // a member's own ranges where its levels start elsewhere than the object's (all members' together): its starts

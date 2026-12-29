@@ -753,6 +753,9 @@ describe.skipIf(!WebGPU.module)('surfaces in the vertex arena merged', () => {
       near: camera.near,
       far: camera.far,
       version: ++version,
+      now: 0,
+      of: 0,
+      isSettled: false,
     });
 
     const draw = async (isoClasses: boolean, most?: LodLevelsValue['classTriangles'], packed = false) => {
@@ -907,6 +910,9 @@ describe.skipIf(!WebGPU.module)('surfaces in the vertex arena merged', () => {
       near: camera.near,
       far: camera.far,
       version: ++version,
+      now: 0,
+      of: 0,
+      isSettled: false,
     });
     const open = async () => {
       const object = create();
@@ -1008,7 +1014,7 @@ describe.skipIf(!WebGPU.module)('surfaces in the vertex arena merged', () => {
     expect(short.copies[0]).toBeLessThan(reference.copies[0]);
     expect(short.copies[0] + short.copies[1]).toBe(all);
     expect(short.pixels.join() === reference.pixels.join()).toBe(false);
-    // read back by the next frame's cull, laid out larger at the one after
+    // read back after its cull, laid out larger at the next one
     let last = short;
     for (let i = 0; i < 3; ++i) {
       last = (await small.frame())!;
@@ -1019,9 +1025,14 @@ describe.skipIf(!WebGPU.module)('surfaces in the vertex arena merged', () => {
     expect(last.pixels.join() === reference.pixels.join()).toBe(true);
     small.close();
     // in two phases, all hidden by the frame before and none by its own: short of room in the second alone, beside the
-    // ghost's region
+    // ghost's region (the frames before from far away, no copy at the near level: its region not grown)
     const split = await open();
-    await split.first();
+    const snapshot = camera.getSnapshot();
+    camera.setState({ ...camera.getFocus(Vec3.create(3, 3, -40), 4000), radius: 120, radiusMax: 120 }, 0);
+    camera.update();
+    expect((await split.first()).copies[0]).toBe(0);
+    camera.setState(snapshot, 0);
+    camera.update();
     const second = await split.twoPhases();
     expect(second.first).toBe(0);
     expect(second.copies[0]).toBeGreaterThan(0);
@@ -1128,6 +1139,7 @@ describe.skipIf(!WebGPU.module)('surfaces in the vertex arena merged', () => {
         () => setClassTriangles('auto', [4]),
       ];
       const drawnCopies = new Set<number>();
+      let listedFirst = 0;
       for (let i = 0; i < steps.length; ++i) {
         const layouts = MergedCullerCounts.layouts;
         const changes = Array.from(object.merged.memberChanges);
@@ -1161,10 +1173,13 @@ describe.skipIf(!WebGPU.module)('surfaces in the vertex arena merged', () => {
           expect(copies).toBeGreaterThan(10);
           all += copies;
         }
-        drawnCopies.add(all);
+        if (i > 0) drawnCopies.add(all);
+        else listedFirst = all;
       }
       // a copy at one level, also where a member's starts are others than the object's ranges (the last step)
       expect(Array.from(drawnCopies)).toHaveLength(1);
+      // but those at a level of no triangles (the first step's): not listed
+      expect(listedFirst).toBeLessThan(Array.from(drawnCopies)[0]);
       // another member's cells written: read with the rest once the owner's version says so
       const all = Array.from(object.merged.memberChanges);
       ValueCell.update(records, records.ref.value + 1);

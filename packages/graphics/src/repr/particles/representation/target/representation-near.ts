@@ -13,7 +13,7 @@ import { Vec3 } from '@molstar/core/math/linear-algebra/3d/vec3';
 import { Task } from '@molstar/core/task';
 import { now } from '@molstar/core/util/now';
 import type { GraphicsContext } from '@molstar/graphics/gl/context';
-import { LevelSpreadLeast, LodView } from '@molstar/graphics/gl/renderable';
+import { getLevelSpreadLeast, LodView } from '@molstar/graphics/gl/renderable';
 import type { LodLevelsValue } from '@molstar/graphics/geo/geometry/lod-levels';
 import type { Theme } from '@molstar/graphics/theme/theme';
 import type { Loci as ModelLoci } from '@molstar/model/model/loci';
@@ -174,8 +174,8 @@ export function createTargetNearSlots(host: TargetNearSlotsHost) {
       classLevels.pixelSize = viewLevels.pixelSize ?? 0;
       range = LodView.getRange(classLevels, 0, nearLod, nearRange);
     }
-    // the copies drawn at the level to its end over the least spread of their distances (`LevelSpread`)
-    const end = (range[1] / LevelSpreadLeast) * NearEnd;
+    // the copies drawn at the level to its end over the least spread of their distances (`LodView.spread`)
+    const end = (range[1] / getLevelSpreadLeast(nearLod.spread)) * NearEnd;
     const bounded = nearViewBounded && setNearCorners(nearCamera, nearFrustum, end, nearCorners);
     slot.view = bounded ? getNearRegion(nearCorners) : 'all';
     return bounded;

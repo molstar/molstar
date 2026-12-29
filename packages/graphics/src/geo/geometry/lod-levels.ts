@@ -105,6 +105,12 @@ export type LodLevelsValue = [
   readonly strideStep?: number;
   /** the chain's overcover (`LodChain`), 0 where not given */
   readonly overcover?: number;
+  /** a ball & stick's balls (`LodChain.balls`), how far, and whether without their sticks (`LodChain.bare`) */
+  readonly balls?: number;
+  readonly ballsUntil?: number;
+  readonly bare?: LodBare;
+  /** the pixels across cylinders are drawn at least at (`uLodOffset`) */
+  readonly minPixels?: number;
   /** with `ranges`, each member's starts its own (`renderable.ts` `LodLevelsValue.own`) */
   readonly own?: boolean;
 };
@@ -115,7 +121,25 @@ export type LodLevelsValue = [
  * kept, `stride^(1/3)`, by default; 1: the chain's own scale biases, past it at the coarser levels); between them in the
  * log of the scale
  */
-export type LodChain = { readonly strideStep?: number; readonly overcover?: number };
+export type LodChain = {
+  readonly strideStep?: number;
+  readonly overcover?: number;
+  /**
+   * the levels of a ball & stick's balls in place of the chain's (`getLodBallsLevelsValue`): the finest's growth while
+   * it has no sticks (`LodBallsGrowth`; 1 for none)
+   */
+  readonly balls?: number;
+  /** with `balls`: where they and their sticks end, in Å a pixel covers (`LodBallsUntil`) */
+  readonly ballsUntil?: number;
+  /** with `balls`: the finest level without its sticks */
+  readonly bare?: LodBare;
+};
+
+/**
+ * A ball & stick's finest level without sticks: `true` till they are made, its balls grown; `whole` where it has none
+ * (atoms without a bond, one a residue), its balls spacefill's: small ones apart are a loose cloud
+ */
+export type LodBare = boolean | 'whole';
 
 /** The chain's defaults (`LodChain`) */
 export const LodChainDefaults = { strideStep: 7, overcover: 0 } as const;
@@ -344,6 +368,84 @@ export function getLodPixelSizeParam(defaultValue = 0) {
 }
 
 /**
+ * How much larger a ball & stick's balls are drawn until its sticks are made, for the same area:
+ * `sqrt(1 + sticks / balls)` of their areas, 1.50 to 1.55 of molecules at the default sizes
+ */
+export const LodBallsGrowth = 1.5;
+
+/**
+ * How far a ball & stick's balls and sticks are drawn by default, in Å a pixel covers: within spacefill's finest level at
+ * a pixel size of 3 (1.13), so that every atom is a solid sphere at first, not few large ones
+ */
+export const LodBallsUntil = 0.7;
+
+/** The least width of a ball & stick's sticks on screen by default, in pixels: thin ones show single chains */
+export const LodStickMinPixels = 1;
+
+/**
+ * The levels at `pixelSize` of `count` balls of a ball & stick (`levels-of-detail.md` §7): the finest every ball until
+ * `until` (Å a pixel covers, where its sticks end), the coarser ones spacefill's: its sizes at size factor 1, whatever
+ * the balls'. Why: few balls of the small ones' share are a loose cloud, spacefill's touch. Where `until` is within
+ * spacefill's finest level, every sphere at spacefill's size after it, in place of spacefill's second level and as far
+ * (the raster takes four levels, `MaxSphereRasterLevels`: finer there than spacefill, the far ones its own). `bare`: the
+ * finest without its sticks, grown by `growth`, or spacefill's (`LodBare`); `base` above 1 (a coarse read, without sticks): spacefill's at every
+ * level
+ */
+export function getLodBallsLevelsValue(
+  count: number,
+  pixelSize: number,
+  sizeFactor: number,
+  radius: number,
+  growth: number,
+  until: number,
+  bare: LodBare,
+  base = 1,
+  dimension?: number,
+): LodLevelsValue {
+  const of = getLodLevelsValue(getLodPixelLevels(pixelSize), 1, count, pixelSize, radius, base, dimension);
+  const early = until < of[0][1];
+  const value = of.map((l, i): LodLevelsValue[0] => {
+    // as many items as at spacefill's level, each its size at size factor 1
+    const [, , drawn, scale, stride] = i === 1 && early ? of[0] : l;
+    const isBalls = i === 0 && base <= 1 && bare !== 'whole';
+    return [
+      i === 0 ? 0 : i === 1 ? until : Math.max(l[0], until),
+      i === 0 ? until : Math.max(l[1], until),
+      drawn,
+      isBalls ? (bare ? growth : 1) : scale / sizeFactor,
+      stride,
+    ];
+  });
+  return Object.assign(value, {
+    pixelSize,
+    radius,
+    sizeFactor,
+    balls: growth,
+    ballsUntil: until,
+    ...(dimension === undefined ? undefined : { dimension: clampDimension(dimension) }),
+    ...(bare ? { bare } : undefined),
+    ...(base > 1 ? { base } : undefined),
+  });
+}
+
+/**
+ * The one level of the `count` sticks of a ball & stick at `pixelSize`: till `until` (Å a pixel covers), where their
+ * balls' finest ends (`getLodBallsLevelsValue`), at least `minPixels` wide; none where drawn at any distance (`until` infinite, `pixelSize` 0)
+ */
+export function getLodSticksLevelsValue(
+  count: number,
+  pixelSize: number,
+  minPixels: number,
+  until: number,
+): LodLevelsValue {
+  if (!(pixelSize > 0) || until === Infinity) return [];
+  return Object.assign([[0, until, count * 6, 1, 1] as unknown as LodLevelsValue[0]], {
+    pixelSize,
+    minPixels,
+  });
+}
+
+/**
  * The levels by size on screen at `pixelSize` (none at 0) of `count` items, their strides adjusted for `sizeFactor`:
  * the levels' value (empty without levels). The items keep their order: a level draws every stride-th. `radius`: the
  * sphere radius the pixel boundaries assume (`getLodPixelBoundary`); `base`: the items every `base`-th of a whole's
@@ -359,6 +461,14 @@ export function getLodPixelLevelsValue(
   dimension: number = LodCompactDimension,
   chain?: LodChain,
 ): LodLevelsValue {
+  if (chain?.balls && pixelSize > 0) {
+    const { balls, ballsUntil = LodBallsUntil, bare, strideStep, overcover } = chain;
+    // the chain's options kept, unused: what an update compares its props with
+    return Object.assign(
+      getLodBallsLevelsValue(count, pixelSize, sizeFactor, radius, balls, ballsUntil, bare ?? false, base, dimension),
+      { strideStep, overcover },
+    );
+  }
   const lodLevels = getLodPixelLevels(pixelSize, chain);
   if (lodLevels.length > 0) {
     const value = getLodLevelsValue(lodLevels, sizeFactor, count, pixelSize, radius, base, dimension);

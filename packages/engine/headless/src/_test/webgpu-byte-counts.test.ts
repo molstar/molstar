@@ -119,8 +119,8 @@ describe.skipIf(!WebGPU.module)('resource counts on WebGPU', () => {
     expect(counts()).toEqual(settledCounts);
     // what remains of elements is the context's shared item indices (`quad-indices.ts`), kept for the next spheres
     // and cylinders: the structure's own are released
-    const { quadIndices, boxIndices } = plugin.canvas3d!.graphics as WebGPUContext;
-    expect(settled.elements).toBe(quadIndices.byteCount + boxIndices.byteCount);
+    const { quadIndices } = plugin.canvas3d!.graphics as WebGPUContext;
+    expect(settled.elements).toBe(quadIndices.byteCount);
     // and again
     await load();
     expect(await clear()).toEqual(settled);

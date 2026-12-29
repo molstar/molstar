@@ -28,7 +28,7 @@ export const cylinders_frag = `
 precision highp float;
 precision highp int;
 
-// the cylinder's start and size, end and cap, the same at every corner of its box: two flat varyings
+// the cylinder's start and size, end and cap, the same at every corner of its quad: two flat varyings
 #if __VERSION__ == 100
     varying vec4 vCylinderStart;
     varying vec4 vCylinderEnd;
@@ -44,6 +44,26 @@ ${color_frag_params}
 ${light_frag_params}
 ${common_clip}
 
+// a stick between two balls: its half at the end of the color of the end's own group
+// (a texture's color is \`varying\` here, a define of \`common\`)
+#if defined(dSecondGroup) && defined(dColorType_varying) && !defined(dUsePalette) && (defined(dRenderVariant_color) || defined(dRenderVariant_tracing) || defined(dRenderVariant_emissive))
+    #define dEndColor
+    #if __VERSION__ == 100
+        varying vec3 vEndColor;
+    #else
+        flat in vec3 vEndColor;
+    #endif
+#endif
+
+// colors mixed along the axis: by where the cylinder is hit
+#if defined(dDualColor) && !defined(dSecondGroup) && defined(dColorType_varying) && !defined(dUsePalette) && (defined(dRenderVariant_color) || defined(dRenderVariant_tracing) || defined(dRenderVariant_emissive))
+    #define dAxisColor
+    #if __VERSION__ == 100
+        varying vec3 vEndColor;
+    #else
+        flat in vec3 vEndColor;
+    #endif
+#endif
 #if defined(dClipVariant_pixel) && defined(dClipObjects)
     // 1 where the clip objects may cut the cylinder (\`clipSphereClass\` of its bounding sphere): its clip tests skipped if 0
     #if __VERSION__ == 100
@@ -127,7 +147,10 @@ bool CylinderImpostor(
     float bard = dot(ba, rayDir);
     float baoc = dot(ba, oc);
 
-    float k2 = baba - bard * bard;
+    // baba - bard * bard by the cross product, which a float has digits of near the axis; not 0 for a ray along it (seen
+    // end on): its hits of the body far away, so it is the caps' within the radius
+    vec3 sideways = cross(ba, rayDir);
+    float k2 = max(dot(sideways, sideways), 0.000000001 * baba);
     float k1 = baba * dot(oc, rayDir) - baoc * bard;
     float k0 = baba * dot(oc, oc) - baoc * baoc - radius * radius * baba;
 
@@ -306,8 +329,9 @@ bool CylinderImpostor(
 }
 
 void main() {
-    vec3 rayOrigin = vModelPosition;
     vec3 rayDir = mix(normalize(vModelPosition - uCameraPosition), uCameraDir, uIsOrtho);
+    // by the start, for the precision of a long cylinder seen nearly end on: the quad is before all of it
+    vec3 rayOrigin = vModelPosition + dot(vCylinderStart.xyz - vModelPosition, rayDir) * rayDir;
 
     vec3 cameraNormal;
     vec3 modelPosition;
@@ -319,7 +343,11 @@ void main() {
     if (fragmentDepth < 0.0) discard;
     if (fragmentDepth > 1.0) discard;
 
-    gl_FragDepthEXT = fragmentDepth;
+    #if defined(dRenderVariant_emissive)
+        gl_FragDepthEXT = emissiveDepth(fragmentDepth, interior);
+    #else
+        gl_FragDepthEXT = fragmentDepth;
+    #endif
 
     vec3 vViewPosition = viewPosition;
     vec3 vModelPosition = modelPosition;
@@ -336,6 +364,17 @@ void main() {
         vec3 normal = normalize(normalMatrix * -normalize(cameraNormal));
     #endif
 
+    #if defined(dEndColor)
+        vec4 stickColor = vColor;
+        vec3 axis = vCylinderEnd.xyz - vCylinderStart.xyz;
+        if (dot(vModelPosition - vCylinderStart.xyz, axis) > 0.5 * dot(axis, axis)) stickColor.rgb = vEndColor;
+        #define vColor stickColor
+    #elif defined(dAxisColor)
+        vec4 stickColor = vColor;
+        vec3 axis = vCylinderEnd.xyz - vCylinderStart.xyz;
+        stickColor.rgb = mix(vColor.rgb, vEndColor, clamp(dot(vModelPosition - vCylinderStart.xyz, axis) / dot(axis, axis), 0.0, 1.0));
+        #define vColor stickColor
+    #endif
     ${assign_material_color}
     ${apply_occlusion}
     ${check_transparency}

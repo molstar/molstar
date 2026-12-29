@@ -31,6 +31,7 @@ import type { ColorTheme } from '@molstar/graphics/theme/color';
 import type { Theme } from '@molstar/graphics/theme/theme';
 import { Visual } from '../../../visual.js';
 import { createTargetLociApply, mapTargetLayers, setTargetLayers, type TargetLayers } from './layers.js';
+import { createTargetLevelColors, type ListLevels } from './list-levels.js';
 import type { TargetMember } from './member.js';
 import { createTargetParticleTransform, isPosesGeometry } from './particle-transform.js';
 
@@ -43,6 +44,9 @@ export interface PagedMembersSource {
   readonly byMember: boolean;
   /** the particles' colors by store index */
   readonly colors: DataArray<Uint8Array>;
+  /** the levels of color by the list, and the particles' by those of a color a copy (a texel a level, by store index) */
+  readonly listLevels: ListLevels;
+  readonly copyColors: DataArray<Uint8Array>;
   /** the store index of a slot, -1 where none */
   readonly indexOf: (slot: number) => number;
   /** the store index of an instance of a list with templates by its path, -1 where none */
@@ -86,10 +90,11 @@ export function createPagedMembers(object: GraphicsRenderObject, source: PagedMe
   };
   const flatLayers = mapTargetLayers(layers, toFlat);
 
-  function getInstanceColors(indices: OrderedSet<number>, count: number) {
+  function getInstanceColors(indices: OrderedSet<number>, count: number, data: DataArray<Uint8Array>, texels: number) {
     // the store's own, as drawn: a template particle's every copy's
-    const out = createDataArray(count, 4, Uint8Array);
-    const from = source.colors.array;
+    const out = createDataArray(count * texels, 4, Uint8Array);
+    const from = data.array;
+    const size = texels * 4;
     for (let k = 0; k < count; ++k) {
       const i = OrderedSet.getAt(indices, k);
       let index: number;
@@ -99,9 +104,9 @@ export function createPagedMembers(object: GraphicsRenderObject, source: PagedMe
       } else {
         index = source.indexOf(slots ? slots[i] : i);
       }
-      const at = index * 4;
+      const at = index * size;
       if (at < 0) continue;
-      for (let c = 0; c < 4; ++c) out.array[k * 4 + c] = from[at + c];
+      for (let c = 0; c < size; ++c) out.array[k * size + c] = from[at + c];
     }
     return out;
   }
@@ -138,7 +143,14 @@ export function createPagedMembers(object: GraphicsRenderObject, source: PagedMe
       const { tColor, colorType, dColorType } = createObjectColor(color) as unknown as typeof own;
       Object.assign(own, { tColor, colorType, dColorType });
     } else {
-      own.tColor = ValueCell.create(getInstanceColors(sets[g], count));
+      own.tColor = ValueCell.create(getInstanceColors(sets[g], count, source.colors, 1));
+    }
+    const { target: targetLevels, copy: copyLevels } = source.listLevels;
+    if (targetLevels.length > 0) {
+      own.tTargetColor = ValueCell.create(createTargetLevelColors(source.listLevels, targetIds[g]));
+    }
+    if (copyLevels.length > 0) {
+      own.tCopyColor = ValueCell.create(getInstanceColors(sets[g], count, source.copyColors, copyLevels.length));
     }
     // one surface, the finest made: not the levels the store draws of it
     if (type === 'texture-mesh' && 'lodLevels' in values) own.lodLevels = ValueCell.create([]);

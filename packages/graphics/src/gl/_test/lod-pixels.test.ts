@@ -78,7 +78,7 @@ describe('sphere levels at their own distance', () => {
 });
 
 describe('sphere levels off the store at their own distance', () => {
-  const view = { depthScale: 0.01, pixelSize: 0, version: 1, still: false, spread: false };
+  const view = { depthScale: 0.01, pixelSize: 0, version: 1, still: false, spread: 0 };
 
   it('give each level its range by the view (Å of view depth), the last open', () => {
     const value = getLodPixelLevelsValue(100_000, 3, 1, LodNominalRadius, 1, 3);

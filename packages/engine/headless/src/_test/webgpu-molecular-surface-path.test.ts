@@ -93,6 +93,7 @@ async function drawnCount(
       quality: 'custom',
       resolution,
       probeRadius: 1.4,
+      lodTolerance: 0,
       tryUseGpu,
       visuals: [wireframe ? 'molecular-surface-wireframe' : 'molecular-surface-mesh'],
     },
@@ -317,7 +318,7 @@ describe.skipIf(!WebGPU.module)('molecular surfaces on WebGPU: CPU or GPU', () =
       for (const tryUseGpu of [true, false]) {
         const repr = await plugin.builders.structure.representation.addRepresentation(structure, {
           type: 'molecular-surface',
-          typeParams: { quality: 'custom', resolution: 0.5, tryUseGpu },
+          typeParams: { quality: 'custom', resolution: 0.5, lodTolerance: 0, tryUseGpu },
         });
         canvas.commit(true);
         await canvas.graphics.resources.pending.whenReady();
@@ -445,7 +446,7 @@ describe.skipIf(!WebGPU.module)('molecular surfaces on WebGPU: CPU or GPU', () =
       const canvas = plugin.canvas3d!;
       await plugin.builders.structure.representation.addRepresentation(structure, {
         type: 'molecular-surface',
-        typeParams: { quality: 'custom', resolution: 0.8, tryUseGpu: true },
+        typeParams: { quality: 'custom', resolution: 0.8, lodTolerance: 0, tryUseGpu: true },
       });
       canvas.commit(true);
       await canvas.graphics.resources.pending.whenReady();

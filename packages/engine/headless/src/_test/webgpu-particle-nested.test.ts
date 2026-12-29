@@ -561,9 +561,12 @@ describe.skipIf(!WebGPU.module)('a list with templates as a page store on WebGPU
           .commit();
         const r = repr.data!.repr;
         let time = now();
+        canvas.commit(true);
+        // one view, at rest (made anew each frame it would differ by a rounding): its draws without instances left out
+        const focus = canvas.camera.getFocus(Vec3.create(30, 0, 0), 60);
         for (let i = 0; i < 12; ++i) {
           canvas.commit(true);
-          canvas.camera.setState(canvas.camera.getFocus(Vec3.create(30, 0, 0), 60), 0);
+          canvas.camera.setState(focus, 0);
           canvas.requestDraw();
           canvas.tick((time += 100) as now.Timestamp, { isSynchronous: true });
           await graphics.resources.pending.whenReady();

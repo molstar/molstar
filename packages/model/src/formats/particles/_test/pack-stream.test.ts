@@ -13,7 +13,8 @@ import { CustomProperties } from '../../../model/custom-property.js';
 import {
   Particle,
   type ParticleList,
-  type ParticleSites,
+  ParticleSites,
+  ParticleSiteTrace,
   type ParticleTarget,
   ParticleValues,
 } from '../../../model/particles/particle-list.js';
@@ -138,7 +139,7 @@ describe('particle pack read by range', () => {
       const a = await resolve(expected.provider.getTile(id, 0));
       const b = await resolve(set.provider.getTile(id, 0));
       expect(b.count).toBe(a.count);
-      expect(Array.from(b.keys!)).toEqual(Array.from(a.keys!));
+      expect([b.keys, b.firstKey]).toEqual([a.keys, a.firstKey]);
       expect(GridPositions.is(b.coordinates)).toBe(true);
       expect(Array.from((b.coordinates as GridPositions).data)).toEqual(
         Array.from((a.coordinates as GridPositions).data),
@@ -168,6 +169,74 @@ describe('particle pack read by range', () => {
       expect(Array.from(b.quantized!.data)).toEqual(Array.from(a.quantized!.data));
       expect(b.count).toBe(a.count);
     }
+  });
+
+  it("reads the names of the sites' and the trace's residues as the whole read does; refuses an older trace", async () => {
+    const list = createList();
+    const one = sitesOf(list.targetMapping!.get(1)!);
+    const residues = { names: ['', 'ALA', 'TRP'], indices: Uint16Array.of(1, 2, 0, 1) };
+    const trace: ParticleSiteTrace = {
+      count: 2,
+      positions: Float32Array.of(4, 5, 6, 5, 5, 6),
+      directions: Float32Array.of(0, 0, 1, 0, 0, 1),
+      kinds: Uint8Array.of(1, 1),
+      caps: new Uint8Array(2),
+      before: new Uint8Array(2),
+      after: new Uint8Array(2),
+      residues: { names: ['GLY', ''], indices: Uint16Array.of(0, 1) },
+    };
+    list.targetMapping!.set(1, {
+      kind: 'sites',
+      sites: { ...one, residues, kinds: Uint8Array.of(1, 2, 3, 0), trace },
+    } as ParticleTarget);
+    const bytes = writeParticlePack(list, { tiles: 4 });
+    const whole = sitesOf(createParticleListFromPack(readParticlePack(bytes)).targetMapping!.get(1)!);
+    const stream = await openParticlePackStream(ParticlePackSource.fromBytes(bytes));
+    const set = await createParticleTileSetFromPack(stream);
+    const read = sitesOf(await resolve(set.provider.getTarget(1)));
+    const namesOf = (s: ParticleSites) => [
+      [0, 1, 2, 3].map((i) => ParticleSites.getResidueName(s, i)),
+      [0, 1].map((i) => ParticleSiteTrace.getResidueName(s.trace!, i)),
+    ];
+    expect(
+      namesOf(read)[0]
+        .filter((n) => n)
+        .sort(),
+    ).toEqual(['ALA', 'ALA', 'TRP']);
+    expect(namesOf(read)[1]).toEqual(['GLY', undefined]);
+    expect(namesOf(read)).toEqual(namesOf(whole));
+    expect(Array.from(read.kinds!)).toEqual(Array.from(whole.kinds!));
+    expect(Array.from(read.kinds!).sort()).toEqual([0, 1, 2, 3]);
+
+    const document = structuredClone(stream.document);
+    document.blocks.find((b) => b.name === 'site.trace')!.components = 5 as never;
+    const older = async () => createParticleTileSetFromPack({ ...stream, document });
+    await expect(older()).rejects.toThrow(/of an older layout/);
+  });
+
+  it('reads the bonds of a target by range, none of a coarse read', async () => {
+    const list = createList();
+    const atoms = (count: number) => ({
+      count,
+      positions: Float32Array.from({ length: count * 3 }, (_, k) => (k % 3 === 0 ? (k / 3) * 1.5 : 0)),
+      radii: new Float32Array(count).fill(1.7),
+      elements: new Uint8Array(count).fill(6),
+    });
+    list.targetMapping!.set(1, { kind: 'sites', sites: atoms(100) });
+    list.targetMapping!.set(2, { kind: 'sites', sites: atoms(70) });
+    // every target with elements, else a pack holds none's
+    list.targetMapping!.set(3, { kind: 'sites', sites: atoms(1) });
+    const bytes = writeParticlePack(list, { tiles: 4 });
+    const whole = createParticleListFromPack(readParticlePack(bytes)).targetMapping!;
+    const open = async (siteStride?: number) =>
+      createParticleTileSetFromPack(await openParticlePackStream(ParticlePackSource.fromBytes(bytes)), { siteStride });
+    const set = await open();
+    for (const id of [1, 2]) {
+      const { bonds } = sitesOf(await resolve(set.provider.getTarget(id)));
+      expect(bonds!.count).toBe(id === 1 ? 99 : 69);
+      expect(bonds).toEqual(sitesOf(whole.get(id)!).bonds);
+    }
+    expect(sitesOf(await resolve((await open(2)).provider.getTarget(1))).bonds).toBeUndefined();
   });
 
   it("keeps every siteStride-th of a target's sites (siteStride), its catalog's bytes the kept ones'", async () => {

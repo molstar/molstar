@@ -18,7 +18,6 @@ import type { Theme } from '@molstar/graphics/theme/theme';
 import { Tubes, TubeStride } from '@molstar/graphics/geo/geometry/tubes/tubes';
 import { writeTubeOctahedron } from '@molstar/graphics/geo/geometry/tubes/tube-octahedron';
 import { calculateInvariantBoundingSphere } from '@molstar/graphics/gl/renderable/util';
-import { MeshLodFade } from '@molstar/graphics/geo/geometry/mesh/mesh-levels';
 import {
   TubeHidden,
   TubeFarShift,
@@ -37,7 +36,7 @@ import {
 } from '@molstar/graphics/gl/quad-indices';
 import { BaseGeometry } from '@molstar/graphics/geo/geometry/base';
 import type { VisualContext } from '../../visual.js';
-import type { VisualUpdateState } from '../../util.js';
+import { getQualityProps, type VisualUpdateState } from '../../util.js';
 import { UnitsTubesParams, UnitsTubesVisual, type UnitsVisual } from '../units-visual.js';
 import type { StructureGroup } from './util/common.js';
 import { eachPolymerElement, getPolymerElementLoci, PolymerLocationIterator } from './util/polymer.js';
@@ -48,7 +47,12 @@ import {
   PolymerFrameKind,
   type PolymerTraceFrames,
 } from '@molstar/model/props/computed/polymer-trace/frames';
-import { getPolymerTraceError, type PolymerTraceMeshProps, PolymerTraceMeshParams } from './polymer-trace-mesh.js';
+import {
+  getPolymerTraceBoundingSphere,
+  getPolymerTraceError,
+  type PolymerTraceMeshProps,
+  PolymerTraceMeshParams,
+} from './polymer-trace-mesh.js';
 
 // A polymer's trace drawn from its control points: a residue a control point (its unit's frames, `frames.ts`, with
 // the profile and sizes of what it is of), the surface made in the vertex stage (a spline through the points, the
@@ -81,6 +85,7 @@ export const PolymerTraceTubeParams = {
   ),
   linearSegments: PolymerTraceMeshParams.linearSegments,
   lodTolerance: PolymerTraceMeshParams.lodTolerance,
+  lodFade: PolymerTraceMeshParams.lodFade,
 };
 export type PolymerTraceTubeParams = typeof PolymerTraceTubeParams;
 
@@ -333,7 +338,7 @@ export function createFramesPolymerTraceTube(
     tube,
     getTubeLevelErrors(props),
     props.lodTolerance,
-    MeshLodFade,
+    props.lodFade,
     getTubeLevelScales(props),
     start,
   );
@@ -367,7 +372,18 @@ export function createPolymerTraceTubeMesh(tubes: Tubes, props: PD.Values<Polyme
       });
     }
   }
-  return setMeshLodLevels(finest, coarser, props.lodTolerance > 0 ? props.lodTolerance : undefined);
+  return setMeshLodLevels(finest, coarser, props.lodTolerance > 0 ? props.lodTolerance : undefined, props.lodFade);
+}
+
+/**
+ * `props` with the finest grid the visual of a structure draws as a custom quality's: at automatic quality and with
+ * levels by the distance a medium structure's, whatever the size. Why: a finer grid costs no build and no memory, and is
+ * drawn up close alone (the built trace's likewise, `UnitsMeshLevels.refine`)
+ */
+function withFinestLevel(props: PD.Values<PolymerTraceTubeParams>): PD.Values<PolymerTraceTubeParams> {
+  if (props.quality !== 'auto' || !(props.lodTolerance > 0)) return props;
+  const level = getTubeLevel(getQualityProps({ quality: 'medium' }).linearSegments);
+  return level < getTubeFinestLevel(props) ? { ...props, quality: 'custom', tubeLevel: level } : props;
 }
 
 function createPolymerTraceTube(
@@ -375,7 +391,7 @@ function createPolymerTraceTube(
   unit: Unit,
   structure: Structure,
   theme: Theme,
-  props: PD.Values<PolymerTraceTubeParams>,
+  given: PD.Values<PolymerTraceTubeParams>,
   tubes?: Tubes,
   _finest?: number,
   piece?: number,
@@ -383,6 +399,7 @@ function createPolymerTraceTube(
   // the vertex stage that makes the surface is WebGPU's
   if (ctx.graphics && ctx.graphics.capabilities.backend !== 'webgpu') return Tubes.createEmpty(tubes);
 
+  const props = withFinestLevel(given);
   const frames = getPolymerTraceFrames(unit, structure, props.tubularHelices);
   if (frames.count === 0) return Tubes.createEmpty(tubes);
   // a piece: its points and those beyond its cuts (held for its end spans, not drawn)
@@ -402,9 +419,8 @@ function createPolymerTraceTube(
 
   const tube = Tubes.create(data, count, tubes);
   if (piece === undefined) {
-    // the control points' sphere, out by the profile at most
-    const sphere = tube.boundingSphere;
-    tube.setBoundingSphere({ center: sphere.center, radius: sphere.radius + maxSize * Math.SQRT2 } as typeof sphere);
+    // the built trace's: a camera fitted to it, and layers handing over by it, alike
+    tube.setBoundingSphere(getPolymerTraceBoundingSphere(unit, structure, theme, props));
   } else {
     // a piece's: about its own points' middle, to the points beyond its cuts (its end spans reach halfway to them)
     Vec3.scale(center, center, 1 / (end - first));
@@ -416,7 +432,7 @@ function createPolymerTraceTube(
     }
     tube.setBoundingSphere(Sphere3D.create(center, Math.sqrt(radiusSq) + maxSize * Math.SQRT2));
   }
-  return Tubes.setLevels(tube, getTubeLevelErrors(props), props.lodTolerance, MeshLodFade, getTubeLevelScales(props));
+  return Tubes.setLevels(tube, getTubeLevelErrors(props), props.lodTolerance, props.lodFade, getTubeLevelScales(props));
 }
 
 export function PolymerTraceTubeVisual(materialId: number): UnitsVisual<PolymerTraceTubeParams> {
@@ -447,7 +463,9 @@ export function PolymerTraceTubeVisual(materialId: number): UnitsVisual<PolymerT
           newProps.helixProfile !== currentProps.helixProfile ||
           newProps.nucleicProfile !== currentProps.nucleicProfile ||
           newProps.lodTolerance !== currentProps.lodTolerance ||
-          (newProps.lodTolerance > 0 && getTubeFinestLevel(newProps) !== getTubeFinestLevel(currentProps)) ||
+          (newProps.lodTolerance > 0 && newProps.lodFade !== currentProps.lodFade) ||
+          (newProps.lodTolerance > 0 &&
+            getTubeFinestLevel(withFinestLevel(newProps)) !== getTubeFinestLevel(withFinestLevel(currentProps))) ||
           newTheme.size !== currentTheme.size;
         const secondaryStructureHash = SecondaryStructureProvider.get(newStructureGroup.structure).version;
         if ((state.info.secondaryStructureHash as number) !== secondaryStructureHash) {
@@ -465,7 +483,7 @@ export function PolymerTraceTubeVisual(materialId: number): UnitsVisual<PolymerT
       },
       processValues: (values, _geometry, props) => {
         const v = values as unknown as { itemLevel: ValueCell<number>; drawCount: ValueCell<number> };
-        const finest = getTubeFinestLevel(props);
+        const finest = getTubeFinestLevel(withFinestLevel(props));
         if (v.itemLevel.ref.value !== finest) {
           ValueCell.update(v.itemLevel, finest);
           // the draws recorded are of the level before: its count told again (the same)

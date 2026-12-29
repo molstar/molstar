@@ -7,11 +7,13 @@
  */
 
 import { Viewport, cameraProject, cameraUnproject } from './camera/util.js';
+import { getClipRange } from './camera/clip-range.js';
 import { CameraTransitionManager, type CameraTransitionOptions } from './camera/transition.js';
 import { BehaviorSubject, Subject } from 'rxjs';
 import type { Scene } from '@molstar/graphics/gl/scene';
 import type { CullView } from '../gl/camera.js';
 import { assertUnreachable } from '@molstar/core/util/type-helpers';
+import type { Plane3D } from '@molstar/core/math/geometry/primitives/plane3d';
 import type { Ray3D } from '@molstar/core/math/geometry/primitives/ray3d';
 import { Mat4 } from '@molstar/core/math/linear-algebra/3d/mat4';
 import { Vec4 } from '@molstar/core/math/linear-algebra/3d/vec4';
@@ -42,6 +44,12 @@ interface ICamera {
   readonly forceFull: boolean;
   readonly scale: number;
   readonly minTargetDistance: number;
+  /** `RenderCamera.layerScale` */
+  readonly layerScale?: number;
+  /** `RenderCamera.levelPlane` */
+  readonly levelPlane?: Plane3D;
+  /** `RenderCamera.cullView` */
+  readonly cullView?: CullView;
 
   readonly disabled: boolean;
 }
@@ -81,6 +89,10 @@ export class Camera implements ICamera {
   forceFull = false;
   scale = 1;
   minTargetDistance = 0;
+  /** the canvas's for an image's camera or a ray's (`RenderCamera.layerScale`), none: its own */
+  layerScale: number | undefined = undefined;
+  /** the canvas's for a ray's camera (`RenderCamera.levelPlane`), none: its own */
+  levelPlane: Plane3D | undefined = undefined;
 
   private _fixedClip: { near: number; far: number } | undefined = undefined;
   /** The near and far planes as set (`setFixedClip`), undefined where fitted to the scene */
@@ -105,7 +117,7 @@ export class Camera implements ICamera {
 
   readonly transition: CameraTransitionManager = new CameraTransitionManager(this);
   readonly stateChanged = new BehaviorSubject<Partial<Camera.Snapshot>>(this.state);
-  /** Fires whenever update() produces a changed view/projection (covers all mutations, including direct ones from controls), not a sample's jitter (`update(true)`). */
+  /** Fires whenever update() produces a changed view/projection (covers all mutations, including direct ones from controls), not a sample's jitter (`updateOffset`). */
   readonly changed = new Subject<void>();
 
   /**
@@ -148,15 +160,27 @@ export class Camera implements ICamera {
   private deltaDirection = Vec3();
   private newPosition = Vec3();
 
-  /**
-   * the matrices from the state; `changed` told where they changed, not where `silent` (a sample's jitter,
-   * `setJitter`: no move of the camera, its listeners would take each sample's frame for one)
-   */
-  update(silent = false) {
+  /** How often `update` found another view: of the same number the same matrices, but for a sample's jitter */
+  get viewVersion() {
+    return this._viewVersion;
+  }
+  private _viewVersion = 0;
+  /** whether the projection last taken (`prevProjection`) is by a view offset */
+  private isPrevOffset = false;
+
+  /** the lens as last updated, whatever was done to the state since */
+  readonly lens: Readonly<Pick<Camera.Snapshot, 'mode' | 'fov'>> = { mode: this.state.mode, fov: this.state.fov };
+
+  /** The matrices from the state: whether they changed, which `changed` tells */
+  update() {
     const snapshot = this.state as Camera.Snapshot;
     if (snapshot.radiusMax === 0) {
       return false;
     }
+
+    const { near, far, fogNear, fogFar, zoom } = this;
+    const lens = this.lens as Pick<Camera.Snapshot, 'mode' | 'fov'>;
+    const { mode, fov } = lens;
 
     const distance = Vec3.distance(snapshot.position, snapshot.target);
     const minTargetDistance = this.minTargetDistance / this.scale;
@@ -170,17 +194,10 @@ export class Camera implements ICamera {
     this.zoom = Camera.getFrame(tmpFrame, this).height / height;
 
     updateClip(this);
-
-    switch (this.state.mode) {
-      case 'orthographic':
-        updateOrtho(this);
-        break;
-      case 'perspective':
-        updatePers(this);
-        break;
-      default:
-        assertUnreachable(this.state.mode);
-    }
+    lens.mode = snapshot.mode;
+    lens.fov = snapshot.fov;
+    updateProjection(this);
+    updateView(this);
 
     const changed =
       !Mat4.areEqual(this.projection, this.prevProjection, EPSILON) ||
@@ -189,18 +206,49 @@ export class Camera implements ICamera {
     if (changed) {
       Mat4.mul(this.projectionView, this.projection, this.view);
       if (!Mat4.tryInvert(this.inverseProjectionView, this.projectionView)) {
-        Mat4.copy(this.view, this.prevView);
-        Mat4.copy(this.projection, this.prevProjection);
-        Mat4.mul(this.projectionView, this.projection, this.view);
+        // no view of that state: the one before stays, with all that its samples are made of (`updateOffset`)
+        Object.assign(this, { near, far, fogNear, fogFar, zoom });
+        lens.mode = mode;
+        lens.fov = fov;
+        this.restoreView();
         return false;
       }
 
       Mat4.copy(this.prevView, this.view);
       Mat4.copy(this.prevProjection, this.projection);
-      if (!silent) this.changed.next();
+      this.isPrevOffset = this.viewOffset.enabled;
+      this._viewVersion += 1;
+      this.changed.next();
+    } else {
+      // too small a move to be one: none of it in the matrices, all of them of the view last taken
+      Mat4.copy(this.view, this.prevView);
+      Mat4.copy(this.projection, this.prevProjection);
     }
 
     return changed;
+  }
+
+  /**
+   * The projection again, by the view offset as now set, of the view and lens last updated: a sample's jitter
+   * (`setJitter`), no move of the camera. A move made since is not in it but the next `update`'s to find: all of a
+   * frame is of the view it began with. Without an offset, or of no view (a viewport without a size), that view to the
+   * bit
+   */
+  updateOffset() {
+    if (this.state.radiusMax === 0) return;
+    this.restoreView();
+    if (!this.viewOffset.enabled && !this.isPrevOffset) return;
+    updateProjection(this);
+    Mat4.mul(this.projectionView, this.projection, this.view);
+    if (!Mat4.tryInvert(this.inverseProjectionView, this.projectionView)) this.restoreView();
+  }
+
+  /** the matrices as `update` last took them */
+  private restoreView() {
+    Mat4.copy(this.view, this.prevView);
+    Mat4.copy(this.projection, this.prevProjection);
+    Mat4.mul(this.projectionView, this.projection, this.view);
+    Mat4.tryInvert(this.inverseProjectionView, this.projectionView);
   }
 
   setState(snapshot: Partial<Camera.Snapshot>, durationMs?: number, options?: CameraTransitionOptions) {
@@ -511,6 +559,17 @@ export namespace Camera {
     return Viewport.set(out, viewport.x - crop.offsetX, viewport.y - crop.offsetY, crop.fullWidth, crop.fullHeight);
   }
 
+  /**
+   * The Å a CSS pixel covers per Å from the camera plane, of the frame of `camera`'s field of view, orthographic views
+   * as the perspective one (`RenderCamera.layerScale`, for another camera to draw what this one shows); none without a
+   * height
+   */
+  export function getLayerScale(camera: Pick<ICamera, 'viewport' | 'crop' | 'state'>, pixelRatio: number) {
+    const { height } = getFrame(layerFrame, camera);
+    return height > 0 ? (2 * Math.tan(camera.state.fov / 2) * pixelRatio) / height : undefined;
+  }
+  const layerFrame = Viewport();
+
   export function targetDistance(radius: number, mode: Mode, fov: number, width: number, height: number) {
     const r = Math.max(radius, 0.01);
     const aspect = width / height;
@@ -626,6 +685,20 @@ function updateView(camera: Camera) {
   }
 }
 
+/** by the lens last updated (`Camera.lens`), the planes and the zoom with it, and the offset as set */
+function updateProjection(camera: Camera) {
+  switch (camera.lens.mode) {
+    case 'orthographic':
+      updateOrtho(camera);
+      break;
+    case 'perspective':
+      updatePers(camera);
+      break;
+    default:
+      assertUnreachable(camera.lens.mode);
+  }
+}
+
 function updateOrtho(camera: Camera) {
   const { viewport, zoom, near, far, viewOffset, crop } = camera;
 
@@ -660,11 +733,7 @@ function updateOrtho(camera: Camera) {
     bottom = top - scaleH * (viewOffset.height / zoomH);
   }
 
-  // build projection matrix
   Mat4.ortho(camera.projection, left, right, top, bottom, near, far);
-
-  // build view matrix
-  updateView(camera);
 }
 
 function updatePers(camera: Camera) {
@@ -672,7 +741,7 @@ function updatePers(camera: Camera) {
   const frame = Camera.getFrame(tmpFrame, camera);
   const aspect = frame.width / frame.height;
 
-  let top = near * Math.tan(0.5 * camera.state.fov);
+  let top = near * Math.tan(0.5 * camera.lens.fov);
   let height = 2 * top;
   let width = aspect * height;
   let left = -0.5 * width;
@@ -691,53 +760,7 @@ function updatePers(camera: Camera) {
     height *= viewOffset.height / viewOffset.fullHeight;
   }
 
-  // build projection matrix
   Mat4.perspective(camera.projection, left, left + width, top, top - height, near, far);
-
-  // build view matrix
-  updateView(camera);
-}
-
-/**
- * The near and far planes' distances of a camera in `state` (`updateClip`, `Camera.getClipDistances`), in a world
- * scaled by `scale`; `forceFull`: all of the scene's radius
- */
-function getClipRange(
-  state: Pick<
-    Camera.Snapshot,
-    'position' | 'target' | 'radius' | 'radiusMax' | 'clipNear' | 'clipFar' | 'minNear' | 'minFar'
-  >,
-  scale: number,
-  forceFull: boolean,
-) {
-  let { radius, radiusMax, clipNear, clipFar, minNear, minFar } = state;
-  radiusMax *= scale;
-  minFar *= scale;
-  minNear *= scale;
-  radius *= scale;
-  if (forceFull) radius = radiusMax;
-
-  const minRadius = 0.01 * scale;
-  if (radius < minRadius) radius = minRadius;
-
-  const normalizedFar = Math.max(clipFar ? radius : radiusMax, minFar);
-  Vec3.scale(tmpTarget, state.target, scale);
-  Vec3.scale(tmpPosition, state.position, scale);
-  const cameraDistance = Vec3.distance(tmpPosition, tmpTarget);
-  let near = forceFull ? 0.01 : cameraDistance - (clipNear ? radius : radiusMax);
-  let far = cameraDistance + normalizedFar;
-  if (forceFull) minNear = near;
-
-  // perspective: at least `minNear` (5 by default) to avoid slow sphere impostor rendering; orthographic: not too
-  // close to 0 as it causes issues with outline rendering
-  near = Math.max(Math.min(radiusMax, minNear), near);
-  far = Math.max(minNear, far);
-
-  if (near === far) {
-    // make sure near and far are not identical to avoid Infinity in the projection matrix
-    far = near + 0.01 * scale;
-  }
-  return { near, far, cameraDistance, normalizedFar };
 }
 
 function updateClip(camera: Camera) {

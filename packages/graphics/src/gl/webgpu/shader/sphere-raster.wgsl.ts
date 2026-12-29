@@ -162,8 +162,8 @@ fn leastChunks(count: u32, coarsest: u32) -> u32 {
  * slots of the culler's regions of instance indices; \`blockFirsts\` a record's first block, the blocks' total after
  * them, \`sphere-raster-blocks\`), not a thread a slot of every level's regions (most in no raster region: the
  * yeast's 126 M threads 2.7 ms a phase for nothing); its slots append the chunks of the record's spheres, at the
- * segment's scale of the level (\`tSegment\`, as \`segmentLod\`), by the instance the slot holds (the chunk's slot: an
- * index of \`CulledData\`, whose transforms come first, as the raster reads them)
+ * segment's scale of the level (\`tSegment\`, as \`segmentLod\`), by what the slot holds (the chunk's slot: an index of
+ * \`CulledData\`, as the raster reads its transform)
  */
 export const sphere_raster_regions_wgsl = /* wgsl */ `
 ${sphere_raster_common_wgsl}
@@ -242,8 +242,9 @@ fn main(@builtin(workgroup_id) wid: vec3u, @builtin(num_workgroups) groups: vec3
         fade = 0u;
         anyLevel = true;
     }
-    let segment = culledSegment(i);
-    let aInstance = culledInstance(i);
+    let part = culledPart(i);
+    let segment = culledSegment(part);
+    let aInstance = culledInstance(i, part);
     var scale = uParams.uLevels[0].w;
     // the segment's every stride-th item at the level (1 without levels, or drawn whole), from its first
     var stride = 1u;
@@ -340,9 +341,9 @@ fn readPositionGroup(i: u32, slot: u32) -> vec4<f32> {
         var originScale = vec4<f32>(uParams.uSiteOrigin, uParams.uSiteScale);
         var base = 0u;
         if (uParams.uSites == 2) {
-            let segment = u32(slotSegment(slot).w);
-            originScale = slotSegmentSites(segment);
-            base = slotSegmentItem(segment);
+            let part = slotPart(slot);
+            originScale = slotSegmentSites(part);
+            base = slotSegmentItem(part);
         }
         return vec4<f32>(originScale.xyz + q * originScale.w, f32(i - base));
     }
@@ -358,7 +359,7 @@ fn readPositionGroup(i: u32, slot: u32) -> vec4<f32> {
 fn sphereGroup(i: u32, slot: u32) -> u32 {
     if (uParams.uSites != 0) {
         var base = 0u;
-        if (uParams.uSites == 2) { base = slotSegmentItem(u32(slotSegment(slot).w)); }
+        if (uParams.uSites == 2) { base = slotSegmentItem(slotPart(slot)); }
         return i - base;
     }
     // the fourth word an integer (\`rgb32f-i32\`)
@@ -372,7 +373,7 @@ fn sphereGroup(i: u32, slot: u32) -> u32 {
 fn siteSizeIndex(i: u32, slot: u32) -> i32 {
     let siteType = positions[u32(uParams.uPositionOffset) + i * 2u + 1u] >> 16u;
     var base = 0u;
-    if (uParams.uSites == 2) { base = slotSegmentSizeBase(u32(slotSegment(slot).w)); }
+    if (uParams.uSites == 2) { base = slotSegmentSizeBase(slotPart(slot)); }
     return i32(base + siteType);
 }
 
@@ -561,11 +562,11 @@ fn rasterRound(r: u32, lid: u32, local: u32, singles: bool, objectWord: u32, chu
     let scale = bitcast<f32>(instance.w);
     if (valid && levelActive(level)) {
         // spread by the instance's placement, as the vertex stage's (\`assign_lod_factor\`)
-        let spread = levelSpreadAt(vec3<f32>(rows[0].w, rows[1].w, rows[2].w));
+        let spread = levelSpreadAt(vec3<f32>(rows[0].w, rows[1].w, rows[2].w), uParams.uLevelSpread);
         // a merged member's own range of the level (its starts, as the vertex stage's \`memberLodRange\`), else the object's
         var range = uParams.uLevels[level].xyz;
         if (uParams.uLodView.w != 0.0) {
-            let starts = slotSegmentLevelStarts(u32(slotSegment(e.x).w));
+            let starts = slotSegmentLevelStarts(slotPart(e.x));
             if (starts[0] > 0.0) {
                 range = vec3<f32>(memberLodRange(starts, i32(level), uParams.uLodView.xy, uParams.uLodView.z), range.z);
             }

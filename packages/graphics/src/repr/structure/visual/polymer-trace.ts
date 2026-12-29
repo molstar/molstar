@@ -21,9 +21,9 @@ export const PolymerTraceParams = {
   ...PolymerTraceTubeParams,
   ...PolymerTraceMeshVisualParams,
   tubeLevel: PolymerTraceTubeParams.tubeLevel,
-  tryUseGpu: PD.Boolean(false, {
+  tryUseGpu: PD.Boolean(true, {
     description:
-      'Draw the trace from control points, its surface made on the GPU (WebGPU; else the built mesh): no mesh to build or hold, levels of detail without a build. Experimental.',
+      'Draw the trace from control points, its surface made on the GPU (WebGPU; else the built mesh): no mesh to build or hold, levels of detail without a build.',
   }),
 };
 export type PolymerTraceParams = typeof PolymerTraceParams;

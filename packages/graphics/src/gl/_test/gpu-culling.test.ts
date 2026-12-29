@@ -28,7 +28,7 @@ describe('gpu culling', () => {
     const scene = { renderables: [shown, hidden] } as unknown as Scene.Group;
     const props = { sphereRaster: 'off', sphereRasterRadius: 1, sphereRasterObjects: 1 };
     // what it reads of the renderer without a raster
-    const culling = createGpuCulling({ props, ctx: {}, frame: {} } as unknown as GpuCullingHost);
+    const culling = createGpuCulling({ props, ctx: { flush() {} }, frame: {} } as unknown as GpuCullingHost);
 
     culling.prepare(scene, true);
     expect(culling.culledCount).toBe(1);

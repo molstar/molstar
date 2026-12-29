@@ -15,7 +15,7 @@ import { Mat4, Vec3 } from '@molstar/core/math/linear-algebra';
 import { now } from '@molstar/core/util/now';
 import { CustomProperties } from '@molstar/model/model/custom-property';
 import type { ParticleList } from '@molstar/model/model/particles/particle-list';
-import type { LodLevelsValue, LodView } from '@molstar/graphics/gl/renderable';
+import { LevelSpread, type LodLevelsValue, type LodView } from '@molstar/graphics/gl/renderable';
 import { createPagedCuller } from '@molstar/graphics/gl/compute/paged-cull';
 import { getStoreStageRows } from '@molstar/graphics/gl/renderable/paged-stage-rows';
 import { getLodPixelLevelsValue, LodNominalRadius } from '@molstar/graphics/geo/geometry/lod-levels';
@@ -61,7 +61,7 @@ function createField(n: number): ParticleList {
 const placement: StorePlacement = { centerOf: () => Vec3(), scaleByRadius: () => false, accepts: () => true };
 const pixelSize = 3;
 const depthScale = 0.05;
-const lod: LodView = { depthScale, pixelSize: 0, version: 1, still: false, spread: true };
+const lod: LodView = { depthScale, pixelSize: 0, version: 1, still: false, spread: 0.5 };
 const sphere = (d: number) => getLodPixelLevelsValue(100_000, pixelSize, 1, LodNominalRadius, 1, d);
 const mesh = Object.assign(
   [
@@ -85,7 +85,7 @@ function createView(eye: Vec3) {
     levels[j * 4] = ranges[j][0] / depthScale;
     levels[j * 4 + 1] = Math.min(ranges[j][1] / depthScale, 1e9);
   }
-  return { frustum, cameraPlane, levels, levelCount: 4 };
+  return { frustum, cameraPlane, levels, levelCount: 4, spread: LevelSpread };
 }
 
 describe.skipIf(!WebGPU.module)("the cull's time by members' stages", () => {

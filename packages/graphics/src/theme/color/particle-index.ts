@@ -133,7 +133,7 @@ export function ParticleIndexColorTheme(
         const { particles: list, index } = location;
         // a slot list's page or drawn flat (`ParticleSlots.flatten`): a particle's slot its key (through the order of
         // a list ordered by tile, `indexOf`)
-        if (list !== particles && particles.pages && list.keys) return pick(indexOf(list.keys[index]));
+        if (list !== particles && particles.pages) return pick(indexOf(Particle.getKey(list, index)));
         return pick(indexOf(index));
       }
 
@@ -141,21 +141,24 @@ export function ParticleIndexColorTheme(
     };
     // a list's colors by its particles' indices in the whole: a slot list's page's (its keys), the list's own
     fillParticleColors = (list, out, offset) => {
-      const keys = list.keys;
+      const { keys, firstKey } = list;
+      const base = firstKey ?? 0;
       if (list === particles && !particles.pages) {
         for (let i = 0; i < list.count; ++i) setParticleRgba(out, offset + i * 4, pick(indexOf(i)));
-      } else if (keys && (particles.pages || ParticleTileView.of(particles))) {
+      } else if ((keys || firstKey !== undefined) && (particles.pages || ParticleTileView.of(particles))) {
         if (lut && offset % 4 === 0 && out.byteOffset % 4 === 0) {
           // the table's colors as RGBA words, a particle's by its key scaled once (a tile's block: a word a particle)
           const words = new Uint32Array(out.buffer, out.byteOffset + offset, list.count);
           const table = getRgbaTable(lut);
           for (let i = 0; i < list.count; ++i) {
-            const k = order ? order[keys[i]] : keys[i];
+            const key = keys ? keys[i] : base + i;
+            const k = order ? order[key] : key;
             words[i] = k >= 0 && k < count ? table[(k * scale + 0.5) | 0] : table[LutSize];
           }
         } else {
           for (let i = 0; i < list.count; ++i) {
-            setParticleRgba(out, offset + i * 4, pick(order ? order[keys[i]] : keys[i]));
+            const key = Particle.getKey(list, i);
+            setParticleRgba(out, offset + i * 4, pick(order ? order[key] : key));
           }
         }
       } else {

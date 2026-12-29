@@ -2,6 +2,7 @@
  * Copyright (c) 2026 mol* contributors, licensed under MIT, See LICENSE file for more info.
  *
  * @author David Sehnal <david.sehnal@gmail.com>
+ * @author Alexander Rose <alexander.rose@weirdbyte.de>
  */
 
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
@@ -48,6 +49,7 @@ async function setup() {
     width: size,
     height: size,
     // the device probes these by drawing and reading back, which a stub can't
+    drawsInBundles: true,
     fragDepthInBundles: true,
     viewportOutsideTarget: true,
   });

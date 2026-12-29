@@ -24,12 +24,7 @@ import type { Camera, ICamera } from '../camera.js';
 import type { Scene } from '@molstar/graphics/gl/scene';
 import type { RenderTarget } from '@molstar/graphics/gl/render-target';
 import { ShaderCode } from '@molstar/graphics/gl/shader-code';
-import {
-  type ComputeRenderable,
-  createComputeRenderable,
-  type Frame,
-  createFrame,
-} from '@molstar/graphics/gl/renderable';
+import { type ComputeRenderable, createComputeRenderable, type Frame } from '@molstar/graphics/gl/renderable';
 import { Vec2 } from '@molstar/core/math/linear-algebra/3d/vec2';
 import { Mat4 } from '@molstar/core/math/linear-algebra/3d/mat4';
 import { Vec4 } from '@molstar/core/math/linear-algebra/3d/vec4';
@@ -286,13 +281,9 @@ export class TracingPass {
 
     if (props.thicknessMode === 'auto') {
       // the farthest back faces of everything in view, also of what the front hides whole: never culled by the front's
-      // occlusion (its pyramid or lists); a frame of its own, so the merged objects culled on the GPU are culled for it
-      // there, the others on the CPU (frustum and levels of detail, the occlusion test is off in illumination)
-      if (b.drawing) {
-        renderer.update(camera, scene, createFrame(), true);
-        // no pass open
-        renderer.prepareCullView(scene.primitives);
-      }
+      // occlusion (its pyramid or lists), the merged objects culled on the GPU culled again for it, no pass open, which
+      // the passes after draw too; the others by the frame's lists (the occlusion test is off in illumination)
+      if (b.drawing) renderer.prepareCullView(scene.primitives, true);
       b.begin(this.thicknessPass, {
         label: 'thickness',
         // the farthest back faces (`renderDepthOpaqueBack`), depth reversed: cleared to the near plane (packed as ones)
@@ -301,8 +292,6 @@ export class TracingPass {
       b.renderer({ name: 'depthOpaqueBack' }, scene.primitives, () =>
         renderer.renderDepthOpaqueBack(scene.primitives, camera),
       );
-      // the passes after draw the frame's GPU culling
-      if (b.drawing) renderer.update(camera, scene, frame);
     }
     if (timing) this.graphics.timer.groupEnd('TracePass.renderInput');
   }

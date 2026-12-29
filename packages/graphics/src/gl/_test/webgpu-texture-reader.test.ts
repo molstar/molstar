@@ -15,7 +15,14 @@ function createCase() {
   const device = createStubDevice();
   // an own method of the stub (`stubCalls` counts the proxied ones)
   const createBuffer = vi.spyOn(device, 'createBuffer');
-  const ctx = createWebGPUContext(device, { width: Size, height: Size });
+  const ctx = createWebGPUContext(device, {
+    width: Size,
+    height: Size,
+    // not probed: a probe makes buffers of its own, counted here
+    drawsInBundles: true,
+    fragDepthInBundles: true,
+    viewportOutsideTarget: true,
+  });
   const textures = Array.from({ length: 4 }, () => {
     const t = ctx.resources.texture('image-uint8', 'rgba', 'ubyte', 'nearest');
     t.define(Size, Size);

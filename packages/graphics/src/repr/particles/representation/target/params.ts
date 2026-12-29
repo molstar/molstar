@@ -6,14 +6,21 @@
  */
 
 import { FarOctahedronPixels } from './surface-levels.js';
+import { Vec3 } from '@molstar/core/math/linear-algebra/3d/vec3';
 import { ParamDefinition as PD } from '@molstar/core/util/param-definition';
 import { ParticleTarget } from '@molstar/model/model/particles/particle-list';
+import { LodBallsGrowth, LodBallsUntil } from '@molstar/graphics/geo/geometry/lod-levels';
+import { Cylinders } from '@molstar/graphics/geo/geometry/cylinders/cylinders';
 import { Spheres } from '@molstar/graphics/geo/geometry/spheres/spheres';
 import { Mesh } from '@molstar/graphics/geo/geometry/mesh/mesh';
 import { MeshLodFade } from '@molstar/graphics/geo/geometry/mesh/mesh-levels';
+import type { LodUnit } from '@molstar/graphics/gl/lod-range';
 import { type LodFadeBy, LodFadeBys } from '@molstar/graphics/gl/lod-pixels';
 import { BaseGeometry } from '@molstar/graphics/geo/geometry/base';
+import { ColorLevelsParams } from './color-levels.js';
+import { isListColoring } from './list-levels.js';
 import { SiteColorParams } from './site-color.js';
+import { hasTargetAtoms, hasTargetTrace } from './target-parts.js';
 import { VolumeIsosurfaceParams } from '../../../volume/isosurface.js';
 import { BlobSurfaceCoreParams } from '../../../structure/visual/util/blob-surface.js';
 import { MolecularSurfaceCalculationParams } from '@molstar/core/math/geometry/molecular-surface';
@@ -54,12 +61,26 @@ const LodFadeByParam = PD.Select<LodFadeBy>('instance', PD.arrayToOptions(LodFad
     "Where a fade's share is taken, at the distance range's ends and between levels of detail: by the copy (a copy changing as a whole, every representation of it alike), or by each fragment's distance (the change sweeping through a large copy).",
 });
 
+/** What the range (`lod`) counts in, each representation its own: layers of one hand-over by the same (`VisualBands`) */
+const LodUnitParam = PD.Select<LodUnit>(
+  'distance',
+  [
+    ['distance', 'Distance (Å)'],
+    ['screen', 'Size on screen (Å a pixel)'],
+  ],
+  {
+    description:
+      "What the distance range (`lod`) counts in: Å from the camera plane, or the Å a CSS pixel of the canvas covers there, its overlap then a share of each hand-over's boundary. By size on screen a hand-over follows the field of view and the canvas's height; an orthographic view's is that of the perspective view of its camera.",
+  },
+);
+
 /** Params shared by all target kinds; the per-kind groups below are merged on top of these. */
 export const ParticleTargetCommonParams = {
   ...BaseParams,
   instanceGranularity: PD.Boolean(true, { isHidden: true }), // groupCount is always 1, so granularity is moot
   lodPixelSize: Spheres.getLodPixelSizeParam(Spheres.LodPixelPresets.quality),
   lodFadeBy: LodFadeByParam,
+  lodUnit: LodUnitParam,
 };
 export type ParticleTargetCommonParams = typeof ParticleTargetCommonParams;
 
@@ -73,14 +94,56 @@ export const ParticleTargetStructureParams = {
   solidInterior: PD.Boolean(true, BaseGeometry.ShadingCategory),
   type: PD.Select<string>(
     'spacefill',
-    PD.arrayToOptions(['spacefill', 'blob-surface', 'gaussian-surface', 'molecular-surface', 'cartoon']),
+    PD.arrayToOptions([
+      'spacefill',
+      'ball-and-stick',
+      'blob-surface',
+      'gaussian-surface',
+      'molecular-surface',
+      'cartoon',
+    ]),
     {
       isEssential: true,
       description: 'How the elements of the target are rendered.',
     },
   ),
+  ...forType(
+    ['spacefill', 'ball-and-stick', 'blob-surface', 'gaussian-surface', 'molecular-surface', 'cartoon'],
+    ColorLevelsParams,
+  ),
   ...forType('spacefill', {
     sizeFactor: PD.Numeric(1, { min: 0.01, max: 10, step: 0.01 }),
+  }),
+  ...forType('ball-and-stick', {
+    ballSize: PD.Numeric(
+      0.15,
+      { min: 0.01, max: 1, step: 0.01 },
+      { description: "A ball's radius, times its atom's (a bead drawn as spacefill)." },
+    ),
+    stickSize: PD.Numeric(
+      2 / 3,
+      { min: 0.01, max: 1, step: 0.01 },
+      { description: "A stick's radius, times that of the smaller of its balls." },
+    ),
+    sticksUntil: PD.Numeric(
+      LodBallsUntil,
+      { min: 0.05, max: 2, step: 0.05 },
+      {
+        description:
+          'How far balls and sticks are drawn, in Å a pixel covers: solid spheres after. Farther costs more, all behind their gaps being drawn too. Without levels by `lodPixelSize`, at any distance.',
+      },
+    ),
+    stickMinPixels: Cylinders.getStickMinPixelsParam(),
+    stickMemory: PD.Numeric(
+      256,
+      { min: 0, max: 4096, step: 32 },
+      {
+        description:
+          'The MiB of the sticks kept, made for the targets near the view; over them the ones no view drew lately are let go. 0: all kept.',
+      },
+    ),
+  }),
+  ...forType(['spacefill', 'ball-and-stick'], {
     detail: PD.Numeric(0, { min: 0, max: 3, step: 1 }, BaseGeometry.CustomQualityParamInfo),
     tryUseImpostor: PD.Boolean(true),
     // targets of sites and structures: their atoms by element near the camera
@@ -124,7 +187,7 @@ export const ParticleTargetStructureParams = {
       },
     ),
   }),
-  ...forType(['blob-surface', 'gaussian-surface', 'molecular-surface'], {
+  ...forType(['blob-surface', 'gaussian-surface', 'molecular-surface', 'cartoon'], {
     lodFade: PD.Numeric(
       MeshLodFade,
       { min: 0, max: 0.5, step: 0.01 },
@@ -134,6 +197,8 @@ export const ParticleTargetStructureParams = {
         hideIf: (p: { lodTolerance: number }) => !p.lodTolerance,
       },
     ),
+  }),
+  ...forType(['blob-surface', 'gaussian-surface', 'molecular-surface'], {
     lodNearMemory: PD.Numeric(
       256,
       { min: 0, max: 4096, step: 32 },
@@ -200,6 +265,24 @@ export const ParticleTargetStructureParams = {
         hideIf: (p: { lodTolerance: number; tryUseGpu: boolean }) => !p.lodTolerance || !p.tryUseGpu,
       },
     ),
+  }),
+  ...forType('cartoon', {
+    fallbackSize: PD.Numeric(
+      1,
+      { min: 0.01, max: 10, step: 0.01 },
+      {
+        description:
+          "The radius factor of the atoms of a target without a trace (a lipid, a ligand), drawn as spacefill in the cartoon's place.",
+      },
+    ),
+  }),
+  ...forType(['cartoon', 'ball-and-stick'], {
+    fallbackLod: PD.Vec3(Vec3(), undefined, {
+      ...BaseGeometry.CullingLodCategory,
+      description:
+        "The range of the targets drawn as another type in this one's place (a cartoon's without a trace, ball & stick's without atoms, shapes and volumes), as `lod`: narrower where another representation draws them itself. All 0: as `lod`.",
+      fieldLabels: { x: 'Min Distance', y: 'Max Distance', z: 'Overlap (Shader)' },
+    }),
   }),
   ...forType('cartoon', {
     cartoonLodMemory: PD.Numeric(
@@ -359,6 +442,21 @@ export function getTargetLodFirst(
 }
 
 /**
+ * The props of a target of beads among a ball & stick's or a cartoon's: spheres of another size factor than its balls, a material
+ * uniform, so of a material of their own (`getTargetMaterialId`)
+ */
+export const TargetBeads = 'targetBeads';
+
+export function isTargetBeads(props: ParticleTargetProps) {
+  return !!(props as { [TargetBeads]?: boolean })[TargetBeads];
+}
+
+/** The material of a target's object: its representation's `materialId`, of beads one apart (never -1: none shared) */
+export function getTargetMaterialId(props: ParticleTargetProps, materialId: number) {
+  return isTargetBeads(props) ? -2 - materialId : materialId;
+}
+
+/**
  * Create a provider that flattens the representation props for a single target: common props
  * with the group for the target's kind merged on top, with quality-derived props resolved
  * against the target's own data (e.g. sphere detail from the number of spheres).
@@ -375,13 +473,53 @@ export function createParticleTargetPropsProvider(
   lodFirst?: number,
 ): ParticleTargetPropsProvider {
   const { structure, shape, volume, ...common } = props;
+  const { colorLevels, colorLevelOverlap } = structure;
+  const { type, fallbackLod, fallbackSize } = structure;
+  const hasFallbacks = type === 'cartoon' || type === 'ball-and-stick';
+  // the range of what this type does not draw itself: its own where given one (`VisualBands.without`)
+  const fallback = hasFallbacks && fallbackLod && !Vec3.isZero(fallbackLod) ? { ...common, lod: fallbackLod } : common;
+  const { siteColor } = structure;
+  // of ball & stick, by its own size: the balls' size factor, the element colors at the distance spacefill's have them
+  // (`radius` an atom's on screen, not its ball's)
+  const balls = {
+    sizeFactor: structure.ballSize,
+    // a cylinder's radius times it (`Cylinders`)
+    sizeAspectRatio: structure.stickSize,
+    lodBalls: LodBallsGrowth,
+    lodBallsUntil: structure.sticksUntil,
+    lodBare: true,
+    siteColor:
+      siteColor.name === 'element'
+        ? {
+            ...siteColor,
+            params: { ...siteColor.params, radius: siteColor.params.radius.map((r) => r * structure.ballSize) },
+          }
+        : siteColor,
+  };
+  // in the type's place: beads as they are, a cartoon's atoms by their factor
+  const beads = { type: 'spacefill', sizeFactor: 1, lod: fallback.lod, [TargetBeads]: true };
+  const atoms = { type: 'spacefill', sizeFactor: fallbackSize ?? 1, lod: fallback.lod };
+  const getOwn = (target: ParticleTarget) => {
+    if (!hasFallbacks || !(target.kind === 'sites' || target.kind === 'structure')) return;
+    if (type === 'cartoon' && hasTargetTrace(target)) return;
+    if (!hasTargetAtoms(target)) return beads;
+    return type === 'cartoon' ? atoms : balls;
+  };
   const bases = {
     // `lodMemory`: its type's own (`getTargetLodMemory`), what the types' geometries read
     structure: { ...common, ...structure, lodMemory: getTargetLodMemory(structure), lodFirst } as ParticleTargetProps,
     // sites drawn as a structure's elements are
     sites: { ...common, ...structure, lodMemory: getTargetLodMemory(structure), lodFirst } as ParticleTargetProps,
-    shape: { ...common, ...shape } as ParticleTargetProps,
-    volume: { ...common, ...volume } as ParticleTargetProps,
+    // of the list's levels of color, those by group none of a shape: a page store draws its mesh with the surfaces' in
+    // one object
+    shape: { ...fallback, ...shape, colorLevels, colorLevelOverlap } as ParticleTargetProps,
+    // those by the list alone: no table by a grid's cells
+    volume: {
+      ...fallback,
+      ...volume,
+      colorLevels: colorLevels?.filter((l) => isListColoring(l.coloring)),
+      colorLevelOverlap,
+    } as ParticleTargetProps,
     // a template's: never drawn as one (its leaves are, `templateNotDrawn`), keyed alike
     particles: common as ParticleTargetProps,
   };
@@ -394,14 +532,17 @@ export function createParticleTargetPropsProvider(
     const data = ParticleTarget.data(target);
     let resolved = cache.get(data);
     if (!resolved) {
-      const flat = bases[target.kind];
+      const base = bases[target.kind];
+      const own = getOwn(target);
+      const flat = (own ? { ...base, ...own } : base) as ParticleTargetProps;
       // sites' auto quality by their count, as a structure's by its elements
       const quality =
         target.kind === 'sites' && flat.quality === 'auto'
           ? { ...flat, quality: getElementCountQuality(target.sites.count) }
           : flat;
       const qualityProps = getQualityProps(quality, data);
-      const key = `${target.kind}|${JSON.stringify(qualityProps)}`;
+      // atoms and beads of one quality: other props
+      const key = `${target.kind}|${!own ? '' : own === beads ? 'beads' : 'atoms'}|${JSON.stringify(qualityProps)}`;
       resolved = interned.get(key);
       if (!resolved) {
         resolved = { ...flat, ...qualityProps };
