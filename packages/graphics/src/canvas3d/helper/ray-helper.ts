@@ -67,7 +67,8 @@ export class RayHelper {
 
     renderer.setTransparentBackground(false);
     renderer.setDrawingBufferSize(this.size, this.size);
-    renderer.setPixelRatio(1);
+    // a pixel of a ray's pick is a CSS pixel, the view shown at its scale
+    renderer.setPixelRatio(helper.screen.pixelScale, helper.screen.pixelRatio);
 
     renderer.setViewport(0, 0, this.size, this.size);
     // this camera is synthetic (ray-aligned), never the main camera - always a fresh,
@@ -100,8 +101,10 @@ export class RayHelper {
     const z = this.buffers.getDepth(x, y);
     const position = Vec3.create(x, y, z);
     // the overlay's depth is of its own near and far planes (`OverlayCamera`)
-    const { overlay } = this.helper;
-    const camera = overlay.hasObject(pickingId.objectId) ? overlay.getCamera(this.camera) : this.camera;
+    const { overlay, screen } = this.helper;
+    const camera = overlay.hasObject(pickingId.objectId)
+      ? overlay.getCamera(this.camera, screen.pixelRatio)
+      : this.camera;
     cameraUnproject(position, position, viewport, camera.inverseProjectionView);
 
     return { id: pickingId, position };

@@ -65,7 +65,7 @@ import {
 import { TextureChanges } from '../renderable/texture-changes.js';
 import { asWebGPUStorageBuffer, getStorageBufferView, isWebGPUStorageBuffer } from './compute.js';
 import type { DrawIndirect, StorageBuffer } from '../compute.js';
-import type { WebGPUDrawContext, WebGPULinkable } from './context.js';
+import type { RecordingToken, WebGPUDrawContext, WebGPULinkable } from './context.js';
 import { asWebGPUGlobalBindings, getTextureEntries } from './global-bindings.js';
 import type { VertexBufferSlot, WebGPUProgram } from './program.js';
 import { getWgslProgram, resolveWgslSource } from './shader/programs.js';
@@ -234,9 +234,18 @@ function releaseGPUData(ctx: WebGPUDrawContext, data: GPUData) {
   ctx.stats.resourceCounts[kind] -= 1;
 }
 
-/** Rewrites `data` with `array` or moves it to a larger range */
-function updateGPUData(ctx: WebGPUDrawContext, data: GPUData, array: GPUDataSource, usage: number): GPUData {
-  if (array.byteLength > data.range.size) {
+/**
+ * Rewrites `data` with `array`, or moves it to another range: where it outgrew its own, and where draws recorded but
+ * not submitted read it (`inUse`: a queue write runs before them, they would draw the new data)
+ */
+function updateGPUData(
+  ctx: WebGPUDrawContext,
+  data: GPUData,
+  array: GPUDataSource,
+  usage: number,
+  inUse: boolean,
+): GPUData {
+  if (inUse || array.byteLength > data.range.size) {
     // a segmented array extended past its range: what is written copied on the GPU into a larger range and the parts
     // changed written there (an object's geometry appended to; all of it uploaded again stalls a frame otherwise)
     if (SegmentedArray.is(array) && data.segmented && SegmentedArray.isExtensionOf(array, data.segmented.array)) {
@@ -347,6 +356,9 @@ function getSharedGroup(
 
 /** groups kept per layout for other textures bound in turn, see `alternateGroups` */
 const MaxAlternateGroups = 8;
+
+/** recordings an item keeps track of, see `recordings` */
+const MaxRecordingTokens = 256;
 
 type CachedGroup = {
   group: GPUBindGroup;
@@ -594,8 +606,9 @@ export function createWebGPURenderItem<T extends ProgramVariant>(
     }
     return true;
   }
-  function updateLayers() {
-    if (layers.length === 0) return;
+  /** Writes the layers changed; whether one moved, or none of them fits any more (`layersFit`) */
+  function updateLayers(): boolean {
+    if (layers.length === 0) return false;
     // nothing to do where no layer changed (their sizes with them); not fitting is checked again on every update
     if (layersFit) {
       let changed = false;
@@ -605,8 +618,9 @@ export function createWebGPURenderItem<T extends ProgramVariant>(
           break;
         }
       }
-      if (!changed) return;
+      if (!changed) return false;
     }
+    let layersMoved = false;
     const sizes = nextSizes;
     const pageOf = nextPageOf;
     for (let i = 0, il = layers.length; i < il; ++i) {
@@ -632,7 +646,7 @@ export function createWebGPURenderItem<T extends ProgramVariant>(
         );
       }
       layersFit = false;
-      return;
+      return true;
     }
     layersFit = true;
     const pages = getDataLayerPages(schemaLayers, layers, pageOf);
@@ -735,8 +749,11 @@ export function createWebGPURenderItem<T extends ProgramVariant>(
         }
         layerVersions[i] = cell.ref.version;
       }
-      ValueCell.updateIfChanged(layerOffsets[i], (range.offset + offset) / 4);
+      const wordOffset = (range.offset + offset) / 4;
+      if (movedPages[pageOf[i]] || layerOffsets[i].ref.value !== wordOffset) layersMoved = true;
+      ValueCell.updateIfChanged(layerOffsets[i], wordOffset);
     }
+    return layersMoved;
   }
   updateLayers();
   // the programs are created after, with the layout
@@ -823,50 +840,136 @@ export function createWebGPURenderItem<T extends ProgramVariant>(
     return ownBlock(arena.createSnapshot(size), blockLayout, entries);
   }
 
-  /** per vertex buffer slot of the programs, created and updated on use; `data` is unset until uploaded */
-  const vertexBuffers = new Map<string, { cells: ValueCell<any>[]; versions: number[]; data?: GPUData }>();
-  const slotEntries = new Map<VertexBufferSlot, NonNullable<ReturnType<typeof vertexBuffers.get>>>();
-  function getVertexBuffer(slot: VertexBufferSlot) {
+  /**
+   * The recordings the item is drawn in (`WebGPUDrawContext.recordingToken`): they bind its ranges and hold its counts,
+   * so what moves or changes those invalidates them (`invalidateRecordings`); data written in place replays
+   */
+  const recordings = new Set<RecordingToken>();
+  function invalidateRecordings() {
+    const { epoch } = ctx.ring;
+    for (const token of recordings) {
+      // replayed in this submission: still to read the item's ranges (`isInUse`)
+      if (token.epoch === epoch) drawnEpoch = epoch;
+      token.version += 1;
+    }
+    recordings.clear();
+  }
+  /** the submission the item was last drawn in, but for recordings replayed (`RecordingToken.epoch`) */
+  let drawnEpoch = -1;
+  /** whether draws recorded and not submitted read the item's ranges */
+  function isInUse() {
+    const { epoch } = ctx.ring;
+    if (drawnEpoch === epoch) return true;
+    for (const token of recordings) if (token.epoch === epoch) return true;
+    return false;
+  }
+
+  /** the attributes' cells and their versions the item was last updated with */
+  const attributes = Object.keys(attributeValues)
+    .filter((name) => values[name] !== undefined)
+    .map((name) => ({ name, source: values[name], version: values[name].ref.version }));
+  /**
+   * Per vertex buffer slot of the programs: `data` made by its first draw (a variant never drawn has none) and written
+   * by `update` from then on, with the indices, counts and layers. A draw between the cells changing and `update` so
+   * draws what the item was, whole. The versions compared are the source cells': reading an attribute's converted value
+   * converts it
+   */
+  type VertexBuffer = {
+    attributes: { source: ValueCell<any>; version: number }[];
+    cells: ValueCell<any>[];
+    itemSizes: readonly number[];
+    versions: number[];
+    data?: GPUData;
+    /** written on the GPU, bound as it is (instanced attributes of GPU-culled merged objects) */
+    storage?: GPUBuffer;
+  };
+  const vertexBuffers = new Map<string, VertexBuffer>();
+  const slotEntries = new Map<VertexBufferSlot, VertexBuffer>();
+  function getVertexBufferEntry(slot: VertexBufferSlot) {
     // by slot object first (stable per program), by key across programs
     let entry = slotEntries.get(slot);
     if (!entry) {
       entry = vertexBuffers.get(slot.key);
       if (!entry) {
-        const cells = slot.names.map((name) => {
-          const cell = attributeValues[name];
-          if (!cell) throw new Error(`missing attribute '${name}' of '${shaderCode.name}'`);
-          return cell;
+        const used = slot.names.map((name) => {
+          const attribute = attributes.find((a) => a.name === name);
+          if (!attribute) throw new Error(`missing attribute '${name}' of '${shaderCode.name}'`);
+          return attribute;
         });
-        entry = { cells, versions: cells.map(() => -1) };
+        entry = {
+          attributes: used,
+          cells: slot.names.map((name) => attributeValues[name]),
+          itemSizes: slot.itemSizes,
+          versions: used.map(() => -1),
+        };
         vertexBuffers.set(slot.key, entry);
       }
       slotEntries.set(slot, entry);
     }
-    const { cells, versions } = entry;
-    // written on the GPU (instanced attributes of GPU-culled merged objects): bound as they are
-    const value = cells.length === 1 ? cells[0].ref.value : undefined;
-    if (isWebGPUStorageBuffer(value)) {
-      const buffer = value.getGPUBuffer();
-      return { buffer, offset: 0, size: buffer.size };
-    }
-    let changed = !entry.data;
-    for (let i = 0, il = cells.length; i < il; ++i) {
-      if (cells[i].ref.version !== versions[i]) changed = true;
-    }
-    if (!changed) return entry.data!.range;
+    return entry;
+  }
+  /** the buffer of `entry` written on the GPU, if it is */
+  function getVertexStorage({ attributes }: VertexBuffer) {
+    const value = attributes.length === 1 ? attributes[0].source.ref.value : undefined;
+    return isWebGPUStorageBuffer(value) ? value.getGPUBuffer() : undefined;
+  }
+  function writeVertexBuffer(entry: VertexBuffer) {
+    const { cells, versions, data } = entry;
     const arrays = cells.map((c) => c.ref.value as Float32Array | SegmentedArray<Float32Array>);
     const array =
       arrays.length === 1
         ? arrays[0]
         : interleave(
             arrays.map((a) => (SegmentedArray.is(a) ? SegmentedArray.flatten(a) : a)),
-            slot.itemSizes,
+            entry.itemSizes,
           );
-    entry.data = entry.data
-      ? updateGPUData(ctx, entry.data, array, BufferUsage.VERTEX)
+    entry.data = data
+      ? updateGPUData(ctx, data, array, BufferUsage.VERTEX, isInUse())
       : createGPUData(ctx, array, BufferUsage.VERTEX);
-    for (let i = 0, il = cells.length; i < il; ++i) versions[i] = cells[i].ref.version;
-    return entry.data.range;
+    for (let i = 0, il = versions.length; i < il; ++i) versions[i] = entry.attributes[i].source.ref.version;
+    if (data && entry.data !== data) invalidateRecordings();
+  }
+  /** Whether `slot` has a buffer, made here; not of cells changed since `update`: it is drawn once updated */
+  function hasVertexBuffer(slot: VertexBufferSlot) {
+    const entry = getVertexBufferEntry(slot);
+    if (entry.data) return true;
+    entry.storage = getVertexStorage(entry);
+    if (entry.storage) return true;
+    for (const { source, version } of entry.attributes) if (source.ref.version !== version) return false;
+    writeVertexBuffer(entry);
+    return true;
+  }
+  /** Writes the buffers drawn whose cells changed */
+  function updateVertexBuffers() {
+    let changed = false;
+    for (const attribute of attributes) {
+      const { version } = attribute.source.ref;
+      if (version === attribute.version) continue;
+      attribute.version = version;
+      changed = true;
+    }
+    if (!changed) return;
+    for (const entry of vertexBuffers.values()) {
+      if (!entry.data && !entry.storage) continue;
+      const { versions } = entry;
+      let entryChanged = false;
+      for (let i = 0, il = versions.length; i < il; ++i) {
+        if (entry.attributes[i].version !== versions[i]) entryChanged = true;
+      }
+      if (!entryChanged) continue;
+      const storage = getVertexStorage(entry);
+      if (storage) {
+        if (entry.data) releaseGPUData(ctx, entry.data);
+        if (storage !== entry.storage) invalidateRecordings();
+        entry.data = undefined;
+        entry.storage = storage;
+        for (let i = 0, il = versions.length; i < il; ++i) versions[i] = entry.attributes[i].version;
+      } else {
+        if (entry.storage) invalidateRecordings();
+        entry.storage = undefined;
+        writeVertexBuffer(entry);
+      }
+    }
   }
   let indexBuffer: GPUData | undefined;
   /** items without elements of their own (quads, boxes) draw indexed by the shared indices of their pattern */
@@ -926,6 +1029,8 @@ export function createWebGPURenderItem<T extends ProgramVariant>(
   let drawCountVersion = values.drawCount.ref.version;
   let instanceCountVersion = values.instanceCount.ref.version;
   let elementsVersion = values.elements?.ref.version ?? -1;
+  /** a texture's storage was allocated anew by `updateTextures`: bound by its old view in recordings */
+  let texturesReallocated = false;
   /** loads the changed textures of `list`; whether one was replaced by another */
   function updateTextures(list: Textures, textureValues: TextureValues, versions: number[]) {
     let replaced = false;
@@ -949,7 +1054,10 @@ export function createWebGPURenderItem<T extends ProgramVariant>(
         }
       } else if (schema[k].kind !== 'texture') {
         // textures of kind 'texture' are managed externally
+        const gpuTexture = asWebGPUTexture(texture);
+        const { version } = gpuTexture;
         texture.load(value.ref.value as TextureImage<any> | TextureVolume<any>);
+        if (gpuTexture.version !== version) texturesReallocated = true;
       } else if (list[i][1] !== value.ref.value) {
         list[i][1] = value.ref.value as Texture;
         replaced = true;
@@ -1032,6 +1140,7 @@ export function createWebGPURenderItem<T extends ProgramVariant>(
     if (clearAll) programs.clear();
     boundLinearTextures = getLinearTextures();
     textureBindingsVersion += 1;
+    invalidateRecordings();
     ctx.linkables.add(linkable);
   }
   /** incremented when the bound textures or the programs change, bind groups resolve their textures again */
@@ -1272,13 +1381,27 @@ export function createWebGPURenderItem<T extends ProgramVariant>(
 
   /**
    * The pipeline of `program`, the global, material and object uniforms and the vertex buffers bound; undefined while
-   * the pipeline compiles in the background (drawn once ready)
+   * the pipeline compiles in the background (drawn once ready), and where a vertex buffer waits for `update`
    */
   function bindProgram(program: WebGPUProgram, gpuGlobals: ReturnType<typeof asWebGPUGlobalBindings> | undefined) {
     const pipeline = ctx.getPipeline(program, drawMode);
     if (!pipeline) {
       stats.skippedDraws += 1;
       return undefined;
+    }
+    const slots = program.vertexBufferSlots;
+    for (let i = 0, il = slots.length; i < il; ++i) {
+      if (hasVertexBuffer(slots[i])) continue;
+      ctx.failRecording('an item to update');
+      stats.skippedDraws += 1;
+      return undefined;
+    }
+    drawnEpoch = ctx.ring.epoch;
+    const token = ctx.recordingToken;
+    if (token) {
+      // draw lists dropped leave their tokens: not kept without end
+      if (recordings.size >= MaxRecordingTokens && !recordings.has(token)) invalidateRecordings();
+      recordings.add(token);
     }
     const state = ctx.getPassState();
     state.setPipeline(pipeline);
@@ -1293,10 +1416,10 @@ export function createWebGPURenderItem<T extends ProgramVariant>(
     const material = getBindGroup(program, 1, materialBlock, materialTextures);
     state.setBindGroup(1, material.group, material.offsets);
     objectBlock?.write();
-    const slots = program.vertexBufferSlots;
     for (let i = 0, il = slots.length; i < il; ++i) {
-      const range = getVertexBuffer(slots[i]);
-      state.setVertexBuffer(i, range.buffer, range.offset, range.size);
+      const { data, storage } = getVertexBufferEntry(slots[i]);
+      if (data) state.setVertexBuffer(i, data.range.buffer, data.range.offset, data.range.size);
+      else state.setVertexBuffer(i, storage!, 0, storage!.size);
     }
     return state;
   }
@@ -1488,6 +1611,8 @@ export function createWebGPURenderItem<T extends ProgramVariant>(
       }
       if (definesChanged) invalidatePrograms(true);
 
+      const previousDrawCount = drawCount;
+      const previousInstanceCount = instanceCount;
       if (values.drawCount.ref.version !== drawCountVersion) {
         stats.drawCount += values.drawCount.ref.value - drawCount;
         stats.instancedDrawCount += instanceCount * (values.drawCount.ref.value - drawCount);
@@ -1501,14 +1626,20 @@ export function createWebGPURenderItem<T extends ProgramVariant>(
         instanceCountVersion = values.instanceCount.ref.version;
       }
 
+      if (drawCount !== previousDrawCount || instanceCount !== previousInstanceCount) invalidateRecordings();
+
       if (indexBuffer && values.elements.ref.version !== elementsVersion) {
-        indexBuffer = updateGPUData(ctx, indexBuffer, values.elements.ref.value, BufferUsage.INDEX);
+        const updated = updateGPUData(ctx, indexBuffer, values.elements.ref.value, BufferUsage.INDEX, isInUse());
+        if (updated !== indexBuffer) invalidateRecordings();
+        indexBuffer = updated;
         elementsVersion = values.elements.ref.version;
       }
+      updateVertexBuffers();
 
       let texturesReplaced = updateTextures(textures, textureValues, textureVersions);
       if (updateTextures(materialTextures, materialTextureValues, materialTextureVersions)) texturesReplaced = true;
-      updateLayers();
+      if (updateLayers() || texturesReplaced || texturesReallocated) invalidateRecordings();
+      texturesReallocated = false;
       // the layers' page layout changed (`layerPages`): programs reading them from other pages
       if (layerPagesChanged) {
         layerPagesChanged = false;
@@ -1530,6 +1661,7 @@ export function createWebGPURenderItem<T extends ProgramVariant>(
 
     destroy: () => {
       if (destroyed) return;
+      invalidateRecordings();
       for (const b of vertexBuffers.values()) if (b.data) releaseGPUData(ctx, b.data);
       if (indexBuffer) releaseGPUData(ctx, indexBuffer);
       for (const [k, t] of [...textures, ...materialTextures]) {

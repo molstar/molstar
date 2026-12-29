@@ -9,6 +9,10 @@ click events with the loci under the pointer, so a host reacts to what is pointe
   hover event when read. Why: a synchronous read each move stalls the frame.
 - **Click**: a synchronous identify where the pick helper reads synchronously (WebGL), else the asynchronous one
   awaited, then the click event.
+- **An asynchronous read is given up, but later each time**: after `maxAsyncReadLag` frames the pick is drawn and read
+  again (a lost read must not hang the pick), that lag doubled every time one is given up, and twice what the last read
+  took once one came back (`PickBuffers`). Why: at a fixed lag a GPU slower than it (about 100 ms) never had a pick
+  back, and every try queued another draw before the next.
 - **The events carry what the pick found**: `current` (the loci), `position`, and `pickingId`, the id the loci was made
   from (absent where nothing was picked). Why: a host with its own reading of ids needs no second pick.
 - **Picks optional** (`interaction.picking`, `'on'` by default): `'off'`, a move or a click runs no identify, and the
@@ -20,3 +24,5 @@ click events with the loci under the pointer, so a host reacts to what is pointe
   pixel its targets were last sized at (`setSize`, `setPickScale`), not one from the live pixel ratio; the pick helper
   follows it in `prepare`. Why: a pixel ratio changes before the canvas resizes the pick targets, and a pick between
   read a rectangle past them (510 × 425 from a 350 × 213 target; on WebGPU an invalid command buffer).
+- **A pick's lines, points and gizmos follow the scale the view is shown at**, its targets, its padding and the
+  pointer's do not (`canvas.md` §4). Why: what is picked is what is drawn, and the pointer is as large at any scale.

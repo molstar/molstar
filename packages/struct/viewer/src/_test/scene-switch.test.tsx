@@ -16,6 +16,7 @@ import { flush } from '@molstar/ui/dom';
 import type { StructCommand, StructPlugin } from '@molstar/struct-plugin';
 import { DefaultStructPluginSpec } from '@molstar/struct-plugin/default';
 import { testStructPlugin } from '@molstar/struct-plugin/testing';
+import { until as waitUntil } from '@molstar/test-harness/wait';
 import { afterEach, describe, expect, it } from 'vitest';
 import { DefaultStructViewerSpec, type LazyStructViewerExtension } from '../index.js';
 import { load1cbs, microtasks, mountViewer } from './fixture.js';
@@ -104,13 +105,11 @@ const settle = async () => {
   await microtasks();
   flush();
 };
-const until = async (ok: () => boolean) => {
-  for (let i = 0; i < 200 && !ok(); i++) {
-    await microtasks();
+const until = (ok: () => boolean) =>
+  waitUntil(() => {
     flush();
-  }
-  expect(ok()).toBe(true);
-};
+    expect(ok()).toBe(true);
+  });
 const scene = () => m!.el.querySelector('[data-msui-view="core.tab.scene"]') as HTMLElement;
 const row = () =>
   scene().querySelector('[data-scene-key$="/place:slow.row"]')!.closest<HTMLElement>('[role="treeitem"]')!;

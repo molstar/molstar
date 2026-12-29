@@ -125,6 +125,8 @@ export interface PlanEnv {
   readonly camera?: Omit<TileView, 'frameHeight'>;
   /** The device's pixels per CSS pixel: effects sized in CSS pixels (an outline) reach by it; 1 where absent. */
   readonly pixelRatio?: number;
+  /** The scale the view is shown at (`Canvas3D.shownScale`); 1 where absent. */
+  readonly shownScale?: number;
   /** The effects the canvas lists: what reaches past a tile, none else. */
   readonly effects: readonly CanvasEffect[];
   /** Whether the canvas's context has the illumination pass. */
@@ -221,9 +223,12 @@ export function gridOf(w: number, h: number, env: PlanEnv, guardBand = env.confi
     pixelRatio: env.pixelRatio ?? 1,
     frameWidth: w,
     frameHeight: h,
-    // multi-scale occlusion's levels count the canvas's CSS pixels (the view's size), its drawing buffer the device's;
-    // its samples nearer the camera reach farther
-    canvasHeight: (env.viewSize ?? env.config.camera.headlessSize)[1] * (env.pixelRatio ?? 1),
+    // multi-scale occlusion's levels count the canvas's CSS pixels (the view's size as laid out), its drawing buffer
+    // the device's; its samples nearer the camera reach farther
+    canvasHeight: ImageTiles.laidOutHeight(
+      (env.viewSize ?? env.config.camera.headlessSize)[1] * (env.pixelRatio ?? 1),
+      env.shownScale ?? 1,
+    ),
     fov: c?.mode === 'perspective' ? c.fov : 0,
   };
   const most = ImageTiles.maxOverlap(maxSide);

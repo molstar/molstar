@@ -2,6 +2,7 @@
  * Copyright (c) 2026 mol* contributors, licensed under MIT, See LICENSE file for more info.
  *
  * @author Alexander Rose <alexander.rose@weirdbyte.de>
+ * @author David Sehnal <david.sehnal@gmail.com>
  */
 
 import { Mat4, Vec3 } from '@molstar/core/math/linear-algebra';
@@ -149,9 +150,9 @@ export class ScreenHelper {
   private sceneList: Scene[] | undefined = undefined;
   private readonly cameras = new WeakMap<ICamera, ScreenCamera>();
   /**
-   * The frame's size relative to the canvas: an image larger than the canvas (`ImagePass`) draws the layer, and the
-   * scene's sizes in CSS pixels, as large as the canvas shows them, a CSS pixel this many of the canvas's device pixels
-   * (1: the canvas's own)
+   * The frame's size relative to the view as laid out: the scale the canvas's view is shown at
+   * (`Canvas3D.setShownScale`), or an image's height over the view's laid-out one (`ImagePass`). The layer, and the
+   * scene's sizes in CSS pixels, are drawn by it, a CSS pixel this many of the device's (1: shown as laid out)
    */
   pixelScale = 1;
 

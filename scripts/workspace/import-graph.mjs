@@ -1,6 +1,8 @@
 /**
  * Copyright (c) 2026 mol* contributors, licensed under MIT, See LICENSE file for more info.
  *
+ * @author David Sehnal <david.sehnal@gmail.com>
+ *
  * Value-import graph check for the plugin composition work (`packages/engine/core/_spec/README.md` §1.4, §1.5).
  *
  * Classification comes from `catalogs.json` (catalog modules, default-composition modules, base entry points, the
@@ -36,7 +38,7 @@ import { exclusionErrors, findExcluded, globToRegExp, loadExclusions } from './s
 const repoRoot = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '../..');
 const APP_ROOTS = ['apps/', 'examples/', 'cli/', 'servers/', 'smoke/'];
 const SCAN_ROOTS = ['packages/', ...APP_ROOTS];
-const SKIP_DIRS = new Set(['node_modules', 'lib', '_test', '.claude', 'dist', 'build', '.git']);
+const SKIP_DIRS = new Set(['node_modules', 'lib', '_test', '.claude', 'dist', 'build', '.git', '.venv']);
 /**
  * A folder with a pnpm-workspace.yaml of its own is another workspace (pnpm takes the nearest one): not in the
  * inventory, never scanned (e.g. a benchmark that installs its own dependencies).

@@ -438,7 +438,7 @@ export const CameraFeature: StructFeature = {
       const c = engine.canvas3d;
       if (!c) return;
       const h = Camera.getFrame(frame, c.camera).height;
-      const r = c.graphics?.pixelRatio ?? 1;
+      const r = (c.graphics?.pixelRatio ?? 1) * (c.shownScale ?? 1);
       if (camera.value === seen && h === height && r === ratio && perPixel.value !== undefined) return;
       seen = camera.value;
       height = h;

@@ -13,6 +13,7 @@ import { transpiler } from '../pymol/parser.js';
 import { keywords } from '../pymol/keywords.js';
 import { properties } from '../pymol/properties.js';
 import { operators } from '../pymol/operators.js';
+import { MolScriptBuilder } from '../../language/builder.js';
 
 const general = {
   supported: [
@@ -73,6 +74,33 @@ describe('pymol general', () => {
 // 'b <= 0.3',
 // 'b = 1',
 // 'fc.=.1',
+
+describe('pymol macros with empty leading fields', () => {
+  const B = MolScriptBuilder;
+  const p = B.struct.atomProperty.macromolecular;
+
+  it('//A/45/CA is segment A, chain 45, residue CA (/object/segment/chain/residue/atom)', () => {
+    expect(transpiler('//A/45/CA')).toEqual(
+      B.struct.generator.atomGroups({
+        'chain-test': B.core.logic.and([
+          B.core.rel.eq([p.label_asym_id(), 'A']),
+          B.core.rel.eq([p.auth_asym_id(), '45']),
+        ]),
+        'residue-test': B.core.rel.eq([p.label_comp_id(), 'CA']),
+      }),
+    );
+  });
+
+  it('///A/45/CA is chain A, residue 45, atom CA', () => {
+    expect(transpiler('///A/45/CA')).toEqual(
+      B.struct.generator.atomGroups({
+        'chain-test': B.core.rel.eq([p.auth_asym_id(), 'A']),
+        'residue-test': B.core.rel.eq([p.auth_seq_id(), 45]),
+        'atom-test': B.core.rel.eq([p.label_atom_id(), B.atomName('CA')]),
+      }),
+    );
+  });
+});
 
 describe('pymol keywords', () => u.testKeywords(keywords, transpiler));
 describe('pymol operators', () => u.testOperators(operators, transpiler));

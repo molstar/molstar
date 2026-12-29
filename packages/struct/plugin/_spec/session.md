@@ -221,12 +221,14 @@ bounds, its central directory first.
   away; a transition holds at most 100 frames, `add-frame` past it is `struct.snapshot.bad-frames`; a frame's state is
   the data without transient cells; `struct.snapshot.no-transition`, `struct.snapshot.bad-frames`);
   `snapshot.set-transition` stays the whole object's. `SnapshotStep.frames`, `autoplay` and `loop` read it.
-- **The story's keys are its commands' own** (`shortcut`, scope `canvas`; plugin › Keys): ← → `previous`, `next`; Space
-  `toggle-play` (what plays stops; else the story plays, or a one-step story's animation from its time); `,` `.`
-  `frame-back`, `frame-forward` (the animation a `transitionFrameMs` back or forward through `seek`). A key with nothing
-  to do (no animation, no story) is refused and goes on as a `key` event; the keys behavior's table changes them. Why
-  command keys, not a key behavior of the feature's: a nearer scope's key behavior takes its keys before the keymap and
-  is said to shadow it (B-5), and Help lists the keymap.
+- **The story's keys are its commands' own** (`shortcut`; plugin › Keys): ← → `previous`, `next`, global (the author,
+  2026-12-29: after a click on the Story panel's text they did nothing; a part that uses arrows keeps its own); the
+  others in the scope `canvas`, as Space scrolls a panel: Space `toggle-play` (what plays stops; else the story plays,
+  or a one-step story's animation from its time); `,` `.` `frame-back`, `frame-forward` (the animation a
+  `transitionFrameMs` back or forward through `seek`). A key with nothing to do (no animation, no story) is refused and
+  goes on as a `key` event; the keys behavior's table changes them. Why command keys, not a key behavior of the
+  feature's: a nearer scope's key behavior takes its keys before the keymap and is said to shadow it (B-5), and Help
+  lists the keymap.
 - **Playback and transitions step on the clock port** (`StructFeatureContext.clock`), never the host's timers: a step
   shows for its duration (else the list's delay), the list wraps as the engine's does; a transition shows the frame its
   time falls in, from `play-transition`'s `from` (at the end of one that does not loop, the start). **Every transition

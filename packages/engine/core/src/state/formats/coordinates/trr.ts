@@ -13,6 +13,7 @@ import { parseTrr } from '@molstar/io/reader/trr/parser';
 import { coordinatesFromTrr } from '@molstar/model/formats/structure/trr';
 import { DataFormatProvider } from '@molstar/engine/state/formats/provider';
 import { CoordinatesFormatCategory } from './category.js';
+import type { PluginContext } from '@molstar/engine/context';
 import type { PluginRegistryEntry } from '@molstar/engine/spec';
 
 export { CoordinatesFromTrr };
@@ -23,11 +24,11 @@ const CoordinatesFromTrr = PluginStateTransform.BuiltIn({
   from: [SO.Data.Binary, SO.Data.Response],
   to: SO.Molecule.Coordinates,
 })({
-  apply({ a }) {
+  apply({ a }, plugin: PluginContext) {
     return Task.create('Parse TRR', async (ctx) => {
-      // a copy of a response's bytes: it swaps byte order in its input
-      const parsed = await parseTrr(SO.Data.readBytes(a, { copy: true })).runInContext(ctx);
+      const parsed = await parseTrr(SO.Data.readBytes(a)).runInContext(ctx);
       if (parsed.isError) throw new Error(parsed.message);
+      for (const warning of parsed.warnings) plugin.log.warn(`${a.label}: ${warning}`);
       const coordinates = await coordinatesFromTrr(parsed.result).runInContext(ctx);
       return new SO.Molecule.Coordinates(coordinates, { label: a.label, description: 'Coordinates' });
     });

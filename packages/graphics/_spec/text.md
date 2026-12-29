@@ -1,6 +1,6 @@
 # Text
 
-Labels and annotations as text geometry (`geo/geometry/text/`): glyph quads from a signed-distance-field font atlas, a
+Labels and annotations as text geometry (`geo/geometry/text/`): glyph quads from a page of signed distance fields, a
 background plane and tethers, drawn by the text renderable in WebGL (`gl/webgl/shader/text.vert.ts`) and WebGPU
 (`gl/webgpu/shader/text.wgsl.ts`).
 
@@ -38,14 +38,30 @@ background plane and tethers, drawn by the text renderable in WebGL (`gl/webgl/s
 
 ## 3. Atlas and fonts
 
-### 3.1 One atlas per font
+### 3.1 One page of glyphs
 
-- `getFontAtlas(props)` keys by the CSS font the atlas draws with (`getFontAtlasFont`: style, variant, weight, size from
-  `fontQuality`, the family's fonts) and gives the atlas only those five props. Why: keyed by every Text prop, each
-  label size step or MVS label set (its `items` are props) kept a new 43 MB atlas.
-- The cache is an LRU of 4. An evicted atlas lives on in the texts built with it (each `Text` holds its texture); texts
-  built later get a new one. More than 4 fonts in use at once rebuild atlases when all their texts rebuild: time, not
-  memory.
+- **Every font draws into one page** (`GlyphPage`), one image and one shared texture a context. Why: an atlas for each
+  font was 43 MB on the CPU and again on the GPU, for a dozen glyphs.
+- **A `FontAtlas` is a font's face**: metrics, text measure, and a map from grapheme to cell. `getFontAtlas(props)` keys
+  by the CSS font alone (`getFontAtlasFont`), not by other Text props. The scratch canvas and distance-field arrays are
+  shared by the faces.
+- **Size**: 4096 texels wide, 512 rows, doubled up to 8192 (`GlyphPageSize`). The image object and the cells stay as the
+  page grows, so texts are not rebuilt; its texture is uploaded whole once, otherwise only the rows written are (all of
+  it past half the page or 64 glyphs, `TextureChanges`).
+- **Shelves, each of one cell height**: qualities mix without waste. A cell includes the buffer its distance field
+  needs, so cells touch.
+- **Texture coordinates are in texels**, divided in the fragment shader by the size of the texture bound
+  (`TextureSpecOptions.texels`). Why: a text is right before and after the growth is uploaded. WebGL1 has no
+  `textureSize`: its render item sets a uniform from the texture at each draw, as another item may have grown it.
+- **A background's coordinates are far below 0** (`TextBackgroundCoord`), tested against half of that. Why not `< 0`: a
+  multisampled edge extrapolates a glyph's coordinates past its cell, by many texels in small text.
+- **A full page is turned by the text that does not fit** (`turnGlyphPage`): that text moves whole to a new page, as it
+  has one texture; earlier texts keep the old page until they go or rebuild. Texts whose glyphs the page has do not turn
+  it. A text that alone fills a page draws placeholders, remembered, so that building it again does not turn pages.
+- **The page's texture stays without a label** (`TextureImage.kept`), so a hover label coming back uploads nothing. A
+  context frees a turned page's when it next acquires a shared texture, or when it is destroyed.
+- **A web font that arrives drops its face**: its glyphs are drawn again into the page, the fallback's cells unused
+  until the page is turned.
 
 ### 3.2 Fonts
 
@@ -73,13 +89,13 @@ background plane and tethers, drawn by the text renderable in WebGL (`gl/webgl/s
   `FontFace` added later: `check` is true for a family with no face). Whatever atlas is cached for the font is dropped
   when it arrives, in the reaction that settles the download, before any waiting visual runs: a visual that waited never
   gets a fallback atlas.
-- `clearFontAtlasCache()` drops every atlas and the load state: tests restore the module with it, and an app that
-  changed its fonts can call it.
+- `clearFontAtlasCache()` drops every atlas, the page and the load state: tests restore the module with it, and an app
+  that changed its fonts can call it.
 - A download that fails (or loads and still does not match) marks the font failed: no more waiting, and the fallback
   atlas stays cached. Why: `check` stays false after a failure, so without the mark every rebuild would wait again and
-  draw a new 43 MB atlas.
+  draw every glyph again.
 - A font list the canvas cannot parse (`Source Serif 4, serif`: an unquoted name with a token starting with a digit)
-  leaves the canvas at its 10 px default; the atlas warns and draws the generic family instead.
+  leaves the canvas at the 10 px it is reset to; the atlas warns and draws the generic family instead.
 - No `document` (Node, workers): nothing to wait for. node-canvas resolves the family list itself (Pango); register a
   font file with its `registerFont` before drawing.
 - `load` is asked with the default text, so of a font split by `unicode-range` (Google Fonts) only the first subset is
@@ -120,9 +136,7 @@ background plane and tethers, drawn by the text renderable in WebGL (`gl/webgl/s
 
 ## Open
 
-- Atlas memory: 350 × lineHeight × 0.75 lineHeight bytes allocated up front (43 MB at `fontQuality` 3, 256 px glyphs),
-  once per font on the CPU and, since the render items share `tFont` , once per font and context on the GPU. A new glyph
-  uploads the whole atlas once; a sub-image upload of the rows written since would cut that.
+- A device whose textures end below 8192 texels cannot take a page grown past its limit.
 - Minification: no mipmaps on `tFont`; text a few pixels tall samples the 256 px field sparsely.
 - Multi-channel SDF (MSDF) would keep corners sharp on very large labels; not needed at today's sizes.
 - Multi-line labels (`\n`) and shaping (§4).

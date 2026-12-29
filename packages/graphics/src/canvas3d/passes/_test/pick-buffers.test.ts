@@ -2,6 +2,7 @@
  * Copyright (c) 2026 mol* contributors, licensed under MIT, See LICENSE file for more info.
  *
  * @author Alexander Rose <alexander.rose@weirdbyte.de>
+ * @author David Sehnal <david.sehnal@gmail.com>
  */
 
 import { beforeEach, describe, expect, it, vi } from 'vitest';
@@ -98,5 +99,30 @@ describe('PickBuffers', () => {
     expect(buffers.check()).toBe(AsyncPickStatus.Pending);
     time = 51;
     expect(buffers.check()).toBe(AsyncPickStatus.Failed);
+  });
+
+  it('has the read of a GPU slower than the lag in the end: given up later each time', () => {
+    const { buffers, resolve } = setup(2);
+    const Frame = 17;
+    /** a read of `frames` on the GPU, started again (`identify`) each time it is given up: how often it was started */
+    const read = (frames: number) => {
+      for (let starts = 1; starts < 20; ++starts) {
+        buffers.asyncRead();
+        for (let frame = 1; ; ++frame) {
+          time += Frame;
+          if (frame === frames) resolve();
+          const status = buffers.check();
+          if (status === AsyncPickStatus.Resolved) return starts;
+          if (status === AsyncPickStatus.Failed) break;
+        }
+      }
+      return Infinity;
+    };
+    expect(read(30)).toBe(5);
+    // the next ones as slow are waited for
+    expect(read(30)).toBe(1);
+    // fast again: the wait back to the lag
+    expect(read(1)).toBe(1);
+    expect(read(4)).toBe(2);
   });
 });

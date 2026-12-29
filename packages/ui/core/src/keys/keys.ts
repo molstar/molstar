@@ -305,6 +305,8 @@ export function typesText(target: unknown): boolean {
 }
 
 const SteppingRoles = new Set(['slider', 'spinbutton', 'radio', 'tab', 'menuitem', 'option', 'treeitem', 'listbox']);
+/** The parts of a list, whose rows go up and down: ← → are not theirs (one laid out across prevents what it takes). */
+const ListRoles = new Set(['option', 'listbox']);
 const SteppingKeys = new Set([
   'arrowup',
   'arrowdown',
@@ -318,10 +320,24 @@ const SteppingKeys = new Set([
   'enter',
 ]);
 
+const isSideways = (key: string) => key === 'arrowleft' || key === 'arrowright';
+
+/** Does the key move or scroll what has the focus where nothing takes it (an arrow, Home, End, Page, Space, Enter)? */
+export function isSteppingKey(key: string): boolean {
+  return SteppingKeys.has(key.toLowerCase());
+}
+
+/** Does the focused element scroll sideways itself (a wide table, a block of code)? */
+function scrollsSideways(target: unknown): boolean {
+  const el = target as Element;
+  if (typeof Element === 'undefined' || !(target instanceof Element) || el.scrollWidth <= el.clientWidth) return false;
+  return /auto|scroll/.test(getComputedStyle(el).overflowX);
+}
+
 /**
  * Does the focused part keep this plain key for itself (commands §6.1): one that steps (a slider, a radio, a tab, a tree
- * row, an option, a menu item) the arrows, Home, End, Page, Space and Enter; what is in an open menu, or in a list that
- * floats, every plain key. `path`: the event's composed path, if it has one; `key` in lower case. What types is
+ * row, an option, a menu item) the arrows, Home, End, Page, Space and Enter, but a list's ← and →; one that scrolls
+ * sideways ← and →; what is in an open menu, or in a list that floats, every plain key. `path`: the event's composed path, if it has one; `key` in lower case. What types is
  * `typesText`'s.
  */
 export function partKeepsKey(target: unknown, path: readonly unknown[] | undefined, key: string): boolean {
@@ -329,7 +345,10 @@ export function partKeepsKey(target: unknown, path: readonly unknown[] | undefin
   if (SteppingKeys.has(key)) {
     const { tagName, type } = target as Node;
     if (tagName?.toUpperCase() === 'INPUT' && /^(range|radio)$/i.test(type ?? '')) return true;
-    if (SteppingRoles.has(attributeOf(target, 'role') ?? '')) return true;
+    const role = attributeOf(target, 'role') ?? '';
+    const sideways = isSideways(key);
+    if (SteppingRoles.has(role) && !(sideways && ListRoles.has(role))) return true;
+    if (sideways && scrollsSideways(target)) return true;
   }
   let inList = false;
   let node: unknown = target;

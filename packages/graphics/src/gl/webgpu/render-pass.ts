@@ -2,6 +2,7 @@
  * Copyright (c) 2026 mol* contributors, licensed under MIT, See LICENSE file for more info.
  *
  * @author Alexander Rose <alexander.rose@weirdbyte.de>
+ * @author David Sehnal <david.sehnal@gmail.com>
  */
 
 import { isTimingMode } from '@molstar/core/util/debug';
@@ -35,6 +36,8 @@ export function withDepthReadOnly<T extends WebGPUTargetDescriptor>(target: T): 
 
 /** Attachments of a render pass */
 export interface PassTarget extends WebGPUTargetDescriptor {
+  /** the first color attachment's texture, to tell whether a pass draws into the canvas (`markCanvasDrawn`) */
+  readonly color?: GPUTexture;
   readonly colorViews: readonly GPUTextureView[];
   /** the slices rendered into, for attachments of 3d textures */
   readonly colorDepthSlices?: readonly (number | undefined)[];

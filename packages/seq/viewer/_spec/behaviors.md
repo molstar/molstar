@@ -95,6 +95,10 @@ binding table; per move one hit record and one modifiers record are reused.
 - **A resting pointer is hit again** once a frame in which the layout was rebuilt (EC-143, `pointer.rehit`): the hover
   follows the data under the pointer while the view moves, with no pointer event. Why once a frame: several moves of the
   view in one frame change what is under the pointer once. Not while dragging, nor after a leave.
+- **Canvas coordinates** are the element's own px, whatever size it is shown at (a CSS transform): `@molstar/core`'s
+  `clientToLocal` for the canvas, the navigator and the headers' gestures; what is placed by the window from them (the
+  header menu, the hover card, a lens) is turned back by `shownScale`. Why: under a scale the residue found was not the
+  one pointed at. Tests: `scaled-view.test.ts`.
 - **Wheel**: the `wheel` gesture with the event's modifiers (pixels; lines and pages scaled). **Pinch**: a trackpad's
   pinch arrives as a wheel with Ctrl held and small pixel deltas (`pointer.pinchFromCtrlWheel`, at most
   `pointer.pinchMaxDelta`): it is the `pinch` gesture with no modifiers (the Ctrl is the gesture's), zoom factor

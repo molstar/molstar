@@ -40,6 +40,11 @@ export interface TextureImage<T extends Uint8Array | Float32Array | Int32Array> 
    * (`TextureSpecOptions.shared`) uploads the image again only when it changed
    */
   version?: number;
+  /**
+   * A shared texture of the image stays in its context when its last holder goes (the page of glyphs: a label that comes
+   * back uploads nothing), until this is false or the context is destroyed
+   */
+  kept?: boolean;
 }
 
 export interface TextureVolume<T extends Uint8Array | Float32Array> {

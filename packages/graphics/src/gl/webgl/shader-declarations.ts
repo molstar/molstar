@@ -2,6 +2,7 @@
  * Copyright (c) 2026 mol* contributors, licensed under MIT, See LICENSE file for more info.
  *
  * @author Alexander Rose <alexander.rose@weirdbyte.de>
+ * @author David Sehnal <david.sehnal@gmail.com>
  */
 
 import {
@@ -24,7 +25,7 @@ import { getAttributeLayout, getAttributeLocationNames } from '../attribute-layo
 import { AffineRowsItemSize } from '../affine-rows.js';
 import type { AttributeItemSize, AttributeKind } from '../buffer.js';
 import { getUniformGlslType } from './uniform.js';
-import { getDataTextureAccessors } from './data-textures.js';
+import { getDataTextureAccessors, getTextureSizeAccessors } from './data-textures.js';
 
 export function getUniformBlockDeclaration(layout: UniformBlockLayout) {
   const lines = [`layout(std140) uniform ${UniformBlockInfo[layout.block].name} {`];
@@ -139,8 +140,8 @@ export type ShaderDeclarations = {
 
 /**
  * GLSL declarations of the schema's uniforms (see `getShaderUniformDeclarations`), samplers, the data textures'
- * accessors (`getDataTextureAccessors`) and attributes (vertex shader only; with fixed locations, see
- * `getAttributeLayout`).
+ * accessors (`getDataTextureAccessors`), the texture sizes (`getTextureSizeAccessors`, fragment shader only) and
+ * attributes (vertex shader only; with fixed locations, see `getAttributeLayout`).
  * Define-dependent sampler dimensions are resolved with `defines`. Uniform blocks with `useBlocks` (WebGL2 only).
  */
 export function getShaderDeclarations(
@@ -192,6 +193,8 @@ export function getShaderDeclarations(
   const accessors = getDataTextureAccessors(schema, isWebGL2);
   if (accessors) shared.push(accessors);
 
+  const sizes = getTextureSizeAccessors(schema, isWebGL2);
+
   const attributes: string[] = [];
   const attributeTypes = new Map<string, string>();
   for (const entry of getAttributeLayout(schema).entries) {
@@ -214,7 +217,7 @@ export function getShaderDeclarations(
 
   const declarations: ShaderDeclarations = {
     vert: [...shared, ...attributes].join('\n'),
-    frag: shared.join('\n'),
+    frag: (sizes ? [...shared, sizes] : shared).join('\n'),
     uniformTypes: uniforms?.types ?? new Map(),
     samplerTypes,
     attributeTypes,

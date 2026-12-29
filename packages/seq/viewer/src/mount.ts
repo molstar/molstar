@@ -4,6 +4,7 @@
  * @author David Sehnal <david.sehnal@gmail.com>
  */
 
+import { clientToLocal } from '@molstar/core/util/input/event-offset';
 import {
   CanvasBackend,
   type CanvasLike,
@@ -116,10 +117,7 @@ export function mountCanvas(viewer: SeqViewer, target: HTMLElement): () => void 
   // (_spec/behaviors.md "Input", Overlays); the release and the losses of the pointer still end the view's drag
   const own = (e: Event) => isViewEvent(container, e);
   let overOverlay = false;
-  const local = (e: MouseEvent) => {
-    const r = container.getBoundingClientRect();
-    return [e.clientX - r.left, e.clientY - r.top] as const;
-  };
+  const local = (e: MouseEvent) => clientToLocal<[number, number]>([0, 0], container, e.clientX, e.clientY);
   const listeners: [string, (e: any) => void, AddEventListenerOptions | undefined][] = [
     [
       'pointermove',

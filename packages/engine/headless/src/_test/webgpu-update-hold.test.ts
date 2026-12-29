@@ -9,7 +9,7 @@ import { describe, expect, it } from 'vitest';
 import { now } from '@molstar/core/util/now';
 import { HeadlessPluginContext } from '@molstar/engine-headless/context';
 import { DefaultPluginSpec } from '@molstar/engine/default-spec';
-import { createWebGPUPlugin } from './webgpu-plugin.js';
+import { createWebGPUPlugin, holdPipelines } from './webgpu-plugin.js';
 import { WebGPU } from './webgpu-module.js';
 
 const Pdb = `${Array.from({ length: 16 }, (_, i) => {
@@ -19,19 +19,6 @@ const Pdb = `${Array.from({ length: 16 }, (_, i) => {
   const [x, y, z] = [(i % 4) * 2.5, Math.floor(i / 4) * 2.5, 0];
   return `ATOM  ${serial}  CA  ALA A${residue}    ${f(x)}${f(y)}${f(z)}  1.00  0.00           C`;
 }).join('\n')}\nEND\n`;
-
-/** The pipelines `graphics` compiles from here on held back until the returned function is called */
-function holdPipelines(graphics: unknown) {
-  const { device } = graphics as { device: GPUDevice };
-  const create = device.createRenderPipelineAsync;
-  let release = () => {};
-  const held = new Promise<void>((resolve) => (release = resolve));
-  device.createRenderPipelineAsync = (descriptor) => held.then(() => create.call(device, descriptor));
-  return () => {
-    device.createRenderPipelineAsync = create;
-    release();
-  };
-}
 
 // an update of a representation whose new defines need programs not compiled yet (here another color type) holds the
 // frames until they are ready, as a props change does: the last frame stays shown, instead of frames without the

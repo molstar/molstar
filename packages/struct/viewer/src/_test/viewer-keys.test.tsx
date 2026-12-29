@@ -17,6 +17,7 @@ import { State } from '@molstar/core/reactive';
 import type { StructPlugin } from '@molstar/struct-plugin';
 import { afterAll, afterEach, beforeAll, describe, expect, it, vi } from 'vitest';
 import { loadCommandMenu } from '../views/menu/menu-view.js';
+import { loadSnapshotsPanel } from '../views/snapshots/snapshots-tab.js';
 import { defaultPlugin, key, load1cbs, microtasks, mountViewer } from './fixture.js';
 
 type Mounted = Awaited<ReturnType<typeof mountViewer>>;
@@ -24,7 +25,7 @@ let plugin: StructPlugin;
 let m: Mounted;
 const ran: string[] = [];
 beforeAll(async () => {
-  await loadCommandMenu();
+  await Promise.all([loadCommandMenu(), loadSnapshotsPanel()]);
   plugin = await defaultPlugin();
   await load1cbs(plugin);
   m = await mountViewer(plugin);
@@ -145,6 +146,74 @@ describe('M', () => {
       await other.close();
       await empty.dispose();
     }
+  });
+});
+
+describe('← →', () => {
+  const snaps = () => plugin.models.snapshots;
+  /** A button of no toolbar (a toolbar's arrows go between its buttons). */
+  const plain = () => {
+    const el = document.createElement('button');
+    m.viewer.root.append(el);
+    el.focus();
+    return el;
+  };
+  const story = async () => {
+    for (const title of ['one', 'two', 'three']) await plugin.commands.run('snapshot.add', { title });
+    await snaps().apply(snaps().steps.value[0].key);
+    await settle();
+    ran.length = 0;
+  };
+  afterEach(async () => {
+    await plugin.commands.run('snapshot.clear', { confirm: true });
+  });
+  const at = () => snaps().steps.value.findIndex((s) => s.key === snaps().current.value);
+
+  it('step the story wherever the focus is: after a press on a panel, on a button, on a step’s row', async () => {
+    await story();
+    press(chrome());
+    expect(key(document.body, 'ArrowRight').defaultPrevented).toBe(true);
+    await settle();
+    expect(at()).toBe(1);
+    const el = plain();
+    expect(key(el, 'ArrowRight').defaultPrevented).toBe(true);
+    el.remove();
+    await settle();
+    expect(at()).toBe(2);
+    await m.viewer.run('view.open', { view: 'core.tab.snapshots' });
+    // (its chunk, which the open view waits for)
+    await loadSnapshotsPanel();
+    await settle();
+    const row = m.el.querySelector<HTMLElement>('[data-snapshots-panel] [role="option"]')!;
+    row.focus();
+    expect(key(row, 'ArrowLeft').defaultPrevented).toBe(true);
+    await settle();
+    expect(at()).toBe(1);
+  });
+
+  it('stay a tab’s, a tree row’s and a field’s', async () => {
+    await story();
+    await m.viewer.run('view.open', { view: 'scene' });
+    await settle();
+    const field = text();
+    for (const el of [m.el.querySelector('[role="treeitem"]')!, m.el.querySelector('[role="tab"]')!, field]) {
+      (el as HTMLElement).focus();
+      key(el, 'ArrowRight');
+      await settle();
+      expect(at()).toBe(0);
+    }
+    field.remove();
+  });
+
+  it('with no story are the page’s, and nothing is said', async () => {
+    const said = vi.fn();
+    const sub = plugin.commands.outcomes.subscribe((o) => void (o.kind === 'blocked' && said(o)));
+    const el = plain();
+    expect(key(el, 'ArrowRight').defaultPrevented).toBe(false);
+    el.remove();
+    await settle();
+    expect(said).not.toHaveBeenCalled();
+    sub.unsubscribe();
   });
 });
 

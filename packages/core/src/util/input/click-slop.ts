@@ -5,8 +5,9 @@
  */
 
 /**
- * How far (px) a press may move before its release and still be a click: a mouse or pen, a single touch (the length
- * of the path it moved), a tracked XR pointer (on its screen projection). See `isClickMove` for the rule.
+ * How far a press may move before its release and still be a click, in screen px (it is how steady a hand is, whatever
+ * scale the element is shown at): a mouse or pen, a single touch (the length of the path it moved), a tracked XR pointer
+ * (on its screen projection). See `isClickMove` for the rule.
  */
 export interface ClickSlop {
   readonly pointer: number;

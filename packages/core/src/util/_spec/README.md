@@ -76,6 +76,17 @@ What a program has, as text to who asks (`describe({ can })` of Struct\* and Seq
   event's `ctrlKey` in `modifiers`: that would make a pinch match no zoom binding. A Control key pressed while the page
   had no focus reads as a pinch. Tests: `input-observer.test.ts` (quick, jsdom).
 
+## Points in an element
+
+- **The pointer is in the element's own px** (`clientToLocal`, `eventOffset`, `util/input/event-offset.ts`): the
+  window's point from the corner of the element's box, over its shown scale on each axis (`shownScale`: the box over
+  `offsetWidth`, `offsetHeight`), 1 where either is unknown and within a pixel (the layout size is rounded). So a CSS
+  transform changes no local point; a rotation or a skew is not undone. `InputObserver`'s `x`, `y`, whether the pointer
+  is inside, a drag's `dx`, `dy`, a pinch's `distance` and `delta` and the movements under a lock are in these px; a
+  click slop stays in screen px (it is how steady a hand is). Why: the element's size (`width`, `clientWidth`) is its
+  own, so a pick in an element shown at half size landed at half the distance from its corner. Tests:
+  `shown-scale.test.ts` (quick, jsdom).
+
 ## Presses
 
 - **A press drags only once it can no longer be a click** (`isClickMove`, `click-slop`): until then no `drag` is

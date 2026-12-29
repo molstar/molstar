@@ -191,6 +191,8 @@ export class ImagePass {
     return this.multiSamplePass && this._multiSampleHelper;
   }
   private helper!: Helper;
+  /** the canvas's screen layer: the scale its view is shown at */
+  private canvasScreen!: ScreenHelper;
   private limitToSupported!: (props: ImageProps, effects?: Iterable<CanvasEffect>, passes?: PassRegistry) => void;
   /** the values of the effects not listed (`EffectList.apply`), applied once listed */
   private readonly keptEffects: Record<string, any> = {};
@@ -241,7 +243,13 @@ export class ImagePass {
     this.setSize(1024, 768);
   }
 
+  /** the canvas's height as laid out, whatever scale it is shown at now (a pass is kept between renders) */
+  private get laidOutCanvasHeight() {
+    return ImageTiles.laidOutHeight(this.camera.viewport.height, this.canvasScreen.pixelScale);
+  }
+
   private init(helper: Helper) {
+    this.canvasScreen = helper.screen;
     const { graphics } = this;
     this.limitToSupported = createSupportedPropsLimiter(graphics);
     this.applyEffects();
@@ -509,9 +517,9 @@ export class ImagePass {
     // a tile: the sub-frustum of the frame's camera its part of the frame sees
     Camera.copyCrop(this._camera.crop, this._crop);
     this._camera.update();
-    // the screen layer (the axes, the scale line) as large in the image as on the canvas: an image of twice the
-    // canvas's height draws it twice as large (the frame's height: a tile's is a part of it)
-    const canvasHeight = this.camera.viewport.height;
+    // the screen layer (the axes, the scale line) as large in the image as on the canvas shown as laid out: an image of
+    // twice the canvas's height draws it twice as large (the frame's height: a tile's is a part of it)
+    const canvasHeight = this.laidOutCanvasHeight;
     const frameHeight = this._crop.enabled ? this._crop.fullHeight : this._height;
     this.helper.screen.pixelScale = canvasHeight > 0 ? frameHeight / canvasHeight : 1;
     // multi-scale occlusion's levels as on the canvas, by the same scale: an image of twice the canvas's height runs
@@ -869,7 +877,7 @@ export class ImagePass {
       frameWidth: width,
       frameHeight: height,
       // the canvas the frame's CSS pixels are counted by (`getRenderContext`'s screen scale)
-      canvasHeight: this.camera.viewport.height,
+      canvasHeight: this.laidOutCanvasHeight,
       fov: s.mode === 'perspective' ? s.fov : 0,
     };
     const most = ImageTiles.maxOverlap(maxSide);

@@ -5,14 +5,15 @@
  * @author David Sehnal <david.sehnal@gmail.com>
  */
 
-import { afterAll, beforeAll, describe, expect, it } from 'vitest';
+import { afterAll, afterEach, beforeAll, describe, expect, it } from 'vitest';
 import { now } from '@molstar/core/util/now';
 import { ValueCell } from '@molstar/core/util/value-cell';
 import * as Shape from '@molstar/graphics/geo/shape/shape';
 import { Text } from '@molstar/graphics/geo/geometry/text/text';
 import { TextBuilder } from '@molstar/graphics/geo/geometry/text/text-builder';
 import { ShapeRepresentation } from '@molstar/graphics/repr/shape/representation';
-import { clearFontAtlasCache, setCanvasModule } from '@molstar/graphics/geo/geometry/text/font-atlas';
+import { clearFontAtlasCache, setCanvasModule, turnGlyphPage } from '@molstar/graphics/geo/geometry/text/font-atlas';
+import { GlyphPageSize } from '@molstar/graphics/geo/geometry/text/glyph-page';
 import type { TextureImage } from '@molstar/graphics/gl/renderable/util';
 import { TextSchema } from '@molstar/graphics/gl/renderable/text';
 import { createFrame } from '@molstar/graphics/gl/renderable';
@@ -39,7 +40,7 @@ const Pdb = `${Residues.map((name, i) => {
 
 const Size = 64;
 
-// a font whose glyphs differ from each other (no canvas in Node): what the atlas holds is compared, not looked at
+// a font whose glyphs differ from each other (no canvas in Node): what the page of glyphs holds is compared, not looked at
 beforeAll(() => {
   let glyph = 0;
   const context = {
@@ -61,8 +62,10 @@ beforeAll(() => {
   };
   setCanvasModule({ createCanvas: () => ({ getContext: () => context }) });
 });
-afterAll(() => {
-  setCanvasModule(undefined);
+afterAll(() => setCanvasModule(undefined));
+const PageSize = { ...GlyphPageSize };
+afterEach(() => {
+  Object.assign(GlyphPageSize, PageSize);
   clearFontAtlasCache();
 });
 
@@ -92,13 +95,15 @@ async function readR8(graphics: WebGPUContext, texture: GPUTexture, width: numbe
   return data;
 }
 
-// the texts of one font share its atlas: one texture, new glyphs uploaded as the
+// the texts share the page of glyphs: one texture, new glyphs uploaded as the
 // rows written, replayed draws of the other texts still bound to it
 describe.skipIf(!WebGPU.module)('shared textures on WebGPU', () => {
   it('two label representations share the atlas, new glyphs uploaded as rows', {
     tags: ['medium'],
     timeout: 60_000,
   }, async () => {
+    // rows enough for both: it does not grow
+    GlyphPageSize.height = 4096;
     const plugin = await HeadlessPluginContext.create(
       { webgpu: WebGPU.module! },
       DefaultPluginSpec(),
@@ -159,7 +164,7 @@ describe.skipIf(!WebGPU.module)('shared textures on WebGPU', () => {
       }
 
       expect(texts().length).toBe(2);
-      for (const t of texts()) expect(t.values.tFont.ref.value).toBe(atlas);
+      for (const t of texts()) expect(t.values.tFont.ref.value === atlas).toBe(true);
       expect(graphics.sharedTextures.count).toBe(1);
       // the rows of the new glyphs, not the atlas
       expect(writes.length).toBeGreaterThan(0);
@@ -175,7 +180,7 @@ describe.skipIf(!WebGPU.module)('shared textures on WebGPU', () => {
       for (let i = 0; i < uploaded.length; ++i) if (uploaded[i] !== atlas.array[i]) differing += 1;
       expect(differing).toBe(0);
       // the atlas the texture's source after the rows (copied from on a backend switch)
-      expect(asWebGPUTexture(held.texture).getSource().data).toBe(atlas);
+      expect(asWebGPUTexture(held.texture).getSource().data === atlas).toBe(true);
       expect(graphics.takeErrors?.() ?? []).toEqual([]);
     } finally {
       plugin.dispose();
@@ -186,6 +191,8 @@ describe.skipIf(!WebGPU.module)('shared textures on WebGPU', () => {
     tags: ['medium'],
     timeout: 60_000,
   }, async () => {
+    // a shelf of the glyphs below, which wrap to the next where another font size's come
+    GlyphPageSize.height = 512;
     const plugin = await HeadlessPluginContext.create(
       { webgpu: WebGPU.module! },
       DefaultPluginSpec(),
@@ -237,7 +244,7 @@ describe.skipIf(!WebGPU.module)('shared textures on WebGPU', () => {
       const texts = canvas.getRenderObjects().filter((o) => o.type === 'text');
       expect(texts.length).toBe(65);
       const atlas = texts[0].values.tFont.ref.value as TextureImage<Uint8Array>;
-      for (const t of texts) expect(t.values.tFont.ref.value).toBe(atlas);
+      for (const t of texts) expect(t.values.tFont.ref.value === atlas).toBe(true);
       expect(graphics.sharedTextures.count).toBe(1);
       const { stats } = graphics;
       const stable = { ...stats.drawLists };
@@ -246,14 +253,13 @@ describe.skipIf(!WebGPU.module)('shared textures on WebGPU', () => {
       expect(stats.drawLists.recorded).toBe(stable.recorded);
       expect(graphics.takeErrors?.() ?? []).toEqual([]);
 
-      // the atlas grown in place and one text's cell updated: the upload replaces the storage all texts bind
+      // glyphs of another height built into one text: the page grows, the upload replaces the storage all texts bind
       const resources = graphics.drawLists!.resourcesVersion;
-      const grown = new Uint8Array(atlas.array.length * 2);
-      grown.set(atlas.array);
-      const resized = atlas as { array: Uint8Array; height: number; version?: number };
-      resized.array = grown;
-      resized.height = atlas.height * 2;
-      resized.version = (atlas.version ?? 0) + 1;
+      const { height } = atlas;
+      const builder = TextBuilder.create({ ...props, fontQuality: 4 }, 4, 1);
+      builder.add('0', 0, 0, 0, 1, 1, 0);
+      expect(builder.getText().fontTexture.ref.value === atlas).toBe(true);
+      expect(atlas.height).toBeGreaterThan(height);
       ValueCell.update(texts[0].values.tFont, atlas);
       canvas.update(reprs[0]);
       const before = { ...stats.drawLists };
@@ -280,9 +286,9 @@ describe.skipIf(!WebGPU.module)('shared textures on WebGPU', () => {
     try {
       await plugin.init();
       const graphics = plugin.canvas3d!.graphics as WebGPUContext;
-      /** a text's render object, of the font atlas of `fontQuality` */
-      const createText = async (char: string, x: number, fontQuality: number) => {
-        const props = { sizeFactor: 1, fontQuality };
+      /** a text's render object */
+      const createText = async (char: string, x: number) => {
+        const props = { sizeFactor: 1, fontQuality: 1 };
         const builder = TextBuilder.create(props, 4, 1);
         builder.add(char, x, 0, 0, 1, 1, 0);
         const text = builder.getText();
@@ -302,14 +308,17 @@ describe.skipIf(!WebGPU.module)('shared textures on WebGPU', () => {
         await repr.createOrUpdate(props, {}).run();
         return repr.renderObjects[0];
       };
-      const a = await createText('A', -2, 2);
-      const b = await createText('B', 2, 2);
-      // another font quality: another atlas
-      const c = await createText('C', 0, 1);
+      const a = await createText('A', -2);
+      const b = await createText('B', 2);
+      // another page of glyphs, larger to tell the bytes apart
+      GlyphPageSize.height = 1024;
+      turnGlyphPage({});
+      const c = await createText('C', 0);
       const atlas = a.values.tFont.ref.value as TextureImage<Uint8Array>;
       const other = c.values.tFont.ref.value as TextureImage<Uint8Array>;
-      expect(b.values.tFont.ref.value).toBe(atlas);
-      expect(other).not.toBe(atlas);
+      // by identity: a failed `toBe` prints megabytes of texture
+      expect(b.values.tFont.ref.value === atlas).toBe(true);
+      expect(other === atlas).toBe(false);
 
       const scene = Scene.create(graphics);
       scene.add(a);
@@ -367,12 +376,11 @@ describe.skipIf(!WebGPU.module)('shared textures on WebGPU', () => {
       expect(graphics.sharedTextures.count).toBe(2);
       expect(await draw()).toBeGreaterThanOrEqual(2);
       expect(rb.getByteCount()).toBeGreaterThanOrEqual(textureBytes(other));
-      expect(rb.getByteCount()).toBeLessThan(textureBytes(atlas));
       expect(ra.getByteCount()).toBeGreaterThanOrEqual(textureBytes(atlas));
       expect(held(other)).not.toBe(held(atlas));
       expect(graphics.takeErrors?.() ?? []).toEqual([]);
 
-      // removed, each texture freed with its last holder; the remaining text still drawn
+      // removed, the replaced page's texture freed with its last holder; the remaining text still drawn
       const textures = graphics.stats.resourceCounts.texture;
       scene.remove(a);
       scene.commit();
@@ -381,7 +389,15 @@ describe.skipIf(!WebGPU.module)('shared textures on WebGPU', () => {
       expect(await draw()).toBeGreaterThanOrEqual(1);
       scene.remove(b);
       scene.commit();
-      expect(graphics.sharedTextures.count).toBe(0);
+      // the current page's stays, until another replaced it and a text comes
+      expect(graphics.sharedTextures.count).toBe(1);
+      const kept = asWebGPUTexture(held(other));
+      expect(kept.hasStorage).toBe(true);
+      turnGlyphPage({});
+      scene.add(await createText('D', 0));
+      scene.commit();
+      expect(kept.hasStorage).toBe(false);
+      expect(graphics.sharedTextures.count).toBe(1);
       expect(graphics.takeErrors?.() ?? []).toEqual([]);
 
       renderer.dispose();

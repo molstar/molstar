@@ -264,6 +264,19 @@ describe('CommandManager.query', () => {
     expect(manager.handleKey({ key: 'm' }, false, { tell: true })).toBe(false);
     expect(manager.handleKey({ key: 'm', repeat: true }, false, { tell: true })).toBe(false);
     expect(said).toEqual([['tool', 'blocked', 'Nothing loaded']]);
+    // an arrow moves or scrolls where nothing takes it: left without a word
+    manager.register([
+      {
+        id: 'next',
+        title: 'Next',
+        category: 'T',
+        shortcut: { key: 'ArrowRight' },
+        when: () => 'No steps',
+        run: () => ({}),
+      },
+    ]);
+    expect(manager.handleKey({ key: 'ArrowRight' }, false, { tell: true })).toBe(false);
+    expect(said).toHaveLength(1);
     sub.unsubscribe();
   });
 

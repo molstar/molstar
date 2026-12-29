@@ -20,6 +20,7 @@ import {
   Model,
   Unit,
 } from '@molstar/model/model/structure';
+import { IndexPairBonds } from '@molstar/model/formats/structure/property/bonds/index-pair';
 import { StructureQueryHelper } from './structure-query.js';
 import { PluginStateObject as SO } from '../objects.js';
 import { all } from '@molstar/engine/state/queries/structure/basic';
@@ -221,15 +222,10 @@ export function* updateStructureComponentInParts(
       if (oldParams.type.params !== newParams.type.params) {
         return StateTransformer.UpdateResult.Recreate;
       }
-      // A static query reads topology and bonds, and a remapped unit keeps its bonds without dynamic bonds (unit.md
-      // §3): a trajectory frame (the same units and elements on another model's coordinates) remaps the component
-      // rather than running the query.
-      // (the remap keeps the units' operators: a frame that also moves the structure runs the query again; with
-      // bonds computed per frame, the "plus connected" queries follow them: run again too)
+      // A static query reads topology and bonds, and a remapped unit keeps its bonds (unit.md §3): a trajectory frame
+      // (the same units and elements on another model's coordinates) remaps the component rather than running the query.
       const equivalent = Structure.areEquivalent(a, cache.source);
-      const remappable =
-        !a.dynamicBonds && Structure.areHierarchiesEqual(a, cache.source) && areUnitOperatorsEqual(a, cache.source);
-      if (!equivalent && !remappable) {
+      if (!equivalent && !isRemappable(a, cache.source)) {
         return StateTransformer.UpdateResult.Recreate;
       }
       // The same model, or none (an empty substructure): nothing to remap, but the label may have changed (below).
@@ -238,10 +234,7 @@ export function* updateStructureComponentInParts(
       if (!b.data.model || b.data.model === a.model) return StateTransformer.UpdateResult.Recreate;
       if (!Model.areHierarchiesEqual(a.model, b.data.model)) return StateTransformer.UpdateResult.Recreate;
 
-      // onto the root `a` belongs to, remapped already: the components share it (structure.md §3)
-      b.data = cache.isSource ? a : b.data.remapModel(a.model, a.root);
-      cache.source = a;
-      cache.isSource = b.data === a;
+      remapComponent(a, b, cache);
       updated = true;
       break;
     }
@@ -267,21 +260,29 @@ export function* updateStructureComponentInParts(
       break;
     }
     case 'bundle': {
-      if (
-        a === cache.source &&
-        StructureElement.Bundle.areEqual(oldParams.type.params as StructureElement.Bundle, newParams.type.params)
-      ) {
-        break;
-      }
+      const sameList = StructureElement.Bundle.areEqual(
+        oldParams.type.params as StructureElement.Bundle,
+        newParams.type.params,
+      );
+      if (a === cache.source && sameList) break;
 
-      cache.source = a;
       if (newParams.type.params.hash !== a.hashCode) {
         updated = b.data.elementCount !== 0;
         b.data = b.data.elementCount === 0 ? b.data : Structure.Empty;
+      } else if (
+        // A list of atoms does not depend on coordinates: the next frame remaps the component, as a static one
+        sameList &&
+        b.data.elementCount > 0 &&
+        b.data.model !== a.model &&
+        isRemappable(a, cache.source)
+      ) {
+        updated = true;
+        remapComponent(a, b, cache);
       } else {
         updated = true;
         b.data = StructureElement.Bundle.toStructure(newParams.type.params, a);
       }
+      cache.source = a;
       cache.isSource = b.data === a;
       break;
     }
@@ -299,6 +300,33 @@ export function* updateStructureComponentInParts(
   }
 
   return updated ? StateTransformer.UpdateResult.Updated : StateTransformer.UpdateResult.Unchanged;
+}
+
+/**
+ * Whether a component made of `source` holds on `a` once remapped to its model: the same atoms and operators on other
+ * coordinates, with the same bonds. Not with bonds computed per frame (a query or the bonds between units would follow
+ * them), a moved structure (the remap keeps the units' operators), or frames that bring bonds of their own.
+ */
+function isRemappable(a: Structure, source: Structure) {
+  return (
+    !a.dynamicBonds &&
+    !source.dynamicBonds &&
+    a.bondProvider === source.bondProvider &&
+    // one model each: the component is remapped to it whole
+    a.models.length === 1 &&
+    source.models.length === 1 &&
+    Structure.areHierarchiesEqual(a, source) &&
+    IndexPairBonds.Provider.get(a.model) === IndexPairBonds.Provider.get(source.model) &&
+    areUnitOperatorsEqual(a, source)
+  );
+}
+
+/** `b`'s component moved onto `a`'s model; `a` is what it is now made of */
+function remapComponent(a: Structure, b: SO.Molecule.Structure, cache: StructureComponentCache) {
+  // onto the root `a` belongs to, remapped already: the components share it (structure.md §3)
+  b.data = cache.isSource ? a : b.data.remapModel(a.model, a.root);
+  cache.source = a;
+  cache.isSource = b.data === a;
 }
 
 /** Whether each unit of `a` has the operator of the unit with its id in `b` */

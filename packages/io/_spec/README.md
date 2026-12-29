@@ -67,6 +67,12 @@ MessagePack (the encoder and decoder, and the repr tree's codec on them) is `@mo
    `Float32Array`, `Uint16Array`), in either byte order; a map converted from mode 2 to 0 is the exception, scaled back
    to floats. Why: a 16-bit map is half its size as floats. A consumer branches on `getCcp4ValueType`, every type of
    `TypedArrayValueType` in it.
+8. **A trajectory's frame is checked before it is decoded** (XTC, TRR): its magic number, counts and sizes, and that it
+   lies whole in the data (a `DataView` of the bytes given, not of their buffer), so nothing is allocated from a number
+   not checked, and the next frame is always further on. A frame that cannot be one is an error that names it, wherever
+   it is; a last frame the data ends inside (a run that was stopped) is left out with a warning, unless it is the only
+   one. XTC's compressed bytes are read to their end and no further. Why: these formats have no index or checksum, and
+   the next frame's bytes read as coordinates look like some.
 
 ## Decisions
 
@@ -87,6 +93,9 @@ MessagePack (the encoder and decoder, and the repr tree's codec on them) is `@mo
 - **Decode on access.** Text values are byte ranges until read; BinaryCIF columns decode on first access (cif.md §4). A
   reader of a big file pays for the columns a model reads, not for the file.
 - **Fixed-column formats count bytes** (`TextByteFixedColumn`): their columns are ASCII, so bytes are characters.
+- **XTC's three packed numbers are divided as one double** up to 53 bits (a box of 200 nm at 1000 steps a nm), over that
+  in digits of 24 bits; bits are read 32 at a time. Why: 1.6 to 2 times as fast as the format's own way, a division a
+  byte. A frame's bytes are copied with zeros after them, so the bits need one check a run, not one a read.
 - **Written here: CIF** (`CifWriter`) **and the gain-map JPEG's container** (`writer/gain-map-jpeg`: the gain map and
   its metadata around JPEGs encoded elsewhere); the other formats are read-only in io.
 
@@ -94,4 +103,5 @@ MessagePack (the encoder and decoder, and the repr tree's codec on them) is `@mo
 
 `_test/` next to the code (`reader/_test/` holds one file per format). Oracles: the string CIF tokenizer
 (`reader/cif/text/_test/string-parser.ts`) for the byte tokenizer's fields, `decodeSteps` for the fused BinaryCIF
-decode; fixtures are small and generated in the test, real files only from `data/examples`.
+decode; XTC frames come from `reader/_test/xtc-file.ts`, an encoder held to a frame the format's own code (GROMACS's
+`xdr3dfcoord`) wrote; fixtures are small and generated in the test, real files only from `data/examples`.

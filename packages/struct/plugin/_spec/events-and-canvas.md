@@ -352,8 +352,9 @@ The graphics APIs a page's canvas may draw with (`features/canvas/backend.ts`), 
   over it. Frame and Reset hand the camera back to the scene, whose next content out of view is framed again; so does a
   focus's way back to such a view.
 - **`camera.perPixel(id)`**: how long a CSS pixel is at the camera's target (Å; the engine's `worldPerPixel`, the
-  canvas's own line's), for a scale on the page. Told as a frame is drawn, only when it changed (over a part in 10⁶: a
-  turn allocates and tells nothing); `undefined` with no view or a lost context.
+  canvas's own line's), a pixel of the view as laid out (`Canvas3D.shownScale`), for a scale on the page. Told as a
+  frame is drawn, only when it changed (over a part in 10⁶: a turn allocates and tells nothing); `undefined` with no
+  view or a lost context.
 - **Every move a command makes** (`frame`, `reset`, `orient`, `reset-axes`, `back`, `set`) passes
   `config.camera.transition.easing` (`cubic-in-out`) with `config.camera.transition.durationMs` (250; a command's
   `durationMs` wins); never the engine's own default (linear). Under the device's reduced motion a move is a cut. A
@@ -427,10 +428,11 @@ The graphics APIs a page's canvas may draw with (`features/canvas/backend.ts`), 
   `config.export.tile.maxTargetPx` caps it, 0: the device's), the engine's image pass renders the frame as tiles
   (`ImagePass.getPixels`: sub-frusta of the one camera by `Camera.Crop`, each rendering an overlap past its part,
   stitched; a gradient or image background spans the frame). The overlap is the effects' screen reach at the view's
-  camera (the engine's `chainReach`: each effect states its own, `reach(value, view)` in frame pixels; the scene's
-  passes side by side, the largest counts, the output chain's added), at least `config.export.tile.overlapPx` (64), at
-  most three eighths of the target. Bloom in emissive mode counts at render only (it draws with something emissive). An
-  effect that reaches past an eighth of the target (raised to what the tiles overlap anyway: the engine's
+  camera (the engine's `chainReach`: each effect states its own, `reach(value, view)` in frame pixels, the view's height
+  as laid out whatever scale it is shown at, as the image pass counts it: else the plan's grid is not the render's; the
+  scene's passes side by side, the largest counts, the output chain's added), at least `config.export.tile.overlapPx`
+  (64), at most three eighths of the target. Bloom in emissive mode counts at render only (it draws with something
+  emissive). An effect that reaches past an eighth of the target (raised to what the tiles overlap anyway: the engine's
   `ImageTiles.tileBudget`) reads the frame's context past a tile where it can (occlusion's samples, the shadows' and
   illumination's rays: the whole frame rendered once at a power-of-two fraction, its depths and with illumination its
   tracing input, counted in the memory estimate); bloom past three eighths, its coarser levels gathered from the tiles.

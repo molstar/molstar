@@ -46,7 +46,7 @@ export interface Canvas3DFrame {
   readonly time: number;
   /** one view, or the eyes' two (left, right) */
   readonly views: readonly Canvas3DFrameView[];
-  /** drawing buffer pixels per CSS pixel */
+  /** drawing buffer pixels per CSS pixel of the view as laid out (the scale it is shown at in it: `Canvas3D.shownScale`) */
   readonly pixelRatio: number;
   readonly output: 'drawing-buffer' | RenderTarget;
   /** what the scene frame drew (`Canvas3D.products`): in `frameDrawn` only, undefined in `frameStarted` */

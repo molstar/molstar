@@ -250,11 +250,13 @@ its sections (`dom §2.2`). The code is the truth for how.
   any owner is alive (`scope`: a view's, by default the current one, or any `{ disposed }`, a mount's life), where the
   latest caller's words go: two viewers' same words in one frame are said once; an assertive and a polite of the same
   words are both said, each in its region. Nothing is said for empty words, without a document, or once every caller's
-  scope is disposed. A part that follows a state says its changes, not its value when made (`follow`, not the first).
-  `flushAnnouncements()` runs the frame work now, a deferred one too (a test); `testing/announcer.ts` reads a region.
-  Visible words that are themselves a status stay where they are shown (a tool's hint, a window's adjust hint, a
-  playback position, a skeleton's loading line, a load failure with Retry). Why: each part made its own hidden region
-  (seven of them), a region inside a hidden or inert panel says nothing, and a repeat was handled three ways.
+  scope is disposed, and words not said yet when the last root goes are dropped with the region (the frame work after
+  would make it again, with no root left to take it). A part that follows a state says its changes, not its value when
+  made (`follow`, not the first). `flushAnnouncements()` runs the frame work now, a deferred one too (a test);
+  `testing/announcer.ts` reads a region. Visible words that are themselves a status stay where they are shown (a tool's
+  hint, a window's adjust hint, a playback position, a skeleton's loading line, a load failure with Retry). Why: each
+  part made its own hidden region (seven of them), a region inside a hidden or inert panel says nothing, and a repeat
+  was handled three ways.
 - **Focus and keys**: `trapTab`, `rememberFocus`, `menuKeys`, `rovingFocus` (one Tab stop, arrows on an axis; `dir=rtl`
   swaps ← and →; a modified arrow left to the item; the stop written as the `tabindex` attribute, so an item that is no
   control is focusable; `resetOnLeave` makes a `preferred` stop (the rail's selected view) the stop again once the focus

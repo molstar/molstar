@@ -36,8 +36,8 @@ export const TextSchema = {
    */
   // four elements per item, the first's fourth the group (an integer)
   tText: DataSpec('rgb32f-i32', undefined, 4),
-  // one font atlas per font, shared by the texts
-  tFont: TextureSpec('image-uint8', 'r', 'ubyte', 'linear', undefined, { shared: true }),
+  // the page of glyphs of every font, shared by the texts; it grows, so its coordinates are in texels
+  tFont: TextureSpec('image-uint8', 'r', 'ubyte', 'linear', undefined, { shared: true, texels: true }),
   padding: ValueSpec('number'),
   /** CSS pixels a unit of the text's size at any zoom (`Text.Params.screenSize`); 0: world units */
   uScreenSize: UniformSpec('f'),

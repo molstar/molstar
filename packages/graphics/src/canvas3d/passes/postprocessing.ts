@@ -5,6 +5,7 @@
  * @author Áron Samuel Kovács <aron.kovacs@mail.muni.cz>
  * @author Ludovic Autin <ludovic.autin@gmail.com>
  * @author Gianluca Tomasello <giagitom@gmail.com>
+ * @author David Sehnal <david.sehnal@gmail.com>
  */
 
 import type { PassBuilder } from './pass-builder.js';
@@ -352,8 +353,8 @@ export class PostprocessingPass {
   }
 
   /**
-   * how many of the canvas's pixels a pixel of the frame is (an image's frame height over the canvas's, set by the
-   * image pass): producers sized in CSS pixels (multi-scale occlusion's levels, `SsaoPass.screenScale`) read it
+   * `ScreenHelper.pixelScale` of what is drawn, set for each frame and image (views share a context's passes):
+   * producers sized in CSS pixels (multi-scale occlusion's levels, `SsaoPass.screenScale`) read it
    */
   screenScale = 1;
 

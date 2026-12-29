@@ -6,6 +6,7 @@
  * @author David Sehnal <david.sehnal@gmail.com>
  */
 
+import { shownScale } from '@molstar/core/util/input/event-offset';
 import { derive, type ReadonlyState } from '@molstar/core/reactive';
 import { issueOf } from '@molstar/core/repr/tree';
 import { Keys } from '@molstar/ui/commands/command-menu/footer';
@@ -438,12 +439,12 @@ export class LensDom {
 
   private _place(lens: Lens, element: HTMLElement, size: { width: number; height: number; lens: number }) {
     const c = this.container.getBoundingClientRect();
-    const scale = c.width / (this.container.offsetWidth || 1) || 1;
+    const [kx, ky] = shownScales(this.container, c);
     const within = this._within();
     const shown = lens.shown.value;
     /** The room past a stretch of the canvas, above or below it, whichever is more. */
     const most = (top: number, bottom: number) =>
-      Math.max(c.top + top * scale - within.top, within.bottom - c.top - bottom * scale) - Gap;
+      Math.max(c.top + top * ky - within.top, within.bottom - c.top - bottom * ky) - Gap;
     const clear =
       shown && clearOf(this.first, shown, lens.current.value ?? shown.start, (a, b) => most(a, b) >= size.lens);
     if (!clear) return { x: c.left, y: c.bottom, side: 'below' as const, room: size.height };
@@ -453,10 +454,10 @@ export class LensDom {
     const pins: Box[] = [];
     for (const e of this._entries.values()) if (e.pin) pins.push(e.pin.el.getBoundingClientRect());
     const spot = followPlace({
-      x: c.left + clear.x * scale,
+      x: c.left + clear.x * kx,
       width: size.width,
       height,
-      clear: { top: c.top + clear.top * scale, bottom: c.top + clear.bottom * scale },
+      clear: { top: c.top + clear.top * ky, bottom: c.top + clear.bottom * ky },
       within,
       pins,
       ...(this._now ? { now: this._now } : {}),
@@ -491,9 +492,9 @@ export class LensDom {
     const spot = this.spots.get(lens) ?? { x: Number.NaN, y: 0 };
     this.spots.set(lens, spot);
     /** The section it is over, in the window: what no pin covers. */
-    const off = (c: DOMRect, scale: number): Box | undefined => {
+    const off = (c: DOMRect, ky: number): Box | undefined => {
       const s = lens.shown.value && sectionOf(first, lens.shown.value.section);
-      return s && { left: c.left, right: c.right, top: c.top + s.y * scale, bottom: c.top + (s.y + s.height) * scale };
+      return s && { left: c.left, right: c.right, top: c.top + s.y * ky, bottom: c.top + (s.y + s.height) * ky };
     };
     createRoot((end) => {
       onCleanup(() => {
@@ -505,6 +506,8 @@ export class LensDom {
         anchor: container,
         settle: ({ scale }) => {
           const c = container.getBoundingClientRect();
+          // the canvas's px turned by how large it is shown; the pin is drawn at its UI's `scale`
+          const [kx, ky] = shownScales(container, c);
           const w = el.offsetWidth * scale;
           const h = el.offsetHeight * scale;
           const within = this._within();
@@ -512,14 +515,14 @@ export class LensDom {
             // where the surface was, its rows gone: the edge by the data stays
             let first = side && at ? { left: at.left, top: side === 'above' ? at.bottom - h : at.top } : undefined;
             if (!first) {
-              const s = off(c, scale);
+              const s = off(c, ky);
               const shown = lens.shown.value;
               const clear = shown && clearOf(this.first, shown, lens.current.value ?? shown.start, () => true);
               // out of the page: clear of the element it was in, where the next one follows
               const pins: Box[] = at ? [at] : [];
               for (const o of this._entries.values()) if (o !== e && o.pin) pins.push(o.pin.el.getBoundingClientRect());
               first = followPlace({
-                x: c.left + (clear?.x ?? 0) * scale,
+                x: c.left + (clear?.x ?? 0) * kx,
                 width: w,
                 height: h,
                 clear: s ?? c,
@@ -530,7 +533,7 @@ export class LensDom {
             spot.x = first.left - c.left;
             spot.y = first.top - c.top;
           }
-          const p = pinPlace(c.left + spot.x, c.top + spot.y, w, h, within, off(c, scale));
+          const p = pinPlace(c.left + spot.x, c.top + spot.y, w, h, within, off(c, ky));
           return { x: p.left, y: p.top };
         },
         // its canvas left the page: the place starts anew with the next one's (`LensPlace.attach`)
@@ -707,4 +710,9 @@ export class LensDom {
     m.number?.remove();
     this._drawn.delete(lens);
   }
+}
+
+/** How large `el` is shown against its layout, across and down (`r`: its box). */
+function shownScales(el: HTMLElement, r: DOMRect): readonly [number, number] {
+  return [shownScale(r.width, el.offsetWidth), shownScale(r.height, el.offsetHeight)];
 }

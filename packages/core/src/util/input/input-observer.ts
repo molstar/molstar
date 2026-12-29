@@ -15,6 +15,7 @@ import { Vec2 } from '@molstar/core/math/linear-algebra/3d/vec2';
 import { Vec3 } from '@molstar/core/math/linear-algebra/3d/vec3';
 import { EPSILON } from '@molstar/core/math/linear-algebra/3d/common';
 import { BitFlags } from '../bit-flags.js';
+import { clientToLocal, shownScale } from './event-offset.js';
 import { noop } from '../index.js';
 import { type ClickSlop, DefaultClickSlop, isClickMove } from './click-slop.js';
 
@@ -415,6 +416,9 @@ namespace InputObserver {
     const pointerEnd = Vec2();
     const pointerDelta = Vec2();
     const rectSize = Vec2();
+    /** The element's shown scale by axis, as of the last point read (`event-offset.ts`). */
+    const shown = Vec2.create(1, 1);
+    const onScreen = Vec2();
     const modifierKeys: ModifiersKeys = {
       shift: false,
       alt: false,
@@ -980,8 +984,8 @@ namespace InputObserver {
     }
 
     function getTouchDistance(ev: TouchEvent) {
-      const dx = ev.touches[0].pageX - ev.touches[1].pageX;
-      const dy = ev.touches[0].pageY - ev.touches[1].pageY;
+      const dx = (ev.touches[0].pageX - ev.touches[1].pageX) / shown[0];
+      const dy = (ev.touches[0].pageY - ev.touches[1].pageY) / shown[1];
       return Math.sqrt(dx * dx + dy * dy);
     }
 
@@ -993,6 +997,7 @@ namespace InputObserver {
     function updateSingleTouchDistance(ev: TouchEvent) {
       if (singleTouchDistance < 0) return;
 
+      // a click slop's distance: in screen px
       Vec2.set(singleTouchTmp, ev.touches[0].pageX, ev.touches[0].pageY);
       singleTouchDistance += Vec2.distance(singleTouchPosition, singleTouchTmp);
       Vec2.copy(singleTouchPosition, singleTouchTmp);
@@ -1025,9 +1030,9 @@ namespace InputObserver {
         updateModifierKeys(ev);
 
         lastTouchFraction = 1;
-        initialTouchDistance = getTouchDistance(ev);
         const { pageX: centerPageX, pageY: centerPageY } = getPagePosition(getCenterTouch(ev));
         const [centerX, centerY] = eventOffset(pinchCenter, getCenterTouch(ev));
+        initialTouchDistance = getTouchDistance(ev);
         if (!firstTouchStartSet) {
           eventOffset(firstTouchStart, getCenterTouch(ev));
           firstTouchStartSet = true;
@@ -1172,7 +1177,12 @@ namespace InputObserver {
     function isClickNow() {
       return singleTouchDistance >= 0
         ? isClickMove('touch', singleTouchDistance, clickSlop)
-        : isClickMove('pointer', Vec2.distance(pointerEnd, pointerDown), clickSlop);
+        : isClickMove('pointer', screenDistance(pointerEnd, pointerDown), clickSlop);
+    }
+
+    /** The distance of two local points as the screen shows it: a click slop is a hand's, not the element's. */
+    function screenDistance(a: Vec2, b: Vec2) {
+      return Math.hypot((a[0] - b[0]) * shown[0], (a[1] - b[1]) * shown[1]);
     }
 
     function onPointerUp(ev: PointerEvent) {
@@ -1180,7 +1190,7 @@ namespace InputObserver {
       if (!mask(ev.clientX, ev.clientY)) return;
 
       eventOffset(pointerEnd, ev);
-      if (!hasMoved && isClickMove('pointer', Vec2.distance(pointerEnd, pointerDown), clickSlop)) {
+      if (!hasMoved && isClickMove('pointer', screenDistance(pointerEnd, pointerDown), clickSlop)) {
         const { pageX, pageY } = getPagePosition(ev);
         const [x, y] = pointerEnd;
 
@@ -1193,7 +1203,8 @@ namespace InputObserver {
       eventOffset(pointerEnd, ev);
       const { pageX, pageY } = getPagePosition(ev);
       const [x, y] = pointerEnd;
-      const { movementX, movementY } = ev;
+      const movementX = ev.movementX === undefined ? undefined : ev.movementX / shown[0];
+      const movementY = ev.movementY === undefined ? undefined : ev.movementY / shown[1];
 
       const inside = insideBounds(pointerEnd) && mask(ev.clientX, ev.clientY);
       if (isInside && !inside) {
@@ -1329,7 +1340,13 @@ namespace InputObserver {
         return true;
       } else {
         const rect = element.getBoundingClientRect();
-        return pos[0] >= 0 && pos[1] >= 0 && pos[0] < rect.width && pos[1] < rect.height;
+        const { offsetWidth, offsetHeight } = element as HTMLElement;
+        return (
+          pos[0] >= 0 &&
+          pos[1] >= 0 &&
+          pos[0] < rect.width / shownScale(rect.width, offsetWidth) &&
+          pos[1] < rect.height / shownScale(rect.height, offsetHeight)
+        );
       }
     }
 
@@ -1344,13 +1361,13 @@ namespace InputObserver {
       height = element.clientHeight * pixelRatio();
 
       if (isLocked) {
+        // the scale alone: the movements under a lock are screen px
+        clientToLocal(onScreen, element, 0, 0, shown);
         const pr = pixelRatio();
         out[0] = (lockedViewport.x + lockedViewport.width / 2) / pr;
         out[1] = (height - (lockedViewport.y + lockedViewport.height / 2)) / pr;
       } else {
-        const rect = element.getBoundingClientRect();
-        out[0] = (ev.clientX || 0) - rect.left;
-        out[1] = (ev.clientY || 0) - rect.top;
+        clientToLocal(out, element, ev.clientX || 0, ev.clientY || 0, shown);
       }
       return out;
     }
