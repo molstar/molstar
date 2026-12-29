@@ -5,6 +5,7 @@
  * @author Ryan DiRisio <rjdiris@gmail.com>
  * @author Paul Pillot <paul.pillot@tandemai.com>
  * @author David Sehnal <david.sehnal@gmail.com>
+ * @author LucaCardoni <80883026+LucaCardoni@users.noreply.github.com>
  */
 
 import { describe, expect, it, vi } from 'vitest';
@@ -14,6 +15,8 @@ import { pdbToMmCif } from '../pdb/to-cif.js';
 import { getPdbxUnobsOrZeroOccResidues } from '../pdb/entity.js';
 import { PdbFile } from '@molstar/io/reader/pdb/schema';
 import { trajectoryFromPDB } from '../pdb.js';
+import { ModelSecondaryStructure } from '../property/secondary-structure.js';
+import { SecondaryStructureType } from '@molstar/model/model/structure/model/types';
 import { Task } from '@molstar/core/task';
 
 /** Helper: build a PdbFile from a raw PDB string. */
@@ -512,5 +515,50 @@ describe('PDB CONECT', () => {
 
   it('writes a triple bond as the mmCIF value order (perf-audit-2 04/B5)', async () => {
     expect(await structConn(['CONECT    1    2    2    2'])).toEqual(['C1-C2 trip']);
+  });
+});
+
+describe('PDB secondary structure', () => {
+  // auth_seq_id 101-106 is 1-6 in SEQRES
+  const seqres = 'SEQRES   1 A    6  ALA GLY SER VAL THR LEU';
+  const atoms = ['ALA', 'GLY', 'SER', 'VAL', 'THR', 'LEU'].map(
+    (name, i) =>
+      `ATOM      ${i + 1}  CA  ${name} A ${101 + i}       ${i}.000   0.000   0.000  1.00  0.00           C  `,
+  );
+  const sheet = 'SHEET    1   A 1 SER A 103  THR A 105  0';
+  const helix = 'HELIX    1   1 ALA A  101  GLY A  102  1                                   2';
+
+  /** The residues in a strand, by auth_seq_id */
+  async function strands(records: string[]) {
+    const trajectory = await trajectoryFromPDB(makePdb([...records, ...atoms, 'END'].join('\n'))).run();
+    const model = await Task.resolveInContext(trajectory.getFrameAtIndex(0));
+    const { type } = ModelSecondaryStructure.Provider.get(model)!;
+    const { auth_seq_id } = model.atomicHierarchy.residues;
+    return Array.from(auth_seq_id.toArray()).filter((_, i) =>
+      SecondaryStructureType.is(type[i], SecondaryStructureType.Flag.Beta),
+    );
+  }
+
+  it('assigns strands by residue number when label_seq_id comes from SEQRES', async () => {
+    expect(await strands([sheet])).toEqual([103, 104, 105]);
+    expect(await strands([seqres, helix, sheet])).toEqual([103, 104, 105]);
+    expect(await strands([seqres, sheet])).toEqual([103, 104, 105]);
+  });
+
+  it('reads the last residue of helices and strands', async () => {
+    const cif = await pdbToMmCif(
+      makePdb(
+        [
+          'HELIX    1   1 LEU B 1006  ILE B 1012  1                                   7',
+          'SHEET    1   A 1 SER B1003  THR B1005  0',
+          ...atoms,
+          'END',
+        ].join('\n'),
+      ),
+    );
+    const { struct_conf, struct_sheet_range } = cif.categories;
+    expect(struct_conf.getField('end_auth_asym_id')!.str(0)).toBe('B');
+    expect(struct_conf.getField('end_auth_seq_id')!.int(0)).toBe(1012);
+    expect(struct_sheet_range.getField('end_label_comp_id')!.str(0)).toBe('THR');
   });
 });

@@ -1,8 +1,9 @@
 /**
- * Copyright (c) 2019-2025 mol* contributors, licensed under MIT, See LICENSE file for more info.
+ * Copyright (c) 2019-2026 mol* contributors, licensed under MIT, See LICENSE file for more info.
  *
  * @author Alexander Rose <alexander.rose@weirdbyte.de>
  * @author Kim Juho <juho_kim@outlook.com>
+ * @author LucaCardoni <80883026+LucaCardoni@users.noreply.github.com>
  */
 
 import { CifCategory, CifField } from '@molstar/io/reader/cif';
@@ -94,7 +95,7 @@ export function parseHelix(lines: Tokens, lineStart: number, lineEnd: number): C
       initSeqNum: line.substring(21, 25).trim(),
       initICode: line.substring(25, 26).trim(),
       endResName: line.substring(27, 31).trim(),
-      endChainID: line.substring(31, 34).trim(),
+      endChainID: line.substring(31, 32).trim(),
       endSeqNum: line.substring(33, 37).trim(),
       endICode: line.substring(37, 38).trim(),
       helixClass: line.substring(38, 40).trim(),
@@ -253,14 +254,14 @@ export function parseSheet(lines: Tokens, lineStart: number, lineEnd: number): C
   const struct_sheet_range: CifCategory.Fields<mmCIF_Schema['struct_sheet_range']> = {
     beg_label_asym_id: beg_auth_asym_id,
     beg_label_comp_id: beg_auth_comp_id,
-    beg_label_seq_id: beg_auth_seq_id,
+    beg_label_seq_id: CifField.ofUndefined(sheets.length, Column.Schema.int),
     beg_auth_asym_id,
     beg_auth_comp_id,
     beg_auth_seq_id,
 
     end_label_asym_id: end_auth_asym_id,
-    end_label_comp_id: end_auth_asym_id,
-    end_label_seq_id: end_auth_seq_id,
+    end_label_comp_id: end_auth_comp_id,
+    end_label_seq_id: CifField.ofUndefined(sheets.length, Column.Schema.int),
     end_auth_asym_id,
     end_auth_comp_id,
     end_auth_seq_id,
