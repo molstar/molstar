@@ -445,6 +445,12 @@ export class PickBuffers {
   /** frames the started read has been pending (checks less than a frame apart count once), and the last counted */
   private lag = 0;
   private lagTimestamp = 0;
+  /**
+   * the lag a read is given up after: `maxAsyncReadLag`, doubled each time one is, so a GPU slower than that has its
+   * read in the end (drawn again at a fixed lag, each pick queued behind the last, none ever came back); once one did,
+   * twice what it took
+   */
+  private patience: number;
 
   /** false if `read` only starts an asynchronous read, whose result `check` reports */
   get synchronous() {
@@ -496,18 +502,20 @@ export class PickBuffers {
     if (this.ready) return AsyncPickStatus.Resolved;
     const status = ReadStatus[this.reader.check(this.arrays)];
     if (status === AsyncPickStatus.Pending) {
-      // given up after `maxAsyncReadLag` frames; a click and the hover polling the same read count a frame once
+      // given up after `patience` frames (a lost read); a click and the hover polling the same read count a frame once
       const t = now();
       if (t - this.lagTimestamp >= 1000 / 60) {
         this.lag += 1;
         this.lagTimestamp = t;
       }
-      if (this.lag > this.maxAsyncReadLag) {
+      if (this.lag > this.patience) {
+        this.patience *= 2;
         this.reset();
         return AsyncPickStatus.Failed;
       }
     }
     this.ready = status === AsyncPickStatus.Resolved;
+    if (this.ready) this.patience = Math.max(this.maxAsyncReadLag, this.lag * 2);
     return status;
   }
 
@@ -569,7 +577,9 @@ export class PickBuffers {
     private pickPass: PickPass,
     private reader: TextureReader,
     public maxAsyncReadLag = DefaultPickOptions.maxAsyncReadLag,
-  ) {}
+  ) {
+    this.patience = maxAsyncReadLag;
+  }
 }
 
 export function createPickBuffers(
