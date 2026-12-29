@@ -9,20 +9,37 @@
 
 import { ParamDefinition as PD } from '@molstar/core/util/param-definition';
 import { edt } from '@molstar/core/math/geometry/distance-transform';
-import { createTextureImage, type TextureImage } from '@molstar/graphics/gl/renderable/util';
-import { TextureChanges } from '@molstar/graphics/gl/renderable/texture-changes';
+import type { TextureImage } from '@molstar/graphics/gl/renderable/util';
 import { RUNNING_IN_NODEJS } from '@molstar/core/util/nodejs-shims';
-import { LRUCache } from '@molstar/core/util/lru-cache';
 import { TextMeasure } from '@molstar/core/util/text-measure';
+import { GlyphPage } from './glyph-page.js';
 
 /**
- * Atlases are tens of MB each (43 MB at the default quality), so the cache is keyed by the font (its CSS string) only
- * and keeps the few most recently used. An evicted atlas lives on in the texts built with it; texts built later get a
- * new one. With more fonts than that in use at once, rebuilding all their texts rebuilds atlases too (time, not memory;
- * `_spec/text.md` §3.1).
+ * The page the glyphs of every font are drawn into, and the fonts drawn in it, by their CSS string (light: metrics and
+ * where the page holds each grapheme; a page holds a cell of each at least, so their number is bounded with it). A full
+ * page is replaced (`turnGlyphPage`), its fonts with it; the texts built from it keep it (`_spec/text.md` §3.1).
  */
-const FontAtlasCacheCapacity = 4;
-const FontAtlasCache = LRUCache.create<FontAtlas>(FontAtlasCacheCapacity);
+let _page: GlyphPage | undefined;
+const FontAtlases = new Map<string, FontAtlas>();
+
+function getCurrentPage() {
+  return (_page ??= new GlyphPage());
+}
+
+function dropPage() {
+  _page?.retire();
+  _page = undefined;
+  FontAtlases.clear();
+}
+
+/**
+ * Replaces the page of glyphs, which has no place for a text's, by a new one, and gives the atlas for `props` on it.
+ * Texts built from the full page keep it, those begun from now on draw into the new one.
+ */
+export function turnGlyphPage(props: Partial<FontAtlasProps>) {
+  dropPage();
+  return getFontAtlas(props);
+}
 
 /** Only the props the atlas depends on, whatever else `props` carries (all of Text's params, say). */
 function fontAtlasProps(props: Partial<FontAtlasProps>): FontAtlasProps {
@@ -50,10 +67,10 @@ export function getFontAtlasFont(props: Partial<FontAtlasProps>) {
 export function getFontAtlas(props: Partial<FontAtlasProps>) {
   const p = fontAtlasProps(props);
   const key = getFontAtlasFont(p);
-  let atlas = LRUCache.get(FontAtlasCache, key);
+  let atlas = FontAtlases.get(key);
   if (!atlas) {
     atlas = new FontAtlas(p);
-    LRUCache.set(FontAtlasCache, key, atlas);
+    FontAtlases.set(key, atlas);
     // drawn with fallback glyphs while a web font loads: dropped when it arrives (`loadFont`)
     loadFont(key);
   }
@@ -117,7 +134,9 @@ function loadFont(font: string): Promise<void> | undefined {
       FailedFonts.add(font);
       return;
     }
-    LRUCache.remove(FontAtlasCache, font);
+    // its glyphs are drawn again into the page, the fallback's cells unused until the page is replaced
+    FontAtlases.delete(font);
+    dropScratchFont();
   };
   let timer: ReturnType<typeof setTimeout> | undefined;
   const arrived = fontFaces.load(font).then(settle, settle);
@@ -147,11 +166,13 @@ export function withFontAtlasFonts<T>(props: Partial<FontAtlasProps>, build: () 
 }
 
 /**
- * Drops every cached atlas and what is known about web fonts (in flight, failed): texts built from then on draw new
- * atlases. For tests, which restore the module state they change, and for an app that changed its fonts.
+ * Drops every cached atlas, their page of glyphs and what is known about web fonts (in flight, failed): texts built
+ * from then on draw into a new page. For tests, which restore the module state they change, and for an app that changed
+ * its fonts.
  */
 export function clearFontAtlasCache() {
-  while (FontAtlasCache.entries.count > 0) FontAtlasCache.entries.removeFirst();
+  dropPage();
+  _scratch = undefined;
   FontLoads.clear();
   FailedFonts.clear();
 }
@@ -205,43 +226,40 @@ export type FontAtlasMap = {
   left: number;
 };
 
+/**
+ * A font's glyphs: its metrics, the measure of its text and where the page of glyphs (`GlyphPage`, one for every font)
+ * holds each grapheme. It stays with its page: once another took over, `getFontAtlas` gives a new one.
+ */
 export class FontAtlas {
   readonly props: Readonly<FontAtlasProps>;
   readonly mapped: { [k: string]: FontAtlasMap } = {};
   readonly placeholder: FontAtlasMap;
-  readonly texture: TextureImage<Uint8Array>;
-
-  private scratchW = 0;
-  private scratchH = 0;
-  private scratchLeft = 0;
-  private currentX = 0;
-  private currentY = 0;
-  private readonly scratchData: Uint8Array;
 
   private readonly cutoff = 0.5;
   readonly buffer: number;
   private readonly radius: number;
 
-  private gridOuter: Float64Array;
-  private gridInner: Float64Array;
-  private f: Float64Array;
-  private d: Float64Array;
-  private z: Float64Array;
-  private v: Int16Array;
-
-  private scratchContext: CanvasRenderingContext2D;
-
   readonly lineHeight: number;
   /** The font's size (px) the glyphs are drawn at: a label `lineHeight / fontSize` its font size tall */
   readonly fontSize: number;
 
+  /** The CSS font the glyphs are drawn with */
+  private font: string;
   /** The widest glyph cell: an em dash, a wide emoji, with the buffer on both sides. */
   private readonly maxWidth: number;
   private readonly middle: number;
   /** Widths of text in this font, normalized to lineheight (`layout`). */
   private readonly measure: TextMeasure;
 
-  constructor(props: Partial<FontAtlasProps> = {}) {
+  /** The image of the page, which holds the glyphs of other fonts too (cells of `mapped` in its texels) */
+  get texture(): TextureImage<Uint8Array> {
+    return this.page.texture;
+  }
+
+  constructor(
+    props: Partial<FontAtlasProps> = {},
+    readonly page: GlyphPage = getCurrentPage(),
+  ) {
     const p = fontAtlasProps(props);
     this.props = p;
 
@@ -252,83 +270,54 @@ export class FontAtlas {
     this.radius = fontSize / 3;
     this.lineHeight = Math.round(fontSize + 2 * this.buffer + this.radius);
     this.maxWidth = Math.round(this.lineHeight * 1.5);
-
-    // create texture (for ~350 characters, a cell 0.75 lineheight wide on average)
-    this.texture = createTextureImage(350 * this.lineHeight * Math.round(this.lineHeight * 0.75), 1, Uint8Array);
-
-    // prepare scratch canvas
-    this.scratchContext = createCanvasContext(this.maxWidth, this.lineHeight, { willReadFrequently: true })!;
-
-    this.scratchContext.font = getFontAtlasFont(p);
-    if (!String(this.scratchContext.font).includes(`${fontSize}px`)) {
-      // not a valid CSS font, so the canvas kept its 10px default: draw the generic family instead
-      const generic = GenericFamilies.has(p.fontFamily) ? p.fontFamily : 'sans-serif';
-      console.warn(`Font atlas: invalid CSS font '${getFontAtlasFont(p)}', drawing ${generic}`);
-      this.scratchContext.font = `${p.fontStyle} ${p.fontVariant} ${p.fontWeight} ${fontSize}px ${generic}`;
-    }
-    this.scratchContext.fillStyle = 'black';
-    this.scratchContext.textBaseline = 'middle';
-    // kerning on where the canvas has the setting (not node-canvas, which kerns by default)
-    if ('fontKerning' in this.scratchContext) this.scratchContext.fontKerning = 'normal';
-    const ctx = this.scratchContext;
-    const lineHeight = this.lineHeight;
-    this.measure = new TextMeasure((text) => ctx.measureText(text).width / lineHeight);
-
-    // SDF scratch values
-    this.scratchData = new Uint8Array(this.lineHeight * this.maxWidth);
-
-    // temporary arrays for the distance transform
-    this.gridOuter = new Float64Array(this.lineHeight * this.maxWidth);
-    this.gridInner = new Float64Array(this.lineHeight * this.maxWidth);
-    this.f = new Float64Array(Math.max(this.lineHeight, this.maxWidth));
-    this.d = new Float64Array(Math.max(this.lineHeight, this.maxWidth));
-    this.z = new Float64Array(Math.max(this.lineHeight, this.maxWidth) + 1);
-    this.v = new Int16Array(Math.max(this.lineHeight, this.maxWidth));
-
     this.middle = Math.ceil(this.lineHeight / 2);
 
-    // replacement Character
-    this.placeholder = this.get(String.fromCharCode(0xfffd));
+    this.font = getFontAtlasFont(p);
+    // a canvas keeps the font it has where it cannot parse one: tell by its size
+    getScratch(this.maxWidth, this.lineHeight).context.font = '10px sans-serif';
+    dropScratchFont();
+    if (!String(this.useScratch().context.font).includes(`${fontSize}px`)) {
+      // not a valid CSS font: draw the generic family instead
+      const generic = GenericFamilies.has(p.fontFamily) ? p.fontFamily : 'sans-serif';
+      console.warn(`Font atlas: invalid CSS font '${this.font}', drawing ${generic}`);
+      this.font = `${p.fontStyle} ${p.fontVariant} ${p.fontWeight} ${fontSize}px ${generic}`;
+    }
+    this.measure = new TextMeasure((text) => this.useScratch().context.measureText(text).width / this.lineHeight);
+
+    // replacement Character: none of its own only where the page is full, its cell then empty
+    this.placeholder = { x: 0, y: 0, w: 0, h: 0, nw: 0, nh: 0, left: 0 };
+    this.placeholder = this.find(String.fromCharCode(0xfffd)) ?? this.placeholder;
   }
 
-  get(char: string) {
-    if (this.mapped[char] === undefined) {
-      this.draw(char);
+  /** The cell of `char`, drawn into the page if new; the placeholder's where the page has no place for it */
+  get(char: string): FontAtlasMap {
+    const cell = this.find(char);
+    if (cell) return cell;
+    if (!this.page.isFull) console.warn('Font atlas: the page of glyphs is full, drawing placeholders');
+    this.page.isFull = true;
+    // kept, so that the texts of this page built again do not try again
+    return (this.mapped[char] = this.placeholder);
+  }
 
-      const { array, width, height } = this.texture;
-      const data = this.scratchData;
+  /** As `get`, but undefined where the page has no place for a new glyph */
+  find(char: string): FontAtlasMap | undefined {
+    const mapped = this.mapped[char];
+    if (mapped !== undefined) return mapped;
 
-      if (this.currentX + this.scratchW > width) {
-        this.currentX = 0;
-        this.currentY += this.scratchH;
-      }
-      if (this.currentY + this.scratchH > height) {
-        console.warn('canvas to small');
-        return this.placeholder;
-      }
-
-      this.mapped[char] = {
-        x: this.currentX,
-        y: this.currentY,
-        w: this.scratchW,
-        h: this.scratchH,
-        nw: this.scratchW / this.lineHeight,
-        nh: this.scratchH / this.lineHeight,
-        left: this.scratchLeft / this.lineHeight,
-      };
-
-      for (let y = 0; y < this.scratchH; ++y) {
-        for (let x = 0; x < this.scratchW; ++x) {
-          array[width * (this.currentY + y) + this.currentX + x] = data[y * this.scratchW + x];
-        }
-      }
-
-      this.currentX += this.scratchW;
-      // written in place: shared textures of the atlas upload these rows again
-      TextureChanges.writeRows(this.texture, this.currentY, this.currentY + this.scratchH);
-    }
-
-    return this.mapped[char];
+    const cell = this.measureCell(char);
+    const { w, h, left } = cell;
+    if (!this.page.fits(w, h)) return;
+    this.draw(char, cell);
+    const { x, y } = this.page.add(this.useScratch().data, w, h)!;
+    return (this.mapped[char] = {
+      x,
+      y,
+      w,
+      h,
+      nw: w / this.lineHeight,
+      nh: h / this.lineHeight,
+      left: left / this.lineHeight,
+    });
   }
 
   /**
@@ -339,42 +328,100 @@ export class FontAtlas {
     return this.measure.layout(text);
   }
 
-  draw(char: string) {
-    const h = this.lineHeight;
-    const ctx = this.scratchContext;
-    const data = this.scratchData;
-
+  /** The size of the cell of `char` and where its pen starts in it, in texels */
+  private measureCell(char: string) {
     // the cell holds the ink, which may reach left of the pen or right of the advance ('j', 'f', italics), and the
     // buffer for the distance field on both sides
-    const m = ctx.measureText(char);
+    const m = this.useScratch().context.measureText(char);
     const inkLeft = Math.max(0, Math.ceil(m.actualBoundingBoxLeft ?? 0));
     const inkRight = Math.max(m.width, m.actualBoundingBoxRight ?? 0);
     const w = Math.min(this.maxWidth, Math.ceil(inkLeft + inkRight + 2 * this.buffer));
+    return { w, h: this.lineHeight, left: this.buffer + inkLeft };
+  }
+
+  /** Draws the distance field of `char` into the scratch data, its cell row by row */
+  draw(char: string, { w, h, left } = this.measureCell(char)) {
+    const { context: ctx, data, gridOuter, gridInner, f, d: dist, v, z } = this.useScratch();
     const n = w * h;
-    const x = this.buffer + inkLeft;
 
     ctx.clearRect(0, 0, w, h); // clear scratch area
-    ctx.fillText(char, x, this.middle); // draw text
+    ctx.fillText(char, left, this.middle); // draw text
     const imageData = ctx.getImageData(0, 0, w, h);
 
     for (let i = 0; i < n; i++) {
       const a = imageData.data[i * 4 + 3] / 255; // alpha value
-      this.gridOuter[i] = a === 1 ? 0 : a === 0 ? Number.MAX_SAFE_INTEGER : Math.pow(Math.max(0, 0.5 - a), 2);
-      this.gridInner[i] = a === 1 ? Number.MAX_SAFE_INTEGER : a === 0 ? 0 : Math.pow(Math.max(0, a - 0.5), 2);
+      gridOuter[i] = a === 1 ? 0 : a === 0 ? Number.MAX_SAFE_INTEGER : Math.pow(Math.max(0, 0.5 - a), 2);
+      gridInner[i] = a === 1 ? Number.MAX_SAFE_INTEGER : a === 0 ? 0 : Math.pow(Math.max(0, a - 0.5), 2);
     }
 
-    edt(this.gridOuter, w, h, this.f, this.d, this.v, this.z);
-    edt(this.gridInner, w, h, this.f, this.d, this.v, this.z);
+    edt(gridOuter, w, h, f, dist, v, z);
+    edt(gridInner, w, h, f, dist, v, z);
 
     for (let i = 0; i < n; i++) {
-      const d = this.gridOuter[i] - this.gridInner[i];
+      const d = gridOuter[i] - gridInner[i];
       data[i] = Math.max(0, Math.min(255, Math.round(255 - 255 * (d / this.radius + this.cutoff))));
     }
-
-    this.scratchW = w;
-    this.scratchH = h;
-    this.scratchLeft = x;
   }
+
+  /** The scratch canvas and arrays, of a size for this font's cells, the canvas set to its font */
+  private useScratch() {
+    const scratch = getScratch(this.maxWidth, this.lineHeight);
+    if (scratch.font !== this.font) {
+      scratch.font = this.font;
+      scratch.context.font = this.font;
+    }
+    return scratch;
+  }
+}
+
+/** What glyphs are drawn and measured with, shared by the fonts: one canvas and the arrays of the distance transform */
+type Scratch = {
+  readonly width: number;
+  readonly height: number;
+  readonly context: CanvasRenderingContext2D;
+  /** The font the canvas was set to */
+  font: string | undefined;
+  readonly data: Uint8Array;
+  readonly gridOuter: Float64Array;
+  readonly gridInner: Float64Array;
+  readonly f: Float64Array;
+  readonly d: Float64Array;
+  readonly z: Float64Array;
+  readonly v: Int16Array;
+};
+let _scratch: Scratch | undefined;
+
+/** The scratch for cells of up to `width` by `height`, made again where the one there is smaller */
+function getScratch(width: number, height: number): Scratch {
+  if (_scratch && _scratch.width >= width && _scratch.height >= height) return _scratch;
+  width = Math.max(width, _scratch?.width ?? 0);
+  height = Math.max(height, _scratch?.height ?? 0);
+  const context = createCanvasContext(width, height, { willReadFrequently: true })!;
+  context.fillStyle = 'black';
+  context.textBaseline = 'middle';
+  // kerning on where the canvas has the setting (not node-canvas, which kerns by default)
+  if ('fontKerning' in context) context.fontKerning = 'normal';
+  const size = width * height;
+  const side = Math.max(width, height);
+  _scratch = {
+    width,
+    height,
+    context,
+    font: undefined,
+    data: new Uint8Array(size),
+    gridOuter: new Float64Array(size),
+    gridInner: new Float64Array(size),
+    f: new Float64Array(side),
+    d: new Float64Array(side),
+    z: new Float64Array(side + 1),
+    v: new Int16Array(side),
+  };
+  return _scratch;
+}
+
+/** The canvas is set to a font before its next use, whichever it has */
+function dropScratchFont() {
+  if (_scratch) _scratch.font = undefined;
 }
 
 /** Type of imported `canvas` module (not using `typeof import('canvas')` to avoid missing types) */
@@ -389,6 +436,8 @@ function getCanvasModule(): CanvasModule {
 }
 /** Set `canvas` module, before using Canvas API functionality in NodeJS. Usage: `setCanvasModule(require('canvas')); // some code `*/
 export function setCanvasModule(canvas: CanvasModule) {
+  // the next glyph is drawn with the new module (without one, what there is stays usable)
+  if (canvas && canvas !== _canvas) _scratch = undefined;
   _canvas = canvas;
 }
 /** Return a newly created canvas context (using a canvas HTML element in browser, canvas module in NodeJS) */

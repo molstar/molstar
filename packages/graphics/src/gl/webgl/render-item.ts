@@ -51,6 +51,7 @@ import {
   getDataTextureNames,
   getDataTextureOffsetName,
   getDataTextureSchema,
+  getTexelTextureNames,
 } from './data-textures.js';
 import { Vec2 } from '@molstar/core/math/linear-algebra';
 import { SegmentedArray } from '../segmented-array.js';
@@ -263,7 +264,10 @@ function getProgramItemSchema(ctx: WebGLContext, schema: RenderableSchema, defin
 /** The WebGL1 schemas of schemas, one per schema: the program cache keys declarations by the schema object */
 const webGL1Schemas = new WeakMap<RenderableSchema, RenderableSchema>();
 
-/** Loop bounds (`UniformSpec.loopBound`) as number defines: WebGL1 loops need constant bounds */
+/**
+ * Loop bounds (`UniformSpec.loopBound`) as number defines: WebGL1 loops need constant bounds; the sizes of the textures
+ * sampled at texel coordinates (`TextureSpecOptions.texels`) as uniforms: it has no `textureSize`
+ */
 function getWebGL1Schema(schema: RenderableSchema): RenderableSchema {
   const cached = webGL1Schemas.get(schema);
   if (cached) return cached;
@@ -273,6 +277,10 @@ function getWebGL1Schema(schema: RenderableSchema): RenderableSchema {
     if (spec.type !== 'uniform' || !(spec as UniformSpec<UniformKind>).loopBound) continue;
     adapted ??= { ...schema };
     adapted[k] = DefineSpec('number');
+  }
+  for (const k of getTexelTextureNames(schema)) {
+    adapted ??= { ...schema };
+    adapted[getDataTextureDimName(k)] = UniformSpec('v2');
   }
   const result = adapted ?? schema;
   webGL1Schemas.set(schema, result);
@@ -528,6 +536,15 @@ export function createRenderItem<T extends string>(
     }
   };
 
+  /** WebGL1: the size uniforms of the textures sampled at texel coordinates, by the texture's name */
+  const texelSizes: [name: string, size: ValueCell<Vec2>][] = [];
+  if (!ctx.isWebGL2) {
+    for (const name of getTexelTextureNames(schema)) texelSizes.push([name, ValueCell.create(Vec2())]);
+    if (texelSizes.length > 0) {
+      values = { ...values, ...Object.fromEntries(texelSizes.map(([k, size]) => [getDataTextureDimName(k), size])) };
+    }
+  }
+
   // filter out unsupported variants
   renderVariants = renderVariants.filter((v) => {
     if (v === 'tracing') return !!ctx.extensions.drawBuffers;
@@ -684,6 +701,17 @@ export function createRenderItem<T extends string>(
     textures.push([name, d.range.texture]);
   }
   const materialTextures = createTextures(ctx, schema, materialTextureValues, sharedTextures);
+  /** where drawn: another item's update may have grown the texture, which leaves the values of this one as they were */
+  const syncTexelSizes = () => {
+    for (const [name, size] of texelSizes) {
+      const texture = textures.find(([k]) => k === name)?.[1];
+      if (!texture) continue;
+      const { value } = size.ref;
+      const width = texture.getWidth();
+      const height = texture.getHeight();
+      if (value[0] !== width || value[1] !== height) ValueCell.update(size, Vec2.set(value, width, height));
+    }
+  };
   const getTextureByteCount = (k: string, texture: Texture) =>
     sharedTextures.get(k)?.getByteCount() ?? texture.getByteCount();
   const attributeBuffers = createAttributeBuffers(ctx, schema, attributeValues, contextDefines);
@@ -796,6 +824,8 @@ export function createRenderItem<T extends string>(
         syncCopyTexture('tCopyMarkers');
         syncCopyTexture('tCopyLayers');
       }
+
+      if (texelSizes.length > 0) syncTexelSizes();
 
       const program = programs[variant];
       // a program made after the frame's readiness check (e.g. a define changed by an update inside the frame)

@@ -2,6 +2,7 @@
  * Copyright (c) 2026 mol* contributors, licensed under MIT, See LICENSE file for more info.
  *
  * @author Alexander Rose <alexander.rose@weirdbyte.de>
+ * @author David Sehnal <david.sehnal@gmail.com>
  */
 
 import {
@@ -23,6 +24,27 @@ import { calculateTextureInfo } from '../renderable/util.js';
 /** The size uniform of the data texture `name`, e.g. `uColorTexDim` for `tColor` */
 export function getDataTextureDimName(name: string) {
   return `u${name.slice(1)}TexDim`;
+}
+
+/** The names of the textures of `schema` sampled at texel coordinates (`TextureSpecOptions.texels`) */
+export function getTexelTextureNames(schema: RenderableSchema) {
+  return Object.keys(schema).filter((k) => {
+    const spec = schema[k];
+    return spec.type === 'texture' && !!spec.texels;
+  });
+}
+
+/**
+ * GLSL functions `size_<name>()` of the textures sampled at texel coordinates: the size of the texture bound, on WebGL1,
+ * which has no `textureSize`, by a uniform the render item sets from the texture (`getDataTextureDimName`)
+ */
+export function getTextureSizeAccessors(schema: RenderableSchema, isWebGL2: boolean) {
+  return getTexelTextureNames(schema)
+    .map((name) => {
+      const size = isWebGL2 ? `vec2(textureSize(${name}, 0))` : getDataTextureDimName(name);
+      return `vec2 size_${name}() { return ${size}; }`;
+    })
+    .join('\n');
 }
 
 /** The offset uniform of the data array `name` in its texture, in elements, e.g. `uColorOffset` for `tColor` */

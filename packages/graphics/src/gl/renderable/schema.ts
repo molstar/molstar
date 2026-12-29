@@ -302,6 +302,8 @@ export type TextureSpec<K extends TextureKind> = {
   usedIf?: UsedIf;
   /** see `TextureSpecOptions.shared` */
   shared?: boolean;
+  /** see `TextureSpecOptions.texels` */
+  texels?: boolean;
   /** a backend's texture of a data array (`DataSpec`) of this format, read by its accessor (WebGL data textures) */
   data?: DataFormat;
 };
@@ -316,6 +318,11 @@ export type TextureSpecOptions = {
    * by many objects (the font atlas); not for kind 'texture' (owned outside the items)
    */
   shared?: boolean;
+  /**
+   * Shaders sample it at coordinates in texels, divided by the size of the texture bound (`size_<name>()` in GLSL
+   * fragment shaders, `textureDimensions` in WGSL): of a shared image that grows, so that they stay right
+   */
+  texels?: boolean;
 };
 export function TextureSpec<K extends TextureKind>(
   kind: K,
@@ -342,6 +349,7 @@ export function TextureSpec<K extends TextureKind>(
     if (kind === 'texture') throw new Error("textures of kind 'texture' cannot be shared");
     spec.shared = true;
   }
+  if (options?.texels) spec.texels = true;
   return spec;
 }
 

@@ -2508,6 +2508,7 @@ export function createWebGPUContext(device: GPUDevice, options: WebGPUContextOpt
         return;
       }
       submit();
+      drawContext.sharedTextures.destroy();
       timer.destroy();
       timerSource?.destroy();
       ring.destroy();

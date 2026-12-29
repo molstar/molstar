@@ -49,9 +49,10 @@ void main(void){
     if (textFlags.y > 0.5) {
         // a tether: its four corners, no glyph
         mapping = corner == 0 ? textA.xy : (corner == 1 ? textA.zw : (corner == 2 ? textB.xy : textB.zw));
-        texCoord = vec2(10.0);
+        texCoord = vec2(-1e5);
     } else {
-        // a glyph or background: top left, bottom left, top right, bottom right of its rectangles
+        // a glyph (texture coordinates in texels) or background (negative ones): top left, bottom left, top right,
+        // bottom right of its rectangles
         bool right = corner >= 2;
         bool top = corner == 0 || corner == 2;
         mapping = vec2(right ? textA.z : textA.x, top ? textA.y : textA.w);
@@ -82,7 +83,7 @@ void main(void){
 
     vec4 mvCenter = vec4(mvPosition.xyz, 1.0);
 
-    if (vTexCoord.x == 10.0) { // indicates background plane
+    if (vTexCoord.x < 0.0) { // indicates background plane
         // move a bit to the back, taking distance to camera into account to avoid z-fighting
         offsetZ -= 0.001 * distance(uCameraPosition, (uProjection * mvCenter).xyz);
     }

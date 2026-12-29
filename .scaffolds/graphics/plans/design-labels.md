@@ -4,14 +4,9 @@ Text geometry (`packages/graphics/src/geo/geometry/text/`): structure labels, me
 the camera helper's axes. A label is one quad per glyph from a signed-distance-field (SDF) font atlas, drawn by
 `text.frag` / `text.wgsl`.
 
-## 1. One atlas per font
+## 1. One page of glyphs
 
-- `getFontAtlas(props)` keys by the CSS font the atlas draws with (`getFontAtlasFont`: style, variant, weight, size from
-  `fontQuality`, the family's fonts) and gives the atlas only those five props. Why: keyed by every Text prop, each
-  label size step or MVS label set (its `items` are props) kept a new 43 MB atlas (perf-audit-2 08/B6).
-- The cache is an LRU of 4. An evicted atlas lives on in the texts built with it (each `Text` holds its texture);
-  texts built later get a new one. More than 4 fonts in use at once rebuild atlases when all their texts rebuild: time,
-  not memory.
+Every font draws into one page, one texture a context: `packages/graphics/_spec/text.md` §3.1.
 
 ## 2. Fonts
 

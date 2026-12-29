@@ -31,7 +31,9 @@ import { texture_sample_wgsl } from './chunks/quad.wgsl.js';
 import { read_from_texture_wgsl } from './chunks/read-from-texture.wgsl.js';
 import { assign_size_wgsl, assign_varyings_wgsl, vertex_output_wgsl } from './chunks/varyings.wgsl.js';
 
-/** Text as glyph quads (and background quads) facing the camera, glyphs from the SDF font atlas `tFont`, unlit */
+/**
+ * Text as glyph quads (and background quads) facing the camera, glyphs from the page of distance fields `tFont`, unlit
+ */
 export const text_wgsl = /* wgsl */ `
 ${common_wgsl}
 ${read_from_texture_wgsl}
@@ -64,9 +66,10 @@ fn vertexMain(in: VertexInput) -> VertexOutput {
     if (textFlags.y > 0.5) {
         // a tether: its four corners, no glyph
         mapping = select(select(select(textB.zw, textB.xy, corner == 2), textA.zw, corner == 1), textA.xy, corner == 0);
-        texCoord = vec2<f32>(10.0);
+        texCoord = vec2<f32>(-1e5);
     } else {
-        // a glyph or background: top left, bottom left, top right, bottom right of its rectangles
+        // a glyph (texture coordinates in texels) or background (negative ones): top left, bottom left, top right,
+        // bottom right of its rectangles
         let right = corner >= 2;
         let top = corner == 0 || corner == 2;
         mapping = vec2<f32>(select(textA.x, textA.z, right), select(textA.w, textA.y, top));
@@ -103,7 +106,7 @@ fn vertexMain(in: VertexInput) -> VertexOutput {
 
     var mvCenter = vec4<f32>(mvPosition.xyz, 1.0);
 
-    if (texCoord.x == 10.0) { // indicates background plane
+    if (texCoord.x < 0.0) { // indicates background plane
         // move a bit to the back, taking distance to camera into account to avoid z-fighting; the distance is to the
         // GL clip-space position (z of the [-1, 1] projection: 2 * z - w of the [0, 1] one)
         let p = uGlobal.uProjection * mvCenter;
@@ -157,7 +160,7 @@ fn fragmentMain(in: VertexOutput) -> FragmentOutput {
 
     // anti-aliased SDF text (_spec/text.md §5)
     // sampled and differentiated before anything can discard: derivatives need uniform control flow
-    let rawSdf = sample_tFont(in.vTexCoord).r;
+    let rawSdf = sample_tFont(in.vTexCoord / vec2<f32>(textureDimensions(tFont))).r;
     // how much the distance field changes across one pixel, at any label size
     let sdfPerPixel = max(length(vec2<f32>(dpdx(rawSdf), dpdy(rawSdf))), 1e-4);
 
@@ -169,8 +172,9 @@ fn fragmentMain(in: VertexOutput) -> FragmentOutput {
     let fragmentDepth = in.position.z;
     let interior = false;
 
-    // determine if this is a background or glyph fragment
-    let isBackground = in.vTexCoord.x > 1.0;
+    // determine if this is a background or glyph fragment: far below 0, a multisampled edge extrapolates a glyph's
+    // coordinates past its cell
+    let isBackground = in.vTexCoord.x < -5e4;
 
     // discard background for pick/marking/emissive, but keep it in color, tracing and depth
     #if !defined(dRenderVariant_color) && !defined(dRenderVariant_tracing) && !defined(dRenderVariant_depth)
