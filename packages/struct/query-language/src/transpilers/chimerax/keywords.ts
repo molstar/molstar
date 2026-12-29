@@ -2,6 +2,7 @@
  * Copyright (c) 2026 mol* contributors, licensed under MIT, See LICENSE file for more info.
  *
  * @author David Sehnal <david.sehnal@gmail.com>
+ * @author Paul Pillot <paul.pillot@tandemai.com>
  */
 
 import { MolScriptBuilder as B } from '../../language/builder.js';
@@ -42,7 +43,7 @@ const named = (names: string) =>
   );
 const Sugar = "C1' C2' O2' C3' O3' C4' O4' C5' O5'";
 const Main = { protein: 'N CA C O OXT', nucleic: `P OP1 OP2 OP3 ${Sugar}` };
-const isH = has([B.es('H'), B.es('D')], B.acp('elementSymbol'));
+const isH = eq(B.acp('atomicNumber'), 1);
 
 /** The atoms, and the hydrogens bonded to one of them. */
 const withHydrogens = (heavy: Expression) =>

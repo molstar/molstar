@@ -2,6 +2,7 @@
  * Copyright (c) 2026 mol* contributors, licensed under MIT, See LICENSE file for more info.
  *
  * @author David Sehnal <david.sehnal@gmail.com>
+ * @author Paul Pillot <paul.pillot@tandemai.com>
  */
 
 import { AlignmentOp, globalAlign } from '@molstar/core/algorithms/sequence/needleman-wunsch';
@@ -23,6 +24,8 @@ export const UniprotAttribution =
 /** How many of the seed's rows are kept. */
 export const SeedRows = 60;
 
+/** Hydrogen and its isotopes */
+const Hydrogens = new Set(['H', 'D', 'T']);
 const Codes = 'ACDEFGHIKLMNPQRSTVWYX';
 const code = (s: string) => Uint8Array.from(s.toUpperCase(), (c) => Math.max(0, Codes.indexOf(c)));
 
@@ -206,7 +209,7 @@ export function hemeContacts(text: Cif): { heme: string; chain: string; residues
   const hemes = new Map<string, number[][]>();
   const xyz = (k: number) => [Number(a.Cartn_x[k]), Number(a.Cartn_y[k]), Number(a.Cartn_z[k])];
   for (let k = 0; k < n; k++)
-    if (a.label_comp_id[k] === 'HEM' && a.type_symbol[k] !== 'H') {
+    if (a.label_comp_id[k] === 'HEM' && !Hydrogens.has(a.type_symbol[k])) {
       const c = a.auth_asym_id[k];
       hemes.set(c, [...(hemes.get(c) ?? []), xyz(k)]);
     }
@@ -216,7 +219,7 @@ export function hemeContacts(text: Cif): { heme: string; chain: string; residues
     const ps = hemes.get(heme)!;
     const seen = new Map<string, Set<number>>();
     for (let k = 0; k < n; k++) {
-      if (a.group_PDB[k] !== 'ATOM' || a.type_symbol[k] === 'H') continue;
+      if (a.group_PDB[k] !== 'ATOM' || Hydrogens.has(a.type_symbol[k])) continue;
       const [x, y, z] = xyz(k);
       if (!ps.some(([u, v, w]) => (x - u) ** 2 + (y - v) ** 2 + (z - w) ** 2 <= d2)) continue;
       const chain = a.auth_asym_id[k];
@@ -234,7 +237,7 @@ export function hemeContacts(text: Cif): { heme: string; chain: string; residues
 export function hemeAtoms(text: Cif): Map<string, { name: string[]; element: string[] }> {
   const out = new Map<string, { name: string[]; element: string[] }>();
   for (const r of text.rows('atom_site')) {
-    if (r.label_comp_id !== 'HEM' || r.type_symbol === 'H') continue;
+    if (r.label_comp_id !== 'HEM' || Hydrogens.has(r.type_symbol)) continue;
     let h = out.get(r.label_asym_id);
     if (!h) out.set(r.label_asym_id, (h = { name: [], element: [] }));
     h.name.push(r.label_atom_id);

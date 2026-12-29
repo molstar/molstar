@@ -1,7 +1,8 @@
 /**
- * Copyright (c) 2023 mol* contributors, licensed under MIT, See LICENSE file for more info.
+ * Copyright (c) 2023-2026 mol* contributors, licensed under MIT, See LICENSE file for more info.
  *
  * @author Adam Midlik <midlik@gmail.com>
+ * @author Paul Pillot <paul.pillot@tandemai.com>
  */
 
 import type { Camera } from '@molstar/graphics/canvas3d/camera';
@@ -95,7 +96,7 @@ function selectCoords(
   options: { onlyTrace?: boolean; skipHydrogens?: boolean; skipWater?: boolean },
 ): number[] {
   const { onlyTrace, skipHydrogens, skipWater } = options;
-  const { x, y, z, type_symbol, label_comp_id } = StructureProperties.atom;
+  const { x, y, z, atomic_number, label_comp_id } = StructureProperties.atom;
   const coords: number[] = [];
   for (const struct of structures) {
     const loc = StructureElement.Location.create(struct);
@@ -104,7 +105,7 @@ function selectCoords(
       const elements = onlyTrace ? unit.polymerElements : unit.elements;
       for (let i = 0; i < elements.length; i++) {
         loc.element = elements[i];
-        if (skipHydrogens && type_symbol(loc) === 'H') continue;
+        if (skipHydrogens && atomic_number(loc) === 1) continue;
         if (skipWater && label_comp_id(loc) === 'HOH') continue;
         coords.push(x(loc), y(loc), z(loc));
       }

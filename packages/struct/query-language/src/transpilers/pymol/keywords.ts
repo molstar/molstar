@@ -4,6 +4,7 @@
  * @author Alexander Rose <alexander.rose@weirdbyte.de>
  * @author Panagiotis Tourlas <panagiot_tourlov@hotmail.com>
  * @author David Sehnal <david.sehnal@gmail.com>
+ * @author Paul Pillot <paul.pillot@tandemai.com>
  *
  * Adapted from MolQL project
  */
@@ -115,7 +116,7 @@ export const keywords: KeywordDict = {
     abbr: ['hydro', 'h.'],
     map: () =>
       B.struct.generator.atomGroups({
-        'atom-test': B.core.rel.eq([B.acp('elementSymbol'), B.es('H')]),
+        'atom-test': B.core.rel.eq([B.acp('atomicNumber'), 1]),
       }),
   },
   hetatm: {

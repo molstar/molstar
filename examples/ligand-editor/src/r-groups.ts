@@ -1,12 +1,15 @@
 /**
- * Copyright (c) 2025 mol* contributors, licensed under MIT, See LICENSE file for more info.
+ * Copyright (c) 2025-2026 mol* contributors, licensed under MIT, See LICENSE file for more info.
  *
  * @author David Sehnal <david.sehnal@gmail.com>
+ * @author Paul Pillot <paul.pillot@tandemai.com>
  */
 
 import { JSONCifLigandGraph, type JSONCifLigandGraphAtom } from '@molstar/json-cif-extension/ligand-graph';
 import { molfileToJSONCif } from '@molstar/json-cif-extension/utils';
 import { Mat4, Vec3 } from '@molstar/core/math/linear-algebra';
+import { isHydrogenElement } from '@molstar/model/model/structure/model/properties/atomic/types';
+import { ElementSymbol } from '@molstar/model/model/structure/model/types';
 
 export type RGroupName = keyof typeof RGroups;
 
@@ -16,7 +19,7 @@ export async function attachRGroup(
   pAtomOrId: number | JSONCifLigandGraphAtom,
 ) {
   const pAtom = pGraph.getAtom(pAtomOrId);
-  if (pAtom?.row?.type_symbol !== 'H') {
+  if (!pAtom?.row?.type_symbol || !isHydrogenElement(ElementSymbol(pAtom.row.type_symbol))) {
     throw new Error('R-group attachment point must be a hydrogen atom.');
   }
 

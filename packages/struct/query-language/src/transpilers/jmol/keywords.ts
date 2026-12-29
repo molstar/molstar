@@ -4,6 +4,7 @@
  * @author Koya Sakuma <koya.sakuma.work@gmail.com>
  * @author Alexander Rose <alexander.rose@weirdbyte.de>
  * @author David Sehnal <david.sehnal@gmail.com>
+ * @author Paul Pillot <paul.pillot@tandemai.com>
  *
  * Adapted from MolQL project
  */
@@ -227,6 +228,8 @@ export const keywords: KeywordDict = {
           B.set(
             ...[
               'H',
+              'D',
+              'T',
               'He',
               'B',
               'C',
@@ -263,6 +266,8 @@ export const keywords: KeywordDict = {
             B.set(
               ...[
                 'H',
+                'D',
+                'T',
                 'He',
                 'B',
                 'C',

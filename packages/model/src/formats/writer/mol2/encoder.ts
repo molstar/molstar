@@ -1,7 +1,8 @@
 /**
- * Copyright (c) 2020-2023 mol* contributors, licensed under MIT, See LICENSE file for more info.
+ * Copyright (c) 2020-2026 mol* contributors, licensed under MIT, See LICENSE file for more info.
  *
  * @author Sebastian Bittrich <sebastian.bittrich@rcsb.org>
+ * @author Paul Pillot <paul.pillot@tandemai.com>
  */
 
 import type { Category } from '@molstar/io/writer/cif/encoder';
@@ -131,7 +132,7 @@ export class Mol2Encoder extends LigandEncoder {
   private mapToSybyl(label_atom_id1: string, type_symbol1: string, bondMap: ComponentBond.Entry) {
     // TODO if altLoc: 'Du' // 1.1
     // TODO if end of polymeric bond: 'Du' // 1.2
-    if (type_symbol1 === 'D') return 'H'; // 1.3
+    if (type_symbol1 === 'D' || type_symbol1 === 'T') return 'H'; // 1.3
     if (type_symbol1 === 'P') return 'P.3'; // 1.4, 4mpo/ligand?encoding=mol2&auth_seq_id=203 (PO4)
     if (type_symbol1 === 'Co' || type_symbol1 === 'Ru') return type_symbol1 + '.oh'; // 1.5
 

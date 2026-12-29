@@ -1,14 +1,16 @@
 /**
- * Copyright (c) 2019 mol* contributors, licensed under MIT, See LICENSE file for more info.
+ * Copyright (c) 2019-2026 mol* contributors, licensed under MIT, See LICENSE file for more info.
  *
  * @author Alexander Rose <alexander.rose@weirdbyte.de>
+ * @author Terry <186405119+tlq5l@users.noreply.github.com>
+ * @author Paul Pillot <paul.pillot@tandemai.com>
  */
 
 import type { Structure, Unit } from '@molstar/model/model/structure';
 import type { StructureElement } from '@molstar/model/model/structure/structure';
 import { Elements, isHalogen } from '@molstar/model/model/structure/model/properties/atomic/types';
 import { type ElementSymbol, BondType } from '@molstar/model/model/structure/model/types';
-import { eachBondedAtom, bondCount, typeSymbol, bondToElementCount } from './util.js';
+import { eachBondedAtom, bondCount, typeSymbol, bondToElementCount, bondToHydrogenCount } from './util.js';
 
 function isAromatic(unit: Unit.Atomic, index: StructureElement.UnitIndex) {
   // TODO also extend unit.rings with geometry/composition-based aromaticity detection and use it here in addition
@@ -36,7 +38,7 @@ export function isQuaternaryAmine(structure: Structure, unit: Unit.Atomic, index
   return (
     typeSymbol(unit, index) === Elements.N &&
     bondCount(structure, unit, index) === 4 &&
-    bondToElementCount(structure, unit, index, Elements.H) === 0
+    bondToHydrogenCount(structure, unit, index) === 0
   );
 }
 
@@ -59,7 +61,7 @@ export function isImide(structure: Structure, unit: Unit.Atomic, index: Structur
   let flag = false;
   if (
     typeSymbol(unit, index) === Elements.N &&
-    bondCount(structure, unit, index) - bondToElementCount(structure, unit, index, Elements.H) === 2
+    bondCount(structure, unit, index) - bondToHydrogenCount(structure, unit, index) === 2
   ) {
     flag = bondToCarbonylCount(structure, unit, index) === 2;
   }
@@ -73,7 +75,7 @@ export function isAmide(structure: Structure, unit: Unit.Atomic, index: Structur
   let flag = false;
   if (
     typeSymbol(unit, index) === Elements.N &&
-    bondCount(structure, unit, index) - bondToElementCount(structure, unit, index, Elements.H) === 2
+    bondCount(structure, unit, index) - bondToHydrogenCount(structure, unit, index) === 2
   ) {
     flag = bondToCarbonylCount(structure, unit, index) === 1;
   }
@@ -87,7 +89,7 @@ export function isSulfonium(structure: Structure, unit: Unit.Atomic, index: Stru
   return (
     typeSymbol(unit, index) === Elements.S &&
     bondCount(structure, unit, index) === 3 &&
-    bondToElementCount(structure, unit, index, Elements.H) === 0
+    bondToHydrogenCount(structure, unit, index) === 0
   );
 }
 
@@ -158,7 +160,7 @@ export function isCarboxylate(structure: Structure, unit: Unit.Atomic, index: St
     eachBondedAtom(structure, unit, index, (unit: Unit.Atomic, index: StructureElement.UnitIndex) => {
       if (
         typeSymbol(unit, index) === Elements.O &&
-        bondCount(structure, unit, index) - bondToElementCount(structure, unit, index, Elements.H) === 1
+        bondCount(structure, unit, index) - bondToHydrogenCount(structure, unit, index) === 1
       ) {
         terminalOxygenCount += 1;
       }
@@ -178,7 +180,7 @@ export function isGuanidine(structure: Structure, unit: Unit.Atomic, index: Stru
     bondToElementCount(structure, unit, index, Elements.N) === 3
   ) {
     eachBondedAtom(structure, unit, index, (unit: Unit.Atomic, index: StructureElement.UnitIndex) => {
-      if (bondCount(structure, unit, index) - bondToElementCount(structure, unit, index, Elements.H) === 1) {
+      if (bondCount(structure, unit, index) - bondToHydrogenCount(structure, unit, index) === 1) {
         terminalNitrogenCount += 1;
       }
     });
@@ -198,7 +200,7 @@ export function isAcetamidine(structure: Structure, unit: Unit.Atomic, index: St
     bondToElementCount(structure, unit, index, Elements.C) === 1
   ) {
     eachBondedAtom(structure, unit, index, (unit: Unit.Atomic, index: StructureElement.UnitIndex) => {
-      if (bondCount(structure, unit, index) - bondToElementCount(structure, unit, index, Elements.H) === 1) {
+      if (bondCount(structure, unit, index) - bondToHydrogenCount(structure, unit, index) === 1) {
         terminalNitrogenCount += 1;
       }
     });
