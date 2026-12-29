@@ -30,6 +30,7 @@ import {
   type ParticleTarget,
 } from '@molstar/model/model/particles/particle-list';
 import { writeParticlePack } from '@molstar/model/formats/particles/pack';
+import { getInteriorParam } from '@molstar/graphics/geo/geometry/interior';
 import { ParticleEntityColorThemeProvider } from '@molstar/graphics/theme/color/particle-entity';
 import { ParticleIndexColorThemeProvider } from '@molstar/graphics/theme/color/particle-index';
 import { HeadlessPluginContext } from '@molstar/engine-headless/context';
@@ -105,6 +106,8 @@ async function render(
             siteColor: { name: 'off', params: {} },
             colorLevels: of.map((l) => ({ carbonColor: 'next', ...l })),
             colorLevelOverlap: overlap,
+            // the inside in the color of the outside: a pixel of it may show at an edge, by the renderer's rounding
+            interior: { ...PD.getDefaultValues(getInteriorParam().params), colorStrength: 0 },
             ...params,
           },
         },

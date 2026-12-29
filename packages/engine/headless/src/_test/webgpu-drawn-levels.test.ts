@@ -152,9 +152,11 @@ describe.skipIf(!WebGPU.module)("a view's copies by level", () => {
       images.push((canvas.graphics as WebGPUContext).readDrawingBuffer());
     };
     const { setTimeout } = globalThis;
+    // a timer set meanwhile may go off after (a scratch buffer's, let go once idle), the canvas gone by then
+    let isWatching = true;
     const spy = vi.spyOn(globalThis, 'setTimeout').mockImplementation(((f: () => void, ms?: number) =>
       setTimeout(() => {
-        draw();
+        if (isWatching) draw();
         f();
       }, ms)) as typeof setTimeout);
     try {
@@ -164,6 +166,7 @@ describe.skipIf(!WebGPU.module)("a view's copies by level", () => {
       draw();
       expect(await canvas.whenLevelsMade()).toBe(true);
     } finally {
+      isWatching = false;
       spy.mockRestore();
     }
     return (await Promise.all(images)).map(({ data }) => getLuma(data));

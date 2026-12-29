@@ -223,6 +223,8 @@ function setup(props: PartialCanvas3DProps = {}, features: readonly string[] = [
       illumination: { ...Defaults.illumination, enabled: false },
       postprocessing: { ...Defaults.postprocessing, enabled: true, outline: outlineOn },
       cameraResetDurationMs: 0,
+      // `rest` waits by turns, not by the clock
+      userInteractionReleaseMs: 0,
       ...props,
     },
     {},
