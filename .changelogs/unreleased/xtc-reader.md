@@ -7,3 +7,4 @@
 - [5.x] Fix the XTC reader for coordinates over 8,388,608 steps apart (8.4 nm at 1,000,000 steps a nm, 84 nm at
   100,000): wrong positions, or never ending
 - Read XTC frames of the newer magic number (2023), which GROMACS writes for very large systems
+- XTC trajectories decode 1.6 to 2 times as fast (100k atoms, a protein in water: 11 → 5.6 ms a frame)

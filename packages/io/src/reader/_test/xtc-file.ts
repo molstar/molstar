@@ -5,7 +5,6 @@
  */
 
 // An encoder of XTC, for files made in the test. The format is what GROMACS's `xdr3dfcoord` (`libxdrf.cpp`) writes.
-// Not for ranges of 2^30 steps and more, which that code does not read back either.
 
 /** The sizes small differences are coded with; the format's table, three steps to a doubling. */
 const MagicInts = [
@@ -132,7 +131,7 @@ function compress(steps: number[]) {
     }
 
     const whole = current.map((v, k) => v - min[k]);
-    if (isLarge) whole.forEach((v, k) => out.write(bitLength(BigInt(sizes[k])), v));
+    if (isLarge) whole.forEach((v, k) => out.write(sizes[k] < 2 ** 30 ? bitLength(BigInt(sizes[k])) : 32, v));
     else out.writeThree(wholeBits, sizes, whole);
     prev = current;
     i++;

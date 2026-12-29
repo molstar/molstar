@@ -80,6 +80,14 @@ describe('xtc: coordinates', () => {
     expect(interleaved(result.frames[0])).toEqual(toAngstrom(xyz, 1e6));
   });
 
+  it('reads ranges up to 31 bits', async () => {
+    const xyz = XtcShapes.scattered(100, undefined, 2);
+    for (const precision of [2 ** 28, 2 ** 29, 2 ** 30 - 2 ** 24]) {
+      const { result } = await read(xtcFrame({ xyz, precision }));
+      expect(interleaved(result.frames[0])).toEqual(toAngstrom(xyz, precision));
+    }
+  });
+
   it('reads frames of a 64-bit size (2023) as those of a 32-bit one, and both in one file', async () => {
     const { result } = await read(concat([water(1), water(2, 2023), water(3), plain(4)]));
     expect(result.times).toEqual([1, 2, 3, 4]);

@@ -32,136 +32,87 @@ const MaxPlainAtoms = 9;
 /** Bytes before a plain frame's coordinates: the magic number, atoms, step, time and box, then the count again */
 const PlainHeaderSize = 56;
 
-namespace Decoder {
-  export function sizeOfInt(size: number) {
-    let num = 1;
-    let numOfBits = 0;
-    while (size >= num && numOfBits < 32) {
-      numOfBits++;
-      num <<= 1;
-    }
-    return numOfBits;
+/** Zeros after a frame's bytes, more than an atom and its run take (102 bits, then 10 of 72): one check a run is enough. */
+const Padding = 128;
+
+/** Reads numbers of any bits, the highest first, from the bytes of a frame. */
+class BitReader {
+  private readonly view: DataView;
+  private at = 0;
+  /** Bits of the byte at `at` already read, below 8 */
+  private bit = 0;
+
+  /** The numbers `readThree` read */
+  a = 0;
+  b = 0;
+  c = 0;
+
+  /** `bytes` end with `Padding` */
+  constructor(private readonly bytes: Uint8Array) {
+    this.view = new DataView(bytes.buffer, bytes.byteOffset, bytes.byteLength);
   }
 
-  const _tmpBytes = new Uint8Array(32);
-
-  export function sizeOfInts(numOfInts: number, sizes: number[]) {
-    let numOfBytes = 1;
-    let numOfBits = 0;
-    _tmpBytes[0] = 1;
-    for (let i = 0; i < numOfInts; i++) {
-      let bytecnt;
-      let tmp = 0;
-      for (bytecnt = 0; bytecnt < numOfBytes; bytecnt++) {
-        tmp += _tmpBytes[bytecnt] * sizes[i];
-        _tmpBytes[bytecnt] = tmp & 0xff;
-        // unsigned: over 31 bits for sizes over 23
-        tmp >>>= 8;
-      }
-      while (tmp !== 0) {
-        _tmpBytes[bytecnt++] = tmp & 0xff;
-        tmp >>>= 8;
-      }
-      numOfBytes = bytecnt;
-    }
-    let num = 1;
-    numOfBytes--;
-    while (_tmpBytes[numOfBytes] >= num) {
-      numOfBits++;
-      num *= 2;
-    }
-    return numOfBits + numOfBytes * 8;
+  get isPastEnd() {
+    return this.at + (this.bit > 0 ? 1 : 0) > this.bytes.length - Padding;
   }
 
-  const _buffer = new ArrayBuffer(8 * 3);
-  export const buf = new Int32Array(_buffer);
-  const uint32view = new Uint32Array(_buffer);
-
-  export function decodeBits(cbuf: Uint8Array, offset: number, numOfBits1: number) {
-    let numOfBits = numOfBits1;
-    const mask = (1 << numOfBits) - 1;
-    let lastBB0 = uint32view[1];
-    let lastBB1 = uint32view[2];
-    let cnt = buf[0];
-    let num = 0;
-
-    while (numOfBits >= 8) {
-      lastBB1 = (lastBB1 << 8) | cbuf[offset + cnt++];
-      num |= (lastBB1 >> lastBB0) << (numOfBits - 8);
-      numOfBits -= 8;
-    }
-
-    if (numOfBits > 0) {
-      if (lastBB0 < numOfBits) {
-        lastBB0 += 8;
-        lastBB1 = (lastBB1 << 8) | cbuf[offset + cnt++];
-      }
-      lastBB0 -= numOfBits;
-      num |= (lastBB1 >> lastBB0) & ((1 << numOfBits) - 1);
-    }
-
-    num &= mask;
-    buf[0] = cnt;
-    buf[1] = lastBB0;
-    buf[2] = lastBB1;
-
-    return num;
+  /** A number of `count` (1 to 32) bits */
+  read(count: number) {
+    const { at, bit } = this;
+    const next = (this.view.getUint32(at) << bit) | (this.bytes[at + 4] >>> (8 - bit));
+    const end = bit + count;
+    this.at = at + (end >> 3);
+    this.bit = end & 7;
+    return next >>> (32 - count);
   }
 
-  function decodeByte(cbuf: Uint8Array, offset: number) {
-    // special version of decodeBits with numOfBits = 8
-
-    // const mask = 0xff; // (1 << 8) - 1;
-    // let lastBB0 = uint32view[1];
-    let lastBB1 = uint32view[2];
-    const cnt = buf[0];
-
-    lastBB1 = (lastBB1 << 8) | cbuf[offset + cnt];
-
-    buf[0] = cnt + 1;
-    // buf[1] = lastBB0;
-    buf[2] = lastBB1;
-
-    return (lastBB1 >> uint32view[1]) & 0xff;
+  /** A number of `count` (1 to 32) bits written lowest byte first; the last byte has the bits left, 1 to 8. */
+  private readLowFirst(count: number) {
+    const lastAt = (count - 1) & 24;
+    const v = this.read(count) << (32 - count);
+    const swapped = (v << 24) | ((v & 0xff00) << 8) | ((v >>> 8) & 0xff00) | (v >>> 24);
+    const last = (swapped >>> lastAt) >>> (lastAt + 8 - count);
+    return ((swapped & ((1 << lastAt) - 1)) | (last << lastAt)) >>> 0;
   }
 
-  const intBytes = [0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0];
-  // new Int32Array(32);
+  /** Reads `a`, `b` and `c`, written as one number of `count` (up to 72) bits: `(a * sizeB + b) * sizeC + c`. */
+  readThree(count: number, sizeB: number, sizeC: number) {
+    let v = this.readLowFirst(Math.min(count, 32));
+    if (count > 53) return this.readThreeLarge(v, count - 32, sizeB, sizeC);
+    // exact in a double, and so are the quotients rounded down
+    if (count > 32) v += this.readLowFirst(count - 32) * 2 ** 32;
+    const ab = Math.floor(v / sizeC);
+    this.c = v - ab * sizeC;
+    this.a = Math.floor(ab / sizeB);
+    this.b = ab - this.a * sizeB;
+  }
 
-  export function decodeInts(cbuf: Uint8Array, offset: number, numOfBits1: number, sizes: number[], nums: number[]) {
-    let numOfBits = numOfBits1;
-    let numOfBytes = 0;
-
-    intBytes[0] = 0;
-    intBytes[1] = 0;
-    intBytes[2] = 0;
-    intBytes[3] = 0;
-
-    while (numOfBits > 8) {
-      // this is inversed??? why??? because of the endiannness???
-      intBytes[numOfBytes++] = decodeByte(cbuf, offset);
-      numOfBits -= 8;
-    }
-
-    if (numOfBits > 0) {
-      intBytes[numOfBytes++] = decodeBits(cbuf, offset, numOfBits);
-    }
-
-    for (let i = 2; i > 0; i--) {
-      let num = 0;
-      const s = sizes[i];
-      for (let j = numOfBytes - 1; j >= 0; j--) {
-        // unsigned: over 31 bits for sizes over 23
-        num = ((num << 8) | intBytes[j]) >>> 0;
-        const t = (num / s) | 0;
-        intBytes[j] = t;
-        num = num - t * s;
+  /** Numbers over 53 bits: divided by hand, 24 bits (the most a size has) at a time. */
+  private readThreeLarge(low: number, count: number, sizeB: number, sizeC: number) {
+    const middle = this.readLowFirst(Math.min(count, 32));
+    const high = count > 32 ? this.readLowFirst(count - 32) : 0;
+    const digits = [high * 2 ** 16 + (middle >>> 16), (middle & 0xffff) * 2 ** 8 + (low >>> 24), low & 0xffffff];
+    const divide = (size: number) => {
+      let rest = 0;
+      for (let i = 0; i < 3; i++) {
+        const v = rest * 2 ** 24 + digits[i];
+        digits[i] = Math.floor(v / size);
+        rest = v - digits[i] * size;
       }
-      nums[i] = num;
-    }
-    nums[0] = intBytes[0] | (intBytes[1] << 8) | (intBytes[2] << 16) | (intBytes[3] << 24);
+      return rest;
+    };
+    this.c = divide(sizeC);
+    this.b = divide(sizeB);
+    this.a = digits[1] * 2 ** 24 + digits[2];
   }
 }
+
+/** The bits a number up to `size` is written in: all 32 from 2^30 on, where the count in the format's code overflows */
+const bitsOf = (size: number) => (size >= 2 ** 30 ? 32 : 32 - Math.clz32(size));
+
+/** The bits of a product of sizes up to 24 bits each */
+const bitsOfProduct = (sizes: number[]) =>
+  sizes.reduce((product, size) => product * BigInt(size), 1n).toString(2).length;
 
 interface FrameInfo {
   natoms: number;
@@ -222,153 +173,85 @@ type FrameCoords = XtcFile['frames'][0];
 
 function readPlain(dv: DataView, body: number, coords: FrameCoords) {
   for (let i = 0; i < coords.count; ++i) {
-    coords.x[i] = dv.getFloat32(body + i * 12);
-    coords.y[i] = dv.getFloat32(body + i * 12 + 4);
-    coords.z[i] = dv.getFloat32(body + i * 12 + 8);
+    coords.x[i] = dv.getFloat32(body + i * 12) * 10;
+    coords.y[i] = dv.getFloat32(body + i * 12 + 4) * 10;
+    coords.z[i] = dv.getFloat32(body + i * 12 + 8) * 10;
   }
 }
 
-const minMaxInt = [0, 0, 0, 0, 0, 0];
-const sizeint = [0, 0, 0];
-const bitsizeint = [0, 0, 0];
-const sizesmall = [0, 0, 0];
-const thiscoord = [0.1, 0.1, 0.1];
-const prevcoord = [0.1, 0.1, 0.1];
+/**
+ * Decodes the frame whose header is at `offset`. `packed`: its compressed bytes, then `Padding` zeros, so a frame that
+ * says more than it has reads those and not the next frame.
+ *
+ * Coordinates are whole steps from the frame's minimum. An atom written whole is followed by a run of up to ten written
+ * as small steps from the atom before; the size of a small step moves along `MagicInts` from run to run.
+ */
+function readCompressed(dv: DataView, offset: number, packed: Uint8Array, coords: FrameCoords) {
+  const { count, x, y, z } = coords;
+  const toNm = 1.0 / dv.getFloat32(offset + 56);
+  const [minX, minY, minZ] = [60, 64, 68].map((at) => dv.getInt32(offset + at));
+  const sizes = [72, 76, 80].map((at) => dv.getInt32(offset + at) - dv.getInt32(offset + at - 12) + 1);
+  const [sizeX, sizeY, sizeZ] = sizes;
+  // sizes over 24 bits are not multiplied into one number
+  const isSeparate = sizes.some((s) => s > 0xffffff);
+  const wholeBits = isSeparate ? 0 : bitsOfProduct(sizes);
 
-/** Decodes `packed`, the compressed bytes of the frame whose header is at `offset`, and nothing past them. */
-function readCompressed(dv: DataView, offset: number, packed: Uint8Array, frameCoords: FrameCoords) {
-  const natoms = frameCoords.count;
-  const buf = Decoder.buf;
-  buf[0] = buf[1] = buf[2] = 0;
-  bitsizeint[0] = bitsizeint[1] = bitsizeint[2] = 0;
-  thiscoord[0] = thiscoord[1] = thiscoord[2] = 0;
-  prevcoord[0] = prevcoord[1] = prevcoord[2] = 0;
-  let lfp = 0;
-
-  const precision = dv.getFloat32(offset + 56);
-  for (let i = 0; i < 6; i++) minMaxInt[i] = dv.getInt32(offset + 60 + i * 4);
-  sizeint[0] = minMaxInt[3] - minMaxInt[0] + 1;
-  sizeint[1] = minMaxInt[4] - minMaxInt[1] + 1;
-  sizeint[2] = minMaxInt[5] - minMaxInt[2] + 1;
-
-  let bitsize;
-  if ((sizeint[0] | sizeint[1] | sizeint[2]) > 0xffffff) {
-    bitsizeint[0] = Decoder.sizeOfInt(sizeint[0]);
-    bitsizeint[1] = Decoder.sizeOfInt(sizeint[1]);
-    bitsizeint[2] = Decoder.sizeOfInt(sizeint[2]);
-    bitsize = 0; // flag the use of large sizes
-  } else {
-    bitsize = Decoder.sizeOfInts(3, sizeint);
-  }
-
+  const bits = new BitReader(packed);
   let smallidx = dv.getInt32(offset + 84);
-  let tmpIdx = smallidx - 1;
-  tmpIdx = FirstIdx > tmpIdx ? FirstIdx : tmpIdx;
-  let smaller = (MagicInts[tmpIdx] / 2) | 0;
-  let smallnum = (MagicInts[smallidx] / 2) | 0;
-
-  sizesmall[0] = sizesmall[1] = sizesmall[2] = MagicInts[smallidx];
-
-  const invPrecision = 1.0 / precision;
   let run = 0;
   let i = 0;
 
-  while (i < natoms) {
-    if (bitsize === 0) {
-      thiscoord[0] = Decoder.decodeBits(packed, 0, bitsizeint[0]);
-      thiscoord[1] = Decoder.decodeBits(packed, 0, bitsizeint[1]);
-      thiscoord[2] = Decoder.decodeBits(packed, 0, bitsizeint[2]);
-    } else {
-      Decoder.decodeInts(packed, 0, bitsize, sizeint, thiscoord);
-    }
-
+  // in nm in single precision first, then Å: as GROMACS gives them
+  const put = (px: number, py: number, pz: number) => {
+    x[i] = Math.fround(px * toNm) * 10;
+    y[i] = Math.fround(py * toNm) * 10;
+    z[i] = Math.fround(pz * toNm) * 10;
     i++;
+  };
 
-    thiscoord[0] += minMaxInt[0];
-    thiscoord[1] += minMaxInt[1];
-    thiscoord[2] += minMaxInt[2];
-
-    prevcoord[0] = thiscoord[0];
-    prevcoord[1] = thiscoord[1];
-    prevcoord[2] = thiscoord[2];
-
-    const flag = Decoder.decodeBits(packed, 0, 1);
-    let isSmaller = 0;
-
-    if (flag === 1) {
-      run = Decoder.decodeBits(packed, 0, 5);
-      isSmaller = run % 3;
-      run -= isSmaller;
-      isSmaller--;
-    }
-
-    if (i + run / 3 > natoms) throw new Error('its coordinates are of more atoms than its count');
-
-    if (run > 0) {
-      thiscoord[0] = thiscoord[1] = thiscoord[2] = 0;
-
-      for (let k = 0; k < run; k += 3) {
-        Decoder.decodeInts(packed, 0, smallidx, sizesmall, thiscoord);
-        i++;
-
-        thiscoord[0] += prevcoord[0] - smallnum;
-        thiscoord[1] += prevcoord[1] - smallnum;
-        thiscoord[2] += prevcoord[2] - smallnum;
-
-        if (k === 0) {
-          // interchange first with second atom for
-          // better compression of water molecules
-          let tmpSwap = thiscoord[0];
-          thiscoord[0] = prevcoord[0];
-          prevcoord[0] = tmpSwap;
-
-          tmpSwap = thiscoord[1];
-          thiscoord[1] = prevcoord[1];
-          prevcoord[1] = tmpSwap;
-
-          tmpSwap = thiscoord[2];
-          thiscoord[2] = prevcoord[2];
-          prevcoord[2] = tmpSwap;
-
-          frameCoords.x[lfp] = prevcoord[0] * invPrecision;
-          frameCoords.y[lfp] = prevcoord[1] * invPrecision;
-          frameCoords.z[lfp] = prevcoord[2] * invPrecision;
-          lfp++;
-        } else {
-          prevcoord[0] = thiscoord[0];
-          prevcoord[1] = thiscoord[1];
-          prevcoord[2] = thiscoord[2];
-        }
-        frameCoords.x[lfp] = thiscoord[0] * invPrecision;
-        frameCoords.y[lfp] = thiscoord[1] * invPrecision;
-        frameCoords.z[lfp] = thiscoord[2] * invPrecision;
-        lfp++;
-      }
+  while (i < count) {
+    let px = minX;
+    let py = minY;
+    let pz = minZ;
+    if (isSeparate) {
+      px += bits.read(bitsOf(sizeX));
+      py += bits.read(bitsOf(sizeY));
+      pz += bits.read(bitsOf(sizeZ));
     } else {
-      frameCoords.x[lfp] = thiscoord[0] * invPrecision;
-      frameCoords.y[lfp] = thiscoord[1] * invPrecision;
-      frameCoords.z[lfp] = thiscoord[2] * invPrecision;
-      lfp++;
+      bits.readThree(wholeBits, sizeY, sizeZ);
+      px += bits.a;
+      py += bits.b;
+      pz += bits.c;
     }
 
-    smallidx += isSmaller;
-
-    if (isSmaller < 0) {
-      smallnum = smaller;
-      if (smallidx > FirstIdx) {
-        smaller = (MagicInts[smallidx - 1] / 2) | 0;
-      } else {
-        smaller = 0;
-      }
-    } else if (isSmaller > 0) {
-      smaller = smallnum;
-      smallnum = (MagicInts[smallidx] / 2) | 0;
+    // whether the run's length or the small size changes: 3 * length + (0: smaller, 1: the same, 2: larger)
+    let change = 0;
+    if (bits.read(1) === 1) {
+      const v = bits.read(5);
+      change = (v % 3) - 1;
+      run = Math.floor(v / 3);
     }
-    sizesmall[0] = sizesmall[1] = sizesmall[2] = MagicInts[smallidx];
+    if (i + 1 + run > count) throw new Error('its coordinates are of more atoms than its count');
 
+    if (run === 0) put(px, py, pz);
+    const size = MagicInts[smallidx];
+    const half = size >> 1;
+    for (let k = 0; k < run; k++) {
+      bits.readThree(smallidx, size, size);
+      const qx = px + bits.a - half;
+      const qy = py + bits.b - half;
+      const qz = pz + bits.c - half;
+      put(qx, qy, qz);
+      // the whole atom comes second, for waters: written as hydrogen, oxygen, hydrogen
+      if (k === 0) put(px, py, pz);
+      px = qx;
+      py = qy;
+      pz = qz;
+    }
+
+    smallidx += change;
     if (smallidx < FirstIdx || smallidx > LastIdx) throw new Error(`the index of its small sizes is ${smallidx}`);
-    // past the end the bits are zeros, not the next frame's bytes
-    if (buf[0] > packed.length) throw new Error('its coordinates are longer than their size');
+    if (bits.isPastEnd) throw new Error('its coordinates are longer than their size');
   }
 }
 
@@ -408,11 +291,10 @@ async function parseInternal(ctx: RuntimeContext, data: Uint8Array) {
         z: new Float32Array(natoms),
       };
       if (natoms <= MaxPlainAtoms) readPlain(dv, body, coords);
-      else readCompressed(dv, start, data.subarray(body, body + bodySize), coords);
-      for (let c = 0; c < natoms; c++) {
-        coords.x[c] *= 10;
-        coords.y[c] *= 10;
-        coords.z[c] *= 10;
+      else {
+        const packed = new Uint8Array(bodySize + Padding);
+        packed.set(data.subarray(body, body + bodySize));
+        readCompressed(dv, start, packed, coords);
       }
       offset = end;
 

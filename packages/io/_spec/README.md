@@ -93,6 +93,9 @@ MessagePack (the encoder and decoder, and the repr tree's codec on them) is `@mo
 - **Decode on access.** Text values are byte ranges until read; BinaryCIF columns decode on first access (cif.md §4). A
   reader of a big file pays for the columns a model reads, not for the file.
 - **Fixed-column formats count bytes** (`TextByteFixedColumn`): their columns are ASCII, so bytes are characters.
+- **XTC's three packed numbers are divided as one double** up to 53 bits (a box of 200 nm at 1000 steps a nm), over that
+  in digits of 24 bits; bits are read 32 at a time. Why: 1.6 to 2 times as fast as the format's own way, a division a
+  byte. A frame's bytes are copied with zeros after them, so the bits need one check a run, not one a read.
 - **Written here: CIF** (`CifWriter`) **and the gain-map JPEG's container** (`writer/gain-map-jpeg`: the gain map and
   its metadata around JPEGs encoded elsewhere); the other formats are read-only in io.
 
