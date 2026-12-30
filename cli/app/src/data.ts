@@ -92,7 +92,7 @@ export interface FoundData {
   readonly entries: readonly string[];
   /** Numbers in the place of an entry (`entry: '2024'`): perhaps something else. */
   readonly perhaps: readonly string[];
-  /** What looks like an entry in a build's code, where the call that names it has another name. */
+  /** What looks like an entry in a build's code, where `structure` has another name. */
   readonly guessed: readonly string[];
   readonly addresses: readonly string[];
   /** As the page reads them. */
@@ -111,6 +111,12 @@ export function besideScript(code: string, start: number, end: number): boolean 
 
 /** A size or a time in a style (`30px`), which has the form of an entry. */
 const Measure = /^\d+(?:px|r?em|v[hw]|ms|deg|fr|pt|ch)$/i;
+
+/** What a build calls `structure` where it leaves Mol* outside: `import{structure as n}from"https://…"`. */
+const renamed = (code: string) =>
+  [...code.matchAll(/\bimport\s*(?:[\w$]+\s*,\s*)?\{([^{}]*)\}\s*from\b/g)].flatMap(
+    ([, names]) => /(?:^|,)\s*structure\s+as\s+([\w$]+)/.exec(names)?.[1] ?? [],
+  );
 
 /** Whether a build put Mol* itself into this code. */
 export const hasMolstar = (code: string) => code.includes('structure-representation-3d');
@@ -132,6 +138,7 @@ export async function findData(
   const addresses = new Set<string>();
   const files = new Set<string>();
   const outside = new Set<string>();
+  const calls = renamed(code).map((name) => `${name}(`);
   /** The end of the last of `ids: ['1cbs', …`. */
   let list = -1;
   for (const { text: said, start, end } of literalsOf(code)) {
@@ -139,6 +146,10 @@ export async function findData(
     if (own?.has(said)) continue;
     if (own && isEntry(text) && /[a-z]/i.test(text) && !Measure.test(text)) guessed.add(text);
     const before = code.slice(Math.max(0, start - 60), start);
+    // (a short name may be another thing's too, deeper in: so a guess)
+    const call = before.trimEnd();
+    const isCalled = calls.some((c) => call.endsWith(c) && !/[\w$.]/.test(call.at(-c.length - 1) ?? ''));
+    if (isCalled && isEntry(text) && !Measure.test(text)) guessed.add(text);
     const isListed = /\bids["']?\s*:\s*\[\s*$/.test(before) || (list >= 0 && /^\s*,\s*$/.test(code.slice(list, start)));
     list = isListed ? end : -1;
     const isNamed = /\bstructure\(\s*$/.test(before);

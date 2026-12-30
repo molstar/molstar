@@ -391,6 +391,13 @@ it('finds an entry in a build’s code by its form, but for what Mol* itself nam
   expect(found).toMatchObject({ entries: [], guessed: ['1tup'], addresses: [] });
 });
 
+it('an entry is found where a build that leaves Mol* outside calls `structure` by another name', async () => {
+  // (as Vite writes it)
+  const code =
+    'import{mount as e,show as t,structure as n}from"https://cdn.org/molstar-view.js";var r=()=>n(`1tup`,t(`cartoon`)),s=x.n(`1cbs`),u=fn(`2dn1`),w=n(`30px`),v=t(`1abc`);';
+  expect(await findData(code, async () => false)).toMatchObject({ entries: [], guessed: ['1tup'] });
+});
+
 it('knows the ready-made file on any host', () => {
   expect(molstarAddress('https://cdn.jsdelivr.net/npm/molstar@6.0.0/build/view/molstar-view.js')).toEqual({
     version: '6.0.0',
