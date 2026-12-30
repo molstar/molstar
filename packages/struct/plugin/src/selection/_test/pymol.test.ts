@@ -271,3 +271,17 @@ describe('the documentation page', () => {
     expect(p.plugin.targets.resolve({ select: { query, language } } as never).count.residues).toBe(16);
   });
 });
+
+it.each(['water', 'solvent', 'ligand', 'polymer'])(
+  'near something, a word (%s) is its atoms, each by itself',
+  (word) => {
+    const near = (radius: number) => count(`${word} and (all within ${radius} of resi 111)`);
+    expect(count(`${word} within 4 of resi 111`)).toEqual(near(4));
+    expect(near(4)).not.toEqual(count(word));
+    const [all] = count(word);
+    // (`beyond` and `near_to` leave the target itself out)
+    const [own] = count(`${word} and resi 111`);
+    expect(count(`${word} near_to 4 of resi 111`)[0]).toBe(near(4)[0] - own);
+    expect(count(`${word} beyond 4 of resi 111`)[0]).toBe(all - near(4)[0]);
+  },
+);
