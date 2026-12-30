@@ -227,5 +227,9 @@ default: a scene from photographs), or they add their light (a volume fitted as 
 - **A window moved draws the frame, the splats with it.** Why: a sum kept would have to know that the camera, the depth,
   the jitter of a sample and every value are the same.
 - **Light adds no alpha**: a pass that skips an empty texel of the transparent image tests all of it, not its alpha.
+- **In front of a depth `t` is `Φ((t - t*)/s)` of a splat's light**, `t*` its brightest point on the ray, `s` its
+  deviation along it: at the opaque depth, the near and far planes, and where the ray enters and leaves a clip object
+  (`lightShare`), in place of a test at the center. Exact for planes, and for one object of any shape; of several holes
+  the overlap is taken off twice.
 - **Left out**: the constant background (a window's start), fog, light dimmed by what is transparent before it, the
   colors of themes, marks, overpaint and view-dependent color in light.

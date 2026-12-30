@@ -43,6 +43,11 @@ varying vec3 vSplatSh;
 #if defined(dLightRay)
     /** the light along the ray through the center per channel, in its scale (\`uSplatLightScale\`) */
     varying vec4 vSplatLight;
+    /**
+     * a standard deviation along the ray, away from the viewer: xyz a step in model space, w its depth; the varyings of
+     * the position (\`vViewPosition\`, \`vModelPosition\`) the brightest point on the ray
+     */
+    varying vec4 vSplatRay;
 #endif
 
 #if defined(dSplatEncoding_sog)
@@ -301,6 +306,14 @@ void main(){
             vec4 density = vec4(vSplatOpacity, 0.0, 0.0, 0.0);
         #endif
         vSplatLight = density * integral * uSplatLightScale;
+
+        // the light along the ray: a Gaussian about its brightest point, which is off the center's depth by what the
+        // depth goes with the place on screen (\`cz\`, of the dilated covariance)
+        vec3 tvz = cross(tv, tz3);
+        vec3 tuz = cross(tu, tz3);
+        float volume = dot(tuv, tz3);
+        float sz = sqrt(max((volume * volume + 0.3 * (dot(tvz, tvz) + dot(tuz, tuz)) + 0.09 * dot(tz3, tz3)) / det2, 1e-20));
+        vec2 cz = vec2(dot(tu, tz3), dot(tv, tz3));
     #endif
     vec2 sigma = sqrt(vec2(lambda1, lambda2));
     vec2 extent = uKernelSize * sigma;
@@ -309,6 +322,15 @@ void main(){
     #endif
     vec2 offset = mapping.x * extent.x * axis + mapping.y * extent.y * vec2(-axis.y, axis.x);
     vQuad = mapping * extent / sigma;
+    #if defined(dLightRay)
+        float dz = dot(vQuad / sigma, vec2(dot(cz, axis), dot(cz, vec2(-axis.y, axis.x))));
+        vec3 brightest = vec3((offset.x - J[2][0] * dz) / J[0][0], (offset.y - J[2][1] * dz) / J[1][1], dz);
+        // from the view's axes to the model's: the view turns and moves, no more
+        mat3 toModel = transpose3(mat3(uView[0].xyz, uView[1].xyz, uView[2].xyz));
+        vViewPosition += brightest;
+        vModelPosition += toModel * brightest;
+        vSplatRay = vec4(toModel * (ray * vec3(sz, sz, -sz)), sz);
+    #endif
 
     gl_Position = uProjection * mvPosition;
     gl_Position.xy += 2.0 * offset / uViewport.zw * gl_Position.w;
@@ -324,8 +346,8 @@ void main(){
         }
     #endif
 
-    #if defined(dClipVariant_pixel) && defined(dClipObjects)
-        // pixel clipping: a splat tested at its center; the ghost pass (\`uClipGhost\`) keeps what the clip objects remove
+    #if defined(dClipVariant_pixel) && defined(dClipObjects) && !defined(dLightRay)
+        // pixel clipping: a splat tested at its center (light by its share on either side, in the fragment stage); the ghost pass (\`uClipGhost\`) keeps what the clip objects remove
         if (clipTest(vModelPosition / uModelScale) != uClipGhost) {
             gl_Position.z = 2.0 * gl_Position.w;
         }

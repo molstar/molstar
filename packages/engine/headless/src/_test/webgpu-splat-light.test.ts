@@ -11,6 +11,8 @@ import { ParamDefinition as PD } from '@molstar/core/util/param-definition';
 import { GaussianSplats } from '@molstar/graphics/geo/geometry/gaussian-splats/gaussian-splats';
 import { setSplat } from '@molstar/graphics/geo/geometry/gaussian-splats/splat-data';
 import { int32ToFloatBits } from '@molstar/graphics/geo/geometry/center-group';
+import { Mesh } from '@molstar/graphics/geo/geometry/mesh/mesh';
+import { MeshBuilder } from '@molstar/graphics/geo/geometry/mesh/mesh-builder';
 import * as Shape from '@molstar/graphics/geo/shape/shape';
 import { ShapeRepresentation } from '@molstar/graphics/repr/shape/representation';
 import type { PostprocessingProps } from '@molstar/graphics/canvas3d/passes/postprocessing';
@@ -66,6 +68,28 @@ function lightRepr(list: Splat[], scale: number) {
   );
 }
 
+/** A black square across the view in the plane at `z` */
+function wallRepr(z: number) {
+  const builder = MeshBuilder.createState(8, 8);
+  builder.currentGroup = 0;
+  const corners = [-50, -50, 50, -50, 50, 50, -50, 50];
+  const at = (i: number) => Vec3.create(corners[i * 2], corners[i * 2 + 1], z);
+  MeshBuilder.addTriangle(builder, at(0), at(1), at(2));
+  MeshBuilder.addTriangle(builder, at(2), at(3), at(0));
+  return ShapeRepresentation(
+    () =>
+      Shape.create(
+        'wall',
+        {},
+        MeshBuilder.getMesh(builder),
+        () => Color(0x000000),
+        () => 1,
+        () => 'wall',
+      ),
+    Mesh.Utils,
+  );
+}
+
 const Sqrt2Pi = Math.sqrt(2 * Math.PI);
 
 const rotationOf = ({ q }: Splat) => Mat3.fromMat4(Mat3(), Mat4.fromQuat(Mat4(), q ?? Quat.identity()));
@@ -108,10 +132,17 @@ describe.skipIf(!WebGPU.module)('gaussian splats that add light on WebGPU', () =
     radius?: number;
     channels?: Channel[];
     props?: Partial<PD.Values<GaussianSplats.Params>>;
+    /** a black square in the plane z = `surface`, across the view */
+    surface?: number;
+    /** done with the scene drawn, before it is removed */
+    then?: () => Promise<void>;
   }
 
   /** The image of `list` seen along -z, one sample a pixel; and the pixels a unit */
-  async function render(list: Splat[], { scale, radius = 10, channels = [White], props: more }: Options) {
+  async function render(
+    list: Splat[],
+    { scale, radius = 10, channels = [White], props: more, surface, then }: Options,
+  ) {
     const canvas = plugin.canvas3d!;
     const repr = lightRepr(list, scale);
     const props: PD.Values<GaussianSplats.Params> = {
@@ -121,7 +152,10 @@ describe.skipIf(!WebGPU.module)('gaussian splats that add light on WebGPU', () =
       ...more,
     };
     await repr.createOrUpdate(props, {}).run();
+    const wall = surface === undefined ? undefined : wallRepr(surface);
+    await wall?.createOrUpdate({ ignoreLight: true }, {}).run();
     canvas.add(repr);
+    if (wall) canvas.add(wall);
     canvas.commit(true);
     try {
       const { camera, graphics } = canvas;
@@ -132,10 +166,13 @@ describe.skipIf(!WebGPU.module)('gaussian splats that add light on WebGPU', () =
       await draw();
       await graphics.resources.pending.whenReady();
       const image = await draw();
+      await then?.();
       expect(graphics.takeErrors?.() ?? []).toEqual([]);
       return { data: image.data, pxPerUnit: Size / 2 / radius };
     } finally {
       canvas.remove(repr);
+      if (wall) canvas.remove(wall);
+      wall?.destroy();
       canvas.commit(true);
       repr.destroy();
     }
@@ -265,4 +302,64 @@ describe.skipIf(!WebGPU.module)('gaussian splats that add light on WebGPU', () =
     expect(r2 / 255).toBeCloseTo(0.5 * Math.exp(-2), 1);
     expect(b2).toBe(0);
   }, 60_000);
+
+  // long and turned: its brightest points on the rays are not at its center's depth
+  const tilted: Splat = {
+    scale: Vec3.create(3, 1, 1),
+    q: Quat.setAxisAngle(Quat(), Vec3.unitY, Math.PI / 4),
+    density: 0.5,
+  };
+
+  /** The light of `tilted` in front of the plane z = 0, summed along the ray at pixel `x` of the middle row */
+  function lightInFront(x: number, pxPerUnit: number) {
+    const R = rotationOf(tilted);
+    const px = (x + 0.5 - Size / 2) / pxPerUnit;
+    const py = -0.5 / pxPerUnit;
+    const step = 0.02;
+    let sum = 0;
+    for (let z = step / 2; z < 15; z += step) {
+      let d2 = 0;
+      for (let c = 0; c < 3; ++c) {
+        d2 += ((R[c * 3] * px + R[c * 3 + 1] * py + R[c * 3 + 2] * z) / tilted.scale[c]) ** 2;
+      }
+      sum += (tilted.density as number) * Math.exp(-0.5 * d2) * step;
+    }
+    return sum;
+  }
+
+  it('a surface through a splat hides the light behind it, half at its middle; a clip plane likewise', {
+    tags: ['medium'],
+    timeout: 60_000,
+  }, async () => {
+    const scale = 3;
+    const whole = channel((await render([tilted], { scale })).data, 0, scale);
+    const plane = {
+      type: 'plane' as const,
+      invert: false,
+      position: Vec3(),
+      // the plane's normal along the view
+      rotation: { axis: Vec3.create(1, 0, 0), angle: 90 },
+      scale: Vec3.create(1, 1, 1),
+      transform: Mat4.identity(),
+    };
+    const clip = (invert: boolean) => ({
+      props: { clip: { variant: 'pixel' as const, objects: [{ ...plane, invert }] } },
+    });
+    const { data, pxPerUnit } = await render([tilted], { scale, surface: 0 });
+    const walled = channel(data, 0, scale);
+    const sides = [];
+    for (const invert of [false, true]) {
+      sides.push(channel((await render([tilted], { scale, ...clip(invert) })).data, 0, scale));
+    }
+    const row = (Size / 2) * Size;
+    expect(walled[row + Size / 2] / whole[row + Size / 2]).toBeCloseTo(0.5, 1);
+    // which side the plane keeps: the one in front as much as the surface leaves
+    const front = sum(sides[0].slice(row + 80, row + 90)) > sum(walled.slice(row + 80, row + 90)) * 1.5 ? 1 : 0;
+    for (let x = 30; x < 100; x += 6) {
+      expect(Math.abs(walled[row + x] - lightInFront(x, pxPerUnit))).toBeLessThan(0.05);
+      expect(Math.abs(sides[front][row + x] - walled[row + x])).toBeLessThan(0.05);
+      // the two sides make the whole
+      expect(Math.abs(sides[0][row + x] + sides[1][row + x] - whole[row + x])).toBeLessThan(0.05);
+    }
+  });
 });

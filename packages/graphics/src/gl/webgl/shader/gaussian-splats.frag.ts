@@ -42,6 +42,54 @@ varying float vSplatOpacity;
 varying vec3 vSplatSh;
 #if defined(dLightRay)
     varying vec4 vSplatLight;
+    varying vec4 vSplatRay;
+
+    /** the standard normal's integral up to \`x\` (Abramowitz and Stegun 7.1.25, within 1.3e-5) */
+    float normalShare(const in float x) {
+        float z = abs(x) * 0.7071067811865476;
+        float t = 1.0 / (1.0 + 0.47047 * z);
+        float tail = 0.5 * t * (0.3480242 + t * (-0.0958798 + t * 0.7478556)) * exp(-z * z);
+        return x < 0.0 ? tail : 1.0 - tail;
+    }
+
+    /** the share of the splat's light along the ray that is seen: between the near plane and \`depth\`, not clipped */
+    float lightShare(const in float depth) {
+        // in standard deviations from the brightest point, away from the viewer
+        float front = (vViewPosition.z + uNear) / vSplatRay.w;
+        float back = (vViewPosition.z - depth) / vSplatRay.w;
+        #if defined(dClipVariant_pixel) && defined(dClipObjects)
+            // the clip objects' intervals on four either way: outside it is as at the end
+            vec3 pFront = (vModelPosition - 4.0 * vSplatRay.xyz) / uModelScale;
+            vec3 pBack = (vModelPosition + 4.0 * vSplatRay.xyz) / uModelScale;
+            // what is kept, and what is cut out of it: exact for one object within the ray, for several that overlap
+            // there as if they did not
+            float cut = 0.0;
+            for (int i = 0; i < uClipObjectCount; ++i) {
+                if (clipIgnored(i)) continue;
+                vec2 iv = clipObjectInterval(uClipObjectFrame[i], uClipObjectShape[i], pFront, pBack);
+                bool inverted = clipInverted(uClipObjectShape[i]);
+                if (iv.x >= iv.y) {
+                    if (inverted) return 0.0;
+                    continue;
+                }
+                float a = iv.x <= 0.0 ? -1e6 : iv.x * 8.0 - 4.0;
+                float b = iv.y >= 1.0 ? 1e6 : iv.y * 8.0 - 4.0;
+                if (inverted) {
+                    front = max(front, a);
+                    back = min(back, b);
+                } else if (a <= front) {
+                    front = max(front, b);
+                } else if (b >= back) {
+                    back = min(back, a);
+                } else {
+                    cut += normalShare(b) - normalShare(a);
+                }
+            }
+            return max(normalShare(back) - normalShare(front) - cut, 0.0);
+        #else
+            return max(normalShare(back) - normalShare(front), 0.0);
+        #endif
+    }
 #endif
 
 void main(){
@@ -63,8 +111,9 @@ void main(){
     float falloff = exp(-0.5 * dot(vQuad, vQuad));
     #if defined(dLightRay) && defined(dRenderVariant_color)
         // the light, blended one onto another whatever the order; the object's opacity and transparency a factor, its
-        // colors none (its channel's)
-        gl_FragColor = vSplatLight * (falloff * material.a);
+        // colors none (its channel's). Behind an opaque surface as much of it as lies in front of that
+        float surface = depthToViewZ(uIsOrtho, getDepth(gl_FragCoord.xy / uDrawingBufferSize), uNear, uFar);
+        gl_FragColor = vSplatLight * (falloff * material.a * lightShare(surface));
         return;
     #endif
 

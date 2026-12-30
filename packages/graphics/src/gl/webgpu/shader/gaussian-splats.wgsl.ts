@@ -5,7 +5,7 @@
  * @author David Sehnal <david.sehnal@gmail.com>
  */
 
-import { clip_functions_wgsl, clip_instance_wgsl } from './chunks/clip.wgsl.js';
+import { clip_flag_wgsl, clip_functions_wgsl, clip_instance_wgsl } from './chunks/clip.wgsl.js';
 import { segment_wgsl } from './chunks/segment.wgsl.js';
 import { common_wgsl } from './chunks/common.wgsl.js';
 import {
@@ -56,6 +56,9 @@ ${vertex_output_wgsl(`    @location(9) vQuad: vec2<f32>,
 #if defined(dLightRay)
     // the light along the ray through the center per channel, in its scale (\`uSplatLightScale\`)
     @location(12) @interpolate(flat) vSplatLight: vec4<f32>,
+    // a standard deviation along the ray, away from the viewer: xyz a step in model space, w its depth; the positions
+    // (\`vViewPosition\`, \`vModelPosition\`) the brightest point on the ray
+    @location(13) @interpolate(flat) vSplatRay: vec4<f32>,
 #endif`)}
 ${fragment_output_wgsl()}
 
@@ -329,6 +332,14 @@ fn vertexMain(in: VertexInput) -> VertexOutput {
             let density = vec4<f32>(out.vSplatOpacity, 0.0, 0.0, 0.0);
         #endif
         out.vSplatLight = density * integral * uObject.uSplatLightScale;
+
+        // the light along the ray: a Gaussian about its brightest point, which is off the center's depth by what the
+        // depth goes with the place on screen (\`cz\`, of the dilated covariance)
+        let tvz = cross(tv, tz3);
+        let tuz = cross(tu, tz3);
+        let volume = dot(tuv, tz3);
+        let sz = sqrt(max((volume * volume + 0.3 * (dot(tvz, tvz) + dot(tuz, tuz)) + 0.09 * dot(tz3, tz3)) / det2, 1e-20));
+        let cz = vec2<f32>(dot(tu, tz3), dot(tv, tz3));
     #endif
     let sigma = sqrt(vec2<f32>(lambda1, lambda2));
     var extent = uObject.uKernelSize * sigma;
@@ -337,6 +348,15 @@ fn vertexMain(in: VertexInput) -> VertexOutput {
     #endif
     let offset = mapping.x * extent.x * axis + mapping.y * extent.y * vec2<f32>(-axis.y, axis.x);
     out.vQuad = mapping * extent / sigma;
+    #if defined(dLightRay)
+        let dz = dot(out.vQuad / sigma, vec2<f32>(dot(cz, axis), dot(cz, vec2<f32>(-axis.y, axis.x))));
+        let brightest = vec3<f32>((offset.x - J[2][0] * dz) / J[0][0], (offset.y - J[2][1] * dz) / J[1][1], dz);
+        // from the view's axes to the model's: the view turns and moves, no more
+        let toModel = transpose(mat3x3<f32>(uGlobal.uView[0].xyz, uGlobal.uView[1].xyz, uGlobal.uView[2].xyz));
+        out.vViewPosition += brightest;
+        out.vModelPosition += toModel * brightest;
+        out.vSplatRay = vec4<f32>(toModel * (ray * vec3<f32>(sz, sz, -sz)), sz);
+    #endif
 
     let p = projection * mvPosition;
     out.position = vec4<f32>(p.xy + 2.0 * offset / viewport.zw * p.w, p.zw);
@@ -351,8 +371,8 @@ fn vertexMain(in: VertexInput) -> VertexOutput {
             out.position.z = 0.5 * out.position.w;
         }
     #endif
-    #if defined(dClipVariant_pixel) && defined(dClipObjects)
-        // pixel clipping: a splat tested at its center; the ghost pass (\`uClipGhost\`) keeps what the clip objects remove
+    #if defined(dClipVariant_pixel) && defined(dClipObjects) && !defined(dLightRay)
+        // pixel clipping: a splat tested at its center (light by its share on either side, in the fragment stage); the ghost pass (\`uClipGhost\`) keeps what the clip objects remove
         if (clipTest(out.vModelPosition / uGlobal.uModelScale, clipFlag) != (uGlobal.uClipGhost != 0u)) {
             out.position.z = 2.0 * out.position.w;
         }
@@ -360,6 +380,60 @@ fn vertexMain(in: VertexInput) -> VertexOutput {
     ${clip_instance_wgsl}
     return out;
 }
+
+#if defined(dLightRay)
+    /** the standard normal's integral up to \`x\` (Abramowitz and Stegun 7.1.25, within 1.3e-5) */
+    fn normalShare(x: f32) -> f32 {
+        let z = abs(x) * 0.7071067811865476;
+        let t = 1.0 / (1.0 + 0.47047 * z);
+        let tail = 0.5 * t * (0.3480242 + t * (-0.0958798 + t * 0.7478556)) * exp(-z * z);
+        return select(1.0 - tail, tail, x < 0.0);
+    }
+
+    /** the share of the splat's light along the ray that is seen: between the near plane and \`depth\`, not clipped */
+    fn lightShare(in: VertexOutput, depth: f32) -> f32 {
+        // in standard deviations from the brightest point, away from the viewer
+        var front = (in.vViewPosition.z + uGlobal.uNear) / in.vSplatRay.w;
+        var back = (in.vViewPosition.z - depth) / in.vSplatRay.w;
+        #if defined(dClipVariant_pixel) && defined(dClipObjects)
+            ${clip_flag_wgsl('in.vMarkerClipping.y')}
+            // the clip objects' intervals on four either way: outside it is as at the end
+            let pFront = (in.vModelPosition - 4.0 * in.vSplatRay.xyz) / uGlobal.uModelScale;
+            let pBack = (in.vModelPosition + 4.0 * in.vSplatRay.xyz) / uGlobal.uModelScale;
+            // what is kept, and what is cut out of it: exact for one object within the ray, for several that overlap
+            // there as if they did not
+            var cut = 0.0;
+            for (var i = 0; i < oClipObjectCount; i++) {
+                if (clipIgnored(i, clipFlag)) {
+                    continue;
+                }
+                let iv = clipObjectInterval(i, pFront, pBack);
+                let inverted = isClipObjectInverted(i);
+                if (iv.x >= iv.y) {
+                    if (inverted) {
+                        return 0.0;
+                    }
+                    continue;
+                }
+                let a = select(iv.x * 8.0 - 4.0, -1e6, iv.x <= 0.0);
+                let b = select(iv.y * 8.0 - 4.0, 1e6, iv.y >= 1.0);
+                if (inverted) {
+                    front = max(front, a);
+                    back = min(back, b);
+                } else if (a <= front) {
+                    front = max(front, b);
+                } else if (b >= back) {
+                    back = min(back, a);
+                } else {
+                    cut += normalShare(b) - normalShare(a);
+                }
+            }
+            return max(normalShare(back) - normalShare(front) - cut, 0.0);
+        #else
+            return max(normalShare(back) - normalShare(front), 0.0);
+        #endif
+    }
+#endif
 
 @fragment
 fn fragmentMain(in: VertexOutput) -> FragmentOutput {
@@ -387,8 +461,10 @@ fn fragmentMain(in: VertexOutput) -> FragmentOutput {
     let falloff = exp(-0.5 * dot(in.vQuad, in.vQuad));
     #if defined(dLightRay) && defined(dRenderVariant_color)
         // the light, blended one onto another whatever the order; the object's opacity and transparency a factor, its
-        // colors none (its channel's)
-        out.color = in.vSplatLight * (falloff * material.a);
+        // colors none (its channel's). Behind an opaque surface as much of it as lies in front of that
+        let opaqueDepth = textureLoad(tDepth, min(vec2<i32>(in.position.xy), vec2<i32>(textureDimensions(tDepth)) - 1), 0);
+        let surface = depthToViewZ(uGlobal.uIsOrtho, opaqueDepth, uGlobal.uNear, uGlobal.uFar);
+        out.color = in.vSplatLight * (falloff * material.a * lightShare(in, surface));
     #else
     // the Gaussian's falloff times the splat's opacity, in every variant (picked where it is seen); light has none
     #if defined(dSplatLight)
