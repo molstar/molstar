@@ -128,8 +128,11 @@ Export, **Standalone app**: a scene and its snapshots as a zip or an `.html`.
   fits: a story that came as one goes out as one.
 - **What was made by hand in the viewer is data beside the script**, a session file: Struct\* saves any scene so today, with
   its steps and texts. The app opens it and builds on it; nobody writes or reads it by hand.
-- **Two things the session lacks**: the files it read by address (tried: it does not open with no network), so
-  `session.save` gains `hold: 'all'`; and the story's title (its spec says so).
+- **The files a session read by address go in the page's table, beside it** (Files, above): `pack` of a session and the
+  export both put them there. Changed while building (it was `session.save` with `hold: 'all'`): the table does it with no
+  change to the session, and a session that says what an `https:` address holds would let any file somebody opens decide
+  what the viewer reads there afterwards.
+- **The session keeps its story's title** (it was lost).
 - **A session is a scene an app can show**: `mount('app', { session })`, and `<mvs-story>` opens one. Then an exported
   scene can stand in a UI of one's own, its steps by `snapshot.next`, and is not only a fixed page.
 - **What the page's plugin cannot draw** (an extension's cells) is said before the save, by name, not found out later.
@@ -209,7 +212,7 @@ to an agent and what came of it.
 | `@molstar/app-cli` (new) | the steps and `pack`: esbuild, the disk, the browser |
 | `@molstar/mvs-builder` | every address a document names, its texts and animation too; one that fails is told, not thrown |
 | `@molstar/struct-viewer` | `assets` in `createStructCanvas` |
-| `@molstar/struct-plugin` | `PackedAssets`; `hold: 'all'`, the title; a session as a scene |
+| `@molstar/struct-plugin` | `PackedAssets`; the title in a session; what a session reads (`sessionReads`); a session as a scene |
 | `molstar`, `@molstar/mvs-stories` | `molstar.files`; the element's one-file script |
 
 One maker for both, so an app from the viewer and one from the command are the same thing.

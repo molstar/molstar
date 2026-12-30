@@ -52,7 +52,7 @@ export function documentAddresses(data: MVSData): DocumentAddress[] {
   };
   const told = (metadata: { description?: string; description_format?: string } | undefined) => {
     if (typeof metadata?.description !== 'string' || metadata.description_format === 'plaintext') return;
-    for (const { address, by } of filesOfText(metadata.description)) add(by, address);
+    for (const { address, by } of textAddresses(metadata.description)) add(by, address);
   };
   told(data.metadata);
   if (data.kind === 'multiple')
@@ -66,14 +66,14 @@ export function documentAddresses(data: MVSData): DocumentAddress[] {
   return [...found.values()];
 }
 
-/** What the commands of a link play: `play-audio=…`, `toggle-audio=…`, `cmd=audio.play&src=…`. */
-function soundsOf(args: ReadonlyMap<string, unknown>): unknown[] {
+/** What the commands of a link, or of a scene as it loads, play: `play-audio=…`, `toggle-audio=…`, `cmd=audio.play&src=…`. */
+export function soundsOf(args: ReadonlyMap<string, unknown>): unknown[] {
   const isCommand = String(args.get('cmd') ?? '').startsWith('audio.');
   return [args.get('play-audio'), args.get('toggle-audio'), isCommand ? args.get('src') : undefined];
 }
 
 /** The pictures (`![alt](address)`) and sounds (`[words](!play-audio=address)`) of a Markdown text, in one pass. */
-function filesOfText(text: string): { address: string; by: 'picture' | 'sound' }[] {
+export function textAddresses(text: string): { address: string; by: 'picture' | 'sound' }[] {
   const out: { address: string; by: 'picture' | 'sound' }[] = [];
   let isPicture = false;
   // (what is written as code is only shown)

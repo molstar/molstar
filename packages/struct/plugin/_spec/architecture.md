@@ -17,13 +17,14 @@ Part of the specification indexed in [README.md](README.md).
   `@molstar/struct-plugin/features/{measurement,superposition,trajectory,tools}` (one feature alone, as `/default` gives
   it: its folder's `entry.ts`, no internals; `tools/index.ts`), `@molstar/struct-plugin/features/camera/headless`
   (framing as a value, with no view: for an extension that makes its camera so), `@molstar/struct-plugin/loci`
-  (`toLoci`), `@molstar/struct-plugin/session-io` (`sessionCodecs`, `translateV5`), `@molstar/struct-plugin/testing`
-  (Node: `testStructPlugin`, `fixtureAssets`, `manualClock`), `@molstar/struct-plugin/testing-canvas` (a view with no
-  GPU: `standInCanvasHost`, `fakeImagePass`), `@molstar/struct-plugin/commands/menu` (`createStructMenu`: the command
-  menu's model, plugin › Commands › Menu), and, from `@molstar/engine-headless`, `headless-canvas-host`
-  (`headlessCanvasHost`: Node's renderer, apart so a browser bundle never resolves the native modules; the port's types,
-  `CanvasHost`, are that package's `canvas-host`, re-exported from the root as `attachCanvas`'s parameter). A host
-  imports these entries only.
+  (`toLoci`), `@molstar/struct-plugin/session-io` (`sessionCodecs`, `translateV5`, `sessionTree`, `sessionReads`),
+  `@molstar/struct-plugin/session-scene` (`SavedSession`: plugin › Loading › A scene in a page),
+  `@molstar/struct-plugin/testing` (Node: `testStructPlugin`, `fixtureAssets`, `manualClock`),
+  `@molstar/struct-plugin/testing-canvas` (a view with no GPU: `standInCanvasHost`, `fakeImagePass`),
+  `@molstar/struct-plugin/commands/menu` (`createStructMenu`: the command menu's model, plugin › Commands › Menu), and,
+  from `@molstar/engine-headless`, `headless-canvas-host` (`headlessCanvasHost`: Node's renderer, apart so a browser
+  bundle never resolves the native modules; the port's types, `CanvasHost`, are that package's `canvas-host`,
+  re-exported from the root as `attachCanvas`'s parameter). A host imports these entries only.
 - **An extension's entries**: `/extension` (what its loaded part uses beyond the root: `StructEngineContext`, the
   scene's cell edits, `propertiesNodeOf`, `decoratedParent`, `LoadedStructure`, and for a scene of its own `entryOf`,
   `accessionOf`, `entryFile`, `structureOfNode`: plugin › Loading › A scene in a page; its stub imports the root alone),
@@ -92,7 +93,7 @@ together.
 | **`/loci`**                                                                                                                                                                                                                                          |                                                                                                                                                               |                                                                        |      |
 | `toLoci(plugin, resolved)`                                                                                                                                                                                                                           | a resolved target's atoms as the engine's `StructureElement.Loci`, by structure                                                                               | `loci.ts`                                                              | V    |
 | **`/session-io`**                                                                                                                                                                                                                                    |                                                                                                                                                               |                                                                        |      |
-| `sessionCodecs`, `translateV5`                                                                                                                                                                                                                       | a session's codecs; a v5 state translated headless                                                                                                            | `session/codecs.ts`, `session/v5.ts`                                   | V    |
+| `sessionCodecs`, `translateV5`, `sessionTree`, `sessionReads`                                                                                                                                                                                        | a session's codecs; a v5 state translated headless; a file's tree; what a session reads that is not in its file                                               | `session/codecs.ts`, `session/v5.ts`                                   | V    |
 
 - **Extending a table** (`StructCommandTable`, `StructModels`, `StructBehaviorTable`, `StructEventTable`) is a
   `declare module '@molstar/struct-plugin'`: the root re-exports the interfaces, and TypeScript merges through it. A

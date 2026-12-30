@@ -10,6 +10,7 @@
 import { derive, type ReadonlyState, State } from '@molstar/core/reactive';
 import type { LoadMvsResult, StructPlugin } from '@molstar/struct-plugin';
 import type {} from '@molstar/struct-plugin/default';
+import { isSessionAddress } from '@molstar/struct-plugin/session-scene';
 import { sentence, whyNotRead } from './words.js';
 
 /** A document's text or bytes, or its address; `read` when it is made only as it is opened (an example). */
@@ -17,6 +18,9 @@ export type StorySource =
   | { readonly data: string | Uint8Array }
   | { readonly url: string }
   | { readonly read: () => Promise<string> };
+
+/** Whether a story is a session saved from the viewer, told by its address. */
+export const isSessionSource = (source: StorySource): boolean => 'url' in source && isSessionAddress(source.url);
 
 /** The step in the address: what it names now, and how the page says the one shown. */
 export interface StepPlace {
@@ -133,6 +137,7 @@ export class StoryReader {
     try {
       const from = 'read' in source ? { data: await source.read() } : source;
       const firstSnapshot = plugin.models.snapshots.current.value ?? options.step?.named.value;
+      if ('url' in from && isSessionSource(from)) return await this.#openSession(from.url, firstSnapshot);
       const background = options.background?.();
       const r = await plugin.api.data.loadMvs(
         {
@@ -161,6 +166,21 @@ export class StoryReader {
       if (!this.#isDisposed)
         this.#opening.set({ kind: 'failed', why: sentence(e instanceof Error ? e.message : String(e)) });
     }
+  }
+
+  /** A session's story, at its first step wherever it was when it was saved. */
+  async #openSession(url: string, first: string | undefined): Promise<void> {
+    const { commands, models } = this.plugin;
+    const origin = this.options.readBy ?? 'url';
+    const r = await commands.run('session.open', { url, confirm: true }, { origin });
+    if (this.#isDisposed) return;
+    const failed = (why: string) => this.#opening.set({ kind: 'failed', why });
+    if (!r.ok) return failed(r.code === 'aborted' ? 'It was stopped.' : whyNotRead(sentence(r.message), url));
+    const { steps, current } = models.snapshots;
+    if (!steps.value.length) return failed('This session has no steps to tell: a scene alone is shown by `mount`.');
+    const step = steps.value.find((s) => s.key === first) ?? steps.value[0];
+    if (step.key !== current.value) await commands.run('snapshot.apply', { key: step.key }, { origin });
+    if (!this.#isDisposed) this.#opening.set({ kind: 'open' });
   }
 
   /** The step before (-1) or after (1); none past the ends, unless the steps go round. */

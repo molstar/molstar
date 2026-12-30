@@ -7,7 +7,7 @@
 
 import { expect, it } from 'vitest';
 import { redactText } from '../../security/text.js';
-import { keysOf, mayHoldPassword, withoutPassword, withoutPasswords } from '../addresses.js';
+import { keysOf, mayHoldPassword, sessionReads, withoutPassword, withoutPasswords } from '../addresses.js';
 
 // What a session's file may hold of an address (plugin › Security › Redaction).
 
@@ -42,6 +42,36 @@ it.each([
   ].map((kept) => [kept, kept]),
 ])('%s is saved as %s', (address, saved) => {
   expect(withoutPassword(address)).toBe(saved);
+});
+
+it('what a session reads that is not in it: its addresses, once; the texts and commands of its steps', () => {
+  const url = 'https://a.test/x.cif';
+  const step = (params: object) => ({ kind: 'step', params });
+  const reads = sessionReads({
+    kind: 'session',
+    children: [
+      {
+        kind: 'data',
+        children: [
+          { kind: 'download', params: { url } },
+          { kind: 'download', params: { url: './y' } },
+        ],
+      },
+      {
+        kind: 'snapshots',
+        children: [
+          step({ description: 'One', source: 'https://a.test/story.mvsj', tree: { params: { url } } }),
+          step({ description: '![no](x)', 'description-format': 'plaintext' }),
+          step({ engine: { onLoadMarkdownCommands: { 'play-audio': 'https://a.test/s.mp3' } } }),
+        ],
+      },
+    ],
+  } as never);
+  expect(reads).toEqual({
+    addresses: [url],
+    texts: ['One'],
+    onLoad: [{ 'play-audio': 'https://a.test/s.mp3' }],
+  });
 });
 
 it('a tree is written anew only where one was', () => {

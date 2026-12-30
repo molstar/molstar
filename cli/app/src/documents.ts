@@ -4,13 +4,15 @@
  * @author David Sehnal <david.sehnal@gmail.com>
  */
 
-// The files a MolViewSpec document reads: its structures and maps, the pictures and sounds of its texts.
+// The files a scene reads, a MolViewSpec document or a session of the viewer: its structures and maps, the pictures and
+// sounds of its texts.
 
 import { Task } from '@molstar/core/task';
 import { unzip } from '@molstar/core/util/zip/zip';
 import type { DataFile } from '@molstar/app-builder-extension';
 import type { MVSData } from '@molstar/mvs-builder';
-import { documentAddresses } from '@molstar/mvs-builder/addresses';
+import { documentAddresses, soundsOf, textAddresses } from '@molstar/mvs-builder/addresses';
+import { sessionReads, sessionTree } from '@molstar/struct-plugin/session-io';
 import { ExitCode, Failure, messageOf } from './failure.js';
 
 /** Stands for the page's folder, as in the page (`PackedBase` of `@molstar/struct-plugin/packed-files`). */
@@ -18,6 +20,9 @@ const Page = 'https://packed.invalid/';
 
 /** Whether an address is of a document, by its name. */
 export const isDocument = (address: string) => /\.mvs[jx]$/i.test(address.replace(/[?#].*$/, ''));
+
+/** Whether an address is of a session saved from the viewer, by its name. */
+export const isSession = (address: string) => /\.mol(?:s?[jx])$/i.test(address.replace(/[?#].*$/, ''));
 
 export interface NamedFile {
   /** As the page reads it: absolute, or from the page (`./data/1.cif`). */
@@ -65,6 +70,29 @@ export function namedByDocument(
     found.set(named, { address: named, by: by === 'node' ? where : `the text of ${where}` });
   }
   return [...found.values()];
+}
+
+/** A session: what it is called, its steps, and the files it reads that are not in it. */
+export async function readSession({ address, bytes }: Pick<DataFile, 'address' | 'bytes'>) {
+  try {
+    const root = await sessionTree(bytes);
+    const { addresses, texts, onLoad } = sessionReads(root);
+    const named = new Map<string, NamedFile>(addresses.map((a) => [a, { address: a, by: address }]));
+    const told = [
+      ...texts.flatMap((t) => textAddresses(t).map((f) => f.address)),
+      ...onLoad.flatMap((c) => soundsOf(new Map(Object.entries(c))).map(String)),
+    ];
+    for (const a of told)
+      if (/^https?:/i.test(a) && !named.has(a)) named.set(a, { address: a, by: `a text of ${address}` });
+    const title = root.params?.title;
+    return {
+      ...(typeof title === 'string' && title.trim() ? { title: title.trim() } : {}),
+      steps: root.children?.find((c) => c.kind === 'snapshots')?.children?.length ?? 0,
+      files: [...named.values()],
+    };
+  } catch (e) {
+    throw new Failure(`${address} is no session of the viewer: ${messageOf(e)}`, ExitCode.Io);
+  }
 }
 
 function decoded(path: string): string {

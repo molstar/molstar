@@ -47,6 +47,11 @@
       "types": "./lib/mvs.d.ts",
       "import": "./lib/mvs.js"
     },
+    "./session-scene": {
+      "molstar-src": "./src/session-scene.ts",
+      "types": "./lib/session-scene.d.ts",
+      "import": "./lib/session-scene.js"
+    },
     "./story": {
       "molstar-src": "./src/story.ts",
       "types": "./lib/story.d.ts",

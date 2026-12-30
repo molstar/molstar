@@ -595,6 +595,39 @@ describe('new', () => {
     }
   });
 
+  it('a session saved from the viewer: a story where it has steps, else a page around its scene', async () => {
+    const url = 'https://files.example.org/1.cif';
+    const session = (steps: object[]) =>
+      JSON.stringify({
+        kind: 'session',
+        params: { version: '1.0.0', title: 'A <scene>' },
+        children: [
+          { kind: 'data', children: [{ kind: 'download', id: 'd', params: { url } }] },
+          { kind: 'snapshots', children: steps.map((params, i) => ({ kind: 'step', id: `s${i}`, params })) },
+        ],
+      });
+    const description = '![a](https://files.example.org/a.png)';
+    await put({ 'one.molsj': session([]), 'told.molsj': session([{ title: 'One', description }]) });
+    const names = ['createMount', 'SavedSession'].map((n) => `a as ${n}`).join();
+    await put({ 'molstar-view.js': `export{${names}}from"./chunks/x.js";` }, 'mol/view');
+    const fetched = globalThis.fetch;
+    globalThis.fetch = async () => new Response('data_1');
+    try {
+      for (const [name, addresses] of [
+        ['one', ['./one.molsj', url]],
+        ['told', ['./told.molsj', url, 'https://files.example.org/a.png']],
+      ] as const) {
+        const report = await packIt({ app: join(folder, `app/${name}.molsj`), out: join(folder, name) });
+        expect(report).toMatchObject({ left: [], story: name === 'told' });
+        expect(report.data.map((d) => d.name)).toEqual(addresses);
+        expect(await read(`${name}/index.html`)).toContain('<h1>A &lt;scene&gt;</h1>');
+      }
+    } finally {
+      globalThis.fetch = fetched;
+    }
+    expect(await readdir(join(folder, 'one/source'))).toContain('app.js');
+  });
+
   it('writes in a new folder only, and says what it cannot do', async () => {
     await put(App);
     expect(await run('new', join(folder, 'app'))).toMatchObject({
@@ -603,7 +636,10 @@ describe('new', () => {
     });
     expect(await read('app/index.html')).toBe(Page);
     await put({ 's.molsx': 'x' });
-    expect((await run('new', join(folder, 'b'), '--scene', join(folder, 'app/s.molsx'))).said).toContain('MolViewSpec');
+    expect((await run('new', join(folder, 'b'), '--scene', join(folder, 'app/s.molsx'))).said).toContain(
+      'is no session of the viewer',
+    );
+    expect((await run('new', join(folder, 'b'), '--scene', join(folder, 'app/index.html'))).said).toContain('.molsx');
     expect((await run('new', join(folder, 'b'), '--template', 'c')).code).toBe(2);
   });
 

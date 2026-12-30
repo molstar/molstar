@@ -19,27 +19,28 @@ feature brings `session.save` (output), `session.open` and `session.clear` (comm
 `animation` (no animation yet).
 
 - **Levels**: a checkpoint level with a `session` descriptor (`CheckpointSession`: its node kind, its items' kind and
-  param, the save's include it goes with, ids as refs or not, its value as items and back) is a level of a saved
-  session; save and open walk the checkpoint levels (one registry). A save writes each non-empty one; an open restores
-  each the session has and leaves one it lacks as it is (as the core's levels), or restores its `absent` value when it
-  names one and the session holds the level's include (its `scene` node: v5's do; the palette's legacy, EC-316; a
-  session saved without the include leaves the level as it is); `session.clear` empties them (`value([])`), and a level
-  as cleared counts as empty. The component options a session or its step put there go with it, those the person set
-  stay, also where the session had the same (`LookLevel`'s `own`: the act, not the difference); an undo has both again,
-  and the level picks are made at. A level with an `absent` value whose include writes no node of its own (the bands) is
-  written empty when it has no items: the sign that there were none, so an open takes away the plugin's; a session
-  without it leaves them. A root level whose feature this composition lacks is kept opaque (`plugin.models.session`'s
-  part, a checkpoint level of its own) and saved back unchanged (EC-141), one `struct.session.unknown-kind` issue each
-  on open. The camera kept is the view it comes to (a move under way ended), and set on open over any move asked while
-  the tree is made; one nobody placed is written with `fits` and is the canvas's own again (as before a reload), so what
-  is loaded next is framed. `camera-views` (the camera's named views, with `camera`), `sequence-bands` (the bands of the
-  loaded structures and what a person changed in each, with `sequences`, ids the structures'; loading › Tracks, Edits),
-  `selections` (with `selections`; Selection › Named), `structure-numbers` (with `scene`, ids the structures'; Scene ›
-  Numbers), `palette-places` (with `scene`; Themes › Several structures; told before the cells are made, the level's
-  `before`) and `palette` (the scene's, with `scene`; Themes › Palette). The looks stay on their own provider
-  (`session/looks.ts`: TODO, a level like these); a look's `background.own` says whether a person set its background's
-  color, and one saved without it is judged by the color, the defaults' unset (Canvas › The shown background). Why:
-  black picked in a light theme is the default color too, and opened again it must stay black.
+  param, the save's include it goes with, ids as refs or not (any other id is any text, a view's name: written as a ref
+  is), its value as items and back) is a level of a saved session; save and open walk the checkpoint levels (one
+  registry). A save writes each non-empty one; an open restores each the session has and leaves one it lacks as it is
+  (as the core's levels), or restores its `absent` value when it names one and the session holds the level's include
+  (its `scene` node: v5's do; the palette's legacy, EC-316; a session saved without the include leaves the level as it
+  is); `session.clear` empties them (`value([])`), and a level as cleared counts as empty. The component options a
+  session or its step put there go with it, those the person set stay, also where the session had the same
+  (`LookLevel`'s `own`: the act, not the difference); an undo has both again, and the level picks are made at. A level
+  with an `absent` value whose include writes no node of its own (the bands) is written empty when it has no items: the
+  sign that there were none, so an open takes away the plugin's; a session without it leaves them. A root level whose
+  feature this composition lacks is kept opaque (`plugin.models.session`'s part, a checkpoint level of its own) and
+  saved back unchanged (EC-141), one `struct.session.unknown-kind` issue each on open. The camera kept is the view it
+  comes to (a move under way ended), and set on open over any move asked while the tree is made; one nobody placed is
+  written with `fits` and is the canvas's own again (as before a reload), so what is loaded next is framed.
+  `camera-views` (the camera's named views, with `camera`), `sequence-bands` (the bands of the loaded structures and
+  what a person changed in each, with `sequences`, ids the structures'; loading › Tracks, Edits), `selections` (with
+  `selections`; Selection › Named), `structure-numbers` (with `scene`, ids the structures'; Scene › Numbers),
+  `palette-places` (with `scene`; Themes › Several structures; told before the cells are made, the level's `before`) and
+  `palette` (the scene's, with `scene`; Themes › Palette). The looks stay on their own provider (`session/looks.ts`:
+  TODO, a level like these); a look's `background.own` says whether a person set its background's color, and one saved
+  without it is judged by the color, the defaults' unset (Canvas › The shown background). Why: black picked in a light
+  theme is the default color too, and opened again it must stay black.
 
 ### Summary
 
@@ -148,8 +149,9 @@ bounds, its central directory first.
 - **It goes with its scene**: the list is no part of a step, but a scene replaced takes it away and brings it back
   (plugin › History, A scene replaced; the engine manager's `keep()`).
 - **The story's name** (`title`): what the document that brought it says (`metadata.title`), as plain text. Steps
-  appended to a story that has one leave it; another story, a list emptied and a session opened take it away (a session
-  does not hold it). Why: a page that tells the story says what it shows.
+  appended to a story that has one leave it; another story and a list emptied take it away. A session holds it as its
+  own `title` (a save given another title holds that one), and one opened gives it back. Why: a page that tells the
+  story says what it shows.
 - **The story that comes** (`coming`: `title`, `steps`, `first`): a document read whose first scene's files are still
   being read; none once it shows, failed or was stopped, and none for steps appended. Why: a page tells the text at
   once, seconds before the scene.

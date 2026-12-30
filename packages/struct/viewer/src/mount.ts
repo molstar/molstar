@@ -670,7 +670,8 @@ class MountedView<T> implements View<T> {
         throw refuse('struct.mount.disposed', Disposed.issues[0].message);
       }
       this.#giveHeight();
-      const own = [...ScenePluginSpec().features, ...(needs?.features ?? [])];
+      const base = ScenePluginSpec().features;
+      const own = [...base, ...(needs?.features ?? []).filter((f) => !base.some((o) => o.id === f.id))];
       const theirs = needs?.extensions ?? [];
       const { background } = this.options;
       const canvas = await createStructCanvas(this.element, {

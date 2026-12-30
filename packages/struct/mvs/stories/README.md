@@ -35,12 +35,12 @@ From npm: `npm install @molstar/mvs-stories`, then `import '@molstar/mvs-stories
 
 ## All there is
 
-| Attribute |                                                                                                    |
-| --------- | -------------------------------------------------------------------------------------------------- |
-| `src`     | the story's address, `.mvsj` or `.mvsx`; a relative one is the page's                              |
-| `step`    | the key of the step it starts at; set later, it goes there                                         |
-| `theme`   | `light` or `dark`. Without it: by the color of the text around it, so a dark page has a dark story |
-| `tools`   | `none`: without View and Export                                                                    |
+| Attribute |                                                                                                                                     |
+| --------- | ----------------------------------------------------------------------------------------------------------------------------------- |
+| `src`     | the story's address, `.mvsj`, `.mvsx`, or a session of the viewer with snapshots (`.molsx`, `.molsj`); a relative one is the page's |
+| `step`    | the key of the step it starts at; set later, it goes there                                                                          |
+| `theme`   | `light` or `dark`. Without it: by the color of the text around it, so a dark page has a dark story                                  |
+| `tools`   | `none`: without View and Export                                                                                                     |
 
 | Property |                                                                                                                                                       |
 | -------- | ----------------------------------------------------------------------------------------------------------------------------------------------------- |

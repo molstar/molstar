@@ -9,7 +9,7 @@ is being built.
 
 ## Next
 
-1. Stage 3 in the checklist's order: a session that holds its files, a session as a page's scene, the export.
+1. Stage 3 in the checklist's order: the export (a session in a page, in `<mvs-story>` and in `pack` is done).
 2. What EVAL-1 (29 of 30) left open, in [findings](findings.md): `source/` of a build.
 
 ## Blocked

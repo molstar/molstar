@@ -23,7 +23,7 @@ import type { StructIssue } from '../reporting/log.js';
 import type { SessionLanguage } from './language.js';
 import { SessionVersion } from './language.js';
 import { type Placeholder, readCells, type SessionReader } from './read.js';
-import { refToId } from './ref-id.js';
+import { idToRef, refToId } from './ref-id.js';
 import { stepKeys } from './meta.js';
 import { componentsOf, interactivityOf } from './options.js';
 import { stepEntry, stepNode } from './steps.js';
@@ -139,7 +139,8 @@ export function writeSession(engine: PluginContext, w: SessionWriter, o: WriteOp
       kind: d.kind,
       children: items.map((i) => ({
         kind: d.item,
-        id: d.refs ? refToId(i.id) : i.id,
+        // (a view's name may be any text)
+        id: refToId(i.id),
         params: { [d.param]: encodeValue(i.value, enc) ?? null },
       })),
     });
@@ -207,6 +208,8 @@ export interface ApplyResult {
   readonly passthrough: readonly Node[];
   /** The story is to play now it is open (v5's playOnLoad). */
   readonly playOnLoad: boolean;
+  /** The session's title: its story's name. */
+  readonly title?: string;
 }
 
 /**
@@ -265,7 +268,10 @@ export async function applySession(
   const itemsOf = (d: CheckpointSession, node: Node) =>
     (node.children ?? [])
       .filter((n) => n.kind === d.item && n.id !== undefined)
-      .map((n) => ({ id: d.refs ? reader.ref(n.id!) : n.id!, value: decodeValue(n.params?.[d.param] ?? null, ctx) }));
+      .map((n) => ({
+        id: d.refs ? reader.ref(n.id!) : (idToRef(n.id!) ?? n.id!),
+        value: decodeValue(n.params?.[d.param] ?? null, ctx),
+      }));
   if (data) {
     const read = readCells(data, lang, reader, rootTransform);
     for (const { session: d } of levels) {
@@ -414,5 +420,6 @@ export async function applySession(
     stale,
     passthrough,
     playOnLoad: snapshots?.params?.['play-on-load'] === true,
+    ...(typeof root.params?.title === 'string' ? { title: root.params.title } : {}),
   };
 }

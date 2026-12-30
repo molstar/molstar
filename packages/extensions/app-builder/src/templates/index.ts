@@ -7,9 +7,13 @@
 // Readable source to go on from: what `molstar-app new` writes, and what a scene alone is packed in.
 
 import { appTemplate } from './app.js';
+import { type ScenePage, sceneTemplate } from './scene.js';
 import { type StoryPage, storyTemplate } from './story.js';
 
+export { DataFolder, MolstarScript, StoryScript } from './places.js';
+export type { ScenePage } from './scene.js';
 export type { StoryPage } from './story.js';
+export type { Source } from './words.js';
 
 /** `app`: a list of places beside a picture; `story`: a page around `<mvs-story>`. */
 export type TemplateName = 'app' | 'story';
@@ -19,7 +23,15 @@ export interface TemplateOptions {
   readonly version: string;
   /** The page of a story of one's own, its document put beside it by the caller; none: a sample. */
   readonly story?: StoryPage;
+  /** With its files beside it (`MolstarScript`, `StoryScript`, `DataFolder`) by plain scripts, so it opens from a disk. */
+  readonly isPacked?: boolean;
 }
+
+/** The page of a scene saved from the viewer that has no steps, the session put beside it by the caller. */
+export const sceneFiles = (
+  page: ScenePage,
+  { version, isPacked }: Pick<TemplateOptions, 'version' | 'isPacked'>,
+): Record<string, string> => sceneTemplate(version, page, isPacked);
 
 /** The files of a template, by name. */
 export const templateFiles = (name: TemplateName, options: TemplateOptions): Record<string, string> =>

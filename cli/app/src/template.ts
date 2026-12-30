@@ -10,13 +10,11 @@
 import { mkdtemp, readdir, rm } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { basename, dirname, join, resolve } from 'node:path';
-import { type StoryPage, templateFiles, type TemplateName } from '@molstar/app-builder-extension';
-import { isDocument, namedByDocument, readDocument } from './documents.js';
+import { sceneFiles, type StoryPage, templateFiles, type TemplateName } from '@molstar/app-builder-extension';
+import { isDocument, isSession, namedByDocument, readDocument, readSession } from './documents.js';
 import { type Files, isFolder, isIn, readIf, writeInto } from './disk.js';
 import { ExitCode, Failure } from './failure.js';
 
-/** Mol*'s own scenes and sessions, which no page opens yet. */
-const isSession = (path: string) => /\.mol(?:s?[jx])$/i.test(path);
 export const isScene = (path: string) => isDocument(path) || isSession(path);
 
 async function version(): Promise<string> {
@@ -24,35 +22,45 @@ async function version(): Promise<string> {
   return (JSON.parse(new TextDecoder().decode(manifest)) as { version: string }).version;
 }
 
-/** The files of a new app; `scene`: a MolViewSpec document, with the files it has beside it. */
+/**
+ * The files of a new app; `scene`: a MolViewSpec document, with the files it has beside it, or a session of the viewer:
+ * its story, or a page around its one scene.
+ */
 export async function newApp(template: TemplateName, scene?: string): Promise<Files> {
   const files: Files = new Map();
   let story: StoryPage | undefined;
+  let made: Record<string, string> | undefined;
   if (scene !== undefined) {
     const path = resolve(scene);
     const bytes = await readIf(path);
     if (!bytes) throw new Failure(`${scene} is not there`, ExitCode.Usage);
-    if (isSession(path))
-      throw new Failure(`${scene} is a session of the viewer, which no page opens yet`, ExitCode.Usage, [
-        'Save the scene as MolViewSpec (.mvsj or .mvsx) and give that.',
-      ]);
-    if (!isDocument(path)) throw new Failure(`${scene} is no MolViewSpec document (.mvsj, .mvsx)`, ExitCode.Usage);
+    if (!isScene(path))
+      throw new Failure(
+        `${scene} is no scene: neither MolViewSpec (.mvsj, .mvsx) nor saved from the viewer (.molsx, .molsj)`,
+        ExitCode.Usage,
+      );
     const name = basename(path);
     const file = { address: `./${encodeURIComponent(name)}`, bytes };
-    const document = await readDocument(file);
-    const title = document.data.metadata?.title?.trim() || name.replace(/\.\w+$/, '');
-    story = { title, scene: encodeURIComponent(name) };
     files.set(name, bytes);
-    const folder = dirname(path);
-    for (const { address } of namedByDocument(file, document)) {
-      if (!address.startsWith('./')) continue;
-      const own = join(folder, address);
-      // (one that is not there is told as it is packed)
-      const there = isIn(folder, own) ? await readIf(own) : undefined;
-      if (there) files.set(address.slice(2), there);
+    const page = { title: name.replace(/\.\w+$/, ''), scene: encodeURIComponent(name) };
+    if (isSession(path)) {
+      const { title = page.title, steps } = await readSession(file);
+      if (steps) story = { ...page, title };
+      else made = sceneFiles({ ...page, title }, { version: await version() });
+    } else {
+      const document = await readDocument(file);
+      story = { ...page, title: document.data.metadata?.title?.trim() || page.title };
+      const folder = dirname(path);
+      for (const { address } of namedByDocument(file, document)) {
+        if (!address.startsWith('./')) continue;
+        const own = join(folder, address);
+        // (one that is not there is told as it is packed)
+        const there = isIn(folder, own) ? await readIf(own) : undefined;
+        if (there) files.set(address.slice(2), there);
+      }
     }
   }
-  const made = templateFiles(template, { version: await version(), ...(story ? { story } : {}) });
+  made ??= templateFiles(template, { version: await version(), ...(story ? { story } : {}) });
   for (const [name, text] of Object.entries(made)) {
     if (files.has(name)) throw new Failure(`The scene has a file ${name} of its own: rename it`, ExitCode.Usage);
     files.set(name, new TextEncoder().encode(text));

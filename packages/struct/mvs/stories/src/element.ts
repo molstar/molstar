@@ -38,7 +38,7 @@ export type MvsStoryHandlers = {
 
 /** What may be written in the tag. */
 export interface MvsStoryAttributes {
-  /** The story's address, `.mvsj` or `.mvsx`. */
+  /** The story's address: a MolViewSpec document (`.mvsj`, `.mvsx`), or a session with steps (`.molsx`, `.molsj`). */
   src?: string;
   /** The key of the step it starts at; set later: goes there. */
   step?: string;

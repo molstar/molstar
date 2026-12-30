@@ -67,6 +67,28 @@ export function plainUrls(root: Node): string[] {
   return out;
 }
 
+/** What a session reads from the network once it is open, and the texts of its story, which name pictures and sounds. */
+export interface SessionReads {
+  readonly addresses: readonly string[];
+  readonly texts: readonly string[];
+  /** The commands its steps run as they load, by step: a sound's address is among them. */
+  readonly onLoad: readonly Readonly<Record<string, unknown>>[];
+}
+
+/** What of a session is not in its file (`@molstar/struct-plugin/session-io`): for who puts the files beside it. */
+export function sessionReads(root: Node): SessionReads {
+  const texts: string[] = [];
+  const onLoad: Record<string, unknown>[] = [];
+  visitTree(root, ({ kind, params }) => {
+    if (kind !== 'step' || !params) return;
+    if (typeof params.description === 'string' && params['description-format'] !== 'plaintext')
+      texts.push(params.description);
+    const commands = (params.engine as { onLoadMarkdownCommands?: unknown } | undefined)?.onLoadMarkdownCommands;
+    if (commands && typeof commands === 'object') onLoad.push(commands as Record<string, unknown>);
+  });
+  return { addresses: [...new Set(plainUrls(root))].filter((a) => /^https?:/i.test(a)), texts, onLoad };
+}
+
 /** Every address a session's file says: those, and where its steps' documents are from (read by nothing at the open). */
 export function saidUrls(root: Node): string[] {
   const out = plainUrls(root);

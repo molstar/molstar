@@ -21,7 +21,8 @@ The page is yours: its HTML, its scripts, its look. It needs no build, and is on
 
 **`new` writes readable source**, a sample to replace by what you want: places in a structure with a list beside the
 picture (`--template app`, the default; `places.js` has what it says and shows), or a page around a MolViewSpec story
-(`--template story`; your own with `--scene my.mvsj`).
+(`--template story`; your own with `--scene my.mvsj`). `--scene` takes a scene saved from the viewer too (`.molsx`,
+`.molsj`): its snapshots are the steps; one with none gets a page with a button for each saved view.
 
 `pack` bundles its scripts (TypeScript, npm packages, imports by address), brings in outside styles and pictures, and
 packs the entries, addresses and files its code names. What a script puts together as it runs is not found by reading
@@ -35,6 +36,7 @@ sounds.
 | one file                                | `pack my-app -o my-app.html`                                                |
 | a web site with a quicker first picture | `pack my-app -o site --layout modules`; opens from a server only            |
 | a MolViewSpec story by itself           | `pack my.mvsj -o my-story` (or `.mvsx`): it gets a page                     |
+| a scene saved from the viewer           | `pack my.molsx -o my-scene`: a page around it, or its snapshots as a story  |
 | something its code computes             | `--data 1tup`, `--data AF-P04637-F1`, `--data https://…`, `--data ./my.cif` |
 | what it reads found for you             | `--record`                                                                  |
 | an app with a build of its own          | build it, then `pack dist -o site`                                          |

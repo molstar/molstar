@@ -68,7 +68,7 @@ import { StoryFile, StoryFolder, storyAddress, storyFiles } from './story-files.
 import { isScene, withScenePage } from './template.js';
 
 export interface PackOptions {
-  /** A folder with an `index.html`, a page, or a MolViewSpec document alone. */
+  /** A folder with an `index.html`, a page, or a scene alone: a MolViewSpec document, a session of the viewer. */
   readonly app: string;
   /** A folder, a `.zip` or an `.html`. */
   readonly out: string;
@@ -170,7 +170,10 @@ async function packApp(options: PackOptions): Promise<PackReport> {
   const isDir = await isFolder(app);
   const page = isDir ? join(app, 'index.html') : app;
   if (!isDir && !/\.html?$/i.test(app))
-    throw new Failure(`${options.app} is no folder, no .html page and no scene (.mvsj, .mvsx)`, ExitCode.Usage);
+    throw new Failure(
+      `${options.app} is no folder, no .html page and no scene (.mvsj, .mvsx, .molsx, .molsj)`,
+      ExitCode.Usage,
+    );
   const read = await readIf(page);
   if (!read)
     throw new Failure(`${page} is not there`, ExitCode.Usage, [

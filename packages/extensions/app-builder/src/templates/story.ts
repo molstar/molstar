@@ -7,20 +7,18 @@
 // The template `story`: a page around `<mvs-story>`, for a MolViewSpec document of one's own or the sample here.
 
 import type { TemplateOptions } from './index.js';
-
-const Escapes: Readonly<Record<string, string>> = { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' };
-const escaped = (text: string) => text.replace(/[&<>"]/g, (c) => Escapes[c]);
+import { DataLine, StoryScript } from './places.js';
+import { escaped, type Source, sourceSpans } from './words.js';
 
 export interface StoryPage {
   readonly title: string;
   readonly lead?: string;
-  /** The document's address from the page. */
+  /** The address of the document, or of a session with steps, from the page. */
   readonly scene: string;
-  /** What it is made from: what is said, the words of the link, its address. */
-  readonly sources?: readonly (readonly [said: string, words: string, address: string])[];
+  readonly sources?: readonly Source[];
 }
 
-const Html = (version: string, { title, lead, scene, sources = [] }: StoryPage) => `<!DOCTYPE html>
+const Html = (version: string, { title, lead, scene, sources = [] }: StoryPage, isPacked: boolean) => `<!DOCTYPE html>
 <html lang="en">
   <head>
     <meta charset="utf-8" />
@@ -28,20 +26,21 @@ const Html = (version: string, { title, lead, scene, sources = [] }: StoryPage) 
     <title>${escaped(title)}</title>
     <link rel="icon" type="image/svg+xml" href="icon.svg" />
     <link rel="stylesheet" href="style.css" />
-    <!-- <mvs-story>, for a page opened from a server as it is written; molstar-app pack puts it in the package -->
-    <script type="module" src="https://cdn.jsdelivr.net/npm/@molstar/mvs-stories@${version}/build/mvs-story.js"></script>
+    ${
+      isPacked
+        ? `<!-- The story and the files it reads, then what shows it, <mvs-story>: no network is needed -->
+    ${DataLine}
+    <script defer src="${StoryScript}"></script>`
+        : `<!-- <mvs-story>, for a page opened from a server as it is written; molstar-app pack puts it in the package -->
+    <script type="module" src="https://cdn.jsdelivr.net/npm/@molstar/mvs-stories@${version}/build/mvs-story.js"></script>`
+    }
   </head>
   <body>
     <header>
       <h1>${escaped(title)}</h1>${lead ? `\n      <p>${escaped(lead)}</p>` : ''}
     </header>
     <mvs-story src="${escaped(scene)}"><a href="${escaped(scene)}">Open the story</a></mvs-story>
-    <footer>${sources
-      .map(
-        ([said, words, address]) =>
-          `\n      <span>${escaped(said)}: <a href="${escaped(address)}">${escaped(words)}</a></span>`,
-      )
-      .join('')}
+    <footer>${sourceSpans(sources)}
       <span>Drawn with <a href="https://molstar.org">Mol*</a></span>
     </footer>
   </body>
@@ -328,8 +327,8 @@ const SamplePage: StoryPage = {
 };
 
 /** The page of `story`, or of the sample with its document. */
-export const storyTemplate = ({ version, story }: TemplateOptions): Record<string, string> => ({
-  'index.html': Html(version, story ?? SamplePage),
+export const storyTemplate = ({ version, story, isPacked = false }: TemplateOptions): Record<string, string> => ({
+  'index.html': Html(version, story ?? SamplePage, isPacked),
   'style.css': Style,
   'icon.svg': Icon,
   ...(story ? {} : { 'story.mvsj': `${JSON.stringify(Sample, undefined, 1)}\n` }),

@@ -23,10 +23,16 @@ export {
 export { type DataFile, dataTable, type DataLayout, type DataTable, readTable } from './table.js';
 export { zipFiles } from './zip.js';
 export {
+  DataFolder,
+  MolstarScript,
   NoteFile,
   type NoteOptions,
   noteText,
+  sceneFiles,
+  type ScenePage,
+  type Source,
   type StoryPage,
+  StoryScript,
   templateFiles,
   type TemplateName,
   type TemplateOptions,

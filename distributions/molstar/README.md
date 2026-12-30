@@ -38,6 +38,8 @@ the page above, and [check the page against it](#check-a-page). What else Mol\* 
 - **A file of your own**: `structure({ url: './model.cif' })`; its text or bytes, where the page can fetch nothing (a
   preview, a `file://` page): `structure({ data, format: 'mmcif' })`.
 - **A MolViewSpec document**: `mount('app', document)`, `document` the parsed `.mvsj` or its address.
+- **A scene saved from the viewer** (`.molsx`, `.molsj`): `mount('app', { session: './scene.molsx' })`. Its snapshots
+  are steps: `(await view.plugin).commands.run('snapshot.next')`. Change it by commands; parts are not laid over it.
 - **A command or a feature more**: `const { Tools, Measurement } = await features()`, then
   `createMount([Parts, MolViewSpec], { features: [Tools, Measurement] })` is a `mount` of your own.
 - **Its sequence**, one with the picture in hover, selection and focus: `mountSequence('letters', view)`. Letters alone:

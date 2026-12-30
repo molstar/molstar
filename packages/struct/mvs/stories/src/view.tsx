@@ -30,9 +30,9 @@ import { type ThemeName, ThemeAttribute } from '@molstar/ui/styles/theme';
 import { lazyView, ViewHost } from '@molstar/ui/shell/view-host';
 import { Popover } from '@molstar/ui/components/popover/popover';
 import { type Choices, DefaultChoices } from './choices.js';
-import { createStoryCanvas } from './compose.js';
+import { createStoryCanvas, type StoryPlace } from './compose.js';
 import type { ExportPanelProps } from './export-panel.js';
-import { type StepPlace, type StorySource, StoryReader, type Told } from './reader.js';
+import { isSessionSource, type StepPlace, type StorySource, StoryReader, type Told } from './reader.js';
 import './styles.js';
 import { pageLayout, repeatsName, startsWithHeading } from './words.js';
 
@@ -111,7 +111,10 @@ export function StoryView(props: StoryViewProps) {
     (f, o) => f ?? (o?.kind === 'failed' ? o.why : undefined),
   );
   const { inline } = props;
-  const place = inline ? ({ host: 'embedded', folders: inline.folders ?? [] } as const) : undefined;
+  const place: StoryPlace = {
+    ...(inline ? { host: 'embedded', folders: inline.folders ?? [] } : {}),
+    isSession: isSessionSource(props.source),
+  };
   const isWaiting = derive([told, why], (t, w) => !t && !w);
   if (inline?.waits) {
     const waits = isWaiting.subscribe(inline.waits);

@@ -5,7 +5,7 @@
  */
 
 import { describe, expect, it } from 'vitest';
-import { documentAddresses } from '../addresses.js';
+import { documentAddresses, soundsOf, textAddresses } from '../addresses.js';
 import { MVSData, type Snapshot } from '../mvs-data.js';
 
 const snapshot = (description: string, o: { key?: string; format?: 'plaintext'; custom?: object } = {}) => {
@@ -18,6 +18,14 @@ const snapshot = (description: string, o: { key?: string; format?: 'plaintext'; 
 };
 const story = (...snapshots: Snapshot[]) => MVSData.createMultistate(snapshots);
 const of = (text: string) => documentAddresses(story(snapshot(text))).map(({ address, by }) => `${by} ${address}`);
+
+it('what a text or a command names, for a scene that is no document', () => {
+  expect(textAddresses('![a](https://a.org/a.png) [play](!play-audio=https://a.org/b.mp3) `![c](c.png)`')).toEqual([
+    { address: 'https://a.org/a.png', by: 'picture' },
+    { address: 'https://a.org/b.mp3', by: 'sound' },
+  ]);
+  expect(soundsOf(new Map([['play-audio', 'a.mp3']])).filter(Boolean)).toEqual(['a.mp3']);
+});
 
 describe('documentAddresses', () => {
   it('the nodes of a scene, each address once', () => {

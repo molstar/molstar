@@ -8,7 +8,19 @@ import { runInNewContext } from 'node:vm';
 import { describe, expect, it } from 'vitest';
 import { unzip } from '@molstar/core/util/zip/zip';
 import { Task } from '@molstar/core/task';
-import { dataTable, inlinePage, inlineScript, readTable, tagsOf, templateFiles, zipFiles } from '../index.js';
+import {
+  DataFolder,
+  dataTable,
+  inlinePage,
+  inlineScript,
+  MolstarScript,
+  readTable,
+  sceneFiles,
+  StoryScript,
+  tagsOf,
+  templateFiles,
+  zipFiles,
+} from '../index.js';
 
 const bytes = (text: string) => new TextEncoder().encode(text);
 const text = (b: Uint8Array | undefined) => new TextDecoder().decode(b);
@@ -117,5 +129,18 @@ describe('the page of a story of one’s own', () => {
     expect(files['index.html']).toContain('<h1>A &lt;b&gt; &amp; &quot;c&quot;</h1>');
     expect(files['index.html']).toContain('mvs-stories@6.0.0/');
     expect(files['index.html']).not.toContain('1STP');
+  });
+
+  it('with its files beside it, plain scripts from its own folder, the data first', () => {
+    const page = { title: 'T', scene: 'a "b".molsx' };
+    for (const [files, script] of [
+      [templateFiles('story', { version: '6.0.0', story: page, isPacked: true }), StoryScript],
+      [sceneFiles(page, { version: '6.0.0', isPacked: true }), MolstarScript],
+    ] as const) {
+      const scripts = tagsOf(files['index.html']).flatMap((t) => (t.name === 'script' ? [t.attributes.src] : []));
+      expect(scripts.slice(0, 2)).toEqual([`${DataFolder}/files.js`, script]);
+      expect(files['index.html']).not.toMatch(/https:(?!\/\/molstar\.org)/);
+    }
+    expect(sceneFiles(page, { version: '6.0.0' })['app.js']).toContain('{ session: "a \\"b\\".molsx" }');
   });
 });

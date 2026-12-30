@@ -59,7 +59,7 @@ Try: `examples/parts-in-page`, then the guides' app: a table of variants, a filt
 
 ### Stage 3: out of the viewer
 
-- **HOLD** (core): `session.save` with `hold: 'all'`, the title kept.
+- **HOLD** (core): the title kept; what a session reads goes in the page's table (design §5: not `hold: 'all'`).
 - **SESSION-SCENE** (core): a session in `mount` and in `<mvs-story>`.
 - **EXPORT** (normal): `export.app` and its place in Export; what goes in, what cannot be drawn; the runtime's file beside
   the viewer in `scripts/deploy.js`.

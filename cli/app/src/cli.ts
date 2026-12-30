@@ -42,9 +42,9 @@ Steps:
   new <folder>              readable source, a sample to replace by what you want
       --template <app|story>  app (default): places in a structure, a list beside the picture, by scripts of your own.
                             story: a page around a MolViewSpec story, told in steps
-      --scene <file>        a story of your own, .mvsj or .mvsx
+      --scene <file>        a story of your own (.mvsj, .mvsx), or a scene saved from the viewer (.molsx, .molsj)
   pack <app> -o <out>       <app>: a folder with an index.html (one that a build made, too), a page, or a story alone
-                            (.mvsj, .mvsx), which gets a page.
+                            (.mvsj, .mvsx) or a scene saved from the viewer (.molsx, .molsj), which gets a page.
                             <out>: a folder, a .zip, or one .html
       --layout <file|modules>  file (default): opens by a double click and from any server.
                             modules: from a server only, a quicker first picture
@@ -150,7 +150,7 @@ const Steps: Readonly<Record<string, (positionals: readonly string[], values: Va
     const first = {
       app: 'places.js has what it says and shows: change that first. app.js is how it works, style.css how it looks.',
       story: scene
-        ? 'index.html has the words around the story, style.css how it looks.'
+        ? `index.html has the words around it, style.css how it looks${files.includes('app.js') ? ', app.js the buttons' : ''}.`
         : 'story.mvsj has the steps, their words and scenes; index.html the words around them, style.css how it looks.',
     }[template];
     return {

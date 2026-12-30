@@ -10,7 +10,7 @@ import { readdir } from 'node:fs/promises';
 import { basename, dirname, isAbsolute, join, posix as posixPath, relative, resolve } from 'node:path';
 import { type DataFile, type DataLayout, dataTable, readTable } from '@molstar/app-builder-extension';
 import { MVSData } from '@molstar/mvs-builder';
-import { isDocument, namedByDocument, readDocument } from './documents.js';
+import { isDocument, isSession, type NamedFile, namedByDocument, readDocument, readSession } from './documents.js';
 import { download, isFolder, isIn, posix, readIf, writeInto } from './disk.js';
 import { type EntryReader, isEntry, readEntries } from './entries.js';
 import { ExitCode, Failure, messageOf } from './failure.js';
@@ -59,7 +59,7 @@ export interface MissedFile {
 }
 
 /**
- * The files that the documents among `files` read, each once, but for those that are there: read by `local` (`./my.cif`,
+ * The files that the documents and sessions among `files` read, each once, but for those that are there: read by `local` (`./my.cif`,
  * from the page) or from the network. One that cannot be read is told, not thrown: all of them are known at once.
  */
 export async function filesOfDocuments(
@@ -71,14 +71,18 @@ export async function filesOfDocuments(
   const missed: MissedFile[] = [];
   /** What is wrong with a document, which no page would show. */
   const issues: string[] = [];
-  for (const file of files.filter((f) => isDocument(f.address))) {
+  const add = (more: readonly NamedFile[]) => {
+    for (const { address, by } of more) if (!known.has(address) && !named.has(address)) named.set(address, by);
+  };
+  for (const file of files) {
     try {
+      if (isSession(file.address)) add((await readSession(file)).files);
+      if (!isDocument(file.address)) continue;
       const document = await readDocument(file);
       const wrong = MVSData.validationIssues(document.data)?.map((i) => i.trim()) ?? [];
       if (wrong.length)
         issues.push(`${file.address} is not right, so nothing of it is shown: ${wrong.slice(0, 4).join(' ')}`);
-      for (const { address, by } of namedByDocument(file, document))
-        if (!known.has(address) && !named.has(address)) named.set(address, by);
+      add(namedByDocument(file, document));
     } catch (e) {
       missed.push({ address: file.address, why: messageOf(e) });
     }

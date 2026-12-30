@@ -363,6 +363,11 @@ it.
 
 - **MolViewSpec's** (`mvs.ts`, `@molstar/struct-plugin/mvs`) is `data.load-mvs` with a `document` of its own name, the
   origin the page's: an update is that of A document of an app. Its runtime and schemas load with the first scene.
+- **A session's** (`session-scene.ts`, `@molstar/struct-plugin/session-scene`): `{ session }`, its bytes, text or
+  address, or an address ending in `.molsx` or `.molsj`. It is `session.open`, unasked, so it replaces the scene; the
+  same one again is no work. Its features (`sessionFeatures`) load with it: what the viewer saves, a page can draw. Its
+  steps are a story's, by `snapshot.*`. Nothing is laid over it: a page goes on by commands. Why: the cells of a session
+  are nobody's to compare with a document's.
 - What it says is no step (`unrecorded`: plugin › History, Outside it); the mount says it again after an undo and a
   redo, the frames held until it is whole (`holdFrames`: else the picture of the page's old scene shows for one). A
   flavor's every commit of the page's is one: a step of the page's between a person's takes their Redo away.
