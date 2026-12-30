@@ -13,20 +13,14 @@
 import { derive, State } from '@molstar/core/reactive';
 import type { Child } from '@molstar/ui/dom';
 import { Code, Prompt, Source } from './code.js';
+import type { SlideOf } from './guide-frame.js';
 import type { AppState, PocketApp } from './pocket-app.js';
 import { Sources } from './sources.js';
 
-export interface Slide {
-  readonly id: string;
-  /** Where the app is: behind the cover, beside the words, the whole slide, or not there. */
-  readonly layout: 'cover' | 'side' | 'app' | 'text';
-  readonly title: string;
+export interface Slide extends SlideOf<PocketApp> {
   readonly app?: AppState;
-  readonly body: (app: PocketApp) => Child;
   /** Whose code is on it: the live app's, or a file that cannot be made yet. */
   readonly code?: 'live' | 'proposed';
-  /** What one may want to know besides (N). */
-  readonly notes: string;
 }
 
 /** What Mol* prints about the picture as it is now. */
@@ -479,11 +473,14 @@ mount('picture', lesson)`}</Code>
   const view = mount('picture', [ /* …the lesson */ ])
   mountSequence('letters', view)
 </script>`}</Code>
-        <p>Any place that hosts a web page will do. The full address of Mol* goes in once version 6 is released.</p>
+        <p>
+          Any place that hosts a web page will do. Should it work with no network, too, Mol* and the structure go with
+          it: that is the guide <em>Send it, or put it on the web</em>.
+        </p>
       </>
     ),
     notes:
-      'A school’s site, GitHub Pages or a course page all work, with nothing to install and no server to run. The exact version of Mol* is written in the file, so the lesson looks the same next year. The structure comes from the PDB when the page opens. The file stays as the agent wrote it, not packed by a build: that matters when the next agent reads it.',
+      'A school’s site, GitHub Pages or a course page all work, with nothing to install and no server to run. The exact version of Mol* is written in the file, so the lesson looks the same next year. Mol* comes from its address, which goes in once version 6 is released, and the structure from the PDB when the page opens. The file stays as the agent wrote it, not packed by a build: that matters when the next agent reads it.',
   },
   {
     id: 'note',

@@ -21,6 +21,7 @@
     "@molstar/model": "workspace:^",
     "@molstar/model-archive-extension": "workspace:^",
     "@molstar/mvs-builder": "workspace:^",
+    "@molstar/p53-variants-example": "workspace:^",
     "@molstar/parts-extension": "workspace:^",
     "@molstar/struct-plugin": "workspace:^",
     "@molstar/struct-query-language": "workspace:^",
@@ -28,6 +29,7 @@
     "@molstar/ui": "workspace:^"
   },
   "devDependencies": {
+    "@molstar/app-cli": "workspace:^",
     "@storybook/addon-a11y": "catalog:",
     "@storybook/addon-docs": "catalog:",
     "@storybook/web-components-vite": "catalog:",

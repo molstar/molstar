@@ -127,20 +127,18 @@ async function licencesOf(root, inputs) {
   return parts.sort().join(`\n${'-'.repeat(80)}\n\n`);
 }
 
-/** Builds both into `outDir`; the gzipped size of what each starts with, checked against `budgets` (kB). */
-export async function buildView({ root, outDir }) {
+/** The files alone, with no types, reference or check: what a page loads. */
+export async function buildViewFiles({ root, outDir }) {
   const dir = path.join(root, 'distributions/molstar');
   const { version } = JSON.parse(await fs.readFile(path.join(root, 'version.json'), 'utf8'));
   await fs.rm(outDir, { recursive: true, force: true });
-  const start = await module(dir, 'molstar-view', 'index', version, outDir);
-  const seq = await module(dir, 'molstar-seq', 'seq', version, outDir);
-  const { metafile } = await script(
-    root,
-    path.join(dir, 'src/global.ts'),
-    version,
-    path.join(outDir, 'molstar-view.global.js'),
-    { metafile: true },
-  );
+  const [start, seq, { metafile }] = await Promise.all([
+    module(dir, 'molstar-view', 'index', version, outDir),
+    module(dir, 'molstar-seq', 'seq', version, outDir),
+    script(root, path.join(dir, 'src/global.ts'), version, path.join(outDir, 'molstar-view.global.js'), {
+      metafile: true,
+    }),
+  ]);
   await fs.writeFile(
     path.join(outDir, 'THIRD-PARTY-LICENSES.txt'),
     await licencesOf(root, Object.keys(metafile.inputs)),
@@ -154,6 +152,12 @@ export async function buildView({ root, outDir }) {
     const at = path.join(outDir, file);
     await fs.writeFile(at, headOf(version, types) + (await fs.readFile(at, 'utf8')));
   }
+  return { dir, version, start, seq };
+}
+
+/** Builds both into `outDir`; the gzipped size of what each starts with, checked against `budgets` (kB). */
+export async function buildView({ root, outDir }) {
+  const { dir, version, start, seq } = await buildViewFiles({ root, outDir });
   const types = await viewTypes({ root, version });
   const view = types.get('molstar-view.d.ts');
   const reference = await viewReference({ root, version, types: view.text });

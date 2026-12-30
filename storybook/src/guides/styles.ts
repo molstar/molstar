@@ -6,17 +6,17 @@
 
 /** The guide's and its app's styles. The guide follows the Storybook's theme; the app has its own look, as an app does. */
 export const Styles = `
-guide-slides { display: block; --ink: #14212b; --dim: #55646f; --paper: #fff; --line: #d9dfe3; --lift: #f1f4f5;
+guide-slides, variants-slides, publish-slides { display: block; --ink: #14212b; --dim: #55646f; --paper: #fff; --line: #d9dfe3; --lift: #f1f4f5;
   --accent: #14695f; --s: #9a4d08; --n: #14695f; --k: #6b4fa0;
   --serif: 'Iowan Old Style', 'Palatino Linotype', Palatino, Georgia, serif; --mono: ui-monospace, 'SF Mono', Menlo, Consolas, monospace; }
-[data-msui-theme='dark'] guide-slides { --ink: #e9eef1; --dim: #a3b1bb; --paper: #10181e; --line: #2b3942; --lift: #1a252d;
+[data-msui-theme='dark'] :is(guide-slides, variants-slides, publish-slides) { --ink: #e9eef1; --dim: #a3b1bb; --paper: #10181e; --line: #2b3942; --lift: #1a252d;
   --accent: #7fe0cf; --s: #ffc27a; --n: #7fe0cf; --k: #c3adf0; }
 .gt { position: relative; height: 100vh; height: 100dvh; display: grid; grid-template-rows: minmax(0, 1fr) auto auto; overflow: hidden;
   background: var(--paper); color: var(--ink); font: 400 clamp(16px, 1.25vw, 22px)/1.5 ui-sans-serif, system-ui, sans-serif; }
 .gt * { box-sizing: border-box; }
 .gt h1, .gt h2, .gt h3, .gt p, .gt figure, .gt blockquote, .gt pre { margin: 0; }
 .gt-stage { position: relative; min-height: 0; }
-.gt-slide { position: absolute; inset: 0; display: flex; flex-direction: column; justify-content: center; gap: 2em; padding: 4vh 5vw; overflow: auto; }
+.gt-slide { position: absolute; inset: 0; display: flex; flex-direction: column; justify-content: safe center; gap: 2em; padding: 4vh 5vw; overflow: auto; }
 .gt-slide > * { flex: none; }
 .gt h2 { font: 600 clamp(26px, 3.4vw, 60px)/1.08 var(--serif); letter-spacing: -0.015em; text-wrap: balance; outline: none; }
 .gt h3 { font: 600 1.2em/1.25 var(--serif); margin-bottom: 0.4em; }
@@ -67,6 +67,21 @@ guide-slides { display: block; --ink: #14212b; --dim: #55646f; --paper: #fff; --
 .gt-cover .gt-app { left: 38%; }
 .gt-cover .gt-slide { right: 45%; z-index: 1; pointer-events: none; }
 .gt-cover h2 { font-size: clamp(38px, 6vw, 108px); line-height: 1; }
+
+/* a whole page of its own, in a window: as wide as on a desk, scaled to its place */
+.gt-window { position: relative; height: 100%; border: 1px solid var(--line); border-radius: 12px; overflow: hidden; background: var(--lift); }
+.gt-window iframe { position: absolute; inset: 0 auto auto 0; border: 0; transform-origin: 0 0; }
+.gt-window iframe { color-scheme: light; } [data-msui-theme='dark'] .gt-window iframe { color-scheme: dark; }
+.gt-cover .gt-window { border: 0; border-radius: 0; background: none; } .gt-cover:has(.gt-window) .gt-stage { background: #eceff1; } [data-msui-theme='dark'] .gt-cover:has(.gt-window) .gt-stage { background: #1a222a; }
+.gt-output { font: 400 0.76em/1.55 var(--mono); background: #131a20; color: #dbe4ea; border-radius: 10px; padding: 1em 1.2em; margin: 0; white-space: pre-wrap; overflow-wrap: anywhere; max-width: 100%; align-self: stretch; }
+.gt-output b { color: #7fe0cf; font-weight: 500; }
+.gt-table { border-collapse: collapse; width: 100%; max-width: 72em; font-size: 0.86em; } .gt-table th, .gt-table td { text-align: left; vertical-align: top; padding: 0.6em 1.6em 0.6em 0; border-bottom: 1px solid var(--line); text-wrap: pretty; }
+.gt-table thead th { color: var(--dim); font-weight: 500; font-size: 0.88em; } .gt-table tbody th { font-weight: 600; } .gt-table a { color: var(--ink); text-underline-offset: 3px; }
+.gt-files { font: 400 0.86em/1.7 var(--mono); list-style: none; margin: 0; padding: 0; display: grid; grid-template-columns: max-content minmax(0, 1fr); gap: 0 1.6em; } .gt-files li { display: contents; } .gt-files span { color: var(--dim); font-family: ui-sans-serif, system-ui, sans-serif; }
+.gt-files .gt-in { padding-left: 1.4em; }
+.gt-steps { list-style: decimal; margin: 0; padding: 0 0 0 1.4em; display: grid; gap: 0.7em; max-width: 60ch; } .gt-steps li::marker { color: var(--accent); font-weight: 600; }
+.gt-download { display: inline-block; color: var(--paper); background: var(--accent); border-radius: 999px; padding: 0.45em 1.3em; text-decoration: none; font-weight: 600; } .gt-download:hover { background: color-mix(in srgb, var(--accent) 85%, var(--ink)); }
+.gt a:not(.gt-download) { color: inherit; text-underline-offset: 3px; }
 
 /* the app: a lesson, with its own look */
 .pa { height: 100%; display: grid; grid-template: auto minmax(0, 1fr) auto / minmax(0, 1fr) minmax(13em, 32%); background: var(--pa-bg); color: var(--pa-ink);
@@ -121,6 +136,7 @@ guide-slides { display: block; --ink: #14212b; --dim: #55646f; --paper: #fff; --
   .gt-text .gt-slide { min-height: 100%; } .gt-text .gt-app { position: absolute; inset: 0; }
   .gt-side .gt-app, .gt-whole .gt-app { height: 560px; padding-top: 0; }
   .gt-whole .gt-slide { flex-direction: column; } .gt-cover .gt-app { height: 60vh; padding: 0; }
+  .gt-table thead { display: none; } .gt-table :is(tbody, tr, th, td) { display: block; } .gt-table :is(tbody th, td) { border: 0; padding: 0; } .gt-table tr { padding: 0.8em 0; border-bottom: 1px solid var(--line); } .gt-table td { color: var(--dim); } .gt-table td[data-says]::before { content: attr(data-says) ' '; } .gt-files { grid-template-columns: minmax(0, 1fr); } .gt-files span { padding: 0 0 0.5em 1.4em; }
   .gt-cols, .gt-pair, .gt-sources { grid-template-columns: minmax(0, 1fr); gap: 1.4em; } .gt-mini { height: 150px; }
   .pa { grid-template: auto minmax(0, 1fr) auto auto / minmax(0, 1fr); }
   .pa aside { border-left: 0; border-top: 1px solid var(--pa-line); max-height: 230px; } .gt-kind { display: none; } .gt-bar { justify-content: space-between; }

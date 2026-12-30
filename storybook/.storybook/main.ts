@@ -8,6 +8,7 @@ import type { StorybookConfig } from '@storybook/web-components-vite';
 import remarkGfm from 'remark-gfm';
 import { defaultClientConditions, mergeConfig } from 'vite';
 import { monorepoRoot, packageRoot, StoryPackages } from '../packages.js';
+import { packedAppPlugin } from './packed-app.js';
 import { storyPreviewsPlugin } from './story-previews.js';
 
 // The stories of every registered package (../packages.ts), under its group; by convention they sit in `_stories/`
@@ -37,6 +38,7 @@ const config: StorybookConfig = {
     mergeConfig(viteConfig, {
       plugins: [
         storyPreviewsPlugin(StoryPackages),
+        packedAppPlugin(),
         ...StoryPackages.flatMap((pkg) => pkg.plugins?.(packageRoot(pkg)) ?? []),
       ],
       resolve: {

@@ -1928,6 +1928,12 @@ importers:
         specifier: 'catalog:'
         version: 7.0.2
 
+  examples/p53-variants:
+    devDependencies:
+      '@molstar/app-cli':
+        specifier: workspace:^
+        version: link:../../cli/app
+
   examples/parts-in-page:
     dependencies:
       '@molstar/core':
@@ -4841,6 +4847,9 @@ importers:
       '@molstar/mvs-builder':
         specifier: workspace:^
         version: link:../packages/struct/mvs/builder
+      '@molstar/p53-variants-example':
+        specifier: workspace:^
+        version: link:../examples/p53-variants
       '@molstar/parts-extension':
         specifier: workspace:^
         version: link:../packages/extensions/parts
@@ -4857,6 +4866,9 @@ importers:
         specifier: workspace:^
         version: link:../packages/ui/core
     devDependencies:
+      '@molstar/app-cli':
+        specifier: workspace:^
+        version: link:../cli/app
       '@storybook/addon-a11y':
         specifier: 'catalog:'
         version: 10.6.5(storybook@10.6.5(@types/react@18.3.31)(prettier@3.9.9)(react@18.3.1))

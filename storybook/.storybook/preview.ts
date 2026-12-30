@@ -20,6 +20,11 @@ const preview: Preview = {
           // the Mol* introduction opens the Storybook
           'Introduction',
           'Guides',
+          [
+            'Building an app with Mol* and an agent',
+            'An app of your own around a molecule',
+            'Send it, or put it on the web',
+          ],
           // Struct*: the viewer's docs pages first (in reading order), then the design pages and the stories
           'Struct*',
           [

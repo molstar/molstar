@@ -11,3 +11,9 @@ declare module 'virtual:story-package-previews' {
   const decorators: Decorator[];
   export default decorators;
 }
+
+// packed-app.ts
+declare module 'virtual:packed-app' {
+  const packed: import('./packed-app.js').PackedApp;
+  export default packed;
+}
