@@ -10,7 +10,8 @@ node judge.mjs <that folder>
 
 - `prepare` packs the CLI and what it needs as npm would have it, installs that, and makes a folder for each run with the app,
   and `prompts.json`: a prompt for each. Start one fresh agent of the named model on each prompt, a few at a time.
-- `judge` prints a line a run, and why one failed. `--only <text>` judges some.
+- `judge` prints a line a run, and why one failed; `?` is a page made without `mount`, whose picture has no words: look at
+  the screenshot it names, and count it apart. `--only <text>` judges some.
 - An agent sees its own folder and the installed packages; neither the judge nor this repository is named to it.
 - Beside the verdict, write down from each agent's report: calls, wrong options, what it gave up, whether it said "done" of
   something the judge refused. That goes to `../findings.md`.

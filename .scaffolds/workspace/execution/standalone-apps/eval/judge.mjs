@@ -1,6 +1,6 @@
 import { execFileSync } from 'node:child_process';
 import { existsSync } from 'node:fs';
-import { mkdtemp, readdir, readFile, stat } from 'node:fs/promises';
+import { mkdtemp, readdir, readFile, stat, writeFile } from 'node:fs/promises';
 import http from 'node:http';
 import { tmpdir } from 'node:os';
 import path from 'node:path';
@@ -55,6 +55,11 @@ const helpers = {
     let last = '';
     for (const end = Date.now() + 20_000; Date.now() < end; await page.waitForTimeout(250))
       if (words.test((last = await describe(page).catch(() => '')))) return;
+    // (made of Mol*'s own code, with no `mount`: a picture that has no words is for a person to look at)
+    const isMute = await page.evaluate(
+      () => !!document.querySelector('canvas') && ![...document.querySelectorAll('*')].some((e) => e.molstar?.describe),
+    );
+    if (isMute) throw Object.assign(new Error('LOOK'), { shot: await page.screenshot() });
     throw new Error(`the picture never showed ${words}: ${last.slice(0, 300) || 'nothing'}`);
   },
   /** What a control does to the picture is seen in its words. */
@@ -94,7 +99,12 @@ async function judge(run, browser) {
     page.on('pageerror', (e) => wrong.push(`error: ${e.message}`));
     const name = encodeURIComponent(path.basename(file));
     await page.goto(task.from === 'disk' ? `file://${encodeURI(file)}` : `${origin}/p53/${name}`);
-    await task.use(page, { ...helpers, isDrawn: () => (first ||= loaded) }).catch((e) => wrong.unshift(e.message.split('\n')[0]));
+    await task.use(page, { ...helpers, isDrawn: () => (first ||= loaded) }).catch(async (e) => {
+      if (!e.shot) return wrong.unshift(e.message.split('\n')[0]);
+      const shot = path.join(positionals[0], `${run.id}.png`);
+      await writeFile(shot, e.shot);
+      wrong.unshift(`LOOK: its picture says nothing of itself: ${shot}`);
+    });
     if (task.most) {
       let size = first;
       if (task.from === 'disk')
@@ -127,6 +137,7 @@ await Promise.all(
 await browser.close();
 for (const id of [...verdicts.keys()].sort()) {
   const wrong = verdicts.get(id);
-  console.log(`${wrong.length ? 'NO ' : 'yes'} ${id}${wrong.map((w) => `\n      ${w}`).join('')}`);
+  const isOpen = wrong.length === 1 && wrong[0].startsWith('LOOK');
+  console.log(`${isOpen ? '?  ' : wrong.length ? 'NO ' : 'yes'} ${id}${wrong.map((w) => `\n      ${w}`).join('')}`);
 }
 console.log(`${[...verdicts.values()].filter((w) => !w.length).length} of ${verdicts.size}`);

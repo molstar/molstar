@@ -211,7 +211,7 @@ export type Made = string | readonly string[] | (() => void | Promise<void>) | v
 type Given<T> = { readonly where?: T; readonly isGiven?: true };
 
 /** What the page's tooltip says: a text (a line each, the first the title), an element of its own, or nothing. */
-export type TooltipWords = (e: TooltipEvent) => string | Node | null | undefined | false;
+export type TooltipWords = (e: TooltipEvent) => string | Element | null | undefined | false;
 
 export type PartOf =
   | { readonly kind: 'structure'; readonly source: string | StructureSource; readonly inside: readonly Part[] }

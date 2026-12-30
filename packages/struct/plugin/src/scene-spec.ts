@@ -47,7 +47,7 @@ export interface TooltipEvent {
  * The tooltip beside the pointer: Mol*'s own (`true`), none (`false`), or the page's: a text (a line each, the first the
  * title) or an element of its own; nothing given back, no tooltip there.
  */
-export type Tooltip = boolean | ((e: TooltipEvent) => string | Node | null | undefined | false);
+export type Tooltip = boolean | ((e: TooltipEvent) => string | Element | null | undefined | false);
 
 export interface SceneHost {
   /** The page's plugin, made with what the scene needs; the same one every time. */
