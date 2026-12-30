@@ -60,7 +60,9 @@ ${vertex_output_wgsl(`    @location(9) vQuad: vec2<f32>,
     // (\`vViewPosition\`, \`vModelPosition\`) the brightest point on the ray
     @location(13) @interpolate(flat) vSplatRay: vec4<f32>,
 #endif`)}
-${fragment_output_wgsl()}
+${fragment_output_wgsl(`#if defined(dLightRay) && defined(dRenderVariant_pick)
+    @builtin(frag_depth) fragDepth: f32,
+#endif`)}
 
 #if defined(dSplatEncoding_sog)
     /** a texel of a SOG image as bytes */
@@ -465,6 +467,19 @@ fn fragmentMain(in: VertexOutput) -> FragmentOutput {
         let opaqueDepth = textureLoad(tDepth, min(vec2<i32>(in.position.xy), vec2<i32>(textureDimensions(tDepth)) - 1), 0);
         let surface = depthToViewZ(uGlobal.uIsOrtho, opaqueDepth, uGlobal.uNear, uGlobal.uFar);
         out.color = in.vSplatLight * (falloff * material.a * lightShare(in, surface));
+    #elif defined(dLightRay) && defined(dRenderVariant_pick)
+        // the brightest on the ray, by a depth under any surface's (1e-10, a float's to the last bit): where nothing
+        // solid is. At the depth of its brightest point, within two standard deviations of its center on screen
+        let lights = in.vSplatLight * (falloff * material.a * lightShare(in, -uGlobal.uFar));
+        let light = max(max(lights.x, lights.y), max(lights.z, lights.w));
+        if (falloff < 0.1353 || light < 0.0001) {
+            discard;
+        }
+        out.fragDepth = 1e-10 * light / (1.0 + light);
+        out.object = packPickId(u32(uObject.uObjectId));
+        out.instance = packPickId(in.vPickIds.x);
+        out.group = packPickId(in.vPickIds.y);
+        out.depth = packDepthToRGBA(calcDepth(in.vViewPosition));
     #else
     // the Gaussian's falloff times the splat's opacity, in every variant (picked where it is seen); light has none
     #if defined(dSplatLight)

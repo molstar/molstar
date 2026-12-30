@@ -224,8 +224,7 @@ const checkGaussianSplats: FactTest = (f) =>
   (f & (DrawFact.AlphaZero | DrawFact.GaussianSplats | DrawFact.SplatLight)) === DrawFact.GaussianSplats;
 
 /** gaussian splats that add light, not alpha 0 */
-const checkSplatLight: FactTest = (f) =>
-  (f & (DrawFact.AlphaZero | DrawFact.SplatLight)) === DrawFact.SplatLight;
+const checkSplatLight: FactTest = (f) => (f & (DrawFact.AlphaZero | DrawFact.SplatLight)) === DrawFact.SplatLight;
 
 const checkPickable: FactTest = (_, s) => (s & DrawState.ColorOnly) === 0;
 
@@ -335,8 +334,12 @@ function createBlendedTransparentPassDraws(transparentBackground: boolean): Pass
 
 export const PassDraws = {
   pick: { ...simplePassDraws('pick', checkPickable, OpaqueState, { mode: 'opaque' }), pick: true },
-  pickDepth: { ...simplePassDraws('depth', checkPickable, OpaqueState, { mode: 'opaque' }), pick: true },
-  depth: simplePassDraws('depth', checkAll, OpaqueState, { mode: 'opaque' }),
+  // light writes no depth, but a rank under any (the pick variant)
+  pickDepth: {
+    ...simplePassDraws('depth', (f, s) => checkPickable(f, s) && !isSplatLight(f, s), OpaqueState, { mode: 'opaque' }),
+    pick: true,
+  },
+  depth: simplePassDraws('depth', (f, s) => !isSplatLight(f, s), OpaqueState, { mode: 'opaque' }),
   depthOpaque: simplePassDraws('depth', checkOpaque, OpaqueState, { mode: 'opaque' }),
   depthOpaqueBack: {
     variant: 'depth',

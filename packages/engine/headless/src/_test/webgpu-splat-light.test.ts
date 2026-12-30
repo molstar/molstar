@@ -5,7 +5,9 @@
  */
 
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
-import { Mat3, Mat4, Quat, Vec3, Vec4 } from '@molstar/core/math/linear-algebra';
+import { OrderedSet } from '@molstar/core/data/int';
+import { ShapeGroup } from '@molstar/model/model/shape/shape';
+import { Mat3, Mat4, Quat, Vec2, Vec3, Vec4 } from '@molstar/core/math/linear-algebra';
 import { Color } from '@molstar/core/util/color';
 import { ParamDefinition as PD } from '@molstar/core/util/param-definition';
 import { GaussianSplats } from '@molstar/graphics/geo/geometry/gaussian-splats/gaussian-splats';
@@ -362,4 +364,38 @@ describe.skipIf(!WebGPU.module)('gaussian splats that add light on WebGPU', () =
       expect(Math.abs(sides[0][row + x] + sides[1][row + x] - whole[row + x])).toBeLessThan(0.05);
     }
   });
+
+  it('picks the brightest group on the ray, at the depth of its peak', async () => {
+    const list = [
+      // in front and faint, behind it and bright
+      { center: Vec3.create(0, 0, 5), scale: Vec3.create(3, 3, 1), density: 0.05 },
+      { center: Vec3.create(0, 0, -4), scale: Vec3.create(1, 1, 1), density: 1 },
+    ];
+    const picked: [group: number | undefined, z: number | undefined][] = [];
+    await render(list, {
+      scale: 3,
+      then: async () => {
+        const canvas = plugin.canvas3d!;
+        const { pixelRatio } = canvas.graphics;
+        const { pending } = canvas.graphics.resources;
+        let time = 0;
+        const pickAt = async (x: number) => {
+          canvas.requestDraw();
+          canvas.tick((time += 1000) as never, { isSynchronous: true });
+          await pending.whenReady();
+          const at = Vec2.create((Size / 2 + x * 6.4) / pixelRatio, Size / 2 / pixelRatio);
+          const pick = await canvas.asyncIdentify(at)?.wait();
+          if (!pick) return [undefined, undefined] as [undefined, undefined];
+          const { loci } = canvas.getLoci(pick.id);
+          const group = ShapeGroup.isLoci(loci) ? OrderedSet.getAt(loci.groups[0].ids, 0) : undefined;
+          return [group, pick.position[2]] as [number | undefined, number];
+        };
+        for (let i = 0; i < 20 && (await pickAt(0))[0] === undefined; i++) await pending.whenReady();
+        for (const x of [0, 4, 9.5]) picked.push(await pickAt(x));
+      },
+    });
+    expect(picked.map((p) => p[0])).toEqual([1, 0, undefined]);
+    expect(picked[0][1]).toBeCloseTo(-4, 0);
+    expect(picked[1][1]).toBeCloseTo(5, 0);
+  }, 60_000);
 });

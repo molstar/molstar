@@ -365,6 +365,8 @@ describe('draw table', () => {
       PassDraws.gaussianSplats,
       PassDraws.gaussianSplatsBackground,
       PassDraws.opaque,
+      PassDraws.depth,
+      PassDraws.pickDepth,
       PassDraws.blendedTransparent,
       PassDraws.clipGhost,
     ]) {

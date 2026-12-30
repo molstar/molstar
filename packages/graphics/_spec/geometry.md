@@ -231,5 +231,8 @@ default: a scene from photographs), or they add their light (a volume fitted as 
   deviation along it: at the opaque depth, the near and far planes, and where the ray enters and leaves a clip object
   (`lightShare`), in place of a test at the center. Exact for planes, and for one object of any shape; of several holes
   the overlap is taken off twice.
+- **Picked is the group of the splat that gives the most light on the ray, at its brightest point**, within two
+  deviations on screen, only where nothing solid is: its rank is its depth, under any surface's (1e-10 times `L/(1+L)`).
+  Why: a click on a surface means it, and one pass finds the brightest without a read back.
 - **Left out**: the constant background (a window's start), fog, light dimmed by what is transparent before it, the
   colors of themes, marks, overpaint and view-dependent color in light.

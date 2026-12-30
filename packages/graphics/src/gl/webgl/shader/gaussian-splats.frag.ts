@@ -117,6 +117,27 @@ void main(){
         return;
     #endif
 
+    #if defined(dLightRay) && defined(dRenderVariant_pick)
+        // the brightest on the ray, by a depth under any surface's (1e-10, a float's to the last bit): where nothing
+        // solid is. At the depth of its brightest point, within two standard deviations of its center on screen
+        vec4 lights = vSplatLight * (falloff * uAlpha * lightShare(-uFar));
+        float light = max(max(lights.x, lights.y), max(lights.z, lights.w));
+        if (falloff < 0.1353 || light < 0.0001) discard;
+        fragmentDepth = calcDepth(vViewPosition);
+        #if __VERSION__ == 100
+            discard;
+        #else
+            gl_FragDepthEXT = 1e-10 * light / (1.0 + light);
+            #ifdef requiredDrawBuffers
+                gl_FragColor = vObject;
+                gl_FragData[1] = vInstance;
+                gl_FragData[2] = vGroup;
+                gl_FragData[3] = packDepthToRGBA(fragmentDepth);
+            #endif
+            return;
+        #endif
+    #endif
+
     // the Gaussian's falloff times the splat's opacity, in every variant (picked where it is seen); light has none
     #if defined(dSplatLight)
         float coverage = falloff;
