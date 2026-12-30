@@ -80,6 +80,10 @@ export class PocketApp {
   readonly said = new State<readonly string[]>([]);
   /** What is in the picture, as text: for an agent, which does not see it. */
   readonly text = new State('');
+  /** The reader has turned or moved the picture: the way back shows. */
+  readonly turned = new State(false);
+  /** Where the step is seen from, as the reader took hold of it. */
+  private from: Promise<unknown> | undefined;
   private readonly view: View<Part>;
   private band: { dispose(): void } | undefined;
   private shown: AppState | undefined;
@@ -98,9 +102,32 @@ export class PocketApp {
     this.view = mount(stage, undefined, {
       readAs: 'host',
       name: 'Retinoic acid in its carrier protein',
+      // (the lesson has its own, over the sequence too)
+      tooltip: false,
       guide: true,
     });
     this.listen(this.view, this);
+    stage.addEventListener(
+      'pointerdown',
+      () => {
+        if (this.turned.value || this.gone) return;
+        this.from = this.view.plugin.then(async (p) => {
+          const r = await p?.commands.run('camera.snapshot', {});
+          return r?.ok ? r.value : undefined;
+        });
+      },
+      true,
+    );
+    stage.addEventListener('pointermove', (e) => {
+      if (e.buttons && this.from) this.turned.set(true);
+    });
+  }
+
+  /** The picture as the step showed it. */
+  async turnBack() {
+    const camera = await this.from;
+    this.turned.set(false);
+    if (camera && !this.gone) (await this.view.plugin)?.commands.run('camera.set', { camera, durationMs: 400 });
   }
 
   private listen(view: View<Part>, lesson: PocketApp) {
@@ -117,6 +144,8 @@ export class PocketApp {
   /** The app as a slide wants it. The last one asked for wins. */
   async show(state: AppState) {
     this.shown = state;
+    this.from = undefined;
+    this.turned.set(false);
     this.answer.set(undefined);
     this.text.set('');
     const { step, asked } = state;

@@ -35,9 +35,11 @@ export const VariantsSlides: readonly PageSlide<VariantsState>[] = [
     layout: 'app',
     title: 'What we will build',
     app: { made: 'all' },
-    body: () => <p>Pick a row, a dot or a residue: the other two follow.</p>,
+    body: () => (
+      <p>Pick a row, a dot or a residue: the other two follow. It took many rounds, and we show some of them.</p>
+    ),
     notes:
-      'Everything beside the structure is plain HTML, CSS and JavaScript, about 300 lines an agent wrote. Nothing of it comes from Mol*, and Mol* does not have to know about it.',
+      'Everything beside the structure is plain HTML, CSS and JavaScript, about 300 lines an agent wrote. Not from one request: each slide has one of the requests, and between them were rounds of looking and saying what to change. Nothing of it comes from Mol*, and Mol* does not have to know about it.',
   },
   {
     id: 'data',
@@ -60,7 +62,7 @@ export const VariantsSlides: readonly PageSlide<VariantsState>[] = [
       </>
     ),
     notes:
-      'Your own table works the same way: a spreadsheet saved as CSV, and one request to turn it into this. The distance is between the nearest two atoms of the residue and the DNA, in chain B, the copy of p53 that holds its DNA site best in this crystal.',
+      'Your own table works the same way: a spreadsheet saved as CSV, and an agent to turn it into this. The distance is between the nearest two atoms of the residue and the DNA, in chain B, the copy of p53 that holds its DNA site best in this crystal.',
   },
   {
     id: 'structure',
@@ -69,7 +71,10 @@ export const VariantsSlides: readonly PageSlide<VariantsState>[] = [
     app: { made: 'picture' },
     body: () => (
       <>
-        <Prompt>Show one p53 on its DNA. Red where families have a change, blue where only others do.</Prompt>
+        <Prompt>
+          Show one p53 on its DNA. Red where families have a change, blue where only others do, and the same colors in
+          everything we add later.
+        </Prompt>
         <Source of="picture" />
         <p>
           The picture is a function of what the page knows. When something changes, the page says the whole picture
@@ -123,7 +128,10 @@ export const VariantsSlides: readonly PageSlide<VariantsState>[] = [
     app: { made: 'all', position: 245 },
     body: () => (
       <>
-        <Prompt>Is it worse close to the DNA? Plot the number of changes against the distance.</Prompt>
+        <Prompt>
+          Is it worse close to the DNA? Plot the number of changes against the distance, and tell me what the plot does
+          not show.
+        </Prompt>
         <p>
           The answer is not a simple yes. The most changed position, Gly 245, is close to the DNA without touching it.
           But far from it there are many as well: they can loosen the fold instead.
@@ -157,11 +165,11 @@ export const VariantsSlides: readonly PageSlide<VariantsState>[] = [
   {
     id: 'checked',
     layout: 'side',
-    title: 'What we had to correct',
+    title: 'The first version is where it starts',
     app: { made: 'all', position: 176, filter: 'zinc' },
     body: () => (
       <>
-        <p>The first version worked, and three things in it were not right:</p>
+        <p>It worked, and three things in it were not right:</p>
         <ul class="gt-list">
           <li>
             <strong>A label said too much.</strong> Blue was “in tumors only”. For 26 of those changes the data says
@@ -176,11 +184,32 @@ export const VariantsSlides: readonly PageSlide<VariantsState>[] = [
             console named it.
           </li>
         </ul>
-        <p>Read the words against the data, press every button, and look.</p>
+        <Prompt>
+          Press every button, and check every sentence against the data. Tell me what was wrong before you change it.
+        </Prompt>
       </>
     ),
     notes:
       'These are from the making of this very app. An agent can do the first and the last by itself when asked to. The second takes somebody who looks at it.',
+  },
+  {
+    id: 'tried',
+    layout: 'side',
+    title: 'Then somebody else tries it',
+    app: { made: 'all', position: 248 },
+    body: () => (
+      <>
+        <p>
+          We thought it was done. The first person to use it clicked a residue, and could not find the way back. There
+          was one: a small × on the card.
+        </p>
+        <Prompt>After I click a residue it is hard to get back to the whole. Make that easy to find.</Prompt>
+        <Source of="back" />
+        <p>Now a button says it, and Escape does it too. Try it: “Show all of it”, over the picture.</p>
+      </>
+    ),
+    notes:
+      'This happened, with this app. Whoever made a page knows where everything is, and so does the agent. Give it to one person who does not, say nothing, and watch. What they stumble over is the next request.',
   },
   {
     id: 'sources',

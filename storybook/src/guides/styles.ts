@@ -102,6 +102,7 @@ guide-slides, variants-slides, publish-slides { display: block; --ink: #14212b; 
 .pa-next:hover { background: color-mix(in srgb, var(--pa-hot) 85%, var(--pa-ink)); }
 .pa-canvas { position: relative; min-height: 0; min-width: 0; }
 .pa-canvas > div { position: absolute; inset: 0; }
+.pa-back { position: absolute; right: 0.9em; bottom: 0.9em; font: inherit; font-weight: 600; color: var(--pa-ink); background: var(--pa-bg); border: 1px solid var(--pa-line); border-radius: 999px; padding: 0.3em 1.1em; min-height: 2.2em; cursor: pointer; } .pa-back[hidden] { display: none; }
 .pa aside { padding: 1.2em; overflow: auto; display: flex; flex-direction: column; gap: 0.9em; border-left: 1px solid var(--pa-line); }
 .pa aside h4 { margin: 0; font: 600 1.25em/1.2 var(--serif); text-wrap: balance; }
 .pa aside ul { list-style: none; margin: 0 -0.6em; padding: 0; }

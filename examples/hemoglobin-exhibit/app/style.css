@@ -104,13 +104,13 @@ h1 {
 .stage {
   grid-area: 1 / 2;
   position: relative;
-  /* the molecule goes on past its frame, and fades there */
-  mask: linear-gradient(to right, transparent, #000 14%), linear-gradient(transparent, #000 8%, #000 92%, transparent);
-  mask-composite: intersect;
 }
 #picture {
   position: absolute;
   inset: 0;
+  /* the molecule goes on past its frame, and fades there */
+  mask: linear-gradient(to right, transparent, #000 14%), linear-gradient(transparent, #000 8%, #000 92%, transparent);
+  mask-composite: intersect;
 }
 .stage:has(#picture:empty)::before {
   content: "Loading the molecule";
@@ -119,6 +119,19 @@ h1 {
   display: grid;
   place-items: center;
   color: var(--dim);
+}
+#back {
+  position: absolute;
+  right: 48px;
+  bottom: 20px;
+  padding: 12px 22px;
+  border-radius: 12px;
+  background: var(--ink);
+  color: var(--night);
+  font-weight: 700;
+}
+body:not([data-turned]) #back {
+  visibility: hidden;
 }
 #places {
   grid-area: 2 / 1 / 3 / -1;
@@ -181,7 +194,12 @@ footer a {
     height: 46vh;
     min-height: 320px;
     flex: none;
+  }
+  #picture {
     mask: linear-gradient(transparent, #000 8%, #000 92%, transparent);
+  }
+  #back {
+    right: 20px;
   }
   main {
     display: contents;

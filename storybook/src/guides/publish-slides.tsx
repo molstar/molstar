@@ -291,6 +291,7 @@ export const PublishSlides: readonly PageSlide<ExhibitState>[] = [
       <>
         <ul class="gt-list">
           <li>Open it on another computer, and on a phone.</li>
+          <li>Let somebody use it who has not seen it, and watch. Change what they stumble over, then pack again.</li>
           <li>Is every source named on the page itself, with its license?</li>
           <li>May the data be public? All of it can be downloaded, the numbers and the structures too.</li>
           <li>

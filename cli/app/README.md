@@ -47,6 +47,11 @@ keys and `node_modules` are left out of `source/`; of a page given alone (`pack 
 drawn in it, and the step for each thing missing. It presses no buttons, so data that a press reads is yours to name
 (`--data`).
 
+**The first version is a start.** Before you call it done, press every button, turn the picture, and look at it on a
+phone's width. Easily missed: a way back to the whole picture after a click that zooms in, which says so
+(`(await view.plugin).commands.run('camera.reset')`, on a button and on Escape). Tell whoever asked for the page what
+you are not sure of, and that changes are expected.
+
 **Where to put it**: [Netlify Drop](https://app.netlify.com/drop) is the quickest,
 [GitHub Pages](https://docs.github.com/pages) stays. A public page shows its data to everybody, and its source in
 `source/` too (`--no-source` leaves that out).

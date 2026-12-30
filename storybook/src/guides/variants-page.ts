@@ -28,7 +28,7 @@ html[data-made='picture'] .data, html[data-made='picture'] header, html[data-mad
 html[data-made='picture'] main { grid-template-columns: minmax(0, 1fr); padding: 0; } html[data-made='picture'] .structure { border-radius: 0; }
 html[data-made='picture'] .hint { display: none; }
 html[data-made='table'] :is(#filters, .plot) { display: none; }
-html[data-bare] #card { display: none; } html[data-bare] body { background: var(--stage); }`,
+html[data-bare] :is(#card, #all) { display: none; } html[data-bare] body { background: var(--stage); }`,
   isFilled: (page) => !!page.querySelector('#rows tr'),
   apply(page, { made, bare, filter = 'all', position }) {
     page.documentElement.dataset.made = made;

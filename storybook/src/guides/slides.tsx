@@ -82,7 +82,7 @@ export const Slides: readonly Slide[] = [
     app: { step: 'carrier', made: 'carrier', bare: true },
     body: () => <p class="gt-lead">A lesson about vitamin A, from an empty page, one request at a time</p>,
     notes:
-      'For anyone who will ask Claude, Codex or another agent for “a page with this protein”. The molecule behind the title is live: it is the one in the app we build.',
+      'For anyone who will ask Claude, Codex or another agent for “a page with this protein”. The requests are the milestones; the smaller corrections between them are left out, and yours will need some as well. The molecule behind the title is live: it is the one in the app we build.',
   },
   {
     id: 'the-app',
@@ -256,6 +256,27 @@ export const Slides: readonly Slide[] = [
     ),
     notes:
       'The heading, the text and the paper color are the page’s own, and the agent writes them as it would for any page. The picture takes its colors from there.',
+  },
+  {
+    id: 'rounds',
+    layout: 'side',
+    title: 'Look at it, then say what to change',
+    app: { step: 'carrier', made: 'carrier' },
+    body: () => (
+      <>
+        <p>
+          What comes back first is a start, not the page. Open it, use it as your class would, and answer with what you
+          see:
+        </p>
+        <Prompt who="You might answer">The text is too long for a first look. Two sentences, then the picture.</Prompt>
+        <Prompt who="Or">I turned the protein and cannot get it back. Give me a button for that.</Prompt>
+        <Prompt who="Or">Where does this number come from? Show me the sentence in the paper.</Prompt>
+        <p>Say what is wrong and for whom, one or two things at a time. How to mend it can be left to the agent.</p>
+        <p>This guide shows one request a slide. Expect a few rounds after each.</p>
+      </>
+    ),
+    notes:
+      'These answers are examples. An agent sees its code, not your class: what is too small in the last row, or which word nobody knows, only you can tell it. A small change is quick, so it is worth asking for.',
   },
   {
     id: 'ask-2',

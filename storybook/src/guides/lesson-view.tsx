@@ -250,7 +250,12 @@ export function LessonFrame(props: {
         <span>Biology, lesson 4</span>
         <StepNames state={state} toStep={toStep} />
       </header>
-      <div class="pa-canvas">{stage}</div>
+      <div class="pa-canvas">
+        {stage}
+        <button type="button" class="pa-back" hidden={derive(app.turned, (t) => !t)} onClick={() => app.turnBack()}>
+          Turn it back
+        </button>
+      </div>
       <aside>
         {derive(state, (s) => () => <Lesson app={app} state={s} />)}
         <button type="button" class="pa-next" hidden={derive(next, (n) => !n)} onClick={() => toStep(next.value!.id)}>

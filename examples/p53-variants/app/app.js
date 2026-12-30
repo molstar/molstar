@@ -80,6 +80,7 @@ view.on('click', ({ at }) => {
 });
 // #endregion
 
+// #region back
 /** Back to the whole picture, however the reader got away from it: a position picked, or a turn and a zoom by hand. */
 async function showAll() {
   selected = undefined;
@@ -92,6 +93,7 @@ $('all').onclick = showAll;
 addEventListener('keydown', (e) => {
   if (e.key === 'Escape' && selected) showAll();
 });
+// #endregion
 
 // #region point
 async function point(position) {

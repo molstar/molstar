@@ -104,6 +104,7 @@ const shown = mount('picture', picture(), { name: 'Hemoglobin, four chains with 
 
 /** Both shapes are seen from one place: what moves as the switch is pressed is the molecule. */
 async function look(durationMs) {
+  delete document.body.dataset.turned;
   const plugin = await shown.plugin;
   const { value: now } = await plugin.commands.run('camera.snapshot', {});
   const { target, from, up, height } = shapes.views[view.id];
@@ -115,6 +116,12 @@ async function look(durationMs) {
 }
 new ResizeObserver(() => look(0)).observe($('picture'));
 shown.ready.then(() => look(0));
+
+// Turned by hand, both shapes are no longer seen from there: the way back shows itself
+const turned = () => (document.body.dataset.turned = '');
+$('picture').addEventListener('pointermove', (e) => e.buttons && turned());
+$('picture').addEventListener('wheel', (e) => (e.ctrlKey || e.metaKey) && turned(), { passive: true });
+$('back').onclick = () => look(600);
 
 const pick = (all, set) => (e) => {
   const one = all.find((o) => o.id === e.target.closest('button')?.dataset.id);
