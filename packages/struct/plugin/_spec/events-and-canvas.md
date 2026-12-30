@@ -365,11 +365,13 @@ The graphics APIs a page's canvas may draw with (`features/canvas/backend.ts`), 
   `camera.back` returns to the newest and takes it off; with none it cannot run ("No earlier camera"), so a menu greys
   it. Moving the camera is never an undo step. Canvas3D resolves a move at its next frame's commit (where the scene's
   bounds are known), so a move the command cannot see settled is remembered at that commit, if it moved the camera, and
-  reports `changed` (its "already there" is known only then; a canvas idle after the request applied it at once); two
-  moves before a frame keep the first one's camera, per view; a move waiting on a canvas that ends or is replaced is
-  dropped, so the next view's moves are remembered. A reset says "already there" before the commit where the visible
-  scene's focus is the camera now, and goes nowhere with nothing visible (Canvas3D's reset does neither); nothing is
-  remembered for either.
+  reports `changed` (its "already there" is known only then; a canvas idle after the request applied it at once). What
+  comes next before that frame, a move, `camera.snapshot`, a view saved or a step taken, first has it made
+  (`CameraMoves.settle`): it starts from where the camera was put, and both moves are remembered. Why: `camera.set` and
+  then `camera.frame` framed from the view before the set, which was lost. A move waiting on a canvas that ends or is
+  replaced is dropped, so the next view's moves are remembered. A reset says "already there" before the commit where the
+  visible scene's focus is the camera now, and goes nowhere with nothing visible (Canvas3D's reset does neither);
+  nothing is remembered for either.
 - **One path** (`features/camera/moves.ts`, `cameraMoves(ctx)`): the camera's commands and the focus's framing are
   moved, eased and remembered by it. Why: a focus that moved the camera itself left Previous view with nothing to go to.
 - **Keys** (`config.camera.bindings`, `DefaultCameraBindings`): the engine's trackball bindings (v5's: W A S D, Q E,

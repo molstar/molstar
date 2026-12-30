@@ -119,6 +119,7 @@ export function cameraCommands(ctx: StructFeatureContext): StructCommand[] {
     expect?: (c: Canvas3DLike) => Partial<Camera.Snapshot> | null | undefined,
   ): StructCommandReturn<unknown> => {
     const c = canvas(args);
+    moves.settle(viewId(args));
     const before = c.camera.getSettledSnapshot();
     const expected = expect?.(c);
     const outcome = moves.move(viewId(args), c, f);
@@ -269,6 +270,7 @@ export function cameraCommands(ctx: StructFeatureContext): StructCommand[] {
     params: () => viewParam,
     async run(args) {
       const c = canvas(args);
+      moves.settle(viewId(args));
       const previous = model.back(viewId(args));
       if (!previous) return Unchanged('No earlier camera');
       c.requestCameraReset({ snapshot: previous, durationMs: duration({}), ...ease() });
@@ -315,6 +317,7 @@ export function cameraCommands(ctx: StructFeatureContext): StructCommand[] {
       const id = viewId(args);
       const c = engine.canvas3d;
       if (!c) return { data: model.view(id).value };
+      moves.settle(id);
       return { data: toCameraState(c.camera.getSnapshot(), c.camera.near, c.camera.far) };
     },
   };

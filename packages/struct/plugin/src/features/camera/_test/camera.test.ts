@@ -372,6 +372,48 @@ describe('the camera on a view the loop draws (a reset resolved at the next fram
     expect(Vec3.distance(at(), away)).toBeLessThan(1e-6);
   });
 
+  it('a command right after `camera.set`, before the frame that makes it, starts from what was set', async () => {
+    const { at, drain, cam } = await onLoop();
+    const history = () => p.models.camera.history().value.map((c) => c.position.map(Math.round));
+    await p.run('camera.set', { camera: { position: [80, 0, 0], target: [0, 0, 0] } });
+    await drain();
+    const side = (id: string, args: Record<string, unknown>) => async () => {
+      const n = history().length;
+      await p.run('camera.set', { camera: { position: [0, 80, 0], target: [0, 0, 0], up: [0, 0, 1] }, durationMs: 0 });
+      expect((await p.run(id, args)).changed).toBe(true);
+      await drain();
+      // seen from the side that was set, both moves remembered
+      const dir = Vec3.normalize(Vec3(), Vec3.sub(Vec3(), at(), cam.state.target));
+      expect([...dir].map((x) => Math.round(x)).map(Math.abs)).toEqual([0, 1, 0]);
+      expect(history().length).toBe(n + 2);
+      expect(history().at(-1)).toEqual([0, 80, 0]);
+      await p.run('camera.set', { camera: { position: [80, 0, 0], target: [0, 0, 0], up: [0, 1, 0] } });
+      await drain();
+    };
+    await side('camera.reset', {})();
+    await side('camera.frame', {})();
+    await side('camera.frame', { target: 'ligand' })();
+    // read before its frame too
+    await p.run('camera.set', { camera: { position: [0, 0, 70], target: [0, 0, 0] } });
+    const read = await p.run<CameraState>('camera.snapshot');
+    expect((read.data as CameraState).position).toEqual([0, 0, 70]);
+  });
+
+  it('a step added right after `camera.set` holds what was set', async () => {
+    await p.dispose();
+    p = await sceneTestPlugin({ features: [...sceneFeatures(), Snapshots] });
+    one = await load1cbs(p.engine);
+    const { at, drain } = await onLoop();
+    await p.run('camera.set', { camera: { position: [0, 80, 0], target: [0, 0, 0] } });
+    await p.run('snapshot.add', { title: 'Side', include: ['scene', 'camera'] });
+    const [{ key }] = p.models.snapshots.steps.value;
+    await p.run('camera.set', { camera: { position: [80, 0, 0], target: [0, 0, 0] } });
+    await drain();
+    await p.run('snapshot.apply', { key });
+    await drain();
+    expect(at()[1]).toBeCloseTo(80, 3);
+  });
+
   it('a view detached before its move resolved: a move on the next view attached is remembered', async () => {
     await onLoop();
     await p.run('camera.set', { camera: { position: [80, 0, 0], target: [0, 0, 0] } });

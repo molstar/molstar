@@ -5,6 +5,9 @@ takes from it.
 
 ## 1. Frames
 
+- **Made with a part of its props** (`Canvas3D.create`, `completeCanvas3DProps`): what is left out of a group has its
+  defaults; a choice (`name`, `params`) is taken whole. Why: `setProps` takes such, and a `renderer` without its lights
+  threw.
 - **A changed representation forces a frame**: `update` (and adding or removing one) sets a draw forced once the scene
   is committed, at the next tick. Why: what changed is drawn though no camera moved.
 - **Written in `frameStarted`, drawn by that frame**: an `update` with `keepBoundingSphere` made while a fresh scene
