@@ -113,7 +113,7 @@ None left open that a lane waits for.
 | a small scene as one `.html` | `smoke/run.mjs app` | 4 MB; 2.9 at Stage 4, from 10.1 | 4 |
 | `mvs-story.global.js` | the package's build (`budgets.json`) | 2,500 kB gzipped, from 2,280 today | 2 |
 | `molstar-view.global.js` | `pnpm -C distributions/molstar run build` | its own, 3,200 kB, from 3,091 today; 3,180 at Stage 4 | 1 |
-| tasks done, Haiku and Sonnet | the runner of EVAL-1 | no figure before EVAL-1; set at Gate 1 | 1, 4 |
+| tasks done, Haiku and Sonnet | the runner of EVAL-1 | EVAL-1 29 of 30; EVAL-2 12 of 14, after the fixes 28 of 28 | 1, 4 |
 | the viewer's start | its build | today's and at most 2 kB for the stub | 3 |
 
 ## Gate 0

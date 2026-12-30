@@ -58,6 +58,6 @@ Stage 4: told
 - [x] **EVAL-2** the novice pass: the tasks again with the guide, and two unseen; Haiku and Sonnet
 - [x] **the fix lane** its failures
 - [x] **FIND** what there is, looked up before it is written again: `molstar-app find`
-- [ ] **the measurements** against the plan's budgets
+- [x] **the measurements** against the plan's budgets
 - [ ] GATE: last
 - [ ] FINALIZE
