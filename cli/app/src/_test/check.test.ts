@@ -50,11 +50,32 @@ describe.skipIf(!browser)('check', () => {
     expect(report.ok).toBe(false);
     expect(report.opened[0]).toMatchObject({ asked: ['https://db.org/1abc.cif'], missing: ['gone.png'] });
     expect(report.opened[0].errors[0]).toMatch(/TypeError/);
-    expect(report.next[0]).toContain(`--data 'https://db.org/1abc.cif'`);
+    expect(report.next.join('\n')).toContain(`--data 'https://db.org/1abc.cif'`);
+    expect(report.next.join('\n')).toContain('gone.png is not beside the page');
   });
 
   it('an empty picture is told, though nothing failed', async () => {
     const report = await look(picture(''), { from: 'disk' });
     expect(report.opened[0]).toMatchObject({ ok: false, drawn: [false], errors: [expect.stringContaining('empty')] });
+    // what is behind and over a canvas is not in it
+    const over = await look(
+      `<body style="background:linear-gradient(red,blue)"><canvas style="background:linear-gradient(45deg,lime,navy)"></canvas><p style="margin-top:-90px">Words over it, many of them</p>`,
+      { from: 'disk' },
+    );
+    expect(over.opened[0]).toMatchObject({ ok: false, drawn: [false] });
   });
+
+  it('ends: a dialog is answered, a script without end is told, a name that is no address is a missing file', async () => {
+    const dialog = await look(`<script>alert('hello')</script>${picture(Rainbow)}`, { from: 'disk' });
+    expect(dialog.ok).toBe(true);
+    const from = Date.now();
+    const endless = await look(`${picture(Rainbow)}<script>setTimeout(() => { for (;;); }, 50)</script>`, {
+      from: 'disk',
+      timeout: 1000,
+    });
+    expect(endless.opened[0].errors.join()).toContain('did not answer');
+    expect(Date.now() - from).toBeLessThan(40_000);
+    const odd = await look(`<img src="100%.png">${picture(Rainbow)}`, { from: 'server' });
+    expect(odd.opened[0].missing).toEqual(['100%.png']);
+  }, 60_000);
 });

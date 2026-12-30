@@ -15,6 +15,7 @@ import { basename, dirname, join, resolve } from 'node:path';
 import { pathToFileURL } from 'node:url';
 import { mediaType, tagsOf } from '@molstar/app-export-extension';
 import { type BrowserPage, findBrowser, withPage } from './browser.js';
+import { isAsset } from './data.js';
 import { isFolder, isIn, readIf, writeOne } from './disk.js';
 import { isEntry } from './entries.js';
 import { ExitCode, Failure } from './failure.js';
@@ -79,11 +80,29 @@ export async function check(options: CheckOptions): Promise<CheckReport> {
   return { ok: opened.every((o) => o.ok), opened, notes, next: nextOf(opened, isSource) };
 }
 
+const Late = Symbol('late');
+/** What the page or the browser answers in time; a script that never ends lets neither. */
+async function inTime<T>(work: Promise<T>, ms: number): Promise<T | typeof Late> {
+  let timer: NodeJS.Timeout | undefined;
+  const late = new Promise<typeof Late>((done) => (timer = setTimeout(() => done(Late), ms)));
+  try {
+    return await Promise.race([work, late]);
+  } finally {
+    clearTimeout(timer);
+    work.catch(() => {});
+  }
+}
+
 /** Serves the page's folder below a path of its own, as a project's page is on GitHub. */
 async function serve(folder: string) {
   const at = '/some/folder/';
   const server = createServer(async (request, response) => {
-    const path = decodeURIComponent(new URL(request.url ?? '/', 'http://x').pathname);
+    let path = '';
+    try {
+      path = decodeURIComponent(new URL(request.url ?? '/', 'http://x').pathname);
+    } catch {
+      // (`100%.png`: no address of a server's)
+    }
     let file = join(folder, path.slice(at.length));
     const info = path.startsWith(at) && isIn(folder, file) ? await stat(file).catch(() => undefined) : undefined;
     if (info?.isDirectory()) file = join(file, 'index.html');
@@ -102,7 +121,13 @@ async function open(browser: string, page: string, from: OpenedFrom, o: CheckOpt
   const server = from === 'server' ? await serve(dirname(page)) : undefined;
   try {
     const address = server ? server.address + encodeURIComponent(basename(page)) : pathToFileURL(page).href;
-    return await withPage(browser, (p) => look(p, address, server?.origin, from, o));
+    return await withPage(browser, async (p) => {
+      // (whatever hangs, somebody waits for this)
+      const most = 2 * (o.timeout ?? 30_000) + 45_000;
+      const opened = await inTime(look(p, address, server?.origin, from, o), most);
+      if (opened !== Late) return opened;
+      throw new Failure(`The browser did not answer in ${most / 1000} s`, ExitCode.Internal);
+    });
   } finally {
     server?.close();
   }
@@ -146,7 +171,16 @@ const Look = `(async () => {
     return { text, issues };
   };
   const shows = await Promise.all(found.map(say));
-  await wait(700);
+  // (one may be made once another is there)
+  for (let quiet = 0; quiet < 7 && (quiet > 0 || Date.now() < until); quiet++) {
+    await wait(100);
+    for (const e of all(document))
+      if (!found.includes(e)) {
+        found.push(e);
+        shows.push(await say(e));
+        quiet = 0;
+      }
+  }
   const boxes = (found.length ? found : canvases(document)).map((e) => {
     e.scrollIntoView({ block: 'center' });
     const r = e.getBoundingClientRect();
@@ -154,6 +188,25 @@ const Look = `(async () => {
   });
   scrollTo(0, 0);
   return { shows, boxes, isMolstar: found.length > 0 };
+})()`;
+
+/** In the page: nothing is seen but its canvases, so that what is around and over a picture is not taken for it. */
+const CanvasesAlone = `(() => {
+  const style = document.createElement('style');
+  style.textContent = 'html{visibility:hidden!important}html,body{background:none!important}';
+  document.head.append(style);
+  const visit = (root) => {
+    for (const e of root.querySelectorAll('*')) {
+      if (e.localName === 'canvas') {
+        const { visibility, display } = getComputedStyle(e);
+        if (visibility !== 'collapse' && display !== 'none') e.style.setProperty('visibility', 'visible', 'important');
+        e.style.setProperty('background', 'none', 'important');
+      } else if (e.style && getComputedStyle(e).visibility === 'visible') e.style.setProperty('visibility', 'hidden', 'important');
+      if (e.shadowRoot) visit(e.shadowRoot);
+    }
+  };
+  visit(document);
+  return new Promise((r) => requestAnimationFrame(() => requestAnimationFrame(() => r(true))));
 })()`;
 
 /** In the page: whether a picture (a data address) is of more than a background. */
@@ -213,6 +266,10 @@ async function look(page: BrowserPage, address: string, origin: string | undefin
           .slice(0, 400),
       );
   });
+  // (a dialog holds the page until somebody answers it)
+  page.on('Page.javascriptDialogOpening', () => {
+    page.send('Page.handleJavaScriptDialog', { accept: false }).catch(() => {});
+  });
   page.on('Log.entryAdded', ({ entry }) => {
     // (what failed to load is told by its address)
     if (entry.level === 'error' && entry.source !== 'network') errors.add(String(entry.text).slice(0, 400));
@@ -221,8 +278,11 @@ async function look(page: BrowserPage, address: string, origin: string | undefin
   await page.send('Fetch.enable', { patterns: [{ urlPattern: '*' }] });
 
   const loaded = new Promise<void>((done) => page.on('Page.domContentEventFired', () => done()));
-  await page.send('Page.navigate', { url: address });
-  await Promise.race([loaded, new Promise((r) => setTimeout(r, timeout))]);
+  const none = (error: string): Opened => {
+    const all = [...errors, error];
+    return { from, ok: false, shows: [], drawn: [], asked: [...asked], missing: [...missing], errors: all };
+  };
+  if ((await inTime(page.send('Page.navigate', { url: address }), timeout)) !== Late) await inTime(loaded, timeout);
   const evaluate = async (expression: string) => {
     const { result, exceptionDetails } = await page.send('Runtime.evaluate', {
       expression,
@@ -232,7 +292,14 @@ async function look(page: BrowserPage, address: string, origin: string | undefin
     if (exceptionDetails) throw new Error(exceptionDetails.exception?.description ?? exceptionDetails.text);
     return result.value;
   };
-  const seen = await evaluate(Look.replaceAll('TIMEOUT', String(timeout)));
+  // (each picture has a few seconds more to say what it shows)
+  const seen = await inTime(evaluate(Look.replaceAll('TIMEOUT', String(timeout))), timeout + 15_000);
+  if (seen === Late) return none(`The page did not answer in ${timeout / 1000} s: a script of it may run without end`);
+  if (o.screenshot) {
+    const { data } = await page.send('Page.captureScreenshot', { format: 'png' });
+    await writeOne(o.screenshot, new Uint8Array(Buffer.from(data, 'base64')));
+  }
+  await evaluate(CanvasesAlone);
   const drawn: boolean[] = [];
   for (const clip of seen.boxes) {
     if (!(clip.width > 1 && clip.height > 1)) {
@@ -248,10 +315,6 @@ async function look(page: BrowserPage, address: string, origin: string | undefin
     // (the axes and the scale bar are there with nothing between them)
     const isEmpty = seen.shows[drawn.length]?.text.startsWith('Nothing is shown');
     drawn.push(!isEmpty && colors > 12 && most < 0.998);
-  }
-  if (o.screenshot) {
-    const { data } = await page.send('Page.captureScreenshot', { format: 'png' });
-    await writeOne(o.screenshot, new Uint8Array(Buffer.from(data, 'base64')));
   }
   for (const { issues } of seen.shows) for (const i of issues) errors.add(i);
   if (!seen.boxes.length) errors.add('There is no picture of Mol* in the page');
@@ -277,12 +340,18 @@ function nextOf(opened: readonly Opened[], isSource: boolean): string[] {
   const asked = new Set(opened.flatMap((o) => o.asked));
   const next = new Set<string>();
   const data: string[] = [];
+  for (const name of new Set(opened.flatMap((o) => o.missing)))
+    next.add(
+      `${name} is not beside the page: put it in the app's folder, then pack again (a file only its scripts put together: with --data ./${name}).`,
+    );
   for (const address of asked) {
     if (molstarAddress(address)) next.add('Mol* is read from the network: molstar-app pack <app> -o <out> puts it in.');
     else if (/\.(?:m?js|css|woff2?|ttf)(?:[?#]|$)/i.test(address) || /fonts\.googleapis/.test(address))
       next.add(
         `${address} is read from the network: name it in the page's HTML or by an import, and pack brings it in.`,
       );
+    else if (isAsset(address))
+      next.add(`${address} is read from the network by a script: put the file in the app's folder and name it there.`);
     else data.push(address);
   }
   const errors = opened.flatMap((o) => o.errors);
@@ -304,7 +373,7 @@ function nextOf(opened: readonly Opened[], isSource: boolean): string[] {
     );
   if (opened.some((o) => o.from === 'disk' && o.errors.some((e) => /origin 'null'/.test(e))))
     next.add(
-      'A script of the page reads a file by itself, which a page from a disk may not: read it by `(await molstar.files.get(\'./my.json\')).json()`, or in a <script type="module">, whose fetch pack changes.',
+      'A script of the page reads a file by itself, which a page from a disk may not: pack the app and check what it made: there a <script type="module"> reads a packed file by its own fetch, a plain script by `(await molstar.files.get(\'./my.json\')).json()`.',
     );
   return [...next];
 }

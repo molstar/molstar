@@ -63,7 +63,42 @@ export interface InlinedPage {
 
 const isOutside = (address: string) => /^(?:[a-z][a-z0-9+.-]*:|\/\/)/i.test(address);
 /** The attributes that name a file, by tag. */
-const Named: Readonly<Record<string, string>> = { img: 'src', audio: 'src', video: 'src', source: 'src', track: 'src' };
+export const FileAttributes: Readonly<Record<string, readonly string[]>> = {
+  img: ['src', 'srcset'],
+  audio: ['src'],
+  video: ['src', 'poster'],
+  source: ['src', 'srcset'],
+  track: ['src'],
+  embed: ['src'],
+  object: ['data'],
+  input: ['src'],
+  image: ['href', 'xlink:href'],
+};
+
+/** An address's path as a file's name; a `%` that encodes nothing is itself. */
+export function filePath(address: string): string {
+  const path = address.replace(/[?#].*$/, '').replace(/^(?:\.?\/)+/, '');
+  try {
+    return decodeURIComponent(path);
+  } catch {
+    return path;
+  }
+}
+
+/** The files a `srcset` names, each put as `by` says; undefined keeps it. */
+export async function eachOfSet(value: string, by: (address: string) => Promise<string | undefined>): Promise<string> {
+  const parts: string[] = [];
+  for (const m of value.matchAll(/\s*(\S*[^\s,])(\s+[^\s,]+)?\s*(?:,|$)/g))
+    parts.push(`${(await by(m[1])) ?? m[1]}${m[2] ?? ''}`);
+  return parts.join(', ');
+}
+
+/** A tag's text with another value of an attribute. */
+export const withValue = (tag: string, attribute: string, value: string): string =>
+  tag.replace(
+    new RegExp(`(\\s${attribute}\\s*=\\s*)(?:"[^"]*"|'[^']*'|[^\\s"'>]+)`, 'i'),
+    (_, before: string) => `${before}"${escapeAttribute(value)}"`,
+  );
 
 /**
  * The page with its scripts, styles and pictures in it. `read` gives a file by its path from the page, undefined where
@@ -79,7 +114,7 @@ export async function inlinePage(
   const take = async (address: string): Promise<Uint8Array | undefined> => {
     if (/^(?:data:|blob:|#)/i.test(address) || address === '') return undefined;
     if (isOutside(address)) return void left.push({ address, why: 'outside' });
-    const found = await read(decodeURIComponent(address.replace(/[?#].*$/, '').replace(/^\.\//, '')));
+    const found = await read(filePath(address));
     if (!found) left.push({ address, why: 'missing' });
     return found;
   };
@@ -132,16 +167,21 @@ export async function inlinePage(
           html.slice(tag.start, tag.end).replace(tag.text, () => css),
         );
     } else {
-      const attribute = name === 'link' && /\bicon\b/i.test(a.rel ?? '') ? 'href' : Named[name];
-      const address = attribute && a[attribute];
-      const bytes = address ? await take(address) : undefined;
-      if (!bytes) continue;
       const own = html.slice(tag.start, tag.end);
-      const said = new RegExp(`(\\s${attribute}\\s*=\\s*)(?:"[^"]*"|'[^']*'|[^\\s"'>]+)`, 'i');
-      put(
-        tag,
-        own.replace(said, (_, before: string) => `${before}"${dataUrl(bytes, mediaType(address!))}"`),
-      );
+      let now = own;
+      const inPage = async (address: string) => {
+        const bytes = await take(address);
+        return bytes && dataUrl(bytes, mediaType(address));
+      };
+      for (const attribute of name === 'link' && /\bicon\b/i.test(a.rel ?? '')
+        ? ['href']
+        : (FileAttributes[name] ?? [])) {
+        const said = a[attribute];
+        if (!said) continue;
+        const value = attribute === 'srcset' ? await eachOfSet(said, inPage) : await inPage(said);
+        if (value !== undefined && value !== said) now = withValue(now, attribute, value);
+      }
+      if (now !== own) put(tag, now);
     }
   }
   out.push(html.slice(from));

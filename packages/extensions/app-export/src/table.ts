@@ -49,11 +49,23 @@ function nameFor(address: string, taken: ReadonlySet<string>): string {
   for (let i = 2; ; i++) if (!taken.has(`${stem}-${i}${extension}`)) return `${stem}-${i}${extension}`;
 }
 
-/** `files` with what is in `known` (a table written before) as the script and its files. */
-export function dataTable(files: readonly DataFile[], layout: DataLayout, known: PackedFiles = {}): DataTable {
+/**
+ * `files` with what is in `known` (a table written before) as the script and its files; `reserved`: names in the folder
+ * that are somebody's own.
+ */
+export function dataTable(
+  files: readonly DataFile[],
+  layout: DataLayout,
+  known: PackedFiles = {},
+  reserved: Iterable<string> = [],
+): DataTable {
   const out = new Map<string, Uint8Array>();
   const table: Record<string, PackedFile> = { ...known };
-  const taken = new Set(['files.js', ...Object.values(known).flatMap((f) => ('file' in f ? [f.file] : []))]);
+  const taken = new Set([
+    'files.js',
+    ...reserved,
+    ...Object.values(known).flatMap((f) => ('file' in f ? [f.file] : [])),
+  ]);
   for (const { address, bytes, type = mediaType(address) } of files) {
     if (layout === 'file') {
       table[address] = { base64: toBase64(bytes), type };

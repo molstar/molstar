@@ -7,7 +7,7 @@
 // An installed browser of the Chrome family, driven by its own protocol: nothing to install for `check`.
 
 import { type ChildProcess, spawn } from 'node:child_process';
-import { existsSync } from 'node:fs';
+import { existsSync, rmSync } from 'node:fs';
 import { mkdtemp, readdir, rm } from 'node:fs/promises';
 import { homedir, tmpdir } from 'node:os';
 import { delimiter, join } from 'node:path';
@@ -78,6 +78,8 @@ async function playwrights(): Promise<string | undefined> {
   return undefined;
 }
 
+const Signals = ['SIGINT', 'SIGTERM', 'SIGHUP'] as const;
+
 type Params = Record<string, any>;
 type Listener = (params: Params) => void;
 
@@ -92,6 +94,18 @@ export async function withPage<T>(path: string, work: (page: BrowserPage) => Pro
   const profile = await mkdtemp(join(tmpdir(), 'molstar-app-'));
   let child: ChildProcess | undefined;
   let socket: WebSocket | undefined;
+  // a command that is stopped, or fails elsewhere, leaves no browser and no profile
+  const atExit = () => {
+    child?.kill('SIGKILL');
+    try {
+      rmSync(profile, { recursive: true, force: true, maxRetries: 5, retryDelay: 50 });
+    } catch {
+      // (the browser's helpers may still write to it)
+    }
+  };
+  const onSignal = (signal: NodeJS.Signals) => process.exit(signal === 'SIGINT' ? 130 : 143);
+  process.once('exit', atExit);
+  for (const s of Signals) process.once(s, onSignal);
   try {
     child = spawn(
       path,
@@ -111,6 +125,9 @@ export async function withPage<T>(path: string, work: (page: BrowserPage) => Pro
         '--use-angle=swiftshader',
         '--enable-unsafe-swiftshader',
         '--window-size=1280,800',
+        // (in a container: as root the browser has no sandbox to give, and its shared memory is small)
+        ...(process.platform === 'linux' ? ['--disable-dev-shm-usage'] : []),
+        ...(process.platform === 'linux' && process.getuid?.() === 0 ? ['--no-sandbox'] : []),
         // no name is looked up: what a page asks of the network fails, whoever asks it (a worker too)
         '--host-resolver-rules=MAP * ~NOTFOUND , EXCLUDE 127.0.0.1',
         'about:blank',
@@ -161,6 +178,8 @@ export async function withPage<T>(path: string, work: (page: BrowserPage) => Pro
       clearTimeout(forced);
     }
     await rm(profile, { recursive: true, force: true, maxRetries: 5, retryDelay: 100 }).catch(() => {});
+    process.off('exit', atExit);
+    for (const s of Signals) process.off(s, onSignal);
   }
 }
 

@@ -8,29 +8,53 @@
 // leaves nothing; the app itself is only read.
 
 import { realpath } from 'node:fs/promises';
-import { basename, dirname, join, resolve } from 'node:path';
+import { basename, dirname, join, posix, relative, resolve } from 'node:path';
 import {
   type DataFile,
   type DataLayout,
   dataTable,
+  dataUrl,
+  eachOfSet,
+  FileAttributes,
+  filePath,
   inlinePage,
+  mediaType,
+  readTable,
   type Tag,
   tagsOf,
+  withValue,
   zipFiles,
 } from '@molstar/app-export-extension';
-import { type Bundled, bundle, bundleStyle, codeOf, licencesOf, type ModuleScript, plainCode } from './bundle.js';
-import { findData, isAddress, readNamed } from './data.js';
+import {
+  type AssetReader,
+  type Bundled,
+  bundle,
+  bundleStyle,
+  codeOf,
+  type ImportMap,
+  licencesOf,
+  type ModuleScript,
+  plainCode,
+  withAssets,
+} from './bundle.js';
+import { findData, type FoundData, isAddress, readNamed } from './data.js';
 import {
   download,
   type Files,
   filesUnder,
   gzipSize,
   isFolder,
+  isIn,
+  isPrivate,
   Mark,
+  markOf,
+  posix as slashed,
   readIf,
+  realOf,
   sizeWord,
   writeFolder,
   writeOne,
+  writePage,
 } from './disk.js';
 import type { EntryReader } from './entries.js';
 import { ExitCode, Failure, messageOf } from './failure.js';
@@ -72,6 +96,8 @@ export interface PackReport {
   /** How Mol* is in it: `ready-made` (the file of `molstar`), `bundled` (what the app imports of it) or `none`. */
   readonly molstar: 'ready-made' | 'bundled' | 'none';
   readonly data: readonly PackedItem[];
+  /** The app's own files in `source/`. */
+  readonly source: readonly string[];
   readonly brought: readonly string[];
   readonly notes: readonly string[];
   /** What stays outside (`allowNetwork`). */
@@ -80,12 +106,11 @@ export interface PackReport {
 
 /** A file larger than this is refused by some hosts and by GitHub's page for uploads. */
 const LargeFile = 25 * 1024 * 1024;
-const Skipped = (name: string) =>
-  name === 'node_modules' || name === '.git' || name === '.DS_Store' || /^\.env/.test(name);
 const isOutside = (address: string) => /^(?:https?:)?\/\//i.test(address);
 const isInline = (address: string) => /^(?:data|blob|about|javascript|mailto):|^#|^$/i.test(address);
 const encode = (text: string) => new TextEncoder().encode(text);
-const clean = (address: string) => decodeURIComponent(address.replace(/[?#].*$/, '')).replace(/^(?:\.?\/)+/, '');
+const asText = (bytes: Uint8Array) => new TextDecoder().decode(bytes);
+const OutsideApp = Symbol('outside the app');
 
 export async function pack(options: PackOptions): Promise<PackReport> {
   const { out, allowNetwork = false } = options;
@@ -109,27 +134,101 @@ export async function pack(options: PackOptions): Promise<PackReport> {
   const html = new TextDecoder().decode(read);
   // (the bundler tells files by their real places)
   const root = await realpath(dirname(page));
-  if (kind === 'folder' && resolve(out) === dirname(page)) throw new Failure('-o is the app itself', ExitCode.Usage);
+  const realOut = await realOf(out);
+  if (kind === 'folder' && isIn(realOut, root))
+    throw new Failure(`The app is in ${out}, where the package would be written`, ExitCode.Usage, [
+      'Give -o a new folder, outside the app or in it.',
+    ]);
 
   const files: Files = new Map();
   const notes: string[] = [];
+  const fromRoot = (path: string) => slashed(relative(root, path));
   const left = new Set<string>();
   const brought = new Set<string>();
   const failed: string[] = [];
+  /** The app's own files that are in the package, from its folder. */
+  const used = new Set<string>();
+  const add = (name: string, bytes: Uint8Array) => {
+    const there = files.get(name);
+    if (there && Buffer.compare(there, bytes))
+      throw new Failure(`Two files of the package would be ${name}: rename the app's own`, ExitCode.Usage);
+    files.set(name, bytes);
+  };
   /** What cannot be had: left outside when that is allowed. */
   const miss = (address: string, why: string) => {
     if (allowNetwork && isOutside(address)) left.add(address);
-    else failed.push(why);
+    else {
+      failed.push(why);
+      if (isOutside(address)) isNetworkMissed = true;
+    }
   };
+  let isNetworkMissed = false;
 
   const tags = tagsOf(html);
-  const edits: { readonly tag: Tag; readonly text: string }[] = [];
+  /** What each changed tag is written as. */
+  const written = new Map<Tag, string>();
+  const setValue = (tag: Tag, attribute: string, value: string) =>
+    written.set(tag, withValue(withoutCheck(written.get(tag) ?? html.slice(tag.start, tag.end)), attribute, value));
   const imports = importsOf(tags);
-  const own = (address: string) => readIf(join(root, clean(address)));
+  for (const { name, attributes } of tags)
+    if (name === 'base' && attributes.href !== undefined && !/^\.?\/?$/.test(attributes.href))
+      throw new Failure(
+        `The page reads its files from another place (<base href="${attributes.href}">)`,
+        ExitCode.Usage,
+        ['Take the <base> out and write the addresses from the page.'],
+      );
+
+  /** The place of a file of the app that the page reads by `address`. */
+  const placeOf = (address: string): string | typeof OutsideApp => {
+    const place = posix.normalize(filePath(address));
+    return place === '..' || place.startsWith('../') ? OutsideApp : place;
+  };
+  const own = async (
+    address: string,
+  ): Promise<{ place: string; bytes: Uint8Array } | typeof OutsideApp | undefined> => {
+    const place = placeOf(address);
+    if (place === OutsideApp) return (await readIf(join(root, filePath(address)))) ? OutsideApp : undefined;
+    const path = join(root, place);
+    const bytes = await readIf(path);
+    if (!bytes) return undefined;
+    // (a link may lead out of the app)
+    if (!isIn(root, await realpath(path))) return OutsideApp;
+    return { place, bytes };
+  };
+  /** A file the page or its code names, at the same place in the package; the place, or undefined where there is none. */
+  const keep = async (address: string): Promise<{ place: string; bytes: Uint8Array } | undefined> => {
+    const found = await own(address);
+    if (found === OutsideApp) {
+      failed.push(`${address} is outside the app's folder: put it in the folder`);
+      return undefined;
+    }
+    if (!found) return undefined;
+    add(found.place, found.bytes);
+    used.add(found.place);
+    return found;
+  };
+  const toWorkers = new Set<string>();
+  const asset: AssetReader = async (address, folder, isWorker) => {
+    if (isOutside(address) || isInline(address)) return undefined;
+    const isRooted = address.startsWith('/');
+    const found = await own(isRooted ? address : posix.join(folder, address));
+    if (!found || found === OutsideApp) return undefined;
+    add(found.place, found.bytes);
+    used.add(found.place);
+    if (isWorker) toWorkers.add(found.place);
+    else if (kind === 'html') return dataUrl(found.bytes, mediaType(found.place));
+    // (the package may be in a folder of a site)
+    if (!isRooted) return undefined;
+    const from = posix.relative(folder, found.place);
+    return from.startsWith('.') ? from : `./${from}`;
+  };
 
   // 1. The page's scripts
   const modules: { readonly tag: Tag; readonly script: ModuleScript }[] = [];
+  /** The plain scripts of the app's own. */
   const plain: string[] = [];
+  /** What the page's own table of files has (the step `data`). */
+  const before = new Map<string, DataFile>();
   let ready: MolstarFiles | undefined;
   const versions = new Set<string>();
   const readyMade = async (form: DataLayout) => {
@@ -140,15 +239,22 @@ export async function pack(options: PackOptions): Promise<PackReport> {
   for (const tag of tags) {
     if (tag.name !== 'script') continue;
     const { src, type = '' } = tag.attributes;
-    if (type === 'importmap') edits.push({ tag, text: '' });
+    if (type === 'importmap') written.set(tag, '');
     else if (type === 'module') {
       modules.push({
         tag,
-        script: src === undefined ? { text: tag.text } : { src: isOutside(src) ? src : `./${clean(src)}` },
+        script: src === undefined ? { text: tag.text } : { src: isOutside(src) ? src : `./${filePath(src)}` },
       });
     } else if (type && !/javascript/i.test(type)) continue;
-    else if (src === undefined) plain.push(tag.text);
-    else {
+    else if (src === undefined) {
+      plain.push(tag.text);
+      const text = await withAssets(tag.text, '', asset);
+      if (text !== tag.text)
+        written.set(
+          tag,
+          html.slice(tag.start, tag.end).replace(tag.text, () => text),
+        );
+    } else {
       const ours = molstarAddress(src);
       if (ours) {
         if (ours.version) versions.add(ours.version);
@@ -157,11 +263,39 @@ export async function pack(options: PackOptions): Promise<PackReport> {
             `Leave --layout modules out, or write: import { mount } from 'molstar' in a <script type="module">.`,
           ]);
         hasScript = true;
-        edits.push({ tag, text: '<script src="molstar/molstar-view.global.js"></script>' });
-      } else await takeFile(tag, 'src', src, 'scripts');
+        written.set(tag, `<script src="molstar/${ScriptFile}"></script>`);
+      } else await takeScript(tag, src);
     }
   }
 
+  /** A plain script: a table of the step `data` goes into the package's, any other is kept as it is. */
+  async function takeScript(tag: Tag, src: string) {
+    const found = isOutside(src) ? undefined : await own(src);
+    if (!found || found === OutsideApp) return takeFile(tag, 'src', src, 'scripts');
+    const text = asText(found.bytes);
+    const table = readTable(text);
+    if (!table) {
+      plain.push(text);
+      const by = await withAssets(text, '', asset);
+      add(found.place, by === text ? found.bytes : encode(by));
+      used.add(found.place);
+      if (src.startsWith('/')) setValue(tag, 'src', found.place);
+      return;
+    }
+    for (const [address, file] of Object.entries(table)) {
+      const beside = 'file' in file ? await own(posix.join(posix.dirname(found.place), file.file)) : undefined;
+      const bytes =
+        'base64' in file ? Buffer.from(file.base64, 'base64') : beside && beside !== OutsideApp && beside.bytes;
+      if (bytes)
+        before.set(address, { address, bytes: new Uint8Array(bytes), ...(file.type ? { type: file.type } : {}) });
+      else failed.push(`${address}, in the table ${src}, has no file`);
+    }
+    written.set(tag, '');
+  }
+
+  // (a name that no file of the app has)
+  let appName = 'app';
+  while ((await own(`${appName}.js`)) || (await own(`${appName}.css`))) appName = `packed-${appName}`;
   let made: Bundled | undefined;
   if (modules.length) {
     // (one ready-made Mol*: the page's plain script is the module's too)
@@ -171,59 +305,74 @@ export async function pack(options: PackOptions): Promise<PackReport> {
     });
     made = await bundle(
       modules.map((m) => m.script),
-      { root, layout, isOneFile: kind === 'html', imports, names, conditions: options.conditions },
+      {
+        root,
+        layout,
+        isOneFile: kind === 'html',
+        imports,
+        names,
+        conditions: options.conditions,
+        name: appName,
+        asset,
+      },
     );
-    for (const [name, bytes] of made.files) files.set(name, bytes);
+    for (const [name, bytes] of made.files) add(name, bytes);
+    for (const path of made.sources) used.add(fromRoot(path));
     for (const address of made.outside) brought.add(address);
     for (const address of made.molstar) {
       const { version } = molstarAddress(address) ?? {};
       if (version) versions.add(version);
     }
-    notes.push(...made.warnings);
+    notes.push(...new Set(made.warnings));
     const isReady = made.molstar.size > 0;
     if (isReady && made.hasMolstarPackages)
       notes.push(
         "Two copies of Mol* are in it: the ready-made one ('molstar') and its packages ('@molstar/…'). Import from one of the two.",
       );
-    const style = made.files.has('app.css') ? '<link rel="stylesheet" href="app.css">\n' : '';
+    const style = made.files.has(`${appName}.css`) ? `<link rel="stylesheet" href="${appName}.css">\n` : '';
     const molstar =
       isReady && layout === 'file' && !hasScript ? `<script defer src="molstar/${ScriptFile}"></script>\n` : '';
     const script =
-      layout === 'file' ? '<script defer src="app.js"></script>' : '<script type="module" src="app.js"></script>';
-    modules.forEach(({ tag }, i) =>
-      edits.push({ tag, text: i === modules.length - 1 ? style + molstar + script : '' }),
-    );
+      layout === 'file'
+        ? `<script defer src="${appName}.js"></script>`
+        : `<script type="module" src="${appName}.js"></script>`;
+    modules.forEach(({ tag }, i) => written.set(tag, i === modules.length - 1 ? style + molstar + script : ''));
   }
   const usesReady = hasScript || !!made?.molstar.size;
   if (usesReady) {
-    const { files: own, version } = await readyMade(layout);
-    for (const [name, bytes] of own) files.set(`molstar/${name}`, bytes);
+    const { files: molstar, version } = await readyMade(layout);
+    for (const [name, bytes] of molstar) add(`molstar/${name}`, bytes);
     for (const said of versions)
       if (said !== version)
         notes.push(`The page names Mol* ${said}; ${version} is packed (--molstar <folder> for another).`);
   }
 
   // 2. Its styles, pictures and sounds
-  /** A file the page names in `attribute`, at the same place or brought in under `folder`. */
-  async function takeFile(tag: Tag, attribute: string, address: string, folder: string) {
-    if (isInline(address)) return;
+  /** Where a file that the page names is in the package: at the same place, or brought in under `folder`. */
+  async function placed(address: string, folder: string): Promise<string | undefined> {
+    if (isInline(address)) return undefined;
     if (!isOutside(address)) {
-      const bytes = await own(address);
-      if (!bytes) return miss(address, `${address}, which the page names, is not there`);
-      files.set(clean(address), bytes);
-      if (address.startsWith('/')) edits.push({ tag, text: withAttribute(html, tag, attribute, clean(address)) });
-      return;
+      const count = failed.length;
+      const found = await keep(address);
+      if (!found && failed.length === count) miss(address, `${address}, which the page names, is not there`);
+      return found && address.startsWith('/') ? found.place : undefined;
     }
     try {
       const { bytes, url } = await download(new URL(address, 'https://page.invalid/').href);
-      const name = `${folder}/${basename(new URL(url).pathname) || 'file'}`;
-      const free = files.has(name) ? `${folder}/${files.size}-${basename(name)}` : name;
-      files.set(free, bytes);
+      const last = filePath(new URL(url).pathname).split('/').pop() ?? '';
+      const name = `${folder}/${last.replace(/[^\w.-]+/g, '-').replace(/^[.-]+/, '') || 'file'}`;
+      const isFree = !files.has(name) && !(await own(name));
+      const free = isFree ? name : `${folder}/${files.size}-${basename(name)}`;
+      add(free, bytes);
       brought.add(address);
-      edits.push({ tag, text: withAttribute(html, tag, attribute, free) });
+      return free;
     } catch (e) {
-      miss(address, messageOf(e));
+      return void miss(address, messageOf(e));
     }
+  }
+  async function takeFile(tag: Tag, attribute: string, address: string, folder: string) {
+    const place = await placed(address, folder);
+    if (place !== undefined) setValue(tag, attribute, place);
   }
   let sheets = 0;
   for (const tag of tags) {
@@ -231,59 +380,128 @@ export async function pack(options: PackOptions): Promise<PackReport> {
     if (name === 'link' && a.href !== undefined) {
       const rel = a.rel ?? '';
       if (/\bstylesheet\b/i.test(rel)) {
-        const at = `styles/${++sheets}-${(clean(a.href).split('/').pop() || 'style').replace(/[^\w-]+/g, '-').replace(/-css$/, '')}.css`;
+        const last = filePath(a.href).split('/').pop() || 'style';
+        const at = `styles/${++sheets}-${last.replace(/[^\w-]+/g, '-').replace(/-css$/, '')}.css`;
         try {
-          const style = await bundleStyle(
-            isOutside(a.href) ? new URL(a.href, 'https://x.invalid').href : `./${clean(a.href)}`,
-            'app.css',
-            {
-              root,
-              isOneFile: true,
-            },
-          );
-          for (const [path, bytes] of style.files) files.set(path === 'app.css' ? at : path, bytes);
+          const src = isOutside(a.href) ? new URL(a.href, 'https://x.invalid').href : `./${filePath(a.href)}`;
+          const style = await bundleStyle(src, 'app.css', { root, isOneFile: true });
+          for (const [path, bytes] of style.files) add(path === 'app.css' ? at : path, bytes);
           for (const address of style.outside) brought.add(address);
-          edits.push({ tag, text: withAttribute(html, tag, 'href', at) });
+          for (const path of style.sources) used.add(fromRoot(path));
+          setValue(tag, 'href', at);
         } catch (e) {
           miss(a.href, messageOf(e));
         }
       } else if (/\bicon\b/i.test(rel)) await takeFile(tag, 'href', a.href, 'assets');
       // (hints for a network it does not ask)
-      else if (/\b(?:preconnect|dns-prefetch|preload|modulepreload|prefetch)\b/i.test(rel))
-        edits.push({ tag, text: '' });
-    } else if (/^(?:img|audio|video|source|track)$/.test(name) && a.src) await takeFile(tag, 'src', a.src, 'assets');
-    else if (name === 'a' && a.href && !isOutside(a.href) && !isInline(a.href) && /\.html?(?:[?#]|$)/i.test(a.href))
-      notes.push(`The page links to ${a.href}, which is not in the package: pack it on its own.`);
+      else if (/\b(?:preconnect|dns-prefetch|preload|modulepreload|prefetch)\b/i.test(rel)) written.set(tag, '');
+    } else if (name === 'style' && /url\(|@import/i.test(tag.text)) {
+      try {
+        const style = await bundleStyle({ text: tag.text }, 'app.css', { root, isOneFile: true });
+        const css = asText(style.files.get('app.css') ?? new Uint8Array()).replace(/<(?=\/style)/gi, '\\3c ');
+        for (const address of style.outside) brought.add(address);
+        for (const path of style.sources) used.add(fromRoot(path));
+        written.set(
+          tag,
+          html.slice(tag.start, tag.end).replace(tag.text, () => css),
+        );
+      } catch (e) {
+        failed.push(`A <style> of the page: ${messageOf(e)}`);
+      }
+    } else if (name === 'base') written.set(tag, '');
+    else if (name === 'iframe' && a.src && !isInline(a.src))
+      notes.push(`The page shows another page in it (${a.src}), which is not in the package.`);
+    else if (name === 'a' && a.href && !isOutside(a.href) && !isInline(a.href)) {
+      if (/\.html?$/i.test(filePath(a.href)))
+        notes.push(`The page links to ${a.href}, which is not in the package: pack it on its own.`);
+      else if (/\.\w+$/.test(filePath(a.href))) {
+        const found = await keep(a.href);
+        if (!found) notes.push(`The page links to ${a.href}, which is not there.`);
+        else if (kind === 'html') setValue(tag, 'href', dataUrl(found.bytes, mediaType(found.place)));
+        else if (a.href.startsWith('/')) setValue(tag, 'href', found.place);
+      }
+    }
+    for (const attribute of FileAttributes[name] ?? []) {
+      const said = a[attribute];
+      if (!said) continue;
+      if (attribute === 'srcset') {
+        const value = await eachOfSet(said, (address) => placed(address, 'assets'));
+        if (value !== said) setValue(tag, attribute, value);
+      } else await takeFile(tag, attribute, said, 'assets');
+    }
+    if (a.style && /url\(/i.test(a.style)) {
+      let value = a.style;
+      for (const [whole, , address] of a.style.matchAll(/url\(\s*(["']?)([^"')]+)\1\s*\)/gi)) {
+        if (isInline(address)) continue;
+        const place = isOutside(address) ? await placed(address, 'assets') : (await keep(address))?.place;
+        const bytes = place && files.get(place);
+        if (bytes) value = value.replace(whole, () => `url(${dataUrl(bytes, mediaType(place))})`);
+        else if (!isOutside(address)) miss(address, `${address}, which the page names, is not there`);
+      }
+      if (value !== a.style) setValue(tag, 'style', value);
+    }
   }
 
   // 3. Its data
-  const code = (
-    await Promise.all([
-      ...(made?.sources ?? []).map(plainCode),
-      ...modules.flatMap((m) => (m.script.text === undefined ? [] : [codeOf(m.script.text)])),
-      ...plain.map((t) => codeOf(t, 'js')),
-      ...[...files].filter(([n]) => n.startsWith('scripts/')).map(([, b]) => new TextDecoder().decode(b)),
-    ])
-  ).join('\n');
-  const found = await findData(code, async (path) => !!(await own(path)));
+  const isThere = async (path: string) => {
+    const found = await own(path);
+    if (found === OutsideApp)
+      notes.push(`${path}, which its code names, is outside the app's folder: it is not packed.`);
+    return !!found && found !== OutsideApp;
+  };
+  const inModules = async (path: string) => {
+    const folder = posix.dirname(fromRoot(path));
+    return findData(await plainCode(path), isThere, folder === '.' ? '' : folder);
+  };
+  const finds = await Promise.all([
+    ...(made?.sources ?? []).map(inModules),
+    ...modules
+      .flatMap((m) => (m.script.text === undefined ? [] : [codeOf(m.script.text)]))
+      .map(async (t) => findData(await t, isThere)),
+    ...plain.map(async (t) => findData(await codeOf(t, 'js'), isThere)),
+    ...[...files].filter(([n]) => n.startsWith('scripts/')).map(([, b]) => findData(asText(b), isThere)),
+  ]);
+  const all = (of: (f: FoundData) => readonly string[]) => [...new Set(finds.flatMap(of))];
+  for (const address of all((f) => f.outside))
+    if (!brought.has(address))
+      notes.push(
+        `${address} is a picture on the network, named by a script: put it in the app's folder and name it there.`,
+      );
+  for (const place of toWorkers)
+    notes.push(
+      `${place} is a worker: it is in the package as it is written, and a browser starts one from a server only.`,
+    );
   const data = new Map<string, { readonly file: DataFile; readonly from: string }>();
-  const readData = async (named: string, from: string) => {
+  for (const file of before.values()) data.set(file.address, { file, from: file.address });
+  const readData = async (named: string, from: string, isSure = true) => {
     try {
       const context = { from: root, page: root, ...(options.entries ? { entries: options.entries } : {}) };
-      for (const file of await readNamed([named], context)) data.set(file.address, { file, from });
+      for (const file of await readNamed([named], context)) {
+        data.set(file.address, { file, from });
+        if (file.address.startsWith('./')) used.add(filePath(file.address));
+      }
     } catch (e) {
+      if (!isSure)
+        notes.push(`'${named}' in its code was read as an entry of the PDB, which it is not: it is left out.`);
       // an entry's address is not known where it cannot be read
-      if (allowNetwork) left.add(named);
-      else failed.push(messageOf(e));
+      else if (allowNetwork) left.add(named);
+      else {
+        failed.push(messageOf(e));
+        isNetworkMissed = true;
+      }
     }
   };
   await Promise.all([
-    ...found.entries.map((id) => readData(id, id)),
-    ...found.addresses.map((address) => readData(address, address)),
-    ...found.files.map(async (path) => {
-      const bytes = await own(path);
-      const address = `./${clean(path)}`;
-      if (bytes) data.set(address, { file: { address, bytes }, from: clean(path) });
+    ...all((f) => f.entries).map((id) => readData(id, id)),
+    ...all((f) => f.perhaps).map((id) => readData(id, id, false)),
+    ...all((f) => f.addresses).map((address) => (before.has(address) ? undefined : readData(address, address))),
+    ...all((f) => f.files).map(async (path) => {
+      const found = await own(path);
+      if (!found || found === OutsideApp) return;
+      // (by the address its code reads)
+      const address = path.startsWith('/') ? path : `./${path.replace(/^(?:\.\/)+/, '')}`;
+      data.set(address, { file: { address, bytes: found.bytes, type: mediaType(found.place) }, from: found.place });
+      used.add(found.place);
     }),
   ]);
   for (const named of options.data ?? []) await readData(isAddress(named) ? named : named.replace(/^\/+/, ''), named);
@@ -291,51 +509,70 @@ export async function pack(options: PackOptions): Promise<PackReport> {
     throw new Failure(
       `${failed.length === 1 ? 'Something' : 'Some things'} the app needs cannot be packed:\n  ${failed.join('\n  ')}`,
       ExitCode.Io,
-      ['Correct the name, or give --allow-network to leave it on the network (the app then needs one).'],
+      [
+        isNetworkMissed
+          ? 'Correct the name, or give --allow-network to leave what is on the network there (the app then needs one).'
+          : 'Put it in the folder of the app, or correct the name.',
+      ],
     );
 
   const packed = [...data.values()].sort((a, b) => (a.file.address < b.file.address ? -1 : 1));
   // (in modules, a file of the page's own stays where its code reads it)
   const beside = layout === 'modules' ? packed.filter((d) => d.file.address.startsWith('./')) : [];
-  for (const { file } of beside) files.set(clean(file.address), file.bytes);
+  for (const { file } of beside) add(placeOf(file.address) as string, file.bytes);
   const tabled = packed.filter((d) => !beside.includes(d)).map((d) => d.file);
-  if (tabled.length) for (const [name, bytes] of dataTable(tabled, layout).files) files.set(`data/${name}`, bytes);
+  let line = '';
+  if (tabled.length) {
+    // (a folder that the app has files of its own in keeps them)
+    const folder = [...files.keys()].some((n) => n === 'data/files.js') ? 'packed-data' : 'data';
+    const theirs = [...files.keys()].filter((n) => n.startsWith(`${folder}/`)).map((n) => n.slice(folder.length + 1));
+    for (const [name, bytes] of dataTable(tabled, layout, {}, theirs).files) add(`${folder}/${name}`, bytes);
+    line = `<script src="${folder}/files.js"></script>`;
+  }
 
   // 4. The page
-  let text = applied(html, edits);
-  if (tabled.length) text = inHead(text, '<script src="data/files.js"></script>');
-  files.set('index.html', encode(text));
+  let text = applied(html, written);
+  if (line) text = inHead(text, line);
+  add('index.html', encode(text));
 
   const licences = made?.packages.size ? await licencesOf(made.packages) : '';
-  if (licences) files.set('LICENSES.txt', encode(licences));
+  if (licences) add('LICENSES.txt', encode(licences));
 
-  let result: Files | Uint8Array;
+  let result: Files | string;
+  let source: string[] = [];
   if (kind === 'html') {
     const inlined = await inlinePage(text, async (path) => files.get(path));
     for (const l of inlined.left) if (!left.has(l.address)) notes.push(`${l.address} is not in the page (${l.why})`);
     const said = [...(usesReady ? ['Mol*: MIT, https://molstar.org'] : []), licences].filter(Boolean).join('\n\n');
     // (its licences go with it: a comment of the page)
-    const comment = said ? `\n<!--\n${said.replaceAll('--', '- -')}\n-->\n` : '';
-    result = encode(inlined.html + comment);
+    const comment = said ? `\n<!--\n${said.replace(/-(?=-)/g, '- ')}\n-->\n` : '';
+    result = inlined.html + comment;
   } else {
-    if (options.source !== false)
-      for (const [name, bytes] of await filesUnder(root, (n) => Skipped(n) || n === basename(out) || n === Mark))
-        files.set(`source/${name}`, bytes);
-    files.set('.nojekyll', new Uint8Array());
-    files.set(
-      Mark,
-      encode(
-        `${JSON.stringify({ madeBy: 'molstar-app pack', layout, data: packed.map((d) => d.file.address) }, undefined, 2)}\n`,
-      ),
-    );
+    if (options.source !== false) {
+      // (of a page alone, what it uses: the folder around it may be anything)
+      const isUsed = (name: string) => isDir || used.has(name) || name === basename(page);
+      const kept = isDir
+        ? await filesUnder(root, (n, path) => isPrivate(n) || n === Mark || path === realOut)
+        : new Map(
+            [
+              ...(await Promise.all(
+                [...used, basename(page)].map(async (n) => [n, await readIf(join(root, n))] as const),
+              )),
+            ].flatMap(([n, b]) => (b ? [[n, b] as const] : [])),
+          );
+      source = [...kept.keys()].filter(isUsed).sort();
+      for (const name of source) add(`source/${name}`, kept.get(name)!);
+    }
+    add('.nojekyll', new Uint8Array());
+    files.set(Mark, markOf(files, { layout, data: packed.map((d) => d.file.address) }));
     result = files;
   }
 
   const shown = [...files].filter(([name]) => !name.startsWith('source/') && name !== Mark);
   let size: number;
-  if (result instanceof Uint8Array) {
-    await writeOne(out, result);
-    size = result.length;
+  if (typeof result === 'string') {
+    await writePage(out, result);
+    size = Buffer.byteLength(result);
   } else if (kind === 'zip') {
     const bytes = await zipFiles(result);
     await writeOne(out, bytes);
@@ -355,39 +592,33 @@ export async function pack(options: PackOptions): Promise<PackReport> {
     out,
     layout,
     size,
-    gzipped: result instanceof Uint8Array ? gzipSize(result) : shown.reduce((sum, [, b]) => sum + gzipSize(b), 0),
+    gzipped: typeof result === 'string' ? gzipSize(encode(result)) : shown.reduce((sum, [, b]) => sum + gzipSize(b), 0),
     molstar: usesReady ? 'ready-made' : made?.hasMolstarPackages ? 'bundled' : 'none',
     data: packed.map(({ file, from }) => ({ name: file.address, size: file.bytes.length, from })),
+    source,
     brought: [...brought],
     notes,
     left: [...left],
   };
 }
 
-function importsOf(tags: readonly Tag[]): Record<string, string> {
+function importsOf(tags: readonly Tag[]): ImportMap {
   const map = tags.find((t) => t.name === 'script' && t.attributes.type === 'importmap');
   if (!map) return {};
   try {
-    return (JSON.parse(map.text) as { imports?: Record<string, string> }).imports ?? {};
+    return JSON.parse(map.text) as ImportMap;
   } catch {
     throw new Failure('The page’s import map is not JSON');
   }
 }
 
-/** The tag with another value of an attribute, and no check of the file's old bytes. */
-function withAttribute(html: string, tag: Tag, attribute: string, value: string): string {
-  return html
-    .slice(tag.start, tag.end)
-    .replace(/\s(?:integrity|crossorigin)(?:\s*=\s*(?:"[^"]*"|'[^']*'|[^\s"'>]+))?/gi, '')
-    .replace(
-      new RegExp(`(\\s${attribute}\\s*=\\s*)(?:"[^"]*"|'[^']*'|[^\\s"'>]+)`, 'i'),
-      (_, before: string) => `${before}"${value.replaceAll('&', '&amp;').replaceAll('"', '&quot;')}"`,
-    );
-}
+/** A tag with no check of the file's old bytes. */
+const withoutCheck = (tag: string) =>
+  tag.replace(/\s(?:integrity|crossorigin)(?:\s*=\s*(?:"[^"]*"|'[^']*'|[^\s"'>]+))?/gi, '');
 
-function applied(html: string, edits: readonly { readonly tag: Tag; readonly text: string }[]): string {
+function applied(html: string, written: ReadonlyMap<Tag, string>): string {
   let text = html;
-  for (const { tag, text: by } of [...edits].sort((a, b) => b.tag.start - a.tag.start))
+  for (const [tag, by] of [...written].sort(([a], [b]) => b.start - a.start))
     text = text.slice(0, tag.start) + by + text.slice(tag.end);
   return text;
 }

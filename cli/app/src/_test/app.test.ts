@@ -6,7 +6,7 @@
 
 import { createServer } from 'node:http';
 import type { AddressInfo } from 'node:net';
-import { mkdir, mkdtemp, readdir, readFile, rm, writeFile } from 'node:fs/promises';
+import { mkdir, mkdtemp, readdir, readFile, rm, symlink, writeFile } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { dirname, join } from 'node:path';
 import { runInNewContext } from 'node:vm';
@@ -193,14 +193,179 @@ describe('what an app names on the network', () => {
   });
 });
 
+describe('files of somebody', () => {
+  const all = async (under: string) => (await readdir(join(folder, under), { recursive: true })).sort();
+
+  it('are never written over nor removed: beside a package, in it, or the app itself', async () => {
+    await put(App);
+    await packIt();
+    await put({ CNAME: 'my.org', '.git/config': 'x', 'notes/mine.txt': 'mine' }, 'out');
+    await put({ 'main.ts': `document.title = 'again'` });
+    await packIt();
+    expect(await all('out')).toEqual(expect.arrayContaining(['CNAME', '.git/config', 'notes/mine.txt', 'app.js']));
+    // (what the first had and the second has not is gone)
+    expect(await all('out')).not.toContain('molstar');
+    // changed since
+    await put({ 'source/main.ts': 'my work' }, 'out');
+    await expect(packIt()).rejects.toThrow('source/main.ts');
+    // going on from `source/`
+    const at = { app: join(folder, 'out/source'), source: false };
+    await expect(packIt(at)).rejects.toThrow('The app is in');
+    expect(await read('out/source/main.ts')).toBe('my work');
+    await expect(packIt({ app: join(folder, 'app/index.html'), out: join(folder, 'app/index.html') })).rejects.toThrow(
+      'did not make',
+    );
+    expect(await read('app/index.html')).toBe(Page);
+  });
+
+  it('a page’s own out of its folder is neither read nor written', async () => {
+    await put({ 'logo.png': 'secret', 'logo.json': '{}' }, '');
+    await put({ 'index.html': `<img src="../logo.png">${Page}`, 'main.ts': `document.title = '../logo.json'` });
+    await expect(packIt()).rejects.toThrow('outside the app');
+    await put({ 'index.html': `<img src="l.png">${Page}` });
+    await symlink(join(folder, 'logo.png'), join(folder, 'app/l.png'));
+    await expect(packIt()).rejects.toThrow('outside the app');
+    await put({ 'index.html': Page });
+    const report = await packIt();
+    expect(report.data).toEqual([]);
+    expect(report.notes.join()).toContain('../logo.json');
+  });
+
+  it('of a page alone, only what it uses goes in; keys and settings never', async () => {
+    const secrets = { 'tax.pdf': 'x', id_rsa: 'x', '.npmrc': 'x', 'my.key': 'x' };
+    await put({ ...App, ...secrets, 'a.png': 'A', 'index.html': `<img src="a.png">${Page}` });
+    const report = await packIt({ app: join(folder, 'app/index.html') });
+    expect(report.source).toEqual(['a.png', 'index.html', 'lib/residue.ts', 'main.ts', 'rows.json']);
+    expect((await packIt()).source).toEqual([
+      'a.png',
+      'index.html',
+      'lib/residue.ts',
+      'main.ts',
+      'rows.json',
+      'tax.pdf',
+    ]);
+  });
+
+  it('of the same names as ours keep their names', async () => {
+    await put({
+      ...App,
+      'index.html': `<script src="app.js"></script>${Page}`,
+      'app.js': 'said.push("classic")',
+      'out/keep.ts': '1',
+    });
+    const report = await packIt({ out: join(folder, 'elsewhere/out') });
+    expect(report.source).toContain('out/keep.ts');
+    const { said } = await open('elsewhere/out');
+    expect(said[0]).toBe('classic');
+    expect(said).toHaveLength(2);
+  });
+});
+
+describe('usual pages', () => {
+  it('a plain script: its data is found, whatever string is before it, and a table made before goes on', async () => {
+    const run = (...argv: string[]) => main(argv, { out: () => {}, err: () => {} });
+    await put({ 'computed.cif': 'data_c', 'données (1).cif': 'data_d', 'my.cif': 'data_m' });
+    await run('data', join(folder, 'app/data'), join(folder, 'app/computed.cif'));
+    await put({
+      'index.html':
+        '<script src="data/files.js"></script><script src="https://cdn.jsdelivr.net/npm/molstar@6.1.0/build/view/molstar-view.global.js"></script><script src="main.js"></script>',
+      'main.js': `molstar.mount("p", molstar.structure("./my.cif")); globalThis.q = "./données (1).cif"; void { entry: "2024" }; globalThis.long = "${'word.'.repeat(80)}x"; globalThis.nul = "a\\0b.cif"; /["']/.test("x");`,
+    });
+    const report = await packIt({ entries: async () => Promise.reject(new Error('no such entry')) });
+    expect(report.data.map((d) => d.name)).toEqual(['./computed.cif', './données (1).cif', './my.cif']);
+    expect(report.notes.join()).toContain("'2024'");
+    expect((await open()).said).toEqual([['p', './my.cif']]);
+  });
+
+  it('chunks, side effects, an import map, `import.meta`: the code runs as it did', async () => {
+    await put({
+      'package.json': '{"sideEffects":false}',
+      'index.html': `<script type="importmap">{"imports":{"u":"./vendor/u.js"}}</script><script type="module" src="src/main.js"></script>`,
+      'src/main.js': `import './side.js'; import { u } from 'u'; import { mount } from 'molstar'; import('./late.js');
+        mount(u, import.meta.env.PROD, await (await fetch(new URL('./t.json', import.meta.url))).json());`,
+      'src/side.js': `said.push('side')`,
+      'src/late.js': `import { mount } from 'molstar'; export const late = mount;`,
+      'src/t.json': '[3]',
+      'vendor/u.js': `export const u = 'mapped';`,
+    });
+    const report = await packIt();
+    expect(report.notes).toEqual([]);
+    expect((await open()).said).toEqual(['side', ['mapped', true, [3]]]);
+    await packIt({ layout: 'modules', out: join(folder, 'mod') });
+    for (const f of (await all('mod')).filter((n) => /^[\w-]+\.js$/.test(n)))
+      for (const [, at] of (await read(`mod/${f}`)).matchAll(/from\s*"(\.[^"]+)"/g))
+        expect(await all('mod')).toContain(at.slice(2));
+  });
+  const all = async (under: string) => readdir(join(folder, under), { recursive: true });
+
+  it('every file that the page and its code name is there, or is told', async () => {
+    const pictures = Object.fromEntries(['s1', 's2', 'post', 'bg', 'st', '100%', 'js'].map((n) => [`p/${n}.png`, n]));
+    await put({
+      ...pictures,
+      'w.js': 'postMessage(1)',
+      'index.html': `<style>p{background:url(p/bg.png)}</style><img src="p/100%.png" srcset="p/s1.png 1x, /p/s2.png 2x">
+        <video poster="p/post.png"></video><i style="background:url('p/st.png')"></i><script type="module" src="a/main.js"></script>`,
+      'a/main.js': `document.title = "/p/js.png"; new Worker(new URL('../w.js', import.meta.url));`,
+    });
+    const report = await packIt();
+    const there = await all('out');
+    for (const f of ['p/s1.png', 'p/s2.png', 'p/post.png', 'p/100%.png', 'p/js.png', 'w.js'])
+      expect(there).toContain(f);
+    const html = await read('out/index.html');
+    expect(html).toContain('2x');
+    expect(html).not.toMatch(/"\/p\/|, \/p\//);
+    expect(html.match(/url\(["']?data:/g)).toHaveLength(2);
+    expect(await read('out/app.js')).toContain('./p/js.png');
+    expect(report.notes.join()).toContain('w.js is a worker');
+    await packIt({ out: join(folder, 'one.html') });
+    expect(await read('one.html')).not.toMatch(/p\/\w+\.png/);
+  });
+
+  it('a page whose addresses are from another place is told; the steps write over nobody', async () => {
+    await put({ 'index.html': `<base href="static/">${Page}` });
+    await expect(packIt()).rejects.toThrow('<base');
+    let said = '';
+    const io = { out: (t: string) => (said += t), err: (t: string) => (said += t) };
+    await put({ LICENSE: 'mine', 'my.cif': 'x', 'data/my.cif': 'mine' }, 'site');
+    const site = join(folder, 'site');
+    expect(await main(['runtime', site, '--molstar', join(folder, 'mol/view')], io)).toBe(0);
+    await put({ LICENSE: 'of Mol*' }, 'mol/view');
+    await rm(join(site, 'molstar-view.global.js'));
+    expect(await main(['runtime', site, '--molstar', join(folder, 'mol/view')], io)).toBe(2);
+    expect(await read('site/LICENSE')).toBe('mine');
+    await main(['data', join(site, 'data'), join(site, 'my.cif'), '--layout', 'modules'], io);
+    expect(await read('site/data/my.cif')).toBe('mine');
+    await put({ '.env': 'KEY' }, 'site');
+    for (let i = 0; i < 2; i++) expect(await main(['zip', site, '-o', join(site, 's.zip')], io)).toBe(0);
+    const zipped = (await readFile(join(site, 's.zip'))).toString('latin1');
+    expect(zipped).toContain('my.cif');
+    expect(zipped).not.toMatch(/\.env|s\.zip/);
+  });
+
+  it('a licence cannot end the comment it is in', async () => {
+    await put({
+      'index.html': Page,
+      'main.ts': `import { a } from 'pkg'; document.title = a;`,
+      'node_modules/pkg/package.json': '{"name":"pkg","version":"1.0.0","main":"i.js"}',
+      'node_modules/pkg/i.js': `exports.a = 1`,
+      'node_modules/pkg/LICENSE': 'a ---><img src=x>',
+    });
+    await packIt({ out: join(folder, 'one.html') });
+    const html = await read('one.html');
+    expect(html.slice(html.lastIndexOf('<img') - 20, html.lastIndexOf('<img'))).not.toContain('-->');
+  });
+});
+
 it('finds the data that code names, and not what only looks like it', async () => {
   const code = `structure("1tup"); structure({ entry: 'AF-P04637-F1' }); { ids: ['1cbs', '4hhb'] }; structure(name);
-    a('https://x.org/paper'); a('https://x.org/a.bcif.gz'); fetch('./a.json'); fetch('./gone.json'); \`\${x}.json\``;
+    a('https://x.org/paper'); a('https://x.org/{id}.cif'); a('https://x.org/a.bcif.gz'); fetch('./a.json'); fetch('./gone.json'); \`\${x}.json\``;
   const found = await findData(code, async (p) => p === './a.json');
   expect(found).toEqual({
     entries: ['1tup', 'AF-P04637-F1', '1cbs', '4hhb'],
     addresses: ['https://x.org/a.bcif.gz'],
     files: ['./a.json'],
+    perhaps: [],
+    outside: [],
   });
 });
 

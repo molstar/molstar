@@ -11,7 +11,18 @@ import { parseArgs } from 'node:util';
 import { type DataLayout, inlinePage, zipFiles } from '@molstar/app-export-extension';
 import { check, type CheckReport, type OpenedFrom } from './check.js';
 import { dataStep } from './data.js';
-import { type Files, filesUnder, isFolder, Mark, readIf, sizeWord, writeInto, writeOne } from './disk.js';
+import {
+  type Files,
+  filesUnder,
+  isFolder,
+  isPrivate,
+  readIf,
+  realOf,
+  sizeWord,
+  writeInto,
+  writeOne,
+  writePage,
+} from './disk.js';
 import { ExitCode, Failure, messageOf } from './failure.js';
 import { ModuleFile, molstarFiles, ScriptFile } from './molstar-files.js';
 import { pack, type PackReport } from './pack.js';
@@ -148,6 +159,15 @@ const Steps: Readonly<Record<string, (positionals: readonly string[], values: Va
     // (as the page beside the folder names it)
     const from = basename(resolve(folder));
     const { files, version } = await molstarFiles(layout, values.molstar);
+    // (over an older one of its own, never over what somebody has there)
+    const has = async (name: string) => !!(await readIf(join(resolve(folder), name)));
+    if (!(await has(ModuleFile)) && !(await has(ScriptFile)))
+      for (const name of files.keys())
+        if (await has(name))
+          throw usage(
+            `${folder} has a ${name} already: nothing is written`,
+            'Give it a folder of its own: my-app/molstar.',
+          );
     await writeInto(resolve(folder), files);
     const lines =
       layout === 'file'
@@ -175,11 +195,12 @@ const Steps: Readonly<Record<string, (positionals: readonly string[], values: Va
     const page = resolve(one(positionals, 'page'));
     const out = outputOf(values, /\.html?$/);
     const html = await readIf(page);
+    if ((await realOf(out)) === (await realOf(page))) throw usage('-o is the page itself: give it another name');
     if (!html) throw usage(`${page} is not there`);
     const { html: text, left } = await inlinePage(new TextDecoder().decode(html), (path) =>
       readIf(join(dirname(page), path)),
     );
-    await writeOne(out, text);
+    await writePage(out, text);
     const why = { outside: 'on the network', missing: 'not there', module: 'a module: a page of one file has none' };
     return {
       text: `${out} (${sizeWord(Buffer.byteLength(text))})\n${left.map((l) => `  not in it: ${l.address} (${why[l.why]})\n`).join('')}`,
@@ -189,13 +210,11 @@ const Steps: Readonly<Record<string, (positionals: readonly string[], values: Va
   },
 
   async zip(positionals, values) {
-    const folder = resolve(one(positionals, 'folder'));
+    const folder = await realOf(one(positionals, 'folder'));
     const out = outputOf(values, /\.zip$/);
     if (!(await isFolder(folder))) throw usage(`${folder} is no folder`);
-    const files: Files = await filesUnder(
-      folder,
-      (n) => n === 'node_modules' || n === '.git' || n === '.DS_Store' || n === Mark,
-    );
+    const own = join(await realOf(dirname(out)), basename(out));
+    const files: Files = await filesUnder(folder, (n, path) => isPrivate(n) || path === own);
     const bytes = await zipFiles(files);
     await writeOne(out, bytes);
     return {
@@ -208,7 +227,7 @@ const Steps: Readonly<Record<string, (positionals: readonly string[], values: Va
 const MolstarWords = {
   'ready-made': 'the ready-made file, all of it',
   bundled: 'only what the app imports of its packages',
-  none: 'none found in the page',
+  none: "none beside what the app's own scripts have",
 };
 
 export function packWords(r: PackReport): string {
@@ -224,6 +243,12 @@ export function packWords(r: PackReport): string {
   for (const d of r.data)
     lines.push(`  data: ${d.name} (${sizeWord(d.size)}${d.from && d.from !== d.name ? `, for ${d.from}` : ''})`);
   if (!r.data.length) lines.push('  data: none found in its code (name it: --data <entry, address or file>)');
+  if (r.source.length) {
+    const more = r.source.length - 12;
+    lines.push(
+      `  source/, for who goes on from it: ${r.source.slice(0, 12).join(', ')}${more > 0 ? ` and ${more} more` : ''}`,
+    );
+  }
   for (const b of r.brought) lines.push(`  brought in: ${b}`);
   for (const l of r.left) lines.push(`  STAYS OUTSIDE: ${l}`);
   for (const n of r.notes) lines.push(`  note: ${n}`);

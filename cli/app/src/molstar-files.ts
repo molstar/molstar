@@ -64,6 +64,9 @@ export async function molstarFiles(layout: DataLayout, from?: string): Promise<M
 
 /** An address of `molstar`'s own page files, on any host: its version where it says one. */
 export function molstarAddress(address: string): { version?: string; file: string } | undefined {
+  // (beside the page, where the step `runtime` put it)
+  const own = /^(?![a-z]+:|\/\/)(?:.*\/)?(molstar-view(?:\.global)?\.js)$/.exec(address);
+  if (own) return { file: own[1] };
   const m = /(?:^|\/)molstar(?:@([\w.^~-]+))?(?:\/build\/view\/(molstar-view(?:\.global)?\.js))?(?:[?#].*)?$/.exec(
     address,
   );

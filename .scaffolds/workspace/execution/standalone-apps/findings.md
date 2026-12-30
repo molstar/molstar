@@ -45,6 +45,12 @@ hand; the table of files is not built.
   once more with a `ref`.
 - **A page of a claim's data**: "in tumors only" was wrong for 26 changes; found by counting, not by looking.
 
+- **A fresh review of the command found 15 things**, the worst a package written over the app it was made from. All fixed, with a test each
+  but for Linux as root (not tried). The evals' own Vite app then found two more (a long string taken for a file's name, an address pattern
+  taken for an address): the kit is run on its right answers after each change of the command.
+- **A page is seen while it loads** (the author, 2026-12-30: "while the APP loads in storybook it shows "bad ui""): a guide shows its app once
+  drawn, and the app has no empty table before its data. Goes to TEMPLATES: a template loads well by itself.
+
 ## Found in passing
 
 - `MVSData.toMVSX` leaves out what a text names (`![](a.png)`, `!play-audio`) and the animation's addresses, and throws at

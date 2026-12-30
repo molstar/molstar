@@ -46,7 +46,7 @@ an app it knows nothing of. The agent keeps its files, its layout and its build.
   steps and does the rest itself. A step changes nobody's HTML or code: it prints the line to write.
 - **`check` is for any page**, packed by us or not. Why: it is what an agent cannot do alone, seeing no picture.
 - **Each step says what it did**, file by file with its source and size, and what is left to do; `--json` for an agent. Exit
-  codes as `seq-render`'s. A step that fails writes nothing.
+  codes as `seq-render`'s. A step that fails writes nothing, and none writes over what it did not make: a package's mark lists its files with their hashes, so one made again replaces those alone, and one that somebody changed stops it. Why: a package's folder is a checkout with a `CNAME`, or where a colleague's agent went on from `source/`.
 - **`check` needs a browser** (Chrome, Chromium or Edge, found where they are installed, or `--browser <path>`; driven by its own protocol, so nothing is installed for it); without one it says so, and that is not a pass.
 - The steps are functions too (§8), for an agent's own build script.
 - Not `pack` as the command's name: `particle-pack` is taken, and means something else.
@@ -71,6 +71,7 @@ Only `pack` touches code, in the copy it writes. An app with a build, or an agen
 - **The version**: the CLI's own. An app that names another is told; `--molstar <folder>` gives that one.
 - **A built app** (`dist/`) keeps its bundle, Mol\* in it. Only its data and outside addresses are packed. This is the way
   for an app over `@molstar/*` packages: its own plugin composition, the viewer's panels, React.
+- **Files that code or a tag names** (`img.src = '/logo.png'`, `srcset`, a worker) keep their place, or go into the page of one file; an address from a site's root is made relative. What cannot be packed is told.
 - **A top-level `await` works**: the bundle is an ES module's text in an `async` function, as a classic script has none.
 - An outside script, style, font or picture named in the HTML or CSS is brought in too; one that cannot be is said.
 
@@ -89,7 +90,7 @@ they were read from**: `https://www.ebi.ac.uk/…/1tup.bcif` → the bytes. The 
 - **The read policy stays outermost**, as over any manager: it judges the address named, then the table answers. The table
   is the page's own word, set before the start; no document, session or address can add to it.
 - **A relative address from a disk** (`./my.cif`) is refused by the policy before a manager is asked (tried). With a table the policy's `base` is `https://packed.invalid/`, which stands for the page's folder, so the table answers for it; without one a disk page reads no file.
-- **An app's own `fetch('./table.json')`** is not Mol\*'s. In a script that `pack` bundles, `fetch` reads the table first, so it runs from a disk as it is written; a classic script asks `molstar.files.get('./table.json')`, and `check` says so.
+- **An app's own `fetch('./table.json')`** is not Mol\*'s. In a script that `pack` bundles, in either layout, `fetch` reads the table first, so it runs from a disk as it is written; a classic script asks `molstar.files.get('./table.json')`, and `check` says so.
 - **What to pack**: `data` takes what the agent names, for it wrote the app and knows; what documents and sessions name; and,
   by `--record`, what the app read as it ran once in a browser. `pack` adds the literal entries and addresses in the code.
   What a script computes is not found by reading it; `check` is what proves it whole.
@@ -115,7 +116,7 @@ each composition of §2 comes in either.
   to try, it ran). An app that uses both it and `mount` carries two copies of Mol\*, 5.4 MB: said by `pack`.
 - **The licences** go with it: Mol\*'s, its third parties', and those of what the app's bundle brought in.
 - **A note for the next agent** in the open, as [rulings](../execution/agent-guides/drafts/rulings.md) has it for a lesson: with the source
-  kept in the package (`source/`, on by default, `--no-source`), a student's or a colleague's agent can go on from it.
+  kept in the package (`source/`, on by default, `--no-source`; never dotfiles or keys, and of a page given alone only what it uses, for the folder around it may be Downloads), a student's or a colleague's agent can go on from it.
 
 ### 5. Out of the viewer
 
@@ -249,6 +250,6 @@ read fails the run; `--allow-network` lets it stay outside, listed.
 
 | Decision | Where |
 |---|---|
-| the table, its reads, the policy over it | `packages/struct/plugin/_spec/security.md`, "Packed files" |
-| the steps, their options and exit codes | `cli/app/README.md`, `molstar-app --help` |
+| the table, its reads, the policy over it | `plugin/security` › Packed files |
+| the steps, their options and exit codes | design-only: said by `cli/app/README.md` and `molstar-app --help` |
 | stages 2 to 4 | design-only: the lanes that build them write the rows |

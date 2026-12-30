@@ -6,11 +6,13 @@
 
 // The files a page reads: named by who wrote it, or found in its code.
 
-import { basename, dirname, isAbsolute, join, relative, resolve } from 'node:path';
+import { readdir } from 'node:fs/promises';
+import { basename, dirname, isAbsolute, join, posix as posixPath, relative, resolve } from 'node:path';
 import { type DataFile, type DataLayout, dataTable, readTable } from '@molstar/app-export-extension';
 import { download, isFolder, posix, readIf, writeInto } from './disk.js';
 import { type EntryReader, isEntry, readEntries } from './entries.js';
 import { ExitCode, Failure } from './failure.js';
+import { literalsOf } from './literals.js';
 
 export const isAddress = (text: string) => /^https?:\/\//i.test(text);
 
@@ -63,7 +65,15 @@ export async function dataStep({ folder, named, layout, entries }: DataStep) {
   const known = before && readTable(new TextDecoder().decode(before));
   if (before && !known)
     throw new Failure(`${join(folder, 'files.js')} is not a table of molstar-app: it is left as it is`, ExitCode.Io);
-  const made = dataTable(files, layout, known);
+  // (what else is in the folder is the page's own)
+  const own = (await isFolder(at)) ? await readdir(at) : [];
+  const ours = new Set(Object.values(known ?? {}).flatMap((f) => ('file' in f ? [f.file] : [])));
+  const made = dataTable(
+    files,
+    layout,
+    known,
+    own.filter((n) => !ours.has(n)),
+  );
   await writeInto(at, new Map(made.files));
   return { files, line: `<script src="${basename(at)}/files.js"></script>` };
 }
@@ -72,32 +82,73 @@ export async function dataStep({ folder, named, layout, entries }: DataStep) {
 const DataName =
   /\.(?:cif|mmcif|mcif|bcif|pdb|pdbqt|ent|gro|mmtf|sdf|sd|mol|mol2|xyz|lammpstrj|data|xtc|dcd|trr|nctraj|psf|prmtop|top|ccp4|mrc|map|dsn6|brix|cube|dx|dxbin|ply|obj|mvsj|mvsx|molsj|molsx|molj|molx|json|csv|tsv|txt|fasta|fa|a3m|sto|gff|bed|bw)(?:\.gz)?$/i;
 
+/** What a page shows or plays: a tag reads it, not a script. */
+const AssetName = /\.(?:png|jpe?g|gif|webp|avif|svg|ico|woff2?|ttf|otf|eot|mp3|wav|ogg|mp4|webm)$/i;
+const bare = (address: string) => address.replace(/[?#].*$/, '');
+
+export const isAsset = (address: string) => AssetName.test(bare(address));
+
 export interface FoundData {
   readonly entries: readonly string[];
+  /** Numbers in the place of an entry (`entry: '2024'`): perhaps something else. */
+  readonly perhaps: readonly string[];
   readonly addresses: readonly string[];
-  /** As the code writes them. */
+  /** As the page reads them. */
   readonly files: readonly string[];
+  /** Pictures and the like on the network, which only a tag of the page or its own folder brings. */
+  readonly outside: readonly string[];
+}
+
+/** An address that a script in `folder` (from the page) reads from its own place: `new URL('./a.json', import.meta.url)`. */
+export function besideScript(code: string, start: number, end: number): boolean {
+  return (
+    /\bnew\s+URL\(\s*$/.test(code.slice(Math.max(0, start - 40), start)) &&
+    /^\s*,\s*import\.meta\.url/.test(code.slice(end, end + 60))
+  );
 }
 
 /**
  * The entries, addresses and files that code names word for word (its comments taken out before). `isThere`: whether the
- * page has a file. What a script puts together as it runs is not found: `check` tells it.
+ * page has a file; `folder`: the code's own, from the page. What a script puts together as it runs is not found: `check`
+ * tells it.
  */
-export async function findData(code: string, isThere: (path: string) => Promise<boolean>): Promise<FoundData> {
+export async function findData(
+  code: string,
+  isThere: (path: string) => Promise<boolean>,
+  folder = '',
+): Promise<FoundData> {
   const entries = new Set<string>();
+  const perhaps = new Set<string>();
   const addresses = new Set<string>();
   const files = new Set<string>();
-  for (const m of code.matchAll(/\b(?:structure\(\s*|entry:\s*)(["'`])([^"'`\\\n]{1,60})\1/g))
-    if (isEntry(m[2].trim())) entries.add(m[2].trim());
-  for (const m of code.matchAll(/\bids:\s*\[([^\]]{1,2000})\]/g))
-    for (const t of m[1].matchAll(/(["'`])([^"'`]+)\1/g)) if (isEntry(t[2])) entries.add(t[2].trim());
-  for (const m of code.matchAll(/(["'`])([^"'`\\\n]{3,500})\1/g)) {
-    const text = m[2].trim();
-    if (text.includes('${')) continue;
+  const outside = new Set<string>();
+  /** The end of the last of `ids: ['1cbs', …`. */
+  let list = -1;
+  for (const { text: said, start, end } of literalsOf(code)) {
+    const text = said.trim();
+    const before = code.slice(Math.max(0, start - 60), start);
+    const isListed = /\bids["']?\s*:\s*\[\s*$/.test(before) || (list >= 0 && /^\s*,\s*$/.test(code.slice(list, start)));
+    list = isListed ? end : -1;
+    const isNamed = /\bstructure\(\s*$/.test(before);
+    if (isNamed || isListed || /\bentry["']?\s*:\s*$/.test(before)) {
+      if (isEntry(text)) (isNamed || /\D/.test(text) ? entries : perhaps).add(text);
+    }
+    // (`{id}`: a pattern, not an address)
+    if (text.length < 3 || text.length > 500 || /[\n{}<>]/.test(text)) continue;
     if (isAddress(text)) {
-      if (URL.canParse(text) && DataName.test(new URL(text).pathname)) addresses.add(text);
-    } else if (/^[\w./@~ -]+\.\w+$/.test(text) && !/\.(?:m?[jt]sx?|css|html?)$/i.test(text) && (await isThere(text)))
-      files.add(text);
+      if (!URL.canParse(text)) continue;
+      if (DataName.test(new URL(text).pathname)) addresses.add(text);
+      else if (isAsset(text)) outside.add(text);
+    } else if (/\.\w+$/.test(bare(text)) && !/\.(?:m?[jt]sx?|css|html?)$/i.test(bare(text)) && !isAsset(text)) {
+      const path = folder && besideScript(code, start, end) ? posixPath.join(folder, text) : text;
+      if (await isThere(path)) files.add(path);
+    }
   }
-  return { entries: [...entries], addresses: [...addresses], files: [...files] };
+  return {
+    entries: [...entries],
+    perhaps: [...perhaps],
+    addresses: [...addresses],
+    files: [...files],
+    outside: [...outside],
+  };
 }

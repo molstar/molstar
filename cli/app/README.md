@@ -31,6 +31,10 @@ it: `check` names it, and `--data` packs it.
 | an app with a build of its own          | build it, then `pack dist -o site`                                          |
 | to keep your layout and your build      | the parts alone: `runtime`, `data`, `inline`, `zip`                         |
 
+**Nothing of yours is written over.** A package made again replaces only the files that `molstar-app` made and nobody
+changed since; a web host's own (`CNAME`, `.git`) and what you put beside them stay. Files whose names start with a dot,
+keys and `node_modules` are left out of `source/`; of a page given alone (`pack talk.html`), only what it uses goes in.
+
 **How large it is follows from what you import.** Measured with one structure, as a visitor's browser takes it:
 
 | The app imports                                                        | Size   |
@@ -40,7 +44,8 @@ it: `check` names it, and `--data` packs it.
 | `createStructCanvas` of `@molstar/struct-viewer/canvas`                | 1.8 MB |
 
 `check` needs an installed Chrome, Chromium or Edge. It tells what each picture shows in words, whether anything is
-drawn in it, and the step for each thing missing. It presses no buttons.
+drawn in it, and the step for each thing missing. It presses no buttons, so data that a press reads is yours to name
+(`--data`).
 
 **Where to put it**: [Netlify Drop](https://app.netlify.com/drop) is the quickest,
 [GitHub Pages](https://docs.github.com/pages) stays. A public page shows its data to everybody, and its source in

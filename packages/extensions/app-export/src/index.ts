@@ -8,6 +8,17 @@
 // page (the viewer's export). It knows nothing of where a file came from.
 
 export { mediaType } from './media-types.js';
-export { dataUrl, type InlinedPage, inlinePage, inlineScript, tagsOf, type Tag } from './page.js';
+export {
+  dataUrl,
+  eachOfSet,
+  FileAttributes,
+  filePath,
+  type InlinedPage,
+  inlinePage,
+  inlineScript,
+  tagsOf,
+  type Tag,
+  withValue,
+} from './page.js';
 export { type DataFile, dataTable, type DataLayout, type DataTable, readTable } from './table.js';
 export { zipFiles } from './zip.js';
