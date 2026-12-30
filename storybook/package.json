@@ -25,11 +25,10 @@
     "@molstar/gramicidin-tour-example": "workspace:^",
     "@molstar/hemoglobin-exhibit-example": "workspace:^",
     "@molstar/p53-variants-example": "workspace:^",
-    "@molstar/parts-extension": "workspace:^",
     "@molstar/struct-plugin": "workspace:^",
     "@molstar/struct-query-language": "workspace:^",
-    "@molstar/struct-viewer": "workspace:^",
-    "@molstar/ui": "workspace:^"
+    "@molstar/ui": "workspace:^",
+    "@molstar/vitamin-a-lesson-example": "workspace:^"
   },
   "devDependencies": {
     "@molstar/app-cli": "workspace:^",

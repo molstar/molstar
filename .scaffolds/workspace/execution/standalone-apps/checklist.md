@@ -51,6 +51,8 @@ Stage 4: told
 
 - [x] **GUIDE** (normal) the map's row, READMEs, the docs page, the changelog; the lesson of the storybook packed
 - [x] **SLIDES-2** (normal) "Only what the app needs", "From the viewer to an app"; the first guide leads to them
+- [x] **SLIDES-3** (normal) the first guide made again as "A lesson about vitamin A, one request at a time": an app of
+      `examples/`, packed; third in the list
 - [ ] SLIDES: the author's eye: each guide by its slides alone, desktop and phone
 - [x] **HOSTS** (small) "Put it on the web": what we would pick for each case first; GitHub Pages in full, the others in a line and a link, limits read again; what
       `pack` and the export say at their end

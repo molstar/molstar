@@ -8,6 +8,8 @@ import { cp, mkdir, readdir, readFile, rm, writeFile } from 'node:fs/promises';
 import path from 'node:path';
 import { gzipSync } from 'node:zlib';
 import type { Plugin } from 'vite';
+// (the command's sources are checked with the Storybook's, and read the features' types)
+import type {} from '@molstar/struct-plugin/default';
 import { buildViewFiles } from '../../scripts/view-distribution.mjs';
 import { monorepoRoot } from '../packages.js';
 
@@ -23,17 +25,25 @@ const Base = 'packed-app';
 const Cache = path.join(monorepoRoot, 'storybook/node_modules/.cache/packed-app');
 const Files = path.join(Cache, 'files');
 /** Of `examples/`; and the templates as `molstar-app new` writes them, with the entry each reads. */
-const Apps: readonly string[] = ['p53-variants', 'hemoglobin-exhibit'];
+const Apps: readonly string[] = ['p53-variants', 'hemoglobin-exhibit', 'vitamin-a-lesson'];
+/** What is pressed as an app is checked, for a guide that shows what the command says of it. */
+const Pressed: Readonly<Record<string, readonly string[]>> = {
+  'vitamin-a-lesson': ['What holds it in there?', 'Through a water?'],
+};
 const Templates: Readonly<Record<string, { readonly template: 'app' | 'story'; readonly entry: string }>> = {
   'lysozyme-places': { template: 'app', entry: '1hew' },
   'streptavidin-story': { template: 'story', entry: '1stp' },
 };
+/** Entries under another name in `data/examples`. */
+const EntryFiles: Readonly<Record<string, string>> = { '1cbs': '1cbs_full' };
 /** From this repository: neither a build nor a guide needs the network. */
 const readEntries = (ids: readonly string[]) =>
   Promise.all(
     ids.map(async (entry) => ({
       address: `https://www.ebi.ac.uk/pdbe/entry-files/download/${entry}.bcif`,
-      bytes: new Uint8Array(await readFile(path.join(monorepoRoot, `data/examples/${entry}.bcif`))),
+      bytes: new Uint8Array(
+        await readFile(path.join(monorepoRoot, `data/examples/${EntryFiles[entry] ?? entry}.bcif`)),
+      ),
       entry,
     })),
   );
@@ -136,7 +146,7 @@ async function make(name: string): Promise<PackedApp> {
   const reports = await Promise.all([run('site'), run(`${name}.zip`), run(`${name}.html`), run('modules', 'modules')]);
   const [folder, zip, page, modules] = reports.map((r) => formOf(name, r));
   const said = (text: string) => text.replaceAll(at('site'), name).replaceAll(at(`${name}.zip`), `${name}.zip`);
-  const checked = await check({ page: at('site') }).then(
+  const checked = await check({ page: at('site'), press: Pressed[name] }).then(
     (r) => ({ checked: said(checkWords(r)) }),
     (e: Error) => ({ uncheckable: e.message }),
   );

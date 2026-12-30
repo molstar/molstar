@@ -2616,6 +2616,12 @@ importers:
         specifier: 'catalog:'
         version: 5.1.0(@types/node@22.20.1)(@vitest/browser-playwright@5.1.0)(@vitest/ui@5.1.0)(jsdom@30.1.3)(vite@8.3.8(@types/node@22.20.1)(esbuild@0.28.1)(sass-embedded@1.105.1)(sass@1.105.1)(yaml@2.9.1))
 
+  examples/vitamin-a-lesson:
+    devDependencies:
+      '@molstar/app-cli':
+        specifier: workspace:^
+        version: link:../../cli/app
+
   examples/volume-tools:
     dependencies:
       '@molstar/core':
@@ -4961,21 +4967,18 @@ importers:
       '@molstar/p53-variants-example':
         specifier: workspace:^
         version: link:../examples/p53-variants
-      '@molstar/parts-extension':
-        specifier: workspace:^
-        version: link:../packages/extensions/parts
       '@molstar/struct-plugin':
         specifier: workspace:^
         version: link:../packages/struct/plugin
       '@molstar/struct-query-language':
         specifier: workspace:^
         version: link:../packages/struct/query-language
-      '@molstar/struct-viewer':
-        specifier: workspace:^
-        version: link:../packages/struct/viewer
       '@molstar/ui':
         specifier: workspace:^
         version: link:../packages/ui/core
+      '@molstar/vitamin-a-lesson-example':
+        specifier: workspace:^
+        version: link:../examples/vitamin-a-lesson
     devDependencies:
       '@molstar/app-cli':
         specifier: workspace:^

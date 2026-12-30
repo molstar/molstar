@@ -22,7 +22,7 @@ export const VariantsSlides: readonly PageSlide<VariantsState>[] = [
     app: { made: 'picture', bare: true },
     body: () => <p class="gt-lead">A lab’s table, a plot and a structure that answer to each other</p>,
     notes:
-      'For anyone who has data about a protein and wants others to explore it. The first guide put a picture into a lesson; here the page is a small program, and the picture is one of its three views.',
+      'For anyone who has data about a protein and wants others to explore it. The page is a small program, and the picture is one of its three views.',
   },
   {
     id: 'the-app',

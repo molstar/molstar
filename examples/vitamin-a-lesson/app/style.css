@@ -1,0 +1,308 @@
+:root {
+  color-scheme: light;
+  --paper: #fbf8f1;
+  --ink: #2b2a22;
+  --dim: #68644f;
+  --line: #e4dccb;
+  --fold: #a9c6c0;
+  --acid: #e07a1f;
+  --acid-ink: #a94e08;
+  --holds: #1f6f78;
+  font:
+    400 17px / 1.5 "Iowan Old Style",
+    "Palatino Linotype",
+    Palatino,
+    Georgia,
+    serif;
+}
+.dark {
+  color-scheme: dark;
+  --paper: #101a22;
+  --ink: #ece9df;
+  --dim: #a7b1b6;
+  --line: #2a3a45;
+  --fold: #3c6078;
+  --acid: #ffb84d;
+  --acid-ink: #ffb84d;
+  --holds: #7fe0cf;
+}
+* {
+  box-sizing: border-box;
+}
+body {
+  margin: 0;
+  height: 100vh;
+  height: 100dvh;
+  min-height: 620px;
+  display: flex;
+  flex-direction: column;
+  background: var(--paper);
+  color: var(--ink);
+}
+h1,
+h2,
+p,
+ul {
+  margin: 0;
+  padding: 0;
+}
+[hidden] {
+  display: none !important;
+}
+button {
+  font: inherit;
+  color: inherit;
+  background: none;
+  border: 0;
+  padding: 0;
+  cursor: pointer;
+}
+a {
+  color: inherit;
+  text-underline-offset: 3px;
+}
+:focus-visible {
+  outline: 2px solid var(--holds);
+  outline-offset: 2px;
+  border-radius: 4px;
+}
+
+header {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 24px;
+  padding: 18px 32px 0;
+}
+h1 {
+  font-size: 19px;
+  font-weight: 600;
+}
+#room {
+  color: var(--dim);
+  min-height: 36px;
+  white-space: nowrap;
+}
+#room:hover {
+  color: var(--ink);
+}
+#room::before {
+  content: "";
+  display: inline-block;
+  width: 11px;
+  height: 11px;
+  margin-right: 8px;
+  border: 1.5px solid currentColor;
+  border-radius: 50%;
+  background: linear-gradient(90deg, currentColor 50%, transparent 50%);
+}
+
+main {
+  flex: 1;
+  min-height: 0;
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) minmax(320px, 400px);
+}
+.stage {
+  position: relative;
+  min-height: 0;
+}
+/* it fades into the page: what the picture cuts off has no hard edge beside the words */
+#picture {
+  position: absolute;
+  inset: 0;
+  mask-image: linear-gradient(to left, transparent, #000 12%), linear-gradient(transparent, #000 9%);
+  mask-composite: intersect;
+}
+.stage:has(#picture:empty)::before {
+  content: "Loading the structure";
+  position: absolute;
+  inset: 0;
+  display: grid;
+  place-items: center;
+  color: var(--dim);
+}
+#back {
+  position: absolute;
+  left: 32px;
+  bottom: 20px;
+  min-height: 38px;
+  padding: 4px 16px;
+  border: 1px solid var(--line);
+  border-radius: 20px;
+  background: var(--paper);
+}
+#back:hover {
+  border-color: var(--dim);
+}
+
+.lesson {
+  display: flex;
+  flex-direction: column;
+  gap: 20px;
+  padding: 20px 32px 16px 8px;
+  overflow: auto;
+}
+#steps {
+  display: flex;
+  gap: 6px;
+}
+#steps button {
+  position: relative;
+  flex: 1;
+  min-height: 36px;
+  color: var(--dim);
+}
+#steps button::before {
+  content: "";
+  position: absolute;
+  inset: 16px 0 auto;
+  height: 4px;
+  border-radius: 2px;
+  background: var(--line);
+}
+#steps .done::before,
+#steps [aria-current]::before {
+  background: var(--holds);
+}
+#steps button:hover::before {
+  background: var(--dim);
+}
+#steps i,
+#steps span {
+  position: absolute;
+  clip-path: inset(50%);
+}
+h2 {
+  font-size: 34px;
+  line-height: 1.1;
+  font-weight: 600;
+  letter-spacing: -0.015em;
+  text-wrap: balance;
+}
+#words {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+  font-size: 18px;
+}
+#words p {
+  text-wrap: pretty;
+}
+em {
+  font-style: normal;
+  font-weight: 600;
+  color: var(--acid-ink);
+}
+ul {
+  list-style: none;
+  margin: 0 -12px;
+}
+li {
+  display: flex;
+  justify-content: space-between;
+  gap: 16px;
+  padding: 9px 12px;
+  border-radius: 8px;
+}
+li + li {
+  border-top: 1px solid var(--line);
+}
+li:hover,
+li:focus-visible {
+  background: color-mix(in srgb, var(--holds) 13%, transparent);
+}
+li b {
+  color: var(--holds);
+}
+.choices {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+.choices button {
+  min-height: 40px;
+  padding: 4px 16px;
+  border: 1px solid var(--dim);
+  border-radius: 20px;
+}
+.choices button:not([aria-pressed="true"]):hover {
+  border-color: var(--holds);
+  color: var(--holds);
+}
+.choices [aria-pressed="true"] {
+  border-color: var(--ink);
+  background: var(--ink);
+  color: var(--paper);
+}
+.answer {
+  padding: 12px 16px;
+  border-radius: 10px;
+  background: color-mix(in srgb, var(--acid) 14%, transparent);
+}
+.answer.right {
+  background: color-mix(in srgb, var(--holds) 15%, transparent);
+}
+#from {
+  margin-top: auto;
+  font-size: 14px;
+  color: var(--dim);
+}
+#next {
+  flex: none;
+  align-self: flex-start;
+  min-height: 44px;
+  padding: 6px 22px;
+  border-radius: 22px;
+  background: var(--holds);
+  color: var(--paper);
+  font-weight: 600;
+}
+#next:hover {
+  background: color-mix(in srgb, var(--holds) 85%, var(--ink));
+}
+#next::after {
+  content: " →";
+}
+
+.chain {
+  padding: 8px 32px 14px;
+  border-top: 1px solid var(--line);
+  --msui-bg: var(--paper);
+  --msui-fg: var(--ink);
+  --msui-accent: var(--holds);
+}
+
+@media (max-width: 860px) {
+  body {
+    height: auto;
+    min-height: 100vh;
+  }
+  header {
+    padding: 12px 18px 0;
+  }
+  h1 {
+    font-size: 17px;
+  }
+  main {
+    display: flex;
+    flex-direction: column;
+  }
+  .stage {
+    height: 52vh;
+    min-height: 340px;
+    flex: none;
+  }
+  .lesson {
+    padding: 8px 18px 24px;
+    gap: 16px;
+    overflow: visible;
+  }
+  h2 {
+    font-size: 28px;
+  }
+  .chain {
+    order: 1;
+    padding: 8px 18px 14px;
+  }
+}

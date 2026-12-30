@@ -10,19 +10,21 @@
 // app's own source, so what is shown is what runs.
 
 import type { Child } from '@molstar/ui/dom';
-import lessonCode from './lesson.ts?raw';
-import appCode from './pocket-app.ts?raw';
 import canvasCode from '@molstar/double-helix-example/app/canvas.js?raw';
 import stillCode from '@molstar/double-helix-example/app/page.js?raw';
 import partsCode from '@molstar/double-helix-example/app/parts.js?raw';
 import readyMadeCode from '@molstar/double-helix-example/app/ready-made.js?raw';
 import tourCode from '@molstar/gramicidin-tour-example/app/app.js?raw';
 import variantsCode from '@molstar/p53-variants-example/app/app.js?raw';
+import lessonCode from '@molstar/vitamin-a-lesson-example/app/app.js?raw';
+import lessonWords from '@molstar/vitamin-a-lesson-example/app/lesson.js?raw';
 
-const Codes = [lessonCode, appCode, variantsCode, canvasCode, stillCode, partsCode, readyMadeCode, tourCode].join('\n');
+const Codes = [variantsCode, tourCode, lessonCode, lessonWords, canvasCode, stillCode, partsCode, readyMadeCode].join(
+  '\n',
+);
 
 const Names =
-  /(\/\/[^\n]*)|('[^']*'|"[^"]*"|`[^`]*`)|\b(mount|structure|show|color|label|focus|background|on|distance|angle|words|update|mountSequence)\b(?=[(,\]])|\b(import|from|const|async|await|return|type)\b/g;
+  /(\/\/[^\n]*|\/\*[\s\S]*?\*\/)|('[^']*'|"[^"]*"|`[^`]*`)|\b(mount|structure|show|color|label|focus|background|on|distance|angle|words|update|mountSequence)\b(?=[(,\]])|\b(import|from|const|async|await|return|type)\b/g;
 
 export function Code(props: { children: string }) {
   const out: Child[] = [];

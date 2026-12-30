@@ -1,0 +1,23 @@
+{
+  "name": "@molstar/vitamin-a-lesson-example",
+  "version": "6.0.0-dev.0",
+  "private": true,
+  "type": "module",
+  "description": "A biology lesson in five steps around one structure, with a question that is answered by a click; packed by molstar-app",
+  "license": "MIT",
+  "engines": {
+    "node": ">=22.13.0"
+  },
+  "exports": {
+    "./app/*": "./app/*"
+  },
+  "files": [
+    "app"
+  ],
+  "scripts": {
+    "build": "molstar-app pack app -o build/app"
+  },
+  "devDependencies": {
+    "@molstar/app-cli": "workspace:^"
+  }
+}
