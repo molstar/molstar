@@ -427,6 +427,11 @@ and SeqViewSpec loading work with no UI (a host, a test).
   its first structure with polymers, its ref (`band(ref)` is the band it will have); none again once it is shown, not to
   be shown, or taken back. The sequence's code is asked for with it. Why a state of its own: `structure` is what is
   shown, and says so only after the load.
+- **On demand** (`config.sequence.onDemand`, off; a page's `mount` has it on): nothing is shown and none of Seq\*'s code
+  asked for until `models.sequence.want()`, which whoever has a place for the band calls (`sequenceBandShown`,
+  `mountSequenceBand`, `mountSequence`); it shows then what the follow would have shown last, and follows from there on.
+  A command that shows one, or a reader of the viewer, makes it wanted too. Why: every page with a picture loaded 0.5 MB
+  for a band that few of them show.
 - **Link** (`describe.ts`, the side `structure-side.ts`): a `StructureSide` per linked structure over Seq\*'s
   `linkStructure`. A table from Seq\*'s units and positions to the engine's units and elements is joined once per
   structure (by `label_asym_id`, and the operator when the unit names one; a unit's position `i` is `label_seq_id`

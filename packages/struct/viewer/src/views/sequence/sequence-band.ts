@@ -87,6 +87,8 @@ export function bandLensShows(plugin: StructPlugin): State<boolean> {
 export function sequenceBandShown(plugin: StructPlugin): ReadonlyState<boolean> {
   const seq = sequenceOf(plugin);
   if (!seq) return Never;
+  // who asks has a place for it (plugin › Sequence, On demand)
+  void seq.want();
   // the shown structure's chains as a state: a structure whose data arrives or is rebuilt is read again
   return derive(
     [seq.style, seq.source, seq.structure, seq.bands, seq.shownChains],
@@ -141,6 +143,7 @@ export const SequenceBandView: ViewRenderer<StructViewContext> = LazyBand;
  */
 export function mountSequenceBand(plugin: StructPlugin, element: HTMLElement): { dispose(): void } {
   const scope = new ViewScope();
+  void sequenceOf(plugin)?.want();
   const unmount = LazyBand.mount(element, { plugin }, scope);
   const escape = (e: KeyboardEvent) => {
     if (escapeClears(plugin, e) && plugin.commands.handleKey(e)) e.preventDefault();

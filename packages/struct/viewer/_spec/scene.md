@@ -648,8 +648,9 @@ code: `@molstar/struct-plugin/testing-picks`).
   is there while `sequenceBandShown` says so, as the viewer's pane; `update` is refused (the view is updated, and the
   sequence follows); the view's `dispose` ends it (`endWithView`). **One a view**: a plugin has one Seq\* viewer, which
   a second band would take from the first, so a second is refused. `ready` waits for `view.ready`; `ok` only with a
-  sequence there, else `no-sequence-shown` after what the view said. A mount without the feature `Sequence` is a failed
-  `ready` that says how to make one with it. A part or any other object is refused at the call, naming `mount`.
+  sequence there, else `no-sequence-shown` after what the view said. A `mount` loads the sequence's code only then
+  (`config.sequence.onDemand`, plugin › Sequence). A mount without the feature `Sequence` is a failed `ready` that says
+  how to make one with it. A part or any other object is refused at the call, naming `mount`.
 - **Left out** (`left-out-rows.tsx`): a track that could not be read or drawn (`models.sequence.leftOut`) is said in a
   row under the band, its message and the issue's `action` as Retry; the row goes when the track draws or is taken out.
   The band's height counts it. Why: a track that is not there looks like one that was not added.

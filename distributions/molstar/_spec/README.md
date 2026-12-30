@@ -9,8 +9,9 @@
   manager. Only names that exist.
 - **Its `mount` has the feature `Sequence`**, so `mountSequence('letters', view)` works on a view made the plain way. It
   is imported by its own entry (`@molstar/struct-plugin/features/sequence`): from `/default` every feature was in the
-  start (1,685 kB, not 1,181). The band and Seq\* load at the first `mountSequence`; in the script they are 185 kB. The
-  build refuses chunks that import each other: a class was there too late ("S is not a constructor").
+  start (1,685 kB, not 1,181). The band and Seq\* load at the first `mountSequence` (`config.sequence.onDemand`); in the
+  script they are 185 kB. The build refuses chunks that import each other: a class was there too late ("S is not a
+  constructor").
 - `seq.ts`: the module `build/view/molstar-seq.js`, a sequence alone (letters, a SeqViewSpec), no structure code. No
   script of it; the plain script has the fuller `mountSequence`.
 - `index.ts`: the module, and npm's entry: with `panels()` too.
@@ -47,8 +48,7 @@ probe `molstar?.Viewer`. The classic viewer's script makes a new global; it take
   to name (`<link rel="modulepreload">`; `molstar-app pack --layout modules` does). Why: the late ones are else found in
   waves; named, the picture is there 0.5 to 0.8 s sooner at 10 and 30 Mbit/s, 2 s at 1.6, with nothing more to load.
   Made by each build from `first-picture.json` beside `budgets.json`, the late modules by their sources, which
-  `node scripts/first-picture.mjs` records in Chrome; the build fails where one of them is gone. Without `Sequence`,
-  whose 0.5 MB is no part of the picture.
+  `node scripts/first-picture.mjs` records in Chrome; the build fails where one of them is gone.
 
 - `build/view/molstar-view.global.js`: one file, since a second cannot be found from a zip or a disk.
 - **`jsdelivr`, `unpkg`** in `package.json` name the plain script: an address with no path (`npm/molstar@6…` in a

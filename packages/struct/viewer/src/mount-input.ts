@@ -13,7 +13,9 @@ import type { StructPluginSpec } from '@molstar/struct-plugin';
 
 const Wheel = ButtonsType.Flag.Auxilary;
 
-/** A flavor's config with what a page's scene adds: the wheel with ⌘ or Ctrl zooms too, and moves are cuts where asked. */
+/**
+ * A flavor's config with what a page's scene adds: the wheel with ⌘ or Ctrl zooms too, moves are cuts where
+ * asked, and the sequence's code waits for a place to show it. */
 export function pageConfig(config: StructPluginSpec['config']): StructPluginSpec['config'] {
   const own = (config ?? {}) as Record<string, any>;
   const zoom = DefaultTrackballBindings.scrollZoom;
@@ -28,6 +30,7 @@ export function pageConfig(config: StructPluginSpec['config']): StructPluginSpec
   const overrides = own.settings?.overrides ?? {};
   return {
     ...own,
+    sequence: { onDemand: true, ...own.sequence },
     camera: { ...own.camera, bindings: { ...DefaultTrackballBindings, scrollZoom, ...own.camera?.bindings } },
     ...(isReduced
       ? {

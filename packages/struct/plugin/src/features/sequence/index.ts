@@ -112,6 +112,11 @@ export interface StructSequenceModel {
   readonly wholeChains: ReadonlyState<boolean>;
   /** A loaded SeqViewSpec's complexes no loaded structure matches yet (EC-59): linked when one arrives. */
   readonly unlinked: ReadonlyState<readonly string[]>;
+  /**
+   * There is a place for the band: with `config.sequence.onDemand` it shows now what it would have shown, and follows
+   * from here on (plugin › Sequence, On demand). Settled once that shows; nothing to do where it is wanted already.
+   */
+  want(): Promise<void>;
   /** The headless Seq* viewer, made at its first use (its chunk loaded); a UI mounts this one. */
   viewer(): Promise<SeqViewer>;
   /** The viewer once made, without making it. */
@@ -274,12 +279,16 @@ export const FollowBehavior: StructBehavior<BehaviorParams<'sequence.behavior.fo
   register(ctx, params) {
     let p = params;
     const seq = () => ctx.models.sequence as SequenceModel;
+    const show = async (structure: Ref) => {
+      if (seq().isWanted) await ctx.run('sequence.show', { structure });
+      else seq().later = structure;
+    };
     seq().followsLoads = p.load;
     ctx.event('loaded', (e) => {
       const first = e.structures[0];
       if (p.load && first) seq().loadShows(first);
       if (!p.load || !first || seq().source.value === 'svs' || seq().asked.value === first) return seq().came();
-      void ctx.run('sequence.show', { structure: first }).finally(() => seq().came());
+      void show(first).finally(() => seq().came());
     });
     ctx.state(
       'focus',
@@ -287,7 +296,7 @@ export const FollowBehavior: StructBehavior<BehaviorParams<'sequence.behavior.fo
       (ref) => {
         if (!p.focus || !ref || ref === seq().asked.value || ctx.models.history.restoring) return;
         if (seq().source.value === 'svs') return;
-        void ctx.run('sequence.show', { structure: ref });
+        void show(ref);
       },
     );
     return {
@@ -297,6 +306,7 @@ export const FollowBehavior: StructBehavior<BehaviorParams<'sequence.behavior.fo
       },
       unregister: () => {
         seq().followsLoads = false;
+        seq().later = undefined;
         seq().came();
       },
     };
@@ -368,6 +378,10 @@ class SequenceModel implements StructSequenceModel {
   #comingData: Structure | undefined;
   /** A load's structure will be shown (`FollowBehavior`). */
   followsLoads = false;
+  /** Someone has a place for the band, or asked for what it shows (`config.sequence.onDemand`: not to begin with). */
+  isWanted: boolean;
+  /** What the band would show were it wanted. */
+  later: Ref | undefined;
   readonly bands = this.state.bands.asReadonly;
   readonly style = this.state.style;
   /** The band's legend row: off by default (the author: legends off by default). */
@@ -414,6 +428,7 @@ class SequenceModel implements StructSequenceModel {
   constructor(ctx: StructFeatureContext) {
     this.#ctx = ctx;
     this.state.numbering.set(ctx.config.sequence.numbering);
+    this.isWanted = !ctx.config.sequence.onDemand;
     // the lists follow the engine's data and the structure shown (the list is cached by the structure's data: the same
     // array while it is unchanged, so an unchanged list writes nothing)
     this.#offs.push(
@@ -430,7 +445,13 @@ class SequenceModel implements StructSequenceModel {
 
   /** A structure with a sequence a load is building: its band's code is asked for now. */
   #comes(ref: Ref, obj: { readonly type: { readonly name: string }; readonly data?: unknown }) {
-    if (!this.followsLoads || this.#coming.value !== undefined || obj.type.name !== EngineObjectTypes.structure) return;
+    if (
+      !this.followsLoads ||
+      !this.isWanted ||
+      this.#coming.value !== undefined ||
+      obj.type.name !== EngineObjectTypes.structure
+    )
+      return;
     if (this.asked.value !== undefined || this.source.value || this.style.value === 'none') return;
     if (!this.#ctx.models.loads.state.value.some((l) => l.state === 'building')) return;
     if (!polymerChainsOf(obj.data as Structure).length) return;
@@ -552,8 +573,20 @@ class SequenceModel implements StructSequenceModel {
     return this.make().then((r) => r.viewer);
   }
 
+  async want(): Promise<void> {
+    if (this.isWanted) return;
+    this.isWanted = true;
+    const ref = this.later;
+    this.later = undefined;
+    if (ref !== undefined && this.#ctx.models.scene.structureData(ref))
+      await this.#ctx.commands.run('sequence.show', { structure: ref });
+  }
+
   make(): Promise<SequenceRuntime> {
     if (this.#disposed) return Promise.reject(new Error('The plugin is disposed'));
+    // (asked for by a command, or by who reads its viewer: what it shows is theirs, and it follows from here on)
+    this.isWanted = true;
+    this.later = undefined;
     if (this.runtime) return Promise.resolve(this.runtime);
     if (!this.#making) {
       this.pending.set(this.pending.value + 1);

@@ -90,7 +90,7 @@ as one file; 10 Mbit/s 4.4 against 4.6; 30 Mbit/s 3.6 against 3.4. A third less 
 bytes. The static imports alone gain nothing; the data named too, nothing measurable. Built into `pack`.
 
 **The default `mount` loads the sequence band's code (0.5 MB, 68 files) on every page**, also where no `mountSequence` shows it: the
-behavior that follows a load asks for it ahead. Open.
+behavior that follows a load asks for it ahead. Fixed: `config.sequence.onDemand` (plugin `_spec/loading.md`, On demand).
 
 ## Found in passing
 

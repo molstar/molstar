@@ -13,13 +13,13 @@ import { chromium } from 'playwright';
 import { buildViewFiles, FirstPicture } from './view-distribution.mjs';
 
 // Records which late modules of `molstar-view.js` a first picture loads (a cartoon and sticks, as parts), in the installed
-// Chrome, by a mount without Sequence, whose 0.5 MB is no part of the picture: `node scripts/first-picture.mjs`. By hand, when the build says that one is gone, or a picture loads others.
+// Chrome: `node scripts/first-picture.mjs`. By hand, when the build says that one is gone, or a picture loads others.
 
 const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
 const outDir = await fs.mkdtemp(path.join(tmpdir(), 'molstar-first-picture-'));
 const Page = `<!DOCTYPE html><div id="view" style="width:600px;height:400px"></div><script type="module">
-import { createMount, Parts, show, structure } from './molstar-view.js';
-const view = createMount([Parts])('view', structure({ url: './1cbs.bcif', format: 'bcif' }, show('cartoon', 'polymer'), show('sticks', 'ligand')));
+import { mount, show, structure } from './molstar-view.js';
+const view = mount('view', structure({ url: './1cbs.bcif', format: 'bcif' }, show('cartoon', 'polymer'), show('sticks', 'ligand')));
 window.shown = view.ready.then((r) => JSON.stringify(r.issues));
 </script>`;
 

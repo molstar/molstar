@@ -6,7 +6,7 @@
  */
 
 import { standInCanvasHost } from '@molstar/struct-plugin/testing-canvas';
-import { Sequence } from '@molstar/struct-plugin/default';
+import { Sequence, type StructSequenceModel } from '@molstar/struct-plugin/default';
 import { readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { createMVSBuilder } from '@molstar/mvs-builder/tree/mvs/mvs-builder';
@@ -45,6 +45,22 @@ describe('mountSequence', () => {
     await vi.waitFor(() => expect(letters.childElementCount).toBe(0));
     await view.update(scene());
     await vi.waitFor(() => expect(letters.childElementCount).toBeGreaterThan(0));
+    await view.dispose();
+  }, 60_000);
+
+  it('of a view shown long before: nothing of it is made until then, and it follows from there on', async () => {
+    const view = mount(picture, scene());
+    await view.ready;
+    const plugin = (await view.plugin)!;
+    await plugin.settle();
+    const { sequence } = plugin.models as unknown as { sequence: StructSequenceModel };
+    expect([sequence.current, sequence.asked.value, sequence.coming.value]).toEqual([undefined, undefined, undefined]);
+    expect(await mountSequence(letters, view as never).ready).toEqual({ ok: true, issues: [] });
+    const first = sequence.structure.value;
+    expect(first).toBeDefined();
+    await view.update(Empty);
+    await view.update(scene());
+    await vi.waitFor(() => expect(sequence.structure.value).toBeDefined());
     await view.dispose();
   }, 60_000);
 
