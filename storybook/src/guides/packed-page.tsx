@@ -54,7 +54,28 @@ export class PackedPage {
       });
       filled.observe(this.page!.body, { childList: true, subtree: true });
       this.apply();
+      void this.reveal();
     });
+  }
+
+  /** The page is seen once it is laid out for its slide and its picture is drawn; a page that fails, after a while. */
+  private async reveal() {
+    type Shown = Element & { molstar?: { app?: { ready?: Promise<unknown> } } };
+    const { page } = this;
+    const wait = (ms: number) => new Promise((r) => setTimeout(r, ms));
+    const drawn = async () => {
+      let app: { ready?: Promise<unknown> } | undefined;
+      while (page === this.page) {
+        app = [...(page?.querySelectorAll<Shown>('*') ?? [])].find((e) => e.molstar)?.molstar?.app;
+        if (app && page?.querySelector('#rows tr')) break;
+        await wait(50);
+      }
+      await app?.ready;
+      // (its first frames)
+      await wait(150);
+    };
+    await Promise.race([drawn().catch(() => {}), wait(20_000)]);
+    if (page === this.page) this.frame.dataset.shown = '';
   }
 
   private get page() {

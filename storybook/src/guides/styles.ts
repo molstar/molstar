@@ -21,7 +21,7 @@ guide-slides, variants-slides, publish-slides { display: block; --ink: #14212b; 
 .gt h2 { font: 600 clamp(26px, 3.4vw, 60px)/1.08 var(--serif); letter-spacing: -0.015em; text-wrap: balance; outline: none; }
 .gt h3 { font: 600 1.2em/1.25 var(--serif); margin-bottom: 0.4em; }
 .gt code { font-family: var(--mono); font-size: 0.9em; }
-.gt-lead { font-size: 1.25em; color: var(--dim); max-width: 44ch; text-wrap: pretty; }
+.gt-lead { font-size: 1.25em; color: var(--dim); max-width: 44ch; text-wrap: pretty; } .gt-cover .gt-lead { max-width: 32ch; text-wrap: balance; }
 .gt-text .gt-slide { font-size: 1.22em; } .gt-text .gt-slide h2 { margin-bottom: 0.25em; }
 .gt-stack { display: flex; flex-direction: column; gap: 1.5em; max-width: 72em; align-items: flex-start; }
 .gt-stack > .gt-cols { width: 100%; }
@@ -70,7 +70,9 @@ guide-slides, variants-slides, publish-slides { display: block; --ink: #14212b; 
 
 /* a whole page of its own, in a window: as wide as on a desk, scaled to its place */
 .gt-window { position: relative; height: 100%; border: 1px solid var(--line); border-radius: 12px; overflow: hidden; background: var(--lift); }
-.gt-window iframe { position: absolute; inset: 0 auto auto 0; border: 0; transform-origin: 0 0; }
+.gt-window iframe { position: absolute; inset: 0 auto auto 0; border: 0; transform-origin: 0 0; opacity: 0; } .gt-window iframe[data-shown] { opacity: 1; transition: opacity 0.35s ease-out; }
+.gt-window:not(:has([data-shown]))::before { content: 'Loading the app'; position: absolute; inset: 0; display: grid; place-items: center; color: var(--dim); opacity: 0; animation: gt-late 0.3s 0.5s forwards; } @keyframes gt-late { to { opacity: 1; } }
+@media (prefers-reduced-motion: reduce) { .gt-window iframe[data-shown] { transition: none; } }
 .gt-window iframe { color-scheme: light; } [data-msui-theme='dark'] .gt-window iframe { color-scheme: dark; }
 .gt-cover .gt-window { border: 0; border-radius: 0; background: none; } .gt-cover:has(.gt-window) .gt-stage { background: #eceff1; } [data-msui-theme='dark'] .gt-cover:has(.gt-window) .gt-stage { background: #1a222a; }
 .gt-output { font: 400 0.76em/1.55 var(--mono); background: #131a20; color: #dbe4ea; border-radius: 10px; padding: 1em 1.2em; margin: 0; white-space: pre-wrap; overflow-wrap: anywhere; max-width: 100%; align-self: stretch; }

@@ -294,6 +294,18 @@ tbody .selected:hover {
   overflow: hidden;
   background: var(--stage);
 }
+/* until its data and Mol* are there: the title and a quiet stage, no empty table */
+body:has(#rows:empty) :is(.data, footer) {
+  visibility: hidden;
+}
+.structure:has(#picture:empty)::before {
+  content: "Loading the structure";
+  position: absolute;
+  inset: 0;
+  display: grid;
+  place-items: center;
+  color: var(--dim);
+}
 #picture {
   position: absolute;
   inset: 0;
