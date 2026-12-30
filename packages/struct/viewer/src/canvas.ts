@@ -39,7 +39,7 @@ import { checkShape } from './shape.js';
 import { markElement } from '@molstar/seq-viewer/sequence-call';
 
 export { onPageChange } from './page-background.js';
-export type { CanvasBackground, StructHostLoad, Tooltip, TooltipEvent };
+export type { CanvasBackground, CanvasTooltip, StructHostLoad, Tooltip, TooltipEvent };
 
 /** A load the minimal plugin reads: a file by its URL, an entry of an archive. */
 export type StructCanvasLoad = Extract<StructHostLoad, { kind: 'url' | 'entry' }>;

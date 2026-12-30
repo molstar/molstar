@@ -15,7 +15,7 @@ import { derive, type ReadonlyState, State } from '@molstar/core/reactive';
 import { ParamDefinition as PD } from '@molstar/core/util/param-definition';
 import type { Structure } from '@molstar/model/model/structure/structure/structure';
 import type { Archive, SeqViewer, SpecCommit, TrackCell } from '@molstar/seq-viewer/headless';
-import type { RunScope } from '../../commands/types.js';
+import { PluginsOwn, type RunScope } from '../../commands/types.js';
 import type { BehaviorParams, StructBehavior } from '../../behaviors/types.js';
 import { LatestShow } from '../../commands/latest-show.js';
 import type { Cmd } from '../../commands/table.js';
@@ -579,7 +579,7 @@ class SequenceModel implements StructSequenceModel {
     const ref = this.later;
     this.later = undefined;
     if (ref !== undefined && this.#ctx.models.scene.structureData(ref))
-      await this.#ctx.commands.run('sequence.show', { structure: ref });
+      await this.#ctx.commands.run('sequence.show', { structure: ref }, PluginsOwn);
   }
 
   make(): Promise<SequenceRuntime> {
