@@ -9,6 +9,7 @@
 // adds its own storage and persistence key (the app's `browserStorage()`).
 
 import type { StructMediaPort, StructPluginOptions } from '@molstar/struct-plugin';
+import { packedAssets } from '@molstar/struct-plugin/packed-files';
 import { pagePainted } from '@molstar/ui/dom/painted';
 
 /** A clock on animation frames (the DOM clock port). */
@@ -77,7 +78,11 @@ export function domMediaPort(): StructMediaPort {
   };
 }
 
-/** The ports a browser page gives the plugin: the frame clock, the DOM's media, and when what shows is painted. */
-export function domPorts(): Pick<StructPluginOptions, 'clock' | 'media' | 'painted'> {
-  return { clock: frameClock(), media: domMediaPort(), painted: pagePainted };
+/**
+ * The ports a browser page gives the plugin: the frame clock, the DOM's media, when what shows is painted, and the files
+ * packed with the page where it has some.
+ */
+export function domPorts(): Pick<StructPluginOptions, 'assets' | 'clock' | 'media' | 'painted'> {
+  const assets = packedAssets();
+  return { clock: frameClock(), media: domMediaPort(), painted: pagePainted, ...(assets ? { assets } : {}) };
 }

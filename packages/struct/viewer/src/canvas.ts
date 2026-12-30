@@ -9,6 +9,7 @@
 // ports, the page's canvas.
 
 import {
+  type AssetManagerProvider,
   type CanvasHost,
   createStructPlugin,
   MinimalStructPluginSpec,
@@ -64,6 +65,8 @@ export interface StructCanvasOptions {
   readonly spec?: StructPluginSpec;
   /** Default the page's (`domCanvasHost`): a host's own canvas, a test's. */
   readonly canvasHost?: (element: HTMLElement) => CanvasHost;
+  /** What reads files by their addresses; the read policy stays over it. Default the plugin's own, or the files packed with the page. */
+  readonly assets?: AssetManagerProvider;
 }
 
 /** A canvas in a page's element. */
@@ -96,7 +99,10 @@ export async function createStructCanvas(
   const own = options.spec ?? MinimalStructPluginSpec();
   const isPages = options.scroll === 'page';
   const spec = isPages ? { ...own, config: pageConfig(own.config) } : own;
-  const plugin = await createStructPlugin(onPage(spec, background), domPorts());
+  const plugin = await createStructPlugin(onPage(spec, background), {
+    ...domPorts(),
+    ...(options.assets ? { assets: options.assets } : {}),
+  });
   let shown: ReturnType<typeof showBackground> | undefined;
   let follows: FollowedBackground | undefined;
   if ('canvas' in plugin.models) {

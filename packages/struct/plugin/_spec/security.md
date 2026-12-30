@@ -148,6 +148,22 @@ Part of the specification indexed in [README.md](README.md).
 - The plugin's own readers (Seq\*'s `AssetReader`, archives) are `policyReader(manager, scope)`: core's reader shape on
   the same manager. Relative locations are not read through it.
 
+#### Packed files
+
+A page may have its files with it (`packed-files.ts`, `@molstar/struct-plugin/packed-files`):
+`globalThis.molstarPacked`, a table from the address a file is read from to its bytes (`base64`) or to the file beside
+the page (`file`), written by the page's own script before Mol\* starts. `domPorts()` then gives `PackedAssets`, an
+asset manager that reads the table and asks the network for any other address, so every host in a page has it, and what
+a scene says is unchanged.
+
+- **The policy stays outermost**: an address is judged as with no table, then the table answers. Nothing the plugin
+  reads can add to the table.
+- **A page from a disk** has no address, so its relative locations were refused. With a table they resolve under
+  `PackedBase` (`https://packed.invalid/`, a name that no host can have), from the table alone: one it lacks fails by
+  its name and is never asked for. No `file:` location is read.
+- **Requests with a body, and single requests** (`openRequests`: a particle pack by address) are never the table's.
+- **`files.get(address)`** is for the page's own scripts: the table, else `fetch`. No policy judges it.
+
 ### Defaults
 
 Each is `config.security.<host>`, one policy per origin. The browser's two (the app's and an embedding's) allow by

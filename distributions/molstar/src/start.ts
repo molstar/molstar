@@ -15,6 +15,7 @@ import { createMount, MolViewSpec, type Mount } from '@molstar/struct-viewer/mou
 export * from '@molstar/parts-extension';
 export { createMount, MolViewSpec, Sequence };
 export { mountSequence, type SequenceView } from '@molstar/struct-viewer/mount-sequence';
+export { files } from '@molstar/struct-plugin/packed-files';
 export { PLUGIN_VERSION as version } from '@molstar/engine/version';
 
 /** The parts' `mount`, whose view `mountSequence` can show the sequence of. */

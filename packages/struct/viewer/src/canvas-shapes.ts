@@ -34,6 +34,7 @@ export const CanvasOptionsShape = fields<StructCanvasOptions>(
     scroll: choice({ page: 1, picture: 1 }),
     spec: object,
     canvasHost: fn,
+    assets: fn,
   },
   {},
 );

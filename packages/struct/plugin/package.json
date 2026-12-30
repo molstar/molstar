@@ -87,6 +87,11 @@
       "types": "./lib/extension.d.ts",
       "import": "./lib/extension.js"
     },
+    "./packed-files": {
+      "molstar-src": "./src/packed-files.ts",
+      "types": "./lib/packed-files.d.ts",
+      "import": "./lib/packed-files.js"
+    },
     "./image-frame": {
       "molstar-src": "./src/image-frame.ts",
       "types": "./lib/image-frame.d.ts",
