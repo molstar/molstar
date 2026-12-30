@@ -73,7 +73,7 @@ const mount = createMount([SavedSession], { config: { settings } });
 
 const view = mount('picture', { session: ${JSON.stringify(scene)} }, { name: document.title });
 
-/** Runs a command of Mol*, in the scene as it is: \`await view.describe({ can: 'command' })\` lists them. */
+/** Runs a command of Mol*, in the scene as it is: \`await view.describe({ can: true })\` lists them. */
 async function run(command, args = {}) {
   const plugin = await view.plugin;
   return plugin?.commands.run(command, args);

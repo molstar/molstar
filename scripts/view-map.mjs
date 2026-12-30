@@ -15,8 +15,9 @@ import { resolveExport } from './workspace/exports.mjs';
 /** Left off the map: a name, or a start of names (`x*`), and why. */
 export const Left = {
   // of `molstar-view.js`
-  Parts: 'one of the two kinds of scene `createMount` takes, said above the map',
+  Parts: 'one of the kinds of scene `createMount` takes, said above the map',
   MolViewSpec: 'the same',
+  SavedSession: 'the same',
   Sequence: 'in `mount` already',
   version: 'nobody looks for it by a need',
   // commands

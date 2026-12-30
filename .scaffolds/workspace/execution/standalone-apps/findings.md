@@ -105,6 +105,19 @@ behavior that follows a load asks for it ahead. Fixed: `config.sequence.onDemand
 - `--record` presses each button once, the page as it is after the one before: two pressed together are not tried.
 - Left: a build's `source/`; `.molsx` alone (stage 3).
 
+## Stage 3: a page out of the viewer, changed by an agent (Sonnet, one run)
+
+A scene of 1CBS with two saved views, exported, then "a page for my students": an introduction, a pocket button (sticks and
+labels), a water button. Done with the folder and the page alone, `check` passes; opened again and pressed by us.
+
+- The note and `app.js` named `view.describe({ can: 'command' })`, which finds nothing: `{ can: true }`. Fixed.
+- `water within 3.5 of …` took every water, silently: a word is one group to PyMOL's `within`. Fixed, with a test.
+- A label's level (`params: { level: 'residue' }`) was guessed: `describe` of `representation.set` names no params of a type.
+  `representation.set` gives no ref back. `camera.frame` has no margin. Open: for EVAL-2.
+- It said which of its facts it had not checked, unasked by the note (its brief asked). The note asks where each is from.
+- `scripts/deploy.js` takes the page's files from `distributions/molstar/build`: an old build there makes pages that do not
+  open. A deploy builds first (`pnpm deploy:local`).
+
 ## Found in passing
 
 - `MVSData.toMVSX` leaves out what a text names (`![](a.png)`, `!play-audio`) and the animation's addresses, and throws at

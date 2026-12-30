@@ -86,11 +86,11 @@ Exported from the Mol\\* viewer. It opens by a double click, with no network and
 ${
   hasSteps
     ? '- The story is `<mvs-story>`: https://www.npmjs.com/package/@molstar/mvs-stories'
-    : `- The commands: \`await view.describe({ can: 'command' })\` in the browser's console lists them. How to use Mol\\*:
+    : `- The commands: \`await view.describe({ can: true })\` in the browser's console lists them. How to use Mol\\*:
   https://www.npmjs.com/package/molstar`
 }
-- As it is, it is a version to go on from. It has no words of yours but the title: what there is to see, and where each
-  fact is from.
+- As it is, it is a first version. Its only words are the title: write what there is to see, and where each fact is
+  from.
 
 \`\`\`sh
 npx @molstar/app-cli check .                             # opens it with no network: what is drawn, what is missing
