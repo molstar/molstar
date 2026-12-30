@@ -310,6 +310,24 @@ body:has(#rows:empty) :is(.data, footer) {
   position: absolute;
   inset: 0;
 }
+#all {
+  position: absolute;
+  top: 14px;
+  left: 14px;
+  min-height: 36px;
+  padding: 6px 14px;
+  border: 1px solid var(--line);
+  border-radius: 18px;
+  background: var(--lift);
+  font-size: 14px;
+  font-weight: 600;
+}
+#all:hover {
+  border-color: var(--dim);
+}
+.structure:has(#picture:empty) #all {
+  visibility: hidden;
+}
 #card {
   position: absolute;
   left: 16px;

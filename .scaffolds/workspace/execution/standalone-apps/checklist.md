@@ -26,7 +26,7 @@ Stage 1: an app, packed
 - [x] EVAL-1: the five tasks, the hidden judge and the runner ([eval](eval/README.md)); an untouched app fails, a right answer passes
 - [x] **EVAL-1** (normal) a round, asked for first: Haiku and Sonnet, three runs each; what they stumbled on
       fixed in defaults and words first
-- [ ] GATE 1: an app of the author's own packed and sent
+- [x] GATE 1: the p53 app packed, opened by the author (2026-12-30): passed; asked for an easier way back from a residue, done
 
 Stage 2: stories and templates
 

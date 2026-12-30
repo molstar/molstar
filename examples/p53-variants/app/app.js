@@ -80,6 +80,19 @@ view.on('click', ({ at }) => {
 });
 // #endregion
 
+/** Back to the whole picture, however the reader got away from it: a position picked, or a turn and a zoom by hand. */
+async function showAll() {
+  selected = undefined;
+  render();
+  await view.update(picture());
+  // (one picked meanwhile keeps its close-up)
+  if (!selected) (await view.plugin)?.commands.run('camera.reset', {});
+}
+$('all').onclick = showAll;
+addEventListener('keydown', (e) => {
+  if (e.key === 'Escape' && selected) showAll();
+});
+
 // #region point
 async function point(position) {
   const plugin = await view.plugin;
@@ -113,7 +126,7 @@ function renderCard() {
       ${others.length ? `<dt><i class="others"></i>Seen elsewhere, mostly in tumors</dt><dd>${said(others)}</dd>` : ''}
       ${p.seen ? '' : '<dt>No change listed</dt>'}
     </dl>`;
-  $('card').querySelector('.close').onclick = () => select(undefined);
+  $('card').querySelector('.close').onclick = showAll;
 }
 
 function render() {
