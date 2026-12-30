@@ -110,7 +110,8 @@ npx @molstar/app-cli inline index.html -o ../page.html   # all of it in one file
 \`\`\`
 
 To put it on the web, copy the folder to any static host: GitHub Pages (https://docs.github.com/pages) stays, Netlify Drop
-(https://app.netlify.com/drop) is quickest. Everybody can read what is in it.
+(https://app.netlify.com/drop) is quickest. Which for what: https://molstar.org/docs/v6/start/on-the-web/. Everybody can
+read what is in it.
 
 The data in it:
 

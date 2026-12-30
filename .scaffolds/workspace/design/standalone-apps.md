@@ -173,7 +173,7 @@ the web"; `pack` and the viewer's export end with its address and two lines of i
 | students on slow or no network | the zip, in the course system | read once, then it works offline; try it on the room's computers |
 | go with a paper | GitHub Pages for the live page, Zenodo for the copy | links die, a DOI stays; put the DOI on the page and the version in both |
 | something not published yet | the zip, or the institution's own GitLab with access limited | an address nobody was told is still public |
-| many visitors | Cloudflare Pages, `--layout modules` | a third less until the first picture; look at the size of the data first: BinaryCIF, only what is shown |
+| many visitors | Cloudflare Pages (it now points new sites to Workers, the same folder), `--layout modules` | a third less until the first picture; look at the size of the data first: BinaryCIF, only what is shown |
 
 And whatever is picked: open it once on another machine and on a phone; name the source of the data and its licence on the page;
 keep the source folder, for the package is made again from it, not mended by hand.

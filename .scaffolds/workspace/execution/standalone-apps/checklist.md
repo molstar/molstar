@@ -52,9 +52,9 @@ Stage 4: told
 - [ ] **GUIDE** (normal) the map's row, READMEs, the docs page, the changelog; the lesson of the storybook packed
 - [ ] **SLIDES-2** (normal) "Only what the app needs", "From the viewer to an app"; the first guide leads to them
 - [ ] SLIDES: the author's eye: each guide by its slides alone, desktop and phone
-- [ ] **HOSTS** (small) "Put it on the web": what we would pick for each case first; GitHub Pages in full, the others in a line and a link, limits read again; what
+- [x] **HOSTS** (small) "Put it on the web": what we would pick for each case first; GitHub Pages in full, the others in a line and a link, limits read again; what
       `pack` and the export say at their end
-- [ ] **SMOKE** (normal) from packed tarballs, an app packed and run with the network off
+- [x] **SMOKE** (normal) from packed tarballs, an app packed and run with the network off
 - [ ] **EVAL-2** the novice pass: the tasks again with the guide, and two unseen; Haiku and Sonnet
 - [ ] **the fix lane** its failures
 - [ ] **the measurements** against the plan's budgets

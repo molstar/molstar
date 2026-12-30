@@ -73,8 +73,9 @@ phone's width. Easily missed: a way back to the whole picture after a click that
 you are not sure of, and that changes are expected.
 
 **Where to put it**: [Netlify Drop](https://app.netlify.com/drop) is the quickest,
-[GitHub Pages](https://docs.github.com/pages) stays. A public page shows its data to everybody, and its source in
-`source/` too (`--no-source` leaves that out).
+[GitHub Pages](https://docs.github.com/pages) stays;
+[which we would pick for what](https://molstar.org/docs/v6/start/on-the-web/), with the steps. A public page shows its
+data to everybody, and its source in `source/` too (`--no-source` leaves that out).
 
 `molstar-app --help` lists every option and the exit codes. The steps are functions too:
 `import { pack, check } from '@molstar/app-cli'`.

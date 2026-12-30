@@ -45,9 +45,23 @@ async function changed(app, now) {
 
 const describe = (page) =>
   page.evaluate(async () => {
-    const all = [...document.querySelectorAll('*')].filter((e) => e.molstar?.describe);
+    const under = (root) => [...root.querySelectorAll('*')].flatMap((e) => [e, ...(e.shadowRoot ? under(e.shadowRoot) : [])]);
+    const all = under(document).filter((e) => e.molstar?.describe);
     return (await Promise.all(all.map((e) => e.molstar.describe()))).join('\n');
   });
+
+/** What is said without what is hidden, and all that is under it. */
+const seen = (text) => {
+  let hidden = Infinity;
+  return text
+    .split('\n')
+    .filter((l) => {
+      const depth = l.search(/\S/);
+      if (depth <= hidden) hidden = /\(hidden\)/.test(l) ? depth : Infinity;
+      return hidden === Infinity;
+    })
+    .join('\n');
+};
 
 const helpers = {
   /** Waits until a picture says so of itself, in words. */
@@ -62,6 +76,14 @@ const helpers = {
     if (isMute) throw Object.assign(new Error('LOOK'), { shot: await page.screenshot() });
     throw new Error(`the picture never showed ${words}: ${last.slice(0, 300) || 'nothing'}`);
   },
+  /** Waits until no picture says so. */
+  async gone(page, words) {
+    for (const end = Date.now() + 20_000; Date.now() < end; await page.waitForTimeout(250))
+      if (!words.test(seen(await describe(page).catch(() => '')))) return;
+    throw new Error(`the picture still shows ${words}`);
+  },
+  /** The next step of a story, by its own button. */
+  nextStep: (page) => page.getByRole('button', { name: /next/i }).first().click(),
   /** What a control does to the picture is seen in its words. */
   async changes(page, act) {
     const before = await describe(page);
@@ -112,6 +134,10 @@ async function judge(run, browser) {
           if (!/^source\/|\.txt$/.test(f) && (await stat(path.join(folder, f))).isFile())
             size += gzipSync(await readFile(path.join(folder, f))).length;
       if (size > task.most) wrong.push(`${(size / 1e6).toFixed(1)} MB for a visitor, at most ${task.most / 1e6}`);
+    }
+    if (task.isOneFile) {
+      const others = (await readdir(folder)).filter((f) => f !== path.basename(file));
+      if (others.length) wrong.push(`more than one file: ${others.join(', ')}`);
     }
     if (task.isKept) {
       const files = await changed(task.app, path.join(run.folder, 'my-app'));

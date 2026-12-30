@@ -12,6 +12,7 @@
     "smoke:slim": "node ./run.mjs slim",
     "smoke:frames": "node ./run.mjs frames",
     "smoke:cli": "node ./run.mjs cli",
+    "smoke:app": "node ./run.mjs app",
     "smoke:headless": "node ./run.mjs headless",
     "smoke:video": "node ./video/run.mjs"
   },

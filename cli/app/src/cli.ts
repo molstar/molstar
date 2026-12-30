@@ -339,7 +339,7 @@ export function packWords(r: PackReport): string {
       ? 'It opens by a double click and from any server.'
       : 'It opens from a server only (--layout file for a double click).',
     isZip ? 'Next: unzip it, then `molstar-app check <the folder>`.' : `Next: molstar-app check ${r.out}`,
-    `To send it: ${/\.html?$/i.test(r.out) ? 'many mail systems refuse an .html, so zip it first' : isZip ? '"unzip it, then open index.html"' : 'zip it'}. To put it on the web: https://app.netlify.com/drop is quickest, https://docs.github.com/pages stays;`,
+    `To send it: ${/\.html?$/i.test(r.out) ? 'many mail systems refuse an .html, so zip it first' : isZip ? '"unzip it, then open index.html"' : 'zip it'}. To put it on the web: https://app.netlify.com/drop is quickest, https://docs.github.com/pages stays (https://molstar.org/docs/v6/start/on-the-web/);`,
     `everybody can read what is there, ${/\.html?$/i.test(r.out) ? 'the data too' : 'the data and source/ too (--no-source)'}.`,
   );
   return `${lines.join('\n')}\n`;

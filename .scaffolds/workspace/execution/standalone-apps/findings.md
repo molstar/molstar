@@ -118,6 +118,13 @@ labels), a water button. Done with the folder and the page alone, `check` passes
 - `scripts/deploy.js` takes the page's files from `distributions/molstar/build`: an old build there makes pages that do not
   open. A deploy builds first (`pnpm deploy:local`).
 
+## Stage 4
+
+- **The smoke check found what the tests could not**: every app that imports `molstar` was given the full file, for its bundle
+  names all of the module's exports. The stand-in of the tests had three names. Now read from the sources, with a test.
+- The hosts' pages read again (2026-12-30): Netlify does not say how long an unclaimed drop stays; Cloudflare points new
+  static sites to Workers; GitLab's limited access has to be allowed by the instance's administrator.
+
 ## Found in passing
 
 - `MVSData.toMVSX` leaves out what a text names (`![](a.png)`, `!play-audio`) and the animation's addresses, and throws at

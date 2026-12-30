@@ -38,7 +38,7 @@ beforeEach(async () => {
   await put(
     {
       'molstar-view.js':
-        '// Mol* 6.1.0. What is in here\nexport{a as mount,b as structure,c as panels}from"./chunks/x.js";',
+        '// Mol* 6.1.0. What is in here\nexport{a as mount,b as structure,c as panels,a as mountSequence,a as Sequence}from"./chunks/x.js";',
       'chunks/x.js': 'export const a = 1, b = 2, c = 3;',
       'molstar-view.global.js': 'globalThis.molstar = { mount: (...a) => said.push(a), structure: (e) => e };',
       'molstar-view.light.global.js':
@@ -143,6 +143,7 @@ describe('pack', () => {
     expect(await scriptsOf({}, mount)).toEqual(['light', ['molstar/molstar-view.light.global.js']]);
     expect(await scriptsOf({ full: true }, mount)).toEqual(full);
     expect(await scriptsOf({}, `${mount} globalThis.said.push('sequence.show');`)).toEqual(full);
+    expect(await scriptsOf({}, `import { mountSequence } from 'molstar'; String(mountSequence);`)).toEqual(full);
     // (a version with no light one)
     await rm(join(folder, 'mol/view/molstar-view.light.global.js'));
     expect(await scriptsOf({}, mount)).toEqual(full);

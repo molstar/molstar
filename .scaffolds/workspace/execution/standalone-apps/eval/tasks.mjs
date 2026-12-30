@@ -61,6 +61,37 @@ export const Tasks = [
     },
     isKept: true,
   },
+  // the two that no lane has seen (EVAL-2)
+  {
+    id: 'story',
+    app: 'story',
+    request:
+      'In my-app is a story about crambin that a colleague made with MolViewSpec (bridges.mvsj and its structure). Our course system takes exactly one HTML file per lesson, and students open it there or download it. Make that one file, with the heading "What holds crambin together" and a sentence above the story that says what they will see. Put it in the folder out.',
+    from: 'disk',
+    use: async (page, h) => {
+      await h.shows(page, /cartoon/i);
+      if (!(await page.locator('body').innerText()).includes('What holds crambin together')) throw new Error('no heading');
+      await h.changes(page, () => h.nextStep(page));
+      await h.shows(page, /ball/i);
+    },
+    isOneFile: true,
+    isKept: true,
+  },
+  {
+    id: 'scene',
+    app: 'scene',
+    request:
+      'I saved a scene from the Mol* viewer: my-app/crambin.molsx. Please turn it into a page for my students, with the title "Crambin", a short introduction, a button "Disulfides" that shows the cysteines as sticks and takes a closer look at them, and a button "Whole picture" that goes back to how it began. They have to be able to open it by double click without internet. Put it in the folder out.',
+    from: 'disk',
+    use: async (page, h) => {
+      await h.shows(page, /cartoon/i);
+      await h.changes(page, () => page.click('button:has-text("Disulfides")'));
+      await h.shows(page, /ball|stick/i);
+      await page.click('button:has-text("Whole picture")');
+      await h.gone(page, /ball|stick/i);
+    },
+    isKept: true,
+  },
 ];
 
 async function useVariants(page, h) {

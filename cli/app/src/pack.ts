@@ -667,7 +667,8 @@ async function packApp(options: PackOptions): Promise<PackReport> {
   // 4. Mol*, no more of it in one file than is asked for, and the page
   let text = applied(html, written);
   const codes = [...plain, ...modules.map((m) => m.script.text ?? ''), ...packed.map((d) => `"${d.file.address}"`)];
-  for (const [name, bytes] of files) if (name.endsWith('.js')) codes.push(asText(bytes));
+  // (the sources, not the bundle: that names all that `molstar` has)
+  codes.push(...(await Promise.all((made?.sources ?? []).map(plainCode))));
   const isLight = !options.full && named.size === 'light' && codes.every((c) => sizeForCode(c) === 'light');
   const asked: MolstarSize = isLight ? 'light' : 'full';
   let size: MolstarSize | undefined;
