@@ -34,12 +34,23 @@ Keeping WebGL alone by the repository's backend set took only 30 to 50 kB more o
 Sizes, gzipped: `molstar-view.global.js` 3,091 kB; `mvs-story.global.js` 2,279 kB. The app's data in that trial was wired by
 hand; the table of files is not built.
 
+## Built, 2026-12-30 (Stage 1)
+
+- **The first picture's load, measured** (`examples/p53-variants`, gzipped, a server of our own): one file 3.3 MB in 5 files, modules
+  2.2 MB in 111. The start chunk is 1.3 MB of it: not the number to quote.
+- **AlphaFold DB refuses Node's nameless client** (403): the command says who it is. Struct\* in Node has the same trouble.
+- **`list.length && color(…)`** hands a part list a `0`, and the update throws ("0 is not a part"). Met while making the guide's app; agents write
+  this often. `null` and `false` are none: should `0` and `''` be? Asked at Gate 1.
+- **`color()` paints every representation of its structure**, sticks beside a cartoon too; a close-up with its own colors is the entry
+  once more with a `ref`.
+- **A page of a claim's data**: "in tumors only" was wrong for 26 changes; found by counting, not by looking.
+
 ## Found in passing
 
 - `MVSData.toMVSX` leaves out what a text names (`![](a.png)`, `!play-audio`) and the animation's addresses, and throws at
   the first file that fails. Goes to ADDRESSES.
-- `distributions/molstar/build/view` has no third-party licence file; `build/viewer` and `build/mvs-stories` have one. Goes
-  to MAKER, and matters to the release by itself.
+- `distributions/molstar/build/view` has no third-party licence file; `build/viewer` and `build/mvs-stories` have one. Done:
+  `build/view/THIRD-PARTY-LICENSES.txt`.
 - `mvs-mvsj-to-mvsx` is described in `@molstar/mvs-render-cli`'s README, but the package's `bin` has only `mvs-render`.
 - A script inlined in HTML: neither file has `</script` in it today, both have `<!--`. The maker escapes both.
 

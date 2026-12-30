@@ -5,4 +5,4 @@
  */
 
 /** Builds the files of `molstar`'s `build/view` that a page loads, with no types, reference or check. */
-export function buildViewFiles(options: { root: string; outDir: string }): Promise<{ start: { files: string[] } }>;
+export function buildViewFiles(options: { root: string; outDir: string }): Promise<unknown>;

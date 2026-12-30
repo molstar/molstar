@@ -178,7 +178,7 @@ export const PublishSlides: readonly PageSlide[] = [
               Modules <br />
               <code>-o site --layout modules</code>
             </th>
-            <td>First the {mb(packed.modules.first)} it starts with, more when needed</td>
+            <td>{mb(packed.modules.gzipped)} at most, about half of it before the first picture</td>
             <td data-says="Opens by a double click:">No, from a server only</td>
             <td>
               A web page many people visit: the picture is there sooner. <a href={packed.modules.address}>Open it</a>

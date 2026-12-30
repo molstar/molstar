@@ -4,33 +4,34 @@
 
 Stage 1: an app, packed
 
-- [ ] **FILES** (normal) `PackedAssets` over the table, `assets` in the canvas, `mount` and `<mvs-story>`, the policy outermost;
+- [x] **FILES** (normal) `PackedAssets` over the table, `assets` in the canvas, the policy outermost;
       a relative address from a disk; entries, an AlphaFold DB index,
       documents, pictures, sessions each read from it with no network; a document cannot add to it; `molstar.files`
-- [ ] **MAKER** (normal) `@molstar/app-export-extension`: one file, one `.html`, modules; text safe inside a script; licences;
+- [x] **MAKER** (normal) `@molstar/app-export-extension`: one file, one `.html`, modules; text safe inside a script; licences;
       zip; the same in Node and a page
-- [ ] **STEPS** (normal) `@molstar/app-cli`: `runtime`, `data`, `zip`, `inline`: each alone, on an app not made by us; what it
+- [x] **STEPS** (normal) `@molstar/app-cli`: `runtime`, `data`, `zip`, `inline`: each alone, on an app not made by us; what it
       did and what is left, in words and `--json`; nobody's HTML or code changed
-- [ ] STEPS: `check` in an installed browser, the network off, for any page; each thing missing names the step to run; no
+- [x] STEPS: `check` in an installed browser, the network off, for any page; each thing missing names the step to run; no
       browser is no pass
-- [ ] **PACK** (normal) the steps in order over a folder, an `.html` and a `dist/`: TypeScript, local modules, npm packages,
+- [x] **PACK** (normal) the steps in order over a folder, an `.html` and a `dist/`: TypeScript, local modules, npm packages,
       styles, top-level `await`, `molstar` by name and by CDN address; no option that a step lacks
-- [ ] PACK: `--layout file` and `modules`; the composition by the imports (`molstar`, the parts, a canvas with features),
+- [x] PACK: `--layout file` and `modules`; the composition by the imports (`molstar`, the parts, a canvas with features),
       each in either layout, its size printed; two copies told
-- [ ] PACK: fit for a static host: relative addresses, run from a subfolder, `.nojekyll`, a file over 25 MB named
-- [ ] PACK: literal entries and addresses found; a missing one fails, `--allow-network`
-- [ ] both packages in `inventory.json`, the root `tsconfig.json`; `check:workspace`, `version:check`
+- [x] PACK: fit for a static host: relative addresses, run from a subfolder, `.nojekyll`, a file over 25 MB named
+- [x] PACK: literal entries and addresses found; a missing one fails, `--allow-network`
+- [x] both packages in `inventory.json`, the root `tsconfig.json`; `check:workspace`, `version:check`
 - [ ] an app packed and opened from a disk in Safari and Firefox by hand
-- [ ] **SLIDES-1** (normal) the guides' shared frame; "An app of your own around a molecule" (its app in `examples/`, its data cited)
+- [x] **SLIDES-1** (normal) the guides' shared frame; "An app of your own around a molecule" (its app in `examples/`, its data cited)
       and "Send it, or put it on the web", the package made by the CLI in the Storybook build
-- [ ] **EVAL-1** (normal) the five tasks, the hidden judge and the runner; Haiku and Sonnet, three runs each; what they stumbled on
+- [x] EVAL-1: the five tasks, the hidden judge and the runner ([eval](eval/README.md)); an untouched app fails, a right answer passes
+- [ ] **EVAL-1** (normal) a round, asked for first: Haiku and Sonnet, three runs each; what they stumbled on
       fixed in defaults and words first
 - [ ] GATE 1: an app of the author's own packed and sent
 
 Stage 2: stories and templates
 
 - [ ] **ADDRESSES** (normal) every address of a document (texts, on-load commands, animation); each failure told
-- [ ] **STORY-SCRIPT** (small) `build/mvs-story.global.js`, its budget
+- [ ] **STORY-SCRIPT** (small) `build/mvs-story.global.js`, its budget; `<mvs-story>` reads packed files
 - [ ] **TEMPLATES** (normal) `new` with `app` and `story`; a scene alone given to `pack`; the note for the next agent; `source/`
 - [ ] TEMPLATES: `data --record`
 - [ ] GATE 2: the templates, desktop and phone, light and dark

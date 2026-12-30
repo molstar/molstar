@@ -4,16 +4,14 @@ Branch: `parts-26-12-30`
 
 ## Where it stands
 
-The [design](../../design/standalone-apps.md) is agreed; what was tried first is in [findings](findings.md). Stage 1 is started.
-
-## In progress
-
-- FILES, in the main checkout.
+Stage 1 is built: the files, the maker, the command, the first two guides with their app, and the evals' kit. What it showed is in
+[findings](findings.md).
 
 ## Next
 
-1. MAKER, STEPS, PACK, SLIDES-1.
-2. EVAL-1: the tasks and the runner; each round of runs is asked for first.
+1. A round of EVAL-1 (30 runs, Haiku and Sonnet), **asked for first**; its failures fixed.
+2. A packed app opened from a disk in Safari and Firefox by hand.
+3. Gate 1: the author packs an app of their own.
 
 ## Blocked
 

@@ -212,8 +212,13 @@ const MolstarWords = {
 };
 
 export function packWords(r: PackReport): string {
+  // (of the ready-made modules 2.2 of 4.2 MB are loaded until a first cartoon is drawn)
+  const visitor =
+    r.layout === 'modules' && r.molstar === 'ready-made'
+      ? `for a visitor, about half of it before the first picture`
+      : 'for a visitor';
   const lines = [
-    `${r.out} (${sizeWord(r.size)}; ${sizeWord(r.gzipped)} for a visitor)`,
+    `${r.out} (${sizeWord(r.size)}; ${sizeWord(r.gzipped)} ${visitor})`,
     `  Mol*: ${MolstarWords[r.molstar]}`,
   ];
   for (const d of r.data)

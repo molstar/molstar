@@ -47,7 +47,7 @@ an app it knows nothing of. The agent keeps its files, its layout and its build.
 - **`check` is for any page**, packed by us or not. Why: it is what an agent cannot do alone, seeing no picture.
 - **Each step says what it did**, file by file with its source and size, and what is left to do; `--json` for an agent. Exit
   codes as `seq-render`'s. A step that fails writes nothing.
-- **`check` needs a browser** (an optional peer, or `--browser <path>`); without one it says so, and that is not a pass.
+- **`check` needs a browser** (Chrome, Chromium or Edge, found where they are installed, or `--browser <path>`; driven by its own protocol, so nothing is installed for it); without one it says so, and that is not a pass.
 - The steps are functions too (§8), for an agent's own build script.
 - Not `pack` as the command's name: `particle-pack` is taken, and means something else.
 
@@ -82,17 +82,14 @@ they were read from**: `https://www.ebi.ac.uk/…/1tup.bcif` → the bytes. The 
 - **An asset manager of our own, no change to core** (the author's question, 2026-12-30): `PackedAssets`, a
   `DefaultAssetManager` whose `resolve` gives the packed bytes for an address in the table and asks the network for any
   other. `createStructPlugin` takes a manager today (`options.assets`); the tests' own fixtures are read by one like it.
-  What is missing is the way to it: `createStructCanvas`, `createMount` and `<mvs-story>` do not pass one on. They gain
-  `assets`; the packed `molstar.js` uses `PackedAssets` by itself where the page has a table.
+  `packedAssets()` puts it over the manager a page has where there is a table, so `mount`, the canvas and the viewer read packed files with nothing said; `createStructCanvas` takes `assets` too. `createMount` does not: it would bring the manager's types into `molstar`'s one file of types. `<mvs-story>` has it with STORY-SCRIPT.
 - So it holds alike for parts, documents, stories, sessions, commands, a theme's data and a text's pictures. Why not rewrite
   the app's code to `data`: an entry's defaults (its assembly, a prediction's colors) go by its id, and a computed id
   cannot be rewritten.
 - **The read policy stays outermost**, as over any manager: it judges the address named, then the table answers. The table
   is the page's own word, set before the start; no document, session or address can add to it.
-- **A relative address from a disk** (`./my.cif`) is refused by the policy before a manager is asked (tried). FILES settles
-  it with the policy's `base`, never by letting a disk page read files.
-- **An app's own `fetch('./table.json')`** is not Mol\*'s: the global `molstar.files.get(name)` gives any packed file, and
-  `pack` says where a script fetches a local file in a form that runs from a disk.
+- **A relative address from a disk** (`./my.cif`) is refused by the policy before a manager is asked (tried). With a table the policy's `base` is `https://packed.invalid/`, which stands for the page's folder, so the table answers for it; without one a disk page reads no file.
+- **An app's own `fetch('./table.json')`** is not Mol\*'s. In a script that `pack` bundles, `fetch` reads the table first, so it runs from a disk as it is written; a classic script asks `molstar.files.get('./table.json')`, and `check` says so.
 - **What to pack**: `data` takes what the agent names, for it wrote the app and knows; what documents and sessions name; and,
   by `--record`, what the app read as it ran once in a browser. `pack` adds the literal entries and addresses in the code.
   What a script computes is not found by reading it; `check` is what proves it whole.
@@ -105,8 +102,8 @@ each composition of §2 comes in either.
 
 | Layout | Opens from | First load, gzipped (measured, ready-made Mol\*) | For |
 |---|---|---|---|
-| `--layout file`: Mol\* in one script, data in a script; an `.html` output has it all in the page | a server and a disk | 3.1 MB and the data | giving to somebody, any host |
-| `--layout modules`: Mol\* in chunks loaded as needed, data as files | a server only | 1.5 MB to the picture | a site with visitors |
+| `--layout file`: Mol\* in one script, data in a script; an `.html` output has it all in the page | a server and a disk | 3.2 MB and the data | giving to somebody, any host |
+| `--layout modules`: Mol\* in chunks loaded as needed, data as files | a server only | 2.2 MB to the first cartoon | a site with visitors |
 
 - **`file` where nothing is said**, and `pack` prints the other with its size. Why: a zip is unpacked and double-clicked, and
   a browser refuses ES modules and `fetch` from a disk (tried). Its data is base64 in a script: a third more raw, little
@@ -167,7 +164,7 @@ the web"; `pack` and the viewer's export end with its address and two lines of i
 | students on slow or no network | the zip, in the course system | read once, then it works offline; try it on the room's computers |
 | go with a paper | GitHub Pages for the live page, Zenodo for the copy | links die, a DOI stays; put the DOI on the page and the version in both |
 | something not published yet | the zip, or the institution's own GitLab with access limited | an address nobody was told is still public |
-| many visitors | Cloudflare Pages, `--layout modules` | half the first load; look at the size of the data first: BinaryCIF, only what is shown |
+| many visitors | Cloudflare Pages, `--layout modules` | a third less until the first picture; look at the size of the data first: BinaryCIF, only what is shown |
 
 And whatever is picked: open it once on another machine and on a phone; name the source of the data and its licence on the page;
 keep the source folder, for the package is made again from it, not mended by hand.
@@ -208,7 +205,7 @@ to an agent and what came of it.
 | `@molstar/app-export-extension` (new) | `.`: files in, package out: the table, the forms, the templates, the zip; pure, in Node and a page. `/struct-plugin`: `export.app`, lazy. `/struct-viewer`: its place in Export |
 | `@molstar/app-cli` (new) | the steps and `pack`: esbuild, the disk, the browser |
 | `@molstar/mvs-builder` | every address a document names, its texts and animation too; one that fails is told, not thrown |
-| `@molstar/struct-viewer` | `assets` in `createStructCanvas` and `createMount` |
+| `@molstar/struct-viewer` | `assets` in `createStructCanvas` |
 | `@molstar/struct-plugin` | `PackedAssets`; `hold: 'all'`, the title; a session as a scene |
 | `molstar`, `@molstar/mvs-stories` | `molstar.files`; the element's one-file script |
 
@@ -252,4 +249,6 @@ read fails the run; `--allow-network` lets it stay outside, listed.
 
 | Decision | Where |
 |---|---|
-| all | design-only: the lanes that build it write the rows |
+| the table, its reads, the policy over it | `packages/struct/plugin/_spec/security.md`, "Packed files" |
+| the steps, their options and exit codes | `cli/app/README.md`, `molstar-app --help` |
+| stages 2 to 4 | design-only: the lanes that build them write the rows |

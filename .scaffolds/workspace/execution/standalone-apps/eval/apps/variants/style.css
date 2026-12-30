@@ -1,0 +1,5 @@
+body { font: 16px/1.5 system-ui, sans-serif; margin: 2rem; }
+main { display: grid; grid-template-columns: 20rem 1fr; gap: 2rem; }
+#picture { height: 480px; }
+td { padding: 0.3rem 1rem 0.3rem 0; cursor: pointer; }
+.picked { font-weight: 700; }
