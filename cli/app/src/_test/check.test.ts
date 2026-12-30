@@ -82,10 +82,11 @@ describe.skipIf(!browser)('check', () => {
 
   it('a press: the control by its words, a row too, what the picture says then, and a screenshot of it', async () => {
     const page = `${picture(Rainbow)}<button id="s">Show  sticks</button><button id="d" disabled>Later</button>
-<table><tr id="r"><td>R175H</td></tr></table><button id="u">Under</button><div id="o">over it</div><button>Idle</button>
+<table><tr id="r"><td>R175H</td></tr></table><button id="u">Under</button><div id="o">over it</div><button>Idle</button><input id="near" type="range" min="4" max="9">
 <style>#u { position: fixed; top: 0; right: 0 } #o { position: fixed; inset: 0 0 auto auto; width: 200px; height: 60px }</style>
 <script>let text = 'structure: 1TUP'; a.molstar.describe = async () => text;
-s.onclick = () => (text += '\\n  representation: Ball & Stick'); r.onclick = () => (text = 'structure: 1TUP');</script>`;
+s.onclick = () => (text += '\\n  representation: Ball & Stick'); r.onclick = () => (text = 'structure: 1TUP');
+near.oninput = () => (text = 'within ' + near.value);</script>`;
     const press = ['show sticks', 'R175H', 'Later', 'Under', 'Nowhere', 'Idle'];
     const report = await look(page, { from: 'disk', press, screenshot: join(folder, 'p.png') });
     const [sticks, row, later, under, nowhere, idle] = report.opened[0].pressed;
@@ -94,12 +95,20 @@ s.onclick = () => (text += '\\n  representation: Ball & Stick'); r.onclick = () 
     expect(later.problem).toBe('it is disabled');
     expect(under.problem).toContain('<div id="o">');
     expect(nowhere.problem).toBe('there is none');
-    expect(idle).toMatchObject({ now: [], gone: [] });
+    expect(idle).toMatchObject({ now: [], gone: [], looksChanged: false });
     // (what was found drawn is judged before any press)
     expect(report.opened[0]).toMatchObject({ ok: false, drawn: [true], errors: [] });
     expect(report.opened[0].controls).toEqual(['Show sticks', 'Later', 'Under', 'Idle']);
     expect((await readFile(join(folder, 'p-1.png'))).subarray(1, 4).toString()).toBe('PNG');
-    expect((await look(page, { from: 'disk', press: ['show sticks'] })).ok).toBe(true);
+    const again = await look(page, {
+      from: 'disk',
+      press: ['show sticks', '#near=8', '#near=12'],
+      still: join(folder, 's.webp'),
+      width: 390,
+    });
+    expect(again.opened[0].pressed[1]).toMatchObject({ now: ['within 8'] });
+    expect(again.opened[0].pressed[2].problem).toBe('it takes no 12, it is at 9');
+    expect((await readFile(join(folder, 's.webp'))).subarray(8, 12).toString()).toBe('WEBP');
   }, 60_000);
 
   it('a run is recorded: what it reads as it opens and as each button is pressed, not what it sends', async () => {

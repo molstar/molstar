@@ -64,7 +64,7 @@ import {
 } from './disk.js';
 import type { EntryReader } from './entries.js';
 import { ExitCode, Failure, messageOf } from './failure.js';
-import { type MolstarFiles, molstarAddress, molstarFiles, ScriptFiles } from './molstar-files.js';
+import { ModuleFile, type MolstarFiles, molstarAddress, molstarFiles, ScriptFiles } from './molstar-files.js';
 import { record } from './record.js';
 import { StoryFile, StoryFolder, storyAddress, storyFiles } from './story-files.js';
 import { isScene, withScenePage } from './template.js';
@@ -106,7 +106,10 @@ export interface PackReport {
   readonly out: string;
   readonly layout: DataLayout;
   readonly size: number;
-  /** What a visitor's browser takes to show it, gzipped as servers send it: all but the source. */
+  /**
+   * What a visitor's browser takes to show it, gzipped as servers send it: all but the source, and of Mol*'s modules
+   * those of the first picture.
+   */
   readonly gzipped: number;
   /** How Mol* is in it: `ready-made` (the file of `molstar`), `bundled` (what the app imports of it) or `none`. */
   readonly molstar: 'ready-made' | 'bundled' | 'none';
@@ -749,12 +752,21 @@ async function packApp(options: PackOptions): Promise<PackReport> {
       );
   if (kind === 'html' && total > LargeFile)
     notes.push(`The page is ${sizeWord(total)}: some hosts take files up to 25 MB.`);
+  // (of the ready-made modules a visitor loads those of the first picture; the rest waits until something needs it)
+  const { first } = usesReady ? await readyMade(layout) : { first: [] as string[] };
+  const isLate = (name: string) =>
+    first.length > 0 &&
+    /^molstar\/.*\.js$/.test(name) &&
+    name !== `molstar/${ModuleFile}` &&
+    !first.includes(name.slice('molstar/'.length));
+  const loaded = shown.filter(([name]) => !isLate(name));
   return {
     out,
     layout,
     size: total,
     ...(size ? { molstarSize: size } : {}),
-    gzipped: typeof result === 'string' ? gzipSize(encode(result)) : shown.reduce((sum, [, b]) => sum + gzipSize(b), 0),
+    gzipped:
+      typeof result === 'string' ? gzipSize(encode(result)) : loaded.reduce((sum, [, b]) => sum + gzipSize(b), 0),
     story: hasStory,
     molstar: usesReady ? 'ready-made' : made?.hasMolstarPackages ? 'bundled' : 'none',
     data: packed.map(({ file, from }) => ({ name: file.address, size: file.bytes.length, from })),

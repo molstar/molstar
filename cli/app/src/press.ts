@@ -38,6 +38,42 @@ export const ControlNames = `(() => {${Common}
   return [...new Set(controls().map(nameOf).filter(Boolean))].slice(0, 40);
 })()`;
 
+/** In the page: `#near=8`, a slider, a field or a list given a value; nothing where `control` is no such thing. */
+export const setControl = (control: string) => `(() => {${Common}
+  const [, what, value] = /^(.+?)\\s*=\\s*([^=\\]]*)$/.exec(${JSON.stringify(control)}) ?? [];
+  if (!what) return;
+  const fields = [...each(document)].filter((e) => e.matches('input:not([type=button], [type=submit], [type=checkbox], [type=radio]), select, textarea') && isSeen(e));
+  let found = fields.find((e) => nameOf(e).toLowerCase() === words(what).toLowerCase() || words(e.labels?.[0]?.innerText).toLowerCase().startsWith(words(what).toLowerCase()));
+  try {
+    found ??= fields.find((e) => e.matches(what));
+  } catch {}
+  if (!found) return;
+  if (found.disabled) return { problem: 'it is disabled' };
+  const option = [...(found.options ?? [])].find((o) => words(o.text) === value);
+  const proto = Object.getPrototypeOf(found);
+  Object.getOwnPropertyDescriptor(proto, 'value').set.call(found, option ? option.value : value);
+  if (found.value !== (option ? option.value : value)) return { problem: 'it takes no ' + value + ', it is at ' + found.value };
+  for (const type of ['input', 'change']) found.dispatchEvent(new Event(type, { bubbles: true, composed: true }));
+  return {};
+})()`;
+
+/** In the page: whether two pictures of it (data addresses) differ by more than an outline or a pointer's mark. */
+export const areDifferent = (a: string, b: string) => `(async () => {
+  const read = async (src) => {
+    const image = new Image();
+    image.src = 'data:image/png;base64,' + src;
+    await image.decode();
+    const c = new OffscreenCanvas(160, 120).getContext('2d');
+    c.drawImage(image, 0, 0, 160, 120);
+    return c.getImageData(0, 0, 160, 120).data;
+  };
+  const [a, b] = await Promise.all([read(${JSON.stringify(a)}), read(${JSON.stringify(b)})]);
+  let n = 0;
+  for (let i = 0; i < a.length; i += 4)
+    if (Math.abs(a[i] - b[i]) + Math.abs(a[i + 1] - b[i + 1]) + Math.abs(a[i + 2] - b[i + 2]) > 48) n++;
+  return n > 40;
+})()`;
+
 /** In the page: where the control is, once it is in sight, or why it cannot be pressed. */
 export const findControl = (control: string) => `(async () => {${Common}
   const asked = ${JSON.stringify(control)};

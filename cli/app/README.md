@@ -49,27 +49,39 @@ changed since; a web host's own (`CNAME`, `.git`) and what you put beside them s
 keys and `node_modules` are left out of `source/`; of a page given alone (`pack talk.html`), only what it uses goes in.
 
 **For whoever goes on from it**, a package has the app as it was written in `source/`, and `HOW-TO-CHANGE.md` says how
-it is packed again. `--no-source` leaves both out.
+it is packed again. `--no-source` leaves both out: better where people only open the page, who may take the `index.html`
+in `source/` for it.
 
 **In one file, Mol\* is the light one** where your code names neither a sequence viewer, particles nor WebGPU: the same
 names, a third less. Something missing says so as the page runs, and `--full` has it.
 
 **How large it is follows from what you import.** Measured with one structure, as a visitor's browser takes it:
 
-| The app imports                                                                                 | Size   |
-| ----------------------------------------------------------------------------------------------- | ------ |
-| `molstar`, or its CDN address: the ready-made file, nothing to install                          | 2.2 MB |
-| the same with `--full`                                                                          | 3.3 MB |
-| `@molstar/parts-extension`: parts and MolViewSpec, the same picture as with `molstar`           | 2.3 MB |
-| `<mvs-story>` alone                                                                             | 2.3 MB |
-| `createStructCanvas` of `@molstar/struct-viewer/canvas`: Mol\*'s own look, no `show` or `color` | 1.8 MB |
+| The app imports                                                                                                               | Size   |
+| ----------------------------------------------------------------------------------------------------------------------------- | ------ |
+| `molstar`, or its CDN address: the ready-made file, nothing to install                                                        | 2.2 MB |
+| the same with `--full`                                                                                                        | 3.3 MB |
+| `@molstar/parts-extension`: parts and MolViewSpec, the same picture as with `molstar`                                         | 2.3 MB |
+| `<mvs-story>` alone                                                                                                           | 2.3 MB |
+| `createStructCanvas` of `@molstar/struct-viewer/canvas`: Mol\*'s own look, no `show` or `color`                               | 1.8 MB |
+| `@molstar/graphics` and `@molstar/model` by themselves: a picture to turn and zoom; no hover, no click, much code of your own | 0.9 MB |
+
+The same small page as each form, on a disk and for a visitor's browser:
+
+| Form                                       | On a disk | To load                       |
+| ------------------------------------------ | --------- | ----------------------------- |
+| `-o page.html`: the smallest that opens    | 3.0 MB    | 2.2 MB                        |
+| `-o page.zip`, to send                     | 2.2 MB    |                               |
+| `-o folder`, and the zip once unzipped     | 7 MB      | 2.2 MB                        |
+| `-o folder --layout modules`, for a server | 13 MB     | 2.2 MB, in many files at once |
 
 `check` needs an installed Chrome, Chromium or Edge. It tells what each picture shows in words, whether anything is
 drawn in it, and the step for each thing missing. `--press '<words>'`, as often as there is something to press, presses
 the button, the row or the tab with those words and says what the picture shows then; with `--screenshot page.png` there
 is a `page-1.png` after the first press, and so on. Without it nothing is pressed, and data that only a press reads is
 not missed: press it, name it to `pack` (`--data`), or record it (`--record`, which leaves alone what sends a form and
-what is in a shadow root). A slider is yours to try. Keep these pictures outside of the folder you hand over.
+what is in a shadow root). `--press '#near=8'` gives a slider a value, and `--width 390` shows the page as a phone does.
+Keep these pictures outside of the folder you hand over.
 
 **A build of your own** (Vite, say) goes one of two ways. Build it, then pack what it made: `pack dist -o site`. Or keep
 the build whole, with Mol\* from npm in it, and give it the data only:
@@ -84,12 +96,12 @@ npx @molstar/app-cli data public/data 1tup --layout modules   # what the app nam
 <script type="module" src="/src/main.js"></script>
 ```
 
-In the app it stays `structure('1tup')`, read from that folder now. With `base: './'` in `vite.config.js` the site works
-in any folder of a server.
+Add `molstar` to the `dependencies` of its `package.json`. In the app it stays `structure('1tup')`, read from that
+folder now. With `base: './'` in `vite.config.js` the site works in any folder of a server.
 
 **While Mol\* loads**, a slow line shows an empty box for some seconds. A still of the first view fills it:
-`check my-app --screenshot still.png`, cut to the picture, then
-`#picture { background: url(still.jpg) center / cover }`. Take it again when the first view changes.
+`check my-app --still my-app/still.webp`, then `#picture { background: url(still.webp) center / cover }`, and pack
+again. Take it again when the first view changes.
 
 **The first version is a start.** Before you call it done, press every button, turn the picture, and look at it on a
 phone's width. Easily missed: a way back to the whole picture after a click that zooms in, which says so

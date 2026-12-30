@@ -20,7 +20,15 @@ import { isFolder, isIn, readIf, writeOne } from './disk.js';
 import { isEntry } from './entries.js';
 import { ExitCode, Failure } from './failure.js';
 import { molstarAddress } from './molstar-files.js';
-import { ControlNames, findControl, linesOnlyIn, type Pressed, SettledWords } from './press.js';
+import {
+  areDifferent,
+  ControlNames,
+  findControl,
+  linesOnlyIn,
+  type Pressed,
+  setControl,
+  SettledWords,
+} from './press.js';
 import { storyAddress } from './story-files.js';
 
 export type OpenedFrom = 'disk' | 'server';
@@ -35,7 +43,11 @@ export interface CheckOptions {
   readonly timeout?: number;
   /** Where a picture of it is written, `.png`; one after each press beside it, `-1.png` and on. */
   readonly screenshot?: string;
-  /** Controls to press, in this order: the words on each, or a CSS selector. */
+  /** Where the first picture alone is written, `.png`, `.jpg` or `.webp`: a still to show while Mol* loads. */
+  readonly still?: string;
+  /** The window's width in px, default the browser's own; a phone's is about 390. */
+  readonly width?: number;
+  /** Controls to press, in this order: the words on each, or a CSS selector; `#near=8` gives a slider a value. */
   readonly press?: readonly string[];
 }
 
@@ -253,6 +265,13 @@ const Colors = (data: string) => `(async () => {
   return { colors: seen.size, most: Math.max(...seen.values()) / (160 * 120) };
 })()`;
 
+/** The first line of an error, and the first place of its stack. */
+export function whatAndWhere(description: string, name: (url: string) => string): string {
+  const [what, ...stack] = description.split('\n');
+  const at = stack.map((l) => /((?:https?|file):\/\/\S+?):(\d+):(\d+)\)?$/.exec(l)).find(Boolean);
+  return at ? `${what} (${name(at[1])}, line ${at[2]}, column ${at[3]})` : what;
+}
+
 async function look(page: BrowserPage, address: string, origin: string | undefined, from: OpenedFrom, o: CheckOptions) {
   const asked = new Set<string>();
   const missing = new Set<string>();
@@ -281,7 +300,8 @@ async function look(page: BrowserPage, address: string, origin: string | undefin
     if (url && url.startsWith('file:') && /NOT_FOUND/.test(errorText)) missing.add(name(url));
   });
   page.on('Runtime.exceptionThrown', ({ exceptionDetails: d }) =>
-    errors.add((d.exception?.description ?? d.text).split('\n')[0]),
+    // (what failed, and the first place in a script that it names)
+    errors.add(whatAndWhere(d.exception?.description ?? d.text, name)),
   );
   page.on('Runtime.consoleAPICalled', ({ type, args }) => {
     if (type === 'error')
@@ -303,6 +323,11 @@ async function look(page: BrowserPage, address: string, origin: string | undefin
   });
   for (const domain of ['Page', 'Runtime', 'Log', 'Network']) await page.send(`${domain}.enable`);
   await page.send('Fetch.enable', { patterns: [{ urlPattern: '*' }] });
+  if (o.width) {
+    const isPhone = o.width < 600;
+    const window = { width: o.width, height: isPhone ? 844 : 800, deviceScaleFactor: 1, mobile: isPhone };
+    await page.send('Emulation.setDeviceMetricsOverride', window);
+  }
 
   const loaded = new Promise<void>((done) => page.on('Page.domContentEventFired', () => done()));
   const none = (error: string): Opened => {
@@ -337,6 +362,13 @@ async function look(page: BrowserPage, address: string, origin: string | undefin
     await writeOne(o.screenshot, new Uint8Array(Buffer.from(data, 'base64')));
   }
   await evaluate(CanvasesAlone);
+  const [box] = seen.boxes;
+  if (o.still && box?.width > 1 && box.height > 1) {
+    const format = { jpg: 'jpeg', jpeg: 'jpeg', webp: 'webp' }[/\.(\w+)$/.exec(o.still)?.[1] ?? ''] ?? 'png';
+    const still = { format, clip: { ...box, scale: 1 }, captureBeyondViewport: true };
+    const { data } = await page.send('Page.captureScreenshot', still);
+    await writeOne(o.still, new Uint8Array(Buffer.from(data, 'base64')));
+  }
   const drawn: boolean[] = [];
   for (const clip of seen.boxes) {
     if (!(clip.width > 1 && clip.height > 1)) {
@@ -367,15 +399,18 @@ async function look(page: BrowserPage, address: string, origin: string | undefin
   const shot = async () => (await page.send('Page.captureScreenshot', { format: 'png' })).data as string;
   let words: string = o.press?.length ? await evaluate(SettledWords) : '';
   for (const [i, control] of (o.press ?? []).entries()) {
-    const at = await evaluate(findControl(control));
+    const before = await shot();
+    const set = await evaluate(setControl(control));
+    const at = set ?? (await evaluate(findControl(control)));
     if (at.problem) {
       pressed.push({ control, problem: at.problem, now: [], gone: [], looksChanged: false });
       continue;
     }
-    const before = await shot();
-    const mouse = { x: at.x, y: at.y, button: 'left', clickCount: 1 };
-    await page.send('Input.dispatchMouseEvent', { ...mouse, type: 'mousePressed' });
-    await page.send('Input.dispatchMouseEvent', { ...mouse, type: 'mouseReleased' });
+    if (!set) {
+      const mouse = { x: at.x, y: at.y, button: 'left', clickCount: 1 };
+      await page.send('Input.dispatchMouseEvent', { ...mouse, type: 'mousePressed' });
+      await page.send('Input.dispatchMouseEvent', { ...mouse, type: 'mouseReleased' });
+    }
     const next: string = await evaluate(SettledWords);
     const after = await shot();
     if (o.screenshot)
@@ -384,7 +419,7 @@ async function look(page: BrowserPage, address: string, origin: string | undefin
       control,
       now: linesOnlyIn(next, words),
       gone: linesOnlyIn(words, next),
-      looksChanged: before !== after,
+      looksChanged: before !== after && (await evaluate(areDifferent(before, after))),
     });
     words = next;
   }
@@ -434,11 +469,20 @@ function nextOf(opened: readonly Opened[], isSource: boolean): string[] {
     );
     next.add(`Or, where the page has a data folder of its own: molstar-app data <that folder> ${names.join(' ')}`);
   }
+  if (errors.some((e) => /did not answer in|not ready in time/.test(e)))
+    next.add('On a busy or a slow computer it may only need longer: --timeout 120.');
   if (isSource)
     next.add(
       'A browser runs no TypeScript, so this is an app to pack first: molstar-app pack <app> -o <out>, then check <out>.',
     );
-  if (opened.some((o) => o.from === 'disk' && o.errors.some((e) => /origin 'null'/.test(e))))
+  const isOfModules = opened.some(
+    (o) => o.from === 'disk' && o.errors.some((e) => /access to script/i.test(e) && /origin 'null'/.test(e)),
+  );
+  if (isOfModules)
+    next.add(
+      'It is made of module scripts (a build of Vite is), which a browser runs from a server only: put it on one (check --from server tries it so), or make it open by a double click: molstar-app pack <this folder> -o <out>.',
+    );
+  else if (opened.some((o) => o.from === 'disk' && o.errors.some((e) => /origin 'null'/.test(e))))
     next.add(
       'A script of the page reads a file by itself, which a page from a disk may not: pack the app and check what it made: there a <script type="module"> reads a packed file by its own fetch, a plain script by `(await molstar.files.get(\'./my.json\')).json()`.',
     );

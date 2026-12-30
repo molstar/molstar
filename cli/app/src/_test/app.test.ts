@@ -11,7 +11,7 @@ import { tmpdir } from 'node:os';
 import { dirname, join } from 'node:path';
 import { runInNewContext } from 'node:vm';
 import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it } from 'vitest';
-import type { Opened } from '../check.js';
+import { type Opened, whatAndWhere } from '../check.js';
 import { checkWords, helpOf, main } from '../cli.js';
 import { findData } from '../data.js';
 import { molstarAddress } from '../molstar-files.js';
@@ -704,6 +704,14 @@ describe('the words of the command', () => {
     expect(words({ pressed: [{ ...press, problem: 'there is none' }] })).toContain(
       "there are: 'Step's view', 'Sticks'",
     );
+  });
+
+  it('an error says where it was', () => {
+    const at = (d: string) => whatAndWhere(d, (url) => url.split('/').at(-1)!);
+    expect(at('TypeError: x\n    at f (file:///a/app.js:3:14)\n    at file:///a/b.js:1:1')).toBe(
+      'TypeError: x (app.js, line 3, column 14)',
+    );
+    expect(at('Uncaught')).toBe('Uncaught');
   });
 
   it('lines are compared as often as they are there', () => {

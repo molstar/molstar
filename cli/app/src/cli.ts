@@ -58,7 +58,10 @@ Steps:
   check <page or folder>    in an installed Chrome, Chromium or Edge
       --from <disk|server>  default both
       --press <words>       presses what has these words on it (or a CSS selector) and says what that did; repeatable,
-                            in order
+                            in order. '#near=8' gives a slider or a field a value.
+                            All its words are looked for first, then a part of them
+      --width <px>          in a window so wide: 390 is a phone
+      --still <file>        the first picture alone (.png, .jpg, .webp), to show while Mol* loads
       --screenshot <file>   a .png of it, and one after each press
       --browser <path>      the browser to use
       --timeout <seconds>   how long it has to draw (default 30)
@@ -108,6 +111,8 @@ const Options = {
   from: { type: 'string' },
   screenshot: { type: 'string' },
   press: { type: 'string', multiple: true },
+  still: { type: 'string' },
+  width: { type: 'string' },
   browser: { type: 'string' },
   timeout: { type: 'string' },
   json: { type: 'boolean' },
@@ -121,7 +126,7 @@ const parse = (argv: readonly string[]) => parseArgs({ args: [...argv], options:
 const Takes: Readonly<Record<string, readonly (keyof Values)[]>> = {
   new: ['template', 'scene'],
   pack: ['output', 'layout', 'data', 'record', 'browser', 'allow-network', 'no-source', 'full', 'molstar', 'condition'],
-  check: ['from', 'press', 'screenshot', 'browser', 'timeout'],
+  check: ['from', 'press', 'width', 'still', 'screenshot', 'browser', 'timeout'],
   runtime: ['layout', 'full', 'molstar', 'story'],
   data: ['layout', 'record', 'browser', 'allow-network'],
   inline: ['output'],
@@ -198,6 +203,8 @@ const Steps: Readonly<Record<string, (positionals: readonly string[], values: Va
       throw usage(`--from is disk or server, not '${from}'`);
     const seconds = timeout === undefined ? 30 : Number(timeout);
     if (!(seconds > 0)) throw usage(`--timeout is a number of seconds, not '${timeout}'`);
+    const width = values.width === undefined ? undefined : Number(values.width);
+    if (width !== undefined && !(width >= 100)) throw usage(`--width is a number of px, not '${values.width}'`);
     const report = await check({
       page: one(positionals, 'page'),
       timeout: seconds * 1000,
@@ -205,6 +212,8 @@ const Steps: Readonly<Record<string, (positionals: readonly string[], values: Va
       ...(values.browser ? { browser: values.browser } : {}),
       ...(values.screenshot ? { screenshot: values.screenshot } : {}),
       ...(values.press ? { press: values.press } : {}),
+      ...(values.still ? { still: values.still } : {}),
+      ...(width ? { width } : {}),
     });
     return { text: checkWords(report), json: report, code: report.ok ? ExitCode.Ok : ExitCode.Page };
   },
@@ -275,7 +284,7 @@ const Steps: Readonly<Record<string, (positionals: readonly string[], values: Va
     const left = [...missed.map((m) => `NOT IN IT: ${m.why}`), ...issues].map((l) => `  ${l}\n`).join('');
     const list = files.map((f) => ({ address: f.address, size: f.bytes.length }));
     return {
-      text: `${ran}In ${folder}:\n${list.map((f) => `  ${f.address} (${sizeWord(f.size)})`).join('\n')}\n${left}In the page, before the script of Mol*:\n  ${line}\n`,
+      text: `${ran}In ${folder}:\n${list.map((f) => `  ${f.address} (${sizeWord(f.size)})`).join('\n')}\n${left}In the page, before its own scripts and that of Mol*:\n  ${line}\n`,
       json: { folder, files: list, missed, issues, line, ...(seen ? { ran: seen } : {}) },
     };
   },
@@ -323,10 +332,9 @@ const MolstarWords = {
 };
 
 export function packWords(r: PackReport): string {
-  // (of the ready-made modules 2.2 of 4.2 MB are loaded until a first cartoon is drawn)
   const visitor =
     r.layout === 'modules' && r.molstar === 'ready-made'
-      ? `for a visitor to load, compressed, about half of it before the first picture`
+      ? `for a visitor to load, compressed, and more only as it is needed`
       : 'for a visitor to load, compressed';
   const lines = [
     `${r.out} (${sizeWord(r.size)}; ${sizeWord(r.gzipped)} ${visitor})`,

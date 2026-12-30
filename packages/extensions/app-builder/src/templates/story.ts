@@ -39,7 +39,7 @@ const Html = (version: string, { title, lead, scene, sources = [] }: StoryPage, 
     <header>
       <h1>${escaped(title)}</h1>${lead ? `\n      <p>${escaped(lead)}</p>` : ''}
     </header>
-    <mvs-story src="${escaped(scene)}"><a href="${escaped(scene)}">Open the story</a></mvs-story>
+    <mvs-story src="${escaped(scene)}"><p>The story is loading. If nothing comes, save this page to your computer and open it in a browser.</p></mvs-story>
     <footer>${sourceSpans(sources)}
       <span>Drawn with <a href="https://molstar.org">Mol*</a></span>
     </footer>

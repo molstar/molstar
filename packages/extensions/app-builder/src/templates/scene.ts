@@ -119,6 +119,10 @@ $('back').onclick = () => {
 //   const { value } = await run('component.add', { target: 'resn CYS', label: 'Cysteines' });
 //   await run('representation.set', { target: 'resn CYS', type: 'ball-and-stick' });
 //   await run('component.set-visibility', { ref: value.ref, visible: false });
+// Closer than a frame goes, which shows all of its place (0.6: at that part of the way):
+//   await run('camera.frame', { target: 'resn CYS', durationMs: 0 });
+//   const { value: c } = await run('camera.snapshot');
+//   goTo({ ...c, position: c.position.map((v, i) => c.target[i] + (v - c.target[i]) * 0.6) });
 `;
 
 const Style = `/* The look: change the colors and the font here first. */
