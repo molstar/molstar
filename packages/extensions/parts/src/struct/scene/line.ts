@@ -45,6 +45,10 @@ export function lineOf(p: PartNode): string {
       return `color(${typeof p.color === 'string' ? `'${p.color.slice(0, Long)}'` : `{ theme: '${String(p.color.theme).slice(0, Long)}' }`}${place})`;
     case 'label':
       return `label(…${place})`;
+    case 'tooltip':
+      return `tooltip(…${place})`;
+    case 'tooltips':
+      return 'tooltip(…)';
     case 'distance':
     case 'angle':
     case 'dihedral':

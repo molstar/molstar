@@ -46,6 +46,8 @@ export const createStoryCanvas = (element: HTMLElement, place?: StoryPlace): Pro
   createStructCanvas(element, {
     spec: storyPluginSpec(place),
     keys: true,
+    // (the story's own: `Hover` in `view.tsx`)
+    tooltip: false,
     // (in a page: what the page paints there)
     ...(place?.host === 'embedded' ? { scroll: 'page' as const } : { background: 'var(--msui-bg)' }),
     name: 'The scene of this step, in 3D',

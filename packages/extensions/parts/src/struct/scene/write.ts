@@ -306,7 +306,11 @@ export async function writeParts({ own, beside }: SaidOf, ctx: WriteContext): Pr
     } catch (e) {
       const { code = Code.place, message, detail } = e as { code?: string; message: string; detail?: string };
       const line = await meantBy(where, places);
-      if (item.kind === 'label' && typeof item.text === 'string' && typeof where === 'string') {
+      if (
+        (item.kind === 'label' || item.kind === 'tooltip') &&
+        typeof item.text === 'string' &&
+        typeof where === 'string'
+      ) {
         const isSwapped = await places.find(item.text).then(
           (f) => f.loci.elements.length > 0,
           () => false,
@@ -315,7 +319,7 @@ export async function writeParts({ own, beside }: SaidOf, ctx: WriteContext): Pr
           say(
             item,
             code,
-            `The text first, then where. Write: label('${where.slice(0, 40)}', '${item.text.slice(0, 40)}')`,
+            `The text first, then where. Write: ${item.kind}('${where.slice(0, 40)}', '${item.text.slice(0, 40)}')`,
           );
           return undefined;
         }
@@ -416,6 +420,16 @@ export async function writeParts({ own, beside }: SaidOf, ctx: WriteContext): Pr
           item,
           labelNode(texts, inkOf(item, ctx, say), sizeOf(item, say) ?? LabelSize, frontOf(item, one), ctx.paper),
         );
+        break;
+      }
+      case 'tooltip': {
+        const found = await find(p, item.where);
+        if (!found) break;
+        mark(item, {
+          kind: 'component',
+          params: { selector: found.selector },
+          children: [{ kind: 'tooltip', params: { text: item.text } }],
+        });
         break;
       }
       case 'distance':

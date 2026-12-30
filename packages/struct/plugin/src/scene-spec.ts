@@ -9,6 +9,7 @@
 
 import type { Area } from '@molstar/core/util/areas-in-words';
 import type { StructPlugin } from './plugin-types.js';
+import type { Place, PlaceComponent } from './selection/place.js';
 import type { StructPluginSpec } from './spec.js';
 
 /** Something of a scene that is not as it was said, for the page's code: a sentence, and what to do about it. */
@@ -32,6 +33,22 @@ export interface ViewResult {
 /** Whose reads a document's addresses are (plugin › Loading › A document of an app, Whose reads). */
 export type ReadAs = 'url' | 'person' | 'host';
 
+/** What is under the pointer, for a page's own tooltip. */
+export interface TooltipEvent {
+  /** In the author's numbers; none of a volume, a label or a measurement. */
+  readonly at: Place | undefined;
+  /** In the file's own names (MolViewSpec's). */
+  readonly component: PlaceComponent | undefined;
+  /** What Mol* would say, plain text, a line each. */
+  readonly label: string;
+}
+
+/**
+ * The tooltip beside the pointer: Mol*'s own (`true`), none (`false`), or the page's: a text (a line each, the first the
+ * title) or an element of its own; nothing given back, no tooltip there.
+ */
+export type Tooltip = boolean | ((e: TooltipEvent) => string | Node | null | undefined | false);
+
 export interface SceneHost {
   /** The page's plugin, made with what the scene needs; the same one every time. */
   plugin(needs?: Pick<StructPluginSpec, 'features' | 'extensions'>): Promise<StructPlugin>;
@@ -41,6 +58,8 @@ export interface SceneHost {
   aspect?(): number;
   /** Calls `then` once, as the reader first takes hold of the picture. Returns its end. */
   touched?(then: () => void): () => void;
+  /** What the tooltip says; undefined: as the page's mount has it. */
+  tooltip?(how: Tooltip | undefined): void;
 }
 
 export interface ShowWhen {

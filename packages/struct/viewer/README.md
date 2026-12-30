@@ -48,6 +48,11 @@ only what changed is drawn again.
   what is shown, measured (`distance 2.6 Å: A TYR 134 OH to A REA 200 O1`) and selected, what is hidden and what a
   person moved. `await view.describe({ can: true })` says what there is: the commands, the words of a place, the
   formats; `{ can: 'representation' }` those commands with their arguments. `element.molstar.describe` is the same.
+- **The tooltip** says what is under the pointer; your own words:
+  `{ tooltip: (e) => (e.at?.residue === 175 ? 'R175H' : e.label) }`, or an element; none: `{ tooltip: false }`. Its look
+  is `[data-molstar-tooltip]` in your CSS.
+- **What was loaded** as rows for your own table or plot: `await view.residues('A:45-60')`,
+  `await view.atoms({ name: 'REA' })`. A row's `at` is a place, for `plugin.commands.run('focus.set', { target: at })`.
 - **A person's undo** takes back what they did; what your page said last stands.
 - **Commands of another feature** on `view.plugin`: `createMount([MolViewSpec], { features: [Tools, Measurement] })`,
   the features of `@molstar/struct-plugin/default`.

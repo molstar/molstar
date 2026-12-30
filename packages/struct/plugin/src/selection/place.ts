@@ -81,7 +81,7 @@ const short = (id: string) => shortPdbId(id).toLowerCase();
 const entryOf = (s: Structure) => s.models[0]?.entryId || undefined;
 
 /** What names `structure` on the scene: its entry, or its ref (`own`) where another there is of the same entry. */
-function nameOf(engine: PluginContext, structure: Structure, own: Ref): string | undefined {
+export function nameOf(engine: PluginContext, structure: Structure, own: Ref): string | undefined {
   const entry = entryOf(structure);
   if (!entry) return undefined;
   for (const { obj } of engine.state.data.cells.values()) {

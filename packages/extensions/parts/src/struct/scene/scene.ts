@@ -181,8 +181,10 @@ export class PartsScene implements Scene<Part> {
       own: looked.own,
       ...(focus ? { focus } : {}),
       ...(looked.spin ? { spin: looked.spin } : {}),
+      ...(looked.tooltips ? { tooltips: looked.tooltips } : {}),
     });
     this.#about = looked.about;
+    this.host.tooltip?.(looked.tooltips?.say);
     const problem = await this.#focusOn(plugin, focus);
     if (problem) issues.push(problem);
     if (isOver()) return Overtaken;
@@ -308,6 +310,10 @@ export class PartsScene implements Scene<Part> {
       | Extract<PartNode, { kind: 'spin' }>
       | undefined;
 
+    const tooltips = said.filter((i) => typeof i !== 'function' && i.kind === 'tooltips').pop() as
+      | Extract<PartNode, { kind: 'tooltips' }>
+      | undefined;
+
     const nodes: DocNode[] = color?.color ? [{ kind: 'canvas', params: { background_color: color.color } }] : [];
     const missing = new Map<string, ViewIssue>();
     const there = new Set<string>();
@@ -382,7 +388,7 @@ export class PartsScene implements Scene<Part> {
     for (const name of at.keys()) entries.delete(name);
     const over = overlapping(entries);
     if (over) issues.push(over);
-    return { nodes, focus, lines, own, about, spin };
+    return { nodes, focus, lines, own, about, spin, tooltips };
   }
 
   async #addWords(plugin: StructPlugin, list: readonly AddedWord[]): Promise<ViewIssue | undefined> {
@@ -584,7 +590,8 @@ const hostOf = (url = '') => /^https?:\/\/([^/]+)/.exec(url)?.[1] ?? url;
 const NodeFailed = 'struct.mvs.node-failed';
 
 /** Whether an item is said of a structure: a background and words are the page's. */
-const isOfStructure = (i: Item) => typeof i === 'function' || !['background', 'words', 'spin'].includes(i.kind);
+const isOfStructure = (i: Item) =>
+  typeof i === 'function' || !['background', 'words', 'spin', 'tooltips'].includes(i.kind);
 const wordsOf = (i: Item) => (typeof i !== 'function' && i.kind === 'words' ? i.words : []);
 
 /** The line of the part a failed cell is of; none: a file's, or Mol*'s own look's. */

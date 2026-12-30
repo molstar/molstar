@@ -151,6 +151,9 @@ prediction's model.
   reads on the background, else in the ink.
 - Measured values are as a page says them, `2.3 Å` and `109°` (`custom.molstar_label_digits`): MolViewSpec's own default
   is two decimals, and stays.
+- **`tooltip(text, where)`** is a component of its own with a `tooltip`: more in Mol\*'s tooltip there, in the document.
+  A function, or `false`, is of the whole picture and the page's code: told to the mount (`SceneHost.tooltip`), the last
+  said counts, taken back with its part, `lost` in a document.
 - Text and lines without a color read on `background`, else on either. Text is edged with the background where it is
   given, else with its opposite, and stands in front of the atoms it is of.
 

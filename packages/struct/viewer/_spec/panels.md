@@ -492,10 +492,10 @@ named entries only, sits in a page with a look of its own, and has a test on tha
 
 ### The canvas alone
 
-`createStructCanvas(target, { loads?, onClick?, background?, keys?, name?, scroll?, spec?, canvasHost? })` (`canvas.ts`,
-its own entry `@molstar/struct-viewer/canvas`): a structure in an element with one call and no viewer.
+`createStructCanvas(target, { loads?, onClick?, background?, tooltip?, keys?, name?, scroll?, spec?, canvasHost? })`
+(`canvas.ts`, its own entry `@molstar/struct-viewer/canvas`): a structure in an element with one call and no viewer.
 
-- It makes the plugin (`spec`, default `MinimalStructPluginSpec()`) on `domPorts()`, asks for its canvas
+- It makes the plugin (`spec`, default `MinimalStructPluginSpec()` and `Hover`) on `domPorts()`, asks for its canvas
   (`domCanvasHost`: Ports › Canvas host, its position and size) and runs `loads` in order as `host`: `url` and `entry`,
   what the minimal spec reads; anything else is `plugin.api`'s. It resolves with
   `{ plugin, loaded, readBackground, dispose }`, the plugin usable and the canvas on its way. `onClick` is
@@ -507,6 +507,14 @@ its own entry `@molstar/struct-viewer/canvas`): a structure in an element with o
   and device), so the look and what is saved keep their own; it shows while the look's background is the one the view
   started with, so a session's, a MolViewSpec's or a run's own shows instead. The canvas's scale and axes are read on it
   (plugin › Canvas › The helper's inks). Why: a picture in a page is part of it; the engine's black is not.
+- **Tooltip** (`canvas-tooltip.ts`; on where the plugin has `Hover`): what is under the pointer, beside it. `true` is
+  Mol\*'s lines, a document's own tooltips before the entry's name; `false` none; a function of
+  `{ at, component, label }` the page's: a text (a line each, the first the title), an element of its own, or nothing. A
+  text is never markup, a line of Mol\*'s keeps its inline tags alone. What a page's function throws goes to its console
+  (`reportError`) and shows nothing. Not for a finger, nor in a press. It is a popover in the canvas's element, so a
+  small picture never cuts it; its look is a sheet of no weight (`:where`), so the page's CSS on
+  `[data-molstar-tooltip]` and its `[data-line]` wins. Why on: a highlight with no word of what it is reads as a fault.
+  Why `Hover` by its own entry (`/features/hover`): `/default` puts 100 kB more in the start.
 - **`keys`** (off): the canvas a stop of Tab with a name (`name`), its keys as a scene's in a page (Scrolling and keys;
   `page-keys.ts`). What it takes is `defaultPrevented`, so a page's own arrows leave it. Why off: a page has its own
   keys.
@@ -516,7 +524,7 @@ its own entry `@molstar/struct-viewer/canvas`): a structure in an element with o
   load that failed in the console and in `loaded`, never a rejection. Why the console: there is no status line.
 - **`dispose`** (twice is once): the canvas, one still being made too, then the plugin; the element is as it was.
 - **No viewer UI in it**: the loads are `host-loads.ts`, apart from `host.ts`, which imports the viewer. Its start is
-  bounded (`packages/struct/_measure/sizes.mjs`, `viewer-canvas.ts`: 1,129 kB gzipped, 1,106.8 measured). Why: the root
+  bounded (`packages/struct/_measure/sizes.mjs`, `viewer-canvas.ts`: 1,221 kB gzipped, 1,197.3 measured). Why: the root
   entry costs 200 kB more.
 
 ### A story in a page
@@ -539,10 +547,10 @@ whole, in an element of a page, over the canvas alone. The scene is MolViewSpec:
 it), its JSON, an address ending in `.mvsj` or `.mvsx`, or `mvs({ url })`, `mvs({ data })` where the ending does not say
 it.
 
-- **At once a `View`**: `ready`, `update`, `on`, `describe`, `plugin`, `dispose`. `ready` and `update` give
-  `{ ok, issues }` and never reject for what a scene, a file or a device does; what is written wrong (no such element, a
-  thing that is no scene, an unknown option, a second mount in one element) throws at the call with what to write. Why:
-  the first is the visitor's page going on, the second its author's to fix.
+- **At once a `View`**: `ready`, `update`, `on`, `describe`, `residues`, `atoms`, `plugin`, `dispose`. `ready` and
+  `update` give `{ ok, issues }` and never reject for what a scene, a file or a device does; what is written wrong (no
+  such element, a thing that is no scene, an unknown option, a second mount in one element) throws at the call with what
+  to write. Why: the first is the visitor's page going on, the second its author's to fix.
 - **Options by their place alone**, never told by their shape; a scene or a list in their place throws with the list
   form. Why: a stranger's list that ends in `{ "readAs": "host" }` would raise what every scene of it reads. MolViewSpec
   is one scene (a list of one is it); a list is for a flavor whose scene is several values.
@@ -590,6 +598,12 @@ it.
   document's order whatever the way there (what others added after) (what waits under something failed is failed once
   the load ended), what the scene's flavor says of a structure, whether a person moved it since, what is hidden inside
   it by name, and the problems; also `element.molstar.describe()`, for who looks at the page from outside.
+- **`tooltip`** is the canvas's (above); what the scene itself says of it (`SceneHost.tooltip`, a part) is over the
+  mount's option, and gives way to it again when it is no longer said.
+- **`residues(where?)`, `atoms(where?)`**: what is loaded as plain rows (plugin › Targets › Rows), for a page's own
+  table or plot; a chunk of their own (`mount-rows.ts`). They wait for the updates before them; nothing shown or
+  disposed, none. A `where` that is not read rejects with what to write, one that is nowhere is no rows. Why:
+  `view.plugin` gives the engine's objects, which take `@molstar/model` to read.
 - **`describe({ can })`** is what there is (plugin › Reporting › Describing), with what the view's specs say a scene is
   written with (`SceneSpec.areas`) first, and before a scene that alone: the plugin is not made to be asked. While a
   scene is on its way it waits for the plugin, at most 5 s (a feature given as a promise may never come).
@@ -631,7 +645,7 @@ it.
   it was still to come: a list that adds nothing and says ok is the worst answer.
 - **The canvas's parts**: those that smooth the edges from the start, each other when a scene draws with it (plugin ›
   Canvas › Parts).
-- Its start is bounded (`_measure/sizes.mjs`, `viewer-mount.ts`: 1,200 kB gzipped, 1,155.2 measured, 83 over the canvas
+- Its start is bounded (`_measure/sizes.mjs`, `viewer-mount.ts`: 1,303 kB gzipped, 1,277.3 measured, 80 over the canvas
   alone, 25 of it the builder); MolViewSpec's runtime loads with the first scene.
 
 ### Panels alone

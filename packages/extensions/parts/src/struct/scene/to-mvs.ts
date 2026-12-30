@@ -26,6 +26,7 @@ export interface WrittenScene {
   /** The page's own parts, and the name of the structure each is of. */
   readonly own?: readonly (OwnPart & { readonly name: string })[];
   readonly spin?: Extract<PartNode, { kind: 'spin' }>;
+  readonly tooltips?: Extract<PartNode, { kind: 'tooltips' }>;
   readonly focus?: {
     readonly name: string;
     readonly found: { readonly selector: Selector };
@@ -43,7 +44,7 @@ const isNodes = (v: unknown): v is readonly DocNode[] =>
   Array.isArray(v) && v.every((n) => typeof n === 'object' && n !== null && typeof n.kind === 'string');
 
 export function documentOf(plugin: StructPlugin | undefined): MvsOfParts {
-  const { nodes = [], own = [], focus, spin } = (plugin && Written.get(plugin)) ?? {};
+  const { nodes = [], own = [], focus, spin, tooltips } = (plugin && Written.get(plugin)) ?? {};
   const lost: string[] = [];
   const from = focus?.options.from;
   const focused: DocNode | undefined = focus && {
@@ -54,6 +55,7 @@ export function documentOf(plugin: StructPlugin | undefined): MvsOfParts {
   if (focus && (focus.options.radius === 0 || focus.found.selector === 'all'))
     lost.push('How near the camera is: the document looks at the same place, from its own distance');
   else if (focus) lost.push('What a focus draws around its place, and its interactions: the document only looks there');
+  if (tooltips) lost.push('What the page itself says in the tooltip, by a function: a document has texts at places');
   if (spin) lost.push('The spin: a document stands still');
   for (const n of nodes) {
     const url = n.kind === 'download' ? String(n.params?.url) : 'data:';

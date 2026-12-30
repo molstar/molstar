@@ -10,7 +10,18 @@ import { isOtherWorkspace } from './import-graph.mjs';
 
 // `.claude`: Claude Code's worktrees, other checkouts of this repository. `.venv`: a Python environment, whose packages
 // are not the workspace's.
-const Skipped = new Set(['node_modules', '.git', '.pnpm-store', '.cache', 'build', 'lib', '.claude', '.venv']);
+// (`.scaffolds`: agents' notes and the evals' apps, no package of the workspace)
+const Skipped = new Set([
+  '.scaffolds',
+  'node_modules',
+  '.git',
+  '.pnpm-store',
+  '.cache',
+  'build',
+  'lib',
+  '.claude',
+  '.venv',
+]);
 
 /** The folders under `root` (not `root` itself) holding a `package.json`, relative to it with `/`. */
 export function packageManifestPaths(root) {

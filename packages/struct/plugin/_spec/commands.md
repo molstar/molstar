@@ -810,6 +810,18 @@ A place as plain data (`src/selection/place.ts`): `event.place()` gives a pick a
 - The two kinds mixed, an unknown name, none at all, a structure that is not there: `struct.target.invalid-place`, which
   says what may be written.
 
+### Rows
+
+What is loaded as plain data (`src/selection/rows.ts`, of `/extension`), for a page that has no `@molstar/model`:
+`residueRows(plugin, where?)` and `atomRows(plugin, where?)`, a row each in the files' order, of every structure shown,
+or of those a place names; none given, everything.
+
+- A row's `at` is a place (above), so it goes back in wherever one is taken; a copy's row names its copy.
+- A residue has `name`, `kind` (`polymer`, `ligand`, `carbohydrate`, `water`), `code` where it is of a polymer, and how
+  many of its `atoms` were asked for; an atom `element`, `b`, `occupancy` and `position`, **where it lies in the
+  picture**: a move of the structure is in it. Why: a page measures between two structures as it shows them.
+- Coarse units have no atoms, and no rows.
+
 ### Resolution
 
 - **Per structure**: in the structures a target names, a node's own, else the current ones (plugin › Scene › Current

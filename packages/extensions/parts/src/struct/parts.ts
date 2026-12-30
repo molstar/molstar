@@ -10,9 +10,10 @@
 import { nearest } from '@molstar/core/util/nearest';
 import { nestingProblem } from '@molstar/struct-query-language/language/nesting';
 import type { AddedWord, Around, MolQL, Place, PlaceComponent, Where } from '@molstar/struct-plugin';
+import type { TooltipEvent } from '@molstar/struct-plugin/mvs';
 import type { StructGroupScope } from '@molstar/struct-plugin/commands/table';
 
-export type { AddedWord, Place, PlaceComponent };
+export type { AddedWord, Place, PlaceComponent, TooltipEvent };
 
 const Brand = Symbol.for('molstar.part');
 /** The shape of the values below: a part of another major is refused by name, never half read. */
@@ -209,6 +210,9 @@ export type Made = string | readonly string[] | (() => void | Promise<void>) | v
 /** A place, or `undefined` where the page looked for one and there was none (an issue: "no such place"). */
 type Given<T> = { readonly where?: T; readonly isGiven?: true };
 
+/** What the page's tooltip says: a text (a line each, the first the title), an element of its own, or nothing. */
+export type TooltipWords = (e: TooltipEvent) => string | Node | null | undefined | false;
+
 export type PartOf =
   | { readonly kind: 'structure'; readonly source: string | StructureSource; readonly inside: readonly Part[] }
   | ({ readonly kind: 'show'; readonly type: RepresentationType; readonly options: ShowOptions } & Given<Where>)
@@ -218,6 +222,8 @@ export type PartOf =
       readonly text: string | { readonly each: 'residue' };
       readonly options: LabelOptions;
     } & Given<Where>)
+  | ({ readonly kind: 'tooltip'; readonly text: string } & Given<Where>)
+  | { readonly kind: 'tooltips'; readonly say: TooltipWords | false }
   | { readonly kind: 'distance'; readonly ends: readonly Where[]; readonly options: MeasureOptions }
   | { readonly kind: 'angle'; readonly ends: readonly Where[]; readonly options: MeasureOptions }
   | { readonly kind: 'dihedral'; readonly ends: readonly Where[]; readonly options: MeasureOptions }
@@ -604,6 +610,30 @@ export function label(what: string | { readonly each: 'residue' }, where: Where,
   checkCount([...arguments], typeof options === 'string' ? 2 : 3, 'label', called(text));
   checkOptions(options, ['color', 'size'], 'label(…)');
   return part({ kind: 'label', text: what, options, where, isGiven: true });
+}
+
+/**
+ * What the pointer finds there. A text at a place, under what Mol* says of it: `tooltip('Holds the acid', 'resi 111+132')`.
+ * All of it in the page's words: `tooltip((e) => e.at?.residue === 111 ? 'Holds the acid' : e.label)`, where nothing given
+ * back is no tooltip; none at all: `tooltip(false)`.
+ */
+export function tooltip(text: string, where: Where): PartNode;
+export function tooltip(say: TooltipWords | false): PartNode;
+export function tooltip(...args: unknown[]): PartNode {
+  const [what, where] = args;
+  const line = "tooltip('Holds the acid', { chain: 'A', residue: 111 })";
+  if (typeof what === 'function' || what === false) {
+    if (args.length > 1)
+      throw refuse(
+        `A function is of the whole picture, and is told where the pointer is: tooltip((e) => …). A text: ${line}`,
+      );
+    return part({ kind: 'tooltips', say: what as TooltipWords | false });
+  }
+  if (typeof what !== 'string') throw refuse(`${called(what)} is no text. Write: ${line}, or tooltip((e) => e.label)`);
+  if (args.length < 2) throw refuse(`A tooltip of what? ${line}. Of everything: tooltip((e) => e.label)`);
+  checkWhere(where as Where, `The text, then where: ${line}`);
+  checkCount(args, 2, 'tooltip', called(what));
+  return part({ kind: 'tooltip', text: what, where: where as Where, isGiven: true });
 }
 
 /** `n` places, then options, or the line to write. */

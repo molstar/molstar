@@ -237,6 +237,11 @@
       "types": "./lib/features/audio/index.d.ts",
       "import": "./lib/features/audio/index.js"
     },
+    "./features/hover": {
+      "molstar-src": "./src/features/hover/index.ts",
+      "types": "./lib/features/hover/index.d.ts",
+      "import": "./lib/features/hover/index.js"
+    },
     "./features/sequence": {
       "molstar-src": "./src/features/sequence/index.ts",
       "types": "./lib/features/sequence/index.d.ts",

@@ -20,7 +20,9 @@ import {
   type DescribeOptions,
   type StructPlugin,
   type StructPluginSpec,
+  type Where,
 } from '@molstar/struct-plugin';
+import type { AtomRow, ResidueRow } from '@molstar/struct-plugin/extension';
 import {
   drawnFrame,
   holdFrames,
@@ -34,7 +36,15 @@ import {
   type ViewResult,
 } from '@molstar/struct-plugin/mvs';
 import { holderOf, holdElement, markElement, type MolstarElement } from '@molstar/seq-viewer/sequence-call';
-import { type CanvasBackground, createStructCanvas, failed, type StructCanvas } from './canvas.js';
+import {
+  type CanvasBackground,
+  createStructCanvas,
+  failed,
+  type StructCanvas,
+  type Tooltip,
+  type TooltipEvent,
+} from './canvas.js';
+import { checkTooltip } from './canvas-tooltip.js';
 import { firstTouch, pageConfig, pageScrolls } from './mount-input.js';
 import { nameCanvas, pageKeys } from './page-keys.js';
 import { followBehind } from './page-background.js';
@@ -43,7 +53,18 @@ import { any, boolean, checkShape, choice, fields, isPlain, string } from './sha
 // one import for a page: what says a scene beside what shows it
 export { createMVSBuilder } from '@molstar/mvs-builder/tree/mvs/mvs-builder';
 export { MolViewSpec, mvs } from '@molstar/struct-plugin/mvs';
-export type { MvsScene, Place, PlaceComponent, ReadAs, ViewIssue, ViewResult };
+export type {
+  AtomRow,
+  MvsScene,
+  Place,
+  PlaceComponent,
+  ReadAs,
+  ResidueRow,
+  Tooltip,
+  TooltipEvent,
+  ViewIssue,
+  ViewResult,
+};
 
 /**
  * Whose reads the addresses in a scene are. `file`: anybody's, the page's own folder and public `https:`. `host`: the
@@ -72,6 +93,11 @@ export interface MountOptions {
    * for a page that is nothing else.
    */
   readonly scroll?: 'page' | 'picture';
+  /**
+   * What is under the pointer, said beside it. Default Mol*'s own words; `false`: none; the page's own:
+   * `(e) => e.at?.residue === 175 ? 'R175H\nThe most frequent' : e.label`. Its look: `[data-molstar-tooltip]` in CSS.
+   */
+  readonly tooltip?: Tooltip;
 }
 
 export interface UpdateOptions {
@@ -121,6 +147,13 @@ export interface View<T = any> {
    * Never a rejection.
    */
   describe(options?: DescribeOptions): Promise<string>;
+  /**
+   * The residues of a place, all without one, as plain rows for the page's own table or plot: `view.residues('chain A')`.
+   * Of what is shown once the updates before it are. A row's `at` is a place, for `focus`, `color` and the rest.
+   */
+  residues(where?: Where): Promise<ResidueRow[]>;
+  /** The atoms of a place, with where each lies in the picture: `view.atoms('resn REA')`. */
+  atoms(where?: Where): Promise<AtomRow[]>;
   /** Everything else Mol* does; undefined: disposed before it was made. */
   readonly plugin: Promise<StructPlugin | undefined>;
   /** Nothing of it is left in the element. Twice is once. */
@@ -166,6 +199,8 @@ const OptionsShape = fields<MountOptions>(
     // (read on the element, refused by its own words)
     background: any,
     scroll: choice<'page' | 'picture'>({ page: 1, picture: 1 }),
+    // (looked at in the call, by its own words)
+    tooltip: any,
   },
   {},
 );
@@ -308,6 +343,7 @@ export function createMount<const S extends readonly SceneSpec<any>[]>(
       throw refuse('struct.mount.not-a-scene', `The scene comes before the options: mount(element, scene, options)`);
     reader.options('mount(element, ', OptionsShape, options);
     if (scene !== undefined) reader.scene(scene);
+    checkTooltip(options.tooltip);
     const holder = holderOf(element);
     if (holder)
       throw refuse(
@@ -327,6 +363,7 @@ const OptionNames: Record<keyof MountOptions, 1> = {
   name: 1,
   background: 1,
   scroll: 1,
+  tooltip: 1,
 };
 
 const Disposed: ViewResult = {
@@ -364,6 +401,8 @@ class MountedView<T> implements View<T> {
   };
   readonly #offs: (() => void)[] = [];
   #isClickTaken = false;
+  /** What the scene itself says of the tooltip. */
+  #tooltip: Tooltip | undefined;
   #message: HTMLElement | undefined;
   readonly #told = new Set<string>();
   /** The updates that wait, and the one line that says so. */
@@ -434,6 +473,10 @@ class MountedView<T> implements View<T> {
         const end = firstTouch(this.element, then);
         this.#offs.push(end);
         return end;
+      },
+      tooltip: (how) => {
+        this.#tooltip = how;
+        void this.#canvas?.then((c) => c.tooltip?.set(how ?? this.options.tooltip ?? true)).catch(() => undefined);
       },
     });
     const asked = ++this.#asked;
@@ -533,6 +576,22 @@ class MountedView<T> implements View<T> {
     }
   }
 
+  async residues(where?: Where): Promise<ResidueRow[]> {
+    const plugin = await this.#settled();
+    return plugin ? (await import('./mount-rows.js')).residueRows(plugin, where) : [];
+  }
+
+  async atoms(where?: Where): Promise<AtomRow[]> {
+    const plugin = await this.#settled();
+    return plugin ? (await import('./mount-rows.js')).atomRows(plugin, where) : [];
+  }
+
+  /** The plugin with the page's last update shown; none: nothing was, or it is disposed. */
+  async #settled(): Promise<StructPlugin | undefined> {
+    for (let u: Promise<unknown> | undefined; u !== this.#update; ) await (u = this.#update);
+    return this.#disposed || !this.#canvas ? undefined : this.plugin;
+  }
+
   /**
    * The plugin, for who asks about it: waited for while it is made (`isWaiting`: and while a scene that will make it is on
    * its way), not for good, as a feature given as a promise may never come.
@@ -620,6 +679,7 @@ class MountedView<T> implements View<T> {
           extensions: [...extensions, ...theirs.filter((e) => !extensions.some((o) => o.id === e.id))],
           config: pageConfig(config),
         },
+        tooltip: this.#tooltip ?? this.options.tooltip ?? true,
         ...(background === undefined ? {} : { background }),
         ...(canvasHost ? { canvasHost } : {}),
       });

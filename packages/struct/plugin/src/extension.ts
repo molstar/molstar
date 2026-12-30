@@ -66,6 +66,7 @@ export type { StructTargetReader } from './selection/reader.js';
 export { whereTarget, type WhereReading } from './selection/where.js';
 export { expressionProblem } from './selection/molscript.js';
 export { placeAddress, readPlace, residueSpans } from './selection/place.js';
+export { type AtomRow, atomRows, type ResidueRow, residueRows } from './selection/rows.js';
 export { isCopy } from './selection/words.js';
 export { binnedColor, categoryColor, continuousColor, type TrackColor } from './features/sequence/track-colors.js';
 export { trackProperty } from './features/sequence/track-property.js';
