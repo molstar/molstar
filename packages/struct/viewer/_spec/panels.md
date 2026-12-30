@@ -513,8 +513,9 @@ named entries only, sits in a page with a look of its own, and has a test on tha
   text is never markup, a line of Mol\*'s keeps its inline tags alone. What a page's function throws goes to its console
   (`reportError`) and shows nothing. Not for a finger, nor in a press. It is a popover in the canvas's element, so a
   small picture never cuts it; its look is a sheet of no weight (`:where`), so the page's CSS on
-  `[data-molstar-tooltip]` and its `[data-line]` wins. Why on: a highlight with no word of what it is reads as a fault.
-  Why `Hover` by its own entry (`/features/hover`): `/default` puts 100 kB more in the start.
+  `[data-molstar-tooltip]` and its `[data-line]` wins. Its rules stand in a layer as well: `@molstar/ui`'s reset
+  (`revert-layer`) left the text black on dark in a page of that UI. Why on: a highlight with no word of what it is
+  reads as a fault. Why `Hover` by its own entry (`/features/hover`): `/default` puts 100 kB more in the start.
 - **`keys`** (off): the canvas a stop of Tab with a name (`name`), its keys as a scene's in a page (Scrolling and keys;
   `page-keys.ts`). What it takes is `defaultPrevented`, so a page's own arrows leave it. Why off: a page has its own
   keys.

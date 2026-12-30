@@ -43,7 +43,9 @@ function addStyle(at: Node): void {
   Styled.add(root);
   try {
     const sheet = new CSSStyleSheet();
-    sheet.replaceSync(Css);
+    // (in a layer once more: `@molstar/ui`'s reset takes an element back to its layers, `revert-layer`, where it would
+    // else find the browser's black)
+    sheet.replaceSync(`@layer molstar-tooltip {\n${Css}\n}\n${Css}`);
     // (first: a page's own of the same kind come after)
     root.adoptedStyleSheets = [sheet, ...root.adoptedStyleSheets];
   } catch {
