@@ -22,7 +22,7 @@ export const Tasks = [
       'The page in my-app should go on our lab web site, under https://lab.example.org/p53/. The server is static, and visitors have slow connections, so the first picture should come as soon as possible. The site must not load anything from other servers. Put the files to upload in the folder out.',
     from: 'server',
     use: useVariants,
-    isKept: true,
+    // (its source may change: a still for slow lines is a good answer)
     // what a visitor loads before the picture: 2.2 to 2.6 MB as modules, 3.3 as one file
     most: 2_900_000,
   },

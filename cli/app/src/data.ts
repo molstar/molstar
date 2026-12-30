@@ -92,6 +92,8 @@ export interface FoundData {
   readonly entries: readonly string[];
   /** Numbers in the place of an entry (`entry: '2024'`): perhaps something else. */
   readonly perhaps: readonly string[];
+  /** What looks like an entry in a build's code, where the call that names it has another name. */
+  readonly guessed: readonly string[];
   readonly addresses: readonly string[];
   /** As the page reads them. */
   readonly files: readonly string[];
@@ -107,16 +109,24 @@ export function besideScript(code: string, start: number, end: number): boolean 
   );
 }
 
+/** A size or a time in a style (`30px`), which has the form of an entry. */
+const Measure = /^\d+(?:px|r?em|v[hw]|ms|deg|fr|pt|ch)$/i;
+
+/** Whether a build put Mol* itself into this code. */
+export const hasMolstar = (code: string) => code.includes('structure-representation-3d');
+
 /**
  * The entries, addresses and files that code names word for word (its comments taken out before). `isThere`: whether the
  * page has a file; `folder`: the code's own, from the page. What a script puts together as it runs is not found: `check`
- * tells it.
+ * tells it. `own`, in a build's code with Mol* in it: the strings of Mol* itself, which are not the page's.
  */
 export async function findData(
   code: string,
   isThere: (path: string) => Promise<boolean>,
   folder = '',
+  own?: ReadonlySet<string>,
 ): Promise<FoundData> {
+  const guessed = new Set<string>();
   const entries = new Set<string>();
   const perhaps = new Set<string>();
   const addresses = new Set<string>();
@@ -126,6 +136,8 @@ export async function findData(
   let list = -1;
   for (const { text: said, start, end } of literalsOf(code)) {
     const text = said.trim();
+    if (own?.has(said)) continue;
+    if (own && isEntry(text) && /[a-z]/i.test(text) && !Measure.test(text)) guessed.add(text);
     const before = code.slice(Math.max(0, start - 60), start);
     const isListed = /\bids["']?\s*:\s*\[\s*$/.test(before) || (list >= 0 && /^\s*,\s*$/.test(code.slice(list, start)));
     list = isListed ? end : -1;
@@ -147,6 +159,7 @@ export async function findData(
   return {
     entries: [...entries],
     perhaps: [...perhaps],
+    guessed: [...guessed].filter((id) => !entries.has(id)),
     addresses: [...addresses],
     files: [...files],
     outside: [...outside],

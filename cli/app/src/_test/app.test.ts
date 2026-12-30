@@ -296,6 +296,21 @@ describe('usual pages', () => {
       for (const [, at] of (await read(`mod/${f}`)).matchAll(/from\s*"(\.[^"]+)"/g))
         expect(await all('mod')).toContain(at.slice(2));
   });
+  it('of a build (Vite): its chunks are asked for nowhere else, a chunk’s styles are the page’s', async () => {
+    const deps =
+      'const __vite__mapDeps=(i,m=__vite__mapDeps,d=(m.f||(m.f=["./late.js","./late.css"])))=>i.map(i=>d[i]);';
+    await put({
+      'index.html': '<script type="module" src="./assets/main.js"></script>',
+      'assets/main.js': `${deps}
+        const load = (f, deps) => deps.length ? Promise.reject(new Error('gone: ' + deps)) : f();
+        load(() => import('./late.js'), __vite__mapDeps([0, 1])).then((m) => said.push(m.late));`,
+      'assets/late.js': `export const late = 'late';`,
+      'assets/late.css': '.late { color: red }',
+    });
+    await packIt();
+    expect((await open()).said).toEqual(['late']);
+    expect(await read('out/app.css')).toContain('.late');
+  });
   const all = async (under: string) => readdir(join(folder, under), { recursive: true });
 
   it('every file that the page and its code name is there, or is told', async () => {
@@ -365,8 +380,15 @@ it('finds the data that code names, and not what only looks like it', async () =
     addresses: ['https://x.org/a.bcif.gz'],
     files: ['./a.json'],
     perhaps: [],
+    guessed: [],
     outside: [],
   });
+});
+
+it('finds an entry in a build’s code by its form, but for what Mol* itself names', async () => {
+  const code = 'x=e=>q(`1tup`,n);y="30px";z="1cbs";w="1234";fetch("https://x.org/own.cif")';
+  const found = await findData(code, async () => false, '', new Set(['1cbs', 'https://x.org/own.cif']));
+  expect(found).toMatchObject({ entries: [], guessed: ['1tup'], addresses: [] });
 });
 
 it('knows the ready-made file on any host', () => {

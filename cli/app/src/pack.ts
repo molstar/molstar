@@ -37,7 +37,8 @@ import {
   plainCode,
   withAssets,
 } from './bundle.js';
-import { findData, type FoundData, isAddress, readNamed } from './data.js';
+import { literalsOf } from './literals.js';
+import { findData, type FoundData, hasMolstar, isAddress, readNamed } from './data.js';
 import {
   download,
   type Files,
@@ -451,8 +452,20 @@ export async function pack(options: PackOptions): Promise<PackReport> {
   };
   const inModules = async (path: string) => {
     const folder = posix.dirname(fromRoot(path));
-    return findData(await plainCode(path), isThere, folder === '.' ? '' : folder);
+    return findData(await plainCode(path), isThere, folder === '.' ? '' : folder, molstarsOwn);
   };
+  const built = await Promise.all(
+    (made?.sources ?? []).map(async (p) => hasMolstar(asText((await readIf(p)) ?? new Uint8Array()))),
+  );
+  let molstarsOwn: ReadonlySet<string> | undefined;
+  if (built.includes(true)) {
+    const { files: molstar } = await readyMade(layout);
+    const scripts = [...molstar].filter(([name]) => name.endsWith('.js'));
+    molstarsOwn = new Set(scripts.flatMap(([, bytes]) => literalsOf(asText(bytes)).map((l) => l.text)));
+    notes.push(
+      "Mol* is built into the app's own script, where the structures it shows are found by their form only: name one that is not in the list above with --data.",
+    );
+  }
   const finds = await Promise.all([
     ...(made?.sources ?? []).map(inModules),
     ...modules
@@ -473,7 +486,7 @@ export async function pack(options: PackOptions): Promise<PackReport> {
     );
   const data = new Map<string, { readonly file: DataFile; readonly from: string }>();
   for (const file of before.values()) data.set(file.address, { file, from: file.address });
-  const readData = async (named: string, from: string, isSure = true) => {
+  const readData = async (named: string, from: string, isSure = true, isTold = true) => {
     try {
       const context = { from: root, page: root, ...(options.entries ? { entries: options.entries } : {}) };
       for (const file of await readNamed([named], context)) {
@@ -481,8 +494,10 @@ export async function pack(options: PackOptions): Promise<PackReport> {
         if (file.address.startsWith('./')) used.add(filePath(file.address));
       }
     } catch (e) {
-      if (!isSure)
-        notes.push(`'${named}' in its code was read as an entry of the PDB, which it is not: it is left out.`);
+      if (!isSure) {
+        if (isTold)
+          notes.push(`'${named}' in its code was read as an entry of the PDB, which it is not: it is left out.`);
+      }
       // an entry's address is not known where it cannot be read
       else if (allowNetwork) left.add(named);
       else {
@@ -494,6 +509,7 @@ export async function pack(options: PackOptions): Promise<PackReport> {
   await Promise.all([
     ...all((f) => f.entries).map((id) => readData(id, id)),
     ...all((f) => f.perhaps).map((id) => readData(id, id, false)),
+    ...all((f) => f.guessed).map((id) => readData(id, id, false, false)),
     ...all((f) => f.addresses).map((address) => (before.has(address) ? undefined : readData(address, address))),
     ...all((f) => f.files).map(async (path) => {
       const found = await own(path);

@@ -139,6 +139,22 @@ export async function withAssets(code: string, folder: string, asset?: AssetRead
   return out;
 }
 
+/**
+ * A build's code (Vite) without its list of files to load ahead of each chunk: the chunks are in this bundle now, and one
+ * that is not there fails the import. A chunk's styles are loaded with the page's.
+ */
+export function withoutPreloads(code: string): string {
+  return code.replace(
+    /((?:const|let|var)\s+__vite__mapDeps\s*=\s*\(i\s*,\s*m\s*=\s*__vite__mapDeps\s*,\s*d\s*=\s*\(m\.f\s*\|\|\s*\(m\.f\s*=\s*)(\[[^\]]*\])\)\)\)\s*=>\s*i\.map\(i\s*=>\s*d\[i\]\)/,
+    (_, _head, list: string) => {
+      const styles = literalsOf(list).flatMap(({ text }) => (/\.css$/.test(text) ? [text] : []));
+      // (with no base of its own, a build says them from the page: `assets/a.css`)
+      const imports = styles.map((s) => `import ${JSON.stringify(/^\.{0,2}\//.test(s) ? s : `/${s}`)};`);
+      return `${imports.join('')}const __vite__mapDeps=()=>[]`;
+    },
+  );
+}
+
 const PlainName = /^(?:@[^/]+\/)?[^./][^/]*/;
 
 export async function bundle(scripts: readonly ModuleScript[], o: BundleOptions): Promise<Bundled> {
@@ -223,7 +239,7 @@ export async function bundle(scripts: readonly ModuleScript[], o: BundleOptions)
         if (args.path.includes('node_modules') || !isIn(o.root, args.path)) return undefined;
         const bytes = await readIf(args.path);
         const text = new TextDecoder().decode(bytes);
-        const contents = await withAssets(text, folderOf(args.path), o.asset);
+        const contents = await withAssets(withoutPreloads(text), folderOf(args.path), o.asset);
         if (contents === text) return undefined;
         return { contents, loader: extname(args.path).slice(1).replace(/^[mc]/, '') as esbuild.Loader };
       });
