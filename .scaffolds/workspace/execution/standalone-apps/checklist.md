@@ -50,13 +50,14 @@ Stage 3: out of the viewer
 Stage 4: told
 
 - [x] **GUIDE** (normal) the map's row, READMEs, the docs page, the changelog; the lesson of the storybook packed
-- [ ] **SLIDES-2** (normal) "Only what the app needs", "From the viewer to an app"; the first guide leads to them
+- [x] **SLIDES-2** (normal) "Only what the app needs", "From the viewer to an app"; the first guide leads to them
 - [ ] SLIDES: the author's eye: each guide by its slides alone, desktop and phone
 - [x] **HOSTS** (small) "Put it on the web": what we would pick for each case first; GitHub Pages in full, the others in a line and a link, limits read again; what
       `pack` and the export say at their end
 - [x] **SMOKE** (normal) from packed tarballs, an app packed and run with the network off
-- [ ] **EVAL-2** the novice pass: the tasks again with the guide, and two unseen; Haiku and Sonnet
-- [ ] **the fix lane** its failures
+- [x] **EVAL-2** the novice pass: the tasks again with the guide, and two unseen; Haiku and Sonnet
+- [x] **the fix lane** its failures
+- [x] **FIND** what there is, looked up before it is written again: `molstar-app find`
 - [ ] **the measurements** against the plan's budgets
 - [ ] GATE: last
 - [ ] FINALIZE

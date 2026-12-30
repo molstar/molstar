@@ -139,7 +139,32 @@ Not clean, as before: one listed file names of the whole disk; all saw this repo
 - `<step> --help` gave the whole help; "for a visitor" did not say compressed; `--no-source` was advised to who had given it.
 - One report of a run was wrong about itself (its count of calls, a flag "needed" that was never left out): judge the page, not the report.
 - **Open**: modules name about 90 kB of particles and 155 kB of a second backend for the first picture; `camera.frame` has no margin;
-  `check` moves no slider.
+  `check` moves no slider (done since).
+
+### EVAL-2, second set (2026-12-30, 28 runs: seven tasks, two each of Haiku and Sonnet, after the first set's fixes)
+
+**28 of 28**: 26 by the judge, both `small-sonnet` by eye. The brief also said that public structures may be downloaded and that
+no other folder is read. Haiku's calls, first set → first run here: scene 102 → 26, computed 13 → 7, build 16 → 13, web 11 → 8.
+
+Fixed out of it: a slider, a phone's width and a still in `check`; what a press hid told from what it removed; where an error was;
+the size of modules said as a visitor loads them; the README's Vite example (the import has to name the package), its sizes by form.
+
+- **`check` was slow for its drawing, not for the load**: software frames take seconds each while the picture is refined. On a Mac by
+  its own graphics (`metal`): 3 to 4 s against 12 to 20. Elsewhere still by software. How it is captured makes no difference (tried).
+- `small`: both Sonnet runs left the plugin and drew with the libraries alone (0.9 MB); asked, one had not weighed what is lost by it.
+
+**The diagnostic turn** (nine asked, eight of the first tries; checked in the runs):
+
+- **They do not look for what there is.** One never opened the README of `molstar`; one searched the minified code for what a command
+  takes; none found `describe({ can: 'focus.set' })`. Hence `molstar-app find`, and pointers where they do look.
+- One left its screenshot in the folder handed over without a thought; one took "OK" for every step of a story being right.
+- Asked for one sentence that would have saved it, most named one that is there now; `camera.frame` with a margin is wanted twice.
+- One answered with its report again: say in the question that the report has arrived.
+
+**Open, of Mol\* itself**: the first picture's modules hold both backends and particles; `Canvas3D.create` with a part of a settings
+group throws; `camera.frame` or `camera.reset` right after `camera.set` with `durationMs: 0` starts from the old view (guides' lane,
+not looked into). **Of the command**: an exported folder packed again has Mol\* in `source/` too (13.7 MB for 7; `--no-source`):
+left, for without it that source would not open.
 
 ## Found in passing
 
