@@ -79,8 +79,8 @@ What they stumbled on:
 Of Mol\* itself, seen again here:
 
 - **Two representations in one place: the first written wins** (sticks around a residue, then the residue in orange: it stays pink). Five
-  runs told of it. Open.
-- **The camera is not fitted anew when `update` brings another structure**: the third carrier is cut off below. Open.
+  runs told of it. Fixed, with a test (parts `_spec` §6, §7).
+- **The camera is not fitted anew when `update` brings another structure**: the third carrier is cut off below. Fixed, with a test (parts `_spec` §6, §7).
 
 **Modules on a slow line, measured** (p53 app, HTTP/1.1, gzipped, until the picture is ready; one run each): 1.6 Mbit/s 15.4 s against 17.8
 as one file; 10 Mbit/s 4.4 against 4.6; 30 Mbit/s 3.6 against 3.4. A third less to load, but 112 files in waves. Open: name the first
