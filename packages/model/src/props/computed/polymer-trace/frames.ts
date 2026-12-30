@@ -4,7 +4,8 @@
  * @author Alexander Rose <alexander.rose@weirdbyte.de>
  */
 
-import type { Structure, Unit } from '../../../model/structure.js';
+import { SortedArray } from '@molstar/core/data/int';
+import type { ElementIndex, Structure, Unit } from '../../../model/structure.js';
 import { isNucleic, SecondaryStructureType } from '../../../model/structure/model/types.js';
 import { SecondaryStructureProvider } from '../secondary-structure.js';
 import { Vec3 } from '@molstar/core/math/linear-algebra';
@@ -28,6 +29,19 @@ export const enum PolymerFrameKind {
 
 export const PolymerFrameCap = { start: 1, end: 2, arrow: 4 } as const;
 
+/**
+ * Where a unit has a part of a chain alone: the chain's next two points beyond its point `point`, after it (`isAfter`)
+ * or before it. They follow the frames' `count` points in their arrays, two a cut in the cuts' order, the nearer first
+ */
+export interface PolymerTraceCut {
+  readonly point: number;
+  readonly isAfter: boolean;
+  /** the nearer one's trace element, not of the unit */
+  readonly element: ElementIndex;
+  /** where the point's span ends, on the curve to the nearer one (`getPolymerFrameShift` of the way between the two) */
+  readonly end: Vec3;
+}
+
 export interface PolymerTraceFrames {
   /** the control points: the unit's polymer elements, in their order */
   readonly count: number;
@@ -40,25 +54,47 @@ export interface PolymerTraceFrames {
    * neighbors' mix is between them
    */
   readonly directions: Float32Array;
+  /**
+   * With tubular helices, for a helix's first and last point: from it to the trace's point beyond it, 3 each (a helix
+   * goes on straight along its axis, whatever the chain goes on with); of a helix of one point the one before it, the
+   * one after it as far the other way. Zero for every other point, and for a polymer of one residue
+   */
+  readonly beyond?: Float32Array;
   readonly kinds: Uint8Array;
   /**
    * where a point's span is closed (`PolymerFrameCap`): at its start or end (the trace's kind changes there, or the
    * chain ends), and whether it is a sheet's last, its arrow
    */
   readonly caps: Uint8Array;
-  /** the points of a point's chain before it, up to 2, and those after it */
+  /**
+   * the points of a point's chain before it, up to 2, and those after it, beyond a cut too. A cyclic polymer's first
+   * and last point are next to each other: `PolymerFrameClosure` before the one and after the other (the next so
+   * marked; the same chain, or with a gap between the last)
+   */
   readonly before: Uint8Array;
   readonly after: Uint8Array;
+  /** by their points, one before a point first: held for the half span up to there, so two parts of a chain meet */
+  readonly cuts?: readonly PolymerTraceCut[];
 }
+
+/** In place of a count of points before or after: the trace goes on with its cyclic polymer's other end */
+export const PolymerFrameClosure = 3;
 
 /** The tension of the curve at a point (the spline of a segment: its two points' mean) */
 export function getPolymerFrameTension(kind: PolymerFrameKind) {
   return kind === PolymerFrameKind.Helix ? 0.9 : 0.5;
 }
 
+/** Where on the way from a point to the next the one's span ends and the next one's starts */
+export function getPolymerFrameShift(kind: PolymerFrameKind) {
+  return kind === PolymerFrameKind.Nucleic ? 0.3 : 0.5;
+}
+
 const tangent = Vec3();
+const slope = Vec3();
 const direction = Vec3();
 const normal = Vec3();
+const slopesAfter = new Float32Array(9);
 
 const Cache = new WeakMap<Unit, { version: number; tubularHelices: boolean; frames: PolymerTraceFrames }>();
 
@@ -70,89 +106,93 @@ export function getPolymerTraceFrames(unit: Unit, structure: Structure, tubularH
   const version = SecondaryStructureProvider.get(structure).version;
   const cached = Cache.get(unit);
   if (cached && cached.version === version && cached.tubularHelices === tubularHelices) return cached.frames;
-  const frames = computePolymerTraceFrames(unit, structure, tubularHelices);
+  const frames = computePolymerTraceFrames(unit, structure, tubularHelices, true);
   Cache.set(unit, { version, tubularHelices, frames });
   return frames;
 }
 
-function computePolymerTraceFrames(unit: Unit, structure: Structure, tubularHelices: boolean): PolymerTraceFrames {
-  const count = unit.polymerElements.length;
-  const positions = new Float32Array(count * 3);
-  const directions = new Float32Array(count * 3);
-  const kinds = new Uint8Array(count);
-  const caps = new Uint8Array(count);
-  const before = new Uint8Array(count);
-  const after = new Uint8Array(count);
-  const coarse = unit.kind !== 0;
+/**
+ * As `getPolymerTraceFrames`, of the unit's points alone: a part of a chain ends at its last point, closed there (no
+ * `cuts`), for a trace kept apart from the structure
+ */
+export function getClosedPolymerTraceFrames(unit: Unit, structure: Structure): PolymerTraceFrames {
+  const frames = getPolymerTraceFrames(unit, structure);
+  return frames.cuts ? computePolymerTraceFrames(unit, structure, false, false) : frames;
+}
 
-  let i = 0;
-  let chainStart = 0;
-  const endChain = () => {
-    const n = i - chainStart;
-    for (let k = 0; k < n; ++k) {
-      const c = chainStart + k;
-      before[c] = Math.min(2, k);
-      after[c] = Math.min(2, n - 1 - k);
-      // the curve's tangent where the point's span starts: halfway from the point before (the segment's spline, its
-      // ends' points again where the chain has none beyond), at the point itself for a chain's first
-      if (n === 1) {
-        Vec3.set(tangent, 0, 0, 1);
-      } else {
-        const s = k === 0 ? 0 : 0.5;
-        const ia = k === 0 ? c : c - 1;
-        const ib = ia + 1;
-        const i0 = ia > chainStart ? ia - 1 : ia;
-        const i3 = ib < i - 1 ? ib + 1 : ib;
-        const tension = 0.5 * (getPolymerFrameTension(kinds[ia]) + getPolymerFrameTension(kinds[ib]));
-        for (let d = 0; d < 3; ++d) {
-          const p0 = positions[i0 * 3 + d];
-          const p1 = positions[ia * 3 + d];
-          const p2 = positions[ib * 3 + d];
-          const p3 = positions[i3 * 3 + d];
-          const v0 = (p2 - p0) * tension;
-          const v1 = (p3 - p1) * tension;
-          const c3 = 2 * (p1 - p2) + v0 + v1;
-          const c2 = 3 * (p2 - p1) - 2 * v0 - v1;
-          tangent[d] = v0 + s * (2 * c2 + s * 3 * c3);
-        }
-      }
-      // the frame's normal there: the direction, orthogonal to the curve; the profiles are the same turned half
-      // around, so of the sign nearest the one before's (as they are drawn: both across the curve)
-      const o = c * 3;
-      Vec3.fromArray(direction, directions, o);
-      Vec3.orthogonalize(normal, tangent, direction);
-      if (k > 0) {
-        const d = normal[0] * directions[o - 3] + normal[1] * directions[o - 2] + normal[2] * directions[o - 1];
-        if (d < 0) Vec3.negate(normal, normal);
-      }
-      Vec3.toArray(normal, directions, o);
-    }
-    chainStart = i;
-  };
+/**
+ * The parts of the tangent halfway along the segment from `p1` to `p2` (`setTangent`), of the points before and after it
+ * and by the tension of `kind`: three floats each, the segment's own, of `p0` and of `p3`
+ */
+function setSlopes(out: Float32Array, o: number, p0: Vec3, p1: Vec3, p2: Vec3, p3: Vec3, kind: PolymerFrameKind) {
+  const tension = getPolymerFrameTension(kind);
+  for (let d = 0; d < 3; ++d) {
+    out[o + d] = (1.5 - tension / 2) * (p2[d] - p1[d]);
+    out[o + 3 + d] = (tension / 4) * (p1[d] - p0[d]);
+    out[o + 6 + d] = (tension / 4) * (p3[d] - p2[d]);
+  }
+}
+
+function setTangent(slopes: Float32Array, o: number, hasBefore: boolean, hasAfter: boolean) {
+  Vec3.fromArray(tangent, slopes, o);
+  if (hasBefore) Vec3.sub(tangent, tangent, Vec3.fromArray(slope, slopes, o + 3));
+  if (hasAfter) Vec3.sub(tangent, tangent, Vec3.fromArray(slope, slopes, o + 6));
+}
+
+function computePolymerTraceFrames(
+  unit: Unit,
+  structure: Structure,
+  tubularHelices: boolean,
+  holdCuts: boolean,
+): PolymerTraceFrames {
+  const { polymerElements } = unit;
+  const count = polymerElements.length;
+  const coarse = unit.kind !== 0;
   const it = PolymerTraceIterator(unit, structure, {
     ignoreSecondaryStructure: false,
     useHelixOrientation: tubularHelices,
   });
-  // a residue that is not the one after the point before's (a unit of some of a chain's residues: the iterator's
-  // `first` and `last` are the ends of the model's polymer, not of the unit's part of it) starts a chain too, the
-  // one before ended with a cap: no curve over the residues between
-  const residueIndex = coarse ? undefined : (unit as Unit.Atomic).residueIndex;
-  let previous = -2;
-  while (it.hasNext && i < count) {
+
+  const positions = new Float32Array(count * 3);
+  const directions = new Float32Array(count * 3);
+  const slopes = new Float32Array(count * 9);
+  const beyond = tubularHelices ? new Float32Array(count * 3) : undefined;
+  const kinds = new Uint8Array(count);
+  const caps = new Uint8Array(count);
+  const before = new Uint8Array(count);
+  const after = new Uint8Array(count);
+
+  // the points next to a point in its chain, none: -1
+  const previous = new Int32Array(count).fill(-1);
+  const next = new Int32Array(count).fill(-1);
+
+  // the points beyond the unit's own, two a cut: x, y, z each
+  const cuts: PolymerTraceCut[] = [];
+  const heldPositions: number[] = [];
+  const heldDirections: number[] = [];
+  const hold = (cut: PolymerTraceCut, near: Vec3, far: Vec3, across: Vec3) => {
+    cuts.push(cut);
+    heldPositions.push(near[0], near[1], near[2], far[0], far[1], far[2]);
+    for (let k = 0; k < 2; ++k) heldDirections.push(across[0], across[1], across[2]);
+    (cut.isAfter ? after : before)[cut.point] = 2;
+  };
+
+  for (let i = 0; it.hasNext && i < count; ++i) {
     const v = it.move();
-    const residue = residueIndex ? residueIndex[v.center.element] : v.center.element;
-    const gap = i > chainStart && !v.first && residue !== previous + 1;
-    previous = residue;
-    if (gap) caps[i - 1] |= PolymerFrameCap.end;
-    if ((v.first || gap) && i > chainStart) endChain();
+    const { closedStart, closedEnd } = v;
+    // next to each other in the unit, a cyclic polymer's first and last too; else the chain ends here, or the unit
+    // lacks the residue there (the iterator's `first` and `last` are the ends of the model's polymer)
+    if (closedStart) previous[i] = SortedArray.indexOf(polymerElements, v.centerPrev.element);
+    else if (!v.first && !v.initial && polymerElements[i - 1] === v.centerPrev.element) previous[i] = i - 1;
+    if (closedEnd) next[i] = SortedArray.indexOf(polymerElements, v.centerNext.element);
+    else if (!v.last && !v.final && polymerElements[i + 1] === v.centerNext.element) next[i] = i + 1;
+    const cutBefore = previous[i] < 0 && !v.initial;
+    const cutAfter = next[i] < 0 && !v.final;
+
     const o = i * 3;
-    positions[o] = v.p2[0];
-    positions[o + 1] = v.p2[1];
-    positions[o + 2] = v.p2[2];
-    directions[o] = v.d12[0];
-    directions[o + 1] = v.d12[1];
-    directions[o + 2] = v.d12[2];
-    kinds[i] = coarse
+    Vec3.toArray(v.p2, positions, o);
+    Vec3.toArray(v.d12, directions, o);
+    const kind = coarse
       ? PolymerFrameKind.Coarse
       : isNucleic(v.moleculeType)
         ? PolymerFrameKind.Nucleic
@@ -163,13 +203,97 @@ function computePolymerTraceFrames(unit: Unit, structure: Structure, tubularHeli
               ? PolymerFrameKind.HelixTube
               : PolymerFrameKind.Helix
             : PolymerFrameKind.Coil;
+    kinds[i] = kind;
+    // (as the built trace's: open where the unit cuts the chain, but at the polymer's own first and last residue)
+    const startCap = v.secStrucFirst || v.initial || (v.first && !closedStart) || (cutBefore && !holdCuts);
+    const endCap = v.secStrucLast || v.final || (v.last && !closedEnd) || (cutAfter && !holdCuts);
     caps[i] =
-      (v.secStrucFirst || v.coarseBackboneFirst || v.first || gap ? PolymerFrameCap.start : 0) |
-      (v.secStrucLast || v.coarseBackboneLast || v.last ? PolymerFrameCap.end : 0) |
-      (kinds[i] === PolymerFrameKind.Sheet && v.secStrucLast ? PolymerFrameCap.arrow : 0);
-    i += 1;
-    if (v.last) endChain();
+      (startCap ? PolymerFrameCap.start : 0) |
+      (endCap ? PolymerFrameCap.end : 0) |
+      (kind === PolymerFrameKind.Sheet && v.secStrucLast ? PolymerFrameCap.arrow : 0);
+    if (beyond && kind === PolymerFrameKind.HelixTube) {
+      if (startCap) Vec3.toArray(Vec3.sub(slope, v.p1, v.p2), beyond, o);
+      else if (endCap) Vec3.toArray(Vec3.sub(slope, v.p3, v.p2), beyond, o);
+    }
+    // the curve's tangent where the point's span starts, halfway from the point before (the segment's spline), in
+    // parts: by the segment's own points, less that of the point before them and that of the one after. By the points
+    // the curve is drawn through (next to a tubular helix not the ones beside it), and the standard tension where the
+    // kind changes
+    setSlopes(slopes, i * 9, v.p0, v.p1, v.p2, v.p3, v.secStrucFirst ? PolymerFrameKind.Coil : kind);
+    if (!holdCuts) continue;
+    const shift = getPolymerFrameShift(kind);
+    if (cutBefore) {
+      const tension = getPolymerFrameTension(v.secStrucFirst ? PolymerFrameKind.Coil : kind);
+      const end = Vec3.spline(Vec3(), v.p0, v.p1, v.p2, v.p3, shift, tension);
+      hold({ point: i, isAfter: false, element: v.centerPrev.element, end }, v.p1, v.p0, v.d12);
+    }
+    if (cutAfter) {
+      // the frame's normal where the next point's span would start
+      setSlopes(slopesAfter, 0, v.p1, v.p2, v.p3, v.p4, v.secStrucLast ? PolymerFrameKind.Coil : kind);
+      setTangent(slopesAfter, 0, previous[i] >= 0 || cutBefore || kind === PolymerFrameKind.HelixTube, true);
+      Vec3.orthogonalize(normal, tangent, v.d23);
+      const tension = getPolymerFrameTension(v.secStrucLast ? PolymerFrameKind.Coil : kind);
+      const end = Vec3.spline(Vec3(), v.p1, v.p2, v.p3, v.p4, shift, tension);
+      hold({ point: i, isAfter: true, element: v.centerNext.element, end }, v.p3, v.p4, normal);
+    }
   }
-  if (i > chainStart) endChain();
-  return { count: i, positions, directions, kinds, caps, before, after };
+
+  for (let i = 0; i < count; ++i) {
+    const p = previous[i];
+    const n = next[i];
+    if (p >= 0) before[i] = p >= i ? PolymerFrameClosure : before[p] > 0 ? 2 : 1;
+    if (n >= 0) after[i] = n <= i ? PolymerFrameClosure : next[n] >= 0 || after[n] > 0 ? 2 : 1;
+  }
+
+  // the directions, by the curve through all of a chain's points
+  for (let i = 0; i < count; ++i) {
+    const p = previous[i];
+    if (before[i] === 0) {
+      // a chain's first: at the point itself, towards the next
+      Vec3.fromArray(tangent, slopes, i * 9 + 6);
+    } else {
+      // where the chain ends the curve is drawn without a point there, but for a tubular helix: with its beyond
+      const hasBefore = p < 0 || before[p] > 0 || kinds[p] === PolymerFrameKind.HelixTube;
+      setTangent(slopes, i * 9, hasBefore, after[i] > 0 || kinds[i] === PolymerFrameKind.HelixTube);
+    }
+    if (Vec3.squaredMagnitude(tangent) === 0) Vec3.copy(tangent, Vec3.unitZ);
+    // the frame's normal there: the direction, orthogonal to the curve; the profiles are the same turned half
+    // around, so of the sign nearest the one before's (as they are drawn: both across the curve)
+    const o = i * 3;
+    Vec3.orthogonalize(normal, tangent, Vec3.fromArray(direction, directions, o));
+    if (p >= 0 && p < i && Vec3.dot(normal, Vec3.fromArray(direction, directions, p * 3)) < 0)
+      Vec3.negate(normal, normal);
+    Vec3.toArray(normal, directions, o);
+  }
+  const frames = { count, positions, directions, beyond, kinds, caps, before, after };
+  if (cuts.length === 0) return frames;
+
+  const total = count + cuts.length * 2;
+  const heldKinds = new Uint8Array(cuts.length * 2);
+  for (let c = 0; c < cuts.length; ++c) {
+    const { point, isAfter } = cuts[c];
+    // of the sizes and profile there up to the cut
+    heldKinds.fill(kinds[point], c * 2, c * 2 + 2);
+    if (!isAfter) continue;
+    Vec3.fromArray(normal, heldDirections, c * 6);
+    if (Vec3.dot(normal, Vec3.fromArray(direction, directions, point * 3)) < 0)
+      for (let k = 0; k < 6; ++k) heldDirections[c * 6 + k] *= -1;
+  }
+  const extend = <T extends Float32Array | Uint8Array>(own: T, stride: number, more?: ArrayLike<number>) => {
+    const out = new (own.constructor as new (length: number) => T)(total * stride);
+    out.set(own);
+    if (more) out.set(more, count * stride);
+    return out;
+  };
+  return {
+    count,
+    positions: extend(positions, 3, heldPositions),
+    directions: extend(directions, 3, heldDirections),
+    beyond: beyond && extend(beyond, 3),
+    kinds: extend(kinds, 1, heldKinds),
+    caps: extend(caps, 1),
+    before: extend(before, 1),
+    after: extend(after, 1),
+    cuts,
+  };
 }

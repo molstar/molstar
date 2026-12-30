@@ -184,7 +184,11 @@ async function expectParity(file: string, cases: readonly Case[]) {
 
 describe.skipIf(!WebGPU.module)('a polymer trace drawn from its control points against the built mesh', () => {
   it('draws helices, sheets and coils as the mesh does', async () => {
-    await expectParity('1crn.cif', [{ name: 'default', coverage: 3.5, shade: 10 }]);
+    await expectParity('1crn.cif', [
+      { name: 'default', coverage: 3.5, shade: 10 },
+      // the coils on to the helices' axes, the caps within their spans
+      { name: 'round caps', params: { tubularHelices: true, roundCap: true }, coverage: 1, shade: 2.2 },
+    ]);
   });
 
   it("draws the mesh's profiles, sizes, segments, clipping, caps, transparency and marking", {
@@ -203,6 +207,9 @@ describe.skipIf(!WebGPU.module)('a polymer trace drawn from its control points a
         coverage: 3.5,
         shade: 5.3,
       },
+      // (a line of wrong shade along a flat ellipse's edge is less than the two grids differ: held by the same
+      // triangles in `webgpu-tube-levels.test.ts`, `ellipse`)
+      { name: '4 along, 8 around', view: 'close', segments: [4, 8, 2], coverage: 3, shade: 6 },
       { name: 'sizes', params: { sizeFactor: 0.35, aspectRatio: 3, arrowFactor: 0 }, coverage: 2, shade: 8 },
       { name: '16 along, 32 around', view: 'close', segments: [16, 32, 0], coverage: 4, shade: 9 },
       // four around the plank of the mesh's four radial segments, its sides by their faces
@@ -225,14 +232,15 @@ describe.skipIf(!WebGPU.module)('a polymer trace drawn from its control points a
         shade: 18,
       },
       { name: '4 around, both sides', segments: [2, 4, 3], params: { doubleSided: true }, coverage: 6, shade: 20 },
-      { name: 'tubular helices', params: { tubularHelices: true }, coverage: 2.5, shade: 7 },
-      { name: 'tubular helices, close', view: 'close', params: { tubularHelices: true }, coverage: 2, shade: 5 },
+      // (a gap between a coil and a helix is a percent)
+      { name: 'tubular helices', params: { tubularHelices: true }, coverage: 1, shade: 2.5 },
+      { name: 'tubular helices, close', view: 'close', params: { tubularHelices: true }, coverage: 0.8, shade: 2 },
       {
         name: 'round caps',
         view: 'close',
         params: { tubularHelices: true, roundCap: true },
-        coverage: 3,
-        shade: 6,
+        coverage: 0.8,
+        shade: 2,
       },
       { name: 'transparent', params: { alpha: 0.5 }, coverage: 3.5, shade: 6.5 },
       { name: 'clipped', params: { clip: 'plane' }, coverage: 4, shade: 13 },
@@ -260,8 +268,8 @@ describe.skipIf(!WebGPU.module)('a polymer trace drawn from its control points a
       {
         name: 'capped',
         params: { clip: 'front', solidInterior: true, tubularHelices: true },
-        coverage: 2.5,
-        shade: 4,
+        coverage: 1,
+        shade: 2,
       },
       {
         name: 'capped, close',
@@ -273,8 +281,8 @@ describe.skipIf(!WebGPU.module)('a polymer trace drawn from its control points a
       {
         name: 'capped, levels by the distance',
         params: { clip: 'front', solidInterior: true, tubularHelices: true, lodTolerance: 0.5 },
-        coverage: 2.5,
-        shade: 4,
+        coverage: 1,
+        shade: 2,
       },
       // the mesh's levels flipped, its flat one too
       { name: 'flipped, levels by the distance', params: { flipSided: true, lodTolerance: 4 }, coverage: 6, shade: 20 },
@@ -283,8 +291,8 @@ describe.skipIf(!WebGPU.module)('a polymer trace drawn from its control points a
       {
         name: 'capped, culled on the GPU',
         params: { gpuCulling: true, clip: 'front', solidInterior: true, tubularHelices: true, lodTolerance: 0.5 },
-        coverage: 2.5,
-        shade: 4,
+        coverage: 1,
+        shade: 2,
       },
     ]);
   });

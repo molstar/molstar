@@ -5,6 +5,9 @@
  */
 
 import {
+  TubeAxisAfter,
+  TubeAxisBefore,
+  TubeEndAfter,
   TubeHidden,
   TubeLevelSegments,
   TubeLinear,
@@ -115,7 +118,23 @@ export function createTubeMesh(data: Float32Array, pointCount: number, level: nu
   const indices: number[] = [];
 
   const position = (i: number): V3 => [data[i * TubeStride], data[i * TubeStride + 1], data[i * TubeStride + 2]];
+  /** the direction across at point `i`, or the offset to its point beyond (`TubeStraightStart`) */
   const direction = (i: number): V3 => [data[i * TubeStride + 4], data[i * TubeStride + 5], data[i * TubeStride + 6]];
+  const codeOf = (i: number) => data[i * TubeStride + 9];
+  const beyondOf = (i: number, atEnd: boolean): V3 =>
+    atEnd && (codeOf(i) & TubeStraightStart) !== 0 ? mul(direction(i), -1) : direction(i);
+  const axisEnd = (i: number, atEnd: boolean): V3 => {
+    const beyond = beyondOf(i, atEnd);
+    return sub(add(position(i), beyond), mul(unit(beyond), TubeStraightStep));
+  };
+  const acrossAt = (i: number): V3 => {
+    const isStart = (codeOf(i) & TubeStraightStart) !== 0;
+    const isEnd = (codeOf(i) & TubeStraightEnd) !== 0;
+    if (!isStart && !isEnd) return direction(i);
+    const j = isStart ? i + 1 : i - 1;
+    if ((isStart && isEnd) || (codeOf(j) & (TubeStraightStart | TubeStraightEnd)) !== 0) return [1, 0, 0];
+    return direction(j);
+  };
 
   for (let item = 0; item < pointCount; ++item) {
     const o = item * TubeStride;
@@ -130,10 +149,15 @@ export function createTubeMesh(data: Float32Array, pointCount: number, level: nu
     const arrow = data[o + 10];
     const pointTension = data[o + 11];
     const group = words[o + 3];
-    const dirHere = direction(item);
     const straightStart = (code & TubeStraightStart) !== 0;
     const straightEnd = (code & TubeStraightEnd) !== 0;
-    const dirNext = direction(after >= 1 && !straightEnd ? item + 1 : item);
+    const hasNext = after >= 1 && !straightEnd && (code & (TubeAxisAfter | TubeEndAfter)) === 0;
+    const dirHere = acrossAt(item);
+    const dirNext = hasNext ? direction(item + 1) : dirHere;
+    // how far a chain goes past its end's point
+    const overhangOf = (i: number) =>
+      data[i * TubeStride + 10] < 0 ? -data[i * TubeStride + 10] : 2 * data[i * TubeStride + 8];
+    const overhang = overhangOf(item);
 
     /**
      * What the vertices of ring `ring` (of `TubeLinear`) have in common, those around it or its corners (`isCorner`): the
@@ -142,28 +166,27 @@ export function createTubeMesh(data: Float32Array, pointCount: number, level: nu
      */
     const createFrame = (ring: number, isCorner: boolean) => {
       let spanT = ring / TubeLinear;
-      // a round cap: the half span next to it in half its rings, the other half a quarter circle beyond its end
-      let dome = 0;
-      // how far into the half span next to the cap: its rings back by as much of the cap's radius
-      let domeIn = 0;
-      if ((code & TubeRoundCaps) !== 0 && !isCorner) {
-        if (endCap && spanT > 0.5) {
-          const u = (spanT - 0.5) * 4;
-          spanT = 0.5 + 0.5 * Math.min(u, 1);
-          dome = Math.max(u - 1, 0);
-          domeIn = Math.min(u, 1);
-        } else if (startCap && spanT < 0.5) {
-          const u = (0.5 - spanT) * 4;
-          spanT = 0.5 - 0.5 * Math.min(u, 1);
-          dome = -Math.max(u - 1, 0);
-          domeIn = -Math.min(u, 1);
-        }
+      // a round cap: the span closes to a pole at its end, as half an ellipsoid
+      const domed = (code & TubeRoundCaps) !== 0 && !isCorner && (startCap || endCap);
+      let domeAngle = 0;
+      let domeSide = 0;
+      if (domed) {
+        const spanFrom = before === 0 ? 0.5 : 0;
+        const spanTo = after === 0 ? 0.5 : 1;
+        const both = startCap && endCap;
+        const atStart = startCap && (!endCap || spanT < 0.5);
+        const domeFrom = both ? 0.5 * (spanFrom + spanTo) : startCap ? spanTo : spanFrom;
+        const domeTo = atStart ? spanFrom : spanTo;
+        const u = both ? Math.abs(2 * spanT - 1) : startCap ? 1 - spanT : spanT;
+        domeAngle = (u * Math.PI) / 2;
+        domeSide = atStart ? -1 : 1;
+        spanT = domeFrom + (domeTo - domeFrom) * Math.sin(domeAngle);
       }
       let t = spanT;
-      if (before === 0 && !straightStart) t = Math.max(t, 0.5);
-      if (after === 0 && !straightEnd) t = Math.min(t, 0.5);
+      if (before === 0) t = Math.max(t, 0.5);
+      if (after === 0) t = Math.min(t, 0.5);
       const firstHalf = t < 0.5;
-      // the half beyond the point where the trace is continued straight: of no points of its own
+      // the half beyond the point where the trace is continued straight: not the chain's next points'
       const beyondStart = firstHalf && straightStart;
       const beyondEnd = !firstHalf && straightEnd;
       const ia = firstHalf && !beyondStart ? item - 1 : item;
@@ -178,23 +201,33 @@ export function createTubeMesh(data: Float32Array, pointCount: number, level: nu
       let p2 = position(ib);
       let p3 = position(hasN ? ib + 1 : ib);
       if (beyondStart) {
-        const d = mul(unit(sub(p1, position(item + 1))), TubeStraightStep);
-        p3 = position(item + 1);
+        const beyond = beyondOf(item, false);
+        p3 = straightEnd ? sub(p1, beyond) : position(item + 1);
         p2 = p1;
-        p1 = add(p2, d);
-        p0 = add(p1, d);
+        p1 = add(p2, beyond);
+        p0 = add(p1, mul(unit(beyond), TubeStraightStep));
       } else if (beyondEnd) {
-        const d = mul(unit(sub(p1, position(item - 1))), TubeStraightStep);
-        p0 = position(item - 1);
-        p2 = add(p1, d);
-        p3 = add(p2, d);
+        const beyond = beyondOf(item, true);
+        p0 = straightStart ? sub(p1, beyond) : position(item - 1);
+        p2 = add(p1, beyond);
+        p3 = add(p2, mul(unit(beyond), TubeStraightStep));
       } else {
-        if ((data[ia * TubeStride + 9] & TubeStraightStart) !== 0) {
-          p0 = add(p1, mul(unit(sub(p1, p2)), TubeStraightStep));
+        const codeA = codeOf(ia);
+        const codeB = codeOf(ib);
+        if ((codeA & TubeStraightStart) !== 0) p0 = add(p1, beyondOf(ia, false));
+        if ((codeB & TubeStraightEnd) !== 0) p3 = add(p2, beyondOf(ib, true));
+        // next to a helix along its axis: as far beyond the axis' end as from here to it
+        if ((codeA & TubeAxisAfter) !== 0) {
+          p2 = sub(mul(axisEnd(ib, false), 2), p1);
+          p3 = sub(mul(p2, 2), p1);
         }
-        if ((data[ib * TubeStride + 9] & TubeStraightEnd) !== 0) {
-          p3 = add(p2, mul(unit(sub(p2, p1)), TubeStraightStep));
+        // (a chain's last point: no segment, both its points the same)
+        if (hasB && (codeB & TubeAxisBefore) !== 0) {
+          p1 = sub(mul(axisEnd(ia, true), 2), p2);
+          p0 = sub(mul(p1, 2), p2);
         }
+        if ((codeA & TubeAxisBefore) !== 0) p0 = sub(mul(axisEnd(ia - 1, true), 2), p1);
+        if ((codeB & TubeAxisAfter) !== 0) p3 = sub(mul(axisEnd(ib + 1, false), 2), p2);
       }
       const capTension = (firstHalf ? startCap : endCap) ? 0.5 : pointTension;
       const tension = mix(capTension, pointTension, firstHalf ? spanT : 1 - spanT);
@@ -211,7 +244,7 @@ export function createTubeMesh(data: Float32Array, pointCount: number, level: nu
       const chordIn = firstHalf ? sub(p2, p1) : sub(p1, p0);
       const chordOut = firstHalf ? sub(p3, p2) : sub(p2, p1);
       const midAlong = dot(unit(add(dirHere, dirNext)), unit(add(unit(chordIn), unit(chordOut))));
-      if (after >= 1 && !straightEnd && dot(chordIn, chordIn) > 1e-12 && midAlong * midAlong > TubeTightTurn) {
+      if (hasNext && dot(chordIn, chordIn) > 1e-12 && midAlong * midAlong > TubeTightTurn) {
         const alongHere = tubeAlong(chordIn, dirHere);
         const alongNext = tubeAlong(chordOut, dirNext);
         const side = dot(tubeTransport(dirHere, alongHere, alongNext), dirNext) < 0 ? -1 : 1;
@@ -230,15 +263,14 @@ export function createTubeMesh(data: Float32Array, pointCount: number, level: nu
       across = sub(across, mul(tangent, dot(across, tangent)));
       if (dot(across, across) < 1e-12) across = cross(tangent, Math.abs(tangent[0]) > 0.9 ? [0, 1, 0] : [1, 0, 0]);
       across = normalize(across);
-      if (domeIn !== 0) {
-        const angle = (Math.abs(dome) * Math.PI) / 2;
-        const out = 0.5 * (width + height) * (Math.sin(angle) - Math.abs(domeIn));
-        curve = add(curve, mul(mul(tangent, Math.sign(domeIn)), out));
-      }
-      if (before === 0 && spanT <= 0.5 && !straightStart) curve = sub(curve, mul(tangent, 2 * height));
-      else if (after === 0 && spanT >= 0.5 && !straightEnd) curve = add(curve, mul(tangent, 2 * height));
+      if (domed) {
+        if (domeSide < 0 ? before === 0 : after === 0)
+          curve = add(curve, mul(tangent, domeSide * overhang * Math.sin(domeAngle)));
+      } else if (before === 0 && spanT <= 0.5) curve = sub(curve, mul(tangent, overhang));
+      else if (after === 0 && spanT >= 0.5) curve = add(curve, mul(tangent, overhang));
       const binormal = cross(tangent, across);
-      return { spanT, dome, domeIn, firstHalf, ia, ib, s, p1, spanLength, curve, tangent, across, binormal };
+      const dome = domed ? { share: Math.cos(domeAngle), side: domeSide } : undefined;
+      return { spanT, dome, firstHalf, ia, ib, s, p1, spanLength, curve, tangent, across, binormal };
     };
     const frames: ReturnType<typeof createFrame>[] = [];
     const getFrame = (ring: number, isCorner: boolean) =>
@@ -255,11 +287,17 @@ export function createTubeMesh(data: Float32Array, pointCount: number, level: nu
         const flat = around >= TubeRadial ? 2 : profile % TubeProfileTurned === 2 ? 1 : 0;
         return profile >= TubeProfileTurned ? { x: -q.y, y: q.x, nx: -q.ny, ny: q.nx, flat } : { ...q, flat };
       };
-      const of = (i: number) => {
+      // up to a cap its own profile, the size on to the neighbor's, an arrow's width its own
+      const beside = firstHalf ? item - (before >= 1 ? 1 : 0) : item + (after >= 1 ? 1 : 0);
+      const sizeTo = own ? overhangOf(beside) / Math.max(overhang, 1e-6) : 1;
+      const of = (i: number, isBeside: boolean) => {
         const k = i * TubeStride;
-        return own ? section(code, width, height) : section(data[k + 9], data[k + 7], data[k + 8]);
+        if (!own) return section(data[k + 9], data[k + 7], data[k + 8]);
+        return isBeside
+          ? section(code, width * (arrow > 0 ? 1 : sizeTo), height * sizeTo)
+          : section(code, width, height);
       };
-      return { around, a: of(ia), b: of(ib) };
+      return { around, a: of(ia, firstHalf), b: of(ib, !firstHalf) };
     };
     const sections: [ReturnType<typeof createSections>[], ReturnType<typeof createSections>[]] = [[], []];
 
@@ -267,7 +305,7 @@ export function createTubeMesh(data: Float32Array, pointCount: number, level: nu
     const vertex = (ring: number, id: number) => {
       const isCorner = id < TubeSideEnds && id >= TubeRadial;
       const f = getFrame(ring, isCorner);
-      const { spanT, dome, domeIn, s, curve, tangent, across, binormal } = f;
+      const { spanT, dome, s, curve, tangent, across, binormal } = f;
       const { around, a, b } = (sections[f.firstHalf ? 0 : 1][id] ??= createSections(f.firstHalf, f.ia, f.ib, id));
       let x = mix(a.x, b.x, s);
       let y = mix(a.y, b.y, s);
@@ -276,20 +314,21 @@ export function createTubeMesh(data: Float32Array, pointCount: number, level: nu
       const ny = mix(a.ny, b.ny, s) / nl;
       let normal = add(mul(across, nx), mul(binormal, ny));
       if (arrow > 0) {
-        x *= arrow * (1 - spanT);
-        const taper = (arrow * width) / Math.max(f.spanLength, 1e-6);
+        // to nothing at its span's end (of a chain's first or last point half a span)
+        const rate = before === 0 || after === 0 ? 2 : 1;
+        x *= arrow * Math.max(0, Math.min(1, ((after === 0 ? 0.5 : 1) - spanT) * rate));
+        const taper = (rate * arrow * width) / Math.max(f.spanLength, 1e-6);
         normal = normalize(add(normal, mul(tangent, Math.abs(nx) * taper)));
       }
-      if (domeIn !== 0) {
-        const angle = (Math.abs(dome) * Math.PI) / 2;
-        x *= Math.cos(angle);
-        y *= Math.cos(angle);
-        const axis = mul(tangent, Math.sign(domeIn));
-        normal = normalize(add(mul(normal, Math.cos(angle)), mul(axis, Math.sin(angle))));
+      if (dome) {
+        x *= dome.share;
+        y *= dome.share;
+        const lean = (dome.share * Math.PI) / 2;
+        normal = normalize(add(mul(normal, Math.sin(lean)), mul(tangent, dome.side * Math.cos(lean))));
       }
       let at = add(add(curve, mul(across, x)), mul(binormal, y));
       if (before === 0 && after === 0) {
-        // a chain of one point: a sphere of twice the height
+        // a chain of one point: a sphere, as far around it as a chain goes past its end
         const polar = (Math.PI * ring) / TubeLinear;
         const azimuth =
           around >= TubeRadial
@@ -299,7 +338,7 @@ export function createTubeMesh(data: Float32Array, pointCount: number, level: nu
           mul(tangent, -Math.cos(polar)),
           mul(add(mul(across, Math.cos(azimuth)), mul(binormal, Math.sin(azimuth))), Math.sin(polar)),
         );
-        at = add(f.p1, mul(normal, 2 * height));
+        at = add(f.p1, mul(normal, overhang));
       }
       return { at, normal, tangent, curve, flat: before === 0 && after === 0 ? 0 : mix(a.flat, b.flat, s) };
     };
@@ -313,21 +352,15 @@ export function createTubeMesh(data: Float32Array, pointCount: number, level: nu
     };
 
     /**
-     * A side's triangle: by its vertices' normals, or flat where they are far from its own (a fold), or of a flat
-     * strip, as the fragment stage shades it: `flat` by its first vertex
+     * A side's triangle: by its vertices' normals, or flat, of a flat strip or a plank, as the fragment stage shades
+     * it: `flat` by its first vertex
      */
     const triangle = (i: number, j: number, k: number, flat: number) => {
       const [a, b, c] = [i, j, k].map((v): V3 => [vertices[v * 3], vertices[v * 3 + 1], vertices[v * 3 + 2]]);
       const face = cross(sub(b, a), sub(c, a));
       if (dot(face, face) < 1e-20) return;
       const n = normalize(face);
-      const smooth =
-        r !== 2 &&
-        flat <= 1.5 &&
-        [i, j, k].every(
-          (v) => Math.abs(n[0] * normals[v * 3] + n[1] * normals[v * 3 + 1] + n[2] * normals[v * 3 + 2]) >= 0.5,
-        );
-      if (smooth) indices.push(i, j, k);
+      if (r !== 2 && flat <= 1.5) indices.push(i, j, k);
       else indices.push(push(a, n), push(b, n), push(c, n));
     };
 

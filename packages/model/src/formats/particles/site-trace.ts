@@ -12,7 +12,7 @@ import { type ParticleSiteResidues, ParticleSites, ParticleSiteTrace } from '../
 import { type Structure, Unit } from '../../model/structure.js';
 import { MoleculeType, SecondaryStructureType } from '../../model/structure/model/types.js';
 import { getElementMoleculeType } from '../../model/structure/util.js';
-import { getPolymerTraceFrames } from '../../props/computed/polymer-trace/frames.js';
+import { getClosedPolymerTraceFrames } from '../../props/computed/polymer-trace/frames.js';
 import { SecondaryStructureProvider } from '../../props/computed/secondary-structure.js';
 
 const { Kind } = ParticleSiteTrace;
@@ -37,7 +37,8 @@ function getKind(shape: number, type: SecondaryStructureType, isDna: boolean): n
 /**
  * The trace of `structure`'s polymers for its sites (`ParticleSites.trace`): its units' frames one after the other
  * (`units` of them, all by default), in the structure's frame (its sites' where they are its atoms as they are).
- * Helices as ribbons (a trace is one shape). The secondary structure attached: the file's, else computed
+ * Helices as ribbons (a trace is one shape), a part of a chain closed at its ends. The secondary structure attached: the
+ * file's, else computed
  */
 export async function createStructureSiteTrace(
   runtime: RuntimeContext,
@@ -46,7 +47,7 @@ export async function createStructureSiteTrace(
 ): Promise<ParticleSiteTrace> {
   await SecondaryStructureProvider.attach({ runtime, assetManager: new DefaultAssetManager() }, structure);
   const secondaryStructure = SecondaryStructureProvider.get(structure).value;
-  const all = units.map((unit) => getPolymerTraceFrames(unit, structure, false));
+  const all = units.map((unit) => getClosedPolymerTraceFrames(unit, structure));
   let count = 0;
   for (const f of all) count += f.count;
   // a point's residue: its polymer element's (the frames in their order); none of a coarse unit's, nor where unknown

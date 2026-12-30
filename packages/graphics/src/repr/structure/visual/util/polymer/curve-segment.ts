@@ -364,6 +364,7 @@ function setBinormal(
   binormalVectors[i3 + 2] = bz;
 }
 
+/** The sizes along the segment, from its point `offset` on (a chain's first is drawn from its middle) */
 export function interpolateSizes(
   state: CurveSegmentState,
   w0: number,
@@ -373,6 +374,7 @@ export function interpolateSizes(
   h1: number,
   h2: number,
   shift: number,
+  offset = 0,
 ) {
   const { widthValues, heightValues, linearSegments } = state;
 
@@ -387,5 +389,9 @@ export function interpolateSizes(
       widthValues[i] = lerp(w1, w2, t - shift1);
       heightValues[i] = lerp(h1, h2, t - shift1);
     }
+  }
+  if (offset > 0) {
+    widthValues.copyWithin(0, offset);
+    heightValues.copyWithin(0, offset);
   }
 }
