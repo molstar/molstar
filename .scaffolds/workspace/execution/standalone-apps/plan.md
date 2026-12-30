@@ -108,8 +108,11 @@ None left open that a lane waits for.
 
 | What | Command | Budget | Stage |
 |---|---|---|---|
+| `molstar-view.light.global.js` | as `molstar-view.global.js` | 2,250 kB gzipped; 2,129 at Stage 4 | 4 |
+| `mvs-story.light.global.js` | as `mvs-story.global.js` | 7,200,000 B; 2,187 kB gzipped at Stage 4 | 4 |
+| a small scene as one `.html` | `smoke/run.mjs app` | 4 MB; 2.9 at Stage 4, from 10.1 | 4 |
 | `mvs-story.global.js` | the package's build (`budgets.json`) | 2,500 kB gzipped, from 2,280 today | 2 |
-| `molstar-view.global.js` | `pnpm -C distributions/molstar run build` | its own, 3,200 kB, from 3,091 today | 1 |
+| `molstar-view.global.js` | `pnpm -C distributions/molstar run build` | its own, 3,200 kB, from 3,091 today; 3,180 at Stage 4 | 1 |
 | tasks done, Haiku and Sonnet | the runner of EVAL-1 | no figure before EVAL-1; set at Gate 1 | 1, 4 |
 | the viewer's start | its build | today's and at most 2 kB for the stub | 3 |
 
