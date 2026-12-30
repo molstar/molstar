@@ -8,7 +8,7 @@ import { runInNewContext } from 'node:vm';
 import { describe, expect, it } from 'vitest';
 import { unzip } from '@molstar/core/util/zip/zip';
 import { Task } from '@molstar/core/task';
-import { dataTable, inlinePage, inlineScript, readTable, tagsOf, zipFiles } from '../index.js';
+import { dataTable, inlinePage, inlineScript, readTable, tagsOf, templateFiles, zipFiles } from '../index.js';
 
 const bytes = (text: string) => new TextEncoder().encode(text);
 const text = (b: Uint8Array | undefined) => new TextDecoder().decode(b);
@@ -107,4 +107,15 @@ it('zips files by their paths', async () => {
   expect(zipped.length).toBeLessThan(500);
   const back = (await Task.create('', (ctx) => unzip(ctx, zipped.buffer)).run()) as Record<string, Uint8Array>;
   expect(text(back['a/b.txt'])).toBe('x'.repeat(1000));
+});
+
+describe('the page of a story of one’s own', () => {
+  it('says its words as words, and no source that nobody gave', () => {
+    const story = { title: 'A <b> & "c"', scene: 'my%20story.mvsj' };
+    const files = templateFiles('story', { version: '6.0.0', story });
+    expect(Object.keys(files)).toEqual(['index.html', 'style.css']);
+    expect(files['index.html']).toContain('<h1>A &lt;b&gt; &amp; &quot;c&quot;</h1>');
+    expect(files['index.html']).toContain('mvs-stories@6.0.0/');
+    expect(files['index.html']).not.toContain('1STP');
+  });
 });

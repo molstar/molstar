@@ -54,7 +54,8 @@ part of somebody's. The README is the element's contract.
   deck of slides that hears `→` too turns its slide.
 - **The wheel and a finger** are `mount`'s rule (`createStructCanvas`' `scroll: 'page'`).
 - **Under 760 px the text is under the scene, 640 px high**; under 560 px View and Export are in the menu (`⋯`). The
-  height is a rule of `:host`: any of the page's wins.
+  height is a rule of `:host`: any of the page's wins, a stretched one too (`flex: 1`): what is in it is laid out by
+  `inset: 0`, as a height of 100% of a stretched box is none.
 - **Whose reads**: `src` and `story` as `host`; what a document names as `file` under the `embedded` policy, the folder
   of `src` the page's own too (`config.security.folders`). Why: a page at `/lesson/1` and its story at `/data/` would
   fail on localhost and work online.

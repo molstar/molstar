@@ -92,6 +92,19 @@ bytes. The static imports alone gain nothing; the data named too, nothing measur
 **The default `mount` loads the sequence band's code (0.5 MB, 68 files) on every page**, also where no `mountSequence` shows it: the
 behavior that follows a load asks for it ahead. Fixed: `config.sequence.onDemand` (plugin `_spec/loading.md`, On demand).
 
+## Built, 2026-12-30 (Stage 2)
+
+- **A story was blank on desktop, drawn on a phone**: `.story { height: 100% }` in a host stretched by `flex: 1` is 0.
+  Fixed in the element (`inset: 0`), not in the template.
+- **`check` said a drawn story is empty**: its canvas has an `app` with no `ready`; `check` now waits for its words.
+- **A document that is not valid was packed without a word** (an unknown node): `pack` and `data` say so.
+- **An entry named by a variable** (`entry = '1hew'`) was not found; only `entry:` was.
+- **The story's picture stays white in a dark page** where its document names no ground (`choices.ts`: what its author saw).
+  The sample names one, dark, for both.
+- `camera.reset` shows all of it from the side the reader is on, not from the first one. Enough for a way back.
+- `--record` presses each button once, the page as it is after the one before: two pressed together are not tried.
+- Left: a build's `source/`; `.molsx` alone (stage 3).
+
 ## Found in passing
 
 - `MVSData.toMVSX` leaves out what a text names (`![](a.png)`, `!play-audio`) and the animation's addresses, and throws at

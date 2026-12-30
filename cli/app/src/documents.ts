@@ -49,8 +49,10 @@ export async function readDocument({ address, bytes }: Pick<DataFile, 'address' 
 }
 
 /** The files that a document reads, but for those in its own archive. */
-export async function namedByDocument(file: Pick<DataFile, 'address' | 'bytes'>): Promise<NamedFile[]> {
-  const { data, inside } = await readDocument(file);
+export function namedByDocument(
+  file: Pick<DataFile, 'address'>,
+  { data, inside }: Awaited<ReturnType<typeof readDocument>>,
+): NamedFile[] {
   const base = new URL(file.address, Page).href;
   const found = new Map<string, NamedFile>();
   for (const { address, by, step } of documentAddresses(data)) {

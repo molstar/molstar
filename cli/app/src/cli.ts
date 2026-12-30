@@ -10,7 +10,7 @@ import { basename, dirname, join, resolve } from 'node:path';
 import { parseArgs } from 'node:util';
 import { type DataLayout, inlinePage, zipFiles } from '@molstar/app-builder-extension';
 import { check, type CheckReport, type OpenedFrom } from './check.js';
-import { dataStep } from './data.js';
+import { dataStep, isAddress } from './data.js';
 import {
   type Files,
   filesUnder,
@@ -26,20 +26,30 @@ import {
 import { ExitCode, Failure, messageOf } from './failure.js';
 import { ModuleFile, molstarFiles, ScriptFile } from './molstar-files.js';
 import { pack, type PackReport } from './pack.js';
+import { record } from './record.js';
+import { StoryFile, storyFiles } from './story-files.js';
+import { newStep } from './template.js';
 
 export const Usage = `Usage: molstar-app <step> …
 
 Makes a web page that uses Mol* stand alone: Mol*, its data and its scripts with it, no network needed.
 
+  molstar-app new my-app                    a page to go on from: change it, then
   molstar-app pack my-app -o my-app.zip     all of it, to send or to put on the web
   molstar-app check my-app                  opens it with no network and says what is missing
 
 Steps:
-  pack <app> -o <out>       <app>: a folder with an index.html (one that a build made, too), or a page.
+  new <folder>              readable source, a sample to replace by what you want
+      --template <app|story>  app (default): places in a structure, a list beside the picture, by scripts of your own.
+                            story: a page around a MolViewSpec story, told in steps
+      --scene <file>        a story of your own, .mvsj or .mvsx
+  pack <app> -o <out>       <app>: a folder with an index.html (one that a build made, too), a page, or a story alone
+                            (.mvsj, .mvsx), which gets a page.
                             <out>: a folder, a .zip, or one .html
       --layout <file|modules>  file (default): opens by a double click and from any server.
                             modules: from a server only, a quicker first picture
       --data <what>         something more to pack, repeatable: an entry (1tup, AF-P04637-F1), an address, a file of the app
+      --record              runs it once with its network, presses its buttons, and packs what it read
       --allow-network       leave outside what cannot be read, instead of failing
       --no-source           leave the app's own source out of the package
       --molstar <folder>    another version's build/view
@@ -50,8 +60,9 @@ Steps:
       --timeout <seconds>   how long it has to draw (default 30)
 
 The parts of pack, for an app with a layout or a build of its own:
-  runtime <folder>          Mol*'s files, there (--layout, --molstar)
-  data <folder> <what>…     entries, addresses and files, with the table the page reads them by (--layout)
+  runtime <folder>          Mol*'s files, there (--layout, --molstar); --story: those of <mvs-story>
+  data <folder> <what>…     entries, addresses and files, with the table the page reads them by (--layout); of a story,
+                            what it names too. --record <page>: what that page reads as it runs
   inline <page> -o <out>    the page with its scripts, styles and pictures in one .html
   zip <folder> -o <out>     a .zip of it
 
@@ -75,6 +86,10 @@ const Options = {
   'no-source': { type: 'boolean' },
   molstar: { type: 'string' },
   condition: { type: 'string', multiple: true },
+  record: { type: 'boolean' },
+  story: { type: 'boolean' },
+  template: { type: 'string' },
+  scene: { type: 'string' },
   from: { type: 'string' },
   screenshot: { type: 'string' },
   browser: { type: 'string' },
@@ -88,10 +103,11 @@ const parse = (argv: readonly string[]) => parseArgs({ args: [...argv], options:
 
 /** What each step takes. */
 const Takes: Readonly<Record<string, readonly (keyof Values)[]>> = {
-  pack: ['output', 'layout', 'data', 'allow-network', 'no-source', 'molstar', 'condition'],
+  new: ['template', 'scene'],
+  pack: ['output', 'layout', 'data', 'record', 'browser', 'allow-network', 'no-source', 'molstar', 'condition'],
   check: ['from', 'screenshot', 'browser', 'timeout'],
-  runtime: ['layout', 'molstar'],
-  data: ['layout', 'allow-network'],
+  runtime: ['layout', 'molstar', 'story'],
+  data: ['layout', 'record', 'browser', 'allow-network'],
   inline: ['output'],
   zip: ['output'],
 };
@@ -117,12 +133,32 @@ function outputOf(values: Values, extension?: RegExp): string {
   return values.output;
 }
 
+const folderOf = async (page: string) => ((await isFolder(page)) ? page : dirname(page));
+
 function one(positionals: readonly string[], what: string): string {
   if (positionals.length !== 1) throw usage(positionals.length ? `One ${what} at a time` : `Name the ${what}`);
   return positionals[0];
 }
 
 const Steps: Readonly<Record<string, (positionals: readonly string[], values: Values) => Promise<Said>>> = {
+  async new(positionals, values) {
+    const folder = one(positionals, 'folder');
+    const { scene, template = scene ? 'story' : 'app' } = values;
+    if (template !== 'app' && template !== 'story') throw usage(`--template is app or story, not '${template}'`);
+    if (scene && template !== 'story') throw usage('--scene is for --template story');
+    const files = [...(await newStep(folder, template, scene)).keys()].sort();
+    const first = {
+      app: 'places.js has what it says and shows: change that first. app.js is how it works, style.css how it looks.',
+      story: scene
+        ? 'index.html has the words around the story, style.css how it looks.'
+        : 'story.mvsj has the steps, their words and scenes; index.html the words around them, style.css how it looks.',
+    }[template];
+    return {
+      text: `${folder}: ${files.join(', ')}\n${first}\nIt is a version to go on from. Then:\n  molstar-app pack ${folder} -o ${folder}-packed\n  molstar-app check ${folder}-packed\n`,
+      json: { folder, template, files },
+    };
+  },
+
   async pack(positionals, values) {
     const report = await pack({
       app: one(positionals, 'app'),
@@ -131,6 +167,8 @@ const Steps: Readonly<Record<string, (positionals: readonly string[], values: Va
       data: values.data ?? [],
       source: !values['no-source'],
       allowNetwork: values['allow-network'],
+      ...(values.record ? { record: true } : {}),
+      ...(values.browser ? { browser: values.browser } : {}),
       ...(values.molstar ? { molstar: values.molstar } : {}),
       ...(values.condition ? { conditions: values.condition } : {}),
     });
@@ -158,10 +196,13 @@ const Steps: Readonly<Record<string, (positionals: readonly string[], values: Va
     const layout = layoutOf(values.layout);
     // (as the page beside the folder names it)
     const from = basename(resolve(folder));
-    const { files, version } = await molstarFiles(layout, values.molstar);
+    const { files, version = 'as given' } = values.story
+      ? await storyFiles(layout, values.molstar)
+      : await molstarFiles(layout, values.molstar);
     // (over an older one of its own, never over what somebody has there)
     const has = async (name: string) => !!(await readIf(join(resolve(folder), name)));
-    if (!(await has(ModuleFile)) && !(await has(ScriptFile)))
+    const ours = values.story ? [StoryFile.file, StoryFile.modules] : [ModuleFile, ScriptFile];
+    if (!(await Promise.all(ours.map(has))).includes(true))
       for (const name of files.keys())
         if (await has(name))
           throw usage(
@@ -169,8 +210,12 @@ const Steps: Readonly<Record<string, (positionals: readonly string[], values: Va
             'Give it a folder of its own: my-app/molstar.',
           );
     await writeInto(resolve(folder), files);
-    const lines =
-      layout === 'file'
+    const lines = values.story
+      ? [
+          `<script ${layout === 'file' ? 'defer' : 'type="module"'} src="${from}/${StoryFile[layout]}"></script>`,
+          '<mvs-story src="story.mvsj"></mvs-story>',
+        ]
+      : layout === 'file'
         ? [`<script src="${from}/${ScriptFile}"></script>`, 'const { mount, structure, show } = molstar;']
         : [`import { mount, structure, show } from './${from}/${ModuleFile}';`];
     return {
@@ -180,20 +225,33 @@ const Steps: Readonly<Record<string, (positionals: readonly string[], values: Va
   },
 
   async data(positionals, values) {
-    const [folder, ...named] = positionals;
+    const isRecord = !!values.record;
+    const [folder, ...given] = positionals;
+    if (isRecord && given.length !== 1)
+      throw usage('data <folder> --record <page>: one page, which runs from a server');
+    const seen = isRecord
+      ? await record({ page: given[0], ...(values.browser ? { browser: values.browser } : {}) })
+      : undefined;
+    const page = isRecord ? await folderOf(given[0]) : '';
+    const named = seen ? seen.read.map((r) => (isAddress(r) ? r : join(page, r))) : given;
+    if (seen && !named.length)
+      return { text: `${given[0]} read no data as it ran\n`, json: { folder, files: [], ...seen } };
     if (!folder || !named.length)
       throw usage('Name the folder, then what goes in it: molstar-app data my-app/data 1tup');
-    const { files, missed, line } = await dataStep({
+    const { files, missed, issues, line } = await dataStep({
       folder,
       named,
       layout: layoutOf(values.layout),
       ...(values['allow-network'] ? { allowNetwork: true } : {}),
     });
-    const left = missed.map((m) => `  NOT IN IT: ${m.why}\n`).join('');
+    const ran = seen
+      ? `Run once, ${seen.pressed.length} buttons pressed.\n${seen.live.map((l) => `  NOT IN IT: ${l}, asked of a server\n`).join('')}${seen.errors.map((e) => `  as it ran: ${e}\n`).join('')}`
+      : '';
+    const left = [...missed.map((m) => `NOT IN IT: ${m.why}`), ...issues].map((l) => `  ${l}\n`).join('');
     const list = files.map((f) => ({ address: f.address, size: f.bytes.length }));
     return {
-      text: `In ${folder}:\n${list.map((f) => `  ${f.address} (${sizeWord(f.size)})`).join('\n')}\n${left}In the page, before the script of Mol*:\n  ${line}\n`,
-      json: { folder, files: list, missed, line },
+      text: `${ran}In ${folder}:\n${list.map((f) => `  ${f.address} (${sizeWord(f.size)})`).join('\n')}\n${left}In the page, before the script of Mol*:\n  ${line}\n`,
+      json: { folder, files: list, missed, issues, line, ...(seen ? { ran: seen } : {}) },
     };
   },
 

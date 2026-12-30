@@ -9,7 +9,8 @@
 import { readdir } from 'node:fs/promises';
 import { basename, dirname, isAbsolute, join, posix as posixPath, relative, resolve } from 'node:path';
 import { type DataFile, type DataLayout, dataTable, readTable } from '@molstar/app-builder-extension';
-import { isDocument, namedByDocument } from './documents.js';
+import { MVSData } from '@molstar/mvs-builder';
+import { isDocument, namedByDocument, readDocument } from './documents.js';
 import { download, isFolder, isIn, posix, readIf, writeInto } from './disk.js';
 import { type EntryReader, isEntry, readEntries } from './entries.js';
 import { ExitCode, Failure, messageOf } from './failure.js';
@@ -64,13 +65,19 @@ export interface MissedFile {
 export async function filesOfDocuments(
   files: readonly DataFile[],
   local: (address: string) => Promise<Uint8Array | undefined>,
-): Promise<{ files: (DataFile & { readonly by: string })[]; missed: MissedFile[] }> {
+): Promise<{ files: (DataFile & { readonly by: string })[]; missed: MissedFile[]; issues: string[] }> {
   const known = new Set(files.map((f) => f.address));
   const named = new Map<string, string>();
   const missed: MissedFile[] = [];
+  /** What is wrong with a document, which no page would show. */
+  const issues: string[] = [];
   for (const file of files.filter((f) => isDocument(f.address))) {
     try {
-      for (const { address, by } of await namedByDocument(file))
+      const document = await readDocument(file);
+      const wrong = MVSData.validationIssues(document.data)?.map((i) => i.trim()) ?? [];
+      if (wrong.length)
+        issues.push(`${file.address} is not right, so nothing of it is shown: ${wrong.slice(0, 4).join(' ')}`);
+      for (const { address, by } of namedByDocument(file, document))
         if (!known.has(address) && !named.has(address)) named.set(address, by);
     } catch (e) {
       missed.push({ address: file.address, why: messageOf(e) });
@@ -88,7 +95,9 @@ export async function filesOfDocuments(
       return undefined;
     }),
   );
-  return { files: read.filter((f) => f !== undefined), missed };
+  // (they come as their reads end: the same words each time)
+  missed.sort((a, b) => (a.address < b.address ? -1 : 1));
+  return { files: read.filter((f) => f !== undefined), missed, issues };
 }
 
 export interface DataStep {
@@ -105,7 +114,11 @@ export async function dataStep({ folder, named, layout, allowNetwork, entries }:
   const at = resolve(folder);
   const page = dirname(at);
   const given = await readNamed(named, { from: process.cwd(), page, ...(entries ? { entries } : {}) });
-  const { files: more, missed } = await filesOfDocuments(given, async (address) => {
+  const {
+    files: more,
+    missed,
+    issues,
+  } = await filesOfDocuments(given, async (address) => {
     const path = resolve(page, address);
     return isIn(page, path) ? readIf(path) : undefined;
   });
@@ -130,7 +143,7 @@ export async function dataStep({ folder, named, layout, allowNetwork, entries }:
     own.filter((n) => !ours.has(n)),
   );
   await writeInto(at, new Map(made.files));
-  return { files, missed, line: `<script src="${basename(at)}/files.js"></script>` };
+  return { files, missed, issues, line: `<script src="${basename(at)}/files.js"></script>` };
 }
 
 /** What Mol* and pages read, by the end of its name. */
@@ -208,7 +221,7 @@ export async function findData(
     const isListed = /\bids["']?\s*:\s*\[\s*$/.test(before) || (list >= 0 && /^\s*,\s*$/.test(code.slice(list, start)));
     list = isListed ? end : -1;
     const isNamed = /\bstructure\(\s*$/.test(before);
-    if (isNamed || isListed || /\bentry["']?\s*:\s*$/.test(before)) {
+    if (isNamed || isListed || /\bentry["']?\s*[:=]\s*$/.test(before)) {
       if (isEntry(text)) (isNamed || /\D/.test(text) ? entries : perhaps).add(text);
     }
     // (`{id}`: a pattern, not an address)

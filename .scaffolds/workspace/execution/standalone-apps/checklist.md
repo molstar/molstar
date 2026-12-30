@@ -30,10 +30,10 @@ Stage 1: an app, packed
 
 Stage 2: stories and templates
 
-- [ ] **ADDRESSES** (normal) every address of a document (texts, on-load commands, animation); each failure told
-- [ ] **STORY-SCRIPT** (small) `build/mvs-story.global.js`, its budget; `<mvs-story>` reads packed files
-- [ ] **TEMPLATES** (normal) `new` with `app` and `story`; a scene alone given to `pack`; the note for the next agent; `source/`
-- [ ] TEMPLATES: `data --record`
+- [x] **ADDRESSES** (normal) every address of a document (texts, on-load commands, animation); each failure told
+- [x] **STORY-SCRIPT** (small) `build/mvs-story.global.js`, its budget; `<mvs-story>` reads packed files
+- [x] **TEMPLATES** (normal) `new` with `app` and `story`; a scene alone given to `pack`; the note for the next agent; `source/`
+- [x] TEMPLATES: `data --record`
 - [ ] GATE 2: the templates, desktop and phone, light and dark
 
 Stage 3: out of the viewer

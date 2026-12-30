@@ -36,11 +36,11 @@ an app it knows nothing of. The agent keeps its files, its layout and its build.
 | Step | What it does | What it touches |
 |---|---|---|
 | `runtime <folder> [--layout file\|modules] [--story]` | Mol\*'s files copied there, with their licences; prints the lines that load them | that folder |
-| `data <folder> <entry, address or file>…` | the files read and written with their table (§3); `--from <document, session or page>`: those it names; `--record <page>`: those it reads as it runs | that folder |
+| `data <folder> <entry, address or file>…` | the files read and written with their table (§3), and those that a document (`.mvsj`, `.mvsx`) names; `--record <page>`: those it reads as it runs | that folder |
 | `check <page or folder>` | opens it in an installed browser with the network off: what it asked for, what failed, whether it drew; for each thing missing, the step to run | nothing |
 | `zip <folder>`, `inline <page>` | a `.zip`; one `.html` | the file it writes |
 | `new <folder> [--template app\|story] [--scene <file>]` | readable source to go on from | a new folder |
-| **`pack <app> -o <out>`** | the full solution: bundle (§2), `runtime`, `data`, then a folder, a `.zip` or an `.html`. `<app>`: a folder with an `index.html`, an `.html`, a built `dist/`, or a scene alone (`.mvsj`, `.mvsx`, `.molsx`), which gets the story template | `<out>`; never the app |
+| **`pack <app> -o <out>`** | the full solution: bundle (§2), `runtime`, `data`, then a folder, a `.zip` or an `.html`. `<app>`: a folder with an `index.html`, an `.html`, a built `dist/`, or a scene alone (`.mvsj`, `.mvsx`; `.molsx` with stage 3), which gets the story template | `<out>`; never the app |
 
 - **`pack` is only the steps in order**: no option that a step lacks, so where it does not fit an app, the agent takes the
   steps and does the rest itself. A step changes nobody's HTML or code: it prints the line to write.

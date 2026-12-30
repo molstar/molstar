@@ -4,6 +4,7 @@
 be sent to somebody, opened by a double click with no network, or put on any web host.
 
 ```sh
+npx @molstar/app-cli new my-app                  # a page to go on from, if you have none
 npx @molstar/app-cli pack my-app -o my-app.zip   # all of it
 npx @molstar/app-cli check my-app                # opens a page with no network, says what is missing
 ```
@@ -18,16 +19,24 @@ The page is yours: its HTML, its scripts, its look. It needs no build, and is on
 </script>
 ```
 
+**`new` writes readable source**, a sample to replace by what you want: places in a structure with a list beside the
+picture (`--template app`, the default; `places.js` has what it says and shows), or a page around a MolViewSpec story
+(`--template story`; your own with `--scene my.mvsj`).
+
 `pack` bundles its scripts (TypeScript, npm packages, imports by address), brings in outside styles and pictures, and
 packs the entries, addresses and files its code names. What a script puts together as it runs is not found by reading
-it: `check` names it, and `--data` packs it.
+it: `check` names it, and `--data` packs it; `--record` runs the app once in a browser with its network, presses its
+buttons, and packs what it read. Of a MolViewSpec document, every file that it names goes in: structures, pictures and
+sounds.
 
 | You want                                | Do                                                                          |
 | --------------------------------------- | --------------------------------------------------------------------------- |
 | to send it                              | `pack my-app -o my-app.zip`; "unzip it, then open index.html"               |
 | one file                                | `pack my-app -o my-app.html`                                                |
 | a web site with a quicker first picture | `pack my-app -o site --layout modules`; opens from a server only            |
+| a MolViewSpec story by itself           | `pack my.mvsj -o my-story` (or `.mvsx`): it gets a page                     |
 | something its code computes             | `--data 1tup`, `--data AF-P04637-F1`, `--data https://…`, `--data ./my.cif` |
+| what it reads found for you             | `--record`                                                                  |
 | an app with a build of its own          | build it, then `pack dist -o site`                                          |
 | to keep your layout and your build      | the parts alone: `runtime`, `data`, `inline`, `zip`                         |
 
@@ -35,17 +44,21 @@ it: `check` names it, and `--data` packs it.
 changed since; a web host's own (`CNAME`, `.git`) and what you put beside them stay. Files whose names start with a dot,
 keys and `node_modules` are left out of `source/`; of a page given alone (`pack talk.html`), only what it uses goes in.
 
+**For whoever goes on from it**, a package has the app as it was written in `source/`, and `HOW-TO-CHANGE.md` says how
+it is packed again. `--no-source` leaves both out.
+
 **How large it is follows from what you import.** Measured with one structure, as a visitor's browser takes it:
 
 | The app imports                                                                                 | Size   |
 | ----------------------------------------------------------------------------------------------- | ------ |
 | `molstar`, or its CDN address: the ready-made file, nothing to install                          | 3.3 MB |
 | `@molstar/parts-extension`: parts and MolViewSpec, the same picture as with `molstar`           | 2.3 MB |
+| `<mvs-story>` alone                                                                             | 2.3 MB |
 | `createStructCanvas` of `@molstar/struct-viewer/canvas`: Mol\*'s own look, no `show` or `color` | 1.8 MB |
 
 `check` needs an installed Chrome, Chromium or Edge. It tells what each picture shows in words, whether anything is
 drawn in it, and the step for each thing missing. It presses no buttons, so data that a press reads is yours to name
-(`--data`).
+(`--data`) or to record (`--record`, which leaves alone what sends a form and what is in a shadow root).
 
 **The first version is a start.** Before you call it done, press every button, turn the picture, and look at it on a
 phone's width. Easily missed: a way back to the whole picture after a click that zooms in, which says so

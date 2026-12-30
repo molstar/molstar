@@ -90,7 +90,11 @@ export interface BrowserPage {
 }
 
 /** Runs `work` with a new page in a browser of its own, whose profile goes with it. */
-export async function withPage<T>(path: string, work: (page: BrowserPage) => Promise<T>): Promise<T> {
+export async function withPage<T>(
+  path: string,
+  work: (page: BrowserPage) => Promise<T>,
+  { hasNetwork = false }: { readonly hasNetwork?: boolean } = {},
+): Promise<T> {
   const profile = await mkdtemp(join(tmpdir(), 'molstar-app-'));
   let child: ChildProcess | undefined;
   let socket: WebSocket | undefined;
@@ -129,7 +133,7 @@ export async function withPage<T>(path: string, work: (page: BrowserPage) => Pro
         ...(process.platform === 'linux' ? ['--disable-dev-shm-usage'] : []),
         ...(process.platform === 'linux' && process.getuid?.() === 0 ? ['--no-sandbox'] : []),
         // no name is looked up: what a page asks of the network fails, whoever asks it (a worker too)
-        '--host-resolver-rules=MAP * ~NOTFOUND , EXCLUDE 127.0.0.1',
+        ...(hasNetwork ? [] : ['--host-resolver-rules=MAP * ~NOTFOUND , EXCLUDE 127.0.0.1']),
         'about:blank',
       ],
       { stdio: ['ignore', 'ignore', 'pipe'] },

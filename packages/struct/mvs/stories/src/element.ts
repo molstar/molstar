@@ -100,7 +100,8 @@ const Tall = 760;
 const sheetOf = (isTall: boolean) =>
   `:host { display: block; position: relative; height: ${isTall ? 640 : 480}px; }
 :host([hidden]) { display: none !important; }
-.story { height: 100%; }
+/* (not a height of 100%: of a box that the page stretches, by flex: 1 or a min-height, that is none) */
+.story { position: absolute; inset: 0; }
 .story[hidden] { display: none; }
 .coming { position: absolute; inset: 0; display: grid; place-content: center; opacity: 0.7; pointer-events: none; }
 .why { margin-top: 0.5em; }

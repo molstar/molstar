@@ -13,3 +13,6 @@ export type { EntryReader } from './entries.js';
 export { ExitCode, Failure } from './failure.js';
 export { molstarFiles, type MolstarFiles } from './molstar-files.js';
 export { pack, type PackedItem, type PackOptions, type PackReport } from './pack.js';
+export { record, type Recorded, type RecordOptions } from './record.js';
+export { storyFiles, type StoryFiles } from './story-files.js';
+export { newApp } from './template.js';

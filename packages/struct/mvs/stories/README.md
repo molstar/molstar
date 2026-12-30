@@ -85,8 +85,10 @@ page's own font.
 from the page's own address** (`?story=…`): then anybody's link chooses it; use the `iframe`. What a story names is its
 author's word: public `https:` addresses, and the files in the folder of `src` or of the page.
 
-- **`src` on another server** needs CORS there. **A page opened from the disk** (`file://`) cannot read files: serve its
-  folder, or set `story`.
+- **`src` on another server** needs CORS there. **A page opened from the disk** (`file://`) cannot read files, nor load
+  a module: `npx @molstar/app-cli pack my.mvsj -o my-story` makes a page that opens from it, with the story's files in
+  it. Or serve its folder.
+- **`build/mvs-story.global.js`** is the element as one plain script, for a page that has to be such a file.
 - **A strict Content-Security-Policy** needs: `script-src https://cdn.jsdelivr.net`; `connect-src` the hosts of the
   story and of its structures; `img-src` and `media-src` `blob:` `data:` and the hosts of its pictures and sounds.
 

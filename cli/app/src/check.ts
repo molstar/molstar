@@ -20,6 +20,7 @@ import { isFolder, isIn, readIf, writeOne } from './disk.js';
 import { isEntry } from './entries.js';
 import { ExitCode, Failure } from './failure.js';
 import { molstarAddress } from './molstar-files.js';
+import { storyAddress } from './story-files.js';
 
 export type OpenedFrom = 'disk' | 'server';
 
@@ -80,9 +81,9 @@ export async function check(options: CheckOptions): Promise<CheckReport> {
   return { ok: opened.every((o) => o.ok), opened, notes, next: nextOf(opened, isSource) };
 }
 
-const Late = Symbol('late');
+export const Late = Symbol('late');
 /** What the page or the browser answers in time; a script that never ends lets neither. */
-async function inTime<T>(work: Promise<T>, ms: number): Promise<T | typeof Late> {
+export async function inTime<T>(work: Promise<T>, ms: number): Promise<T | typeof Late> {
   let timer: NodeJS.Timeout | undefined;
   const late = new Promise<typeof Late>((done) => (timer = setTimeout(() => done(Late), ms)));
   try {
@@ -94,7 +95,7 @@ async function inTime<T>(work: Promise<T>, ms: number): Promise<T | typeof Late>
 }
 
 /** Serves the page's folder below a path of its own, as a project's page is on GitHub. */
-async function serve(folder: string) {
+export async function serve(folder: string) {
   const at = '/some/folder/';
   const server = createServer(async (request, response) => {
     let path = '';
@@ -134,7 +135,7 @@ async function open(browser: string, page: string, from: OpenedFrom, o: CheckOpt
 }
 
 /** In the page: once every picture is there or has failed, what each shows and where it is. */
-const Look = `(async () => {
+export const Look = `(async () => {
   const wait = (ms) => new Promise((r) => setTimeout(r, ms));
   const until = Date.now() + TIMEOUT;
   const all = (root, out = []) => {
@@ -151,6 +152,9 @@ const Look = `(async () => {
     }
     return out;
   };
+  // (a story is drawn as it comes near the window)
+  const story = document.querySelector('mvs-story');
+  if (story && !all(document).length) story.scrollIntoView({ block: 'center' });
   let found = [];
   // a page may make its picture late (after its own files are read)
   while (!found.length && Date.now() < Math.min(until, Date.now() + 1e9)) {
@@ -167,7 +171,14 @@ const Look = `(async () => {
     ]);
     const issues = result === 'late' ? ['it was not ready in time'] : (Array.isArray(result) ? result : [result])
       .filter((r) => r && r.ok === false).flatMap((r) => (r.issues?.length ? r.issues : [r]).map((i) => i.message ?? 'it failed'));
-    const text = await Promise.race([e.molstar.describe(), wait(5000).then(() => '')]);
+    const describe = () => Promise.race([e.molstar.describe(), wait(5000).then(() => '')]);
+    let text = await describe();
+    // (a story says by itself when it is there, or why not)
+    const failed = () => [...e.getRootNode().querySelectorAll('[role=alert]')].some((a) => a.textContent.trim());
+    while (e.getRootNode().host?.localName === 'mvs-story' && text.startsWith('Nothing is shown') && Date.now() < until && !failed()) {
+      await wait(200);
+      text = await describe();
+    }
     return { text, issues };
   };
   const shows = await Promise.all(found.map(say));
@@ -345,7 +356,8 @@ function nextOf(opened: readonly Opened[], isSource: boolean): string[] {
       `${name} is not beside the page: put it in the app's folder, then pack again (a file only its scripts put together: with --data ./${name}).`,
     );
   for (const address of asked) {
-    if (molstarAddress(address)) next.add('Mol* is read from the network: molstar-app pack <app> -o <out> puts it in.');
+    if (molstarAddress(address) || storyAddress(address))
+      next.add('Mol* is read from the network: molstar-app pack <app> -o <out> puts it in.');
     else if (/\.(?:m?js|css|woff2?|ttf)(?:[?#]|$)/i.test(address) || /fonts\.googleapis/.test(address))
       next.add(
         `${address} is read from the network: name it in the page's HTML or by an import, and pack brings it in.`,

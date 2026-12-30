@@ -7,7 +7,8 @@
 // `pack`: the steps in order over an app's folder. Everything is made in memory and written last, so a pack that fails
 // leaves nothing; the app itself is only read.
 
-import { realpath } from 'node:fs/promises';
+import { mkdtemp, realpath, rm } from 'node:fs/promises';
+import { tmpdir } from 'node:os';
 import { basename, dirname, join, posix, relative, resolve } from 'node:path';
 import {
   type DataFile,
@@ -19,6 +20,8 @@ import {
   filePath,
   inlinePage,
   mediaType,
+  NoteFile,
+  noteText,
   readTable,
   type Tag,
   tagsOf,
@@ -60,10 +63,12 @@ import {
 import type { EntryReader } from './entries.js';
 import { ExitCode, Failure, messageOf } from './failure.js';
 import { type MolstarFiles, molstarAddress, molstarFiles, ScriptFile } from './molstar-files.js';
+import { record } from './record.js';
 import { StoryFile, StoryFolder, storyAddress, storyFiles } from './story-files.js';
+import { isScene, withScenePage } from './template.js';
 
 export interface PackOptions {
-  /** A folder with an `index.html`, or a page. */
+  /** A folder with an `index.html`, a page, or a MolViewSpec document alone. */
   readonly app: string;
   /** A folder, a `.zip` or an `.html`. */
   readonly out: string;
@@ -72,6 +77,10 @@ export interface PackOptions {
   readonly data?: readonly string[];
   /** Keep the app's source in the package (default true; never in an `.html`). */
   readonly source?: boolean;
+  /** Run it once in a browser with its network, press its buttons, and pack what it read too. */
+  readonly record?: boolean;
+  /** The browser of `record`. */
+  readonly browser?: string;
   /** What cannot be read stays outside, told, instead of failing the pack. */
   readonly allowNetwork?: boolean;
   /** A folder `build/view` of `molstar`, instead of the command's own. */
@@ -116,7 +125,39 @@ const encode = (text: string) => new TextEncoder().encode(text);
 const asText = (bytes: Uint8Array) => new TextDecoder().decode(bytes);
 const OutsideApp = Symbol('outside the app');
 
+/** Packs an app, or a scene alone in a page of its own. */
 export async function pack(options: PackOptions): Promise<PackReport> {
+  if (isScene(options.app) && !(await isFolder(options.app)))
+    return withScenePage(options.app, (app) => pack({ ...options, app }));
+  if (!options.record) return packApp(options);
+  // as it runs once packed, but for the data it lacks: an app as written may need the bundling to run at all
+  const trial = await mkdtemp(join(tmpdir(), 'molstar-app-trial-'));
+  try {
+    const { record: _, ...rest } = options;
+    await packApp({ ...rest, out: join(trial, 'app'), layout: 'file', source: false, allowNetwork: true });
+    const { read, live, pressed, errors } = await record({
+      page: join(trial, 'app'),
+      ...(options.browser ? { browser: options.browser } : {}),
+    });
+    const report = await packApp({ ...rest, data: [...new Set([...(options.data ?? []), ...read])] });
+    const words = pressed.length
+      ? `${pressed.length} of its buttons pressed: ${pressed.slice(0, 8).join(', ')}`
+      : 'no button in it';
+    return {
+      ...report,
+      notes: [
+        ...report.notes,
+        `Run once, ${words}. It read ${read.length ? read.join(', ') : 'nothing more'}.`,
+        ...live.map((l) => `It asked a server for ${l}, which no package has.`),
+        ...errors.map((e) => `As it ran: ${e}`),
+      ],
+    };
+  } finally {
+    await rm(trial, { recursive: true, force: true });
+  }
+}
+
+async function packApp(options: PackOptions): Promise<PackReport> {
   const { out, allowNetwork = false } = options;
   const kind = /\.zip$/i.test(out) ? 'zip' : /\.html?$/i.test(out) ? 'html' : 'folder';
   const layout = options.layout ?? 'file';
@@ -129,7 +170,7 @@ export async function pack(options: PackOptions): Promise<PackReport> {
   const isDir = await isFolder(app);
   const page = isDir ? join(app, 'index.html') : app;
   if (!isDir && !/\.html?$/i.test(app))
-    throw new Failure(`${options.app} is no folder and no .html page`, ExitCode.Usage);
+    throw new Failure(`${options.app} is no folder, no .html page and no scene (.mvsj, .mvsx)`, ExitCode.Usage);
   const read = await readIf(page);
   if (!read)
     throw new Failure(`${page} is not there`, ExitCode.Usage, [
@@ -589,6 +630,7 @@ export async function pack(options: PackOptions): Promise<PackReport> {
   );
   for (const { address, bytes, by } of named.files)
     data.set(address, { file: { address, bytes, type: mediaType(address) }, from: by });
+  notes.push(...named.issues);
   for (const { address, why } of named.missed) miss(address, why);
   if (failed.length)
     throw new Failure(
@@ -649,13 +691,19 @@ export async function pack(options: PackOptions): Promise<PackReport> {
           );
       source = [...kept.keys()].filter(isUsed).sort();
       for (const name of source) add(`source/${name}`, kept.get(name)!);
+      // (a page of another name than index.html is packed by its own)
+      if (isDir && !files.has(NoteFile)) {
+        const names = (options.data ?? []).map((d) => ` --data '${d.replaceAll("'", "'\\''")}'`).join('');
+        const how = `${layout === 'modules' ? ' --layout modules' : ''}${names}`;
+        add(NoteFile, encode(noteText({ options: how, data: packed.map((d) => d.file.address) })));
+      }
     }
     add('.nojekyll', new Uint8Array());
     files.set(Mark, markOf(files, { layout, data: packed.map((d) => d.file.address) }));
     result = files;
   }
 
-  const shown = [...files].filter(([name]) => !name.startsWith('source/') && name !== Mark);
+  const shown = [...files].filter(([name]) => !name.startsWith('source/') && name !== Mark && name !== NoteFile);
   let size: number;
   if (typeof result === 'string') {
     await writePage(out, result);

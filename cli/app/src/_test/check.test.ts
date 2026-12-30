@@ -12,6 +12,7 @@ import { join } from 'node:path';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { findBrowser } from '../browser.js';
 import { check } from '../check.js';
+import { record } from '../record.js';
 
 // `check` in an installed browser (skipped without one): what it says of pages that are whole and of ones that are not.
 // The picture is a stand-in that says what Mol*'s own element says.
@@ -78,4 +79,19 @@ describe.skipIf(!browser)('check', () => {
     const odd = await look(`<img src="100%.png">${picture(Rainbow)}`, { from: 'server' });
     expect(odd.opened[0].missing).toEqual(['100%.png']);
   }, 60_000);
+
+  it('a run is recorded: what it reads as it opens and as each button is pressed, not what it sends', async () => {
+    await writeFile(join(folder, 'a.csv'), 'a');
+    await writeFile(join(folder, 'b.json'), '{}');
+    await writeFile(
+      join(folder, 'index.html'),
+      `<!DOCTYPE html><button id="b">B</button><button id="p">Ask</button><button disabled id="n">No</button>
+<script>fetch(['a', 'csv'].join('.')); b.onclick = () => fetch(['b', 'json'].join('.'));
+p.onclick = () => fetch('/ask', { method: 'POST' }); n.onclick = () => fetch('n')</script>`,
+    );
+    const said = await record({ page: folder, timeout: 8000 });
+    expect(said.read).toEqual(['./a.csv', './b.json']);
+    expect(said.live).toEqual([expect.stringMatching(/ask \(POST\)$/)]);
+    expect(said.pressed).toEqual(['B', 'Ask']);
+  });
 });

@@ -22,3 +22,12 @@ export {
 } from './page.js';
 export { type DataFile, dataTable, type DataLayout, type DataTable, readTable } from './table.js';
 export { zipFiles } from './zip.js';
+export {
+  NoteFile,
+  type NoteOptions,
+  noteText,
+  type StoryPage,
+  templateFiles,
+  type TemplateName,
+  type TemplateOptions,
+} from './templates/index.js';

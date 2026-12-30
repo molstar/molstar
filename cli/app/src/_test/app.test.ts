@@ -530,7 +530,7 @@ describe('a story', () => {
     await rm(join(folder, 'app/data/one.cif'));
     await rm(join(folder, 'app/data/pictures/a.png'));
     await expect(packIt()).rejects.toThrow(
-      /a\.png, named by the text of step "one" of \.\/data\/s\.mvsj, is not there\n.*one\.cif, named by step "one"/,
+      /one\.cif, named by step "one" of \.\/data\/s\.mvsj, is not there\n.*a\.png, named by the text of step "one"/,
     );
     await expect(readdir(join(folder, 'out'))).rejects.toThrow();
   });
@@ -554,5 +554,64 @@ describe('a story', () => {
     await rm(join(folder, 'app/data/one.cif'));
     expect(await main(['data', join(folder, 'app/other'), join(folder, 'app/data/s.mvsj')], io)).toBe(4);
     expect(said.join()).toContain('./data/one.cif, named by step');
+  });
+
+  it('alone: it gets a page, with the files beside it; a document that is wrong is told', async () => {
+    await put(StoryApp);
+    const report = await packIt({ app: join(folder, 'app/data/s.mvsj') });
+    expect(report.data.map((d) => d.name)).toEqual(['./one.cif', './pictures/a.png', './s.mvsj']);
+    expect(await read('out/index.html')).toMatch(/<title>S<\/title>[^]*<mvs-story src="s.mvsj">/);
+    expect(await read('out/source/one.cif')).toBe('data_one');
+
+    await put({ 'data/s.mvsj': Story.replaceAll('"download"', '"downlode"') });
+    const { notes } = await packIt({ app: join(folder, 'app/data/s.mvsj') });
+    expect(notes.join()).toContain('Unknown node kind "downlode"');
+  });
+});
+
+describe('new', () => {
+  const run = async (...line: string[]) => {
+    const said: string[] = [];
+    const io = { out: (t: string) => said.push(t), err: (t: string) => said.push(t) };
+    return { code: await main(line, io), said: said.join('') };
+  };
+
+  it('each template is packed as it is, whole, with a note for who goes on from it', async () => {
+    const names = ['color', 'createMount', 'distance', 'focus', 'label', 'MolViewSpec', 'Parts', 'show', 'structure'];
+    await put({ 'molstar-view.js': `export{${names.map((n) => `a as ${n}`).join()}}from"./chunks/x.js";` }, 'mol/view');
+    for (const template of ['app', 'story'] as const) {
+      const at = join(folder, template);
+      expect((await run('new', at, '--template', template)).code).toBe(0);
+      const fetched = globalThis.fetch;
+      globalThis.fetch = async () => new Response('data_1STP');
+      try {
+        const report = await packIt({ app: at, out: join(folder, `${template}-out`) });
+        expect(report).toMatchObject({ left: [], story: template === 'story' });
+        expect(report.data.map((d) => d.name).join()).toContain(template === 'app' ? '1hew.bcif' : '1stp.bcif');
+      } finally {
+        globalThis.fetch = fetched;
+      }
+      expect(await read(`${template}-out/HOW-TO-CHANGE.md`)).toContain('pack source -o ../changed ');
+    }
+  });
+
+  it('writes in a new folder only, and says what it cannot do', async () => {
+    await put(App);
+    expect(await run('new', join(folder, 'app'))).toMatchObject({
+      code: 2,
+      said: expect.stringContaining('nothing is written'),
+    });
+    expect(await read('app/index.html')).toBe(Page);
+    await put({ 's.molsx': 'x' });
+    expect((await run('new', join(folder, 'b'), '--scene', join(folder, 'app/s.molsx'))).said).toContain('MolViewSpec');
+    expect((await run('new', join(folder, 'b'), '--template', 'c')).code).toBe(2);
+  });
+
+  it('no note without the source, nor over a file of the app of that name', async () => {
+    await put({ ...App, 'HOW-TO-CHANGE.md': 'mine' });
+    await packIt({ source: false });
+    expect(await readdir(join(folder, 'out'))).not.toContain('source');
+    await packIt({ out: join(folder, 'two') });
+    expect(await read('two/source/HOW-TO-CHANGE.md')).toBe('mine');
   });
 });
