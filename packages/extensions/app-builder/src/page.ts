@@ -9,6 +9,7 @@
 
 import { toBase64 } from '@molstar/core/util/base64';
 import { mediaType } from './media-types.js';
+import { packedScript, UnpackScript } from './unpack.js';
 
 /** A tag of the page (not in a comment, nor in a script's or a style's text). */
 export interface Tag {
@@ -101,7 +102,7 @@ export const withValue = (tag: string, attribute: string, value: string): string
   );
 
 /**
- * The page with its scripts, styles and pictures in it. `read` gives a file by its path from the page, undefined where
+ * The page with its scripts, styles and pictures in it, a long script compressed (`unpack.ts`). `read` gives a file by its path from the page, undefined where
  * there is none.
  */
 export async function inlinePage(
@@ -138,6 +139,7 @@ export async function inlinePage(
   /** Scripts that ran once the page was read (`defer`), which one in the page cannot: at its end. */
   const later: string[] = [];
   let from = 0;
+  let hasUnpack = false;
   const put = (tag: Tag, text: string) => {
     out.push(html.slice(from, tag.start), text);
     from = tag.end;
@@ -152,7 +154,13 @@ export async function inlinePage(
       }
       const bytes = await take(a.src);
       if (!bytes) continue;
-      const script = `<script>${inlineScript(decode(bytes))}</script>`;
+      const code = decode(bytes);
+      const packed = await packedScript(code);
+      const unpack = packed && !hasUnpack ? `<script>${UnpackScript}</script>\n` : '';
+      hasUnpack ||= !!packed;
+      const script = packed
+        ? `${unpack}<script data-file="${escapeAttribute(a.src)}">${packed}</script>`
+        : `<script>${inlineScript(code)}</script>`;
       put(tag, 'defer' in a ? '' : script);
       if ('defer' in a) later.push(script);
     } else if (name === 'link' && /\bstylesheet\b/i.test(a.rel ?? '') && a.href) {

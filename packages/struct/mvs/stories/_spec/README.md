@@ -28,7 +28,8 @@ part of somebody's. The README is the element's contract.
   redirects: its field names the file itself.
 - **One plain script too** (`build/mvs-story.global.js`, `molstar.single` with `format: 'iife'`; 2,587 kB gzipped, its
   bound in `budgets.json`): the same element, all it draws with in it. Why: a page opened from a disk runs no module and
-  finds no chunk. A page from a server has the module, 10 kB until a story comes near.
+  finds no chunk. A page from a server has the module, 10 kB until a story comes near. `mvs-story.light.global.js`
+  (`light: true`) is it without particles and WebGPU (the app builder's `_spec`, Size).
 - **Files packed with the page** (plugin › Security › Packed files) are read by the address the tag and the story say;
   from a disk `src` is against `PackedBase`, which stands for the page's folder.
 - **A session of the viewer** (`src` ending in `.molsx`, `.molsj`) is a story by its snapshots, from the first whatever

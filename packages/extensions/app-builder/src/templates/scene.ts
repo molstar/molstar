@@ -7,7 +7,7 @@
 // The template of a scene saved from the viewer: the picture, the words beside it, a button for each view that was saved
 // with it. The session is data, never read by hand; the script is short, and is where a person or an agent goes on.
 
-import { DataLine, MolstarScript } from './places.js';
+import { DataLine, type MolstarSize, MolstarScripts } from './places.js';
 import { escaped, type Source, sourceSpans } from './words.js';
 
 export interface ScenePage {
@@ -18,7 +18,7 @@ export interface ScenePage {
   readonly sources?: readonly Source[];
 }
 
-const Html = (version: string, { title, lead, sources = [] }: ScenePage, isPacked: boolean) => `<!DOCTYPE html>
+const Html = (version: string, { title, lead, sources = [] }: ScenePage, size?: MolstarSize) => `<!DOCTYPE html>
 <html lang="en">
   <head>
     <meta charset="utf-8" />
@@ -27,10 +27,10 @@ const Html = (version: string, { title, lead, sources = [] }: ScenePage, isPacke
     <link rel="icon" type="image/svg+xml" href="icon.svg" />
     <link rel="stylesheet" href="style.css" />
     ${
-      isPacked
+      size
         ? `<!-- The scene and the files it reads, then Mol*: no network is needed -->
     ${DataLine}
-    <script defer src="${MolstarScript}"></script>
+    <script defer src="${MolstarScripts[size]}"></script>
     <script defer src="app.js"></script>`
         : `<!-- 'molstar', for a page opened from a server as it is written; molstar-app pack puts Mol* in the package -->
     <script type="importmap">
@@ -249,10 +249,13 @@ const Icon = `<!-- The page's icon in a browser's tab: swap it for your own. -->
 </svg>
 `;
 
-/** The page of a saved scene; `isPacked`: as it is with its files beside it, by plain scripts that run from a disk too. */
-export const sceneTemplate = (version: string, page: ScenePage, isPacked = false): Record<string, string> => ({
-  'index.html': Html(version, page, isPacked),
-  'app.js': App(page.scene, isPacked),
+/**
+ * The page of a saved scene; `size`: as it is with its files beside it, that one of Mol*'s, by plain scripts that run
+ * from a disk too.
+ */
+export const sceneTemplate = (version: string, page: ScenePage, size?: MolstarSize): Record<string, string> => ({
+  'index.html': Html(version, page, size),
+  'app.js': App(page.scene, !!size),
   'style.css': Style,
   'icon.svg': Icon,
 });

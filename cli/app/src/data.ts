@@ -8,7 +8,7 @@
 
 import { readdir } from 'node:fs/promises';
 import { basename, dirname, isAbsolute, join, posix as posixPath, relative, resolve } from 'node:path';
-import { type DataFile, type DataLayout, dataTable, readTable } from '@molstar/app-builder-extension';
+import { type DataFile, type DataLayout, dataTable, type MolstarSize, readTable } from '@molstar/app-builder-extension';
 import { MVSData } from '@molstar/mvs-builder';
 import { isDocument, isSession, type NamedFile, namedByDocument, readDocument, readSession } from './documents.js';
 import { download, isFolder, isIn, posix, readIf, writeInto } from './disk.js';
@@ -65,10 +65,16 @@ export interface MissedFile {
 export async function filesOfDocuments(
   files: readonly DataFile[],
   local: (address: string) => Promise<Uint8Array | undefined>,
-): Promise<{ files: (DataFile & { readonly by: string })[]; missed: MissedFile[]; issues: string[] }> {
+): Promise<{
+  files: (DataFile & { readonly by: string })[];
+  missed: MissedFile[];
+  issues: string[];
+  size: MolstarSize;
+}> {
   const known = new Set(files.map((f) => f.address));
   const named = new Map<string, string>();
   const missed: MissedFile[] = [];
+  let size: MolstarSize = 'light';
   /** What is wrong with a document, which no page would show. */
   const issues: string[] = [];
   const add = (more: readonly NamedFile[]) => {
@@ -79,6 +85,7 @@ export async function filesOfDocuments(
       if (isSession(file.address)) {
         const session = await readSession(file);
         add(session.files);
+        if (session.size === 'full') size = 'full';
         for (const server of session.servers)
           issues.push(`${file.address} reads a map in parts from ${server}: that is drawn only with a network`);
       }
@@ -106,7 +113,7 @@ export async function filesOfDocuments(
   );
   // (they come as their reads end: the same words each time)
   missed.sort((a, b) => (a.address < b.address ? -1 : 1));
-  return { files: read.filter((f) => f !== undefined), missed, issues };
+  return { files: read.filter((f) => f !== undefined), missed, issues, size };
 }
 
 export interface DataStep {

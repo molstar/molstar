@@ -27,7 +27,7 @@ it('is a section of Export: what is in the page is read before Save, a file of t
     replace: true,
     extensions: [AppExport.with({ runtime: 'https://viewer.example.org/page' })],
     config: { security: { host: 'app' } },
-    assets: recordingAssets((url) => (url.endsWith('molstar-view.global.js') ? 'var molstar' : undefined)),
+    assets: recordingAssets((url) => (url.endsWith('molstar-view.light.global.js') ? 'var molstar' : undefined)),
   });
   const el = document.createElement('div');
   document.body.append(el);

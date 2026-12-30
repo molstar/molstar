@@ -7,7 +7,7 @@
 // The template `story`: a page around `<mvs-story>`, for a MolViewSpec document of one's own or the sample here.
 
 import type { TemplateOptions } from './index.js';
-import { DataLine, StoryScript } from './places.js';
+import { DataLine, type MolstarSize, StoryScripts } from './places.js';
 import { escaped, type Source, sourceSpans } from './words.js';
 
 export interface StoryPage {
@@ -18,7 +18,7 @@ export interface StoryPage {
   readonly sources?: readonly Source[];
 }
 
-const Html = (version: string, { title, lead, scene, sources = [] }: StoryPage, isPacked: boolean) => `<!DOCTYPE html>
+const Html = (version: string, { title, lead, scene, sources = [] }: StoryPage, size?: MolstarSize) => `<!DOCTYPE html>
 <html lang="en">
   <head>
     <meta charset="utf-8" />
@@ -27,10 +27,10 @@ const Html = (version: string, { title, lead, scene, sources = [] }: StoryPage, 
     <link rel="icon" type="image/svg+xml" href="icon.svg" />
     <link rel="stylesheet" href="style.css" />
     ${
-      isPacked
+      size
         ? `<!-- The story and the files it reads, then what shows it, <mvs-story>: no network is needed -->
     ${DataLine}
-    <script defer src="${StoryScript}"></script>`
+    <script defer src="${StoryScripts[size]}"></script>`
         : `<!-- <mvs-story>, for a page opened from a server as it is written; molstar-app pack puts it in the package -->
     <script type="module" src="https://cdn.jsdelivr.net/npm/@molstar/mvs-stories@${version}/build/mvs-story.js"></script>`
     }
@@ -327,8 +327,8 @@ const SamplePage: StoryPage = {
 };
 
 /** The page of `story`, or of the sample with its document. */
-export const storyTemplate = ({ version, story, isPacked = false }: TemplateOptions): Record<string, string> => ({
-  'index.html': Html(version, story ?? SamplePage, isPacked),
+export const storyTemplate = ({ version, story, packed }: TemplateOptions): Record<string, string> => ({
+  'index.html': Html(version, story ?? SamplePage, packed),
   'style.css': Style,
   'icon.svg': Icon,
   ...(story ? {} : { 'story.mvsj': `${JSON.stringify(Sample, undefined, 1)}\n` }),

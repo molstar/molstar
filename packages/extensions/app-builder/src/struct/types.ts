@@ -54,8 +54,8 @@ export interface AppPackage {
 
 export interface AppExportOptions {
   /**
-   * The folder with Mol*'s files for a page (`molstar/molstar-view.global.js`, `mvs-story/mvs-story.global.js`), from the
-   * page the viewer is in; none: jsDelivr, at this version.
+   * The folder with Mol*'s files for a page (`molstar/molstar-view.global.js`, `mvs-story/mvs-story.global.js` and the
+   * `….light.global.js` of each), from the page the viewer is in; none: jsDelivr, at this version.
    */
   readonly runtime?: string;
 }

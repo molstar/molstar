@@ -4,7 +4,7 @@
  * @author David Sehnal <david.sehnal@gmail.com>
  */
 
-import { runInNewContext } from 'node:vm';
+import { createContext, runInNewContext } from 'node:vm';
 import { describe, expect, it } from 'vitest';
 import { unzip } from '@molstar/core/util/zip/zip';
 import { Task } from '@molstar/core/task';
@@ -13,10 +13,12 @@ import {
   dataTable,
   inlinePage,
   inlineScript,
-  MolstarScript,
+  MolstarScripts,
   readTable,
   sceneFiles,
-  StoryScript,
+  sizeForCode,
+  sizeForScene,
+  StoryScripts,
   tagsOf,
   templateFiles,
   zipFiles,
@@ -100,6 +102,51 @@ describe('a page', () => {
     expect(html.endsWith(`<script>run('\\x3c/script></body>\\x3c!--')</script>\n</body>`)).toBe(true);
   });
 
+  it('a long script is a third of it, and runs where it stands: before the next one', async () => {
+    // (as code is, and as nothing is: a match far back, stored blocks, a letter of three bytes)
+    let seed = 7;
+    const noise = Array.from({ length: 90_000 }, () => (seed = (seed * 48271) % 2147483647) % 4096);
+    const codes = {
+      'a.js': `said.push(${JSON.stringify('mount(structure) \u2026 </script> '.repeat(9000))}.length);`,
+      'b.js': `said.push([${noise}].reduce((a, b) => (a * 31 + b) % 1000003, 0));`,
+      'c.js': `said.push('short');`,
+    };
+    const page = Object.keys(codes).map((n) => `<script src="${n}"></script>`);
+    const { html } = await inlinePage(page.join(''), async (p) => bytes(codes[p as keyof typeof codes]));
+    expect(html.length).toBeLessThan((codes['a.js'].length + codes['b.js'].length) / 2);
+    const said: unknown[] = [];
+    const scope: Record<string, unknown> = { said, atob, TextDecoder, Uint8Array };
+    // (a script put after another runs at once)
+    const run = (text: string) => runInNewContext(text, scope);
+    createContext(scope);
+    scope.document = {
+      createElement: () => ({ text: '', remove: () => {} }),
+      currentScript: { after: (s: { text: string }) => run(s.text) },
+    };
+    for (const { text } of tagsOf(html)) run(text);
+    expect(said).toEqual([
+      'mount(structure) \u2026 </script> '.length * 9000,
+      noise.reduce((a, b) => (a * 31 + b) % 1000003, 0),
+      'short',
+    ]);
+    expect(tagsOf(html).map((t) => t.attributes['data-file'])).toEqual([undefined, 'a.js', 'b.js', undefined]);
+  });
+
+  it('gets the light Mol* where neither its code nor its scene asks for more', () => {
+    for (const code of [
+      `mountSequence('a')`,
+      `view.run('sequence.show')`,
+      `import { Sequence } from 'molstar'`,
+      `load("a/run1.star")`,
+      `mount({ particles })`,
+      `{ backend: 'webgpu' }`,
+    ])
+      expect(sizeForCode(code), code).toBe('full');
+    expect(sizeForCode(`mount('a', structure('1tup')); // the sequence of p53, a star`)).toBe('light');
+    expect(sizeForScene({ kind: 'root', children: [{ kind: 'particles-representation-3d' }] })).toBe('full');
+    expect(sizeForScene({ kind: 'root', children: [{ kind: 'structure-representation-3d' }] })).toBe('light');
+  });
+
   it('says what is not in it', async () => {
     const page =
       '<script src="https://a.org/x.js"></script><script type="module" src="m.js"></script><img src="no.png">';
@@ -134,8 +181,8 @@ describe('the page of a story of one’s own', () => {
   it('with its files beside it, plain scripts from its own folder, the data first', () => {
     const page = { title: 'T', scene: 'a "b".molsx' };
     for (const [files, script] of [
-      [templateFiles('story', { version: '6.0.0', story: page, isPacked: true }), StoryScript],
-      [sceneFiles(page, { version: '6.0.0', isPacked: true }), MolstarScript],
+      [templateFiles('story', { version: '6.0.0', story: page, packed: 'full' }), StoryScripts.full],
+      [sceneFiles(page, { version: '6.0.0', packed: 'light' }), MolstarScripts.light],
     ] as const) {
       const scripts = tagsOf(files['index.html']).flatMap((t) => (t.name === 'script' ? [t.attributes.src] : []));
       expect(scripts.slice(0, 2)).toEqual([`${DataFolder}/files.js`, script]);

@@ -12,6 +12,7 @@ import { fileURLToPath } from 'node:url';
 import { simpleGit } from 'simple-git';
 import fsExtra from 'fs-extra';
 import { LicencesFile } from './esbuild/licences.mjs';
+import { lightName } from './esbuild/light.mjs';
 import { PageFiles } from './esbuild/page-files.mjs';
 
 const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
@@ -90,7 +91,7 @@ function copyStructViewer() {
   replaceFile(path.join(target, 'index.html'), analyticsTag, lateAnalyticsCode('struct-viewer:ready'));
   // what a page exported from it draws with (`export.app`), at the version of the viewer (`apps/struct-viewer/src/index.ts`)
   for (const [folder, { build, script }] of Object.entries(PageFiles))
-    for (const name of [script, LicencesFile])
+    for (const name of [script, lightName(script), LicencesFile])
       fsExtra.copySync(path.join(root, build, name), path.join(target, 'page', folder, name));
 }
 

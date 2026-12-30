@@ -9,6 +9,7 @@ import fs from 'node:fs/promises';
 import path from 'node:path';
 import { gzipSync } from 'node:zlib';
 import { build as vite } from 'vite';
+import { lightName, lightOptions } from './esbuild/light.mjs';
 import { mapProblems, packagesOf } from './view-map.mjs';
 import { viewReference } from './view-reference.mjs';
 import { viewTypes } from './view-types.mjs';
@@ -149,12 +150,18 @@ export async function buildViewFiles({ root, outDir }) {
   const dir = path.join(root, 'distributions/molstar');
   const { version } = JSON.parse(await fs.readFile(path.join(root, 'version.json'), 'utf8'));
   await fs.rm(outDir, { recursive: true, force: true });
+  const full = 'molstar-view.global.js';
   const [start, seq, { metafile }] = await Promise.all([
     module(dir, 'molstar-view', 'index', version, outDir),
     module(dir, 'molstar-seq', 'seq', version, outDir),
-    script(root, path.join(dir, 'src/global.ts'), version, path.join(outDir, 'molstar-view.global.js'), {
-      metafile: true,
-    }),
+    script(root, path.join(dir, 'src/global.ts'), version, path.join(outDir, full), { metafile: true }),
+    script(
+      root,
+      path.join(dir, 'src/global.ts'),
+      version,
+      path.join(outDir, lightName(full)),
+      lightOptions(root, full),
+    ),
   ]);
   await fs.writeFile(
     path.join(outDir, 'THIRD-PARTY-LICENSES.txt'),
@@ -172,7 +179,8 @@ export async function buildViewFiles({ root, outDir }) {
   for (const [file, types] of [
     ['molstar-view.js', 'molstar-view.d.ts'],
     ['molstar-seq.js', 'molstar-seq.d.ts'],
-    ['molstar-view.global.js', 'molstar-view.d.ts'],
+    [full, 'molstar-view.d.ts'],
+    [lightName(full), 'molstar-view.d.ts'],
   ]) {
     const at = path.join(outDir, file);
     await fs.writeFile(at, headOf(version, types) + (await fs.readFile(at, 'utf8')));
@@ -212,6 +220,7 @@ export async function buildView({ root, outDir }) {
     'molstar-view.js': await sizeOf(start.files),
     'molstar-seq.js': await sizeOf(seq.files),
     'molstar-view.global.js': await sizeOf(['molstar-view.global.js']),
+    'molstar-view.light.global.js': await sizeOf(['molstar-view.light.global.js']),
   };
   const budgets = JSON.parse(await fs.readFile(path.join(dir, 'budgets.json'), 'utf8'));
   const over = Object.keys(sizes).filter((f) => sizes[f] > budgets[f]);

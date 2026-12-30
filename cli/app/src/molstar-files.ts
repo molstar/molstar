@@ -8,25 +8,37 @@
 
 import { createRequire } from 'node:module';
 import { dirname, join, resolve } from 'node:path';
-import type { DataLayout } from '@molstar/app-builder-extension';
+import type { DataLayout, MolstarSize } from '@molstar/app-builder-extension';
 import { type Files, filesUnder, readIf } from './disk.js';
 import { ExitCode, Failure } from './failure.js';
 
 export const ModuleFile = 'molstar-view.js';
-export const ScriptFile = 'molstar-view.global.js';
+/** One plain script: everything, or the same names without the sequence viewer, particles and WebGPU. */
+export const ScriptFiles: Readonly<Record<MolstarSize, string>> = {
+  full: 'molstar-view.global.js',
+  light: 'molstar-view.light.global.js',
+};
 
 export interface MolstarFiles {
   readonly version: string;
   /** The names a page can import: `panels` in modules only. */
   readonly names: readonly string[];
-  /** By name in the folder they are put in. */
+  /** By name in the folder they are put in; in one file, `size` says which. */
   readonly files: Files;
+  readonly size: MolstarSize;
   /** The modules that a first picture loads, by name as in `files`; none: a page of one script, or an older `molstar`. */
   readonly first: readonly string[];
 }
 
-/** `from`: a folder with them; else the `molstar` package's own that this command came with. */
-export async function molstarFiles(layout: DataLayout, from?: string): Promise<MolstarFiles> {
+/**
+ * `from`: a folder with them; else the `molstar` package's own that this command came with. The full script where the
+ * folder is of a version with no light one.
+ */
+export async function molstarFiles(
+  layout: DataLayout,
+  from?: string,
+  asked: MolstarSize = 'full',
+): Promise<MolstarFiles> {
   let folder: string;
   if (from) folder = resolve(from);
   else {
@@ -34,9 +46,11 @@ export async function molstarFiles(layout: DataLayout, from?: string): Promise<M
     folder = join(root, 'build/view');
   }
   const module = await readIf(join(folder, ModuleFile));
-  const script = await readIf(join(folder, ScriptFile));
+  const light = asked === 'light' ? await readIf(join(folder, ScriptFiles.light)) : undefined;
+  const size = light ? 'light' : 'full';
+  const script = light ?? (await readIf(join(folder, ScriptFiles.full)));
   if (!module || !script)
-    throw new Failure(`${folder} has no ${ModuleFile} and ${ScriptFile}`, ExitCode.Io, [
+    throw new Failure(`${folder} has no ${ModuleFile} and ${ScriptFiles.full}`, ExitCode.Io, [
       from ? '--molstar names the folder build/view of the npm package `molstar`.' : 'Install `molstar` again.',
     ]);
   const text = new TextDecoder().decode(module);
@@ -53,7 +67,7 @@ export async function molstarFiles(layout: DataLayout, from?: string): Promise<M
     )
     .filter((n) => /^[\w$]+$/.test(n));
   const files: Files = new Map();
-  if (layout === 'file') files.set(ScriptFile, script);
+  if (layout === 'file') files.set(ScriptFiles[size], script);
   else
     for (const [name, bytes] of await filesUnder(folder))
       if (name === ModuleFile || name.startsWith('chunks/')) files.set(name, bytes);
@@ -63,17 +77,18 @@ export async function molstarFiles(layout: DataLayout, from?: string): Promise<M
   if (others) files.set('THIRD-PARTY-LICENSES.txt', others);
   const list = layout === 'modules' ? await readIf(join(folder, 'first-picture.json')) : undefined;
   const first = list ? (JSON.parse(new TextDecoder().decode(list)) as string[]).filter((name) => files.has(name)) : [];
-  return { version, first, names: layout === 'file' ? names.filter((n) => n !== 'panels') : names, files };
+  return { version, size, first, names: layout === 'file' ? names.filter((n) => n !== 'panels') : names, files };
 }
 
 /** An address of `molstar`'s own page files, on any host: its version where it says one. */
 export function molstarAddress(address: string): { version?: string; file: string } | undefined {
   // (beside the page, where the step `runtime` put it)
-  const own = /^(?![a-z]+:|\/\/)(?:.*\/)?(molstar-view(?:\.global)?\.js)$/.exec(address);
+  const own = /^(?![a-z]+:|\/\/)(?:.*\/)?(molstar-view(?:(?:\.light)?\.global)?\.js)$/.exec(address);
   if (own) return { file: own[1] };
-  const m = /(?:^|\/)molstar(?:@([\w.^~-]+))?(?:\/build\/view\/(molstar-view(?:\.global)?\.js))?(?:[?#].*)?$/.exec(
-    address,
-  );
+  const m =
+    /(?:^|\/)molstar(?:@([\w.^~-]+))?(?:\/build\/view\/(molstar-view(?:(?:\.light)?\.global)?\.js))?(?:[?#].*)?$/.exec(
+      address,
+    );
   if (!m || (!m[2] && !/^https?:/.test(address))) return undefined;
-  return { ...(m[1] ? { version: m[1] } : {}), file: m[2] ?? ScriptFile };
+  return { ...(m[1] ? { version: m[1] } : {}), file: m[2] ?? ScriptFiles.full };
 }

@@ -24,7 +24,7 @@ import {
   writePage,
 } from './disk.js';
 import { ExitCode, Failure, messageOf } from './failure.js';
-import { ModuleFile, molstarFiles, ScriptFile } from './molstar-files.js';
+import { ModuleFile, molstarFiles, ScriptFiles } from './molstar-files.js';
 import { pack, type PackReport } from './pack.js';
 import { record } from './record.js';
 import { StoryFile, storyFiles } from './story-files.js';
@@ -51,6 +51,8 @@ Steps:
       --data <what>         something more to pack, repeatable: an entry (1tup, AF-P04637-F1), an address, a file of the app
       --record              runs it once with its network, presses its buttons, and packs what it read
       --allow-network       leave outside what cannot be read, instead of failing
+      --full                all of Mol* in one file; else it is without the sequence viewer, particles and WebGPU where
+                            nothing in the app names them (a third less)
       --no-source           leave the app's own source out of the package
       --molstar <folder>    another version's build/view
   check <page or folder>    in an installed Chrome, Chromium or Edge
@@ -60,7 +62,7 @@ Steps:
       --timeout <seconds>   how long it has to draw (default 30)
 
 The parts of pack, for an app with a layout or a build of its own:
-  runtime <folder>          Mol*'s files, there (--layout, --molstar); --story: those of <mvs-story>
+  runtime <folder>          Mol*'s files, there (--layout, --full, --molstar); --story: those of <mvs-story>
   data <folder> <what>…     entries, addresses and files, with the table the page reads them by (--layout); of a story,
                             what it names too. --record <page>: what that page reads as it runs
   inline <page> -o <out>    the page with its scripts, styles and pictures in one .html
@@ -84,6 +86,7 @@ const Options = {
   data: { type: 'string', multiple: true },
   'allow-network': { type: 'boolean' },
   'no-source': { type: 'boolean' },
+  full: { type: 'boolean' },
   molstar: { type: 'string' },
   condition: { type: 'string', multiple: true },
   record: { type: 'boolean' },
@@ -104,9 +107,9 @@ const parse = (argv: readonly string[]) => parseArgs({ args: [...argv], options:
 /** What each step takes. */
 const Takes: Readonly<Record<string, readonly (keyof Values)[]>> = {
   new: ['template', 'scene'],
-  pack: ['output', 'layout', 'data', 'record', 'browser', 'allow-network', 'no-source', 'molstar', 'condition'],
+  pack: ['output', 'layout', 'data', 'record', 'browser', 'allow-network', 'no-source', 'full', 'molstar', 'condition'],
   check: ['from', 'screenshot', 'browser', 'timeout'],
-  runtime: ['layout', 'molstar', 'story'],
+  runtime: ['layout', 'full', 'molstar', 'story'],
   data: ['layout', 'record', 'browser', 'allow-network'],
   inline: ['output'],
   zip: ['output'],
@@ -169,6 +172,7 @@ const Steps: Readonly<Record<string, (positionals: readonly string[], values: Va
       allowNetwork: values['allow-network'],
       ...(values.record ? { record: true } : {}),
       ...(values.browser ? { browser: values.browser } : {}),
+      ...(values.full ? { full: true } : {}),
       ...(values.molstar ? { molstar: values.molstar } : {}),
       ...(values.condition ? { conditions: values.condition } : {}),
     });
@@ -196,12 +200,19 @@ const Steps: Readonly<Record<string, (positionals: readonly string[], values: Va
     const layout = layoutOf(values.layout);
     // (as the page beside the folder names it)
     const from = basename(resolve(folder));
-    const { files, version = 'as given' } = values.story
-      ? await storyFiles(layout, values.molstar)
-      : await molstarFiles(layout, values.molstar);
+    const asked = values.full ? 'full' : 'light';
+    const {
+      files,
+      size,
+      version = 'as given',
+    } = values.story
+      ? await storyFiles(layout, values.molstar, asked)
+      : await molstarFiles(layout, values.molstar, asked);
     // (over an older one of its own, never over what somebody has there)
     const has = async (name: string) => !!(await readIf(join(resolve(folder), name)));
-    const ours = values.story ? [StoryFile.file, StoryFile.modules] : [ModuleFile, ScriptFile];
+    const ours = values.story
+      ? [...Object.values(StoryFile.file), StoryFile.modules]
+      : [ModuleFile, ...Object.values(ScriptFiles)];
     if (!(await Promise.all(ours.map(has))).includes(true))
       for (const name of files.keys())
         if (await has(name))
@@ -212,14 +223,14 @@ const Steps: Readonly<Record<string, (positionals: readonly string[], values: Va
     await writeInto(resolve(folder), files);
     const lines = values.story
       ? [
-          `<script ${layout === 'file' ? 'defer' : 'type="module"'} src="${from}/${StoryFile[layout]}"></script>`,
+          `<script ${layout === 'file' ? 'defer' : 'type="module"'} src="${from}/${layout === 'file' ? StoryFile.file[size] : StoryFile.modules}"></script>`,
           '<mvs-story src="story.mvsj"></mvs-story>',
         ]
       : layout === 'file'
-        ? [`<script src="${from}/${ScriptFile}"></script>`, 'const { mount, structure, show } = molstar;']
+        ? [`<script src="${from}/${ScriptFiles[size]}"></script>`, 'const { mount, structure, show } = molstar;']
         : [`import { mount, structure, show } from './${from}/${ModuleFile}';`];
     return {
-      text: `Mol* ${version} is in ${folder} (${files.size} files). In a page beside that folder:\n  ${lines.join('\n  ')}\n`,
+      text: `Mol* ${version} is in ${folder} (${files.size} files). ${layout === 'file' && size === 'light' ? `${LightWords}.\n` : ''}In a page beside that folder:\n  ${lines.join('\n  ')}\n`,
       json: { version, folder, files: [...files.keys()], lines },
     };
   },
@@ -288,8 +299,11 @@ const Steps: Readonly<Record<string, (positionals: readonly string[], values: Va
   },
 };
 
+/** What the light file is, for whoever misses something. */
+const LightWords = 'The light file: no sequence viewer, particles or WebGPU (--full has them)';
+
 const MolstarWords = {
-  'ready-made': 'the ready-made file, all of it',
+  'ready-made': 'the ready-made file',
   bundled: 'only what the app imports of its packages',
   none: "none beside what the app's own scripts have",
 };
@@ -304,6 +318,7 @@ export function packWords(r: PackReport): string {
     `${r.out} (${sizeWord(r.size)}; ${sizeWord(r.gzipped)} ${visitor})`,
     ...(r.story ? ['  <mvs-story>: its own file, with the Mol* it draws with'] : []),
     ...(r.story && r.molstar === 'none' ? [] : [`  Mol*: ${MolstarWords[r.molstar]}`]),
+    ...(r.molstarSize === 'light' ? [`  ${LightWords}`] : []),
   ];
   for (const d of r.data)
     lines.push(`  data: ${d.name} (${sizeWord(d.size)}${d.from && d.from !== d.name ? `, for ${d.from}` : ''})`);

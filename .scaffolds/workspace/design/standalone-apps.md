@@ -103,9 +103,11 @@ each composition of §2 comes in either.
 
 | Layout | Opens from | First load, gzipped (measured, ready-made Mol\*) | For |
 |---|---|---|---|
-| `--layout file`: Mol\* in one script, data in a script; an `.html` output has it all in the page | a server and a disk | 3.2 MB and the data | giving to somebody, any host |
+| `--layout file`: Mol\* in one script, data in a script; an `.html` output has it all in the page | a server and a disk | 2.1 MB (light; 3.2 full) and the data | giving to somebody, any host |
 | `--layout modules`: Mol\* in chunks loaded as needed, data as files | a server only | 2.2 MB to the first cartoon | a site with visitors |
 
+- **One file is light and compressed** (the author, 2026-12-30: "the single html export is 10MB of JS. This is way too much
+  to include everything all the time"): 2.9 MB; how and why in the app builder's `_spec`, Size.
 - **`file` where nothing is said**, and `pack` prints the other with its size. Why: a zip is unpacked and double-clicked, and
   a browser refuses ES modules and `fetch` from a disk (tried). Its data is base64 in a script: a third more raw, little
   of it left gzipped.

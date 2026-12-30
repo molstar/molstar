@@ -5,11 +5,12 @@ people want is the command over it, [`@molstar/app-cli`](https://www.npmjs.com/p
 
 - `dataTable(files, layout)`: the files a page reads, by the addresses it reads them from, as a script to load before
   Mol\*. `structure('1tup')` then draws with no network.
-- `inlinePage(html, read)`: the page with its scripts, styles and pictures in it.
+- `inlinePage(html, read)`: the page with its scripts, styles and pictures in it, long scripts compressed.
+- `sizeForCode(code)`, `sizeForScene(tree)`: whether Mol\*'s light file is enough (`MolstarScripts`, `StoryScripts`).
 - `zipFiles(files)`: a zip of them.
 - `templateFiles('app' | 'story', { version })`: readable source to go on from, a file a name; `story` takes the title
   and the address of a document of one's own.
-- `exportNote({ hasSteps, data })`: the same for a page exported from the viewer.
+- `exportNote({ hasSteps, molstar, data })`: the same for a page exported from the viewer.
 - `noteText({ data })`: what a package says to whoever changes it next (`HOW-TO-CHANGE.md`).
 
 ## In the viewer
@@ -29,5 +30,6 @@ const made = await plugin.commands.run('export.app', { title: 'Retinoic acid' })
 ```
 
 Mol\*'s own file for the page comes from jsDelivr, at the version of the viewer. For a viewer with no network, or with a
-strict policy, serve it yourself: `AppExport.with({ runtime: 'page' })` reads `page/molstar/molstar-view.global.js` and,
-for a story, `page/mvs-story/mvs-story.global.js`, each with its `THIRD-PARTY-LICENSES.txt`.
+strict policy, serve it yourself: `AppExport.with({ runtime: 'page' })` reads `page/molstar/`
+(`molstar-view.light.global.js`, and `molstar-view.global.js` for a scene with particles) and, for a story,
+`page/mvs-story/` (`mvs-story.light.global.js`, `mvs-story.global.js`), each with its `THIRD-PARTY-LICENSES.txt`.

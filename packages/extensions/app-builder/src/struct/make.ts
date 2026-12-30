@@ -22,10 +22,11 @@ import {
   exportNote,
   inlinePage,
   mediaType,
-  MolstarScript,
+  MolstarScripts,
   NoteFile,
   sceneFiles,
-  StoryScript,
+  sizeForScene,
+  StoryScripts,
   templateFiles,
   zipFiles,
 } from '../index.js';
@@ -56,8 +57,9 @@ function runtimeAddress(place: string, { runtime }: AppExportOptions): string {
     const folder = new URL(runtime.replace(/\/?$/, '/'), globalThis.document?.baseURI);
     return new URL(place, folder).href;
   }
-  const of = place === StoryScript ? '@molstar/mvs-stories' : 'molstar';
-  const folder = place === StoryScript ? 'build' : 'build/view';
+  const isStory = Object.values(StoryScripts).includes(place);
+  const of = isStory ? '@molstar/mvs-stories' : 'molstar';
+  const folder = isStory ? 'build' : 'build/view';
   return `https://cdn.jsdelivr.net/npm/${of}@${PLUGIN_VERSION}/${folder}/${place.split('/').pop()}`;
 }
 
@@ -138,7 +140,8 @@ export async function makeApp(
 
   // 3. What draws it
   onProgress('Reading Mol*');
-  const place = steps ? StoryScript : MolstarScript;
+  const size = sizeForScene(root);
+  const place = (steps ? StoryScripts : MolstarScripts)[size];
   const from = runtimeAddress(place, options);
   const script = await read(from).catch((e) => {
     signal.throwIfAborted();
@@ -158,8 +161,8 @@ export async function makeApp(
   const made: Files = new Map(
     Object.entries(
       steps
-        ? templateFiles('story', { version: PLUGIN_VERSION, story: page, isPacked: true })
-        : sceneFiles(page, { version: PLUGIN_VERSION, isPacked: true }),
+        ? templateFiles('story', { version: PLUGIN_VERSION, story: page, packed: size })
+        : sceneFiles(page, { version: PLUGIN_VERSION, packed: size }),
     ).map(([name, text]) => [name, encode(text)]),
   );
   const data: DataFile[] = [{ address: Session, bytes: session }].concat(
@@ -175,7 +178,7 @@ export async function makeApp(
     return { file: { name: `${name}.html`, bytes: encode(whole), type: 'text/html' }, title, steps, items, gaps };
   }
   made.set('LICENSES.txt', encode(licence));
-  made.set(NoteFile, encode(exportNote({ hasSteps: !!steps, data: data.map((d) => d.address) })));
+  made.set(NoteFile, encode(exportNote({ hasSteps: !!steps, molstar: size, data: data.map((d) => d.address) })));
   return {
     file: { name: `${name}.zip`, bytes: await zipFiles(made), type: 'application/zip' },
     title,

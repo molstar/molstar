@@ -88,7 +88,8 @@ author's word: public `https:` addresses, and the files in the folder of `src` o
 - **`src` on another server** needs CORS there. **A page opened from the disk** (`file://`) cannot read files, nor load
   a module: `npx @molstar/app-cli pack my.mvsj -o my-story` makes a page that opens from it, with the story's files in
   it. Or serve its folder.
-- **`build/mvs-story.global.js`** is the element as one plain script, for a page that has to be such a file.
+- **`build/mvs-story.global.js`** is the element as one plain script, for a page that has to be such a file;
+  `build/mvs-story.light.global.js` the same without particles and WebGPU, 0.4 MB less.
 - **A strict Content-Security-Policy** needs: `script-src https://cdn.jsdelivr.net`; `connect-src` the hosts of the
   story and of its structures; `img-src` and `media-src` `blob:` `data:` and the hosts of its pictures and sounds.
 

@@ -7,10 +7,11 @@
 import fs from 'node:fs';
 import path from 'node:path';
 import { collectLicences, formatLicences, LicencesFile } from './licences.mjs';
+import { lightName, lightOptions } from './light.mjs';
 
 /**
  * Mol*'s files that a page exported from the Struct* viewer draws with (`export.app`), by their folder in the viewer's
- * `page/`: where a build has them, and what the dev server makes them from.
+ * `page/`: where a build has them, and what the dev server makes them from. Beside each, its light one (`light.mjs`).
  */
 export const PageFiles = {
   molstar: {
@@ -34,13 +35,14 @@ const Asked = /^\/apps\/struct-viewer\/build\/page\/([\w-]+)\/([\w.-]+)$/;
 export function pageFileServer(root) {
   const { version } = JSON.parse(fs.readFileSync(path.join(root, 'version.json'), 'utf8'));
   const last = new Map();
-  const make = async (folder) => {
+  const make = async (folder, isLight) => {
     const { entry, script } = PageFiles[folder];
     // (Vite and the rest, only once a page is made)
     const { buildViewScript } = await import('../view-distribution.mjs');
     const made = await buildViewScript(root, path.join(root, entry), version, path.join(root, script), {
       write: false,
       metafile: true,
+      ...(isLight ? lightOptions(root, script) : {}),
     });
     last.set(folder, made);
     return made;
@@ -48,10 +50,12 @@ export function pageFileServer(root) {
   return async (pathname) => {
     const [, folder, name] = Asked.exec(pathname) ?? [];
     if (!folder || !Object.hasOwn(PageFiles, folder)) return undefined;
-    if (name === PageFiles[folder].script) return Buffer.from((await make(folder)).outputFiles[0].contents);
+    const { script } = PageFiles[folder];
+    const isLight = name === lightName(script);
+    if (isLight || name === script) return Buffer.from((await make(folder, isLight)).outputFiles[0].contents);
     if (name !== LicencesFile) return undefined;
     // of the script asked for just before it
     const { metafile } = last.get(folder) ?? (await make(folder));
-    return Buffer.from(formatLicences(PageFiles[folder].script, collectLicences(root, Object.keys(metafile.inputs))));
+    return Buffer.from(formatLicences(script, collectLicences(root, Object.keys(metafile.inputs))));
   };
 }

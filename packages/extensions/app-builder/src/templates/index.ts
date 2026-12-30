@@ -12,7 +12,8 @@ import { type StoryPage, storyTemplate } from './story.js';
 
 import { DataFolder } from './places.js';
 
-export { DataFolder, MolstarScript, StoryScript } from './places.js';
+export { DataFolder, MolstarScripts, type MolstarSize, sizeForCode, sizeForScene, StoryScripts } from './places.js';
+import type { MolstarSize } from './places.js';
 export type { ScenePage } from './scene.js';
 export type { StoryPage } from './story.js';
 export type { Source } from './words.js';
@@ -25,15 +26,18 @@ export interface TemplateOptions {
   readonly version: string;
   /** The page of a story of one's own, its document put beside it by the caller; none: a sample. */
   readonly story?: StoryPage;
-  /** With its files beside it (`MolstarScript`, `StoryScript`, `DataFolder`) by plain scripts, so it opens from a disk. */
-  readonly isPacked?: boolean;
+  /**
+   * With its files beside it (`DataFolder`, that one of `MolstarScripts` or `StoryScripts`) by plain scripts, so it opens
+   * from a disk.
+   */
+  readonly packed?: MolstarSize;
 }
 
 /** The page of a scene saved from the viewer that has no steps, the session put beside it by the caller. */
 export const sceneFiles = (
   page: ScenePage,
-  { version, isPacked }: Pick<TemplateOptions, 'version' | 'isPacked'>,
-): Record<string, string> => sceneTemplate(version, page, isPacked);
+  { version, packed }: Pick<TemplateOptions, 'version' | 'packed'>,
+): Record<string, string> => sceneTemplate(version, page, packed);
 
 /** The files of a template, by name. */
 export const templateFiles = (name: TemplateName, options: TemplateOptions): Record<string, string> =>
@@ -69,9 +73,12 @@ ${data.length ? `\nThe data in it:\n\n${data.map((d) => `- ${d}`).join('\n')}\n`
 /** For whoever goes on from an export of the viewer: there the page's files are its source. */
 export const exportNote = ({
   hasSteps,
+  molstar,
   data,
 }: {
   readonly hasSteps: boolean;
+  /** Which of Mol*'s files is in it. */
+  readonly molstar: MolstarSize;
   readonly data: readonly string[];
 }) => `# How to change this page
 
@@ -89,7 +96,12 @@ ${
     : `- The commands: \`await view.describe({ can: true })\` in the browser's console lists them. How to use Mol\\*:
   https://www.npmjs.com/package/molstar`
 }
-- As it is, it is a first version. Its only words are the title: write what there is to see, and where each fact is
+${
+  molstar === 'light'
+    ? `- Mol\\* is its light file, without the sequence viewer, particles and WebGPU. For one of these:
+  \`npx @molstar/app-cli runtime ${hasSteps ? 'mvs-story --story' : 'molstar'} --full\`, and its name in \`index.html\`.\n`
+    : ''
+}- As it is, it is a first version. Its only words are the title: write what there is to see, and where each fact is
   from.
 
 \`\`\`sh

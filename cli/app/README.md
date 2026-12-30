@@ -40,6 +40,7 @@ sounds.
 | something its code computes             | `--data 1tup`, `--data AF-P04637-F1`, `--data https://…`, `--data ./my.cif` |
 | what it reads found for you             | `--record`                                                                  |
 | an app with a build of its own          | build it, then `pack dist -o site`                                          |
+| all of Mol\* in one file                | `--full`: with the sequence viewer, particles and WebGPU                    |
 | to keep your layout and your build      | the parts alone: `runtime`, `data`, `inline`, `zip`                         |
 
 **Nothing of yours is written over.** A package made again replaces only the files that `molstar-app` made and nobody
@@ -49,11 +50,15 @@ keys and `node_modules` are left out of `source/`; of a page given alone (`pack 
 **For whoever goes on from it**, a package has the app as it was written in `source/`, and `HOW-TO-CHANGE.md` says how
 it is packed again. `--no-source` leaves both out.
 
+**In one file, Mol\* is the light one** where your code names neither a sequence viewer, particles nor WebGPU: the same
+names, a third less. Something missing says so as the page runs, and `--full` has it.
+
 **How large it is follows from what you import.** Measured with one structure, as a visitor's browser takes it:
 
 | The app imports                                                                                 | Size   |
 | ----------------------------------------------------------------------------------------------- | ------ |
-| `molstar`, or its CDN address: the ready-made file, nothing to install                          | 3.3 MB |
+| `molstar`, or its CDN address: the ready-made file, nothing to install                          | 2.2 MB |
+| the same with `--full`                                                                          | 3.3 MB |
 | `@molstar/parts-extension`: parts and MolViewSpec, the same picture as with `molstar`           | 2.3 MB |
 | `<mvs-story>` alone                                                                             | 2.3 MB |
 | `createStructCanvas` of `@molstar/struct-viewer/canvas`: Mol\*'s own look, no `show` or `color` | 1.8 MB |

@@ -9,7 +9,7 @@
 
 import { Task } from '@molstar/core/task';
 import { unzip } from '@molstar/core/util/zip/zip';
-import type { DataFile } from '@molstar/app-builder-extension';
+import { type DataFile, sizeForScene } from '@molstar/app-builder-extension';
 import type { MVSData } from '@molstar/mvs-builder';
 import { documentAddresses } from '@molstar/mvs-builder/addresses';
 import { sessionReads, sessionTree } from '@molstar/struct-plugin/session-io';
@@ -86,6 +86,8 @@ export async function readSession({ address, bytes }: Pick<DataFile, 'address' |
       ...(typeof title === 'string' && title.trim() ? { title: title.trim() } : {}),
       steps: root.children?.find((c) => c.kind === 'snapshots')?.children?.length ?? 0,
       files,
+      /** Which Mol* draws it. */
+      size: sizeForScene(root),
       /** What it reads a part at a time, which no page can have with it. */
       servers,
     };

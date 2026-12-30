@@ -4,12 +4,12 @@ Branch: `parts-26-12-30`
 
 ## Where it stands
 
-Stage 1 is built and passed Gate 1, Stage 2 Gate 2 (2026-12-30). What they showed is in [findings](findings.md). Stage 3
-is built; its gate is open.
+Stages 1 to 3 are built and passed their gates (2026-12-30). A page in one file is 2.9 MB (LIGHT: the app builder's
+`_spec`, Size). Stage 4 is in work, all of it asked for by the author, EVAL-2 too.
 
 ## Next
 
-1. Gate 3: the author exports a scene and has an agent change it.
+1. Stage 4 in the checklist's order.
 2. What EVAL-1 (29 of 30) left open, in [findings](findings.md): `source/` of a build.
 
 ## Blocked

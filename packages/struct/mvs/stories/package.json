@@ -101,7 +101,8 @@
     "single": {
       "entry": "src/index.ts",
       "filename": "mvs-story.global.js",
-      "format": "iife"
+      "format": "iife",
+      "light": true
     }
   }
 }

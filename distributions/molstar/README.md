@@ -116,6 +116,8 @@ global `molstar`. The panels are only in the module.
 </script>
 ```
 
+With no sequence viewer, particles or WebGPU in the page, `molstar-view.light.global.js` is the same, a third smaller.
+
 ## Check a page
 
 A wrong name or option is found before a browser opens. Put the page's script in a file of its own (`page.js`), get the

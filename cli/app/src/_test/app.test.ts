@@ -41,6 +41,8 @@ beforeEach(async () => {
         '// Mol* 6.1.0. What is in here\nexport{a as mount,b as structure,c as panels}from"./chunks/x.js";',
       'chunks/x.js': 'export const a = 1, b = 2, c = 3;',
       'molstar-view.global.js': 'globalThis.molstar = { mount: (...a) => said.push(a), structure: (e) => e };',
+      'molstar-view.light.global.js':
+        'globalThis.molstar = { mount: (...a) => said.push(a), structure: (e) => e }; // light',
     },
     'mol/view',
   );
@@ -49,6 +51,7 @@ beforeEach(async () => {
       'mvs-story.js': 'import "./chunks/s.js";',
       'chunks/s.js': 'export const s = 1;',
       'mvs-story.global.js': 'said.push("mvs-story");',
+      'mvs-story.light.global.js': 'said.push("mvs-story"); // light',
     },
     'mol/view',
   );
@@ -92,7 +95,7 @@ describe('pack', () => {
     expect(report).toMatchObject({ layout: 'file', molstar: 'ready-made', left: [] });
     expect(report.data.map((d) => d.name)).toEqual(['./rows.json', 'https://db.org/1tup.bcif']);
     const { html, said, srcs } = await open();
-    expect(srcs).toEqual(['data/files.js', 'molstar/molstar-view.global.js', 'app.js']);
+    expect(srcs).toEqual(['data/files.js', 'molstar/molstar-view.light.global.js', 'app.js']);
     expect(html).not.toContain('type="module"');
     expect(said).toEqual([['a', '1tup', [1, 2], 175]]);
     // the app is as it was, and is in the package to go on from
@@ -126,6 +129,23 @@ describe('pack', () => {
     // (a click loads it, or it is no scene)
     expect(await hints(`document.onclick = () => import('./scene.ts');`)).toEqual([]);
     expect(await hints(`import { structure } from 'molstar'; document.title = String(structure);`)).toEqual([]);
+  });
+
+  it('with the light Mol* in one file, all of it where the code names what that has not, or on request', async () => {
+    const scriptsOf = async (o: Partial<PackOptions>, code: string) => {
+      await rm(join(folder, 'out'), { recursive: true, force: true });
+      await put({ 'index.html': Page, 'main.ts': code });
+      const { molstarSize } = await packIt(o);
+      return [molstarSize, (await open()).srcs.filter((s) => s.startsWith('molstar/'))];
+    };
+    const mount = `import { mount, structure } from 'molstar'; mount('a', structure('1tup'));`;
+    const full = ['full', ['molstar/molstar-view.global.js']];
+    expect(await scriptsOf({}, mount)).toEqual(['light', ['molstar/molstar-view.light.global.js']]);
+    expect(await scriptsOf({ full: true }, mount)).toEqual(full);
+    expect(await scriptsOf({}, `${mount} globalThis.said.push('sequence.show');`)).toEqual(full);
+    // (a version with no light one)
+    await rm(join(folder, 'mol/view/molstar-view.light.global.js'));
+    expect(await scriptsOf({}, mount)).toEqual(full);
   });
 
   it('as one page, with nothing beside it', async () => {
@@ -373,7 +393,7 @@ describe('usual pages', () => {
     const site = join(folder, 'site');
     expect(await main(['runtime', site, '--molstar', join(folder, 'mol/view')], io)).toBe(0);
     await put({ LICENSE: 'of Mol*' }, 'mol/view');
-    await rm(join(site, 'molstar-view.global.js'));
+    await rm(join(site, 'molstar-view.light.global.js'));
     expect(await main(['runtime', site, '--molstar', join(folder, 'mol/view')], io)).toBe(2);
     expect(await read('site/LICENSE')).toBe('mine');
     await main(['data', join(site, 'data'), join(site, 'my.cif'), '--layout', 'modules'], io);
@@ -456,7 +476,7 @@ describe('the command', () => {
     const at = (p: string) => join(folder, p);
     await put({ 'my.cif': 'data_my', 'more.csv': 'a,b' }, 'site');
     const runtime = await run('runtime', at('site/vendor'), '--molstar', at('mol/view'));
-    expect(runtime.out).toContain('<script src="vendor/molstar-view.global.js"></script>');
+    expect(runtime.out).toContain('<script src="vendor/molstar-view.light.global.js"></script>');
     expect((await run('data', at('site/d'), at('site/my.cif'))).out).toContain('<script src="d/files.js"></script>');
     await run('data', at('site/d'), at('site/more.csv'));
     expect(await read('site/d/files.js')).toMatch(/\.\/my\.cif[\s\S]*\.\/more\.csv/);
@@ -503,7 +523,7 @@ describe('a story', () => {
       ['./data/s.mvsj', 'data/s.mvsj'],
     ]);
     const { said, srcs } = await open();
-    expect(srcs).toEqual([expect.stringMatching(/files\.js$/), 'mvs-story/mvs-story.global.js']);
+    expect(srcs).toEqual([expect.stringMatching(/files\.js$/), 'mvs-story/mvs-story.light.global.js']);
     expect(said).toEqual(['mvs-story']);
 
     await packIt({ out: join(folder, 'site'), layout: 'modules' });

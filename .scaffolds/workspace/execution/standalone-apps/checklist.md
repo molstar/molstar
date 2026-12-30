@@ -44,7 +44,8 @@ Stage 3: out of the viewer
 - [x] **SESSION-SCENE** (core) a session in `mount` and in `<mvs-story>`; its steps by command
 - [x] **EXPORT** (normal) `export.app`, its place in Export, lazy; what goes in and what cannot be drawn, said before
 - [x] EXPORT: the runtime's file beside the viewer (`scripts/deploy.js`), the CDN's for an embedding, `runtime`
-- [ ] GATE 3: a scene exported, then changed by an agent
+- [x] GATE 3: a scene exported, then changed by an agent (2026-12-30): passed ("let's do all 5"); asked for a smaller page:
+      LIGHT, done (10.1 to 2.9 MB)
 
 Stage 4: told
 

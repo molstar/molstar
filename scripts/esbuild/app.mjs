@@ -14,6 +14,7 @@ import https from 'node:https';
 import { fileURLToPath, pathToFileURL } from 'node:url';
 import { sassPlugin } from 'esbuild-sass-plugin';
 import { getBackendSetAlias, getBackendSetPlugin } from './backend-sets.mjs';
+import { lightName, lightOptions } from './light.mjs';
 import { sourceJsExtensionPlugin } from './source-js-extension.mjs';
 import { squeezedStylesPlugin } from './squeezed-styles.mjs';
 import { checkMergedStart, lazyModules, mergedStartPlugin, steadyNames } from './merged-start.mjs';
@@ -239,7 +240,7 @@ async function buildPackage(rawPkg, variant) {
   // page as `images/` are. A classic one is a build of its own (below); a module one (`{ entry, type: 'module' }`, an esm
   // app's) one more entry of the app's split build: its lazy imports chunks it alone fetches. The single file (below)
   // has none of its own: its page may give it one's URL.
-  const taken = [filename, ...(cfg.single ? [cfg.single.filename] : [])];
+  const taken = [filename, ...(cfg.single ? [cfg.single.filename, lightName(cfg.single.filename)] : [])];
   const workers = getWorkerSpecs(cfg.workers, { esm }).map((w) => {
     const outfile = getWorkerOutfile(outdir, w.name, taken);
     taken.push(w.name);
@@ -379,15 +380,32 @@ async function buildPackage(rawPkg, variant) {
       ...(isPlain ? { define: { ...options.define, 'import.meta.url': '"a plain script"' } } : {}),
       ...(isPlain ? { loader: { '.png': 'dataurl', '.jpg': 'dataurl', '.svg': 'dataurl' } } : {}),
     };
+    // (`light`: the same without the code of what few pages use, `light.mjs`)
+    const light = cfg.single.light && lightOptions(root, cfg.single.filename);
+    const singles = [
+      singleOptions,
+      ...(light
+        ? [
+            {
+              ...singleOptions,
+              outfile: path.join(outdir, lightName(cfg.single.filename)),
+              alias: { ...singleOptions.alias, ...light.alias },
+              plugins: [...light.plugins, ...singleOptions.plugins],
+            },
+          ]
+        : []),
+    ];
     if (dev) {
-      const ctx = await esbuild.context(singleOptions);
-      await ctx.watch();
-      contexts.push(ctx);
+      for (const o of singles) {
+        const ctx = await esbuild.context(o);
+        await ctx.watch();
+        contexts.push(ctx);
+      }
     } else {
-      const result = built(await esbuild.build({ ...singleOptions, metafile: true }));
-      if (metafile) {
-        const name = path.basename(cfg.single.filename, '.js');
-        await fs.promises.writeFile(path.join(outdir, `${name}.meta.json`), JSON.stringify(result.metafile));
+      for (const o of singles) {
+        const result = built(await esbuild.build({ ...o, metafile: true }));
+        if (!metafile) continue;
+        await fs.promises.writeFile(o.outfile.replace(/\.js$/, '.meta.json'), JSON.stringify(result.metafile));
       }
     }
   }

@@ -51,6 +51,8 @@ probe `molstar?.Viewer`. The classic viewer's script makes a new global; it take
   `node scripts/first-picture.mjs` records in Chrome; the build fails where one of them is gone.
 
 - `build/view/molstar-view.global.js`: one file, since a second cannot be found from a zip or a disk.
+- `build/view/molstar-view.light.global.js`: the same names without the sequence viewer, particles and WebGPU (2,129 kB
+  gzipped, from 3,180): `scripts/esbuild/light.mjs`, why in the app builder's `_spec`, Size.
 - **`jsdelivr`, `unpkg`** in `package.json` name the plain script: an address with no path (`npm/molstar@6…` in a
   `<script src>`) would otherwise be npm's entry, whose imports no page can follow.
 - `budgets.json`: gzipped kB of what each starts with; the build fails over it. Loose, raised without asking.

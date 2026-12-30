@@ -13,6 +13,7 @@ import { basename, dirname, join, posix, relative, resolve } from 'node:path';
 import {
   type DataFile,
   type DataLayout,
+  type MolstarSize,
   dataTable,
   dataUrl,
   eachOfSet,
@@ -23,6 +24,7 @@ import {
   NoteFile,
   noteText,
   readTable,
+  sizeForCode,
   type Tag,
   tagsOf,
   withValue,
@@ -62,7 +64,7 @@ import {
 } from './disk.js';
 import type { EntryReader } from './entries.js';
 import { ExitCode, Failure, messageOf } from './failure.js';
-import { type MolstarFiles, molstarAddress, molstarFiles, ScriptFile } from './molstar-files.js';
+import { type MolstarFiles, molstarAddress, molstarFiles, ScriptFiles } from './molstar-files.js';
 import { record } from './record.js';
 import { StoryFile, StoryFolder, storyAddress, storyFiles } from './story-files.js';
 import { isScene, withScenePage } from './template.js';
@@ -83,6 +85,8 @@ export interface PackOptions {
   readonly browser?: string;
   /** What cannot be read stays outside, told, instead of failing the pack. */
   readonly allowNetwork?: boolean;
+  /** All of Mol* in one file, else without what neither the code nor the data asks for. */
+  readonly full?: boolean;
   /** A folder `build/view` of `molstar`, instead of the command's own. */
   readonly molstar?: string;
   /** More conditions for the exports of npm packages. */
@@ -106,6 +110,8 @@ export interface PackReport {
   readonly gzipped: number;
   /** How Mol* is in it: `ready-made` (the file of `molstar`), `bundled` (what the app imports of it) or `none`. */
   readonly molstar: 'ready-made' | 'bundled' | 'none';
+  /** Of a ready-made one in one file: `light` has no sequence viewer, particles or WebGPU. */
+  readonly molstarSize?: MolstarSize;
   /** `<mvs-story>` is in it, which has a Mol* of its own. */
   readonly story: boolean;
   readonly data: readonly PackedItem[];
@@ -288,7 +294,7 @@ async function packApp(options: PackOptions): Promise<PackReport> {
   let hasStory = false;
   const storyTag =
     layout === 'file'
-      ? `<script defer src="${StoryFolder}/${StoryFile.file}"></script>`
+      ? `<script defer src="${StoryFolder}/${StoryFile.file.full}"></script>`
       : `<script type="module" src="${StoryFolder}/${StoryFile.modules}"></script>`;
   const storyVersions = new Set<string>();
   for (const tag of tags) {
@@ -323,7 +329,7 @@ async function packApp(options: PackOptions): Promise<PackReport> {
             `Leave --layout modules out, or write: import { mount } from 'molstar' in a <script type="module">.`,
           ]);
         hasScript = true;
-        written.set(tag, `<script src="molstar/${ScriptFile}"></script>`);
+        written.set(tag, `<script src="molstar/${ScriptFiles.full}"></script>`);
       } else await takeScript(tag, src);
     }
   }
@@ -391,7 +397,7 @@ async function packApp(options: PackOptions): Promise<PackReport> {
       );
     const style = made.files.has(`${appName}.css`) ? `<link rel="stylesheet" href="${appName}.css">\n` : '';
     const molstar =
-      isReady && layout === 'file' && !hasScript ? `<script defer src="molstar/${ScriptFile}"></script>\n` : '';
+      isReady && layout === 'file' && !hasScript ? `<script defer src="molstar/${ScriptFiles.full}"></script>\n` : '';
     const script =
       layout === 'file'
         ? `<script defer src="${appName}.js"></script>`
@@ -411,16 +417,14 @@ async function packApp(options: PackOptions): Promise<PackReport> {
   }
   const usesReady = hasScript || !!made?.molstar.size;
   if (usesReady) {
-    const { files: molstar, version } = await readyMade(layout);
-    for (const [name, bytes] of molstar) add(`molstar/${name}`, bytes);
+    const { version } = await readyMade(layout);
     for (const said of versions)
       if (said !== version)
         notes.push(`The page names Mol* ${said}; ${version} is packed (--molstar <folder> for another).`);
   }
 
   if (hasStory) {
-    const { files: story, version } = await storyFiles(layout, options.molstar);
-    for (const [name, bytes] of story) add(`${StoryFolder}/${name}`, bytes);
+    const { version } = await storyFiles(layout, options.molstar);
     for (const said of storyVersions)
       if (version && said !== version) notes.push(`The page names <mvs-story> ${said}; ${version} is packed.`);
     if (usesReady || made?.hasMolstarPackages)
@@ -660,8 +664,26 @@ async function packApp(options: PackOptions): Promise<PackReport> {
     line = `<script src="${folder}/files.js"></script>`;
   }
 
-  // 4. The page
+  // 4. Mol*, no more of it in one file than is asked for, and the page
   let text = applied(html, written);
+  const codes = [...plain, ...modules.map((m) => m.script.text ?? ''), ...packed.map((d) => `"${d.file.address}"`)];
+  for (const [name, bytes] of files) if (name.endsWith('.js')) codes.push(asText(bytes));
+  const isLight = !options.full && named.size === 'light' && codes.every((c) => sizeForCode(c) === 'light');
+  const asked: MolstarSize = isLight ? 'light' : 'full';
+  let size: MolstarSize | undefined;
+  if (usesReady) {
+    const molstar = await molstarFiles(layout, options.molstar, asked);
+    for (const [name, bytes] of molstar.files) add(`molstar/${name}`, bytes);
+    if (layout === 'file') size = molstar.size;
+    text = text.replaceAll(`"molstar/${ScriptFiles.full}"`, `"molstar/${ScriptFiles[molstar.size]}"`);
+  }
+  if (hasStory) {
+    const story = await storyFiles(layout, options.molstar, asked);
+    for (const [name, bytes] of story.files) add(`${StoryFolder}/${name}`, bytes);
+    if (layout === 'file') size ??= story.size;
+    const { full } = StoryFile.file;
+    text = text.replaceAll(`"${StoryFolder}/${full}"`, `"${StoryFolder}/${StoryFile.file[story.size]}"`);
+  }
   if (line) text = inHead(text, line);
   add('index.html', encode(text));
 
@@ -697,7 +719,7 @@ async function packApp(options: PackOptions): Promise<PackReport> {
       // (a page of another name than index.html is packed by its own)
       if (isDir && !files.has(NoteFile)) {
         const names = (options.data ?? []).map((d) => ` --data '${d.replaceAll("'", "'\\''")}'`).join('');
-        const how = `${layout === 'modules' ? ' --layout modules' : ''}${names}`;
+        const how = `${layout === 'modules' ? ' --layout modules' : ''}${options.full ? ' --full' : ''}${names}`;
         add(NoteFile, encode(noteText({ options: how, data: packed.map((d) => d.file.address) })));
       }
     }
@@ -707,29 +729,30 @@ async function packApp(options: PackOptions): Promise<PackReport> {
   }
 
   const shown = [...files].filter(([name]) => !name.startsWith('source/') && name !== Mark && name !== NoteFile);
-  let size: number;
+  let total: number;
   if (typeof result === 'string') {
     await writePage(out, result);
-    size = Buffer.byteLength(result);
+    total = Buffer.byteLength(result);
   } else if (kind === 'zip') {
     const bytes = await zipFiles(result);
     await writeOne(out, bytes);
-    size = bytes.length;
+    total = bytes.length;
   } else {
     await writeFolder(out, result);
-    size = [...result.values()].reduce((sum, b) => sum + b.length, 0);
+    total = [...result.values()].reduce((sum, b) => sum + b.length, 0);
   }
   for (const [name, bytes] of files)
     if (bytes.length > LargeFile)
       notes.push(
         `${name} is ${sizeWord(bytes.length)}: GitHub's upload page and Cloudflare Pages take files up to 25 MB.`,
       );
-  if (kind === 'html' && size > LargeFile)
-    notes.push(`The page is ${sizeWord(size)}: some hosts take files up to 25 MB.`);
+  if (kind === 'html' && total > LargeFile)
+    notes.push(`The page is ${sizeWord(total)}: some hosts take files up to 25 MB.`);
   return {
     out,
     layout,
-    size,
+    size: total,
+    ...(size ? { molstarSize: size } : {}),
     gzipped: typeof result === 'string' ? gzipSize(encode(result)) : shown.reduce((sum, [, b]) => sum + gzipSize(b), 0),
     story: hasStory,
     molstar: usesReady ? 'ready-made' : made?.hasMolstarPackages ? 'bundled' : 'none',

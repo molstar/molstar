@@ -28,8 +28,8 @@ let net: ReturnType<typeof recordingAssets>;
 beforeEach(async () => {
   served = {
     [Remote]: Cif,
-    [`${Site}/molstar/molstar-view.global.js`]: 'var molstar',
-    [`${Site}/mvs-story/mvs-story.global.js`]: 'var story',
+    [`${Site}/molstar/molstar-view.light.global.js`]: 'var molstar',
+    [`${Site}/mvs-story/mvs-story.light.global.js`]: 'var story',
   };
   net = recordingAssets((url) => served[url]);
   plugin = await testStructPlugin({
@@ -83,7 +83,7 @@ describe('a scene as a page', () => {
       'data/files.js',
       'icon.svg',
       'index.html',
-      'molstar/molstar-view.global.js',
+      'molstar/molstar-view.light.global.js',
       'style.css',
     ]);
     expect(files['index.html']).toContain('<h1>A &lt;small&gt; protein</h1>');
@@ -118,7 +118,7 @@ describe('a scene as a page', () => {
   it('is not made with nothing loaded, nor without the file that draws it: said where it was looked for', async () => {
     expect(await run()).toMatchObject({ ok: false });
     await load({ data: Cif });
-    delete served[`${Site}/molstar/molstar-view.global.js`];
+    delete served[`${Site}/molstar/molstar-view.light.global.js`];
     const r = await run();
     expect(r).toMatchObject({ ok: false, message: expect.stringContaining(`${Site}/molstar/`) });
   }, 30_000);
