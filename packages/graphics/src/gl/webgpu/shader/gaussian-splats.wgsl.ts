@@ -2,6 +2,7 @@
  * Copyright (c) 2026 mol* contributors, licensed under MIT, See LICENSE file for more info.
  *
  * @author Alexander Rose <alexander.rose@weirdbyte.de>
+ * @author David Sehnal <david.sehnal@gmail.com>
  */
 
 import { clip_functions_wgsl, clip_instance_wgsl } from './chunks/clip.wgsl.js';
@@ -31,13 +32,17 @@ import { assign_varyings_wgsl, vertex_output_wgsl } from './chunks/varyings.wgsl
 /**
  * Gaussian splats as quads along the principal axes of each splat's projected 2D Gaussian (EWA): the 3D covariance
  * `R S Sᵀ Rᵀ` from the splat's rotation and scales (`tSplat`), projected by the Jacobian of the projection at its
- * center; unlit
+ * center; unlit. Splats that add light (`dSplatLight`) take the integral of theirs along the ray through each pixel in
+ * place of an opacity: the 2D Gaussian of the same covariance, by its peak
  */
 export const gaussian_splats_wgsl = /* wgsl */ `
 ${common_wgsl}
 #if defined(dColorType_direct)
     // SOG's base color, decoded in the vertex stage (\`vColor\`)
     #define dColorType_varying
+#endif
+#if defined(dSplatLight) && (defined(dRenderVariant_color) || defined(dRenderVariant_pick))
+    #define dLightRay
 #endif
 ${read_from_texture_wgsl}
 ${material_functions_wgsl}
@@ -47,7 +52,11 @@ ${packing_wgsl}
 
 ${vertex_output_wgsl(`    @location(9) vQuad: vec2<f32>,
     @location(10) @interpolate(flat) vSplatOpacity: f32,
-    @location(11) @interpolate(flat) vSplatSh: vec3<f32>,`)}
+    @location(11) @interpolate(flat) vSplatSh: vec3<f32>,
+#if defined(dLightRay)
+    // the light along the ray through the center per channel, in its scale (\`uSplatLightScale\`)
+    @location(12) @interpolate(flat) vSplatLight: vec4<f32>,
+#endif`)}
 ${fragment_output_wgsl()}
 
 #if defined(dSplatEncoding_sog)
@@ -173,9 +182,11 @@ fn vertexMain(in: VertexInput) -> VertexOutput {
         mapping = vec2<f32>(1.0, -1.0);
     }
     // the splat of this draw slot: the instance's block of the order, back to front for the view (\`tSplatOrder\`, a
-    // u32 in four bytes)
+    // u32 in four bytes); light adds up in any
     let slot = i32(in.vertexIndex) / 6;
-    #if defined(dSplatGpuOrder)
+    #if defined(dSplatLight)
+        let vertexId = slot;
+    #elif defined(dSplatGpuOrder)
         // sorted on the GPU (\`sSplatOrder\`)
         let vertexId = i32(sSplatOrder[u32(i32(in.aInstance) * uObject.uVertexCount + slot)]);
     #else
@@ -292,13 +303,38 @@ fn vertexMain(in: VertexInput) -> VertexOutput {
     let mid = 0.5 * (a + c);
     let radius = length(vec2<f32>(0.5 * (a - c), b));
     let lambda1 = mid + radius;
-    let lambda2 = max(mid - radius, 0.1);
+    var lambda2 = max(mid - radius, 0.1);
     var axis = select(vec2<f32>(0.0, 1.0), vec2<f32>(1.0, 0.0), a >= c);
     if (abs(b) > 1e-9) {
         axis = normalize(vec2<f32>(b, lambda1 - a));
     }
+    #if defined(dLightRay)
+        // the light along the ray through the center: \`a sqrt(2 PI) s\`, \`s\` the standard deviation along it, from the
+        // volume of the Gaussian over its area on screen (\`|det T| / sqrt(det cov)\`, \`T\` with the view's z as its third
+        // row), by the length of a step of 1 in z along the ray. The area the dilated one: a splat smaller than a pixel
+        // keeps its light. In the splats' own unit of length (the model's scale undone)
+        let V = W * rs;
+        let tu = vec3<f32>(T[0][0], T[1][0], T[2][0]);
+        let tv = vec3<f32>(T[0][1], T[1][1], T[2][1]);
+        let tz3 = vec3<f32>(V[0][2], V[1][2], V[2][2]);
+        let tuv = cross(tu, tv);
+        // \`a c - b²\` without the cancellation of a needle's
+        let det2 = dot(tuv, tuv) + 0.3 * (dot(tu, tu) + dot(tv, tv)) + 0.09;
+        lambda2 = max(det2 / lambda1, 0.1);
+        let ray = vec3<f32>(J[2][0] / J[0][0], J[2][1] / J[1][1], 1.0);
+        let integral = 2.5066282746310002 * abs(dot(tuv, tz3)) / sqrt(det2) * length(ray) / uGlobal.uModelScale;
+        #if defined(dSplatDensity)
+            let density = read_tSplatDensity(vertexId);
+        #else
+            let density = vec4<f32>(out.vSplatOpacity, 0.0, 0.0, 0.0);
+        #endif
+        out.vSplatLight = density * integral * uObject.uSplatLightScale;
+    #endif
     let sigma = sqrt(vec2<f32>(lambda1, lambda2));
-    let extent = min(uObject.uKernelSize * sigma, vec2<f32>(1024.0));
+    var extent = uObject.uKernelSize * sigma;
+    #if !defined(dSplatLight)
+        extent = min(extent, vec2<f32>(1024.0));
+    #endif
     let offset = mapping.x * extent.x * axis + mapping.y * extent.y * vec2<f32>(-axis.y, axis.x);
     out.vQuad = mapping * extent / sigma;
 
@@ -309,6 +345,12 @@ fn vertexMain(in: VertexInput) -> VertexOutput {
         // behind the camera: move out of [0, w] to 'discard' in the vertex stage
         out.position.z = 2.0 * out.position.w;
     }
+    #if defined(dLightRay)
+        else {
+            // not cut at its center's depth by the near and far planes
+            out.position.z = 0.5 * out.position.w;
+        }
+    #endif
     #if defined(dClipVariant_pixel) && defined(dClipObjects)
         // pixel clipping: a splat tested at its center; the ghost pass (\`uClipGhost\`) keeps what the clip objects remove
         if (clipTest(out.vModelPosition / uGlobal.uModelScale, clipFlag) != (uGlobal.uClipGhost != 0u)) {
@@ -342,11 +384,21 @@ fn fragmentMain(in: VertexOutput) -> FragmentOutput {
         #endif
     #endif
 
-    // the Gaussian's falloff times the splat's opacity, in every variant (picked where it is seen)
-    let coverage = exp(-0.5 * dot(in.vQuad, in.vQuad)) * in.vSplatOpacity;
-    if (coverage < uObject.uSplatAlphaCutoff) {
-        discard;
-    }
+    let falloff = exp(-0.5 * dot(in.vQuad, in.vQuad));
+    #if defined(dLightRay) && defined(dRenderVariant_color)
+        // the light, blended one onto another whatever the order; the object's opacity and transparency a factor, its
+        // colors none (its channel's)
+        out.color = in.vSplatLight * (falloff * material.a);
+    #else
+    // the Gaussian's falloff times the splat's opacity, in every variant (picked where it is seen); light has none
+    #if defined(dSplatLight)
+        let coverage = falloff;
+    #else
+        let coverage = falloff * in.vSplatOpacity;
+        if (coverage < uObject.uSplatAlphaCutoff) {
+            discard;
+        }
+    #endif
     material.a *= coverage;
     #if defined(dRenderVariant_pick) || defined(dRenderVariant_marking)
         // picked and outlined where at least as opaque as the picking threshold: not by the faint tails of splats in
@@ -377,6 +429,7 @@ fn fragmentMain(in: VertexOutput) -> FragmentOutput {
             ${dpoit_output_wgsl}
             out.color = color;
         #endif
+    #endif
     #endif
     return out;
 }

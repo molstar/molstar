@@ -2,6 +2,7 @@
  * Copyright (c) 2026 mol* contributors, licensed under MIT, See LICENSE file for more info.
  *
  * @author Alexander Rose <alexander.rose@weirdbyte.de>
+ * @author David Sehnal <david.sehnal@gmail.com>
  */
 
 import { canUseInstanceStorage, hasStoredInstancePoses, InstanceStorageDefine } from './instance-storage.js';
@@ -324,7 +325,7 @@ export function createSignatureProgramItem(
       k === 'dCulled'
         ? !!signature.gpuCulled && canCullOnGpu(graphics)
         : k === 'dSplatGpuOrder'
-          ? !!graphics.compute && isSplatSortSupported(graphics.compute)
+          ? !signature.defines.dSplatLight && !!graphics.compute && isSplatSortSupported(graphics.compute)
           : k === 'dCulledPaged' ||
               k === 'dLevelBand' ||
               k === 'dCopyMarkers' ||
@@ -438,6 +439,8 @@ export function getSignatureKernels(
   signature: ObjectSignature,
 ): readonly KernelRequest[] | undefined {
   if (signature.type === 'gaussian-splats') {
+    // none that add light: they have no order
+    if (signature.defines.dSplatLight) return undefined;
     return ctx.compute && isSplatSortSupported(ctx.compute) ? SplatSortKernels : undefined;
   }
   return signature.merged && signature.gpuCulled && canCullOnGpu(ctx) ? MergedCullKernels : undefined;

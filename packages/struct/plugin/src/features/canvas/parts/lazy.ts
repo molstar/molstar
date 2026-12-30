@@ -130,6 +130,13 @@ export const LazyClipGhost = /* @__PURE__ */ pass(
   (u) => on(u.look.clipping.ghost),
   async () => (await import('./clip-ghost.js')).ClipGhostPart,
 );
+/** It loads with the first view: neither the look nor the device says that the scene has splats that add light. */
+export const LazySplatLight = /* @__PURE__ */ pass(
+  'splatLight',
+  'Splats that add light',
+  () => true,
+  async () => (await import('./splat-light.js')).SplatLightPart,
+);
 export const LazyIllumination = /* @__PURE__ */ pass(
   'illumination',
   'Illumination',
@@ -159,6 +166,7 @@ export const AllLazyCanvasParts: readonly LazyCanvasPart[] = [
   LazyDpoit,
   LazyVolume,
   LazyClipGhost,
+  LazySplatLight,
   LazyIllumination,
   LazyMultiSample,
 ];

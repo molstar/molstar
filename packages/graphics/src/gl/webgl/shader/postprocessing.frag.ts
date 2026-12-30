@@ -4,6 +4,7 @@
  * @author Alexander Rose <alexander.rose@weirdbyte.de>
  * @author Áron Samuel Kovács <aron.kovacs@mail.muni.cz>
  * @author Gianluca Tomasello <giagitom@gmail.com>
+ * @author David Sehnal <david.sehnal@gmail.com>
  */
 
 import { common } from './chunks/common.glsl.js';
@@ -241,7 +242,8 @@ void main(void) {
     #ifdef dBlendTransparency
         if (blendTransparency) {
             float alpha = transparentColor.a;
-            if (alpha != 0.0) {
+            // splats that add light have color without alpha
+            if (transparentColor != vec4(0.0)) {
                 // blending
                 color = transparentColor + color * (1.0 - alpha);
             }

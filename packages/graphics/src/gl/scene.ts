@@ -184,8 +184,13 @@ interface Scene extends Object3D {
   readonly hasOpaque: boolean;
   /** Is `true` if any primitive renderable has animation enabled */
   readonly hasAnimation: boolean;
-  /** Is `true` if any visible primitive renderable is gaussian splats (drawn by a pass of their own) */
+  /**
+   * Is `true` if any visible primitive renderable is gaussian splats that cover (drawn by a pass of their own, back to
+   * front)
+   */
   readonly hasGaussianSplats: boolean;
+  /** Is `true` if any visible primitive renderable is gaussian splats that add light (`SplatLightPass`) */
+  readonly hasSplatLight: boolean;
 }
 
 namespace Scene {
@@ -236,6 +241,7 @@ namespace Scene {
     let hasOpaque = false;
     let hasAnimation = false;
     let hasGaussianSplats = false;
+    let hasSplatLight = false;
 
     const object3d = Object3D.create();
     const { view, position, direction, up } = object3d;
@@ -496,10 +502,14 @@ namespace Scene {
     function calculateHasGaussianSplats() {
       const slots = visiblePrimitiveSlots();
       const { bits } = primitivesTable;
+      hasGaussianSplats = false;
+      hasSplatLight = false;
       for (let i = 0, il = slots.length; i < il; ++i) {
-        if (bits[slots[i] * DrawRow.Stride + DrawRow.Facts] & DrawFact.GaussianSplats) return true;
+        const facts = bits[slots[i] * DrawRow.Stride + DrawRow.Facts];
+        if (facts & DrawFact.SplatLight) hasSplatLight = true;
+        else if (facts & DrawFact.GaussianSplats) hasGaussianSplats = true;
       }
-      return false;
+      hasGaussianSplatsDirty = false;
     }
 
     function calculateHasAnimation() {
@@ -717,11 +727,12 @@ namespace Scene {
         return hasAnimation;
       },
       get hasGaussianSplats() {
-        if (hasGaussianSplatsDirty) {
-          hasGaussianSplats = calculateHasGaussianSplats();
-          hasGaussianSplatsDirty = false;
-        }
+        if (hasGaussianSplatsDirty) calculateHasGaussianSplats();
         return hasGaussianSplats;
+      },
+      get hasSplatLight() {
+        if (hasGaussianSplatsDirty) calculateHasGaussianSplats();
+        return hasSplatLight;
       },
     };
   }

@@ -194,3 +194,38 @@ mesh (`polymer-trace-mesh.ts`: WebGL, `tryUseGpu` off, no canvas).
   differ, one in a hundred by more than 10 levels of 255, at most 39; the shape and the normals are the same. Why: with
   every vertex sampled, runs are the same to the bit, but new colors take 3.2 ms in place of 2.3 (1cbs, RTX 4070 Ti).
   Images compared to the bit take a `sampleStride` of 1, no smoothing or no surface.
+
+## 8. Splats that add light
+
+Gaussian splats have two modes (`GaussianSplats.Params.light`): they cover what is behind them, sorted (off, the
+default: a scene from photographs), or they add their light (a volume fitted as a sum of Gaussians
+`Σ a exp(-½ (x-μ)ᵀ S⁻¹ (x-μ))`), each pixel the sum of the volume along its ray, through a window and a color.
+
+- **The amplitudes are the geometry's** (`create`'s `light.density`, `tSplatDensity`): four 32-bit floats a splat, one a
+  channel, of either sign; without them the opacity is the first channel's. Why: a density has a scale of its own, not 0
+  to 1, and channels picked by group are channels a splat.
+- **The light a window's 1 stands for is `light.scale`, a channel each**, estimated without it (`estimateLightScale`:
+  about the most light along the three axes). Why: a sum along rays has no natural maximum, and a volume should be seen
+  as it opens; a host sets it to show several objects in one unit, or an amplitude's own.
+- **No order**: none is made, uploaded or read, and none kept while light is on (`tSplatOrder`). Its count is how
+  `updateSplatOrder` tells that the splats' count changed, so nothing else makes one of another count. Why: its state's
+  scratch would stay as small as before.
+- **A splat's light in a pixel is its line integral** (`gaussian-splats.vert`, `.wgsl`), from the rows `u, v, z` of the
+  projection times its axes: the peak `a √(2π) |det| / √det C'`, over the ray's cosine, `C'` its covariance on screen
+  with the dilation (0.3 px²). So a long splat end on is as bright as it is long, and the dilation keeps the total light
+  however small a splat is. Every determinant is a sum of squares. Why: the inverse of a needle's covariance is not
+  stable. Exact in an orthographic view; in perspective as good as the projection at the center, worse with a splat's
+  size over its distance (3 % for one a sixth of it across).
+- **Cut at `kernelSize`, not by `alphaCutoff`**, and no bound on a splat's size on screen. Why: many splats below any
+  cutoff are what is seen.
+- **Summed in a target of its own** (`SplatLightPass`, the optional pass `splatLight`; without it, on WebGL1, or without
+  a float target that blends and a depth texture, nothing is drawn, warned of once): 32-bit floats where they blend,
+  else 16, a component a channel; then a quad windows, colors and adds them to the image, after what is transparent, in
+  every transparency mode and in illumination. Why: in 8 bits a splat below 1/255 is lost, and a window acts on the sum.
+  In 16 bits what is below a two-thousandth of the sum so far is lost.
+- **Objects of one look and one scale are one sum**, others a sum each.
+- **A window moved draws the frame, the splats with it.** Why: a sum kept would have to know that the camera, the depth,
+  the jitter of a sample and every value are the same.
+- **Light adds no alpha**: a pass that skips an empty texel of the transparent image tests all of it, not its alpha.
+- **Left out**: the constant background (a window's start), fog, light dimmed by what is transparent before it, the
+  colors of themes, marks, overpaint and view-dependent color in light.

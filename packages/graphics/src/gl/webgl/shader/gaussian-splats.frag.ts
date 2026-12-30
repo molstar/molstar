@@ -2,6 +2,7 @@
  * Copyright (c) 2026 mol* contributors, licensed under MIT, See LICENSE file for more info.
  *
  * @author Alexander Rose <alexander.rose@weirdbyte.de>
+ * @author David Sehnal <david.sehnal@gmail.com>
  */
 
 import { common } from './chunks/common.glsl.js';
@@ -31,10 +32,17 @@ ${common_frag_params}
 ${color_frag_params}
 ${common_clip}
 
+#if defined(dSplatLight) && (defined(dRenderVariant_color) || defined(dRenderVariant_pick))
+    #define dLightRay
+#endif
+
 /** the fragment's offset from the center in standard deviations along the 2D Gaussian's axes */
 varying vec2 vQuad;
 varying float vSplatOpacity;
 varying vec3 vSplatSh;
+#if defined(dLightRay)
+    varying vec4 vSplatLight;
+#endif
 
 void main(){
     ${fade_lod}
@@ -52,9 +60,21 @@ void main(){
         #endif
     #endif
 
-    // the Gaussian's falloff times the splat's opacity, in every variant (picked where it is seen)
-    float coverage = exp(-0.5 * dot(vQuad, vQuad)) * vSplatOpacity;
-    if (coverage < uSplatAlphaCutoff) discard;
+    float falloff = exp(-0.5 * dot(vQuad, vQuad));
+    #if defined(dLightRay) && defined(dRenderVariant_color)
+        // the light, blended one onto another whatever the order; the object's opacity and transparency a factor, its
+        // colors none (its channel's)
+        gl_FragColor = vSplatLight * (falloff * material.a);
+        return;
+    #endif
+
+    // the Gaussian's falloff times the splat's opacity, in every variant (picked where it is seen); light has none
+    #if defined(dSplatLight)
+        float coverage = falloff;
+    #else
+        float coverage = falloff * vSplatOpacity;
+        if (coverage < uSplatAlphaCutoff) discard;
+    #endif
     #if !defined(dRenderVariant_pick)
         // the pick variant has no material (it writes ids)
         material.a *= coverage;

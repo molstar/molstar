@@ -18,9 +18,9 @@ stay as they are, and stay the default.
 
 - **A param of the geometry, `light`** (`off` by default; `on`: `channels`, up to four of a `window` and a `color`).
   Why: what a user moves is of the volume, as a direct volume's transfer function is; nothing new on the canvas.
-- **The data's part is the geometry's** (`GaussianSplats.create`'s `light`): `density`, a float a splat (the amplitude
-  `a`, signed, in the data's unit; without it the stored opacity), `channel`, a byte a splat (0 without), and `scale`,
-  the light a window's 1 stands for. Why a scale: a sum along rays has no natural maximum; estimated by default, so a
+- **The data's part is the geometry's** (`GaussianSplats.create`'s `light`): `density`, four floats a splat (the
+  amplitudes `a`, one a channel, signed, in the data's unit; without them the stored opacity in the first), and `scale`,
+  the light a window's 1 stands for, a channel each. Why a scale: a sum along rays has no natural maximum; estimated by default, so a
   volume opens visible, and set by a host that wants its own unit or the same one for several objects.
 - **A splat's light in a pixel** is its line integral, from the rows `u, v, z` of `J W R S` (`J` the projection at the
   center in pixels, depth its third row): the peak `a √(2π) |det| / √(det C')` over the ray's cosine, `C'` the projected
@@ -36,7 +36,8 @@ stay as they are, and stay the default.
   planes, and where the ray enters and leaves a clip object. Several clip objects: exact for planes and one of any
   shape; holes that overlap are taken off twice.
 - **Picked is the group giving the most light on the ray, at its brightest point**, only where nothing solid is picked.
-  Why: the pick pass writes the depth it tests; a solid thing is what a click on it means.
+  Its rank is its depth, under any surface's. Why: the pick pass writes the depth it tests; a solid thing is what a
+  click on it means.
 
 ## Defaults
 
