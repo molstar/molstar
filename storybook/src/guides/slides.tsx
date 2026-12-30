@@ -16,6 +16,7 @@ import { Code, Prompt, Source } from './code.js';
 import type { SlideOf } from './guide-frame.js';
 import type { AppState, PocketApp } from './pocket-app.js';
 import { Sources } from './sources.js';
+import { GuideLink } from './words.js';
 
 export interface Slide extends SlideOf<PocketApp> {
   readonly app?: AppState;
@@ -496,7 +497,7 @@ mount('picture', lesson)`}</Code>
 </script>`}</Code>
         <p>
           Any place that hosts a web page will do. Should it work with no network, too, Mol* and the structure go with
-          it: that is the guide <em>Send it, or put it on the web</em>.
+          it: that is the guide <GuideLink>Send it, or put it on the web</GuideLink>.
         </p>
       </>
     ),
@@ -630,6 +631,10 @@ mount('picture', lesson)`}</Code>
             </li>
           ))}
         </ul>
+        <p>
+          Next: <GuideLink>An app of your own around a molecule</GuideLink>, or, if you would rather make the picture by
+          hand first, <GuideLink>From the viewer to an app</GuideLink>.
+        </p>
       </div>
     ),
     notes: 'What stands beside each source is what it is cited for.',

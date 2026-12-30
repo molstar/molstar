@@ -10,20 +10,10 @@
 // The package, its sizes and the command's words are of the app as it was packed for this Storybook.
 
 import packed from 'virtual:packed-app/hemoglobin-exhibit';
-import type { Child } from '@molstar/ui/dom';
 import { Prompt } from './code.js';
 import type { PageSlide } from './packed-page.js';
 import type { ExhibitState } from './exhibit-page.js';
-
-const mb = (bytes: number) => `${(bytes / 1e6).toFixed(1)} MB`;
-
-/** What the command printed. */
-const Output = (props: { command: string; children: string }): Child => (
-  <pre class="gt-output" tabIndex={0}>
-    <b>{props.command}</b>
-    {`\n${props.children.trimEnd()}`}
-  </pre>
-);
+import { GuideLink, Link, mb, Output } from './words.js';
 
 /** What is packed, and how it opens; the advice after it is the next slides'. */
 const packedWords = packed.packed.replace(/(\nIt opens [^\n]*)[\s\S]*/, '$1\n…');
@@ -35,12 +25,6 @@ const firstOf = (checked: string | undefined) => {
   return [...lines.slice(0, Math.min(server, 7)), '    …', lines[server], '    …'].join('\n');
 };
 
-const Link = (props: { to: string; children: string }): Child => (
-  <a href={props.to} target="_blank" rel="noreferrer">
-    {props.children}
-  </a>
-);
-
 export const PublishSlides: readonly PageSlide<ExhibitState>[] = [
   {
     id: 'cover',
@@ -49,7 +33,7 @@ export const PublishSlides: readonly PageSlide<ExhibitState>[] = [
     app: { place: 'lungs', view: 'whole', bare: true },
     body: () => <p class="gt-lead">From a folder on your computer to a page that anyone can open</p>,
     notes:
-      'The app is made for a screen at a school’s open day: how the blood takes oxygen in the lungs and gives it to the muscles. Any page that uses Mol* goes the same way, those of the other two guides too.',
+      'The app is made for a screen at a school’s open day: how the blood takes oxygen in the lungs and gives it to the muscles. Any page that uses Mol* goes the same way, those of the other guides too.',
   },
   {
     id: 'missing',
@@ -122,7 +106,7 @@ export const PublishSlides: readonly PageSlide<ExhibitState>[] = [
       </>
     ),
     notes:
-      'It opens the page twice, from a disk and from a server, because browsers treat the two differently. It presses no buttons: so press each of yours once. A structure whose name your code puts together from pieces is not found when it is packed: name it, with --data.',
+      'It opens the page twice, from a disk and from a server, because browsers treat the two differently. It presses what you name, --press “In a working muscle” for one, and says what the picture shows then: name each of your buttons once. A structure whose name your code puts together from pieces is not found when it is packed: name it, with --data.',
   },
   {
     id: 'send',
@@ -153,52 +137,57 @@ export const PublishSlides: readonly PageSlide<ExhibitState>[] = [
     layout: 'text',
     title: 'Three forms of the same app',
     body: () => (
-      <table class="gt-table">
-        <thead>
-          <tr>
-            <th scope="col">You make</th>
-            <th scope="col">A visitor loads</th>
-            <th scope="col">Opens by a double click</th>
-            <th scope="col">Good for</th>
-          </tr>
-        </thead>
-        <tbody>
-          <tr>
-            <th scope="row">
-              A folder or its zip <br />
-              <code>-o hemoglobin-exhibit.zip</code>
-            </th>
-            <td data-says="A visitor loads">{mb(packed.folder.gzipped)}</td>
-            <td data-says="Opens by a double click:">Yes</td>
-            <td>Sending it, and most web pages. The app’s source is inside, for whoever goes on with it.</td>
-          </tr>
-          <tr>
-            <th scope="row">
-              One HTML file <br />
-              <code>-o hemoglobin-exhibit.html</code>
-            </th>
-            <td data-says="A visitor loads">{mb(packed.page.gzipped)}</td>
-            <td data-says="Opens by a double click:">Yes</td>
-            <td>
-              Where only a single file can go. <a href={packed.page.address}>Open it</a>
-            </td>
-          </tr>
-          <tr>
-            <th scope="row">
-              Modules <br />
-              <code>-o site --layout modules</code>
-            </th>
-            <td>{mb(packed.modules.gzipped)} at most, about half of it before the first picture</td>
-            <td data-says="Opens by a double click:">No, from a server only</td>
-            <td>
-              A web page many people visit: the picture is there sooner. <a href={packed.modules.address}>Open it</a>
-            </td>
-          </tr>
-        </tbody>
-      </table>
+      <div class="gt-stack">
+        <table class="gt-table">
+          <thead>
+            <tr>
+              <th scope="col">You make</th>
+              <th scope="col">A visitor loads</th>
+              <th scope="col">Opens by a double click</th>
+              <th scope="col">Good for</th>
+            </tr>
+          </thead>
+          <tbody>
+            <tr>
+              <th scope="row">
+                A folder or its zip <br />
+                <code>-o hemoglobin-exhibit.zip</code>
+              </th>
+              <td data-says="A visitor loads">{mb(packed.folder.gzipped)}</td>
+              <td data-says="Opens by a double click:">Yes</td>
+              <td>Sending it, and most web pages. The app’s source is inside, for whoever goes on with it.</td>
+            </tr>
+            <tr>
+              <th scope="row">
+                One HTML file <br />
+                <code>-o hemoglobin-exhibit.html</code>
+              </th>
+              <td data-says="A visitor loads">{mb(packed.page.gzipped)}</td>
+              <td data-says="Opens by a double click:">Yes</td>
+              <td>
+                Where only a single file can go. <a href={packed.page.address}>Open it</a>
+              </td>
+            </tr>
+            <tr>
+              <th scope="row">
+                Modules <br />
+                <code>-o site --layout modules</code>
+              </th>
+              <td>{mb(packed.modules.gzipped)}, and more only as it is needed</td>
+              <td data-says="Opens by a double click:">No, from a server only</td>
+              <td>
+                A web page many people visit: the picture is there sooner. <a href={packed.modules.address}>Open it</a>
+              </td>
+            </tr>
+          </tbody>
+        </table>
+        <p>
+          Is that too much for your page? <GuideLink>Only what the app needs</GuideLink> makes one wait for less.
+        </p>
+      </div>
     ),
     notes:
-      'Most of it is Mol* with everything it can do. An app that imports only the parts it uses is about a third smaller. If you do not know which form to take, take the first.',
+      'Most of it is Mol*. The first two have its light file, which leaves out the sequence viewer, particles and WebGPU: nothing in this app’s code asks for them, and the command saw that. With --full all of it goes in. If you do not know which form to take, take the first.',
   },
   {
     id: 'pages',

@@ -23,7 +23,9 @@ const preview: Preview = {
           [
             'Building an app with Mol* and an agent',
             'An app of your own around a molecule',
+            'From the viewer to an app',
             'Send it, or put it on the web',
+            'Only what the app needs',
             'More examples',
             ['Places in a protein', 'A story in steps'],
           ],

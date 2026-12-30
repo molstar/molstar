@@ -12,7 +12,14 @@
 import type { Child } from '@molstar/ui/dom';
 import lessonCode from './lesson.ts?raw';
 import appCode from './pocket-app.ts?raw';
+import canvasCode from '@molstar/double-helix-example/app/canvas.js?raw';
+import stillCode from '@molstar/double-helix-example/app/page.js?raw';
+import partsCode from '@molstar/double-helix-example/app/parts.js?raw';
+import readyMadeCode from '@molstar/double-helix-example/app/ready-made.js?raw';
+import tourCode from '@molstar/gramicidin-tour-example/app/app.js?raw';
 import variantsCode from '@molstar/p53-variants-example/app/app.js?raw';
+
+const Codes = [lessonCode, appCode, variantsCode, canvasCode, stillCode, partsCode, readyMadeCode, tourCode].join('\n');
 
 const Names =
   /(\/\/[^\n]*)|('[^']*'|"[^"]*"|`[^`]*`)|\b(mount|structure|show|color|label|focus|background|on|distance|angle|words|update|mountSequence)\b(?=[(,\]])|\b(import|from|const|async|await|return|type)\b/g;
@@ -36,9 +43,7 @@ export function Code(props: { children: string }) {
 
 /** A region of an app's own source, as it is, its indent taken off. */
 function regionOf(name: string): string {
-  const m = new RegExp(`// #region ${name}\\n([\\s\\S]*?)\\n[ \\t]*// #endregion`).exec(
-    `${lessonCode}\n${appCode}\n${variantsCode}`,
-  );
+  const m = new RegExp(`// #region ${name}\\n([\\s\\S]*?)\\n[ \\t]*// #endregion`).exec(Codes);
   if (!m) throw new Error(`No region '${name}' in the apps' sources`);
   const lines = m[1].split('\n');
   const indent = Math.min(...lines.filter((l) => l.trim()).map((l) => l.search(/\S/)));

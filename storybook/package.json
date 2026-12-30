@@ -21,6 +21,8 @@
     "@molstar/model": "workspace:^",
     "@molstar/model-archive-extension": "workspace:^",
     "@molstar/mvs-builder": "workspace:^",
+    "@molstar/double-helix-example": "workspace:^",
+    "@molstar/gramicidin-tour-example": "workspace:^",
     "@molstar/hemoglobin-exhibit-example": "workspace:^",
     "@molstar/p53-variants-example": "workspace:^",
     "@molstar/parts-extension": "workspace:^",

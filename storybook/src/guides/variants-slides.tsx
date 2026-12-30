@@ -9,16 +9,10 @@
 // The guide "An app of your own around a molecule": a page of a lab's own, whose picture is one part of it. Read alone; the
 // code on a slide is a region of the app (`examples/p53-variants`), the app beside it the package made of it.
 
-import type { Child } from '@molstar/ui/dom';
 import { Code, Prompt, Source } from './code.js';
 import type { PageSlide } from './packed-page.js';
 import type { VariantsState } from './variants-page.js';
-
-const Link = (props: { to: string; children: string }): Child => (
-  <a href={props.to} target="_blank" rel="noreferrer">
-    {props.children}
-  </a>
-);
+import { GuideLink, Link } from './words.js';
 
 export const VariantsSlides: readonly PageSlide<VariantsState>[] = [
   {
@@ -243,7 +237,7 @@ export const VariantsSlides: readonly PageSlide<VariantsState>[] = [
           </li>
         </ul>
         <p class="gt-lead">
-          It works on your computer now. How others get it is the next guide, Send it, or put it on the web.
+          It works on your computer now. How others get it: <GuideLink>Send it, or put it on the web</GuideLink>.
         </p>
       </div>
     ),

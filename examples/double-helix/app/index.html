@@ -1,0 +1,59 @@
+<!DOCTYPE html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>The double helix</title>
+    <link rel="icon" type="image/svg+xml" href="icon.svg" />
+    <link rel="stylesheet" href="style.css" />
+  </head>
+  <body>
+    <article>
+      <h1>The double helix</h1>
+      <p class="lead">DNA is two chains wound around each other. Here is a little more than one turn of it, twelve steps long.</p>
+
+      <figure>
+        <div class="stage">
+          <div id="picture"></div>
+          <button type="button" id="still">
+            <img src="still.webp" width="760" height="1188" alt="Two ribbons, one blue and one orange, wound around each other, their bases stacked between them" />
+            <span>Turn it in 3D</span>
+          </button>
+          <button type="button" id="back" hidden>Turn it back</button>
+        </div>
+        <figcaption>
+          <b class="one">One chain</b> and <b class="other">the other</b>, from a crystal of DNA. Each flat plate is a base.
+        </figcaption>
+      </figure>
+
+      <div class="text">
+        <p>
+          Each chain has a backbone of sugar and phosphate. From it the bases point inward, and there they meet in pairs:
+          <b>A</b> with <b>T</b>, <b>G</b> with <b>C</b>. No other pair fits as well. So either chain says what the other has to be, and
+          a cell that parts the two can build both anew.
+        </p>
+        <p>About ten pairs make a full turn. The chains run in opposite directions, one up and one down.</p>
+
+        <section id="ladder" aria-label="The twelve pairs"></section>
+
+        <p>
+          Read each chain from its own start, and you get the same twelve letters. The six in the middle, GAATTC, are where
+          the enzyme EcoRI cuts DNA. Bacteria use it against viruses, and laboratories to cut and join genes.
+        </p>
+        <p>
+          Watson and Crick described the helix in 1953, from pictures of long fibers. This piece was made in a laboratory
+          so that it would form crystals. In 1980 it showed a whole turn, atom by atom.
+        </p>
+      </div>
+
+      <footer>
+        Structure: <a href="https://www.rcsb.org/structure/1BNA">PDB 1BNA</a>,
+        <a href="https://doi.org/10.1073/pnas.78.4.2179">Drew et al. 1981</a>. A whole turn, and ten pairs in it:
+        <a href="https://doi.org/10.1038/287755a0">Wing et al. 1980</a>. The helix and its pairs:
+        <a href="https://doi.org/10.1038/171737a0">Watson and Crick 1953</a>. EcoRI:
+        <a href="https://doi.org/10.1073/pnas.69.11.3448">Hedgpeth et al. 1972</a>.
+      </footer>
+    </article>
+    <script type="module" src="page.js"></script>
+  </body>
+</html>

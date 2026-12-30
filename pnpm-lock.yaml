@@ -1642,6 +1642,51 @@ importers:
         specifier: 'catalog:'
         version: 7.0.2
 
+  examples/double-helix:
+    devDependencies:
+      '@molstar/app-cli':
+        specifier: workspace:^
+        version: link:../../cli/app
+      '@molstar/core':
+        specifier: workspace:^
+        version: link:../../packages/core
+      '@molstar/engine':
+        specifier: workspace:^
+        version: link:../../packages/engine/core
+      '@molstar/graphics':
+        specifier: workspace:^
+        version: link:../../packages/graphics
+      '@molstar/io':
+        specifier: workspace:^
+        version: link:../../packages/io
+      '@molstar/model':
+        specifier: workspace:^
+        version: link:../../packages/model
+      '@molstar/model-archive-extension':
+        specifier: workspace:^
+        version: link:../../packages/extensions/model-archive
+      '@molstar/mvs-builder':
+        specifier: workspace:^
+        version: link:../../packages/struct/mvs/builder
+      '@molstar/parts-extension':
+        specifier: workspace:^
+        version: link:../../packages/extensions/parts
+      '@molstar/struct-plugin':
+        specifier: workspace:^
+        version: link:../../packages/struct/plugin
+      '@molstar/struct-query-language':
+        specifier: workspace:^
+        version: link:../../packages/struct/query-language
+      '@molstar/struct-viewer':
+        specifier: workspace:^
+        version: link:../../packages/struct/viewer
+      '@molstar/ui':
+        specifier: workspace:^
+        version: link:../../packages/ui/core
+      playwright:
+        specifier: 'catalog:'
+        version: 1.63.0
+
   examples/glb-export:
     dependencies:
       '@molstar/core':
@@ -1684,6 +1729,27 @@ importers:
       typescript:
         specifier: 'catalog:'
         version: 7.0.2
+
+  examples/gramicidin-tour:
+    devDependencies:
+      '@molstar/app-builder-extension':
+        specifier: workspace:^
+        version: link:../../packages/extensions/app-builder
+      '@molstar/app-cli':
+        specifier: workspace:^
+        version: link:../../cli/app
+      '@molstar/core':
+        specifier: workspace:^
+        version: link:../../packages/core
+      '@molstar/struct-plugin':
+        specifier: workspace:^
+        version: link:../../packages/struct/plugin
+      '@molstar/struct-viewer':
+        specifier: workspace:^
+        version: link:../../packages/struct/viewer
+      playwright:
+        specifier: 'catalog:'
+        version: 1.63.0
 
   examples/hemoglobin-exhibit:
     devDependencies:
@@ -4865,9 +4931,15 @@ importers:
       '@molstar/core':
         specifier: workspace:^
         version: link:../packages/core
+      '@molstar/double-helix-example':
+        specifier: workspace:^
+        version: link:../examples/double-helix
       '@molstar/engine':
         specifier: workspace:^
         version: link:../packages/engine/core
+      '@molstar/gramicidin-tour-example':
+        specifier: workspace:^
+        version: link:../examples/gramicidin-tour
       '@molstar/graphics':
         specifier: workspace:^
         version: link:../packages/graphics

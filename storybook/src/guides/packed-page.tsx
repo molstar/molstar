@@ -20,24 +20,30 @@ const Height = 720;
 /** What a guide knows of its app: how a slide's wish is done in it. */
 export interface PageOf<S> {
   readonly title: string;
-  readonly address: string;
+  /** Of one page, or of the one that a state is in: another is loaded in its place. */
+  readonly address: string | ((state: S) => string);
   readonly first: S;
   /** Rules of the guide's own: what is not made yet, or not on the cover. */
   readonly css: string;
   /** Whether the page has filled itself. */
   readonly isFilled: (page: Document) => boolean;
   readonly apply: (page: Document, state: S) => void;
+  /** What of it is live, where that is not the packed app. */
+  readonly kindOf?: (state: S) => string | undefined;
+  /** When its picture is there, for a page that `molstar` did not mount; undefined: not yet. */
+  readonly drawn?: (page: Document, state: S) => Promise<unknown> | undefined;
 }
 
 export class PackedPage<S = unknown> {
   readonly frame = document.createElement('iframe');
   private state: S;
   private isWide = false;
+  private address = '';
 
   constructor(private readonly of: PageOf<S>) {
     this.state = of.first;
     this.frame.title = of.title;
-    this.frame.src = of.address;
+    this.load();
     this.frame.addEventListener('load', () => {
       const style = this.page!.createElement('style');
       style.textContent = of.css;
@@ -60,15 +66,19 @@ export class PackedPage<S = unknown> {
     const { page } = this;
     const wait = (ms: number) => new Promise((r) => setTimeout(r, ms));
     const drawn = async () => {
-      let app: { ready?: Promise<unknown> } | undefined;
-      while (page === this.page) {
+      const mounted = () => {
         // (a story's picture is in its element)
         const root = page?.querySelector('mvs-story')?.shadowRoot ?? page;
-        app = [...(root?.querySelectorAll<Shown>('*') ?? [])].find((e) => e.molstar)?.molstar?.app;
-        if (app && page && this.of.isFilled(page)) break;
+        const app = [...(root?.querySelectorAll<Shown>('*') ?? [])].find((e) => e.molstar)?.molstar?.app;
+        return app && Promise.resolve(app.ready);
+      };
+      let ready: Promise<unknown> | undefined;
+      while (page && page === this.page) {
+        ready = this.of.isFilled(page) ? (this.of.drawn ? this.of.drawn(page, this.state) : mounted()) : undefined;
+        if (ready) break;
         await wait(16);
       }
-      await app?.ready;
+      await ready;
       // (its first frames, by the page's own clock)
       const frame = () => new Promise((r) => page?.defaultView?.requestAnimationFrame(r));
       await frame();
@@ -78,6 +88,15 @@ export class PackedPage<S = unknown> {
     if (page === this.page) this.frame.dataset.shown = '';
   }
 
+  private load() {
+    const { address } = this.of;
+    const next = typeof address === 'string' ? address : address(this.state);
+    if (next === this.address) return;
+    this.address = next;
+    delete this.frame.dataset.shown;
+    this.frame.src = next;
+  }
+
   private get page() {
     return this.frame.contentDocument;
   }
@@ -85,6 +104,7 @@ export class PackedPage<S = unknown> {
   show(state: S, isWide: boolean) {
     this.state = state;
     this.isWide = isWide;
+    this.load();
     this.fit();
     this.apply();
   }
@@ -127,7 +147,10 @@ export function PackedGuide<S>(props: { slides: readonly PageSlide<S>[]; page: P
       slides={props.slides}
       app={page}
       show={(s) => s.app && page.show(s.app, s.layout === 'app')}
-      kindOf={(s) => (s.layout === 'side' || s.layout === 'app' ? 'The app is live, and packed by the command.' : '')}
+      kindOf={(s) => {
+        if (s.layout !== 'side' && s.layout !== 'app') return '';
+        return (s.app && props.page.kindOf?.(s.app)) ?? 'The app is live, and packed by the command.';
+      }}
     >
       <PageWindow page={page} />
     </GuideFrame>
