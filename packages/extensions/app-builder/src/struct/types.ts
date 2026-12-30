@@ -8,6 +8,13 @@
 
 import type { StructFile } from '@molstar/struct-plugin';
 
+declare module '@molstar/struct-plugin/commands/table' {
+  interface StructCommandTable {
+    /** The scene as a web page of its own: made, not saved. */
+    'export.app': { args: AppExportArgs; result: AppPackage };
+  }
+}
+
 export interface AppExportArgs {
   /** `zip`: a folder with its files; `html`: all of it in one page. */
   readonly format?: 'zip' | 'html';

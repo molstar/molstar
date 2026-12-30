@@ -8,7 +8,7 @@ import { readFileSync } from 'node:fs';
 import { resolve } from 'node:path';
 import { Task } from '@molstar/core/task';
 import { unzip } from '@molstar/core/util/zip/zip';
-import type { StructFile, StructPlugin, StructResult } from '@molstar/struct-plugin';
+import type { StructFile, StructPlugin } from '@molstar/struct-plugin';
 import { DefaultStructPluginSpec } from '@molstar/struct-plugin/default';
 import { recordingAssets, testStructPlugin } from '@molstar/struct-plugin/testing';
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
@@ -42,11 +42,7 @@ beforeEach(async () => {
 });
 afterEach(() => plugin.dispose());
 
-const run = (args: AppExportArgs = {}) =>
-  (plugin.commands as unknown as { run(id: string, a: object): Promise<StructResult<AppPackage>> }).run(
-    'export.app',
-    args,
-  );
+const run = (args: AppExportArgs = {}) => plugin.commands.run('export.app', args);
 const made = async (args?: AppExportArgs) => {
   const r = await run(args);
   if (!r.ok) throw new Error(r.message);

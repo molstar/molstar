@@ -8,7 +8,7 @@
 // only then is it saved, the same bytes.
 
 import { derive, type ReadonlyState, State } from '@molstar/core/reactive';
-import type { StructFile, StructPlugin, StructResult } from '@molstar/struct-plugin';
+import type { StructFile, StructPlugin } from '@molstar/struct-plugin';
 import type {} from '@molstar/struct-plugin/default';
 import { ParamsFormModel } from '@molstar/ui/forms/params-form';
 import { AppCommandId } from './ids.js';
@@ -49,11 +49,7 @@ export class AppModel {
   async make(): Promise<string> {
     this.clear();
     const { format, title } = this.form.values.value;
-    // (an extension's command is not in the plugin's typed table)
-    const commands = this.plugin.commands as unknown as {
-      run(id: string, args: object, options: object): Promise<StructResult<AppPackage>>;
-    };
-    const r = await commands.run(AppCommandId, { format, title }, { origin: 'person' });
+    const r = await this.plugin.commands.run(AppCommandId, { format, title }, { origin: 'person' });
     if (!r.ok) return '';
     this.#made.set(r.value);
     return r.message ?? '';
