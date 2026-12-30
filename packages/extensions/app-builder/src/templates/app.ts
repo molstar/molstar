@@ -94,7 +94,7 @@ export const places = [
     parts: [
       show('sticks', 'resi 62+63+101', { carbons: colors.marked, size_factor: 0.7 }),
       label('Trp 62', 'resi 62 and name CZ2', words),
-      label('Trp 63', 'resi 63 and name CE3', words),
+      label('Trp 63', 'resi 63 and name N', words),
       label('Asp 101', 'resi 101 and name CB', words),
     ],
   },
