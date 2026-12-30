@@ -17,7 +17,7 @@ import { EffectList } from '../effect-list.js';
 const scene = {} as Scene;
 // the emissive renders of the scene's colour type (`typeOf` its colour target), 8-bit here
 const builder = { drawing: true, setType: () => {}, typeOf: () => 'uint8' } as unknown as PassBuilder;
-const io = { scene, path: 'draw', phase: 'compose', ignoreOutline: false, colorTarget: {} } as ComposeIO;
+const io = { scene, path: 'draw', phase: 'compose', input: 0, ignoreOutline: false, colorTarget: {} } as ComposeIO;
 const ctx = { drawPass: {} as DrawPass, width: 8, height: 8 };
 
 /** a producer active where its prop is true, its slot the define `d<id>` */
@@ -67,6 +67,49 @@ describe('ComposeProducers', () => {
     expect(producers.compositesBackground).toBe(true);
     expect(producers.isCompositingBackground(props({ a: true, glow: false }), io)).toBe(false);
     expect(producers.isActive(props({ a: false, glow: false }), io)).toBe(false);
+  });
+
+  it('draws once for an input, anew where anything the results are of changes', () => {
+    const planned: string[] = [];
+    const a = producer('a', planned);
+    const producers = new ComposeProducers([a], ctx);
+    const values = { da: ValueCell.create(false) };
+    const on = props({ a: true });
+    /** whether the producer drew */
+    const draws = (input: number, p = on, b = builder, phase: ComposeIO['phase'] = 'compose') => {
+      const before = planned.length;
+      producers.plan(b, { ...io, input, phase }, p);
+      return planned.length > before;
+    };
+
+    expect(draws(1)).toBe(true);
+    expect(draws(1)).toBe(false);
+    // what it drew stays bound
+    producers.bind(values);
+    expect(values.da.ref.value).toBe(true);
+
+    // another input, other props
+    expect(draws(2)).toBe(true);
+    const other = props({ a: true });
+    expect(draws(2, other)).toBe(true);
+    expect(draws(2, other)).toBe(false);
+    // plans between that set what it binds: a preparing one, one of the input's own phase, the draw pass's
+    const preparing = { ...builder, drawing: false } as PassBuilder;
+    expect(draws(2, other, preparing)).toBe(true);
+    expect(draws(2, other)).toBe(true);
+    draws(2, other, builder, 'input');
+    expect(draws(2, other)).toBe(true);
+    expect(draws(0, other)).toBe(true);
+    expect(draws(0, other)).toBe(true);
+    expect(draws(2, other)).toBe(true);
+    // its targets of another size, not of the same
+    producers.setSize(8, 8);
+    expect(draws(2, other)).toBe(false);
+    producers.setSize(16, 8);
+    expect(draws(2, other)).toBe(true);
+    // other producers listed
+    producers.use([a]);
+    expect(draws(2, other)).toBe(true);
   });
 
   it("draws a view's producers, one instance per producer, the slots of those not listed bound off", () => {

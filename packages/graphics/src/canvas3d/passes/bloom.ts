@@ -5,7 +5,6 @@
  * @author Gianluca Tomasello <giagitom@gmail.com>
  */
 
-import { updateBounds } from '../effects/effect.js';
 import type { PassBuilder } from './pass-builder.js';
 import { QuadSchema, QuadValues } from '@molstar/graphics/gl/compute/util';
 import { type ComputeRenderable, createComputeRenderable } from '@molstar/graphics/gl/renderable';
@@ -98,7 +97,8 @@ export function getBloomGain(strength: number, x: number) {
  * Bloom: the bright (luminosity, with a soft knee) or emissive parts, then a dual-filter chain (Bjørge 2015) whose reach
  * follows the image's size: down by halves to as many levels as `reach` asks of the height's (`getBloomLevelCount`),
  * the first Karis-weighted; up again, each level a tent of the coarser one plus its own; the last up pass to the full
- * size scaled by the strength. A level each way, no per-level kernel
+ * size scaled by the strength. A level each way, no per-level kernel. A view of part of the canvas has the levels of an
+ * image of its size, in the corner of theirs (`levelView`), whatever its offset
  */
 export class BloomPass {
   private readonly graphics: GraphicsContext;
@@ -114,7 +114,7 @@ export class BloomPass {
   readonly compositeTarget: RenderTarget;
 
   private readonly luminosityTarget: RenderTarget;
-  /** level `i` at `1 / 2^(i + 1)` of the size */
+  /** level `i` at `1 / 2^(i + 1)` of the size, a view's in its top left corner (`levelView`) */
   private readonly downTargets: RenderTarget[] = [];
   /** the up chain at the sizes of `downTargets` (the coarsest level is its own) */
   private readonly upTargets: RenderTarget[] = [];
@@ -122,8 +122,6 @@ export class BloomPass {
   private readonly luminosityRenderable: LuminosityRenderable;
   private readonly downRenderable: DownRenderable;
   private readonly upRenderable: UpRenderable;
-  /** the up pass reading the coarser level from the frame's (`dContextInput`), made at its first use */
-  private contextUpRenderable: UpRenderable | undefined;
   /** a tile's part of a level copied into the frame's (`gather`), made at its first use */
   private copyRenderable: CopyRenderable | undefined;
 
@@ -134,6 +132,8 @@ export class BloomPass {
    */
   private split = 0;
   private context: FrameContext | undefined;
+  /** where the tile is in the frame's levels, in their uv (`uInputRect`) */
+  private readonly frameRect = Vec4();
   private strength = 1;
 
   constructor(targets: PassTargets, width: number, height: number) {
@@ -169,7 +169,6 @@ export class BloomPass {
     this.luminosityRenderable.dispose();
     this.downRenderable.dispose();
     this.upRenderable.dispose();
-    this.contextUpRenderable?.dispose();
     this.copyRenderable?.dispose();
     this.luminosityTarget.destroy();
     this.compositeTarget.destroy();
@@ -293,30 +292,13 @@ export class BloomPass {
     if (this.context) {
       // the frame's levels cover its guard band (`FrameContext.band`): the frame extended by it
       const b = this.context.band;
-      this.setFrameInput(Viewport.set(tmpFrame, frame.x - b, frame.y - b, frame.width + 2 * b, frame.height + 2 * b));
+      const width = frame.width + 2 * b;
+      const height = frame.height + 2 * b;
+      // `Camera.getFrame`: the frame's origin in the target's, a tile's viewport the whole target
+      const tw = this.luminosityTarget.getWidth();
+      const th = this.luminosityTarget.getHeight();
+      Vec4.set(this.frameRect, (b - frame.x) / width, (b - frame.y) / height, tw / width, th / height);
     }
-  }
-
-  /**
-   * The tile's uv mapped to the frame's (the levels of the whole frame sampled by its uv, as the whole render's), the
-   * tile from the frame's first texel (its top-left on WebGPU, else its bottom-left; `Camera.getFrame`: the frame's
-   * origin in the target's, a tile's viewport the whole target)
-   */
-  private setFrameInput(frame: Viewport) {
-    const v = this.getContextUpRenderable().values;
-    const tw = this.luminosityTarget.getWidth();
-    const th = this.luminosityTarget.getHeight();
-    const top = -frame.y;
-    const oy = this.graphics.capabilities.backend === 'webgpu' ? top : frame.height - top - th;
-    Vec4.set(v.uInputUv.ref.value, tw / frame.width, th / frame.height, -frame.x / frame.width, oy / frame.height);
-    ValueCell.update(v.uInputUv, v.uInputUv.ref.value);
-    Vec4.set(v.uInputBounds.ref.value, 0, 0, 1, 1);
-    ValueCell.update(v.uInputBounds, v.uInputBounds.ref.value);
-  }
-
-  private getContextUpRenderable() {
-    this.contextUpRenderable ??= getUpRenderable(this.graphics, createNullTexture(), true);
-    return this.contextUpRenderable;
   }
 
   /** Writes bloom to `compositeTarget`; caller blends it. */
@@ -324,12 +306,11 @@ export class BloomPass {
     const { graphics } = this;
     const timing = isTimingMode && b.drawing;
     if (timing) graphics.timer.group('BloomPass.render');
-    const { x, y, width, height } = viewport;
     const state = RenderState.Default;
     const { levels, spread } = this.reach;
     const { split, context } = this;
-    ValueCell.updateIfChanged(this.upRenderable.values.uSpread, spread);
-    if (this.contextUpRenderable) ValueCell.updateIfChanged(this.contextUpRenderable.values.uSpread, spread);
+    const up = this.upRenderable;
+    ValueCell.updateIfChanged(up.values.uSpread, spread);
 
     // a tile reading the frame's coarser levels: the chain from the gathered level, once on the whole frame
     if (context && !context.gathering && !context.done.has('bloom')) {
@@ -337,28 +318,17 @@ export class BloomPass {
       if (b.drawing) context.done.add('bloom');
     }
 
-    if (b.drawing) {
-      graphics.setViewport(x, y, width, height);
-      graphics.setScissor(x, y, width, height);
-    }
+    this.setView(b, viewport);
     b.begin(this.luminosityTarget, { label: 'bloom luminosity' });
     b.quad(this.luminosityRenderable, state);
-
-    // the levels are of the whole target, the view's rectangle in uv the same at each: every read within it
-    if (b.drawing) {
-      const w = this.luminosityTarget.getWidth();
-      const h = this.luminosityTarget.getHeight();
-      updateBounds(this.downRenderable.values.uBounds, viewport, w, h);
-      updateBounds(this.upRenderable.values.uBounds, viewport, w, h);
-      if (this.contextUpRenderable) updateBounds(this.contextUpRenderable.values.uBounds, viewport, w, h);
-    }
 
     // the down chain: the whole, or a tile's levels to `split` (and the next, its part kept, when gathering)
     const gathering = !!context?.gathering;
     const drawn = context ? split + (gathering ? 1 : 0) : levels;
     for (let i = 0; i < drawn; ++i) {
       const input = i === 0 ? this.luminosityTarget.texture : this.downTargets[i - 1].texture;
-      this.downLevel(b, input, this.downTargets[i], i === 0);
+      const inputView = i === 0 ? viewport : levelView(tmpInputView, viewport, i - 1);
+      this.downLevel(b, input, inputView, this.downTargets[i], levelView(tmpView, viewport, i), i === 0);
     }
     if (context && gathering) {
       this.gather(b, context, this.downTargets[split]);
@@ -368,7 +338,6 @@ export class BloomPass {
 
     // each level of the up chain: the average of the coarser level's tent (`m` levels) and the down chain's at its size;
     // a tile's coarsest from the frame's up chain
-    const up = this.upRenderable;
     const frameUp = context
       ? split === levels - 1
         ? context.getTarget(FrameDown(split))
@@ -378,30 +347,40 @@ export class BloomPass {
     for (let i = frameUp ? split - 1 : levels - 2; i >= 0; --i) {
       const target = this.upTargets[i];
       const m = levels - 1 - i;
-      this.setLevel(b, target);
-      const r = frameUp && i === split - 1 ? this.getContextUpRenderable() : up;
-      this.setUp(r, coarse, this.downTargets[i].texture, target.texture, m / (m + 1), 1 / (m + 1));
+      const view = levelView(tmpView, viewport, i);
+      this.setView(b, view);
+      if (frameUp && i === split - 1) setInputRect(up.values, this.frameRect, FullBounds);
+      else setInputView(up.values, coarse, levelView(tmpInputView, viewport, i + 1), target.texture, view);
+      this.setUp(coarse, this.downTargets[i].texture, target.texture, m / (m + 1), 1 / (m + 1));
       b.begin(target, { label: 'bloom up' });
-      b.quad(r, state);
+      b.quad(up, state);
       coarse = target.texture;
     }
 
     // to the full size, by the strength: the levels' average by `x` (`getBloomGain`), each weighted
-    if (b.drawing) {
-      graphics.setViewport(x, y, width, height);
-      graphics.setScissor(x, y, width, height);
-    }
-    this.setUp(up, coarse, coarse, this.compositeTarget.texture, getBloomGain(this.strength, this.reach.x), 0);
+    this.setView(b, viewport);
+    const composite = this.compositeTarget.texture;
+    setInputView(up.values, coarse, levelView(tmpInputView, viewport, 0), composite, viewport);
+    this.setUp(coarse, coarse, composite, getBloomGain(this.strength, this.reach.x), 0);
     b.begin(this.compositeTarget, { label: 'bloom composite' });
     b.quad(up, state);
 
     if (timing) graphics.timer.groupEnd('BloomPass.render');
   }
 
-  private downLevel(b: PassBuilder, input: Texture, target: RenderTarget, karis: boolean) {
+  /** Halves `inputView` of `input` into `view` of `target` */
+  private downLevel(
+    b: PassBuilder,
+    input: Texture,
+    inputView: Viewport,
+    target: RenderTarget,
+    view: Viewport,
+    karis: boolean,
+  ) {
     const down = this.downRenderable;
-    this.setLevel(b, target);
+    this.setView(b, view);
     ValueCell.update(down.values.tInput, input);
+    setInputView(down.values, input, inputView, target.texture, view);
     setTexSizeInv(down.values.uTexSizeInv, target.texture);
     setTexSizeInv(down.values.uInputTexSizeInv, input);
     ValueCell.updateIfChanged(down.values.uKaris, karis);
@@ -479,53 +458,47 @@ export class BloomPass {
     const { levels } = this.reach;
     const { split } = this;
     const state = RenderState.Default;
-    const full = Vec4.create(0, 0, 1, 1);
-    // the frame's levels are its whole target: no view to keep within
-    ValueCell.update(this.downRenderable.values.uBounds, Vec4.copy(this.downRenderable.values.uBounds.ref.value, full));
-    ValueCell.update(this.upRenderable.values.uBounds, Vec4.copy(this.upRenderable.values.uBounds.ref.value, full));
+    // the frame's levels are its whole targets
+    const whole = (out: Viewport, target: RenderTarget) => {
+      return Viewport.set(out, 0, 0, target.getWidth(), target.getHeight());
+    };
     const downs: RenderTarget[] = [];
     downs[split] = this.frameLevel(context, split, FrameDown(split));
     for (let i = split + 1; i < levels; ++i) {
       downs[i] = this.frameLevel(context, i, FrameDown(i));
-      this.downLevel(b, downs[i - 1].texture, downs[i], false);
+      const inputView = whole(tmpInputView, downs[i - 1]);
+      this.downLevel(b, downs[i - 1].texture, inputView, downs[i], whole(tmpView, downs[i]), false);
     }
     const up = this.upRenderable;
+    setInputRect(up.values, FullBounds, FullBounds);
     let coarse = downs[levels - 1].texture;
     for (let i = levels - 2; i >= split; --i) {
       const target = this.frameLevel(context, i, FrameUp(i));
       const m = levels - 1 - i;
-      this.setLevel(b, target);
-      this.setUp(up, coarse, downs[i].texture, target.texture, m / (m + 1), 1 / (m + 1));
+      this.setView(b, whole(tmpView, target));
+      this.setUp(coarse, downs[i].texture, target.texture, m / (m + 1), 1 / (m + 1));
       b.begin(target, { label: 'bloom frame up' });
       b.quad(up, state);
       coarse = target.texture;
     }
   }
 
-  private setLevel(b: PassBuilder, target: RenderTarget) {
+  /** Draws within `view` of the next target */
+  private setView(b: PassBuilder, { x, y, width, height }: Viewport) {
     if (!b.drawing) return;
-    const w = target.getWidth();
-    const h = target.getHeight();
-    this.graphics.setViewport(0, 0, w, h);
-    this.graphics.setScissor(0, 0, w, h);
+    this.graphics.setViewport(x, y, width, height);
+    this.graphics.setScissor(x, y, width, height);
   }
 
-  private setUp(
-    r: UpRenderable,
-    input: Texture,
-    level: Texture,
-    output: Texture,
-    inputWeight: number,
-    levelWeight: number,
-  ) {
-    const { values } = r;
+  private setUp(input: Texture, level: Texture, output: Texture, inputWeight: number, levelWeight: number) {
+    const { values } = this.upRenderable;
     ValueCell.update(values.tInput, input);
     ValueCell.update(values.tLevel, level);
     setTexSizeInv(values.uTexSizeInv, output);
     setTexSizeInv(values.uInputTexSizeInv, input);
     ValueCell.updateIfChanged(values.uInputWeight, inputWeight);
     ValueCell.updateIfChanged(values.uLevelWeight, levelWeight);
-    r.update();
+    this.upRenderable.update();
   }
 }
 
@@ -539,6 +512,43 @@ export function getBloomTargetType(graphics: GraphicsContext): RenderTargetType 
 function levelSize(width: number, height: number, i: number): [number, number] {
   const f = 2 ** (i + 1);
   return [Math.max(1, Math.round(width / f)), Math.max(1, Math.round(height / f))];
+}
+
+/**
+ * Where `view` of the canvas is in level `i`: the level of an image of its size, at the level's top left corner. The
+ * levels' texels are the view's own at any offset, no texel of them holds pixels past its edges
+ */
+export function levelView(out: Viewport, view: Viewport, i: number) {
+  const [width, height] = levelSize(view.width, view.height, i);
+  return Viewport.set(out, 0, 0, width, height);
+}
+
+/** scratch for `levelView`: a pass' output's and its input's */
+const tmpView = Viewport.zero();
+const tmpInputView = Viewport.zero();
+const FullBounds: Readonly<Vec4> = Vec4.create(0, 0, 1, 1);
+const tmpRect = Vec4();
+const tmpBounds = Vec4();
+
+type InputValues = Values<typeof InputSchema>;
+
+/** The input's reads: `rect` of it (`uInputRect`), within `bounds` */
+function setInputRect(values: InputValues, rect: Readonly<Vec4>, bounds: Readonly<Vec4>) {
+  ValueCell.update(values.uInputRect, Vec4.copy(values.uInputRect.ref.value, rect as Vec4));
+  ValueCell.update(values.uInputBounds, Vec4.copy(values.uInputBounds.ref.value, bounds as Vec4));
+}
+
+/** The reads of a pass drawing `outputView` of `output` from `inputView` of `input`, stretched over it */
+function setInputView(values: InputValues, input: Texture, inputView: Viewport, output: Texture, outputView: Viewport) {
+  const iw = input.getWidth();
+  const ih = input.getHeight();
+  const sx = (inputView.width * output.getWidth()) / (outputView.width * iw);
+  const sy = (inputView.height * output.getHeight()) / (outputView.height * ih);
+  const x = inputView.x / iw;
+  const y = inputView.y / ih;
+  Vec4.set(tmpRect, x - (outputView.x / output.getWidth()) * sx, y - (outputView.y / output.getHeight()) * sy, sx, sy);
+  Vec4.set(tmpBounds, x, y, x + inputView.width / iw, y + inputView.height / ih);
+  setInputRect(values, tmpRect, tmpBounds);
 }
 
 function setTexSizeInv(cell: ValueCell<Vec2>, texture: Texture) {
@@ -614,13 +624,22 @@ function getLuminosityRenderable(
 
 //
 
+/** What a level is drawn from */
+const InputSchema = {
+  /** the level drawn from */
+  tInput: TextureSpec('texture', 'rgba', 'ubyte', 'linear'),
+  /** its texel size: the reads' offsets, every read inset by half of it */
+  uInputTexSizeInv: UniformSpec('v2'),
+  /** the rectangle of it that the output's target covers, in its uv: the output's uv to the input's */
+  uInputRect: { ...UniformSpec('v4'), windowRect: 'rect' as const },
+  /** the view in it, every read within: no texel of what another view, or a larger one before, left there */
+  uInputBounds: { ...UniformSpec('v4'), windowRect: 'bounds' as const },
+};
+
 export const DownSchema = {
   ...QuadSchema,
-  tInput: TextureSpec('texture', 'rgba', 'ubyte', 'linear'),
+  ...InputSchema,
   uTexSizeInv: UniformSpec('v2'),
-  /** the input's texel size: the diagonal reads a texel off, every read inset by half of it */
-  uInputTexSizeInv: UniformSpec('v2'),
-  uBounds: { ...UniformSpec('v4'), windowRect: 'bounds' as const },
   /** the first level: each read weighted by `1 / (1 + luma)` */
   uKaris: UniformSpec('b'),
 };
@@ -633,7 +652,8 @@ function getDownRenderable(ctx: GraphicsContext, inputTexture: Texture): DownRen
     tInput: ValueCell.create(inputTexture),
     uTexSizeInv: ValueCell.create(Vec2.create(1, 1)),
     uInputTexSizeInv: ValueCell.create(Vec2.create(1, 1)),
-    uBounds: ValueCell.create(Vec4.create(0, 0, 1, 1)),
+    uInputRect: ValueCell.create(Vec4.create(0, 0, 1, 1)),
+    uInputBounds: ValueCell.create(Vec4.create(0, 0, 1, 1)),
     uKaris: ValueCell.create(false),
   };
   const renderItem = ctx.createComputeRenderItem('triangles', DownShaderCode, { ...DownSchema }, values);
@@ -644,42 +664,32 @@ function getDownRenderable(ctx: GraphicsContext, inputTexture: Texture): DownRen
 
 export const UpSchema = {
   ...QuadSchema,
-  /** the coarser level */
-  tInput: TextureSpec('texture', 'rgba', 'ubyte', 'linear'),
+  /** the coarser level: the chain's own, or a tiled frame's (`FrameContext`) */
+  ...InputSchema,
   /** the down chain's level at the output's size, added */
   tLevel: TextureSpec('texture', 'rgba', 'ubyte', 'linear'),
   uTexSizeInv: UniformSpec('v2'),
-  uInputTexSizeInv: UniformSpec('v2'),
-  uBounds: { ...UniformSpec('v4'), windowRect: 'bounds' as const },
   /** the tent's reach in the coarser level's texels */
   uSpread: UniformSpec('f'),
   uInputWeight: UniformSpec('f'),
   /** 0: the last pass, to the full size */
   uLevelWeight: UniformSpec('f'),
-  /** `dContextInput`: the output's uv to the input's, `uv * xy + zw` */
-  uInputUv: UniformSpec('v4'),
-  /** `dContextInput`: the frame in the input's uv, its reads within it */
-  uInputBounds: UniformSpec('v4'),
-  /** the coarser level from a tiled frame's context (`FrameContext`), not the chain's own */
-  dContextInput: DefineSpec('boolean'),
 };
 export const UpShaderCode = ShaderCode('Bloom Up');
 type UpRenderable = ComputeRenderable<Values<typeof UpSchema>>;
 
-function getUpRenderable(ctx: GraphicsContext, inputTexture: Texture, contextInput = false): UpRenderable {
+function getUpRenderable(ctx: GraphicsContext, inputTexture: Texture): UpRenderable {
   const values: Values<typeof UpSchema> = {
     ...QuadValues,
     tInput: ValueCell.create(inputTexture),
     tLevel: ValueCell.create(inputTexture),
     uTexSizeInv: ValueCell.create(Vec2.create(1, 1)),
     uInputTexSizeInv: ValueCell.create(Vec2.create(1, 1)),
-    uBounds: ValueCell.create(Vec4.create(0, 0, 1, 1)),
+    uInputRect: ValueCell.create(Vec4.create(0, 0, 1, 1)),
+    uInputBounds: ValueCell.create(Vec4.create(0, 0, 1, 1)),
     uSpread: ValueCell.create(1),
     uInputWeight: ValueCell.create(1),
     uLevelWeight: ValueCell.create(1),
-    uInputUv: ValueCell.create(Vec4.create(1, 1, 0, 0)),
-    uInputBounds: ValueCell.create(Vec4.create(0, 0, 1, 1)),
-    dContextInput: ValueCell.create(contextInput),
   };
   const renderItem = ctx.createComputeRenderItem('triangles', UpShaderCode, { ...UpSchema }, values);
   return createComputeRenderable(renderItem, values);

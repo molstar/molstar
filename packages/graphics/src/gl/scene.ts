@@ -541,7 +541,8 @@ namespace Scene {
         if (
           globals.dColorMarker === values.dColorMarker &&
           globals.dLightCount === values.dLightCount &&
-          globals.dLinearColor === values.dLinearColor
+          globals.dLinearColor === values.dLinearColor &&
+          (globals.dEnvironment ?? 'off') === (values.dEnvironment ?? 'off')
         ) {
           return;
         }
@@ -550,6 +551,7 @@ namespace Scene {
           ValueCell.updateIfChanged(r.values.dColorMarker, values.dColorMarker);
           ValueCell.updateIfChanged(r.values.dLightCount, values.dLightCount);
           ValueCell.updateIfChanged(r.values.dLinearColor, values.dLinearColor);
+          ValueCell.updateIfChanged(r.values.dEnvironment, values.dEnvironment ?? 'off');
           r.update();
         }
       },

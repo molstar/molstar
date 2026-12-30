@@ -72,5 +72,10 @@ const plugin = await HeadlessPluginContext.create(
 await plugin.init();
 ```
 
+On WebGPU the smoothed colors of a surface differ a little each time it is made, mostly by a few levels of 255: the
+smoothing samples every second or third vertex, and the GPU puts them in another order each time. To compare images to
+the bit, sample every vertex with the representation's
+`smoothColors: { name: 'on', params: { resolutionFactor: 2, sampleStride: 1 } }`, or turn smoothing off.
+
 Video is not part of this package: `VideoHeadlessPluginContext` in `@molstar/video-export-extension/headless` renders
 animations ([Video export](/docs/v6/library/video-export/)).

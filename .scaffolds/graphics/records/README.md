@@ -23,6 +23,10 @@ Written at the end of a session (and at a compaction or handoff) from the work f
 | slice-13 | [occlusion.md](slice-13/occlusion.md) |
 | slice-14 | [structure-ball-and-stick.md](slice-14/structure-ball-and-stick.md) |
 | slice-15 | [less-memory.md](slice-15/less-memory.md) |
+| slice-17 | [illumination.md](slice-17/illumination.md) |
+| slice-18 | [light-by-its-own-rays.md](slice-18/light-by-its-own-rays.md) |
+| slice-19 | [emission-once.md](slice-19/emission-once.md) |
+| slice-20 | [light-from-an-environment.md](slice-20/light-from-an-environment.md) |
 | slice-21 | [preset.md](slice-21/preset.md) |
 | slice-22 | [faster-cull.md](slice-22/faster-cull.md) |
 

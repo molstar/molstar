@@ -109,7 +109,7 @@ const V5Screenshot: Record<string, () => void | Promise<void>> = {
   },
   illumination: async () => {
     // v5's extra iterations of the path tracer: the image's, sent with the look's illumination on (its iteration time
-    // retired: an image traces at the quality its iteration sets)
+    // retired: an image traces at full quality)
     const m = image();
     m.form.set('extraIterations', 3);
     expect(m.request.value.illumination).toBeUndefined();

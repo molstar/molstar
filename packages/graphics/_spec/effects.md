@@ -1,7 +1,7 @@
 # Effects
 
-The canvas's post-processing (SSAO, shadows, outlines, bloom, the glow light, DOF, antialiasing, tone mapping) and the
-screen effects outside graphics (`ScreenEffect`, `canvas3d/effects/`), as their params give them.
+The canvas's post-processing (SSAO, shadows, outlines, bloom, the glow light, DOF, antialiasing, tone mapping), its
+illumination and the screen effects outside graphics (`ScreenEffect`, `canvas3d/effects/`), as their params give them.
 
 ## 1. Params are physical, not the implementation's
 
@@ -92,10 +92,10 @@ with an overlap past its part, stitched). Each effect draws a tile as its part o
   off, a band of steps where a tile's samples cross into it. Its cells keep the frame's index (`FrameContext.cellUv`,
   SSAO's), its image is shifted (`uv`, the shadows' and illumination's: a read 0 or 1 frame pixel off, not ½). Shadows:
   a ray's step past the tile reads the context's depth (`contextReach` 1). Illumination (a pass before the chain, its
-  reach `illuminationReach`: a path of `bounces` rays, each `rayDistance` projected, and the denoise's ±6): a ray's step
-  past the tile reads the context's tracing input (`FrameContext.trace`: the depth, colour, normal and thickness its
-  hits read, copied after the context's one iteration), the denoise stays in the tile; its quality fixed by the
-  iteration (`targetFps` 0 in an image render), so that every tile traces the same samples.
+  reach `illuminationReach`: a path of `bounces` rays, each `rayDistance` projected, and the denoise's ±15): a ray's
+  step past the tile reads the context's tracing input (`FrameContext.trace`: the depth, colour, normal and thickness
+  its hits read, copied after the context's one iteration), the denoise stays in the tile; its quality full in every
+  iteration (§4), so that every tile traces the same samples.
 - **A guard band past the frame, optional** (`ImageParams.guardBand`: `off` by default, `auto` the effects' whole reach,
   `on` a share of the longer side; at most an eighth of it, `ImageTiles.maxGuard`, rounded up to the frame's grids'
   period, `align`, so that it is the same however the frame tiles, with `auto` bloom's no coarser than the band rounded
@@ -149,7 +149,10 @@ is composed. Occlusion is where a surface is; nothing else takes any, and nothin
 - **The normal is of the pixel and its adjacent pixels of the full depth**, not of the pass's texels (two pixels apart
   at half the resolution). Of the two sides an axis, the one whose extrapolation from two pixels away fits the pixel's
   depth; a pixel two away that is no surface is not extrapolated from, a side whose neighbour is none is the last
-  choice. Why: such a difference is no slope, and which is smaller changed with the far plane.
+  choice. Why: such a difference is no slope, and which is smaller changed with the far plane. At the outermost pixel
+  the side past the edge reads as the pixel itself and is taken for a flat one: left so. Why: with that side left out
+  the outer 8 pixels are no nearer to the same view in a larger frame (at the left edge 4.9 levels of 255 off, not 4.6),
+  since the samples past the edge read its depth all the same; a guard band helps.
 - **A sample's depth is taken to the sample along the pixel's tangent plane.** A depth is read at its texel's center, up
   to half a texel off the sample; on a slope that is nearer by more than the bias once a pixel is about 1 Å, and a flat
   surface occluded itself. The plane's slope is at most 8 for a read of the full depth, at most 1 (45°) for one of a
@@ -183,3 +186,177 @@ is composed. Occlusion is where a surface is; nothing else takes any, and nothin
 - **The shaders are written twice** (GLSL, WGSL) and compute the same: a change is drawn on both, each backend with a
   test of its own for the near plane and a flat surface (`webgl-occlusion`, `webgpu-occlusion-*`), and the visual tests
   compare the two (`postprocessing/occlusion/**`, with a cut by the near plane and a flat surface at a slant).
+
+## 4. Illumination
+
+Screen-space path tracing (`IlluminationPass`, `passes/illumination.ts`; `TracingPass`, `passes/tracing.ts`;
+`TraceRanges`, `passes/trace-ranges.ts`; `DenoisePass`, `passes/denoise.ts`; the shaders `trace`, `trace-ranges`,
+`illumination-denoise` and `illumination-compose`): rays from each pixel's surface marched through the depth, averaged
+over iterations, denoised, then joined with the surface's color. A ray that leaves the scene brings the light its last
+surface is lit with, so a surface nothing occludes looks as it is shaded.
+
+- **A ray is looked at where something may be hit, not at even steps** (`rayMarch`). Its first pixels are looked at in
+  any case. The rest of its way, up to `rayDistance`, is cut into stretches, each longer than the one before, three for
+  about four looks; the looks (`steps`) are shared evenly among those that a surface may be in. Why: steps at fixed
+  places, far apart far off, jump over thin things: light shone through a cartoon's ribbons, and more steps were a dear
+  cure, four times as many for as little light.
+  - What may be hit is told by cells of the depth (`TraceRanges`), those of a level `2^l` pixels a side: the nearest
+    front and the farthest back of the surfaces seen in each. A stretch is judged by the two cells its ends are in, of a
+    level as large as it is long. They are in one float32 texture, about 7 bytes a pixel, made once for each traced
+    image: a texture without mipmaps is one that every backend draws into and reads. The first level is beside the
+    others, those below each other (`TraceRanges.getOrigin`). Why: all in a row are wider than the depth, and an image
+    as wide as a texture can be came out blank.
+  - A look reads the farthest surface of 2 × 2 pixels, front and back at once (the first level's blue and alpha), not
+    the full depth. Why: one read in place of three, a quarter of the trace's time, for nearly the same light (a cartoon
+    0.6 levels of 255 brighter); any other of those pixels hides more of it from rays along a surface.
+  - The first pixels take three looks at the full depth, 2, 4 and 8 pixels on, a later bounce's one, 4 on. Why: with the
+    first and the last alone, light came past small neighbors, by up to 20 levels of 255 in small views.
+  - Past a tile the context's cells are read, and its texels as they are, as large already (§2). Its looks are elsewhere
+    than in the whole frame: other noise, no seam.
+- **Few looks while the quality is low, the first iterations of a view** (`minSteps`, 3 of 8). Why: the light of a view
+  in motion is mostly noise.
+- **A depth is taken to the ray along the tangent plane of the surface it left** (`getSlopeShift`), within the texel
+  read and up to four pixels from the ray's start. Why: a depth is its texel's center's, up to half a texel off the ray,
+  and a ray's first steps are shorter than a pixel; a lone sphere occluded a third of its own rim. The slope is at most
+  8: the texels around a steeper pixel are as likely another surface's. Farther from the start the surface read is
+  another: the plane gains nothing there, and with the larger texels of a tile's context (§2) it made a tile brighter
+  than the whole frame. Past the view's border the border's depth is taken as read: carried on along the plane, it made
+  close views far too bright.
+- **There a hit counts only if it is one along the plane of the surface read, too** (`getTexelSlope`, by that texel's
+  normal). Why: where two atoms meet, the depths of the other, taken along the plane of the first, seem nearer than they
+  are: a dark line along every contact. Judged at hits, not at every step: the normal is a read more, for the same
+  image.
+- **A pixel's rays leave the flat facet it shows, not the smooth surface of its normal** (`getFacetNormal`): the plane
+  through the depths of the pixels beside it, on each axis of the side more along the normal's surface (past an edge
+  there is another), the normal itself where the two are more than 45° apart. Their directions are lifted some 6° off it
+  (`liftOff`), a light's off the smooth surface instead. Why: the normals of a coarse mesh are smoother than it is, and
+  a ray along the smooth surface runs into the facets around: whole facets dark.
+- **A light's rays may run beneath the facet they leave** (`getDive`), as deep as its plane rises over them, until they
+  are more than a pixel in front of what is drawn. Why: they all go one way. Lifted off each facet by how far it turns
+  from the light, those of one pass over what hides the light from the next: wedges in the shape of the triangles
+  wherever a surface turns away from a light. The ambient light's rays go every way, and a lift of some does not show;
+  beneath the facets they find more of a coarse mesh dark (a lone atom's pixels: 13 % in place of 2 %).
+- **Each light reaches a surface by its own rays** (`shadowEnable`, on by default; `getShadowShare`): of the shading,
+  the ambient light's part is left where the pixel's ray leaves the scene, a light's where a ray toward it does. Why:
+  one share for all of the shading, as with it off, dims a light where the sky is covered, though the light is in plain
+  view: about twice as far from light cast exactly.
+  - The lit shaders write the ambient light's part, by luminance, into the alpha of the shaded input (`ambientPart`): no
+    target more. It is 1 for what is drawn unlit, which no light's shadow falls on. It is no coverage: bloom, which
+    reads this input, takes what is drawn as opaque.
+  - The rest is one number for all lights, split by the diffuse light of each: a highlight takes part in the shadows of
+    all. Every light is traced: one takes the trace a quarter longer, two or three about twice as long.
+  - A shadow takes of the light, not of what is shown of it: what is brighter than can be shown is cut off after the
+    shadows, by ray (`getShadowShare` is more than 1 there). Why: of three strong lights two light a surface as bright
+    as it gets, and the third's shadow, taken off the shading that is cut off already, was too dark by up to 100 levels
+    of 255.
+  - A ray toward a light starts on the surface and takes the thickness the image gives (`shadowThickness` 0). Why: with
+    half an Å, or from a start up to an Å off, a light shines through atoms.
+  - Its looks are moved by a random part of the way to the next (`rayMarch`'s `shift`). Why: a pixel's rays toward a
+    light run alike, and by the same looks all of them miss the same thin ribbon: dark patches on a cartoon that no
+    number of rays takes out. The rays that bounce spread to all sides, there it gains nothing.
+  - Where a bounced ray leaves the scene, all lights shine on its last surface. Why: rays toward them from there as well
+    cost more than those from the pixel, for a seventh of the error left.
+- **Rays march in the target's uv, by the view's projection carried onto the target** (§5; the trace's `uProjection` and
+  `uInvProjection`, the denoise's `uEye`): carried over once a frame, not at every step of a ray.
+- **A bounced ray goes on from where the ray was last in front of what it met** (`trace`): the search for a hit keeps
+  the last place in front of a surface and the first behind one (`binarySearch`), and the texel at the second gives the
+  color and the normal. Within the ray's first pixels, where its look goes by the slope of the surface (`rayMarch`), it
+  goes on from the texel's surface. Why: from beneath a surface the ray is blocked at once, and reflected light was
+  lost, up to half of it by few looks; the texel's surface is beside an outline often far in front of the ray.
+- **A ray that goes far behind a front met a side that the image does not show** (`trace`): it is more than a pixel and
+  the search's last step behind the front, taken along its slope, or meets it from behind. It goes on as off an upright
+  wall that faces it, in the front's color, tilted to the viewer by 1/16. Why: by the front's normal, or by that of
+  whatever surface is beside it, the dark sides of a packed structure's atoms were as bright as their fronts, but not
+  right beside an outline: a black line around every atom, most of all by ambient light alone. Upright, whole molecules
+  were too dark by 1 level of 255 more; tilted by more, the light from the viewer's side comes off the sides that are
+  turned from it.
+- **The ambient light that a bounced ray's surface gets is the room's there, by its normal**, where a room lights the
+  scene (`environment.md §3`).
+- **A ray past the near or the far plane left the scene, and so did one that meets nothing.** Why: nothing is drawn
+  there, and a hit took the background's clear color for a surface's.
+- **A hit beside an outline is one, whatever its texel shows** (`trace`). A look reads one surface for 2 × 2 pixels, and
+  the search for the hit may end past an edge: where the texel it ends on is background, the ray hit what its look read
+  (`getSurfaceTexel`). Why: taken for rays that left the scene, those were a sixth of the rays that hit a cartoon, and
+  atoms standing apart got 13 levels of 255 too much light.
+- **Light takes on the color of the surface it falls on**, at each bounce that of the surface the ray left; the color of
+  the surface it comes from is in it already. Why: otherwise a black floor beside a red wall is lit red.
+- **The average holds the light on a pixel's surface, not its color** (`TracingHistory.accumulateTarget`): in alpha the
+  share of its shading that is left (by its occlusion and shadows), in rgb what other surfaces reflect and emit onto it.
+  The compose lights the surface with it (`getLit`): as it is shaded by the share, in its color by the rest. Why: the
+  denoise averages light alone, and colors, highlights and edges stay as they are drawn.
+- **What a surface emits is on it once, however much covers it.** The shaded input has it already (bloom reads it
+  there), over the lit color, which is at most 1; the share takes of the emission too, so the compose adds back what it
+  took, at the renderer's exposure (`getLit`). Why: an emitter that nothing covers looks the same with illumination on
+  and off, and what covers a surface dims the light on it, not the light it gives off. The color of the input is without
+  the emission, on what is drawn unlit too: it colors what falls on the surface. The shaded input is stored as the
+  composed image is, in half floats where that keeps light above 1. Why: in 8 bits an emitter ended at white, and tone
+  mapping, bloom and an extended display had nothing above it to show.
+- **An emitter lights others with twice what it shows itself** (`trace`): a stronger glow around it, kept as a look;
+  once would be close to light cast exactly.
+- **The average weighs rays, not iterations** (`TracingHistory.rays`). Why: the quality is adapted, an iteration traces
+  between 1 and 16 rays a pixel, and the same weight for each ray leaves the least noise.
+- **A pixel's rays leave its surface in evenly spread directions, not random ones** (`spreadUnitVector`): from ray to
+  ray by the sequence R2 (`RayStep`), which goes on over the iterations and the jitter samples
+  (`TracingHistory.allRays`); from pixel to pixel by interleaved gradient noise (`ditherNoise`), a coordinate each from
+  the pixel and from the pixel with x and y swapped. Why: as many rays leave less noise, those of a pixel as well as
+  those of the neighbors the denoise averages. The pass works out the sequence's place (`uSpreadOffset`): a view can
+  take millions of rays, and a shader's floats would leave all pixels the same few directions. Not a lattice over the
+  pixels: as little noise, but it shows as a weave. The first bounce only: spreading the second as well gained nothing.
+- **The denoise averages the light of pixels on the same surface** (`DenoisePass`): four passes of 3 × 3 taps, 1, 2, 4
+  and 8 pixels apart (`DenoiseSteps`), so 15 pixels around for 36 taps. A tap counts less the farther it lies off the
+  tangent plane of the pixel's own surface, in pixels, so alike near and far, and the more its light differs, half as
+  much in each pass as in the one before; the background counts not at all. The tap's normal is not compared: a read
+  more a tap, for an image nearer to the converged one by a hundredth.
+- **How much light may differ falls with the rays** (`getDenoiseTolerance`): `denoiseTolerance`'s upper end after one
+  ray a pixel, then less, faster than the noise falls, down to its lower end. Why: after one ray most of a difference is
+  noise, after hundreds it is the surface's, and a fixed threshold leaves a traced image blurred however long it is
+  traced. Where jitter samples are averaged, each is denoised with its own rays times the square root of the samples:
+  their average takes the rest of the noise out, no average takes out blur.
+- **Each jitter sample of multi-sampling is averaged on its own and composed once**, all with the same weight
+  (`getIterationSample`): the trace's average starts over with each. Why: averaging the running averages weighs the
+  first rays, the noisiest, most; and denoising and composing cost more than a ray a pixel. A canvas shows the first
+  sample as it refines, then the complete ones; an image its first iteration, then the complete ones.
+- **Outlines and bloom are drawn once for the iterations of one input**, not in each (`ComposeProducers.plan`,
+  `ComposeIO.input`): anew with an input drawn again, other props, targets of another size, or after any other plan of
+  the producers, whose results they hold. Why: they read what the input drew, not the traced light, and took 0.2 of an
+  iteration's 1.7 ms (1cbs as spacefill, 1920 × 1080).
+- **The quality follows the time from frame to frame, not a wait** (`TracingHistory`): neither one that the canvas knows
+  of (`pause`: iterations held back by an interaction, a canvas paused) nor a single long one, a hidden page or a busy
+  one: slow is a frame that follows a slow one. Why: the quality climbs by a step a frame, so a wait of a second taken
+  for a slow frame cost four fifths of the image's rays, and a view that turned after it had one ray a frame.
+- **Without a frame rate to reach (`targetFps` 0) every iteration has full quality, and so has an image's.** Why: an
+  image is drawn in no time that its quality could follow; by climbing as on a canvas it had 68 rays a pixel in place
+  of 512.
+- **The shaders are written twice** (GLSL, WGSL) and compute the same: a change is made in both, each backend with a
+  test of its own for a lone atom (as a coarse mesh too), a shadow on a coarse mesh, the contact of atoms, atoms
+  standing apart, the light of each light (in part of a canvas, from behind something far off and of strong lights too)
+  and reflected light (between layers of atoms too) against light cast exactly, the color of reflected light, the cells,
+  the noise and the denoise (`webgl-illumination`, `webgpu-illumination`).
+- **They differ in how they march.** In GLSL one call of `rayMarch` serves every bounce, and its loops end at the most
+  that the params allow, left at the uniforms (`uSteps`): one program whatever the quality. Why: Direct3D's compiler
+  puts every call in place, and a second one doubles its time, over a second already; WebGL1's loops need constants, and
+  a program for each quality stalled a view as it adapted. In WGSL the first and the later bounces have a call each: an
+  eighth faster. In GLSL every texture is read at its one level (`readTexture`), as WGSL has it anyway. Why: Direct3D's
+  compiler takes a read by derivatives out of the branch it is in, so all of them are made: more than twice the time.
+
+## 5. A view of part of its target
+
+A view may fill part of the target an effect draws into: a `viewport` within the canvas, stereo's eyes side by side. It
+looks there as on a canvas of its own size, but for what goes by the target's pixels: the noise and the cells of
+occlusion's depth levels.
+
+- **An effect that turns uvs into positions, or back, takes the view's place in the target into account.** Shaders that
+  read and step in the target's uv (occlusion, outlines, the trace and denoise of the illumination) take the view's
+  projection carried onto the target, `getTargetProjection`; those that work in the view's own uv (shadows, depth of
+  field, the glow light) map to it and back by `uBounds`. Why: the view's own projection takes the view for the whole
+  target, so positions are stretched and shifted. Surfaces occluded themselves, a lone sphere lost up to half its light,
+  and outlines were drawn where no edge is.
+- **Reads beside the pixel stay within the view** (`uBounds`: `bounded`, `texture_read_bounded_wgsl`), as they clamp at
+  the edge of a target of the view's own. Why: past its sides the target holds another view, or what no pass of this one
+  cleared; the outline of marked parts ended a pixel or two before the view's sides.
+- **An effect with grids coarser than a pixel starts them at the view's first pixel**: bloom's levels and the glow light
+  at half the resolution are drawn from the corner of their targets (`levelView`, `GlowLightPass.render`), the glow
+  light's cells counted from the view (`frameOffset`). Why: from the canvas' corner a cell holds other pixels of the
+  view at each offset; at an odd one the glow light was up to 43 levels of 255 off, bloom up to 9.
+- **Each backend has a test that compares such a view with an image of the view alone**, effect by effect
+  (`webgl-partial-view`, `webgpu-partial-view`).

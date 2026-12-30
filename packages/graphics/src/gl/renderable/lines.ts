@@ -20,6 +20,7 @@ import {
   UniformSpec,
   type GlobalDefineValues,
   type GlobalDefines,
+  createGlobalDefineValues,
   GlobalDefineSchema,
   AnimationSchema,
   ValueSpec,
@@ -81,9 +82,7 @@ export function LinesRenderable(
   const renderValues: LinesValues & InternalValues & GlobalDefineValues = {
     ...values,
     uObjectId: ValueCell.create(id),
-    dLightCount: ValueCell.create(globals.dLightCount),
-    dColorMarker: ValueCell.create(globals.dColorMarker),
-    dLinearColor: ValueCell.create(globals.dLinearColor),
+    ...createGlobalDefineValues(globals),
   };
   const shaderCode = LinesShaderCode;
   const renderItem = ctx.createGraphicsRenderItem(

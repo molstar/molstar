@@ -241,6 +241,40 @@
 - A surface made on the GPU and extracted again during an export is written as it is at its turn.
 - WebGL's surface textures read at the start, and an export from an app's menu: untested.
 
+## Illumination
+
+- Rays still slip past thin things: the light that arrives on a cartoon is 3 levels of 255 too bright at rest, 9 while
+  turning. Not by more looks while turning (`minSteps`): twice as many take the error from 10.8 to 10.4, for a quarter
+  to a third more time.
+- The denoise blurs the lights' shadows while turning; a channel of their own takes a target more. `denoiseTolerance`'s
+  upper end was chosen without shadows: with them 1.5 leaves 1 to 7% less error than 2 while turning.
+- What a metal mirrors of its room (`environment.md`) is dimmed by how open its surface is to all sides, not by what
+  stands in the mirrored direction, and its neighbors are not seen in it: that takes rays by the material's lobe.
+- Slow on a small GPU while the view turns. On an integrated one of 2 compute units (WebGPU, 1920 × 1080, 1cbs, a
+  frame): a cartoon 3 ms without illumination and 35 with, spacefill 17 and 94, 57 of them the trace, with the quality
+  at its least already. An idea for later, not built: where `targetFps` is missed at that quality, trace one pixel in
+  four while turning and fill in the others along surfaces, as the denoise finds them; at rest and in images every
+  pixel. Expected about 50 ms (spacefill) and 18 (cartoon), estimated from a frame of half the width and height. How it
+  looks is open.
+
+## Environment light
+
+- On an integrated GPU of 2 compute units a turning frame of 1cbs as spacefill, 1920 × 1080, takes 16.4 ms without a
+  room, 19.0 with its light by the normal and 21.2 mirrored as well; as cartoon 2.9, 3.2 and 3.6.
+- Glass (transmission) does not mirror it.
+- Not tried in a headset: that a room turns with the head, and the skybox's light with the skybox, is tested by the
+  matrices alone.
+- Idea: a panorama from an `.hdr` file shown brighter than white. It is made into bytes, so it ends at white on an HDR
+  screen as well, and with tone mapping as a flat patch of false colors at its edge. A prototype with half floats, on
+  WebGPU, without blur: a sun of 2.97 for white's 1 (display values extended; about 12 times its light), its color kept
+  under tone mapping. Costs about 109 MB for 54 at 4096 × 2048; `rgb9e5` may cost none, not tried. Open: its mipmaps
+  (the blur), WebGL, how glaring a large sun is on an HDR screen.
+
+## Effects
+
+- Past 800 lines: `passes/illumination.ts` (1,238), `passes/ssao.ts` (1,128), `illumination.wgsl.ts` (947),
+  `trace.frag.ts` (821).
+
 ## Plugins on one context
 
 - A plugin disposed on a graphics context it shares leaves the surfaces of the representations still shown in their

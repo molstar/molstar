@@ -167,7 +167,7 @@ function createStorageBuffer(env: WebGPUComputeEnv, byteLength: number, label?: 
           env.byteCounts.pixelPack -= size;
           env.stats.resourceCounts.pixelPack -= 1;
         });
-      return env.pending.track(read, 'storage buffer read', quiet);
+      return env.pending.track(read, 'storage buffer read', { quiet });
     },
     getByteCount: () => byteLength,
     get isDestroyed() {

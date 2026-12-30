@@ -5,6 +5,7 @@
  * Copyright (c) 2026 mol* contributors, licensed under MIT, See LICENSE file for more info.
  *
  * @author David Sehnal <david.sehnal@gmail.com>
+ * @author Alexander Rose <alexander.rose@weirdbyte.de>
  */
 
 import { readFileSync } from 'node:fs';
@@ -16,6 +17,8 @@ import { start } from '../start.js';
 
 const read = (path: string) => readFileSync(resolve(import.meta.dirname, path));
 const File = `${location.origin}/1cbs_full.bcif`;
+// the panel's parts load when it asks for them: over the second `waitFor` gives by itself on a busy machine
+const until = (test: () => void) => vi.waitFor(test, { timeout: 60_000 });
 let made: readonly { dispose(): unknown }[] = [];
 let sheet: HTMLStyleElement;
 beforeEach(() => {
@@ -40,14 +43,12 @@ it('Export in the sidebar with the page’s own section, answering at its foot; 
   made = [figure];
   const sidebar = document.querySelector<HTMLElement>('#export')!;
   const sections = () => [...sidebar.querySelectorAll<HTMLElement>('[data-section]')];
-  await vi.waitFor(() =>
-    expect(sections().map((s) => s.dataset.section)).toEqual(['figures.caption', 'image', 'camera']),
-  );
+  await until(() => expect(sections().map((s) => s.dataset.section)).toEqual(['figures.caption', 'image', 'camera']));
   // the size the page says, at the journal's resolution
   expect(sidebar.textContent).toContain('2126 × 1417');
-  await vi.waitFor(() => expect(sidebar.querySelector('.copy')).not.toBeNull());
+  await until(() => expect(sidebar.querySelector('.copy')).not.toBeNull());
   sidebar.querySelector<HTMLElement>('.copy')!.click();
-  await vi.waitFor(() => expect(sidebar.textContent).toContain('Copied the caption'));
+  await until(() => expect(sidebar.textContent).toContain('Copied the caption'));
   expect(copied).toHaveBeenCalledWith(
     expect.stringMatching(/^Figure 2\. Retinoic acid .* close around it\. With it bound, .* nucleus\.$/),
   );
@@ -57,5 +58,5 @@ it('Export in the sidebar with the page’s own section, answering at its foot; 
   expect(root.getAttribute('data-msui-theme')).toBe('light');
   expect(document.querySelector<HTMLElement>('.page')!.dataset.page).toBe('dark');
   await figure.dispose();
-  await vi.waitFor(() => expect(sidebar.childElementCount).toBe(0));
+  await until(() => expect(sidebar.childElementCount).toBe(0));
 });

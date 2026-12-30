@@ -37,10 +37,11 @@ let gl: WebGL2RenderingContext | WebGLRenderingContext | null | undefined;
 /**
  * A context of its own, kept (images decode one after another): WebGL2, else WebGL1 (all the readback needs: unpacked
  * not premultiplied nor converted, an RGBA byte texture of any size without mipmaps a framebuffer's, `readPixels`); of
- * an `OffscreenCanvas`, else of a document's canvas (Safari before 16.4 has none offscreen; a worker no document)
+ * an `OffscreenCanvas`, else of a document's canvas (Safari before 16.4 has none offscreen; a worker no document).
+ * Another once it is lost: a browser ends the oldest of a page's contexts where it has many, and gives it no other
  */
 function getContext() {
-  if (gl === undefined) {
+  if (gl === undefined || gl?.isContextLost()) {
     const attributes: WebGLContextAttributes = { premultipliedAlpha: false, antialias: false };
     if (typeof OffscreenCanvas !== 'undefined') {
       const canvas = new OffscreenCanvas(1, 1);
@@ -71,6 +72,11 @@ export async function decodeImage(
     throw new Error(`decoding the image '${name}' needs WebGL`);
   }
   const { width, height } = bitmap;
+  const maxSize: number = ctx.getParameter(ctx.MAX_TEXTURE_SIZE);
+  if (width > maxSize || height > maxSize) {
+    bitmap.close();
+    throw new Error(`the image '${name}' is ${width} × ${height} pixels, more than this device reads (${maxSize})`);
+  }
   const texture = ctx.createTexture();
   const framebuffer = ctx.createFramebuffer();
   try {

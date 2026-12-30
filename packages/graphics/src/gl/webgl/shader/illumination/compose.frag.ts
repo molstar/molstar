@@ -60,87 +60,13 @@ float getSsaoTransparent(vec2 coords, float viewZ) {
 
 //
 
-// TODO: investigate
-// https://interplayoflight.wordpress.com/2022/03/26/raytraced-global-illumination-denoising/
-
-//
-
-#define INV_SQRT_OF_2PI 0.39894228040143267793994605993439  // 1.0/SQRT_OF_2PI
-#define INV_PI 0.31830988618379067153776752674503
-
-// https://github.com/BrutPitt/glslSmartDeNoise
-//
-//  smartDeNoise - parameters
-//~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
-//
-//  sampler2D tex     - sampler image / texture
-//  vec2 uv           - actual fragment coord
-//  float sigma  >  0 - sigma Standard Deviation
-//  float kSigma >= 0 - sigma coefficient
-//      kSigma * sigma  -->  radius of the circular kernel
-//  float threshold   - edge sharpening threshold
-
-// exp(-i^2 / (2 sigma^2)) for i in 0..6: the spatial weight of an offset (x, y) is w(|x|) w(|y|)
-float spatialWeight(const in int i) {
-    if (i == 0) return 1.0;
-    if (i == 1) return 0.94595947;
-    if (i == 2) return 0.80073740;
-    if (i == 3) return 0.60653066;
-    if (i == 4) return 0.41111229;
-    if (i == 5) return 0.24935221;
-    return 0.13533528;
-}
-
-vec4 smartDeNoise(sampler2D tex, vec2 uv) {
-    float sigma = 3.0;
-    float kSigma = 2.0;
-    float threshold = uDenoiseThreshold;
-
-    vec4 centrPx = texture2D(tex, uv);
-    if (threshold == 0.0) return centrPx;
-
-    float invSigmaQx2 = 0.5 / (sigma * sigma);      // 1.0 / (sigma^2 * 2.0)
-    float invSigmaQx2PI = INV_PI * invSigmaQx2;    // 1.0 / (sqrt(PI) * sigma)
-
-    float invThresholdSqx2 = 0.5 / (threshold * threshold);     // 1.0 / (sigma^2 * 2.0)
-    float invThresholdSqrt2PI = INV_SQRT_OF_2PI / threshold;   // 1.0 / (sqrt(2*PI) * sigma)
-
-    float zBuff = 0.0;
-    vec4 colorBuff = vec4(0.0);
-
-    vec3 normal = unpackRGBAToNormal(texture2D(tNormal, uv));
-    // the background: every sample's normal weight is 0
-    if (normal == vec3(0.0)) return centrPx;
-
-    for (int x = -6; x <= 6; ++x) {
-        float wx = spatialWeight(x < 0 ? -x : x) * invSigmaQx2PI;
-        for (int y = -6; y <= 6; ++y) {
-            vec2 d = vec2(float(x), float(y));
-
-            float blurFactor = wx * spatialWeight(y < 0 ? -y : y);
-            vec2 uvSample = uv + d / uTexSize;
-
-            vec3 normalSample = unpackRGBAToNormal(texture2D(tNormal, uvSample));
-            // the normal weight to the power of 6
-            float n1 = saturate(dot(normal, normalSample));
-            float n2 = n1 * n1;
-            blurFactor *= n2 * n2 * n2;
-
-            vec4 walkPx = texture2D(tex, uvSample);
-
-            vec4 dC = walkPx - centrPx;
-            float deltaFactor = exp(-dot(dC, dC) * invThresholdSqx2) * invThresholdSqrt2PI * blurFactor;
-
-            zBuff += deltaFactor;
-            colorBuff += deltaFactor * walkPx;
-        }
-    }
-
-    if (zBuff <= EPSILON) {
-        return centrPx;
-    }
-
-    return colorBuff / zBuff;
+// the opaque scene as the traced light lights it (\`effects.md §4\`): the share that leaves the scene as it is shaded, what
+// other surfaces reflect onto it in its color. What it emits is in its shading: that share takes of it too, what it
+// takes comes back
+vec3 getLit(const in vec2 coords) {
+    vec4 light = texture2D(tLight, coords);
+    float emissive = texture2D(tNormal, coords).a * uExposure;
+    return light.a * texture2D(tShaded, coords).rgb + (light.rgb + (1.0 - light.a) * emissive) * texture2D(tColor, coords).rgb;
 }
 
 // the radius a uniform (\`uOutlineRadius\`: it follows the frame's height), the loops' bound a constant (WebGL1:
@@ -196,13 +122,8 @@ void getOutline(const in vec2 coords, out bool hasOpaque, out bool hasTransparen
 void main() {
     vec2 coords = gl_FragCoord.xy / uTexSize;
 
-    #ifdef dDenoise
-        vec4 color = smartDeNoise(tColor, coords);
-    #else
-        vec4 color = texture2D(tColor, coords);
-    #endif
-
     float opaqueDepth = getDepthOpaque(coords);
+    vec4 color = vec4(isBackground(opaqueDepth) ? texture2D(tColor, coords).rgb : getLit(coords), 1.0);
     float backgroundViewZ = 2.0 * uFar;
     float opaqueSelfViewZ = isBackground(opaqueDepth) ? backgroundViewZ : getViewZ(opaqueDepth);
     float fogFactor = smoothstep(uFogNear, uFogFar, abs(opaqueSelfViewZ));

@@ -54,6 +54,7 @@ import {
   SegmentTexels,
   type SegmentValues,
   type GlobalDefines,
+  createGlobalDefineValues,
   type GlobalDefineValues,
   type RenderableSchema,
   GlobalUniformSchema,
@@ -1934,9 +1935,7 @@ export function MergedRenderable(
   const renderValues: MergeableValues & SegmentValues & InternalValues & GlobalDefineValues = {
     ...merged.values,
     uObjectId: ValueCell.create(id),
-    dLightCount: ValueCell.create(globals.dLightCount),
-    dColorMarker: ValueCell.create(globals.dColorMarker),
-    dLinearColor: ValueCell.create(globals.dLinearColor),
+    ...createGlobalDefineValues(globals),
   };
   /**
    * Whether the culler's records are indexed: with elements, or items drawn by the shared indices of their pattern

@@ -5,17 +5,18 @@
  * @author Tadej Satler <tadej.satler@gmail.com>
  */
 
-import { describe, expect, it } from 'vitest';
+import { describe, expect, it, vi } from 'vitest';
 import { createGl } from './gl.shim.js';
 import { Camera } from '@molstar/graphics/canvas3d/camera';
-import { Vec3 } from '@molstar/core/math/linear-algebra';
+import { Mat4, Vec3 } from '@molstar/core/math/linear-algebra';
 import { ValueCell } from '@molstar/core/util/value-cell';
 import { ColorNames } from '@molstar/core/util/color/names';
 import { ParamDefinition as PD } from '@molstar/core/util/param-definition';
 import { Points } from '@molstar/graphics/geo/geometry/points/points';
 import { PointsBuilder } from '@molstar/graphics/geo/geometry/points/points-builder';
 import { createRenderObject } from '../render-object.js';
-import { Renderer } from '../renderer.js';
+import { Renderer, type RendererProps } from '../renderer.js';
+import { EvenLight, getRoomLight } from '../renderer/environment-light.js';
 import { createContext } from '../webgl/context.js';
 import { Scene } from '../scene.js';
 import { createPoints } from './points.test.js';
@@ -51,6 +52,100 @@ describe('renderer', () => {
     expect(ctx.gl.getParameter(ctx.gl.VIEWPORT)[2]).toBe(64);
     expect(ctx.gl.getParameter(ctx.gl.VIEWPORT)[3]).toBe(48);
     ctx.endRenderPass();
+  });
+
+  // graphics spec, environment.md
+  describe('the light of a room', () => {
+    const params = { rotation: { x: 0, y: 0, z: 0 }, saturation: 1, reflections: true };
+    const studio = (p: Partial<typeof params & { fixedTo: 'camera' | 'scene' }>): RendererProps['environment'] => ({
+      name: 'studio',
+      params: { ...params, fixedTo: 'camera', ...p },
+    });
+
+    /** Where in the room, or on the skybox, the light in front of `camera` comes from */
+    const getFront = (renderer: Renderer, camera: Camera) => {
+      const toRoom = renderer.environment!.getTransform(Mat4(), camera);
+      return Array.from(Vec3.transformDirection(Vec3(), Vec3.create(0, 0, -1), toRoom), (v) => Math.round(v) + 0);
+    };
+
+    // (before any other test asks for the sky: a room is made once)
+    it('is made between frames at first, as pending work that no frame waits for', async () => {
+      await getRoomLight('studio');
+      const ctx = createContext(createGl(32, 32, {}));
+      const { pending } = ctx.resources;
+      const renderer = Renderer.create(ctx, { environment: studio({}) });
+      const getLight = () => Array.from(renderer.environment!.light);
+      const inStudio = getLight();
+      expect(pending.isReady()).toBe(true);
+
+      const sky: RendererProps['environment'] = { name: 'sky', params: studio({}).params as never };
+      renderer.setProps({ environment: sky });
+      expect(pending.isReady()).toBe(false);
+      await pending.whenSettled();
+      // the studio's until then, and what else is set makes no other
+      expect(getLight()).toEqual(inStudio);
+      renderer.setProps({ exposure: 1.1 });
+      expect(pending.trackedCount).toBe(1);
+      await pending.whenReady();
+      const outdoors = getLight();
+      expect(outdoors).not.toEqual(inStudio);
+
+      renderer.setProps({ environment: studio({}) });
+      expect(getLight()).toEqual(inStudio);
+      renderer.setProps({ environment: sky });
+      expect(getLight()).toEqual(outdoors);
+      expect(pending.isReady()).toBe(true);
+    });
+
+    it('is not made again when the room is turned or fixed otherwise', async () => {
+      await getRoomLight('studio');
+      const ctx = createContext(createGl(32, 32, {}));
+      const make = vi.spyOn(ctx.resources, 'cubeLevelsTexture');
+      const renderer = Renderer.create(ctx, { environment: studio({}) });
+      const made = () => make.mock.calls.length;
+      const before = made();
+      const camera = new Camera({ position: Vec3.create(50, 0, 0) });
+      camera.update();
+      expect(getFront(renderer, camera)).toEqual([0, 0, -1]);
+      renderer.setProps({ environment: studio({ rotation: { x: 0, y: 90, z: 0 } }) });
+      expect(getFront(renderer, camera)).toEqual([-1, 0, 0]);
+      renderer.setProps({ environment: studio({ fixedTo: 'scene', rotation: { x: 0, y: 180, z: 0 } }) });
+      expect(getFront(renderer, camera)).toEqual([1, 0, 0]);
+      expect(made()).toBe(before);
+      const { light } = renderer.environment!;
+      renderer.setProps({ environment: studio({ saturation: 0.5 }) });
+      expect(made()).toBe(before * 2);
+      expect(renderer.environment!.light).not.toBe(light);
+    });
+
+    it('is not made again when the skybox that it is of is turned', () => {
+      const ctx = createContext(createGl(32, 32, {}));
+      const make = vi.spyOn(ctx.resources, 'cubeLevelsTexture');
+      const environment = { name: 'skybox' as const, params: { saturation: 0, reflections: true } };
+      const renderer = Renderer.create(ctx, { environment });
+      const light = { ...EvenLight };
+      renderer.setEnvironmentImage({ light, rotation: { x: 0, y: 0, z: 0 } });
+      const before = make.mock.calls.length;
+      renderer.setEnvironmentImage({ light, rotation: { x: 0, y: 90, z: 0 } });
+      expect(make.mock.calls.length).toBe(before);
+      const camera = new Camera({ position: Vec3.create(0, 0, 50) });
+      camera.update();
+      expect(getFront(renderer, camera)).toEqual([-1, 0, 0]);
+    });
+
+    it('comes from where the skybox is shown, in a headset by its turn alone', () => {
+      const environment = { name: 'skybox' as const, params: { saturation: 0, reflections: true } };
+      const renderer = Renderer.create(createContext(createGl(32, 32, {})), { environment });
+      const camera = new Camera({ position: Vec3.create(50, 0, 0) });
+      camera.update();
+      // what the camera looks at
+      expect(getFront(renderer, camera)).toEqual([-1, 0, 0]);
+      // as `BackgroundPass` shows it: the head's turn, not where the scene was looked at from before
+      Mat4.setIdentity(camera.headRotation);
+      expect(getFront(renderer, camera)).toEqual([0, 0, -1]);
+      Mat4.fromRotation(camera.headRotation, Math.PI / 2, Vec3.create(0, 1, 0));
+      expect(getFront(renderer, camera)).toEqual([-1, 0, 0]);
+    });
   });
 
   it('points', async () => {

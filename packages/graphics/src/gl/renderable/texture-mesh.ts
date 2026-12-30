@@ -29,6 +29,7 @@ import {
   ValueSpec,
   type GlobalDefineValues,
   type GlobalDefines,
+  createGlobalDefineValues,
   GlobalDefineSchema,
   InteriorSchema,
   AnimationSchema,
@@ -107,9 +108,7 @@ export function TextureMeshRenderable(
     dLevelBand:
       (values as Partial<LevelBandValues>).dLevelBand ??
       ValueCell.create(hasLevelBandByPart(values.lodLevels?.ref.value as LodLevelsValue | undefined)),
-    dLightCount: ValueCell.create(globals.dLightCount),
-    dColorMarker: ValueCell.create(globals.dColorMarker),
-    dLinearColor: ValueCell.create(globals.dLinearColor),
+    ...createGlobalDefineValues(globals),
   };
   const shaderCode = MeshShaderCode;
   const renderItem = ctx.createGraphicsRenderItem(

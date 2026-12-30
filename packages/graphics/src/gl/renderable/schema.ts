@@ -6,7 +6,7 @@
  * @author David Sehnal <david.sehnal@gmail.com>
  */
 
-import type { ValueCell } from '@molstar/core/util';
+import { ValueCell } from '@molstar/core/util';
 import type { AttributeItemSize, ElementsKind, AttributeValues, AttributeKind, DataTypeArrayType } from '../buffer.js';
 import type { UniformKind, UniformValues, UniformKindValue } from '../uniform.js';
 import type { DefineKind, DefineValues } from '../shader-code.js';
@@ -555,6 +555,11 @@ export const GlobalUniformSchema = {
    * whole frame
    */
   uFrameRect: GlobalUniformSpec('v4'),
+
+  /** the room around the scene (`dEnvironment`), what a surface gets of it: `EnvironmentLight.diffuse` */
+  uEnvironmentLight: GlobalUniformSpec('v3[]', 9),
+  /** from view space to the room's */
+  uEnvironmentTransform: GlobalUniformSpec('m4'),
 } as const;
 export type GlobalUniformSchema = typeof GlobalUniformSchema;
 export type GlobalUniformValues = Values<GlobalUniformSchema>;
@@ -575,6 +580,13 @@ export const GlobalTextureSchema = {
   tDpoitFrontColor: TextureSpec('texture', 'rgba', 'float', 'nearest', undefined, {
     usedIf: ['dRenderVariant_colorDpoit'],
   }),
+
+  /** what a surface mirrors of the room around the scene, its levels by roughness (`EnvironmentLight.levels`) */
+  tEnvironment: TextureSpec('texture', 'rgba', 'fp16', 'linear', undefined, {
+    dimension: 'cube',
+    // the direct volumes lit by the diffuse light alone: a read a step, and they may use 15 of WebGL's 16 textures
+    usedIf: ['dEnvironment_mirrored&!dGeometryType_directVolume&!dCelShaded&!dIgnoreLight'],
+  }),
 } as const;
 export type GlobalTextureSchema = typeof GlobalTextureSchema;
 export type GlobalTextureValues = Values<GlobalTextureSchema>;
@@ -584,10 +596,26 @@ export const GlobalDefineSchema = {
   dColorMarker: DefineSpec('boolean'),
   /** colours decoded from sRGB to linear light where read (`RendererProps.colorSpace` linear) */
   dLinearColor: DefineSpec('boolean'),
+  /** the ambient light by direction (`RendererProps.environment`): by the normal alone, or mirrored as well */
+  dEnvironment: DefineSpec('string', ['off', 'diffuse', 'mirrored']),
 } as const;
 export type GlobalDefineSchema = typeof GlobalDefineSchema;
 export type GlobalDefineValues = Values<GlobalDefineSchema>;
-export type GlobalDefines = UnboxedValues<GlobalDefineSchema>;
+export type GlobalDefines = Omit<UnboxedValues<GlobalDefineSchema>, 'dEnvironment'> & {
+  /** off if not given */
+  dEnvironment?: EnvironmentMode;
+};
+export type EnvironmentMode = 'off' | 'diffuse' | 'mirrored';
+
+/** The cells of `globals`, a renderable's own (`Scene.setGlobals` updates them) */
+export function createGlobalDefineValues(globals: GlobalDefines): GlobalDefineValues {
+  return {
+    dLightCount: ValueCell.create(globals.dLightCount),
+    dColorMarker: ValueCell.create(globals.dColorMarker),
+    dLinearColor: ValueCell.create(globals.dLinearColor),
+    dEnvironment: ValueCell.create(globals.dEnvironment ?? 'off'),
+  };
+}
 
 export const InternalSchema = {
   uObjectId: ObjectUniformSpec('i'),

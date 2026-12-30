@@ -23,6 +23,7 @@ import { GaussianSurfaceRepresentationProvider } from '@molstar/graphics/repr/st
 import { Mat4, Vec2, Vec3, Vec4 } from '@molstar/core/math/linear-algebra';
 import { Clip } from '@molstar/core/util/clip';
 import { Color } from '@molstar/core/util/color';
+import { Material } from '@molstar/core/util/material';
 import { MarkerAction } from '@molstar/core/util/marker-action';
 import { type SceneContext, type VisualTestCase } from '../framework/test-case.js';
 import {
@@ -43,6 +44,7 @@ import {
 } from '../scenes/primitives.js';
 import { helixStructure, structureRepr } from '../scenes/structure.js';
 import { helixSurfaceBounds, Impostor, ObliqueView } from './geometry.js';
+import { colorImageUrl, SkyboxFaceUrls } from './postprocessing.js';
 import { Interval } from '@molstar/core/data/int/interval';
 import { OrderedSet } from '@molstar/core/data/int/ordered-set';
 import { Volume } from '@molstar/model/model/volume';
@@ -56,6 +58,40 @@ import { DefaultCanvasEffects } from '@molstar/graphics/canvas3d/effects/default
 
 async function primitivesScene() {
   return [await shapeRepr('mesh', meshPrimitives())];
+}
+
+/** A picture of all directions: a sky over the ground, a pillar of another color in each quarter */
+function panoramaUrl() {
+  const canvas = document.createElement('canvas');
+  canvas.width = 512;
+  canvas.height = 256;
+  const ctx = canvas.getContext('2d')!;
+  const fill = (color: string, x: number, y: number, width: number, height: number) => {
+    ctx.fillStyle = color;
+    ctx.fillRect(x, y, width, height);
+  };
+  fill('#88aadd', 0, 0, 512, 128);
+  fill('#665544', 0, 128, 512, 128);
+  ['#ee4444', '#44bb44', '#4444ee', '#eecc44'].forEach((color, i) => fill(color, 48 + 128 * i, 64, 32, 128));
+  return canvas.toDataURL('image/png');
+}
+
+type EnvironmentParams = { fixedTo: 'camera' | 'scene'; reflections: boolean };
+function environment(name: 'studio' | 'sky', params: Partial<EnvironmentParams> = {}) {
+  const rotation = { x: 0, y: 0, z: 0 };
+  return { name, params: { fixedTo: 'camera' as const, rotation, saturation: 1, reflections: true, ...params } };
+}
+
+async function metalScene() {
+  const props = { material: Material({ metalness: 1, roughness: 0.25 }) };
+  return [
+    await shapeRepr('mesh', meshPrimitives(), { props }),
+    await shapeRepr('spheres', sphereGrid(2, 1.5), {
+      props,
+      size: 0.7,
+      transforms: [Mat4.fromTranslation(Mat4(), Vec3.create(0, -3, 0))],
+    }),
+  ];
 }
 
 async function illuminationScene() {
@@ -320,6 +356,119 @@ export const RendererCases: VisualTestCase[] = [
     canvasProps: { renderer: { exposure: 1.6, ambientIntensity: 0.6 } },
     view: ObliqueView,
     scene: primitivesScene,
+  },
+  {
+    id: 'renderer/environment/studio-metal',
+    description: 'Metal meshes and spheres that mirror the studio.',
+    canvasProps: { renderer: { environment: environment('studio') } },
+    view: ObliqueView,
+    scene: metalScene,
+  },
+  {
+    id: 'renderer/environment/sky-scene',
+    description: 'Under the sky, turned with the scene, its light by the side a surface faces alone.',
+    canvasProps: { renderer: { environment: environment('sky', { fixedTo: 'scene', reflections: false }) } },
+    view: ObliqueView,
+    scene: primitivesScene,
+  },
+  {
+    id: 'renderer/environment/skybox',
+    description: 'A white metal ball that mirrors the skybox, turned: at its edge it has the colors beside it.',
+    canvasProps: {
+      renderer: {
+        light: [],
+        ambientIntensity: 0.55,
+        environment: { name: 'skybox', params: { saturation: 1, reflections: true } },
+      },
+      postprocessing: {
+        background: {
+          variant: {
+            name: 'skybox',
+            params: {
+              faces: { name: 'urls', params: SkyboxFaceUrls() },
+              blur: 0,
+              rotation: { x: 20, y: 30, z: 0 },
+              opacity: 1,
+              saturation: 0,
+              lightness: 0,
+            },
+          },
+        },
+      },
+    },
+    view: ObliqueView,
+    scene: async () => [
+      await shapeRepr('sphere', sphereGrid(1, 1), {
+        colors: [Color(0xffffff)],
+        size: 2,
+        props: { material: Material({ metalness: 1, roughness: 0.1 }) },
+      }),
+    ],
+  },
+  {
+    id: 'renderer/environment/panorama',
+    description: 'A white metal ball that mirrors the panorama shown, turned: at its edge it has the colors beside it.',
+    canvasProps: {
+      renderer: {
+        light: [],
+        ambientIntensity: 0.55,
+        environment: { name: 'skybox', params: { saturation: 1, reflections: true } },
+      },
+      postprocessing: {
+        background: {
+          variant: {
+            name: 'panorama',
+            params: {
+              source: { name: 'url', params: panoramaUrl() },
+              blur: 0,
+              rotation: { x: 20, y: 30, z: 0 },
+              opacity: 1,
+              saturation: 0,
+              lightness: 0,
+            },
+          },
+        },
+      },
+    },
+    view: ObliqueView,
+    scene: async () => [
+      await shapeRepr('sphere', sphereGrid(1, 1), {
+        colors: [Color(0xffffff)],
+        size: 2,
+        props: { material: Material({ metalness: 1, roughness: 0.1 }) },
+      }),
+    ],
+  },
+  {
+    id: 'renderer/environment/image',
+    description: 'Metal that mirrors a picture of all directions, in gray.',
+    canvasProps: {
+      renderer: {
+        environment: {
+          name: 'image',
+          params: {
+            source: { name: 'url', params: colorImageUrl('#224466', '#ffffff') },
+            fixedTo: 'scene',
+            rotation: { x: 0, y: 0, z: 0 },
+            saturation: 0,
+            reflections: true,
+          },
+        },
+      },
+    },
+    view: ObliqueView,
+    scene: metalScene,
+  },
+  {
+    id: 'renderer/environment/illumination',
+    description: 'Metal in the studio, traced.',
+    requires: ['illumination'],
+    canvasProps: {
+      renderer: { environment: environment('studio') },
+      illumination: { enabled: true, maxIterations: 3 },
+    },
+    view: ObliqueView,
+    scene: metalScene,
   },
   {
     id: 'renderer/shading/ignore-light',
@@ -590,9 +739,10 @@ export const RendererCases: VisualTestCase[] = [
     scene: illuminationScene,
   },
   {
-    id: 'renderer/illumination/shadows',
+    id: 'renderer/illumination/no-shadows',
+    description: "The traced image without the lights' own rays.",
     requires: ['illumination'],
-    canvasProps: { illumination: { enabled: true, maxIterations: 3, shadowEnable: true } },
+    canvasProps: { illumination: { enabled: true, maxIterations: 3, shadowEnable: false } },
     view: ObliqueView,
     scene: illuminationScene,
   },

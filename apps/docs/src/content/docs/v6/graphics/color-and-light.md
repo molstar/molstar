@@ -89,6 +89,53 @@ stays in `display`.
 The corner axes and other helpers are drawn after the output step, in screen values, so they look the same in both
 spaces. While they show, multi-sampling averages its samples as screen values (in linear light otherwise).
 
+## Environment light
+
+The ambient light is the same from every direction by default: it lifts the shadows, but gives a surface no shape, and
+polished metal has nothing to mirror. With **Environment Light** (`renderer.environment`, off by default) the ambient
+light comes from a room around the scene instead. Each surface gets the light of the side it faces, and metal and glossy
+surfaces mirror the room, the sharper the lower their roughness.
+
+- **Studio**: a gray room with soft lamps. It keeps the colours of your data; the best choice for metal.
+- **Sky**: blue above, brown below. It tints colours slightly.
+- **Background**: the skybox or panorama shown behind the scene (**Background** in the postprocessing settings) lights
+  it as well, and turns with it.
+- **Image**: a picture of all directions (an equirectangular panorama, twice as wide as high), by address or from a
+  file. Radiance files (`.hdr`) store how bright a lamp or the sun really is, so metal gets clear highlights from them.
+  JPEG and PNG end at white, which looks duller. This lights the scene without showing the picture; to see it as well,
+  choose **Panorama** as the background and **Background** here. Shown, it ends at white, also on an HDR screen.
+
+The room replaces only the ambient light. Its strength is the ambient light's (`ambientIntensity`, `ambientColor`), so a
+scene stays about as bright as without it (rough metal gets a little brighter), and the lights stay as they are. More
+ambient and less direct light shows more of the room.
+
+- **Fixed to**: the camera (the default), as the lights are, so a molecule looks the same lit from every side; or the
+  scene, where the light turns with the molecule. An image is fixed to the scene unless you change it.
+- **Rotation** turns the room, in degrees; **Saturation** takes its colour away (0 is gray light). Images start at 0:
+  coloured light changes the colours that stand for your data.
+- **Reflections**: off, surfaces only get the room's light by the side they face.
+
+Matte surfaces, the default material, change little; metal (metalness 1, roughness 0.2 to 0.4) changes most. With
+illumination on, light that bounces between surfaces comes from the room too. What a metal surface mirrors is the room
+alone, not the atoms beside it. A few WebGL1 devices cannot mirror the room: they get its light by the side a surface
+faces, and the console says so.
+
+An image loads while you go on working, up to about a second for a large one. Until then the light is even, and a
+panorama is not yet shown behind the scene. Exported images wait for both. It may have up to 16384 pixels a side.
+Without a browser (`@molstar/engine-headless`) only `.hdr` files can be read.
+
+```ts
+canvas.setProps((p) => ({
+  renderer: {
+    ...p.renderer,
+    environment: {
+      name: 'studio',
+      params: { fixedTo: 'camera', rotation: { x: 0, y: 0, z: 0 }, saturation: 1, reflections: true },
+    },
+  },
+}));
+```
+
 ## Display range
 
 On a standard screen white is the brightest the canvas can show. An HDR screen (most recent phones and laptops, HDR

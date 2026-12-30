@@ -59,10 +59,13 @@ them.
 - **Drawing shown where it must be** (tightens §performance-tested's tiers): what is shown by a pixel or a GPU buffer
   is a WebGPU case on Dawn (skipped without it, required in its CI job; the cases live in
   `packages/engine/headless/src/_test/webgpu-*.test.ts`, the package that holds the `webgpu` peer) or a native GL
-  case, the fewest cases; a change to a shader written for both (GLSL and WGSL) is drawn on both before its commit; the
-  rest in the quick lane; a time is `itWithin` (heavy with its bound). Why: a fresh device compiles its pipelines, a third of
-  a second for one, so a drawing case is medium unless one case is its quick representative; a change to a normal
-  passed on WebGL and failed on WebGPU.
+  case, the fewest cases; a change to a shader written for both (GLSL and WGSL) is drawn on both before its commit, and
+  timed on both where it is timed; before a commit, a param of the canvas or the renderer, new or changed, runs
+  `packages/struct` too, and a change to what illumination takes or gives runs `webgpu-hdr-chain`; the rest in the quick
+  lane; a time is `itWithin` (heavy with its bound). Why: a fresh device compiles its pipelines, a third of a second for
+  one, so a drawing case is medium unless one case is its quick representative; a change to a normal passed on WebGL and
+  failed on WebGPU; fixes that took no time on WebGPU took up to 39% more on WebGL; Struct\* has a row for every param,
+  and three of its tests failed for a new one; emitters ended at white under tone mapping for want of the other.
 - **A leak's test counts what it holds** {#graphics-counted-resources}: a fix of a leak of GPU resources proves it by
   the device's creations minus destructions returning to their baseline over N cycles, on the backend that leaked.
   Why: a pass's resources are released by state another part sets; only the count shows a path that forgets it.
@@ -96,8 +99,10 @@ them.
   passed while one never drawn left a hole; a page that had shown every view once kept the room that made, and hid
   copies missing from a first frame.
 - **A bound states the figures it stands between** {#graphics-bound-figures}: a test's threshold has beside it the
-  figure measured with the change and the one without. Why: three bounds had their passing figure nowhere (one set to
-  20 measured 1); a later failure then cannot be told from a narrow margin.
+  figure measured with the change and the one without; a figure of error names its reference, and the reference goes
+  through nothing that is judged. Why: three bounds had their passing figure nowhere (one set to 20 measured 1); a later
+  failure then cannot be told from a narrow margin. A reference that was denoised hid the denoise's blur, and one traced
+  with more steps of the same march hid two errors, one too bright and one too dark.
 - **On and off the page store alike** {#graphics-store-parity}: a change to how particle targets are drawn is made and
   tested on both paths: the same features, comparable cost; a difference is explained and inherent to the method, or a
   defect (the author); inherent only with its cause named and what undoing it would cost. A new kind's test draws two
@@ -136,7 +141,8 @@ them.
   merge would. One that changes a default, of a param or of the visual chosen, runs the visual suite's cases of that
   kind on both backends: two defaults broke what only the last gate's full run saw. Why: the full runs at gates found nothing a scoped run missed, at hours a work.
 - **The checks' scope** (`--allow`, `file-size.json`): the folders the works touch (`repr/particles/`,
-  `gl/compute/sphere-raster*`, the text shaders and geometry, `canvas3d/` controls, helper, marking, `canvas3d.ts`);
+  `gl/compute/sphere-raster*`, the text shaders and geometry, `canvas3d/` controls, helper, marking, `canvas3d.ts`,
+  the passes and shaders of illumination, the passes of ambient occlusion and outlines);
   another folder joins with a work that builds in it. Why: the scaffold is partial.
 - **Followups** (§followups) go to the open work folder's `state.md`, then to `packages/graphics/TODO.md` at its close.
 - **Headers**: the Mol\* header with the year and `@author` lines; otherwise the root `AGENTS.md` rule.

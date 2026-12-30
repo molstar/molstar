@@ -20,14 +20,15 @@ import {
 import type { ProgramItem } from '@molstar/graphics/gl/render-item';
 import { AutoGpuCullingMinRasterSpheres } from '@molstar/graphics/gl/renderable/merged';
 import { type GlobalDefines, MaxLightCount } from '@molstar/graphics/gl/renderable/schema';
-import type { Renderer } from '@molstar/graphics/gl/renderer';
+import { getEnvironmentMode, type Renderer, type RendererProps } from '@molstar/graphics/gl/renderer';
+import type { GraphicsContext } from '@molstar/graphics/gl/context';
 import type { Scene } from '@molstar/graphics/gl/scene';
 import { isDebugMode } from '@molstar/core/util/debug';
 import { now } from '@molstar/core/util/now';
 import type { Canvas3DPrecompileProps, Canvas3DPrepareOptions, Canvas3DProps } from './canvas3d.js';
 import type { Helper } from './helper/helper.js';
 import { ShaderManager } from './helper/shader-manager.js';
-import { isMaterialColorMarker, MarkingPass } from './passes/marking.js';
+import { isMaterialColorMarker, MarkingPass, type MarkingProps } from './passes/marking.js';
 import { createPrepareBuilder, type PassBuilder, type PrepareCollect } from './passes/pass-builder.js';
 import { createTargetCollector } from './passes/pass-targets.js';
 import type { Canvas3DParts } from './parts.js';
@@ -85,6 +86,21 @@ function getOverlayVariants(helper: Helper): readonly Helper[] {
   if (!overlay.hasObjects) return [helper];
   const other = Object.create(overlay, { isEnabled: { value: !overlay.isEnabled } });
   return [Object.create(helper, { overlay: { value: other } }), helper];
+}
+
+/** The scene's globals with `marking` and `props` over the renderer's, as `Canvas3D.setProps` sets them */
+export function getSceneGlobals(
+  { graphics, renderer }: { graphics: GraphicsContext; renderer: Renderer },
+  props: Partial<RendererProps> | undefined,
+  marking: MarkingProps,
+): GlobalDefines {
+  const { colorMarker, light, colorSpace, environment } = renderer.props;
+  return {
+    dColorMarker: isMaterialColorMarker({ colorMarker: props?.colorMarker ?? colorMarker }, marking),
+    dLightCount: Math.min((props?.light ?? light).length, MaxLightCount),
+    dLinearColor: (props?.colorSpace ?? colorSpace) === 'linear',
+    dEnvironment: getEnvironmentMode(graphics, props?.environment ?? environment),
+  };
 }
 
 export function createCanvas3DPreparer(
@@ -153,7 +169,7 @@ export function createCanvas3DPreparer(
     }
     // the objects' programs under other globals (the colour space, the light count, the colour marker) than the
     // scene's: its recorded signatures planned with them, as precompile does (the live render items have the scene's)
-    if (!isSameGlobals(getGlobals(props), scene.globals)) {
+    if (!isSameGlobals(getSceneGlobals(parts, props.renderer, props.marking), scene.globals)) {
       const previous = propsItems;
       propsItems = new Map();
       planSignatures(getSceneSignatures(), [options?.props ?? {}], propsItems, previous, {
@@ -194,20 +210,10 @@ export function createCanvas3DPreparer(
   }
 
   const isSameGlobals = (a: GlobalDefines, b: GlobalDefines) =>
-    a.dColorMarker === b.dColorMarker && a.dLightCount === b.dLightCount && a.dLinearColor === b.dLinearColor;
-
-  /** the scene's globals with `props` (as `setProps` sets them) */
-  function getGlobals(props: Canvas3DProps): GlobalDefines {
-    const { renderer } = parts;
-    return {
-      dColorMarker: isMaterialColorMarker(
-        { colorMarker: props.renderer?.colorMarker ?? renderer.props.colorMarker },
-        props.marking,
-      ),
-      dLightCount: Math.min(props.renderer?.light?.length ?? renderer.props.light.length, MaxLightCount),
-      dLinearColor: (props.renderer?.colorSpace ?? renderer.props.colorSpace) === 'linear',
-    };
-  }
+    a.dColorMarker === b.dColorMarker &&
+    a.dLightCount === b.dLightCount &&
+    a.dLinearColor === b.dLinearColor &&
+    (a.dEnvironment ?? 'off') === (b.dEnvironment ?? 'off');
 
   /**
    * Plans the passes frames with each of `propsList` draw `list`'s objects with, against stand-in scenes, requesting
@@ -233,13 +239,13 @@ export function createCanvas3DPreparer(
       // the Hi-Z's GPU test where objects cull there with these props (for the raster alone only where it takes them)
       const culled = list.objects.some((s) => isCulledOnGpu(s, props.renderer.sphereRaster));
       const transparency = passes.draw.resolveTransparency(mode ?? passes.draw.transparency);
-      const globals = getGlobals(props);
+      const globals = getSceneGlobals(parts, props.renderer, props.marking);
       const primitives: Renderer.SignatureItem[] = [];
       const volumes: Renderer.SignatureItem[] = [];
       for (const signature of list.objects) {
         // splats blended whatever the scene's transparency (their own pass, `GaussianSplatsRenderable`)
         const mode = signature.type === 'gaussian-splats' ? 'blended' : transparency;
-        const key = `${mode}|${globals.dLightCount}|${globals.dColorMarker}|${globals.dLinearColor}|${getSignatureKey(signature)}`;
+        const key = `${mode}|${globals.dLightCount}|${globals.dColorMarker}|${globals.dLinearColor}|${globals.dEnvironment}|${getSignatureKey(signature)}`;
         let item = items.get(key) ?? reuse?.get(key);
         if (!item) {
           try {
@@ -371,7 +377,7 @@ export function createCanvas3DPreparer(
         if (!precompileItems.has(key)) item.destroy();
       }
     }
-    // the kernels too (the objects' culling, the sphere raster, the denoiser): requested by the plans; the per-vertex
+    // the kernels too (the objects' culling, the sphere raster, the effects'): requested by the plans; the per-vertex
     // sampling's (not in the signature) apart
     return Promise.all([graphics.resources.pending.whenReady(), prepareLayerSamplingOf(list)]).then(() => {});
   }

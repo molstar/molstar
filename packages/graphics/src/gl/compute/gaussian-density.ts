@@ -43,7 +43,7 @@ import {
 } from './packed-atoms-gather.js';
 import { getScratchBuffer } from './scratch.js';
 // the kernels' WGSL, registered there: bundled only with the GPU Gaussian density
-import '../extend/gaussian-density-wgsl.js';
+import '../extend/gaussian-density.wgsl-programs.js';
 
 /**
  * The Gaussian density of atoms into a 3d texture with compute kernels, as the splatting into its slices on WebGL: per

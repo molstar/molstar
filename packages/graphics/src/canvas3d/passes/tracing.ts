@@ -16,11 +16,12 @@ import {
 } from '@molstar/graphics/gl/renderable/schema';
 import type { Texture } from '@molstar/graphics/gl/texture';
 import type { GraphicsContext, RenderTargetType } from '@molstar/graphics/gl/context';
-import { BlendState, RenderState } from '@molstar/graphics/gl/render-state';
+import { RenderState } from '@molstar/graphics/gl/render-state';
 import { ValueCell } from '@molstar/core/util';
 import { isTimingMode } from '@molstar/core/util/debug';
-import { colorToVec3, type Renderer } from '@molstar/graphics/gl/renderer';
+import type { Renderer } from '@molstar/graphics/gl/renderer';
 import type { Camera, ICamera } from '../camera.js';
+import { getTargetProjection } from '../camera/util.js';
 import type { Scene } from '@molstar/graphics/gl/scene';
 import type { RenderTarget } from '@molstar/graphics/gl/render-target';
 import { ShaderCode } from '@molstar/graphics/gl/shader-code';
@@ -38,6 +39,7 @@ import { createRenderPassAttachments, type RenderPassAttachments } from '@molsta
 import type { ViewHistoryEntry } from '../view-history.js';
 import type { PassTargets } from './pass-targets.js';
 import { TracingParams, type TracingProps } from './params.js';
+import { TraceRanges, type TraceSurfaces } from './trace-ranges.js';
 // the programs of tracing, its denoiser and the illumination pass's compose, per backend (`programs/*.glsl-programs.ts`,
 // `*.wgsl-programs.ts`): imported with the pass that makes the first of them, not only with the illumination pass
 import './programs/illumination.glsl-programs.js';
@@ -46,13 +48,31 @@ import './programs/illumination.wgsl-programs.js';
 export { TracingParams, type TracingProps };
 
 /**
+ * From a pixel's ray to its next in the sequence that spreads their first directions evenly, however many they are (R2,
+ * https://extremelearning.com.au/unreasonable-effectiveness-of-quasirandom-sequences/), which the shaders go on with
+ * within a frame (`spreadUnitVector`). Its place at the frame's first ray is worked out here: a view can take millions
+ * of rays, too many to count in a shader's floats
+ */
+const RayStep = Vec2.create(0.7548776662466927, 0.5698402909980532);
+
+/**
  * What tracing keeps of a view across frames (`ViewHistory`, through `IlluminationPass`): the running average of the
  * traces and the quality adapted to the frame times
  */
 export class TracingHistory implements ViewHistoryEntry {
+  /**
+   * the running average of the light on each pixel's surface, without its color (`effects.md §4`): in alpha the share
+   * that leaves the scene, in rgb what other surfaces reflect and emit onto it; 0 at the background
+   */
   readonly accumulateTarget: RenderTarget;
+  /** the rays a pixel in the average so far */
+  rays = 0;
+  /** the rays a pixel since the first iteration, over all the averages */
+  allRays = 0;
+  /** when the last frame was traced; 0 where the time since is no frame's: none traced yet, paused since */
   prevTime = 0;
-  currTime = 0;
+  /** the time from the frame before to that one, 0 where not known */
+  frameTime = 0;
   rendersPerFrame = 1;
   refineSteps = 1;
   steps = 16;
@@ -67,6 +87,11 @@ export class TracingHistory implements ViewHistoryEntry {
   setSize(width: number, height: number) {
     if (width === this.accumulateTarget.getWidth() && height === this.accumulateTarget.getHeight()) return;
     this.accumulateTarget.setSize(width, height);
+  }
+
+  /** The next frame is held back: the quality is not adapted to the time till it (`effects.md §4`) */
+  pause() {
+    this.prevTime = 0;
   }
 
   getByteCount() {
@@ -100,21 +125,31 @@ export class TracingPass {
   get accumulateTarget() {
     return this.h.accumulateTarget;
   }
+  /** the rays a pixel in that average */
+  get rays() {
+    return this.h.rays;
+  }
   /** bumped by `resetQuality`: each view's adapted quality starts over */
   private quality = 0;
+
+  /** where a ray may hit something, of the tracing input and of an image's context (`FrameContext.trace`) */
+  private readonly ranges: TraceRanges;
+  private contextRanges: TraceRanges | undefined;
+  /** the view whose `ranges` were made last: at its borders the cells are its own, not those of a view beside it */
+  private rangesOf: TracingHistory | undefined;
 
   private readonly traceRenderable: TraceRenderable;
   /** whether the input's colour textures are of their own type (8-bit), not float as the normals' (WebGL1) */
   private readonly mixedAttachmentFormats: boolean;
 
   /**
-   * The type of the input's colour and shading (`colorTextureOpaque`, `shadedTextureOpaque`, at most 1): half-float in
-   * linear light (8-bit bands in the darks), where of their own type; float where the attachments share a format
+   * The types of the input's color (`colorTextureOpaque`, at most 1) and shading (`shadedTextureOpaque`, above 1 by what
+   * a surface emits), where of their own type; float where the attachments share a format
    */
-  setInputType(b: PassBuilder, type: RenderTargetType) {
+  setInputType(b: PassBuilder, color: RenderTargetType, shaded: RenderTargetType) {
     if (!this.mixedAttachmentFormats) return;
-    b.setType(this.colorTextureOpaque, type);
-    b.setType(this.shadedTextureOpaque, type);
+    b.setType(this.colorTextureOpaque, color);
+    b.setType(this.shadedTextureOpaque, shaded);
   }
 
   constructor(
@@ -170,6 +205,9 @@ export class TracingPass {
     this.composeTarget = targets.createRenderTarget(width, height, 'none', 'uint8', 'linear');
     this.mixedAttachmentFormats = mixedAttachmentFormats;
 
+    this.ranges = new TraceRanges(graphics, targets, this.surfaces);
+    this.ranges.setSize(width, height);
+
     // bound where the trace has no context (a binding is needed though the shader reads none)
     this.contextDepthPlaceholder = graphics.capabilities.floatRenderTarget
       ? targets.createRenderTarget(1, 1, 'none', 'float32', 'nearest', 'r')
@@ -183,9 +221,19 @@ export class TracingPass {
       this.shadedTextureOpaque,
       this.thicknessTarget.texture,
       this.drawPass.depthTextureOpaque,
+      this.ranges.texture,
       this.contextDepthPlaceholder.texture,
       this.contextPlaceholder.texture,
     );
+  }
+
+  private get surfaces(): TraceSurfaces {
+    return {
+      depth: this.drawPass.depthTextureOpaque,
+      packedDepth: false,
+      thickness: this.thicknessTarget.texture,
+      color: this.colorTextureOpaque,
+    };
   }
 
   private readonly contextDepthPlaceholder: RenderTarget;
@@ -213,6 +261,7 @@ export class TracingPass {
       [values.tContextThickness, context ? trace!.thickness : placeholder],
       [values.tContextColor, context ? trace!.color : placeholder],
       [values.tContextNormal, context ? trace!.normal : placeholder],
+      [values.tContextRanges, context ? this.getContextRanges().texture : placeholder],
     ] as const;
     for (const [cell, texture] of textures) {
       if (cell.ref.value === texture) continue;
@@ -225,14 +274,34 @@ export class TracingPass {
       changed = true;
     }
     ValueCell.update(values.uContextUv, Vec4.set(values.uContextUv.ref.value, ...context.uv));
+    ValueCell.update(values.uContextSize, Vec2.set(values.uContextSize.ref.value, context.width, context.height));
     ValueCell.update(values.uFrameBounds, setFrameBounds(values.uFrameBounds.ref.value, crop, w, h));
     const guard = Math.max(context.guard, crop.band ?? 0);
     ValueCell.update(values.uReadBounds, setFrameBounds(values.uReadBounds.ref.value, crop, w, h, guard));
     return changed;
   }
 
+  private getContextRanges() {
+    this.contextRanges ??= new TraceRanges(this.graphics, this.drawPass.targets, this.surfaces);
+    return this.contextRanges;
+  }
+
+  /** Plans the `ranges` of the view, and those of the image's context where its rays leave the tile */
+  private planRanges(b: PassBuilder, camera: Camera, props: TracingProps) {
+    const { values } = this.traceRenderable;
+    this.ranges.plan(b, this.surfaces, camera, values.uBounds.ref.value, props);
+    const context = this.drawPass.frameContext;
+    if (!values.dFrameContext.ref.value || !context?.trace) return;
+    const { depth, packedLevels: packedDepth, trace } = context;
+    const ranges = this.getContextRanges();
+    ranges.setSize(context.width, context.height);
+    ranges.plan(b, { depth, packedDepth, ...trace }, camera, WholeTarget, props);
+  }
+
   getByteCount() {
     return (
+      this.ranges.getByteCount() +
+      (this.contextRanges?.getByteCount() ?? 0) +
       this.thicknessTarget.getByteCount() +
       this.composeTarget.getByteCount() +
       this.colorTextureOpaque.getByteCount() +
@@ -307,6 +376,7 @@ export class TracingPass {
       this.colorTextureOpaque.define(width, height);
       this.normalTextureOpaque.define(width, height);
       this.shadedTextureOpaque.define(width, height);
+      this.ranges.setSize(width, height);
 
       ValueCell.update(
         this.traceRenderable.values.uTexSize,
@@ -331,7 +401,6 @@ export class TracingPass {
 
     if (clearAdjustedProps) {
       this.h.prevTime = 0;
-      this.h.currTime = 0;
       this.h.clearAdjustedProps = true;
     }
   }
@@ -357,16 +426,22 @@ export class TracingPass {
     }
   }
 
+  /** The quality of an iteration (`effects.md §4`): full without a frame rate to reach, as an image's */
   private getAdjustedProps(props: TracingProps, iteration: number) {
+    if (props.targetFps === 0) {
+      return { rendersPerFrame: props.rendersPerFrame[1], refineSteps: props.refineSteps, steps: props.steps };
+    }
+
     if (this.h.quality !== this.quality) {
       this.h.quality = this.quality;
       this.h.prevTime = 0;
-      this.h.currTime = 0;
       this.h.clearAdjustedProps = true;
     }
-    this.h.currTime = now();
+    const currTime = now();
+    const frameTime = this.h.prevTime > 0 ? currTime - this.h.prevTime : 0;
     const minRefineSteps = Math.min(1, props.refineSteps);
-    const minSteps = Math.round(props.steps / 2);
+    // (the light of a view in motion is mostly noise: more looks at each ray show less than they cost)
+    const minSteps = Math.ceil((props.steps * 3) / 8);
 
     if (this.h.clearAdjustedProps) {
       this.h.rendersPerFrame = props.rendersPerFrame[0];
@@ -375,23 +450,19 @@ export class TracingPass {
       this.h.clearAdjustedProps = false;
     }
 
-    if (iteration > 0) {
+    if (iteration > 0 && frameTime > 0) {
       const targetTimeMs = 1000 / props.targetFps;
-      const deltaTime = this.h.currTime - this.h.prevTime;
-      let f = Math.round(deltaTime / targetTimeMs);
-      if (f >= 2) {
-        while (f > 0) {
-          this.decreaseAdjustedProps(props);
-          f -= 1;
-        }
-      } else if (deltaTime < targetTimeMs) {
+      // a long time alone is a wait (the page hidden or busy), not a slow frame, which another follows
+      const slowTime = Math.min(frameTime, this.h.frameTime);
+      if (frameTime < targetTimeMs) {
         this.increaseAdjustedProps(props);
-      } else if (deltaTime > targetTimeMs + 0.5) {
-        this.decreaseAdjustedProps(props);
+      } else if (slowTime > targetTimeMs + 0.5) {
+        for (let f = Math.max(1, Math.round(slowTime / targetTimeMs)); f > 0; --f) this.decreaseAdjustedProps(props);
       }
     }
 
-    this.h.prevTime = this.h.currTime;
+    this.h.prevTime = currTime;
+    this.h.frameTime = frameTime;
     this.h.rendersPerFrame = clamp(this.h.rendersPerFrame, props.rendersPerFrame[0], props.rendersPerFrame[1]);
     this.h.refineSteps = clamp(this.h.refineSteps, minRefineSteps, props.refineSteps);
     this.h.steps = clamp(this.h.steps, minSteps, props.steps);
@@ -405,7 +476,7 @@ export class TracingPass {
 
   /**
    * Traces a frame (`b`, see `PassBuilder`); preparing keeps the quality adapted to the frame times so far, which only
-   * changes uniforms (defines on WebGL1)
+   * changes uniforms, and the running average
    */
   render(
     b: PassBuilder,
@@ -414,6 +485,8 @@ export class TracingPass {
     props: TracingProps,
     iteration: number,
     forceRenderInput: boolean,
+    /** the running average starts over with this frame (`effects.md §4`) */
+    startAverage: boolean,
     clipGhost = false,
   ) {
     const { values } = this.traceRenderable;
@@ -434,7 +507,8 @@ export class TracingPass {
     const { renderer, camera, scene, frame } = ctx;
     const { x, y, width, height } = camera.viewport;
 
-    if (iteration === 0 || forceRenderInput) {
+    const inputDrawn = iteration === 0 || forceRenderInput;
+    if (inputDrawn) {
       // render color & depth
       renderer.setTransparentBackground(transparentBackground);
       if (b.drawing) {
@@ -446,14 +520,6 @@ export class TracingPass {
       this.renderInput(b, renderer, camera, scene, props, frame, ctx.occlusion, clipGhost);
     }
 
-    if (b.drawing) {
-      this.graphics.setRenderState(RenderState.Default);
-      this.graphics.setViewport(x, y, width, height);
-      this.graphics.setScissor(x, y, width, height);
-    }
-
-    const invProjection = Mat4.identity();
-    Mat4.invert(invProjection, camera.projection);
     const orthographic = camera.state.mode === 'orthographic' ? 1 : 0;
     const [w, h] = this.traceRenderable.values.uTexSize.ref.value;
     const v = camera.viewport;
@@ -461,44 +527,36 @@ export class TracingPass {
     // the renderer's, in its colour space (decoded to linear light where linear)
     const { ambientColor } = renderer;
 
-    // trace, blended into the running average: the new frame weighs 1 / (iteration + 1), so the first replaces
+    Vec4.set(values.uBounds.ref.value, v.x / w, v.y / h, (v.x + v.width) / w, (v.y + v.height) / h);
+    ValueCell.update(values.uBounds, values.uBounds.ref.value);
+    let needsUpdateTrace = this.setContext(camera, w, h);
+    if (inputDrawn || this.rangesOf !== this.h) {
+      this.planRanges(b, camera, props);
+      if (b.drawing) this.rangesOf = this.h;
+    }
+
+    if (b.drawing) {
+      this.graphics.setRenderState(RenderState.Default);
+      this.graphics.setViewport(x, y, width, height);
+      this.graphics.setScissor(x, y, width, height);
+    }
+
+    // trace, blended into the running average: a frame weighs as many rays as it traced (the quality is adapted), so
+    // the first replaces
     b.begin(this.accumulateTarget, { label: 'trace' });
-    let needsUpdateTrace = false;
     ValueCell.update(this.traceRenderable.values.uFrameNo, iteration);
     const { crop } = camera;
     const fo = this.traceRenderable.values.uFrameOffset.ref.value;
     const fx = crop?.enabled ? crop.offsetX : 0;
     const fy = crop?.enabled ? crop.fullHeight - crop.offsetY - v.height : 0;
     if (fo[0] !== fx || fo[1] !== fy) ValueCell.update(this.traceRenderable.values.uFrameOffset, Vec2.set(fo, fx, fy));
-    // the adapted quality (see `getAdjustedProps`) is loop bound uniforms, so adapting it compiles nothing (but on
-    // WebGL1, where they are defines: `update` takes them, see `needsUpdateTrace`)
-    if (this.traceRenderable.values.uRendersPerFrame.ref.value !== rendersPerFrame) {
-      ValueCell.update(this.traceRenderable.values.uRendersPerFrame, rendersPerFrame);
-      needsUpdateTrace = true;
-    }
-    ValueCell.update(this.traceRenderable.values.uProjection, camera.projection);
-    ValueCell.update(this.traceRenderable.values.uInvProjection, invProjection);
-    Vec4.set(
-      this.traceRenderable.values.uBounds.ref.value,
-      v.x / w,
-      v.y / h,
-      (v.x + v.width) / w,
-      (v.y + v.height) / h,
-    );
-    ValueCell.update(this.traceRenderable.values.uBounds, this.traceRenderable.values.uBounds.ref.value);
-    if (this.setContext(camera, w, h)) needsUpdateTrace = true;
+    // (the adapted quality, `getAdjustedProps`, is uniforms: adapting it compiles nothing)
+    ValueCell.updateIfChanged(this.traceRenderable.values.uRendersPerFrame, rendersPerFrame);
+    const projection = getTargetProjection(values.uProjection.ref.value, camera.projection, v, w, h);
+    ValueCell.update(values.uProjection, projection);
+    ValueCell.update(values.uInvProjection, Mat4.invert(values.uInvProjection.ref.value, projection));
     ValueCell.updateIfChanged(this.traceRenderable.values.uNear, camera.near);
     ValueCell.updateIfChanged(this.traceRenderable.values.uFar, camera.far);
-    ValueCell.updateIfChanged(this.traceRenderable.values.uFogFar, camera.fogFar);
-    ValueCell.updateIfChanged(this.traceRenderable.values.uFogNear, camera.fogNear);
-    ValueCell.update(
-      this.traceRenderable.values.uFogColor,
-      colorToVec3(
-        this.traceRenderable.values.uFogColor.ref.value,
-        renderer.props.backgroundColor,
-        renderer.props.colorSpace,
-      ),
-    );
     if (this.traceRenderable.values.dOrthographic.ref.value !== orthographic) {
       ValueCell.update(this.traceRenderable.values.dOrthographic, orthographic);
       needsUpdateTrace = true;
@@ -510,19 +568,25 @@ export class TracingPass {
       needsUpdateTrace = true;
     }
     ValueCell.update(this.traceRenderable.values.uAmbientColor, ambientColor);
+    const { environment } = renderer;
+    // (what its normal gets of the room; not what a bounce mirrors)
+    const environmentMode = environment ? 'diffuse' : 'off';
+    if (this.traceRenderable.values.dEnvironment.ref.value !== environmentMode) {
+      ValueCell.update(this.traceRenderable.values.dEnvironment, environmentMode);
+      needsUpdateTrace = true;
+    }
+    if (environment) {
+      ValueCell.update(this.traceRenderable.values.uEnvironmentLight, environment.light);
+      const { uEnvironmentTransform } = this.traceRenderable.values;
+      ValueCell.update(uEnvironmentTransform, environment.getTransform(uEnvironmentTransform.ref.value, camera));
+    }
     ValueCell.updateIfChanged(this.traceRenderable.values.uExposure, renderer.props.exposure);
     if (this.traceRenderable.values.dBounces.ref.value !== props.bounces) {
       ValueCell.update(this.traceRenderable.values.dBounces, props.bounces);
       needsUpdateTrace = true;
     }
-    if (this.traceRenderable.values.uSteps.ref.value !== steps) {
-      ValueCell.update(this.traceRenderable.values.uSteps, steps);
-      needsUpdateTrace = true;
-    }
-    if (this.traceRenderable.values.uRefineSteps.ref.value !== refineSteps) {
-      ValueCell.update(this.traceRenderable.values.uRefineSteps, refineSteps);
-      needsUpdateTrace = true;
-    }
+    ValueCell.updateIfChanged(this.traceRenderable.values.uSteps, steps);
+    ValueCell.updateIfChanged(this.traceRenderable.values.uRefineSteps, refineSteps);
     ValueCell.updateIfChanged(this.traceRenderable.values.uRayDistance, props.rayDistance);
     if (this.traceRenderable.values.dThicknessMode.ref.value !== props.thicknessMode) {
       ValueCell.update(this.traceRenderable.values.dThicknessMode, props.thicknessMode);
@@ -539,33 +603,32 @@ export class TracingPass {
     ValueCell.updateIfChanged(this.traceRenderable.values.uShadowThickness, props.shadowThickness);
     if (needsUpdateTrace) this.traceRenderable.update();
     if (b.drawing) {
-      const weight = 1 / (iteration + 1);
+      if (iteration === 0) this.h.allRays = 0;
+      const { allRays } = this.h;
+      const so = values.uSpreadOffset.ref.value;
+      ValueCell.update(values.uSpreadOffset, Vec2.set(so, (allRays * RayStep[0]) % 1, (allRays * RayStep[1]) % 1));
+      this.h.allRays += rendersPerFrame;
+      this.h.rays = startAverage ? rendersPerFrame : this.h.rays + rendersPerFrame;
+      const weight = rendersPerFrame / this.h.rays;
       this.graphics.setBlendConstant(weight, weight, weight, weight);
     }
-    b.quad(this.traceRenderable, TraceRenderState);
+    b.quad(this.traceRenderable, RenderState.Constant);
     if (isTimingMode && b.drawing) this.graphics.timer.groupEnd('TracePass.render');
   }
 
   /** Frees its program on the context, which may outlive the pass (`Passes.destroy`); the pass is not drawn after */
   destroy() {
     this.traceRenderable.dispose();
+    this.ranges.destroy();
+    this.contextRanges?.destroy();
     this.contextDepthPlaceholder.destroy();
     this.contextPlaceholder.destroy();
   }
 }
 
-/**
- * The color blended with the weight of the frame (the blend constant), the alpha replaced: the shader writes the weight,
- * which the denoiser reads
- */
-const TraceRenderState: RenderState = {
-  blend: BlendState(
-    BlendState.Component('add', 'constant', 'one-minus-constant'),
-    BlendState.Component('add', 'one', 'zero'),
-  ),
-};
-
 //
+
+const WholeTarget = Vec4.create(0, 0, 1, 1);
 
 export const TraceSchema = {
   ...QuadSchema,
@@ -574,15 +637,15 @@ export const TraceSchema = {
   tShaded: TextureSpec('texture', 'rgba', 'ubyte', 'nearest'),
   tThickness: TextureSpec('texture', 'rgba', 'ubyte', 'nearest'),
   tDepth: TextureSpec('texture', 'rgba', 'ubyte', 'nearest'),
+  /** where a ray may hit something (`TraceRanges`) */
+  tRanges: TextureSpec('texture', 'rgba', 'float', 'nearest'),
   uTexSize: UniformSpec('v2'),
 
   dOrthographic: DefineSpec('number'),
   uNear: UniformSpec('f'),
   uFar: UniformSpec('f'),
-  uFogNear: UniformSpec('f'),
-  uFogFar: UniformSpec('f'),
-  uFogColor: UniformSpec('v3'),
 
+  /** onto the target, not onto the view's part of it (`getTargetProjection`): the rays march in the target's uv */
   uProjection: { ...UniformSpec('m4'), depthRange: 'projection' as const },
   uInvProjection: { ...UniformSpec('m4'), depthRange: 'inverse' as const },
   uBounds: { ...UniformSpec('v4'), windowRect: 'bounds' as const },
@@ -596,29 +659,38 @@ export const TraceSchema = {
   tContextThickness: TextureSpec('texture', 'rgba', 'ubyte', 'nearest'),
   tContextColor: TextureSpec('texture', 'rgba', 'ubyte', 'nearest'),
   tContextNormal: TextureSpec('texture', 'rgba', 'ubyte', 'nearest'),
+  /** `TraceRanges` of the context */
+  tContextRanges: TextureSpec('texture', 'rgba', 'float', 'nearest'),
   /** the context's depth packed RGBA (`FrameContext.packedLevels`), else float (red) */
   dPackedContextDepth: DefineSpec('boolean'),
   /** what the frame's uv maps to the context's by: `uv * xy + zw` (`FrameContext.uv`) */
   uContextUv: UniformSpec('v4'),
+  /** the context's size in texels: where one's centre is (`depthTexel`) */
+  uContextSize: UniformSpec('v2'),
 
   uLightDirection: UniformSpec('v3[]', undefined, undefined, MaxLightCount, 'dLightCount'),
   uLightColor: UniformSpec('v3[]', undefined, undefined, MaxLightCount, 'dLightCount'),
   dLightCount: DefineSpec('number'),
   uAmbientColor: UniformSpec('v3'),
+  /** the ambient light by direction (`RendererProps.environment`), as `GlobalUniformSchema` has it */
+  dEnvironment: DefineSpec('string', ['off', 'diffuse']),
+  uEnvironmentLight: UniformSpec('v3[]', undefined, undefined, 9),
+  uEnvironmentTransform: UniformSpec('m4'),
   uExposure: UniformSpec('f'),
 
   uFrameNo: UniformSpec('i'),
+  /** where the sequence that spreads a pixel's rays (`RayStep`) is after those of the frames before */
+  uSpreadOffset: UniformSpec('v2'),
   /**
    * the offset of the target's bottom-left in the frame's pixels (0 but in a tile of an image, `Camera.Crop`): the
    * random numbers are the frame's, a tile draws the whole frame's noise
    */
   uFrameOffset: UniformSpec('v2'),
-  /** loop bounds: uniforms where loops take them, defines on WebGL1 */
-  uRendersPerFrame: { ...UniformSpec('i'), loopBound: true },
+  uRendersPerFrame: UniformSpec('i'),
 
   dBounces: DefineSpec('number'),
-  uSteps: { ...UniformSpec('i'), loopBound: true },
-  uRefineSteps: { ...UniformSpec('i'), loopBound: true },
+  uSteps: UniformSpec('i'),
+  uRefineSteps: UniformSpec('i'),
   uRayDistance: UniformSpec('f'),
 
   dThicknessMode: DefineSpec('string', ['auto', 'fixed']),
@@ -630,7 +702,7 @@ export const TraceSchema = {
   uShadowSoftness: UniformSpec('f'),
   uShadowThickness: UniformSpec('f'),
 };
-export const TraceShaderCode = ShaderCode('trace');
+export const TraceShaderCode = ShaderCode('trace', { shaderTextureLod: 'optional' });
 type TraceRenderable = ComputeRenderable<Values<typeof TraceSchema>>;
 
 function getTraceRenderable(
@@ -640,6 +712,7 @@ function getTraceRenderable(
   shadedTexture: Texture,
   thicknessTexture: Texture,
   depthTexture: Texture,
+  ranges: Texture,
   contextDepth: Texture,
   contextPlaceholder: Texture,
 ): TraceRenderable {
@@ -650,14 +723,12 @@ function getTraceRenderable(
     tShaded: ValueCell.create(shadedTexture),
     tThickness: ValueCell.create(thicknessTexture),
     tDepth: ValueCell.create(depthTexture),
+    tRanges: ValueCell.create(ranges),
     uTexSize: ValueCell.create(Vec2.create(colorTexture.getWidth(), colorTexture.getHeight())),
 
     dOrthographic: ValueCell.create(0),
     uNear: ValueCell.create(1),
     uFar: ValueCell.create(10000),
-    uFogNear: ValueCell.create(10000),
-    uFogFar: ValueCell.create(10000),
-    uFogColor: ValueCell.create(Vec3.create(1, 1, 1)),
 
     uProjection: ValueCell.create(Mat4.identity()),
     uInvProjection: ValueCell.create(Mat4.identity()),
@@ -669,16 +740,22 @@ function getTraceRenderable(
     tContextThickness: ValueCell.create(contextPlaceholder),
     tContextColor: ValueCell.create(contextPlaceholder),
     tContextNormal: ValueCell.create(contextPlaceholder),
+    tContextRanges: ValueCell.create(contextPlaceholder),
     dPackedContextDepth: ValueCell.create(false),
     uContextUv: ValueCell.create(Vec4.create(1, 1, 0, 0)),
+    uContextSize: ValueCell.create(Vec2.create(1, 1)),
 
     uLightDirection: ValueCell.create([]),
     uLightColor: ValueCell.create([]),
     dLightCount: ValueCell.create(0),
     uAmbientColor: ValueCell.create(Vec3()),
+    dEnvironment: ValueCell.create('off'),
+    uEnvironmentLight: ValueCell.create(new Array(27).fill(0)),
+    uEnvironmentTransform: ValueCell.create(Mat4.identity()),
     uExposure: ValueCell.create(1),
 
     uFrameNo: ValueCell.create(0),
+    uSpreadOffset: ValueCell.create(Vec2()),
     uFrameOffset: ValueCell.create(Vec2()),
     uRendersPerFrame: ValueCell.create(1),
 

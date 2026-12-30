@@ -7,7 +7,7 @@
 
 import { depth_wgsl } from './chunks/depth.wgsl.js';
 import { packing_wgsl } from './chunks/packing.wgsl.js';
-import { quad_vert_wgsl, texture_read_wgsl } from './chunks/quad.wgsl.js';
+import { quad_vert_wgsl, texture_read_bounded_wgsl, texture_read_wgsl } from './chunks/quad.wgsl.js';
 import type { DefineLookup } from '../../renderable/schema.js';
 
 /** Coverage of the visible unmarked geometry */
@@ -50,8 +50,8 @@ fn fragmentMain(in: VertexOutput) -> @location(0) vec4<f32> {
 export const marking_depth_wgsl = /* wgsl */ `
 ${packing_wgsl}
 ${quad_vert_wgsl}
-${texture_read_wgsl('tDepth')}
-${texture_read_wgsl('tTransparentDepth')}
+${texture_read_bounded_wgsl('tDepth')}
+${texture_read_bounded_wgsl('tTransparentDepth')}
 
 fn getDepth(coords: vec2<f32>) -> vec2<f32> {
     var depth = read_tDepth(coords).r;
@@ -162,7 +162,7 @@ export const overlay_wgsl = (d: DefineLookup) => /* wgsl */ `
 ${depth_wgsl}
 ${packing_wgsl}
 ${quad_vert_wgsl}
-${texture_read_wgsl('tMaskTexture')}
+${texture_read_bounded_wgsl('tMaskTexture')}
 ${texture_read_wgsl('tDimTexture')}
 ${texture_read_wgsl('tTransparentDepth')}
 ${d('dMarkingShading_ssao') ? overlay_ssao_wgsl(d) : ''}

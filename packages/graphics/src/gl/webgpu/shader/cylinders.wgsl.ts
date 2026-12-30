@@ -9,6 +9,7 @@ import { clip_flag_wgsl, clip_functions_wgsl, clip_instance_wgsl, clip_pixel_wgs
 import { segment_wgsl } from './chunks/segment.wgsl.js';
 import { common_wgsl } from './chunks/common.wgsl.js';
 import { light_wgsl } from './chunks/light.wgsl.js';
+import { round_normal_change_wgsl } from './chunks/environment-light.wgsl.js';
 import {
   apply_interior_wgsl,
   apply_light_wgsl,
@@ -648,6 +649,7 @@ fn fragmentMain(in: VertexOutput) -> FragmentOutput {
     }
 
     var normal = normalize(adjoint(uGlobal.uView) * -normalize(h.cameraNormal));
+    ${round_normal_change_wgsl('in.vCylinderStart.w', 'h.isCap')}
 
     #if defined(dEndColor)
         let axis = in.vCylinderEnd.xyz - in.vCylinderStart.xyz;
@@ -676,7 +678,7 @@ fn fragmentMain(in: VertexOutput) -> FragmentOutput {
         ${apply_light_wgsl}
         ${apply_marker_wgsl}
         #if defined(dRenderVariant_tracing)
-            ${tracing_output_wgsl('normal')}
+            ${tracing_output_wgsl('normal', 'ambientPart')}
         #else
             ${apply_fog_wgsl}
             ${wboit_output_wgsl}

@@ -564,17 +564,18 @@ export class ImagePass {
   }
 
   /**
-   * The props an image traces with: its quality not adapted to the frame times (`targetFps` 0: the steps raised by one
-   * an iteration, the same in every render and tile), one iteration for the frame's context (`renderContext`: its
-   * tracing input is what it keeps) and for a tile's gathering pass (`FrameContext.gathering`: bloom reads the
-   * tracing input's shading, the same in every iteration, not the traced light)
+   * The props an image traces with: full quality in every iteration, whatever the frame times (`targetFps` 0: the same
+   * in every render and tile); a single ray for the frame's context (`renderContext`: its tracing input is what it
+   * keeps) and for a tile's gathering pass (`FrameContext.gathering`: bloom reads the tracing input's shading, not the
+   * traced light)
    */
   private illuminationProps(): ImageProps {
-    const i = this.props.illumination;
-    const once = this.contextRender || !!this.drawPass.frameContext?.gathering;
-    const maxIterations = once ? 0 : i.maxIterations;
-    if (i.targetFps === 0 && i.maxIterations === maxIterations) return this.props;
-    return { ...this.props, illumination: { ...i, targetFps: 0, maxIterations } };
+    const illumination = { ...this.props.illumination, targetFps: 0 };
+    if (this.contextRender || this.drawPass.frameContext?.gathering) {
+      illumination.maxIterations = 0;
+      illumination.rendersPerFrame = [1, 1];
+    }
+    return { ...this.props, illumination };
   }
 
   /** Renders on the context of `version`, returning early when it changed (`setContext`) */

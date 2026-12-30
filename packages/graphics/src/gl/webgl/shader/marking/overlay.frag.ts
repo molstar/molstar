@@ -6,6 +6,7 @@
  * @author David Sehnal <david.sehnal@gmail.com>
  */
 
+import { bounded_uv_glsl } from '../chunks/bounded-uv.glsl.js';
 import { common } from '../chunks/common.glsl.js';
 
 // The mark's kind in the mask's blue (0 select, 1/3 secondary, 2/3 primary, 1 highlight) is antialiased, so a texel
@@ -17,6 +18,7 @@ export const overlay_frag = `
 precision highp float;
 
 ${common}
+${bounded_uv_glsl}
 
 // occlusion at \`coords\`, depth-aware upsampled from a lower SSAO resolution with the scene's opaque depth
 float getOcclusion(const in vec2 coords) {
@@ -77,7 +79,7 @@ float hiddenAt(const in vec4 m) {
 
 #ifdef dMarkingCloseGaps
 float coverageAt(const in vec2 coords) {
-    return 1.0 - texture2D(tMaskTexture, coords).r;
+    return 1.0 - texture2D(tMaskTexture, bounded(coords)).r;
 }
 // whether marked coverage lies within two \`d\` steps on both sides of \`coords\` (half covered counts)
 float bridged(const in vec2 coords, const in vec2 d) {
@@ -98,10 +100,10 @@ float closedAt(const in vec2 coords, const in float c, const in vec4 d) {
 vec4 getEdge(const in vec2 coords) {
     vec4 offset = vec4(uEdgeScale, 0.0, 0.0, uEdgeScale) * vec4(uTexSizeInv, uTexSizeInv);
 
-    vec4 m1 = texture2D(tMaskTexture, coords + offset.xy);
-    vec4 m2 = texture2D(tMaskTexture, coords - offset.xy);
-    vec4 m3 = texture2D(tMaskTexture, coords + offset.yw);
-    vec4 m4 = texture2D(tMaskTexture, coords - offset.yw);
+    vec4 m1 = texture2D(tMaskTexture, bounded(coords + offset.xy));
+    vec4 m2 = texture2D(tMaskTexture, bounded(coords - offset.xy));
+    vec4 m3 = texture2D(tMaskTexture, bounded(coords + offset.yw));
+    vec4 m4 = texture2D(tMaskTexture, bounded(coords - offset.yw));
 
     #if defined(dMarkingCloseGaps) || defined(dMarkingOccluderEdges)
         vec4 c = 1.0 - vec4(m1.r, m2.r, m3.r, m4.r);
@@ -171,7 +173,7 @@ void main() {
             vec3 marked = clamp((m.gba - m.r) / max(coverage, 0.001), 0.0, 1.0);
             if (abs(marked.y - 0.5) < 0.33) {
                 vec3 o = vec3(uTexSizeInv, 0.0);
-                marked.y = resolveKind(marked.y, vec4(kindAt(texture2D(tMaskTexture, coords + o.xz)), kindAt(texture2D(tMaskTexture, coords - o.xz)), kindAt(texture2D(tMaskTexture, coords + o.zy)), kindAt(texture2D(tMaskTexture, coords - o.zy))));
+                marked.y = resolveKind(marked.y, vec4(kindAt(texture2D(tMaskTexture, bounded(coords + o.xz))), kindAt(texture2D(tMaskTexture, bounded(coords - o.xz))), kindAt(texture2D(tMaskTexture, bounded(coords + o.zy))), kindAt(texture2D(tMaskTexture, bounded(coords - o.zy)))));
             }
             fillRgb = marked.y > 0.83 ? uHighlightFillColor : marked.y > 0.5 ? uMarkPrimaryFillColor : marked.y > 0.17 ? uMarkSecondaryFillColor : uSelectFillColor;
             float fillStrength = marked.y > 0.17 ? uHighlightFillStrength : uSelectFillStrength;

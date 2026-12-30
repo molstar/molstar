@@ -21,6 +21,7 @@ import {
   GlobalTextureSchema,
   type GlobalDefineValues,
   type GlobalDefines,
+  createGlobalDefineValues,
   GlobalDefineSchema,
   AnimationSchema,
 } from './schema.js';
@@ -68,9 +69,7 @@ export function PointsRenderable(
   const renderValues: PointsValues & InternalValues & GlobalDefineValues = {
     ...values,
     uObjectId: ValueCell.create(id),
-    dLightCount: ValueCell.create(globals.dLightCount),
-    dColorMarker: ValueCell.create(globals.dColorMarker),
-    dLinearColor: ValueCell.create(globals.dLinearColor),
+    ...createGlobalDefineValues(globals),
   };
   const shaderCode = PointsShaderCode;
   // each point is a quad of two triangles, see the points vertex shader

@@ -2,6 +2,7 @@
  * Copyright (c) 2026 mol* contributors, licensed under MIT, See LICENSE file for more info.
  *
  * @author David Sehnal <david.sehnal@gmail.com>
+ * @author Alexander Rose <alexander.rose@weirdbyte.de>
  */
 
 // `plugin.models.canvas` (plugin › Canvas › Look and device): the look per view (the document's: committed by
@@ -13,7 +14,12 @@ import { derive, type ReadonlyState, State } from '@molstar/core/reactive';
 import type { ParamDefinition as PD } from '@molstar/core/util/param-definition';
 import type { Canvas3DProps } from '@molstar/graphics/canvas3d/canvas3d-params';
 import type { Transaction, Transactions, TxSent } from '@molstar/ui/commands/transactions';
-import type { CanvasOwner, ImageOwner } from '../../security/canvas-owner.js';
+import {
+  type CanvasImageOwners,
+  type CanvasImages,
+  type CanvasOwner,
+  lookImages,
+} from '../../security/canvas-owner.js';
 import type { ReadScope } from '../../security/policy.js';
 import { atDotted, overlay, withDotted } from '../../models/overlay.js';
 import { type HelperRaise, NoRaise } from './helper-place.js';
@@ -103,6 +109,7 @@ interface ViewLook {
 
 /** The defaults' own images: the host's. */
 export const HostScope: ReadScope = { origin: 'host' };
+const HostOwners: CanvasImageOwners = { background: HostScope, light: HostScope };
 
 /** `look` saying whose its background is: itself when it says so already. */
 function owned(look: CanvasLook, own: boolean): CanvasLook {
@@ -136,7 +143,7 @@ export class CanvasModel {
     private readonly defaultView = 'main',
     /** The graphics backends a page's canvas may be made with, in the order tried (plugin › Canvas › Backends). */
     readonly backends: readonly CanvasBackend[] = [],
-    /** Whose the images of the background are (plugin › Security › The canvas's images). */
+    /** Whose the images of the background and of the light are (plugin › Security › The canvas's images). */
     private readonly owner?: CanvasOwner,
   ) {}
 
@@ -231,7 +238,7 @@ export class CanvasModel {
         backgroundSet: new State(own),
       };
       this.views.set(id, v);
-      if (!first) this.owner?.show(look.background.style, HostScope);
+      if (!first) this.owner?.show(lookImages(look), HostOwners);
     }
     return v;
   }
@@ -418,7 +425,7 @@ export class CanvasModel {
   }
 
   #readAgain = false;
-  /** @internal Whether an image of the background is to be read again though its address is the same; asked once. */
+  /** @internal Whether an image of the canvas is to be read again though its address is the same; asked once. */
   takeReadAgain(): boolean {
     const is = this.#readAgain;
     this.#readAgain = false;
@@ -427,20 +434,23 @@ export class CanvasModel {
 
   /**
    * A command's look: whose its images are, `named` those it names (plugin › Security › The canvas's images). Whether
-   * it takes one over. `from`: the style its gesture began with, whose addresses keep their owners as they come back.
+   * it takes one over. `from`: those its gesture began with, whose addresses keep their owners as they come back.
    */
-  names(id: string | undefined, next: CanvasLook, named: unknown, from?: object): boolean {
+  names(
+    id: string | undefined,
+    next: CanvasLook,
+    named: Partial<Record<keyof CanvasImages, unknown>>,
+    from?: CanvasImages,
+  ): boolean {
     const v = this.of(id);
     if (v !== this.of() || !this.owner) return false;
-    const now = v.look.value.background.style;
-    if (next.background.style === now) return false;
-    const isTaken = this.owner.edit(next.background.style, now, named, from);
+    const isTaken = this.owner.editAll(lookImages(next), lookImages(v.look.value), named, from);
     this.#readAgain ||= isTaken;
     return isTaken;
   }
 
-  /** `by`: whose the images of its background are, where nobody is known (`CanvasOwner.show`). */
-  setLook(id: string | undefined, next: CanvasLook, by?: ImageOwner) {
+  /** `by`: whose its images are, where nobody is known (`CanvasOwner.show`). */
+  setLook(id: string | undefined, next: CanvasLook, by?: CanvasImageOwners) {
     const v = this.of(id);
     // a look that does not say whose its background is (an engine props object's) leaves it as it was
     const own = next.background.own ?? v.backgroundSet.value;
@@ -448,7 +458,7 @@ export class CanvasModel {
     if (v.look.value === look) return;
     this._revision += 1;
     v.backgroundSet.set(own);
-    if (v === this.of()) this.owner?.show(look.background.style, by);
+    if (v === this.of()) this.owner?.show(lookImages(look), by);
     v.look.set(look);
     const t = markTonesOf(look);
     if (t.primary !== v.tones.value.primary || t.secondary !== v.tones.value.secondary) v.tones.set(t);
@@ -470,7 +480,7 @@ export class CanvasModel {
     return out;
   }
 
-  restore(looks: Readonly<Record<string, CanvasLook>>, by?: ImageOwner) {
+  restore(looks: Readonly<Record<string, CanvasLook>>, by?: CanvasImageOwners) {
     const standard = this.initial().background.color;
     for (const [id, look] of Object.entries(looks))
       this.setLook(id, owned(look, look.background.own ?? look.background.color !== standard), by);

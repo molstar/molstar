@@ -27,7 +27,7 @@ export function createFakeBuffers() {
         if (isDestroyed) throw new Error('read after its destroy');
         const data = words.slice(from / 4, (from + length) / 4).buffer;
         const read = new Promise<ArrayBuffer>((resolve) => reads.push(() => resolve(data)));
-        return pending.track(read, 'read', quiet);
+        return pending.track(read, 'read', { quiet });
       },
       get isDestroyed() {
         return isDestroyed;

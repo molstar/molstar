@@ -45,9 +45,17 @@ import {
 } from '../render-pass-attachments.js';
 import type { Framebuffer } from './framebuffer.js';
 import type { Renderbuffer, RenderbufferAttachment, RenderbufferFormat } from '../renderbuffer.js';
-import { asGLTexture, createTexture, createCubeTexture, type GLTexture, registerGLTexture } from './texture.js';
+import {
+  asGLTexture,
+  createTexture,
+  createCubeLevelsTexture,
+  createCubeTexture,
+  type GLTexture,
+  registerGLTexture,
+} from './texture.js';
 import {
   type CubeFaces,
+  type CubeLevels,
   decodeImage,
   type Texture,
   type TextureAttachment,
@@ -128,6 +136,7 @@ export interface WebGLResources extends GraphicsResources {
     height: number,
   ) => GLRenderbuffer;
   cubeTexture: (faces: CubeFaces, mipmaps: boolean, onload?: (errored?: boolean) => void) => GLTexture;
+  cubeLevelsTexture: (levels: CubeLevels) => GLTexture;
   /** Textures shared by render items, from `texture` */
   sharedTextures: SharedTextures;
   /** The index buffer of quad items (spheres, cylinders, points), shared by all (`quad-indices.ts`) */
@@ -495,6 +504,8 @@ export function createResources(
       });
       return registerGLTexture(wrap('cubeTexture', texture));
     },
+    cubeLevelsTexture: (levels: CubeLevels) =>
+      registerGLTexture(wrap('cubeTexture', createCubeLevelsTexture(gl, extensions, levels))),
     vertexArray: (layout: AttributeLayout, attributeBuffers: AttributeBuffers, elementsBuffer?: ElementsBuffer) => {
       return wrap('vertexArray', createVertexArray(gl, state, extensions, layout, attributeBuffers, elementsBuffer));
     },

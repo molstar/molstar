@@ -225,9 +225,9 @@ None open (spherical harmonics: decided in step 9).
 2. **Decide** (done): C (decision 5).
 3. **Build C**, each tested on Dawn against the CPU's:
    1. **Kernels where used** (decision 7, done): the `gd-*`, `ses-*` and `mc-*` kernels' WGSL registered by
-      `gl/extend/{gaussian-density,molecular-surface,marching-cubes}-wgsl.ts` (the way into the backend that neutral
-      code may import), out of the built-in table: the Gaussian's and the molecular surface's imported by their compute
-      modules, the marching cubes' by what extracts (`geo/geometry/texture-mesh/compute-isosurface.ts`: the vertex
+      `gl/extend/{gaussian-density,molecular-surface,marching-cubes}.wgsl-programs.ts` (the way into the backend that
+      neutral code may import), out of the built-in table: the Gaussian's and the molecular surface's imported by their
+      compute modules, the marching cubes' by what extracts (`geo/geometry/texture-mesh/compute-isosurface.ts`: the vertex
       arenas, `marching-cubes/arena.ts` and `compute.ts`, are in every bundle, their stats and the updates' announced
       surfaces); the arena's vertex readers (`iso_vertex_wgsl`, `iso_local_index_wgsl`) the render programs share in
       `shader/chunks/iso-vertex.wgsl.ts`, apart from the kernels; the marching cubes' kernel declarations and
@@ -235,7 +235,7 @@ None open (spherical harmonics: decided in step 9).
       where nothing extracts: the surfaces' other paths). Checked by the slim bundle (`slim-exclusions.json`, GPU
       surface kernels: `pnpm check:workspace`). The blob kernels go the same way.
    2. **Grid seeds** (Design 2, done): `createBlobClustering` (`gl/compute/blob-surface.ts`, its WGSL registered by
-      `gl/extend/blob-surface-wgsl.ts`), units batched (a segment each, its grid as `GridLookup3D`'s: core's
+      `gl/extend/blob-surface.wgsl-programs.ts`), units batched (a segment each, its grid as `GridLookup3D`'s: core's
       `getGridLookup3DLayout`); the cell's atoms ranked by an atomic, so a workgroup a bin sorts its atoms by index
       (bitonic, in place) before their mean: the bins, their atoms in the CPU's order and the means the same at every
       run. Tested on Dawn
@@ -349,6 +349,6 @@ None open (spherical harmonics: decided in step 9).
 
 - The wireframe (CPU, as the other surfaces').
 - The particles' sites target (`computePositionBlobSurface`): after step 3, by the same visual where it fits.
-- The other built-in kernels moved into their features' modules (culling, the sphere raster, the denoiser, the color
-  smoothing and layer sampling, the scans), so that a bundle holds only the kernels it uses: as the surfaces' (decision
+- The other built-in kernels moved into their features' modules (culling, the sphere raster, the color smoothing
+  and layer sampling, the scans), so that a bundle holds only the kernels it uses: as the surfaces' (decision
   7); a plan of its own.

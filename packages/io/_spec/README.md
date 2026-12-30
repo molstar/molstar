@@ -46,8 +46,8 @@ MessagePack (the encoder and decoder, and the repr tree's codec on them) is `@mo
    - text formats: `StringLike | ReadonlyUint8Array` (CIF, CSV, cube, DX, Dynamo, GRO, LAMMPS, MOL, MOL2, OBJ, PLY,
      PRMTOP, PSF, SDF, TOP, XYZ), tokenized as bytes (§Decisions);
    - text formats that take a `StringLike` only: PDB, XSC, the CryoET Data Portal NDJSON;
-   - binary formats: `Uint8Array` (BinaryCIF, DCD, MTZ, NCTRAJ, Simularium, TRR, VTP, XTC, Artiatomi), CCP4 and DSN6
-     also a `FileHandle`;
+   - binary formats: `Uint8Array` (BinaryCIF, DCD, Radiance HDR, MTZ, NCTRAJ, Simularium, TRR, VTP, XTC, Artiatomi),
+     CCP4 and DSN6 also a `FileHandle`;
    - RELION STAR: a parsed `CifFile` (STAR is CIF syntax).
 3. **A reader only reads its bytes** (`ReadonlyUint8Array`, core `type-helpers`). A parsed file may keep them and read
    values from them on access: a caller that changes the buffer changes the values. The plugin hands readers a
@@ -82,6 +82,9 @@ MessagePack (the encoder and decoder, and the repr tree's codec on them) is `@mo
   not a 2D canvas, which premultiplies and so changes the rgb of every pixel whose alpha is below 255. Only in a
   browser: Node has no image decoder, so a reader takes its decoder as an argument (SOG's `SogImageDecoder`) and tests
   pass their own.
+- **A Radiance picture (`.hdr`) keeps its four bytes a pixel** (`reader/hdr/`): unpacked from its runs, read as floats a
+  row at a time (`readHdrRow`). Why: as floats an 8-megapixel panorama is 100 MB for 33. What its header says is checked
+  against its bytes before memory is asked for: a file of a few bytes may name any size.
 - **Text is tokenized as bytes.** A downloaded or read file is its bytes; a byte tokenizer neither decodes the whole
   text nor holds a string of it, and indexing bytes is about 2× faster than `charCodeAt` (slower still at a call site
   that has seen a `ChunkedBigString`). The delimiters of every text format here are ASCII, which never occurs inside a

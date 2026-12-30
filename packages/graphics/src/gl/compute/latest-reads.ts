@@ -82,7 +82,7 @@ export function createLatestReads(
     const work = new Promise<void>((resolve, reject) => {
       settle = (error) => (error === undefined ? resolve() : reject(error));
     });
-    void pending.track(work, label, true, hurry);
+    void pending.track(work, label, { quiet: true, hurry });
     return settle;
   };
 

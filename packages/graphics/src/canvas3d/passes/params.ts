@@ -367,9 +367,20 @@ export const TracingParams = {
   targetFps: PD.Numeric(
     30,
     { min: 0, max: 120, step: 0.1 },
-    { description: 'Target FPS per frame. If observed FPS is lower or higher, some parameters may get adjusted.' },
+    {
+      description:
+        'Target FPS per frame. If observed FPS is lower or higher, some parameters may get adjusted. With 0 they never ' +
+        'are: every frame is traced at full quality, as those of an image.',
+    },
   ),
-  steps: PD.Numeric(32, { min: 1, max: 1024, step: 1 }),
+  steps: PD.Numeric(
+    32,
+    { min: 1, max: 1024, step: 1 },
+    {
+      description:
+        'How often a ray is looked at where it may hit something. Lower while the view changes, and to reach targetFps.',
+    },
+  ),
   refineSteps: PD.Numeric(
     4,
     { min: 0, max: 8, step: 1 },
@@ -385,10 +396,13 @@ export const TracingParams = {
   thicknessFactor: PD.Numeric(1, { min: 0.1, max: 2, step: 0.05 }, { hideIf: (p) => p.thicknessMode === 'fixed' }),
   thickness: PD.Numeric(4, { min: 0.1, max: 512, step: 0.1 }, { hideIf: (p) => p.thicknessMode === 'auto' }),
   bounces: PD.Numeric(4, { min: 1, max: 32, step: 1 }, { description: 'Number of bounces for each ray.' }),
-  shadowEnable: PD.Boolean(false),
+  shadowEnable: PD.Boolean(true, {
+    description:
+      'Trace the lights too: each casts shadows, and lights what it reaches however little ambient light arrives there.',
+  }),
   shadowSoftness: PD.Numeric(0.1, { min: 0.01, max: 1.0, step: 0.01 }),
   shadowThickness: PD.Numeric(
-    0.5,
+    0,
     { min: 0.0, max: 32, step: 0.1 },
     { description: 'Thickness of the shadow casting geometry. Set to 0.0 for automatic estimation.' },
   ),
@@ -404,11 +418,13 @@ export const IlluminationParams = {
     { description: 'Maximum number of tracing iterations. Final iteration count is 2^x.' },
   ),
   denoise: PD.Boolean(true),
-  denoiseThreshold: PD.Interval(
-    [0.15, 1],
+  denoiseTolerance: PD.Interval(
+    [0, 2],
     { min: 0, max: 4, step: 0.01 },
     {
-      description: 'Threshold for denoising. Automatically adjusted within given interval based on current iteration.',
+      description:
+        'How much the light may differ between the pixels denoising averages: the upper end after one ray per pixel, ' +
+        'less with every ray, down to the lower end.',
     },
   ),
   ignoreOutline: PD.Boolean(true, {

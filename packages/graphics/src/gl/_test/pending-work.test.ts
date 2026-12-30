@@ -106,12 +106,30 @@ describe('pending work', () => {
     expect(pending.isReady()).toBe(true);
   });
 
+  it('holds no frame (whenSettled) for work that they can be drawn without, but whoever waits for all', async () => {
+    const pending = createPendingWork();
+    const [image, pipeline] = [deferred(), deferred()];
+    pending.track(image.promise, 'image', { holdsFrames: false });
+    await expect(pending.whenSettled()).resolves.toBeUndefined();
+    pending.track(pipeline.promise, 'pipeline');
+    const settled = pending.whenSettled();
+    pipeline.resolve();
+    await settled;
+    expect(pending.isReady()).toBe(false);
+    let done = false;
+    const ready = pending.whenReady().then(() => (done = true));
+    await Promise.resolve();
+    expect(done).toBe(false);
+    image.resolve();
+    await ready;
+  });
+
   it('keeps quiet work apart: no frame depends on it, and none is asked for as it settles', async () => {
     const pending = createPendingWork();
     let count = 0;
     pending.settled.subscribe(() => count++);
     const quiet = deferred();
-    pending.track(quiet.promise, 'quiet', true);
+    pending.track(quiet.promise, 'quiet', { quiet: true });
     expect(pending.isReady()).toBe(true);
     expect(pending.trackedCount).toBe(0);
     await expect(pending.whenSettled()).resolves.toBeUndefined();
@@ -132,12 +150,12 @@ describe('pending work', () => {
     pending.track(
       quiet.promise.then(() => void pending.track(asked.promise, 'asked for')),
       'quiet',
-      true,
+      { quiet: true },
     );
     let isReady = false;
     const waiting = pending.whenReady().then(() => (isReady = true));
     // of a frame after: not waited for
-    pending.track(new Promise(() => {}), 'later', true);
+    pending.track(new Promise(() => {}), 'later', { quiet: true });
     quiet.resolve();
     for (let i = 0; i < 8; ++i) await Promise.resolve();
     expect(isReady).toBe(false);
@@ -154,10 +172,10 @@ describe('pending work', () => {
     const hurry = () => {
       hurried += 1;
       // begun, it tracks more
-      pending.track(Promise.resolve(), 'begun', true);
+      pending.track(Promise.resolve(), 'begun', { quiet: true });
       quiet.resolve();
     };
-    pending.track(quiet.promise, 'quiet', true, hurry);
+    pending.track(quiet.promise, 'quiet', { quiet: true, hurry });
     await pending.whenSettled();
     expect(hurried).toBe(0);
     await pending.whenReady();
@@ -168,7 +186,7 @@ describe('pending work', () => {
 
   it('releases those waiting for quiet work on clear', async () => {
     const pending = createPendingWork();
-    pending.track(new Promise(() => {}), 'never', true);
+    pending.track(new Promise(() => {}), 'never', { quiet: true });
     const waiting = Promise.all([pending.whenReady(), pending.whenQuietSettled()]);
     pending.clear();
     await waiting;

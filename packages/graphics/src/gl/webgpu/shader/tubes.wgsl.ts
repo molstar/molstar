@@ -15,6 +15,7 @@ import {
 } from './chunks/solid-interior.wgsl.js';
 import { common_wgsl } from './chunks/common.wgsl.js';
 import { light_wgsl } from './chunks/light.wgsl.js';
+import { flat_normal_change_wgsl, mesh_normal_change_wgsl } from './chunks/environment-light.wgsl.js';
 import {
   apply_interior_wgsl,
   apply_light_wgsl,
@@ -87,7 +88,7 @@ const fragmentTail = (picked = '') => /* wgsl */ `
         ${apply_light_wgsl}
         ${apply_marker_wgsl}
         #if defined(dRenderVariant_tracing)
-            ${tracing_output_wgsl('normal')}
+            ${tracing_output_wgsl('normal', 'ambientPart')}
         #else
             ${apply_fog_wgsl}
             ${wboit_output_wgsl}
@@ -576,6 +577,7 @@ fn fragmentMain(in: VertexOutput, @builtin(front_facing) frontFacing: bool) -> F
     // derivatives in uniform control flow
     let fdx = dpdx(in.vViewPosition);
     let fdy = dpdy(in.vViewPosition);
+    ${mesh_normal_change_wgsl('in.vTubeNormal.xyz')}
     // a triangle of a flat strip: the same at its corners (a finer grid's has it along an edge at most)
     let stripChange = fwidth(in.vTubeNormal.w);
     let strip = in.vTubeNormal.w > 0.999 && stripChange < 1e-5;
@@ -633,6 +635,7 @@ fn fragmentMain(in: VertexOutput, @builtin(front_facing) frontFacing: bool) -> F
     // and a cap's: flat
     if (strip || in.vTubeFace.y > 0.5 || in.vTubeFace.x > 1.5 || abs(dot(faceNormal, normal)) < 0.5) {
         normal = faceNormal;
+        ${flat_normal_change_wgsl}
     }
     #if defined(dFlatShaded)
         normal = faceNormal;

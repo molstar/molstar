@@ -1,5 +1,5 @@
 /**
- * Copyright (c) 2017-2021 mol* contributors, licensed under MIT, See LICENSE file for more info.
+ * Copyright (c) 2017-2026 mol* contributors, licensed under MIT, See LICENSE file for more info.
  *
  * @author Alexander Rose <alexander.rose@weirdbyte.de>
  *
@@ -7,7 +7,17 @@
  * which under the MIT License, Copyright © 2010-2021 three.js authors
  */
 
+import { environment_light, mirrored_light } from './environment-light.glsl.js';
+
 export const light_frag_params = `
+${environment_light}
+${mirrored_light}
+#if defined(dRenderVariant_tracing)
+    // the ambient light's part of the lit color, by luminance: the rest is the lights', which illumination traces by
+    // rays of their own; all of a color that is not lit
+    float ambientPart = 1.0;
+#endif
+
 struct PhysicalMaterial {
     vec3 diffuseColor;
     float roughness;

@@ -142,3 +142,12 @@ mesh (`polymer-trace-mesh.ts`: WebGL, `tryUseGpu` off, no canvas).
   depth (2e-6), as a constant is angstroms far from a near plane close by; a step (6e-8) besides without a clip range of
   0 to 1, where an emitter some angstroms behind another object thousands away still glows. The inside's and the caps'
   depth stays: caps are ordered by less.
+
+## 7. A surface's smoothed colors
+
+- **On WebGPU they differ a little from run to run, and that is accepted.** The smoothing samples every second or third
+  vertex (`getColorSmoothingProps`), and a surface made there has its vertices in the order in which the GPU's
+  workgroups reserved room for them (`gl/compute/marching-cubes/arena.ts`). Of an image of 1cbs a fifth of the pixels
+  differ, one in a hundred by more than 10 levels of 255, at most 39; the shape and the normals are the same. Why: with
+  every vertex sampled, runs are the same to the bit, but new colors take 3.2 ms in place of 2.3 (1cbs, RTX 4070 Ti).
+  Images compared to the bit take a `sampleStride` of 1, no smoothing or no surface.

@@ -66,7 +66,8 @@ export function underHelpers(effect: ScreenEffect) {
 
 /**
  * When an effect runs under accumulation (`ScreenEffect.phase`): `sample` per accumulation sample (multi-sampling's
- * samples, illumination's iterations), `output` once on the accumulated image
+ * samples, illumination's iterations; under both, a sample's image of its iterations), `output` once on the accumulated
+ * image
  */
 export type EffectPhase = 'sample' | 'output';
 

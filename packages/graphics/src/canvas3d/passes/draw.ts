@@ -491,6 +491,7 @@ export class DrawPass {
       scene: undefined as unknown as Scene,
       path: 'draw',
       phase: 'compose',
+      input: 0,
       ignoreOutline: false,
       reuseOcclusion: false,
       color: this.colorTarget.texture,

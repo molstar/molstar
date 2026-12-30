@@ -131,10 +131,11 @@ describe.skipIf(!WebGPU.module)('pass target bytes on WebGPU', () => {
           dpoit: 72,
           // + marking layer (fp16) 8, depth, mask and antialiased mask 4 each
           highlighted: 64,
-          // the tracing and illumination targets in place of the multi-sampled draw (marking kept)
-          illumination: 100,
+          // the tracing, denoise (fp16, 2 × 8) and illumination targets in place of the multi-sampled draw (marking kept),
+          // and the cells its rays are looked at by (fp32, `TraceRanges`): 9, at 1920×1080 7.4
+          illumination: 116 + 9,
           // + illumination's multi-sample compose (fp32, the running average) 16
-          illuminationMultiSample: 116,
+          illuminationMultiSample: 132 + 9,
         });
       } finally {
         dispose();

@@ -23,6 +23,7 @@ import {
   GlobalTextureSchema,
   type GlobalDefineValues,
   type GlobalDefines,
+  createGlobalDefineValues,
   GlobalDefineSchema,
 } from './schema.js';
 import { ImageShaderCode } from '../shader-code.js';
@@ -106,9 +107,7 @@ export function ImageRenderable(
   const renderValues: ImageValues & InternalValues & GlobalDefineValues = {
     ...values,
     uObjectId: ValueCell.create(id),
-    dLightCount: ValueCell.create(globals.dLightCount),
-    dColorMarker: ValueCell.create(globals.dColorMarker),
-    dLinearColor: ValueCell.create(globals.dLinearColor),
+    ...createGlobalDefineValues(globals),
   };
   const shaderCode = ImageShaderCode;
   const renderItem = ctx.createGraphicsRenderItem(

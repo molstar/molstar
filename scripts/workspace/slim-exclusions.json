@@ -86,8 +86,7 @@
     {
       "name": "Optional passes",
       "paths": [
-        "packages/graphics/src/canvas3d/passes/{wboit,dpoit,volume,clip-ghost,illumination,tracing,multi-sample}.ts",
-        "packages/graphics/src/gl/compute/denoise.ts"
+        "packages/graphics/src/canvas3d/passes/{wboit,dpoit,volume,clip-ghost,illumination,tracing,denoise,multi-sample}.ts"
       ]
     },
     {

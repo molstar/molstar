@@ -322,14 +322,26 @@ describe.skipIf(!WebGPU.module)('a list switched to another representation', { t
     canvas.requestCameraReset({ durationMs: 0 });
     await drawSettled(canvas, 4);
     const [before] = canvas.getRenderObjects();
-    let frames = 0;
+    let done = false;
+    let after = 0;
     let shown = 0;
-    await drawWhile(show([repr], 'spacefill', 'auto'), () => {
-      frames += 1;
-      if (frames === 2) setSubtreeVisibility(plugin.state.data, repr.ref, true);
-      if (frames > 2 && before.state.visible) shown += 1;
+    const update = show([repr], 'spacefill', 'auto').finally(() => (done = true));
+    // hidden part way by turns of the event loop, one a target at least (`turnMs`), not by frames: a slow GPU's first one
+    // may last as long as the update
+    let hidden = false;
+    const hide = (async () => {
+      for (let turn = 0; turn < 20; ++turn) await new Promise((r) => setImmediate(r));
+      expect(done).toBe(false);
+      setSubtreeVisibility(plugin.state.data, repr.ref, true);
+      hidden = true;
+    })();
+    await drawWhile(update, () => {
+      if (!hidden) return;
+      after += 1;
+      if (before.state.visible) shown += 1;
     });
-    expect(frames).toBeGreaterThan(3);
+    await hide;
+    expect(after).toBeGreaterThan(0);
     expect(shown).toBe(0);
     await drawSettled(canvas, 1);
     expect(canvas.getRenderObjects().map((o) => [o.type, o.state.visible])).toEqual([['spheres', false]]);

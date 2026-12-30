@@ -877,7 +877,7 @@ decision needed to remove it; there are none. The pinned exclusions:
 | Video export           | `@molstar/video-export-extension` (`packages/extensions/video-export/**`)                                                                                                                                                                                            |
 | Post-processing effects | `@molstar/graphics/canvas3d/passes/{fxaa,smaa,cas,dof,bloom}`, `@molstar/graphics/canvas3d/effects/{antialiasing,dof,sharpening,bloom}` |
 | Compose producers      | `@molstar/graphics/canvas3d/passes/{ssao,outline,shadow}`, `@molstar/graphics/canvas3d/effects/{occlusion,outline,shadow}` |
-| Optional passes        | `@molstar/graphics/canvas3d/passes/{wboit,dpoit,volume,clip-ghost,illumination,tracing,multi-sample}`, `@molstar/graphics/gl/compute/denoise` |
+| Optional passes        | `@molstar/graphics/canvas3d/passes/{wboit,dpoit,volume,clip-ghost,illumination,tracing,denoise,multi-sample}` |
 | Default effects and passes | `@molstar/graphics/canvas3d/effects/default`, `@molstar/graphics/canvas3d/passes/default-passes`, `@molstar/engine/registry/{effects,passes}` |
 
 The example lists no canvas effect and no optional pass: its canvas draws none (§4.2).

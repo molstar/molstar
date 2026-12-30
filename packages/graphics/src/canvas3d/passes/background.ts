@@ -26,10 +26,13 @@ import { ValueCell } from '@molstar/core/util/value-cell';
 import { ParamDefinition as PD } from '@molstar/core/util/param-definition';
 import { Camera, type ICamera } from '../camera.js';
 import { Viewport } from '../camera/util.js';
+import { readImageFile } from '../image-file.js';
+import { createPanoramaFaces } from './panorama.js';
 import { Vec3 } from '@molstar/core/math/linear-algebra/3d/vec3';
 import { Vec2 } from '@molstar/core/math/linear-algebra/3d/vec2';
 import { Color } from '@molstar/core/util/color';
-import { type ColorSpace, colorToVec3 } from '@molstar/graphics/gl/renderer';
+import { type ColorSpace, colorToVec3, PanoramaSourceParam } from '@molstar/graphics/gl/renderer';
+import { finishBetweenFrames } from '@molstar/graphics/gl/renderer/environment-light';
 import { Asset, type AssetManager } from '@molstar/core/util/assets';
 import { Vec4 } from '@molstar/core/math/linear-algebra/3d/vec4';
 import { degToRad } from '@molstar/core/math/misc';
@@ -41,6 +44,21 @@ const SharedParams = {
   opacity: PD.Numeric(1, { min: 0.0, max: 1.0, step: 0.01 }),
   saturation: PD.Numeric(0, { min: -1, max: 1, step: 0.01 }),
   lightness: PD.Numeric(0, { min: -1, max: 1, step: 0.01 }),
+};
+
+/** Of what is all around the scene */
+const AroundParams = {
+  blur: PD.Numeric(
+    0,
+    { min: 0.0, max: 1.0, step: 0.01 },
+    { description: 'Note, this only works in WebGL2 or when "EXT_shader_texture_lod" is available.' },
+  ),
+  rotation: PD.Group({
+    x: PD.Numeric(0, { min: 0, max: 360, step: 1 }, { immediateUpdate: true }),
+    y: PD.Numeric(0, { min: 0, max: 360, step: 1 }, { immediateUpdate: true }),
+    z: PD.Numeric(0, { min: 0, max: 360, step: 1 }, { immediateUpdate: true }),
+  }),
+  ...SharedParams,
 };
 
 const SkyboxParams = {
@@ -68,19 +86,11 @@ const SkyboxParams = {
       { isExpanded: true, label: 'Files' },
     ),
   }),
-  blur: PD.Numeric(
-    0,
-    { min: 0.0, max: 1.0, step: 0.01 },
-    { description: 'Note, this only works in WebGL2 or when "EXT_shader_texture_lod" is available.' },
-  ),
-  rotation: PD.Group({
-    x: PD.Numeric(0, { min: 0, max: 360, step: 1 }, { immediateUpdate: true }),
-    y: PD.Numeric(0, { min: 0, max: 360, step: 1 }, { immediateUpdate: true }),
-    z: PD.Numeric(0, { min: 0, max: 360, step: 1 }, { immediateUpdate: true }),
-  }),
-  ...SharedParams,
+  ...AroundParams,
 };
 type SkyboxProps = PD.Values<typeof SkyboxParams>;
+
+const PanoramaParams = { source: PanoramaSourceParam, ...AroundParams };
 
 const ImageParams = {
   source: PD.MappedStatic('url', {
@@ -120,6 +130,7 @@ export const BackgroundParams = {
     {
       off: PD.EmptyGroup(),
       skybox: PD.Group(SkyboxParams, { isExpanded: true }),
+      panorama: PD.Group(PanoramaParams, { isExpanded: true }),
       image: PD.Group(ImageParams, { isExpanded: true }),
       horizontalGradient: PD.Group(HorizontalGradientParams, { isExpanded: true }),
       radialGradient: PD.Group(RadialGradientParams, { isExpanded: true }),
@@ -128,18 +139,20 @@ export const BackgroundParams = {
   ),
 };
 export type BackgroundProps = PD.Values<typeof BackgroundParams>;
+export type AroundProps = Extract<BackgroundProps['variant'], { name: 'skybox' | 'panorama' }>;
+
+/** What is shown all around, a skybox's images or a panorama made into one */
+interface Skybox {
+  readonly key: string;
+  texture: Texture;
+  readonly assets: Asset[];
+  loaded: boolean;
+}
 
 export class BackgroundPass {
   private renderable: BackgroundRenderable;
 
-  private skybox:
-    | {
-        texture: Texture;
-        props: SkyboxProps;
-        assets: Asset[];
-        loaded: boolean;
-      }
-    | undefined;
+  private skybox: Skybox | undefined;
 
   private image:
     | {
@@ -192,33 +205,66 @@ export class BackgroundPass {
     }
   }
 
-  private updateSkybox(camera: ICamera, props: SkyboxProps, onload?: (changed: boolean) => void) {
-    const tf = this.skybox?.props.faces;
-    const f = props.faces.params;
-    if (!f.nx || !f.ny || !f.nz || !f.px || !f.py || !f.pz) {
+  private loadSkybox(key: string, faces: SkyboxProps['faces'], onload?: (changed: boolean) => void) {
+    // the load's own entry, not the current one: a load superseded meanwhile marks nothing (a callback before the
+    // entry exists, an asset already loaded, is kept for it)
+    let entry: Skybox | undefined;
+    let loadedEarly: boolean | undefined;
+    const { texture, assets } = getSkyboxTexture(this.graphics, this.assetManager, faces, (errored) => {
+      if (entry) entry.loaded = !errored;
+      else loadedEarly = !errored;
+      onload?.(true);
+    });
+    entry = { key, texture, assets, loaded: loadedEarly ?? false };
+    this.showSkybox(entry);
+  }
+
+  /** A panorama, as the skybox it is made into between frames: pending work, but no frame waits for it */
+  private loadPanorama(key: string, source: ImageProps['source'], onload?: (changed: boolean) => void) {
+    const asset = getImageAsset(this.assetManager, source);
+    const entry: Skybox = { key, texture: createNullTexture(), assets: [], loaded: false };
+    this.showSkybox(entry);
+    const isDropped = () => this.skybox !== entry;
+    const load = async () => {
+      const file = await this.assetManager.resolve(asset, 'binary', { shared: true }).run();
+      if (isDropped()) return file.dispose();
+      entry.assets.push(asset);
+      const image = await readImageFile(file.data, 'the panorama');
+      const faces = await finishBetweenFrames(createPanoramaFaces(image), isDropped);
+      if (!faces) return;
+      entry.texture = this.graphics.resources.cubeLevelsTexture([faces]);
+      entry.loaded = true;
+      this.showSkybox(entry);
+      onload?.(true);
+    };
+    const loading = load().catch((e) => {
+      // (what is no longer asked for may fail unheard)
+      if (!isDropped()) throw e;
+    });
+    this.graphics.resources.pending.track(loading, 'background panorama', { holdsFrames: false });
+  }
+
+  private showSkybox(entry: Skybox) {
+    this.skybox = entry;
+    ValueCell.update(this.renderable.values.tSkybox, entry.texture);
+    this.renderable.update();
+  }
+
+  private updateSkybox(camera: ICamera, variant: AroundProps, onload?: (changed: boolean) => void) {
+    const key = getAroundHash(variant);
+    if (key === undefined) {
       this.clearSkybox();
       onload?.(false);
       return;
     }
-    if (!this.skybox || !tf || !areSkyboxTexturePropsEqual(props.faces, this.skybox.props.faces)) {
+    if (this.skybox?.key !== key) {
       this.clearSkybox();
-      // the load's own entry, not the current one: a load superseded meanwhile marks nothing (a callback before the
-      // entry exists, an asset already loaded, is kept for it)
-      let entry: NonNullable<typeof this.skybox> | undefined;
-      let loadedEarly: boolean | undefined;
-      const { texture, assets } = getSkyboxTexture(this.graphics, this.assetManager, props.faces, (errored) => {
-        if (entry) entry.loaded = !errored;
-        else loadedEarly = !errored;
-        onload?.(true);
-      });
-      entry = { texture, props: { ...props }, assets, loaded: loadedEarly ?? false };
-      this.skybox = entry;
-      ValueCell.update(this.renderable.values.tSkybox, texture);
-      this.renderable.update();
+      if (variant.name === 'skybox') this.loadSkybox(key, variant.params.faces, onload);
+      else this.loadPanorama(key, variant.params.source, onload);
     } else {
       onload?.(false);
     }
-    if (!this.skybox) return;
+    const props = variant.params;
 
     let cam = camera;
     if (camera.state.mode === 'orthographic') {
@@ -356,9 +402,9 @@ export class BackgroundPass {
       this.clearImage();
       onload?.(false);
       return;
-    } else if (props.variant.name === 'skybox') {
+    } else if (props.variant.name === 'skybox' || props.variant.name === 'panorama') {
       this.clearImage();
-      this.updateSkybox(camera, props.variant.params, onload);
+      this.updateSkybox(camera, props.variant, onload);
     } else if (props.variant.name === 'image') {
       this.clearSkybox();
       this.updateImage(props.variant.params, onload);
@@ -463,7 +509,7 @@ export class BackgroundPass {
     if (name === 'off') return;
     const variant = this.renderable.values.dVariant;
     const current = variant.ref.value;
-    ValueCell.updateIfChanged(variant, name);
+    ValueCell.updateIfChanged(variant, name === 'panorama' ? 'skybox' : name);
     this.renderable.update();
     b.quad(this.renderable, RenderState.Alpha);
     ValueCell.updateIfChanged(variant, current);
@@ -482,6 +528,11 @@ const SkyboxName = 'background-skybox';
 
 type CubeAssets = { [k in keyof CubeFaces]: Asset };
 
+function hasAllFaces({ params: f }: SkyboxProps['faces']) {
+  return !!(f.nx && f.ny && f.nz && f.px && f.py && f.pz);
+}
+
+/** The images of `faces`, all there (`hasAllFaces`) */
 function getCubeAssets(assetManager: AssetManager, faces: SkyboxProps['faces']): CubeAssets {
   if (faces.name === 'urls') {
     return {
@@ -530,8 +581,17 @@ function getSkyboxHash(faces: SkyboxProps['faces']) {
   }
 }
 
-function areSkyboxTexturePropsEqual(facesA: SkyboxProps['faces'], facesB: SkyboxProps['faces']) {
-  return getSkyboxHash(facesA) === getSkyboxHash(facesB);
+/** Of the images of `variant`; none without all of them */
+export function getAroundHash({ name, params }: AroundProps) {
+  if (name === 'skybox') return hasAllFaces(params.faces) ? getSkyboxHash(params.faces) : undefined;
+  return params.source.params ? getImageHash(params.source) : undefined;
+}
+
+/** The images of `variant`, all there (`getAroundHash`): six faces (+x, -x, +y, -y, +z, -z) or one of all directions */
+export function getAroundAssets(assetManager: AssetManager, { name, params }: AroundProps): Asset[] {
+  if (name === 'panorama') return [getImageAsset(assetManager, params.source)];
+  const { px, nx, py, ny, pz, nz } = getCubeAssets(assetManager, params.faces);
+  return [px, nx, py, ny, pz, nz];
 }
 
 function getSkyboxTexture(
@@ -557,12 +617,18 @@ function getSkyboxTexture(
 
 const ImageName = 'background-image';
 
-function getImageHash(source: ImageProps['source']) {
+export function getImageHash(source: ImageProps['source']) {
   if (source.name === 'url') {
     return `${ImageName}_${source.params}`;
   } else {
     return `${ImageName}_${source.params?.id}`;
   }
+}
+
+export function getImageAsset(assetManager: AssetManager, source: ImageProps['source']): Asset {
+  return source.name === 'url'
+    ? (assetManager.tryFindFilename(source.params) ?? Asset.getUrlAsset(assetManager, source.params))
+    : source.params!;
 }
 
 function areImageTexturePropsEqual(sourceA: ImageProps['source'], sourceB: ImageProps['source']) {
@@ -575,10 +641,7 @@ function getImageTexture(
   source: ImageProps['source'],
   onload?: (errored?: boolean) => void,
 ): { texture: Texture; asset: Asset } {
-  const asset =
-    source.name === 'url'
-      ? (assetManager.tryFindFilename(source.params) ?? Asset.getUrlAsset(assetManager, source.params))
-      : source.params!;
+  const asset = getImageAsset(assetManager, source);
 
   if (typeof HTMLImageElement === 'undefined') {
     console.error(`Missing "HTMLImageElement" required for background image`);

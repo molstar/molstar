@@ -28,9 +28,12 @@ import { isPromiseLike } from '@molstar/core/util/type-helpers';
 import type { WebGLExtensions } from './extensions.js';
 import { objectForEach } from '@molstar/core/util/object';
 import { isPowerOfTwo } from '@molstar/core/math/misc';
+import { toHalfFloatArray } from '@molstar/core/util/number-conversion';
 import {
   type ColorTextureType,
   type CubeFaces,
+  type CubeLevels,
+  getCubeSize,
   type CubeSide,
   getBytesPerElement,
   getColorTextureKind,
@@ -850,6 +853,104 @@ export function getCubeTarget(gl: GLRenderingContext, side: CubeSide): number {
   }
 }
 
+/**
+ * `GraphicsResources.cubeLevelsTexture`: of half floats where they are filtered, else of floats (WebGL1); of bytes with
+ * mipmaps where a texture of its size has them
+ */
+export function createCubeLevelsTexture(
+  gl: GLRenderingContext,
+  extensions: WebGLExtensions,
+  levels: CubeLevels,
+): GLTexture {
+  const size = getCubeSize(levels);
+  const target = gl.TEXTURE_CUBE_MAP;
+  const floatType = extensions.textureHalfFloat && extensions.textureHalfFloatLinear ? 'fp16' : 'float';
+  const isBytes = levels[0] instanceof Uint8Array;
+  const dataType = isBytes ? 'ubyte' : floatType;
+  const filter = gl.LINEAR;
+  const format = getFormat(gl, 'rgba', dataType);
+  const internalFormat = getInternalFormat(gl, 'rgba', dataType);
+  const type = getType(gl, extensions, dataType);
+  const data = dataType === 'fp16' ? levels.map((l) => toHalfFloatArray(l as Float32Array)) : levels;
+
+  const texture = gl.createTexture();
+  gl.bindTexture(target, texture);
+  gl.pixelStorei(gl.UNPACK_ALIGNMENT, 1);
+  gl.pixelStorei(gl.UNPACK_FLIP_Y_WEBGL, false);
+  gl.pixelStorei(gl.UNPACK_PREMULTIPLY_ALPHA_WEBGL, 0);
+  data.forEach((level, l) => {
+    const s = size >> l;
+    const n = level.length / 6;
+    for (let f = 0; f < 6; ++f) {
+      const face = level.subarray(f * n, (f + 1) * n);
+      // the targets of the faces follow each other in the order of the data
+      gl.texImage2D(gl.TEXTURE_CUBE_MAP_POSITIVE_X + f, l, internalFormat, s, s, 0, format, type, face);
+    }
+  });
+  const byteCount = data.reduce((sum, l) => sum + l.byteLength, 0);
+  const isMipmapped = isBytes && canMipmap(gl, size);
+  if (isMipmapped) gl.generateMipmap(target);
+  gl.texParameteri(target, gl.TEXTURE_MIN_FILTER, isMipmapped || data.length > 1 ? gl.LINEAR_MIPMAP_LINEAR : gl.LINEAR);
+  gl.texParameteri(target, gl.TEXTURE_MAG_FILTER, filter);
+  gl.texParameteri(target, gl.TEXTURE_WRAP_S, gl.CLAMP_TO_EDGE);
+  gl.texParameteri(target, gl.TEXTURE_WRAP_T, gl.CLAMP_TO_EDGE);
+  gl.bindTexture(target, null);
+
+  let destroyed = false;
+  return {
+    ...CubeTextureOperations,
+    id: getNextTextureId(),
+    target,
+    format,
+    internalFormat,
+    type,
+    filter,
+
+    getWidth: () => size,
+    getHeight: () => size,
+    getDepth: () => 0,
+    getByteCount: () => (isMipmapped ? Math.round((byteCount * 4) / 3) : byteCount),
+
+    getGLTexture: () => texture!,
+    bind: (id: TextureId) => {
+      gl.activeTexture(gl.TEXTURE0 + id);
+      gl.bindTexture(target, texture);
+    },
+    unbind: (id: TextureId) => {
+      gl.activeTexture(gl.TEXTURE0 + id);
+      gl.bindTexture(target, null);
+    },
+
+    destroy: () => {
+      if (destroyed) return;
+      gl.deleteTexture(texture);
+      destroyed = true;
+    },
+  };
+}
+
+/** Whether a cube texture of `size` has mipmaps: WebGL1's of a power of two only (else incomplete, sampled black) */
+const canMipmap = (gl: GLRenderingContext, size: number) => isWebGL2(gl) || isPowerOfTwo(size);
+
+/** What a cube texture does not do: it is loaded as it is made, from images or data, and is no target */
+const CubeTextureOperations = {
+  define: () => {},
+  load: () => {},
+  mipmap: () => {},
+  attachFramebuffer: () => {},
+  detachFramebuffer: () => {},
+  copyFromTexture: () => {
+    throw new Error('copy not supported for cube textures');
+  },
+  getReadFramebuffer: () => {
+    throw new Error('copy not supported for cube textures');
+  },
+  copyFromFramebuffer: () => {
+    throw new Error('copy not supported for cube textures');
+  },
+  releaseStorage: () => {},
+};
+
 export function createCubeTexture(
   gl: GLRenderingContext,
   faces: CubeFaces,
@@ -885,8 +986,7 @@ export function createCubeTexture(
     loadedCount += 1;
     if (loadedCount === 6) {
       if (!destroyed) {
-        // WebGL1 has mipmaps of power-of-two sizes only (else an incomplete cube map, sampled black), as `mipmap`
-        if (mipmaps && (isWebGL2(gl) || isPowerOfTwo(size))) {
+        if (mipmaps && canMipmap(gl, size)) {
           gl.texParameteri(target, gl.TEXTURE_MIN_FILTER, gl.LINEAR_MIPMAP_LINEAR);
           gl.generateMipmap(target);
           mipmapped = true;
@@ -955,6 +1055,7 @@ export function createCubeTexture(
   let destroyed = false;
 
   return {
+    ...CubeTextureOperations,
     id: getNextTextureId(),
     target,
     format,
@@ -969,9 +1070,6 @@ export function createCubeTexture(
       return getByteCount('rgba', 'ubyte', size, size, 0) * 6 * (mipmapped ? 2 : 1);
     },
 
-    define: () => {},
-    load: () => {},
-    mipmap: () => {},
     getGLTexture: () => texture!,
     bind: (id: TextureId) => {
       gl.activeTexture(gl.TEXTURE0 + id);
@@ -981,19 +1079,6 @@ export function createCubeTexture(
       gl.activeTexture(gl.TEXTURE0 + id);
       gl.bindTexture(target, null);
     },
-    attachFramebuffer: () => {},
-    detachFramebuffer: () => {},
-    copyFromTexture: () => {
-      throw new Error('copy not supported for cube textures');
-    },
-    getReadFramebuffer: () => {
-      throw new Error('copy not supported for cube textures');
-    },
-    copyFromFramebuffer: () => {
-      throw new Error('copy not supported for cube textures');
-    },
-    // loaded from images, not a target
-    releaseStorage: () => {},
 
     destroy: () => {
       if (destroyed) return;
