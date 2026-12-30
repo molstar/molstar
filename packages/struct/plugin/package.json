@@ -87,6 +87,11 @@
       "types": "./lib/extension.d.ts",
       "import": "./lib/extension.js"
     },
+    "./packed-base": {
+      "molstar-src": "./src/packed-base.ts",
+      "types": "./lib/packed-base.d.ts",
+      "import": "./lib/packed-base.js"
+    },
     "./packed-files": {
       "molstar-src": "./src/packed-files.ts",
       "types": "./lib/packed-files.d.ts",

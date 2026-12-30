@@ -355,12 +355,14 @@ async function buildPackage(rawPkg, variant) {
     }
   }
   // `single` (the single-file Struct* viewer, viewer › The app): one more entry built as one ES module, its lazy parts inlined
-  // (no splitting: esbuild bundles dynamic imports into the file), so a page imports it with no other request.
+  // (no splitting: esbuild bundles dynamic imports into the file), so a page imports it with no other request. `format:
+  // "iife"` (`<mvs-story>`): a plain script, which a page opened from a disk can load too, its images in it.
   if (cfg.single) {
+    const isPlain = cfg.single.format === 'iife';
     const singleOptions = {
       ...options,
       entryPoints: [path.resolve(dir, cfg.single.entry)],
-      format: 'esm',
+      format: isPlain ? 'iife' : 'esm',
       splitting: false,
       outdir: undefined,
       entryNames: undefined,
@@ -370,8 +372,11 @@ async function buildPackage(rawPkg, variant) {
       // background's picture), instead of inlined into every page's download.
       plugins: [
         ...options.plugins.filter((p) => p.name !== 'molstar-static-assets'),
-        moduleRelativeImagesPlugin(outdir),
+        ...(isPlain ? [] : [moduleRelativeImagesPlugin(outdir)]),
       ],
+      // (a plain script has no address of its own to ask for)
+      ...(isPlain ? { define: { ...options.define, 'import.meta.url': '"a plain script"' } } : {}),
+      ...(isPlain ? { loader: { '.png': 'dataurl', '.jpg': 'dataurl', '.svg': 'dataurl' } } : {}),
     };
     if (dev) {
       const ctx = await esbuild.context(singleOptions);

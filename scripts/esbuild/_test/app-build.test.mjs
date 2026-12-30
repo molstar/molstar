@@ -87,6 +87,7 @@ export const both = async () => [(await import('./one.js')).one, (await import('
         filename: 'late.js',
         mergeStart: 'src/draw.ts',
         bareAddress: 'any-address.js',
+        single: { entry: 'src/index.ts', filename: 'late.global.js', format: 'iife' },
       },
     },
     'packages/late/tsconfig.json': { compilerOptions: { target: 'es2022' } },
@@ -284,5 +285,9 @@ describe('a small entry that loads the rest late (`@molstar/mvs-stories`, The el
     await writeFile(path.join(out, 'package.json'), '{ "type": "module" }');
     const { draw } = await import(/* @vite-ignore */ pathToFileURL(path.join(out, 'late.js')).href);
     expect(await draw()).toEqual([1, 2]);
+    // `single` as a plain script: all in one, no module and no chunk to find
+    const plain = await readFile(path.join(out, 'late.global.js'), 'utf8');
+    expect(plain).toContain('=>{');
+    expect(plain).not.toMatch(/\bimport\s*\(|^\s*(?:import|export)\b/m);
   });
 });

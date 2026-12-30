@@ -13,23 +13,9 @@ import { Asset, type AssetManager, DefaultAssetManager, SizeLimitExceeded } from
 import { fromBase64 } from '@molstar/core/util/base64';
 import type { RangeReadOptions } from '@molstar/core/util/assets-range';
 import type { AssetManagerProvider } from './engine/ports.js';
+import { PackedBase, type PackedFile, type PackedFiles, pagePackedFiles } from './packed-base.js';
 
-/** A packed file: its bytes in the page, or the file beside the page that has them. */
-export type PackedFile =
-  | { readonly base64: string; readonly type?: string }
-  | { readonly file: string; readonly type?: string };
-
-/** By address: an absolute one, or relative to the page as its code writes it (`./my.cif`). */
-export type PackedFiles = Readonly<Record<string, PackedFile>>;
-
-/** What stands for the folder of a page opened from a disk, which has no address of a server: never a real host. */
-export const PackedBase = 'https://packed.invalid/';
-
-/** The table the page has, if it has one. */
-export function pagePackedFiles(): PackedFiles | undefined {
-  const table = (globalThis as { molstarPacked?: unknown }).molstarPacked;
-  return typeof table === 'object' && table !== null ? (table as PackedFiles) : undefined;
-}
+export { PackedBase, type PackedFile, type PackedFiles, pagePackedFiles } from './packed-base.js';
 
 /** The address a page's relative ones are read against. */
 function pageBase(): string {

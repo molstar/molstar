@@ -10,6 +10,7 @@
 
 import { State } from '@molstar/core/reactive';
 import { PLUGIN_VERSION } from '@molstar/engine/version';
+import { PackedBase, pagePackedFiles } from '@molstar/struct-plugin/packed-base';
 import type { InlineOptions, mountInline } from './mount-inline.js';
 import type { StoryReader, StorySource } from './reader.js';
 
@@ -234,7 +235,10 @@ export function createMvsStoryClass(options: MvsStoryOptions = {}): new () => Mv
       const src = this.getAttribute('src')?.trim();
       if (!src) return undefined;
       try {
-        const { href } = new URL(src, this.ownerDocument.baseURI);
+        const { baseURI } = this.ownerDocument;
+        // (a page from a disk that has its files with it: a folder stands for its own)
+        const isPacked = !/^https?:/.test(baseURI) && !!pagePackedFiles();
+        const { href } = new URL(src, isPacked ? PackedBase : baseURI);
         return { source: { url: href }, folders: /^https?:/.test(href) ? [href] : [] };
       } catch {
         return `"${src}" is not an address.`;

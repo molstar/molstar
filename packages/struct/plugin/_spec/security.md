@@ -150,11 +150,11 @@ Part of the specification indexed in [README.md](README.md).
 
 #### Packed files
 
-A page may have its files with it (`packed-files.ts`, `@molstar/struct-plugin/packed-files`):
-`globalThis.molstarPacked`, a table from the address a file is read from to its bytes (`base64`) or to the file beside
-the page (`file`), written by the page's own script before Mol\* starts. `domPorts()` then gives `PackedAssets`, an
-asset manager that reads the table and asks the network for any other address, so every host in a page has it, and what
-a scene says is unchanged.
+A page may have its files with it (`packed-files.ts`, `@molstar/struct-plugin/packed-files`; the table alone, with no
+reader, `packed-base.ts`): `globalThis.molstarPacked`, a table from the address a file is read from to its bytes
+(`base64`) or to the file beside the page (`file`), written by the page's own script before Mol\* starts. `domPorts()`
+then gives `PackedAssets`, an asset manager that reads the table and asks the network for any other address, so every
+host in a page has it, and what a scene says is unchanged.
 
 - **The policy stays outermost**: an address is judged as with no table, then the table answers. Nothing the plugin
   reads can add to the table.

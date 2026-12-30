@@ -26,6 +26,11 @@ part of somebody's. The README is the element's contract.
 - **One address**: the whole path at an exact version. jsDelivr answers a bare address in place, so a relative chunk of
   it would miss: `any-address.js` (`jsdelivr` in `package.json`, written by the build) imports the whole path. unpkg
   redirects: its field names the file itself.
+- **One plain script too** (`build/mvs-story.global.js`, `molstar.single` with `format: 'iife'`; 2,281 kB gzipped, its
+  bound in `budgets.json`): the same element, all it draws with in it. Why: a page opened from a disk runs no module and
+  finds no chunk. A page from a server has the module, 10 kB until a story comes near.
+- **Files packed with the page** (plugin › Security › Packed files) are read by the address the tag and the story say;
+  from a disk `src` is against `PackedBase`, which stands for the page's folder.
 - **A canvas only near the window**: drawn within a screen of it, let go of over two away, at its step when it is back,
   its last picture in its place meanwhile; what it told is not told again. Why: a browser keeps about 16 contexts, fewer
   on a phone, and takes the oldest without asking. A story in a hidden tab is far too.
