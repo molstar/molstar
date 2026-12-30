@@ -48,9 +48,9 @@ read. Of a MolViewSpec document, every file that it names goes in: structures, p
 changed since; a web host's own (`CNAME`, `.git`) and what you put beside them stay. Files whose names start with a dot,
 keys and `node_modules` are left out of `source/`; of a page given alone (`pack talk.html`), only what it uses goes in.
 
-**For whoever goes on from it**, a package has the app as it was written in `source/`, and `HOW-TO-CHANGE.md` says how
-it is packed again. `--no-source` leaves both out: better where people only open the page, who may take the `index.html`
-in `source/` for it.
+**For whoever goes on from it**, a folder or a zip (one `.html` has neither: keep your own folder) has the app as it was
+written in `source/`, and `HOW-TO-CHANGE.md` says how it is packed again. `--no-source` leaves both out: better where
+people only open the page, who may take the `index.html` in `source/` for it.
 
 **In one file, Mol\* is the light one** where your code names neither a sequence viewer, particles nor WebGPU: the same
 names, a third less. Something missing says so as the page runs, and `--full` has it.
