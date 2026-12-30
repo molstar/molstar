@@ -21,6 +21,7 @@ import { startBytes, startFiles, withPreloadLinks } from './start-closure.mjs';
 import { resolveCopy } from './copy.mjs';
 import { collectLicences, formatLicences, LicencesFile } from './licences.mjs';
 import { getOutputFile } from './outputs.mjs';
+import { pageFileServer } from './page-files.mjs';
 import { getModuleWorkerEntry, getWorkerOptions, getWorkerOutfile, getWorkerSpecs } from './workers.mjs';
 
 const args = process.argv.slice(2).filter((arg) => arg !== '--');
@@ -527,6 +528,7 @@ if (serve) {
   const keyfile = path.join(root, 'dev-key.pem');
   const sslEnabled = fs.existsSync(certfile) && fs.existsSync(keyfile);
   const protocol = sslEnabled ? 'https' : 'http';
+  const pageFile = pageFileServer(root);
   const handler = async (req, res) => {
     try {
       const url = new URL(req.url, `${protocol}://localhost`);
@@ -535,6 +537,17 @@ if (serve) {
       if (vite) {
         const rest = pathname.slice(vite.pkg.path.length + 1).replace(/^\/?(build\/)?/, '');
         res.writeHead(302, { location: `http://localhost:${vite.port}/${rest}${url.search}` }).end();
+        return;
+      }
+      const made = await pageFile(pathname).catch((e) => {
+        console.error(`${pathname}: ${e.message}`);
+        throw e;
+      });
+      if (made) {
+        const type = mime[path.extname(pathname)] ?? 'text/plain';
+        res
+          .writeHead(200, { 'content-type': type, 'content-length': made.length, 'cache-control': 'no-store' })
+          .end(made);
         return;
       }
       const resolved = path.resolve(root, `.${pathname}`);

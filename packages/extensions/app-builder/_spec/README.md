@@ -23,6 +23,7 @@ until it is used: the maker, its templates and the zip are a chunk of the first 
   opens the session from the packed files alone; what it misses is in `gaps`, with why. Why not a list of what a page
   can draw: it would be a second truth, and stale. A gap does not stop the export.
 - **Mol\*'s file** is read from `runtime`, else from jsDelivr at `PLUGIN_VERSION`: a page is drawn by the version that
-  saved its session. None: the export fails, naming the address (`struct.app.no-runtime`). `scripts/deploy.js` puts the
-  files in the app's `page/`; only the app's own page reads them there (`apps/struct-viewer/src/index.ts`), an embedding
-  has jsDelivr's.
+  saved its session. None: the export fails, naming the address (`struct.app.no-runtime`). The dev server
+  (`scripts/esbuild/page-files.mjs`) makes the files from the sources as they are asked for; `scripts/deploy.js` puts
+  the files in the app's `page/`; only the app's own page reads them there (`apps/struct-viewer/src/index.ts`), an
+  embedding has jsDelivr's.
