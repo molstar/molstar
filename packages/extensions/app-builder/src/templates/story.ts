@@ -37,7 +37,7 @@ const Html = (version: string, { title, lead, scene, sources = [] }: StoryPage, 
   </head>
   <body>
     <header>
-      <h1>${escaped(title)}</h1>${lead ? `\n      <p>${escaped(lead)}</p>` : ''}
+      <h1>${escaped(title)}</h1>${lead ? `\n      <p>${escaped(lead)}</p>` : '\n      <!-- <p>What the story is about, in a sentence: beside the title, or under it.</p> -->'}
     </header>
     <mvs-story src="${escaped(scene)}"><p>The story is loading. If nothing comes, save this page to your computer and open it in a browser.</p></mvs-story>
     <footer>${sourceSpans(sources)}

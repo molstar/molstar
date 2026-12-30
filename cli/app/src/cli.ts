@@ -24,6 +24,7 @@ import {
   writePage,
 } from './disk.js';
 import { ExitCode, Failure, messageOf } from './failure.js';
+import { find } from './find.js';
 import { ModuleFile, molstarFiles, ScriptFiles } from './molstar-files.js';
 import { pack, type PackReport } from './pack.js';
 import type { Pressed } from './press.js';
@@ -38,6 +39,7 @@ Makes a web page that uses Mol* stand alone: Mol*, its data and its scripts with
   molstar-app new my-app                    a page to go on from: change it, then
   molstar-app pack my-app -o my-app.zip     all of it, to send or to put on the web
   molstar-app check my-app                  opens it with no network and says what is missing
+  molstar-app find hydrogen bonds           what Mol* has for that: look here before you write it
 
 Steps:
   new <folder>              readable source, a sample to replace by what you want
@@ -66,6 +68,8 @@ Steps:
       --screenshot <file>   a .png of it, and one after each press
       --browser <path>      the browser to use
       --timeout <seconds>   how long it has to draw (default 30)
+  find <words>              the parts, commands and library functions of the installed Mol* for a need; of one name
+                            (focus.set, globalAlign), what it takes
 
 The parts of pack, for an app with a layout or a build of its own:
   runtime <folder>          Mol*'s files, there (--layout, --full, --molstar); --story: those of <mvs-story>
@@ -132,6 +136,7 @@ const Takes: Readonly<Record<string, readonly (keyof Values)[]>> = {
   data: ['layout', 'record', 'browser', 'allow-network'],
   inline: ['output'],
   zip: ['output'],
+  find: [],
 };
 
 interface Said {
@@ -217,6 +222,12 @@ const Steps: Readonly<Record<string, (positionals: readonly string[], values: Va
       ...(width ? { width } : {}),
     });
     return { text: checkWords(report), json: report, code: report.ok ? ExitCode.Ok : ExitCode.Page };
+  },
+
+  async find(positionals) {
+    if (!positionals.length) throw usage('Say what you need: molstar-app find hydrogen bonds');
+    const text = await find(positionals.join(' '));
+    return { text, json: { text } };
   },
 
   async runtime(positionals, values) {
@@ -368,6 +379,7 @@ export function packWords(r: PackReport): string {
   return `${lines.join('\n')}\n`;
 }
 
+const MostChanges = 20;
 /** What a press changed, a line each; what is only hidden, or shown again, is told so. */
 export function changesOf({ now, gone }: Pick<Pressed, 'now' | 'gone'>): string[] {
   const Hidden = ' (hidden)';
@@ -405,7 +417,8 @@ export function checkWords(r: CheckReport): string {
           ? 'the same is shown, and it looks different (the camera, a color, or the page)'
           : 'NOTHING CHANGED';
       lines.push(`  pressed '${p.control}': ${p.problem ? `COULD NOT, ${p.problem}` : said}`);
-      lines.push(...did.slice(0, 10).map((l) => `    ${l}`));
+      lines.push(...did.slice(0, MostChanges).map((l) => `    ${l}`));
+      if (did.length > MostChanges) lines.push(`    and ${did.length - MostChanges} more (--json has all)`);
       if (p.problem === 'there is none' && o.controls.length)
         lines.push(`    there are: ${o.controls.map((c) => `'${c}'`).join(', ')}`);
     }

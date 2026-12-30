@@ -355,7 +355,7 @@ async function look(page: BrowserPage, address: string, origin: string | undefin
     return result.value;
   };
   // (each picture has a few seconds more to say what it shows)
-  const seen = await inTime(evaluate(Look.replaceAll('TIMEOUT', String(timeout))), timeout + 15_000);
+  let seen = await inTime(evaluate(Look.replaceAll('TIMEOUT', String(timeout))), timeout + 15_000);
   if (seen === Late) return none(`The page did not answer in ${timeout / 1000} s: a script of it may run without end`);
   if (o.screenshot) {
     const { data } = await page.send('Page.captureScreenshot', { format: 'png' });
@@ -369,30 +369,37 @@ async function look(page: BrowserPage, address: string, origin: string | undefin
     const { data } = await page.send('Page.captureScreenshot', still);
     await writeOne(o.still, new Uint8Array(Buffer.from(data, 'base64')));
   }
-  const drawn: boolean[] = [];
-  for (const clip of seen.boxes) {
-    if (!(clip.width > 1 && clip.height > 1)) {
-      drawn.push(false);
-      continue;
+  /** Whether each picture has something drawn in it, the page around them hidden. */
+  const drawnIn = async ({ boxes, shows }: any): Promise<boolean[]> => {
+    const drawn: boolean[] = [];
+    for (const clip of boxes) {
+      if (!(clip.width > 1 && clip.height > 1)) {
+        drawn.push(false);
+        continue;
+      }
+      const { data } = await page.send('Page.captureScreenshot', {
+        format: 'png',
+        clip: { ...clip, scale: 1 },
+        captureBeyondViewport: true,
+      });
+      const { colors, most } = await evaluate(Colors(`data:image/png;base64,${data}`));
+      // (the axes and the scale bar are there with nothing between them)
+      const isEmpty = shows[drawn.length]?.text.startsWith('Nothing is shown');
+      drawn.push(!isEmpty && colors > 12 && most < 0.998);
     }
-    const { data } = await page.send('Page.captureScreenshot', {
-      format: 'png',
-      clip: { ...clip, scale: 1 },
-      captureBeyondViewport: true,
+    return drawn;
+  };
+  let drawn = await drawnIn(seen);
+  const tellEmpty = () => {
+    for (const { issues } of seen.shows) for (const i of issues) errors.add(i);
+    drawn.forEach((d, i) => {
+      if (!d && !errors.size)
+        errors.add(
+          `Picture ${i + 1} is empty: ${seen.boxes[i].height > 1 ? 'nothing is drawn in it' : 'its element has no size'}`,
+        );
     });
-    const { colors, most } = await evaluate(Colors(`data:image/png;base64,${data}`));
-    // (the axes and the scale bar are there with nothing between them)
-    const isEmpty = seen.shows[drawn.length]?.text.startsWith('Nothing is shown');
-    drawn.push(!isEmpty && colors > 12 && most < 0.998);
-  }
-  for (const { issues } of seen.shows) for (const i of issues) errors.add(i);
-  if (!seen.boxes.length) errors.add('There is no picture of Mol* in the page');
-  drawn.forEach((d, i) => {
-    if (!d && !errors.size)
-      errors.add(
-        `Picture ${i + 1} is empty: ${seen.boxes[i].height > 1 ? 'nothing is drawn in it' : 'its element has no size'}`,
-      );
-  });
+  };
+  tellEmpty();
   await evaluate('molstarAppBack()');
   const controls: string[] = await evaluate(ControlNames);
   const pressed: Pressed[] = [];
@@ -423,6 +430,18 @@ async function look(page: BrowserPage, address: string, origin: string | undefin
     });
     words = next;
   }
+  // (a page may make its picture only when it is pressed: one behind a still)
+  if (!seen.boxes.length && pressed.length) {
+    const later = await inTime(evaluate(Look.replaceAll('TIMEOUT', String(timeout))), timeout + 15_000);
+    if (later !== Late && later.boxes.length) {
+      seen = later;
+      await evaluate(CanvasesAlone);
+      drawn = await drawnIn(seen);
+      await evaluate('molstarAppBack()');
+      tellEmpty();
+    }
+  }
+  if (!seen.boxes.length) errors.add('There is no picture of Mol* in the page');
   return {
     from,
     ok: !asked.size && !missing.size && !errors.size && drawn.every(Boolean) && !pressed.some((p) => p.problem),
@@ -471,6 +490,9 @@ function nextOf(opened: readonly Opened[], isSource: boolean): string[] {
   }
   if (errors.some((e) => /did not answer in|not ready in time/.test(e)))
     next.add('On a busy or a slow computer it may only need longer: --timeout 120.');
+  const isBehind = (o: Opened) => o.errors.some((e) => e.startsWith('There is no picture')) && !o.pressed.length;
+  if (opened.some((o) => isBehind(o) && o.controls.length))
+    next.add('Where the picture comes only when something is pressed, press it: --press.');
   if (isSource)
     next.add(
       'A browser runs no TypeScript, so this is an app to pack first: molstar-app pack <app> -o <out>, then check <out>.',

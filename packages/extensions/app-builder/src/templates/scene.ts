@@ -73,7 +73,7 @@ const mount = createMount([SavedSession], { config: { settings } });
 
 const view = mount('picture', { session: ${JSON.stringify(scene)} }, { name: document.title });
 
-/** Runs a command of Mol*, in the scene as it is: \`await view.describe({ can: true })\` lists them. */
+/** Runs a command of Mol*, in the scene as it is: \`await view.describe({ can: true })\` lists them, \`{ can: 'focus.set' }\` tells what one takes; \`npx @molstar/app-cli find …\` looks for one by what you need. */
 async function run(command, args = {}) {
   const plugin = await view.plugin;
   const done = await plugin?.commands.run(command, args);

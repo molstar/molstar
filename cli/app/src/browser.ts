@@ -125,8 +125,8 @@ export async function withPage<T>(
         '--disable-sync',
         '--hide-scrollbars',
         '--mute-audio',
-        // a graphics card is not to be counted on
-        '--use-angle=swiftshader',
+        // a graphics card is not to be counted on, but a Mac has one: a picture by software takes seconds a frame
+        `--use-angle=${process.platform === 'darwin' ? 'metal' : 'swiftshader'}`,
         '--enable-unsafe-swiftshader',
         '--window-size=1280,800',
         // (in a container: as root the browser has no sandbox to give, and its shared memory is small)

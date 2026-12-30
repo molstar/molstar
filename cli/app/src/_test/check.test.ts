@@ -66,6 +66,20 @@ describe.skipIf(!browser)('check', () => {
     expect(over.opened[0]).toMatchObject({ ok: false, drawn: [false] });
   });
 
+  it('a picture that is made only when it is pressed: seen after the press, asked for without it', async () => {
+    const page = `<div id="a" style="width:300px;height:200px"></div><button>Turn it in 3D</button><script>
+      document.querySelector('button').onclick = () => {
+        const a = document.getElementById('a'); a.innerHTML = '<canvas width="300" height="200"></canvas>';
+        const c = a.firstChild.getContext('2d'); ${Rainbow}
+        a.molstar = { app: { ready: Promise.resolve({ ok: true }) }, describe: async () => 'structure: 1TUP' };
+      }</script>`;
+    const pressed = await look(page, { from: 'disk', press: ['Turn it in 3D'] });
+    expect(pressed.opened[0]).toMatchObject({ ok: true, shows: ['structure: 1TUP'], drawn: [true], errors: [] });
+    const left = await look(page, { from: 'disk' });
+    expect(left.ok).toBe(false);
+    expect(left.next.join()).toContain('--press');
+  });
+
   it('ends: a dialog is answered, a script without end is told, a name that is no address is a missing file', async () => {
     const dialog = await look(`<script>alert('hello')</script>${picture(Rainbow)}`, { from: 'disk' });
     expect(dialog.ok).toBe(true);

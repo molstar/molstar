@@ -8,6 +8,7 @@ npx @molstar/app-cli new my-app                  # a page to go on from, if you 
 npx @molstar/app-cli pack my-app -o my-app.zip   # all of it
 npx @molstar/app-cli check my-app                # opens a page with no network, says what is missing
 npx @molstar/app-cli check my-app --press 'Show the pocket' --screenshot my-app.png   # and presses that
+npx @molstar/app-cli find hydrogen bonds         # what Mol* has for that, before you write it
 ```
 
 The page is yours: its HTML, its scripts, its look. It needs no build, and is only read.
@@ -19,6 +20,10 @@ The page is yours: its HTML, its scripts, its look. It needs no build, and is on
   mount('picture', structure('1tup', show('cartoon')));
 </script>
 ```
+
+**Before you write something, ask whether Mol\* has it**: `find` looks through the parts, the commands and the functions
+of the installed libraries, and says how each is imported. `find 'align sequences'`, `find 'surface area'`; of one name
+(`find focus.set`, `find globalAlign`) it says what it takes.
 
 **`new` writes readable source**, a sample to replace by what you want: places in a structure with a list beside the
 picture (`--template app`, the default; `places.js` has what it says and shows), or a page around a MolViewSpec story
