@@ -18,7 +18,7 @@ export interface ExhibitState {
 /** `examples/hemoglobin-exhibit`. */
 export const ExhibitPage: PageOf<ExhibitState> = {
   title: 'How blood lets go of oxygen',
-  address: exhibit.folder.address,
+  address: exhibit.modules.address,
   first: { place: 'lungs', view: 'whole' },
   css: `
 html[data-bare] :is(main, #places, footer) { display: none; }

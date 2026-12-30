@@ -64,11 +64,13 @@ export class PackedPage<S = unknown> {
       while (page === this.page) {
         app = [...(page?.querySelectorAll<Shown>('*') ?? [])].find((e) => e.molstar)?.molstar?.app;
         if (app && page && this.of.isFilled(page)) break;
-        await wait(50);
+        await wait(16);
       }
       await app?.ready;
-      // (its first frames)
-      await wait(150);
+      // (its first frames, by the page's own clock)
+      const frame = () => new Promise((r) => page?.defaultView?.requestAnimationFrame(r));
+      await frame();
+      await frame();
     };
     await Promise.race([drawn().catch(() => {}), wait(20_000)]);
     if (page === this.page) this.frame.dataset.shown = '';

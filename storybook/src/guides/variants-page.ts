@@ -21,7 +21,7 @@ export interface VariantsState {
 /** `examples/p53-variants`. */
 export const VariantsPage: PageOf<VariantsState> = {
   title: 'Where p53 breaks',
-  address: variants.folder.address,
+  address: variants.modules.address,
   first: { made: 'all' },
   css: `
 html[data-made='picture'] .data, html[data-made='picture'] header, html[data-made='picture'] footer { display: none; }

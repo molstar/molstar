@@ -70,7 +70,7 @@ guide-slides, variants-slides, publish-slides { display: block; --ink: #14212b; 
 
 /* a whole page of its own, in a window: as wide as on a desk, scaled to its place */
 .gt-window { position: relative; height: 100%; border: 1px solid var(--line); border-radius: 12px; overflow: hidden; background: var(--lift); }
-.gt-window iframe { position: absolute; inset: 0 auto auto 0; border: 0; transform-origin: 0 0; opacity: 0; } .gt-window iframe[data-shown] { opacity: 1; transition: opacity 0.35s ease-out; }
+.gt-window iframe { position: absolute; inset: 0 auto auto 0; border: 0; transform-origin: 0 0; opacity: 0; } .gt-window iframe[data-shown] { opacity: 1; transition: opacity 0.2s ease-out; }
 .gt-window:not(:has([data-shown]))::before { content: 'Loading the app'; position: absolute; inset: 0; display: grid; place-items: center; color: var(--dim); opacity: 0; animation: gt-late 0.3s 0.5s forwards; } @keyframes gt-late { to { opacity: 1; } }
 @media (prefers-reduced-motion: reduce) { .gt-window iframe[data-shown] { transition: none; } }
 .gt-window iframe { color-scheme: light; } [data-msui-theme='dark'] .gt-window iframe { color-scheme: dark; }
