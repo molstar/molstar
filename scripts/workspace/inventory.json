@@ -295,6 +295,12 @@
       "private": true
     },
     {
+      "name": "@molstar/hemoglobin-exhibit-example",
+      "path": "examples/hemoglobin-exhibit",
+      "kind": "example",
+      "private": true
+    },
+    {
       "name": "@molstar/p53-variants-example",
       "path": "examples/p53-variants",
       "kind": "example",

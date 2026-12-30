@@ -8,6 +8,9 @@ the pipeline benchmarks' sources (`tests/src/pipeline`). `ins1.cif`: synthetic, 
 one chain H of nine residues numbered 50, 51, 52, 52A, 52B, 53, 54, 55, 55A, a CA atom per observed residue; a CIF
 parser case.
 
+`2dn1.bcif` and `2dn2.bcif` (hemoglobin with oxygen and without): PDBe's BinaryCIF as above, recorded 2026-12-30; the
+entries of `examples/hemoglobin-exhibit`, packed into the Storybook's guide.
+
 `3cwh-xul-glu181.cif`: the atom_site rows of GLU A 181 and XUL 401 of PDB 3CWH (wwPDB CC0 1.0), recorded 2026-12-28 from
 `https://files.rcsb.org/download/3CWH.cif`: a neutron structure, the protein's hydrogens on carbon typed H and its
 exchangeable ones D, the ligand's all D (5 H, 10 D); the deuterium cases of the chemistry, interaction and selection

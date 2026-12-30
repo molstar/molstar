@@ -185,7 +185,7 @@ to an agent and what came of it.
 | Guide | The situation | The live app, and what each slide adds |
 |---|---|---|
 | **An app of your own around a molecule** | a lab wants its variants looked at, not a viewer | a table of p53's variants: a row lights its residue; a filter of the app's own; a plot by position; a click in the picture finds the row. Parts beside plain scripts, commands where no part says it |
-| **Send it, or put it on the web** | the same app has to reach a class | `check` finds what it still reads; `pack`; the zip opened with no network; one file or modules, both sizes; GitHub Pages step by step; which host for what (§6) |
+| **Send it, or put it on the web** | an exhibit for a school's open day (`examples/hemoglobin-exhibit`) has to run in a hall with no network | `check` finds what it still reads; `pack`; the zip opened with no network; one file or modules, both sizes; GitHub Pages step by step; which host for what (§6) |
 | **Only what the app needs** | a small picture in a page that has to be quick | one scene made three ways (`molstar`, the parts, a canvas), each with its size and what it cannot do |
 | **From the viewer to an app** | a scene with steps, made by hand | exported; opened; its steps by buttons of one's own; a part laid over it |
 

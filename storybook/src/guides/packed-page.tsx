@@ -7,7 +7,7 @@
  */
 
 // The packed app in a window beside the slides: the very page the command made, unchanged. A slide asks for how much of
-// it there is yet and what is picked, and that is done as a reader would, by its own buttons.
+// it there is yet and what is picked, and that is done as a reader would, by its own buttons (`variants-page.ts`, `exhibit-page.ts`).
 
 import { type Child, onCleanup } from '@molstar/ui/dom';
 import { GuideFrame, type SlideOf } from './guide-frame.js';
@@ -17,38 +17,34 @@ const Width = { side: 1000, whole: 1280 };
 /** The least height it fits in without scrolling. */
 const Height = 720;
 
-export interface PageState {
-  /** What is made so far: the picture alone, with the table, with the plot and its filters. */
-  readonly made: 'picture' | 'table' | 'all';
-  readonly filter?: 'all' | 'families' | 'dna' | 'zinc';
-  readonly position?: number;
-  /** On the cover: the picture, with nothing else of the page. */
-  readonly bare?: boolean;
+/** What a guide knows of its app: how a slide's wish is done in it. */
+export interface PageOf<S> {
+  readonly title: string;
+  readonly address: string;
+  readonly first: S;
+  /** Rules of the guide's own: what is not made yet, or not on the cover. */
+  readonly css: string;
+  /** Whether the page has filled itself. */
+  readonly isFilled: (page: Document) => boolean;
+  readonly apply: (page: Document, state: S) => void;
 }
 
-/** Hides what is not made yet. */
-const Growth = `
-html[data-made='picture'] .data, html[data-made='picture'] header, html[data-made='picture'] footer { display: none; }
-html[data-made='picture'] main { grid-template-columns: minmax(0, 1fr); padding: 0; } html[data-made='picture'] .structure { border-radius: 0; }
-html[data-made='picture'] .hint { display: none; }
-html[data-made='table'] :is(#filters, .plot) { display: none; }
-html[data-bare] #card { display: none; } html[data-bare] body { background: var(--stage); }`;
-
-export class PackedPage {
+export class PackedPage<S = unknown> {
   readonly frame = document.createElement('iframe');
-  private state: PageState = { made: 'all' };
+  private state: S;
   private isWide = false;
 
-  constructor(address: string) {
-    this.frame.title = 'Where p53 breaks';
-    this.frame.src = address;
+  constructor(private readonly of: PageOf<S>) {
+    this.state = of.first;
+    this.frame.title = of.title;
+    this.frame.src = of.address;
     this.frame.addEventListener('load', () => {
       const style = this.page!.createElement('style');
-      style.textContent = Growth;
+      style.textContent = of.css;
       this.page!.head.append(style);
       // (the page fills itself once its data is read)
       const filled = new MutationObserver(() => {
-        if (!this.page?.querySelector('#rows tr')) return;
+        if (!this.page || !of.isFilled(this.page)) return;
         filled.disconnect();
         this.apply();
       });
@@ -67,7 +63,7 @@ export class PackedPage {
       let app: { ready?: Promise<unknown> } | undefined;
       while (page === this.page) {
         app = [...(page?.querySelectorAll<Shown>('*') ?? [])].find((e) => e.molstar)?.molstar?.app;
-        if (app && page?.querySelector('#rows tr')) break;
+        if (app && page && this.of.isFilled(page)) break;
         await wait(50);
       }
       await app?.ready;
@@ -82,7 +78,7 @@ export class PackedPage {
     return this.frame.contentDocument;
   }
 
-  show(state: PageState, isWide: boolean) {
+  show(state: S, isWide: boolean) {
     this.state = state;
     this.isWide = isWide;
     this.fit();
@@ -103,21 +99,11 @@ export class PackedPage {
   }
 
   private apply() {
-    const { page } = this;
-    const { made, bare, filter = 'all', position } = this.state;
-    const pill = page?.querySelector<HTMLElement>(`[data-id="${filter}"]`);
-    if (!page || !pill || !page.querySelector('#rows tr')) return;
-    page.documentElement.dataset.made = made;
-    page.documentElement.toggleAttribute('data-bare', !!bare);
-    const isAt = (query: string) => !!page.querySelector(query);
-    if (!isAt(`[data-id="${filter}"][aria-pressed="true"]`)) pill.click();
-    if (position === undefined) page.querySelector<HTMLElement>('#card .close')?.click();
-    else if (!isAt(`tr.selected[data-n="${position}"]`))
-      page.querySelector<HTMLElement>(`tr[data-n="${position}"] button`)?.click();
+    if (this.page && this.of.isFilled(this.page)) this.of.apply(this.page, this.state);
   }
 }
 
-export function PageWindow(props: { page: PackedPage }): Child {
+export function PageWindow(props: { page: Pick<PackedPage, 'frame' | 'fit'> }): Child {
   const box = (<div class="gt-window">{props.page.frame}</div>) as HTMLElement;
   const sized = new ResizeObserver(() => props.page.fit());
   sized.observe(box);
@@ -125,12 +111,13 @@ export function PageWindow(props: { page: PackedPage }): Child {
   return box;
 }
 
+export interface PageSlide<S> extends SlideOf<PackedPage<S>> {
+  readonly app?: S;
+}
+
 /** A guide whose app is the packed page; a slide without a state of it leaves it as it was. */
-export function PackedGuide(props: {
-  slides: readonly (SlideOf<PackedPage> & { readonly app?: PageState })[];
-  address: string;
-}): Child {
-  const page = new PackedPage(props.address);
+export function PackedGuide<S>(props: { slides: readonly PageSlide<S>[]; page: PageOf<S> }): Child {
+  const page = new PackedPage(props.page);
   return (
     <GuideFrame
       slides={props.slides}

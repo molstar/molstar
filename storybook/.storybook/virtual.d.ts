@@ -13,7 +13,7 @@ declare module 'virtual:story-package-previews' {
 }
 
 // packed-app.ts
-declare module 'virtual:packed-app' {
+declare module 'virtual:packed-app/*' {
   const packed: import('./packed-app.js').PackedApp;
   export default packed;
 }

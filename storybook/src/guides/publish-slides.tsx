@@ -9,10 +9,11 @@
 // The guide "Send it, or put it on the web": what goes with a page that uses Mol*, who can open it how, and where to put it.
 // The package, its sizes and the command's words are of the app as it was packed for this Storybook.
 
-import packed from 'virtual:packed-app';
+import packed from 'virtual:packed-app/hemoglobin-exhibit';
 import type { Child } from '@molstar/ui/dom';
 import { Prompt } from './code.js';
-import type { PageSlide } from './variants-slides.js';
+import type { PageSlide } from './packed-page.js';
+import type { ExhibitState } from './exhibit-page.js';
 
 const mb = (bytes: number) => `${(bytes / 1e6).toFixed(1)} MB`;
 
@@ -24,9 +25,15 @@ const Output = (props: { command: string; children: string }): Child => (
   </pre>
 );
 
-/** From a disk in full; from a server it says the same. */
-const firstOf = (checked: string | undefined) =>
-  checked?.replace(/(\n\w[^\n]* opened from a server[^\n]*)[\s\S]*/, '$1\n  …');
+/** What is packed, and how it opens; the advice after it is the next slides'. */
+const packedWords = packed.packed.replace(/(\nIt opens [^\n]*)[\s\S]*/, '$1\n…');
+/** The first lines of what is in the picture; from a server it says the same. */
+const firstOf = (checked: string | undefined) => {
+  const lines = checked?.split('\n');
+  const server = lines?.findIndex((l) => /^\w.* opened from a server/.test(l)) ?? -1;
+  if (!lines || server < 1) return checked;
+  return [...lines.slice(0, Math.min(server, 7)), '    …', lines[server], '    …'].join('\n');
+};
 
 const Link = (props: { to: string; children: string }): Child => (
   <a href={props.to} target="_blank" rel="noreferrer">
@@ -34,21 +41,21 @@ const Link = (props: { to: string; children: string }): Child => (
   </a>
 );
 
-export const PublishSlides: readonly PageSlide[] = [
+export const PublishSlides: readonly PageSlide<ExhibitState>[] = [
   {
     id: 'cover',
     layout: 'cover',
     title: 'Send it, or put it on the web',
-    app: { made: 'picture', bare: true },
+    app: { place: 'lungs', view: 'whole', bare: true },
     body: () => <p class="gt-lead">From a folder on your computer to a page that anyone can open</p>,
     notes:
-      'The app is the one of the guide before, An app of your own around a molecule. Any page that uses Mol* goes the same way, the lesson of the first guide too.',
+      'The app is made for a screen at a school’s open day: how the blood takes oxygen in the lungs and gives it to the muscles. Any page that uses Mol* goes the same way, those of the other two guides too.',
   },
   {
     id: 'missing',
     layout: 'side',
     title: 'The folder is not all of it',
-    app: { made: 'all' },
+    app: { place: 'lungs', view: 'whole' },
     body: () => (
       <>
         <ul class="gt-files">
@@ -59,34 +66,37 @@ export const PublishSlides: readonly PageSlide[] = [
             style.css <span>its look</span>
           </li>
           <li>
-            app.js, plot.js <span>its scripts</span>
+            app.js <span>its script</span>
           </li>
           <li>
-            variants.json <span>its data</span>
+            shapes.json <span>its numbers</span>
           </li>
         </ul>
-        <p>Two things the page needs are not in it: Mol* itself, and the structure 1TUP. Both come over the network.</p>
         <p>
-          And opened by a double click, a browser refuses it even the files that are there: a page from a disk may not
-          read its neighbors.
+          Two things the page needs are not in it: Mol* itself, and the two structures, 2DN1 and 2DN2. They come over
+          the network.
         </p>
-        <Prompt>Pack the app so that my colleagues can open it without installing anything.</Prompt>
+        <p>
+          A school hall often has no network. And opened by a double click, a browser refuses it even the files that are
+          there: a page from a disk may not read its neighbors.
+        </p>
+        <Prompt>Pack the app so that it runs on the screen in the hall, with no network.</Prompt>
       </>
     ),
     notes:
-      'That a page “works here” often means that a small server runs in the background. The agent started it; your colleague has none.',
+      'That a page “works here” often means that a small server runs in the background. The agent started it; the computer in the hall has none.',
   },
   {
     id: 'pack',
     layout: 'side',
     title: 'One command puts everything in',
-    app: { made: 'all', position: 248 },
+    app: { place: 'muscle', view: 'whole' },
     body: () => (
       <>
-        <Output command="npx @molstar/app-cli pack p53-variants -o p53-variants.zip">{packed.packed}</Output>
+        <Output command="npx @molstar/app-cli pack hemoglobin-exhibit -o hemoglobin-exhibit.zip">{packedWords}</Output>
         <p>
-          It read the scripts, found that they ask for 1TUP and variants.json, and packed both under the addresses the
-          code uses. The code did not change, and neither did your folder.
+          It read the script, found that it asks for 2DN1, 2DN2 and shapes.json, and packed all three under the
+          addresses the code uses. The code did not change, and neither did your folder.
         </p>
         <p>The app beside this is that package.</p>
       </>
@@ -98,11 +108,11 @@ export const PublishSlides: readonly PageSlide[] = [
     id: 'check',
     layout: 'side',
     title: 'Try it with no network, before others do',
-    app: { made: 'all', position: 248 },
+    app: { place: 'muscle', view: 'iron' },
     body: () => (
       <>
         <p>An agent cannot see whether a page works on another computer. This opens it with the network cut off:</p>
-        <Output command="npx @molstar/app-cli check p53-site">
+        <Output command="npx @molstar/app-cli check hemoglobin-exhibit">
           {firstOf(packed.checked) ?? `${packed.uncheckable}\n(No browser was there as this guide was built.)`}
         </Output>
         <p>
@@ -112,18 +122,18 @@ export const PublishSlides: readonly PageSlide[] = [
       </>
     ),
     notes:
-      'It opens the page twice, from a disk and from a server, because browsers treat the two differently. It presses no buttons: if a button of yours loads another structure, name that one when you pack, with --data.',
+      'It opens the page twice, from a disk and from a server, because browsers treat the two differently. It presses no buttons: so press each of yours once. A structure whose name your code puts together from pieces is not found when it is packed: name it, with --data.',
   },
   {
     id: 'send',
     layout: 'side',
     title: 'Send it',
-    app: { made: 'all' },
+    app: { place: 'muscle', view: 'gap' },
     body: () => (
       <>
         <p>
-          <a class="gt-download" href={packed.zip.address} download="p53-variants.zip">
-            Download p53-variants.zip, {mb(packed.zip.size)}
+          <a class="gt-download" href={packed.zip.address} download="hemoglobin-exhibit.zip">
+            Download hemoglobin-exhibit.zip, {mb(packed.zip.size)}
           </a>
         </p>
         <p>Write this with it:</p>
@@ -156,7 +166,7 @@ export const PublishSlides: readonly PageSlide[] = [
           <tr>
             <th scope="row">
               A folder or its zip <br />
-              <code>-o p53-variants.zip</code>
+              <code>-o hemoglobin-exhibit.zip</code>
             </th>
             <td data-says="A visitor loads">{mb(packed.folder.gzipped)}</td>
             <td data-says="Opens by a double click:">Yes</td>
@@ -165,7 +175,7 @@ export const PublishSlides: readonly PageSlide[] = [
           <tr>
             <th scope="row">
               One HTML file <br />
-              <code>-o p53-variants.html</code>
+              <code>-o hemoglobin-exhibit.html</code>
             </th>
             <td data-says="A visitor loads">{mb(packed.page.gzipped)}</td>
             <td data-says="Opens by a double click:">Yes</td>
@@ -194,14 +204,14 @@ export const PublishSlides: readonly PageSlide[] = [
     id: 'pages',
     layout: 'side',
     title: 'Put it on the web with GitHub Pages',
-    app: { made: 'all', filter: 'dna' },
+    app: { place: 'lungs', view: 'iron' },
     body: () => (
       <>
         <p>Free, and it stays. All of it works in the browser:</p>
         <ol class="gt-steps">
           <li>
             Unzip the package. On <Link to="https://github.com/new">github.com/new</Link>, make a public repository, for
-            example <code>p53-variants</code>.
+            example <code>hemoglobin-exhibit</code>.
           </li>
           <li>
             Choose “uploading an existing file” and drop in what is <em>inside</em> the folder, so that{' '}
@@ -212,7 +222,7 @@ export const PublishSlides: readonly PageSlide[] = [
             Save.
           </li>
           <li>
-            After a minute or two it is at <code>https://your-name.github.io/p53-variants/</code>.
+            After a minute or two it is at <code>https://your-name.github.io/hemoglobin-exhibit/</code>.
           </li>
         </ol>
         <p>An agent with access to your GitHub can do the same. It should ask you first: a public page is public.</p>
@@ -276,13 +286,13 @@ export const PublishSlides: readonly PageSlide[] = [
     id: 'before',
     layout: 'side',
     title: 'Before you give out the address',
-    app: { made: 'all' },
+    app: { place: 'lungs', view: 'gap' },
     body: () => (
       <>
         <ul class="gt-list">
           <li>Open it on another computer, and on a phone.</li>
           <li>Is every source named on the page itself, with its license?</li>
-          <li>May the data be public? All of it can be downloaded, the table and the structure too.</li>
+          <li>May the data be public? All of it can be downloaded, the numbers and the structures too.</li>
           <li>
             The package has the app’s source, in <code>source/</code>. To leave it out: <code>--no-source</code>.
           </li>

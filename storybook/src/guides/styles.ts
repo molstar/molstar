@@ -75,6 +75,8 @@ guide-slides, variants-slides, publish-slides { display: block; --ink: #14212b; 
 @media (prefers-reduced-motion: reduce) { .gt-window iframe[data-shown] { transition: none; } }
 .gt-window iframe { color-scheme: light; } [data-msui-theme='dark'] .gt-window iframe { color-scheme: dark; }
 .gt-cover .gt-window { border: 0; border-radius: 0; background: none; } .gt-cover:has(.gt-window) .gt-stage { background: #eceff1; } [data-msui-theme='dark'] .gt-cover:has(.gt-window) .gt-stage { background: #1a222a; }
+/* the exhibit is dark in both themes, its cover too */
+:is(publish-slides, [data-msui-theme='dark'] publish-slides) .gt-cover:has(.gt-window) .gt-stage { background: #15090d; --ink: #fff3ee; --dim: #d3b6b0; color: var(--ink); }
 .gt-output { font: 400 0.76em/1.55 var(--mono); background: #131a20; color: #dbe4ea; border-radius: 10px; padding: 1em 1.2em; margin: 0; white-space: pre-wrap; overflow-wrap: anywhere; max-width: 100%; align-self: stretch; }
 .gt-output b { color: #7fe0cf; font-weight: 500; }
 .gt-table { border-collapse: collapse; width: 100%; max-width: 72em; font-size: 0.86em; } .gt-table th, .gt-table td { text-align: left; vertical-align: top; padding: 0.6em 1.6em 0.6em 0; border-bottom: 1px solid var(--line); text-wrap: pretty; }

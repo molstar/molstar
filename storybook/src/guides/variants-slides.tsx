@@ -11,12 +11,8 @@
 
 import type { Child } from '@molstar/ui/dom';
 import { Code, Prompt, Source } from './code.js';
-import type { SlideOf } from './guide-frame.js';
-import type { PackedPage, PageState } from './packed-page.js';
-
-export interface PageSlide extends SlideOf<PackedPage> {
-  readonly app?: PageState;
-}
+import type { PageSlide } from './packed-page.js';
+import type { VariantsState } from './variants-page.js';
 
 const Link = (props: { to: string; children: string }): Child => (
   <a href={props.to} target="_blank" rel="noreferrer">
@@ -24,7 +20,7 @@ const Link = (props: { to: string; children: string }): Child => (
   </a>
 );
 
-export const VariantsSlides: readonly PageSlide[] = [
+export const VariantsSlides: readonly PageSlide<VariantsState>[] = [
   {
     id: 'cover',
     layout: 'cover',

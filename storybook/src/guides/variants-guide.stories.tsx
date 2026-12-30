@@ -7,16 +7,16 @@
  */
 
 import type { Meta, StoryObj } from '@storybook/web-components-vite';
-import packed from 'virtual:packed-app';
 import { type Child, defineElements } from '@molstar/ui/dom';
 import { UiElement } from '@molstar/ui/elements/ui-element';
 import { PackedGuide } from './packed-page.js';
+import { VariantsPage } from './variants-page.js';
 import { VariantsSlides } from './variants-slides.js';
 
 class VariantsGuide extends UiElement<true> {
   static readonly tag = 'variants-slides';
   protected render(): Child {
-    return <PackedGuide slides={VariantsSlides} address={packed.folder.address} />;
+    return <PackedGuide slides={VariantsSlides} page={VariantsPage} />;
   }
 }
 
