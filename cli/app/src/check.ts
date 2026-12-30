@@ -20,6 +20,7 @@ import { isFolder, isIn, readIf, writeOne } from './disk.js';
 import { isEntry } from './entries.js';
 import { ExitCode, Failure } from './failure.js';
 import { molstarAddress } from './molstar-files.js';
+import { ControlNames, findControl, linesOnlyIn, type Pressed, SettledWords } from './press.js';
 import { storyAddress } from './story-files.js';
 
 export type OpenedFrom = 'disk' | 'server';
@@ -32,8 +33,10 @@ export interface CheckOptions {
   readonly browser?: string;
   /** How long it has to draw, ms. */
   readonly timeout?: number;
-  /** Where a picture of it is written, `.png`. */
+  /** Where a picture of it is written, `.png`; one after each press beside it, `-1.png` and on. */
   readonly screenshot?: string;
+  /** Controls to press, in this order: the words on each, or a CSS selector. */
+  readonly press?: readonly string[];
 }
 
 export interface Opened {
@@ -43,6 +46,10 @@ export interface Opened {
   readonly shows: readonly string[];
   /** Whether each has something drawn in it. */
   readonly drawn: readonly boolean[];
+  /** What there is to press, by the words on it. */
+  readonly controls: readonly string[];
+  /** What was pressed, and what it did. */
+  readonly pressed: readonly Pressed[];
   /** What it asked of the network, which it had not. */
   readonly asked: readonly string[];
   /** Files beside the page that are not there. */
@@ -124,7 +131,7 @@ async function open(browser: string, page: string, from: OpenedFrom, o: CheckOpt
     const address = server ? server.address + encodeURIComponent(basename(page)) : pathToFileURL(page).href;
     return await withPage(browser, async (p) => {
       // (whatever hangs, somebody waits for this)
-      const most = 2 * (o.timeout ?? 30_000) + 45_000;
+      const most = 2 * (o.timeout ?? 30_000) + 45_000 + (o.press?.length ?? 0) * 30_000;
       const opened = await inTime(look(p, address, server?.origin, from, o), most);
       if (opened !== Late) return opened;
       throw new Failure(`The browser did not answer in ${most / 1000} s`, ExitCode.Internal);
@@ -206,13 +213,22 @@ const CanvasesAlone = `(() => {
   const style = document.createElement('style');
   style.textContent = 'html{visibility:hidden!important}html,body{background:none!important}';
   document.head.append(style);
+  const were = [];
+  globalThis.molstarAppBack = () => {
+    style.remove();
+    for (const [e, was] of were) was === null ? e.removeAttribute('style') : e.setAttribute('style', was);
+  };
   const visit = (root) => {
     for (const e of root.querySelectorAll('*')) {
       if (e.localName === 'canvas') {
         const { visibility, display } = getComputedStyle(e);
+        were.push([e, e.getAttribute('style')]);
         if (visibility !== 'collapse' && display !== 'none') e.style.setProperty('visibility', 'visible', 'important');
         e.style.setProperty('background', 'none', 'important');
-      } else if (e.style && getComputedStyle(e).visibility === 'visible') e.style.setProperty('visibility', 'hidden', 'important');
+      } else if (e.style && getComputedStyle(e).visibility === 'visible') {
+        were.push([e, e.getAttribute('style')]);
+        e.style.setProperty('visibility', 'hidden', 'important');
+      }
       if (e.shadowRoot) visit(e.shadowRoot);
     }
   };
@@ -291,7 +307,17 @@ async function look(page: BrowserPage, address: string, origin: string | undefin
   const loaded = new Promise<void>((done) => page.on('Page.domContentEventFired', () => done()));
   const none = (error: string): Opened => {
     const all = [...errors, error];
-    return { from, ok: false, shows: [], drawn: [], asked: [...asked], missing: [...missing], errors: all };
+    return {
+      from,
+      ok: false,
+      shows: [],
+      drawn: [],
+      controls: [],
+      pressed: [],
+      asked: [...asked],
+      missing: [...missing],
+      errors: all,
+    };
   };
   if ((await inTime(page.send('Page.navigate', { url: address }), timeout)) !== Late) await inTime(loaded, timeout);
   const evaluate = async (expression: string) => {
@@ -335,11 +361,40 @@ async function look(page: BrowserPage, address: string, origin: string | undefin
         `Picture ${i + 1} is empty: ${seen.boxes[i].height > 1 ? 'nothing is drawn in it' : 'its element has no size'}`,
       );
   });
+  await evaluate('molstarAppBack()');
+  const controls: string[] = await evaluate(ControlNames);
+  const pressed: Pressed[] = [];
+  const shot = async () => (await page.send('Page.captureScreenshot', { format: 'png' })).data as string;
+  let words: string = o.press?.length ? await evaluate(SettledWords) : '';
+  for (const [i, control] of (o.press ?? []).entries()) {
+    const at = await evaluate(findControl(control));
+    if (at.problem) {
+      pressed.push({ control, problem: at.problem, now: [], gone: [], looksChanged: false });
+      continue;
+    }
+    const before = await shot();
+    const mouse = { x: at.x, y: at.y, button: 'left', clickCount: 1 };
+    await page.send('Input.dispatchMouseEvent', { ...mouse, type: 'mousePressed' });
+    await page.send('Input.dispatchMouseEvent', { ...mouse, type: 'mouseReleased' });
+    const next: string = await evaluate(SettledWords);
+    const after = await shot();
+    if (o.screenshot)
+      await writeOne(o.screenshot.replace(/(\.\w+)?$/, `-${i + 1}$1`), new Uint8Array(Buffer.from(after, 'base64')));
+    pressed.push({
+      control,
+      now: linesOnlyIn(next, words),
+      gone: linesOnlyIn(words, next),
+      looksChanged: before !== after,
+    });
+    words = next;
+  }
   return {
     from,
-    ok: !asked.size && !missing.size && !errors.size && drawn.every(Boolean),
+    ok: !asked.size && !missing.size && !errors.size && drawn.every(Boolean) && !pressed.some((p) => p.problem),
     shows: seen.shows.map((s: { text: string }) => s.text),
     drawn,
+    controls,
+    pressed,
     asked: [...asked],
     missing: [...missing],
     errors: [...errors],

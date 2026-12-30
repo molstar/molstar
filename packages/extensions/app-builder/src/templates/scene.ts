@@ -76,7 +76,10 @@ const view = mount('picture', { session: ${JSON.stringify(scene)} }, { name: doc
 /** Runs a command of Mol*, in the scene as it is: \`await view.describe({ can: true })\` lists them. */
 async function run(command, args = {}) {
   const plugin = await view.plugin;
-  return plugin?.commands.run(command, args);
+  const done = await plugin?.commands.run(command, args);
+  // (a command that could not says so here, it does not throw)
+  if (done && !done.ok) console.error(\`\${command}: \${done.message}\`);
+  return done;
 }
 
 /** Where the picture starts. */
@@ -112,6 +115,10 @@ $('back').onclick = () => {
 
 // To go on from here: a button of your own that goes to a residue, in the numbers of the paper
 //   button.onclick = () => run('camera.frame', { target: 'chain A and resi 57' });
+// Sticks (balls and sticks, in its words) around a place, to be taken away again:
+//   const { value } = await run('component.add', { target: 'resn CYS', label: 'Cysteines' });
+//   await run('representation.set', { target: 'resn CYS', type: 'ball-and-stick' });
+//   await run('component.set-visibility', { ref: value.ref, visible: false });
 `;
 
 const Style = `/* The look: change the colors and the font here first. */

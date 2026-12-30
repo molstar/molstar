@@ -57,7 +57,9 @@ Steps:
       --molstar <folder>    another version's build/view
   check <page or folder>    in an installed Chrome, Chromium or Edge
       --from <disk|server>  default both
-      --screenshot <file>   a .png of it
+      --press <words>       presses what has these words on it (or a CSS selector) and says what that did; repeatable,
+                            in order
+      --screenshot <file>   a .png of it, and one after each press
       --browser <path>      the browser to use
       --timeout <seconds>   how long it has to draw (default 30)
 
@@ -72,6 +74,16 @@ Every step: --json (what it did, for a program), -h.
 Exit codes: 0 done; 1 the page is not whole; 2 usage; 3 no browser; 4 a file or an address could not be read or
 written; 5 an internal error.
 `;
+
+/** What one step takes, out of the whole. */
+export function helpOf(step: string | undefined): string {
+  const lines = Usage.split('\n');
+  const first = step ? lines.findIndex((l) => l.startsWith(`  ${step} <`)) : -1;
+  if (first < 0) return Usage;
+  const more = lines.slice(first + 1).findIndex((l) => !l.startsWith('   '));
+  const own = lines.slice(first, first + 1 + more).map((l) => l.replace(/^ {2}/, ''));
+  return `Usage: molstar-app ${own.join('\n')}\n\nAlso --json (what it did, for a program). molstar-app --help lists every step.\n`;
+}
 
 export interface CliIo {
   readonly out: (text: string) => void;
@@ -95,6 +107,7 @@ const Options = {
   scene: { type: 'string' },
   from: { type: 'string' },
   screenshot: { type: 'string' },
+  press: { type: 'string', multiple: true },
   browser: { type: 'string' },
   timeout: { type: 'string' },
   json: { type: 'boolean' },
@@ -108,7 +121,7 @@ const parse = (argv: readonly string[]) => parseArgs({ args: [...argv], options:
 const Takes: Readonly<Record<string, readonly (keyof Values)[]>> = {
   new: ['template', 'scene'],
   pack: ['output', 'layout', 'data', 'record', 'browser', 'allow-network', 'no-source', 'full', 'molstar', 'condition'],
-  check: ['from', 'screenshot', 'browser', 'timeout'],
+  check: ['from', 'press', 'screenshot', 'browser', 'timeout'],
   runtime: ['layout', 'full', 'molstar', 'story'],
   data: ['layout', 'record', 'browser', 'allow-network'],
   inline: ['output'],
@@ -148,7 +161,7 @@ const Steps: Readonly<Record<string, (positionals: readonly string[], values: Va
     const folder = one(positionals, 'folder');
     const { scene, template = scene ? 'story' : 'app' } = values;
     if (template !== 'app' && template !== 'story') throw usage(`--template is app or story, not '${template}'`);
-    if (scene && template !== 'story') throw usage('--scene is for --template story');
+    if (scene && template !== 'story') throw usage('--scene makes a page of its own kind: leave --template out');
     const files = [...(await newStep(folder, template, scene)).keys()].sort();
     const first = {
       app: 'places.js has what it says and shows: change that first. app.js is how it works, style.css how it looks.',
@@ -191,6 +204,7 @@ const Steps: Readonly<Record<string, (positionals: readonly string[], values: Va
       ...(from ? { from: from as OpenedFrom } : {}),
       ...(values.browser ? { browser: values.browser } : {}),
       ...(values.screenshot ? { screenshot: values.screenshot } : {}),
+      ...(values.press ? { press: values.press } : {}),
     });
     return { text: checkWords(report), json: report, code: report.ok ? ExitCode.Ok : ExitCode.Page };
   },
@@ -303,7 +317,7 @@ const Steps: Readonly<Record<string, (positionals: readonly string[], values: Va
 const LightWords = 'The light file: no sequence viewer, particles or WebGPU (--full has them)';
 
 const MolstarWords = {
-  'ready-made': 'the ready-made file',
+  'ready-made': 'the ready-made file, read in place of its CDN address (nothing to change in the app)',
   bundled: 'only what the app imports of its packages',
   none: "none beside what the app's own scripts have",
 };
@@ -312,8 +326,8 @@ export function packWords(r: PackReport): string {
   // (of the ready-made modules 2.2 of 4.2 MB are loaded until a first cartoon is drawn)
   const visitor =
     r.layout === 'modules' && r.molstar === 'ready-made'
-      ? `for a visitor, about half of it before the first picture`
-      : 'for a visitor';
+      ? `for a visitor to load, compressed, about half of it before the first picture`
+      : 'for a visitor to load, compressed';
   const lines = [
     `${r.out} (${sizeWord(r.size)}; ${sizeWord(r.gzipped)} ${visitor})`,
     ...(r.story ? ['  <mvs-story>: its own file, with the Mol* it draws with'] : []),
@@ -340,7 +354,7 @@ export function packWords(r: PackReport): string {
       : 'It opens from a server only (--layout file for a double click).',
     isZip ? 'Next: unzip it, then `molstar-app check <the folder>`.' : `Next: molstar-app check ${r.out}`,
     `To send it: ${/\.html?$/i.test(r.out) ? 'many mail systems refuse an .html, so zip it first' : isZip ? '"unzip it, then open index.html"' : 'zip it'}. To put it on the web: https://app.netlify.com/drop is quickest, https://docs.github.com/pages stays (https://molstar.org/docs/v6/start/on-the-web/);`,
-    `everybody can read what is there, ${/\.html?$/i.test(r.out) ? 'the data too' : 'the data and source/ too (--no-source)'}.`,
+    `everybody can read what is there, ${r.source.length && !/\.html?$/i.test(r.out) ? 'the data and source/ too (--no-source)' : 'the data too'}.`,
   );
   return `${lines.join('\n')}\n`;
 }
@@ -360,14 +374,35 @@ export function checkWords(r: CheckReport): string {
     );
     if (!o.shows.length && o.drawn.length)
       lines.push(`  ${o.drawn.filter(Boolean).length} of ${o.drawn.length} canvases drawn`);
+    for (const p of o.pressed) {
+      const did = [...p.now.map((l) => `+ ${l}`), ...p.gone.map((l) => `- ${l}`)];
+      const said = did.length
+        ? 'the picture shows'
+        : p.looksChanged
+          ? 'the same is shown, and it looks different (the camera, a color, or the page)'
+          : 'NOTHING CHANGED';
+      lines.push(`  pressed '${p.control}': ${p.problem ? `COULD NOT, ${p.problem}` : said}`);
+      lines.push(...did.slice(0, 10).map((l) => `    ${l}`));
+      if (p.problem === 'there is none' && o.controls.length)
+        lines.push(`    there are: ${o.controls.map((c) => `'${c}'`).join(', ')}`);
+    }
     for (const a of o.asked) lines.push(`  asked the network for ${a}`);
     for (const m of o.missing) lines.push(`  not beside the page: ${m}`);
     for (const e of o.errors) lines.push(`  error: ${e}`);
   }
   for (const n of r.notes) lines.push(`note: ${n}`);
   if (r.next.length) lines.push('', 'Next:', ...r.next.map((n) => `  ${n}`));
-  else if (r.ok)
-    lines.push('Buttons were not pressed: what a press reads or shows is yours to try (--data packs what it reads).');
+  else if (r.ok && !r.opened.some((o) => o.pressed.length)) {
+    const names = r.opened[0]?.controls ?? [];
+    lines.push(
+      names.length
+        ? `Nothing was pressed. There are ${names.map((c) => `'${c}'`).join(', ')}: try them with ${names
+            .slice(0, 2)
+            .map((c) => `--press '${c.replaceAll("'", "'\\''")}'`)
+            .join(' ')} (rows, too, by their words).`
+        : "Nothing was pressed: what has words on it, a row of a table too, is tried with --press '<the words>'.",
+    );
+  }
   return `${lines.join('\n')}\n`;
 }
 
@@ -377,7 +412,7 @@ export async function main(argv: readonly string[], io: CliIo = stdio): Promise<
     const { values, positionals } = parseIt(argv);
     const [name, ...rest] = positionals;
     if (values.help || name === 'help' || name === undefined) {
-      io[name === undefined && !values.help ? 'err' : 'out'](Usage);
+      io[name === undefined && !values.help ? 'err' : 'out'](helpOf(name === 'help' ? rest[0] : name));
       return name === undefined && !values.help ? ExitCode.Usage : ExitCode.Ok;
     }
     const step = Object.hasOwn(Steps, name) ? Steps[name] : undefined;

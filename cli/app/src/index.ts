@@ -7,6 +7,7 @@
 // The steps of `molstar-app` as functions, for a build script of one's own.
 
 export { check, type CheckOptions, type CheckReport, type Opened, type OpenedFrom } from './check.js';
+export type { Pressed } from './press.js';
 export { checkWords, packWords } from './cli.js';
 export { dataStep, type DataStep } from './data.js';
 export type { EntryReader } from './entries.js';

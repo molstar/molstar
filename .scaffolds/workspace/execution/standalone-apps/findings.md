@@ -125,6 +125,22 @@ labels), a water button. Done with the folder and the page alone, `check` passes
 - The hosts' pages read again (2026-12-30): Netlify does not say how long an unclaimed drop stays; Cloudflare points new
   static sites to Workers; GitLab's limited access has to be allowed by the instance's administrator.
 
+### EVAL-2, first set (2026-12-30, 14 runs: seven tasks, one each of Haiku and Sonnet)
+
+**12 of 14**: 11 by the judge, `small-sonnet` by eye. Not done: `build-haiku` stopped to ask before it downloaded 1TUP (a rule of the
+session it ran in, not of ours) after it had taken the harder way; `story-haiku` left its screenshot and log beside the one file asked for.
+Not clean, as before: one listed file names of the whole disk; all saw this repository's instructions.
+
+- **`check` pressed no buttons**: four wrote a browser script of their own, one used a script it had, three left it to the person. Now `--press`.
+- **`pack` did not say that it replaces the CDN address**: three Haiku runs changed the import by hand first, two Sonnet runs wondered. Said now.
+- **A build of one's own** was shown nowhere from end to end. In the README now, and the map no longer says "a bundler's setup" is not needed.
+- **A command that fails says nothing**: the scene template's `run` tells the console, which `check` reports. The template shows sticks that
+  are taken away again; `scene-haiku` took 109 calls to find that.
+- `<step> --help` gave the whole help; "for a visitor" did not say compressed; `--no-source` was advised to who had given it.
+- One report of a run was wrong about itself (its count of calls, a flag "needed" that was never left out): judge the page, not the report.
+- **Open**: modules name about 90 kB of particles and 155 kB of a second backend for the first picture; `camera.frame` has no margin;
+  `check` moves no slider.
+
 ## Found in passing
 
 - `MVSData.toMVSX` leaves out what a text names (`![](a.png)`, `!play-audio`) and the animation's addresses, and throws at

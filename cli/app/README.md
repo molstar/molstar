@@ -7,6 +7,7 @@ be sent to somebody, opened by a double click with no network, or put on any web
 npx @molstar/app-cli new my-app                  # a page to go on from, if you have none
 npx @molstar/app-cli pack my-app -o my-app.zip   # all of it
 npx @molstar/app-cli check my-app                # opens a page with no network, says what is missing
+npx @molstar/app-cli check my-app --press 'Show the pocket' --screenshot my-app.png   # and presses that
 ```
 
 The page is yours: its HTML, its scripts, its look. It needs no build, and is only read.
@@ -24,16 +25,16 @@ picture (`--template app`, the default; `places.js` has what it says and shows),
 (`--template story`; your own with `--scene my.mvsj`). `--scene` takes a scene saved from the viewer too (`.molsx`,
 `.molsj`): its snapshots are the steps; one with none gets a page with a button for each saved view.
 
-`pack` bundles its scripts (TypeScript, npm packages, imports by address), brings in outside styles and pictures, and
-packs the entries, addresses and files its code names. What a script puts together as it runs is not found by reading
-it: `check` names it, and `--data` packs it; `--record` runs the app once in a browser with its network, presses its
-buttons, and packs what it read. Of a MolViewSpec document, every file that it names goes in: structures, pictures and
-sounds.
+**An import from the CDN stays as it is**: `pack` puts the installed Mol\* in its place. `pack` bundles its scripts
+(TypeScript, npm packages, imports by address), brings in outside styles and pictures, and packs the entries, addresses
+and files its code names. What a script puts together as it runs is not found by reading it: `check` names it, and
+`--data` packs it; `--record` runs the app once in a browser with its network, presses its buttons, and packs what it
+read. Of a MolViewSpec document, every file that it names goes in: structures, pictures and sounds.
 
 | You want                                | Do                                                                          |
 | --------------------------------------- | --------------------------------------------------------------------------- |
 | to send it                              | `pack my-app -o my-app.zip`; "unzip it, then open index.html"               |
-| one file                                | `pack my-app -o my-app.html`                                                |
+| one file                                | `pack my-app -o my-app.html`; many mail systems refuse an `.html`: zip it   |
 | a web site with a quicker first picture | `pack my-app -o site --layout modules`; opens from a server only            |
 | a MolViewSpec story by itself           | `pack my.mvsj -o my-story` (or `.mvsx`): it gets a page                     |
 | a scene saved from the viewer           | `pack my.molsx -o my-scene`: a page around it, or its snapshots as a story  |
@@ -64,8 +65,31 @@ names, a third less. Something missing says so as the page runs, and `--full` ha
 | `createStructCanvas` of `@molstar/struct-viewer/canvas`: Mol\*'s own look, no `show` or `color` | 1.8 MB |
 
 `check` needs an installed Chrome, Chromium or Edge. It tells what each picture shows in words, whether anything is
-drawn in it, and the step for each thing missing. It presses no buttons, so data that a press reads is yours to name
-(`--data`) or to record (`--record`, which leaves alone what sends a form and what is in a shadow root).
+drawn in it, and the step for each thing missing. `--press '<words>'`, as often as there is something to press, presses
+the button, the row or the tab with those words and says what the picture shows then; with `--screenshot page.png` there
+is a `page-1.png` after the first press, and so on. Without it nothing is pressed, and data that only a press reads is
+not missed: press it, name it to `pack` (`--data`), or record it (`--record`, which leaves alone what sends a form and
+what is in a shadow root). A slider is yours to try. Keep these pictures outside of the folder you hand over.
+
+**A build of your own** (Vite, say) goes one of two ways. Build it, then pack what it made: `pack dist -o site`. Or keep
+the build whole, with Mol\* from npm in it, and give it the data only:
+
+```sh
+npx @molstar/app-cli data public/data 1tup --layout modules   # what the app names: entries, addresses, files
+```
+
+```html
+<!-- index.html: the line that the command said, before the app's own script -->
+<script src="./data/files.js"></script>
+<script type="module" src="/src/main.js"></script>
+```
+
+In the app it stays `structure('1tup')`, read from that folder now. With `base: './'` in `vite.config.js` the site works
+in any folder of a server.
+
+**While Mol\* loads**, a slow line shows an empty box for some seconds. A still of the first view fills it:
+`check my-app --screenshot still.png`, cut to the picture, then
+`#picture { background: url(still.jpg) center / cover }`. Take it again when the first view changes.
 
 **The first version is a start.** Before you call it done, press every button, turn the picture, and look at it on a
 phone's width. Easily missed: a way back to the whole picture after a click that zooms in, which says so

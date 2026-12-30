@@ -11,10 +11,12 @@ import { tmpdir } from 'node:os';
 import { dirname, join } from 'node:path';
 import { runInNewContext } from 'node:vm';
 import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it } from 'vitest';
-import { main } from '../cli.js';
+import type { Opened } from '../check.js';
+import { checkWords, helpOf, main } from '../cli.js';
 import { findData } from '../data.js';
 import { molstarAddress } from '../molstar-files.js';
 import { pack, type PackOptions } from '../pack.js';
+import { linesOnlyIn } from '../press.js';
 
 // The steps on apps in a folder, with a small stand-in for Mol*'s file and for the databases: no network, no browser
 // (`check` runs one: `check.test.ts`).
@@ -670,5 +672,42 @@ describe('new', () => {
     expect(await readdir(join(folder, 'out'))).not.toContain('source');
     await packIt({ out: join(folder, 'two') });
     expect(await read('two/source/HOW-TO-CHANGE.md')).toBe('mine');
+  });
+});
+
+describe('the words of the command', () => {
+  it('a step has a help of its own', () => {
+    expect(helpOf('new')).toContain('--scene');
+    expect(helpOf('new')).not.toContain('--layout');
+    expect(helpOf('check')).toContain('--press');
+    expect(helpOf('zip')).toContain('a .zip of it');
+    expect(helpOf(undefined)).toContain('Steps:');
+  });
+
+  it('what a press did is told, and what there is to press when nothing was', () => {
+    const opened: Opened = {
+      from: 'disk',
+      ok: true,
+      shows: ['structure: 1CRN'],
+      drawn: [true],
+      controls: ["Step's view", 'Sticks'],
+      pressed: [],
+      asked: [],
+      missing: [],
+      errors: [],
+    };
+    const words = (o: Partial<Opened>) => checkWords({ ok: true, opened: [{ ...opened, ...o }], notes: [], next: [] });
+    expect(words({})).toContain(`--press 'Step'\\''s view' --press 'Sticks'`);
+    const press = { control: 'Sticks', now: [], gone: [], looksChanged: false };
+    expect(words({ pressed: [{ ...press, now: ['representation: Line'] }] })).toContain('+ representation: Line');
+    expect(words({ pressed: [press] })).toContain('NOTHING CHANGED');
+    expect(words({ pressed: [{ ...press, problem: 'there is none' }] })).toContain(
+      "there are: 'Step's view', 'Sticks'",
+    );
+  });
+
+  it('lines are compared as often as they are there', () => {
+    expect(linesOnlyIn('a\nb\n  b', 'b')).toEqual(['a', 'b']);
+    expect(linesOnlyIn('b\nb', 'b')).toEqual(['b']);
   });
 });
