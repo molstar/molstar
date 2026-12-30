@@ -96,8 +96,10 @@ npx @molstar/app-cli data public/data 1tup --layout modules   # what the app nam
 <script type="module" src="/src/main.js"></script>
 ```
 
-Add `molstar` to the `dependencies` of its `package.json`. In the app it stays `structure('1tup')`, read from that
-folder now. With `base: './'` in `vite.config.js` the site works in any folder of a server.
+Here the import has to name the package: `import { mount } from 'molstar'`, not the CDN's address, with `molstar` in the
+`dependencies` of its `package.json`. (Vite warns that `files.js` "can't be bundled": it is copied as it is, which is
+right.) In the app it stays `structure('1tup')`, read from that folder now. With `base: './'` in `vite.config.js` the
+site works in any folder of a server.
 
 **While Mol\* loads**, a slow line shows an empty box for some seconds. A still of the first view fills it:
 `check my-app --still my-app/still.webp`, then `#picture { background: url(still.webp) center / cover }`, and pack
