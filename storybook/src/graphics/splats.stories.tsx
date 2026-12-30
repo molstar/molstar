@@ -23,6 +23,7 @@ import { MeshBuilder } from '@molstar/graphics/geo/geometry/mesh/mesh-builder';
 import * as Shape from '@molstar/graphics/geo/shape/shape';
 import { ShapeRepresentation } from '@molstar/graphics/repr/shape/representation';
 import { GaussianSplats } from '@molstar/graphics/geo/geometry/gaussian-splats/gaussian-splats';
+import { check, color, group, select, slider } from './page.js';
 import { makeVolume, type Volume, type VolumeKind, Volumes } from './splat-volumes.js';
 
 interface Settings {
@@ -340,39 +341,6 @@ class SplatsPage extends HTMLElement {
     form.className = 'sl-form';
     const { s } = this;
 
-    const select = <T extends string>(name: string, options: Record<T, string>, value: T, set: (v: T) => void) => {
-      const el = document.createElement('select');
-      for (const [k, text] of Object.entries<string>(options)) el.add(new Option(text, k, false, k === value));
-      el.addEventListener('change', () => set(el.value as T));
-      return labelled(name, el);
-    };
-    const slider = (
-      name: string,
-      [min, max, step]: [number, number, number],
-      value: number,
-      set: (v: number) => void,
-      show = (v: number) => `${v}`,
-    ) => {
-      const el = document.createElement('input');
-      Object.assign(el, { type: 'range', min, max, step, value });
-      const out = document.createElement('output');
-      out.textContent = show(value);
-      el.addEventListener('input', () => {
-        out.textContent = show(el.valueAsNumber);
-        set(el.valueAsNumber);
-      });
-      return labelled(name, el, out);
-    };
-    const check = (name: string, value: boolean, set: (v: boolean) => void) => {
-      const el = document.createElement('input');
-      Object.assign(el, { type: 'checkbox', checked: value });
-      el.addEventListener('change', () => set(el.checked));
-      const label = document.createElement('label');
-      label.className = 'check';
-      label.append(el, name);
-      return label;
-    };
-
     form.append(
       select('Splats', { both: 'Side by side', sorted: 'Sorted', light: 'Adding light' }, s.shown, (v) => {
         s.shown = v;
@@ -393,17 +361,8 @@ class SplatsPage extends HTMLElement {
         (v) => Math.round(10 ** v).toLocaleString('en'),
       ),
       ...s.windows.map((w, i) => {
-        const set = document.createElement('fieldset');
-        const legend = document.createElement('legend');
-        legend.textContent = ['Filaments', 'Nucleus', 'Vesicles'][i];
-        const color = document.createElement('input');
-        Object.assign(color, { type: 'color', value: Color.toHexStyle(s.colors[i]) });
-        color.addEventListener('input', () => {
-          s.colors[i] = Color(parseInt(color.value.slice(1), 16));
-          void this.update();
-        });
-        set.append(
-          legend,
+        return group(
+          ['Filaments', 'Nucleus', 'Vesicles'][i],
           ofLight(
             slider('Black at', [0, 1, 0.005], w[0], (v) => {
               w[0] = v;
@@ -416,9 +375,11 @@ class SplatsPage extends HTMLElement {
               void this.update();
             }),
           ),
-          labelled('Color', color),
+          color('Color', s.colors[i], (v) => {
+            s.colors[i] = v;
+            void this.update();
+          }),
         );
-        return set;
       }),
       check('A surface through it', s.surface, (v) => {
         s.surface = v;
@@ -448,12 +409,6 @@ class SplatsPage extends HTMLElement {
     );
     return form;
   }
-}
-
-function labelled(name: string, ...content: HTMLElement[]) {
-  const label = document.createElement('label');
-  label.append(name, ...content);
-  return label;
 }
 
 /** A setting of the light alone */
