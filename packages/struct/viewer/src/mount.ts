@@ -9,7 +9,6 @@
 
 import type { ReadonlyState } from '@molstar/core/reactive';
 import {
-  type AssetManagerProvider,
   type CanvasHost,
   type ClickEvent,
   codedError,
@@ -39,7 +38,7 @@ import { type CanvasBackground, createStructCanvas, failed, type StructCanvas } 
 import { firstTouch, pageConfig, pageScrolls } from './mount-input.js';
 import { nameCanvas, pageKeys } from './page-keys.js';
 import { followBehind } from './page-background.js';
-import { any, boolean, checkShape, choice, fields, fn, isPlain, string } from './shape.js';
+import { any, boolean, checkShape, choice, fields, isPlain, string } from './shape.js';
 
 // one import for a page: what says a scene beside what shows it
 export { createMVSBuilder } from '@molstar/mvs-builder/tree/mvs/mvs-builder';
@@ -149,8 +148,6 @@ export interface CreateMountOptions {
   readonly config?: StructPluginSpec['config'];
   /** Default the page's (`domCanvasHost`): a test's. */
   readonly canvasHost?: (element: HTMLElement) => CanvasHost;
-  /** As `createStructCanvas`'s. */
-  readonly assets?: AssetManagerProvider;
 }
 
 /** What a mounted element has (`element.molstar`), for who looks at the page from outside. */
@@ -258,10 +255,7 @@ async function haveGiven<P>(field: More, given: PartsGiven<P> | undefined): Prom
   return [given as P];
 }
 
-const FlavorShape = fields<CreateMountOptions>(
-  { features: any, extensions: any, config: any, canvasHost: any, assets: fn },
-  {},
-);
+const FlavorShape = fields<CreateMountOptions>({ features: any, extensions: any, config: any, canvasHost: any }, {});
 
 /** The scenes' shared specs and flavor made into a page's one call. */
 export function createMount<const S extends readonly SceneSpec<any>[]>(
@@ -607,7 +601,7 @@ class MountedView<T> implements View<T> {
   /** A microtask after the first scene: one mounted and disposed at once (React's strict mode) makes none. */
   async #make(needs: Pick<StructPluginSpec, 'features' | 'extensions'> | undefined): Promise<StructPlugin> {
     this.#canvas ??= (async () => {
-      const { config, canvasHost, assets } = this.flavor;
+      const { config, canvasHost } = this.flavor;
       const [features, extensions] = await Promise.all([
         haveGiven('features', this.flavor.features),
         haveGiven('extensions', this.flavor.extensions),
@@ -628,7 +622,6 @@ class MountedView<T> implements View<T> {
         },
         ...(background === undefined ? {} : { background }),
         ...(canvasHost ? { canvasHost } : {}),
-        ...(assets ? { assets } : {}),
       });
       const { plugin } = canvas;
       if (!this.#disposed) {

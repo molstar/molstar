@@ -1,0 +1,60 @@
+// @module-tag heavy
+
+/**
+ * Copyright (c) 2026 mol* contributors, licensed under MIT, See LICENSE file for more info.
+ *
+ * @author David Sehnal <david.sehnal@gmail.com>
+ */
+
+import { mkdtemp, readFile, rm, writeFile } from 'node:fs/promises';
+import { tmpdir } from 'node:os';
+import { join } from 'node:path';
+import { afterAll, beforeAll, describe, expect, it } from 'vitest';
+import { findBrowser } from '../browser.js';
+import { check } from '../check.js';
+
+// `check` in an installed browser (skipped without one): what it says of pages that are whole and of ones that are not.
+// The picture is a stand-in that says what Mol*'s own element says.
+
+const browser = await findBrowser().catch(() => undefined);
+const picture = (
+  draws: string,
+) => `<div id="a" style="width:300px;height:200px"><canvas width="300" height="200"></canvas></div>
+<script>const a = document.getElementById('a'); const c = a.firstChild.getContext('2d'); ${draws}
+a.molstar = { app: { ready: Promise.resolve({ ok: true }) }, describe: async () => 'structure: 1TUP' }</script>`;
+const Rainbow = `for (let i = 0; i < 300; i++) { c.fillStyle = 'hsl(' + i + ' 90% 50%)'; c.fillRect(i, 20, 1, 150) }`;
+
+describe.skipIf(!browser)('check', () => {
+  let folder: string;
+  beforeAll(async () => void (folder = await mkdtemp(join(tmpdir(), 'molstar-app-check-'))));
+  afterAll(() => rm(folder, { recursive: true, force: true }));
+  const look = async (html: string, o = {}) => {
+    await writeFile(join(folder, 'index.html'), `<!DOCTYPE html>${html}`);
+    return check({ page: folder, timeout: 8000, ...o });
+  };
+
+  it('a whole page is whole from a disk and from a server, its picture drawn, a screenshot of it', async () => {
+    const report = await look(picture(Rainbow), { screenshot: join(folder, 'a.png') });
+    expect(report.opened).toMatchObject([
+      { from: 'disk', ok: true, shows: ['structure: 1TUP'], drawn: [true], errors: [] },
+      { from: 'server', ok: true, drawn: [true] },
+    ]);
+    expect((await readFile(join(folder, 'a.png'))).subarray(1, 4).toString()).toBe('PNG');
+  });
+
+  it('what it asks of the network, what is not beside it and what failed, each with a step', async () => {
+    const report = await look(
+      `<img src="gone.png">${picture(Rainbow)}<script>fetch('https://db.org/1abc.cif').catch(() => {}); null.x</script>`,
+      { from: 'server' },
+    );
+    expect(report.ok).toBe(false);
+    expect(report.opened[0]).toMatchObject({ asked: ['https://db.org/1abc.cif'], missing: ['gone.png'] });
+    expect(report.opened[0].errors[0]).toMatch(/TypeError/);
+    expect(report.next[0]).toContain(`--data 'https://db.org/1abc.cif'`);
+  });
+
+  it('an empty picture is told, though nothing failed', async () => {
+    const report = await look(picture(''), { from: 'disk' });
+    expect(report.opened[0]).toMatchObject({ ok: false, drawn: [false], errors: [expect.stringContaining('empty')] });
+  });
+});

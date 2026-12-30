@@ -1,0 +1,310 @@
+/**
+ * Copyright (c) 2026 mol* contributors, licensed under MIT, See LICENSE file for more info.
+ *
+ * @author David Sehnal <david.sehnal@gmail.com>
+ */
+
+// `check`: a page opened with no network, as somebody will who was sent it. What it asked for, what failed, and whether
+// there is a picture, in words: who asks may see none.
+
+import { createServer } from 'node:http';
+import { createReadStream } from 'node:fs';
+import { stat } from 'node:fs/promises';
+import type { AddressInfo } from 'node:net';
+import { basename, dirname, join, resolve } from 'node:path';
+import { pathToFileURL } from 'node:url';
+import { mediaType, tagsOf } from '@molstar/app-export-extension';
+import { type BrowserPage, findBrowser, withPage } from './browser.js';
+import { isFolder, isIn, readIf, writeOne } from './disk.js';
+import { isEntry } from './entries.js';
+import { ExitCode, Failure } from './failure.js';
+import { molstarAddress } from './molstar-files.js';
+
+export type OpenedFrom = 'disk' | 'server';
+
+export interface CheckOptions {
+  /** A folder with an `index.html`, or a page. */
+  readonly page: string;
+  /** Default both, but for a page of modules, which only a server gives. */
+  readonly from?: OpenedFrom;
+  readonly browser?: string;
+  /** How long it has to draw, ms. */
+  readonly timeout?: number;
+  /** Where a picture of it is written, `.png`. */
+  readonly screenshot?: string;
+}
+
+export interface Opened {
+  readonly from: OpenedFrom;
+  readonly ok: boolean;
+  /** What each picture of Mol* shows, in its own words. */
+  readonly shows: readonly string[];
+  /** Whether each has something drawn in it. */
+  readonly drawn: readonly boolean[];
+  /** What it asked of the network, which it had not. */
+  readonly asked: readonly string[];
+  /** Files beside the page that are not there. */
+  readonly missing: readonly string[];
+  readonly errors: readonly string[];
+}
+
+export interface CheckReport {
+  readonly ok: boolean;
+  readonly opened: readonly Opened[];
+  readonly notes: readonly string[];
+  readonly next: readonly string[];
+}
+
+export async function check(options: CheckOptions): Promise<CheckReport> {
+  const given = resolve(options.page);
+  const page = (await isFolder(given)) ? join(given, 'index.html') : given;
+  if (/\.zip$/i.test(page))
+    throw new Failure('A .zip is not opened here', ExitCode.Usage, ['Unzip it, then check the folder.']);
+  const bytes = await readIf(page);
+  if (!bytes) throw new Failure(`${page} is not there`, ExitCode.Usage);
+  const html = new TextDecoder().decode(bytes);
+  const modules = tagsOf(html).filter((t) => t.name === 'script' && t.attributes.type === 'module' && t.attributes.src);
+  const notes: string[] = [];
+  let from: OpenedFrom[] = options.from ? [options.from] : ['disk', 'server'];
+  if (!options.from && modules.length) {
+    from = ['server'];
+    notes.push(
+      'It is of modules, which a browser opens from a server only, not by a double click (pack --layout file for that).',
+    );
+  }
+  const isSource = modules.some((t) => /\.tsx?$/.test(t.attributes.src));
+  const browser = await findBrowser(options.browser);
+  const opened: Opened[] = [];
+  for (const f of from) opened.push(await open(browser, page, f, options));
+  return { ok: opened.every((o) => o.ok), opened, notes, next: nextOf(opened, isSource) };
+}
+
+/** Serves the page's folder below a path of its own, as a project's page is on GitHub. */
+async function serve(folder: string) {
+  const at = '/some/folder/';
+  const server = createServer(async (request, response) => {
+    const path = decodeURIComponent(new URL(request.url ?? '/', 'http://x').pathname);
+    let file = join(folder, path.slice(at.length));
+    const info = path.startsWith(at) && isIn(folder, file) ? await stat(file).catch(() => undefined) : undefined;
+    if (info?.isDirectory()) file = join(file, 'index.html');
+    if (!info) return void response.writeHead(404).end();
+    response.writeHead(200, { 'content-type': mediaType(file) });
+    createReadStream(file)
+      .on('error', () => response.destroy())
+      .pipe(response);
+  });
+  await new Promise<void>((done) => server.listen(0, '127.0.0.1', done));
+  const origin = `http://127.0.0.1:${(server.address() as AddressInfo).port}`;
+  return { origin, address: origin + at, close: () => (server.closeAllConnections(), server.close()) };
+}
+
+async function open(browser: string, page: string, from: OpenedFrom, o: CheckOptions): Promise<Opened> {
+  const server = from === 'server' ? await serve(dirname(page)) : undefined;
+  try {
+    const address = server ? server.address + encodeURIComponent(basename(page)) : pathToFileURL(page).href;
+    return await withPage(browser, (p) => look(p, address, server?.origin, from, o));
+  } finally {
+    server?.close();
+  }
+}
+
+/** In the page: once every picture is there or has failed, what each shows and where it is. */
+const Look = `(async () => {
+  const wait = (ms) => new Promise((r) => setTimeout(r, ms));
+  const until = Date.now() + TIMEOUT;
+  const all = (root, out = []) => {
+    for (const e of root.querySelectorAll('*')) {
+      if (e.molstar && typeof e.molstar.describe === 'function') out.push(e);
+      if (e.shadowRoot) all(e.shadowRoot, out);
+    }
+    return out;
+  };
+  const canvases = (root, out = []) => {
+    for (const e of root.querySelectorAll('*')) {
+      if (e.localName === 'canvas') out.push(e);
+      if (e.shadowRoot) canvases(e.shadowRoot, out);
+    }
+    return out;
+  };
+  let found = [];
+  // a page may make its picture late (after its own files are read)
+  while (!found.length && Date.now() < Math.min(until, Date.now() + 1e9)) {
+    found = all(document);
+    if (found.length || (document.readyState === 'complete' && Date.now() > until - TIMEOUT + 5000)) break;
+    await wait(100);
+  }
+  const say = async (e) => {
+    const { app } = e.molstar;
+    const left = Math.max(0, until - Date.now());
+    const result = await Promise.race([
+      Promise.resolve(app?.ready ?? app?.loaded).catch((x) => ({ ok: false, issues: [{ message: String(x?.message ?? x) }] })),
+      wait(left).then(() => 'late'),
+    ]);
+    const issues = result === 'late' ? ['it was not ready in time'] : (Array.isArray(result) ? result : [result])
+      .filter((r) => r && r.ok === false).flatMap((r) => (r.issues?.length ? r.issues : [r]).map((i) => i.message ?? 'it failed'));
+    const text = await Promise.race([e.molstar.describe(), wait(5000).then(() => '')]);
+    return { text, issues };
+  };
+  const shows = await Promise.all(found.map(say));
+  await wait(700);
+  const boxes = (found.length ? found : canvases(document)).map((e) => {
+    e.scrollIntoView({ block: 'center' });
+    const r = e.getBoundingClientRect();
+    return { x: r.x + scrollX, y: r.y + scrollY, width: r.width, height: r.height };
+  });
+  scrollTo(0, 0);
+  return { shows, boxes, isMolstar: found.length > 0 };
+})()`;
+
+/** In the page: whether a picture (a data address) is of more than a background. */
+const Colors = (data: string) => `(async () => {
+  const image = new Image();
+  image.src = ${JSON.stringify(data)};
+  await image.decode();
+  const canvas = new OffscreenCanvas(160, 120);
+  const c = canvas.getContext('2d');
+  c.drawImage(image, 0, 0, 160, 120);
+  const { data } = c.getImageData(0, 0, 160, 120);
+  const seen = new Map();
+  for (let i = 0; i < data.length; i += 4) {
+    const k = (data[i] >> 4) * 256 + (data[i + 1] >> 4) * 16 + (data[i + 2] >> 4);
+    seen.set(k, (seen.get(k) ?? 0) + 1);
+  }
+  return { colors: seen.size, most: Math.max(...seen.values()) / (160 * 120) };
+})()`;
+
+async function look(page: BrowserPage, address: string, origin: string | undefined, from: OpenedFrom, o: CheckOptions) {
+  const asked = new Set<string>();
+  const missing = new Set<string>();
+  const errors = new Set<string>();
+  const timeout = o.timeout ?? 30_000;
+  const isOwn = (url: string) => /^(?:file|data|blob|about):/.test(url) || (!!origin && url.startsWith(`${origin}/`));
+
+  page.on('Fetch.requestPaused', ({ requestId, request }) => {
+    const url: string = request.url;
+    // (a browser asks for an icon that no page named)
+    const isIcon = !!origin && url === `${origin}/favicon.ico`;
+    if (isOwn(url)) return void page.send('Fetch.continueRequest', { requestId }).catch(() => {});
+    if (!isIcon) asked.add(url);
+    page.send('Fetch.failRequest', { requestId, errorReason: 'InternetDisconnected' }).catch(() => {});
+  });
+  const name = (url: string) =>
+    url.startsWith(address.replace(/[^/]*$/, '')) ? url.slice(address.replace(/[^/]*$/, '').length) : url;
+  page.on('Network.responseReceived', ({ response }) => {
+    if (response.status >= 400 && isOwn(response.url) && !response.url.endsWith('/favicon.ico'))
+      missing.add(name(response.url));
+  });
+  const requests = new Map<string, string>();
+  page.on('Network.requestWillBeSent', ({ requestId, request }) => requests.set(requestId, request.url));
+  page.on('Network.loadingFailed', ({ requestId, errorText }) => {
+    const url = requests.get(requestId);
+    if (url && url.startsWith('file:') && /NOT_FOUND/.test(errorText)) missing.add(name(url));
+  });
+  page.on('Runtime.exceptionThrown', ({ exceptionDetails: d }) =>
+    errors.add((d.exception?.description ?? d.text).split('\n')[0]),
+  );
+  page.on('Runtime.consoleAPICalled', ({ type, args }) => {
+    if (type === 'error')
+      errors.add(
+        args
+          .map((a: any) => a.value ?? a.description ?? '')
+          .join(' ')
+          .split('\n')[0]
+          .slice(0, 400),
+      );
+  });
+  page.on('Log.entryAdded', ({ entry }) => {
+    // (what failed to load is told by its address)
+    if (entry.level === 'error' && entry.source !== 'network') errors.add(String(entry.text).slice(0, 400));
+  });
+  for (const domain of ['Page', 'Runtime', 'Log', 'Network']) await page.send(`${domain}.enable`);
+  await page.send('Fetch.enable', { patterns: [{ urlPattern: '*' }] });
+
+  const loaded = new Promise<void>((done) => page.on('Page.domContentEventFired', () => done()));
+  await page.send('Page.navigate', { url: address });
+  await Promise.race([loaded, new Promise((r) => setTimeout(r, timeout))]);
+  const evaluate = async (expression: string) => {
+    const { result, exceptionDetails } = await page.send('Runtime.evaluate', {
+      expression,
+      awaitPromise: true,
+      returnByValue: true,
+    });
+    if (exceptionDetails) throw new Error(exceptionDetails.exception?.description ?? exceptionDetails.text);
+    return result.value;
+  };
+  const seen = await evaluate(Look.replaceAll('TIMEOUT', String(timeout)));
+  const drawn: boolean[] = [];
+  for (const clip of seen.boxes) {
+    if (!(clip.width > 1 && clip.height > 1)) {
+      drawn.push(false);
+      continue;
+    }
+    const { data } = await page.send('Page.captureScreenshot', {
+      format: 'png',
+      clip: { ...clip, scale: 1 },
+      captureBeyondViewport: true,
+    });
+    const { colors, most } = await evaluate(Colors(`data:image/png;base64,${data}`));
+    // (the axes and the scale bar are there with nothing between them)
+    const isEmpty = seen.shows[drawn.length]?.text.startsWith('Nothing is shown');
+    drawn.push(!isEmpty && colors > 12 && most < 0.998);
+  }
+  if (o.screenshot) {
+    const { data } = await page.send('Page.captureScreenshot', { format: 'png' });
+    await writeOne(o.screenshot, new Uint8Array(Buffer.from(data, 'base64')));
+  }
+  for (const { issues } of seen.shows) for (const i of issues) errors.add(i);
+  if (!seen.boxes.length) errors.add('There is no picture of Mol* in the page');
+  drawn.forEach((d, i) => {
+    if (!d && !errors.size)
+      errors.add(
+        `Picture ${i + 1} is empty: ${seen.boxes[i].height > 1 ? 'nothing is drawn in it' : 'its element has no size'}`,
+      );
+  });
+  return {
+    from,
+    ok: !asked.size && !missing.size && !errors.size && drawn.every(Boolean),
+    shows: seen.shows.map((s: { text: string }) => s.text),
+    drawn,
+    asked: [...asked],
+    missing: [...missing],
+    errors: [...errors],
+  } satisfies Opened;
+}
+
+/** The step for each thing that a page lacks. */
+function nextOf(opened: readonly Opened[], isSource: boolean): string[] {
+  const asked = new Set(opened.flatMap((o) => o.asked));
+  const next = new Set<string>();
+  const data: string[] = [];
+  for (const address of asked) {
+    if (molstarAddress(address)) next.add('Mol* is read from the network: molstar-app pack <app> -o <out> puts it in.');
+    else if (/\.(?:m?js|css|woff2?|ttf)(?:[?#]|$)/i.test(address) || /fonts\.googleapis/.test(address))
+      next.add(
+        `${address} is read from the network: name it in the page's HTML or by an import, and pack brings it in.`,
+      );
+    else data.push(address);
+  }
+  const errors = opened.flatMap((o) => o.errors);
+  const packed = errors.flatMap((e) => /(\.\/\S+) is not packed with this page/.exec(e)?.[1] ?? []);
+  // an entry by its id: its address may be the first of two
+  const ids = errors.flatMap((e) => /structure\('([^']+)'\)/.exec(e)?.[1] ?? []).filter(isEntry);
+  const isOfId = (address: string) => ids.some((id) => address.toLowerCase().includes(id.toLowerCase()));
+  const lacks = [...new Set([...ids, ...data.filter((d) => !isOfId(d)), ...packed])];
+  if (lacks.length) {
+    const names = lacks.map((d) => `'${d}'`);
+    next.add(
+      `Pack the app again with what it read: molstar-app pack <app> -o <out> ${names.map((d) => `--data ${d}`).join(' ')}`,
+    );
+    next.add(`Or, where the page has a data folder of its own: molstar-app data <that folder> ${names.join(' ')}`);
+  }
+  if (isSource)
+    next.add(
+      'A browser runs no TypeScript, so this is an app to pack first: molstar-app pack <app> -o <out>, then check <out>.',
+    );
+  if (opened.some((o) => o.from === 'disk' && o.errors.some((e) => /origin 'null'/.test(e))))
+    next.add(
+      'A script of the page reads a file by itself, which a page from a disk may not: read it by `(await molstar.files.get(\'./my.json\')).json()`, or in a <script type="module">, whose fetch pack changes.',
+    );
+  return [...next];
+}

@@ -1,0 +1,250 @@
+/**
+ * Copyright (c) 2026 mol* contributors, licensed under MIT, See LICENSE file for more info.
+ *
+ * @author David Sehnal <david.sehnal@gmail.com>
+ */
+
+import { createServer } from 'node:http';
+import type { AddressInfo } from 'node:net';
+import { mkdir, mkdtemp, readdir, readFile, rm, writeFile } from 'node:fs/promises';
+import { tmpdir } from 'node:os';
+import { dirname, join } from 'node:path';
+import { runInNewContext } from 'node:vm';
+import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it } from 'vitest';
+import { main } from '../cli.js';
+import { findData } from '../data.js';
+import { molstarAddress } from '../molstar-files.js';
+import { pack, type PackOptions } from '../pack.js';
+
+// The steps on apps in a folder, with a small stand-in for Mol*'s file and for the databases: no network, no browser
+// (`check` runs one: `check.test.ts`).
+
+let folder: string;
+const entries = async (ids: readonly string[]) =>
+  ids.map((id) => ({ address: `https://db.org/${id}.bcif`, bytes: new TextEncoder().encode(`entry ${id}`) }));
+const put = async (files: Record<string, string>, under = 'app') => {
+  for (const [name, text] of Object.entries(files)) {
+    const path = join(folder, under, name);
+    await mkdir(dirname(path), { recursive: true });
+    await writeFile(path, text);
+  }
+};
+const read = (path: string) => readFile(join(folder, path), 'utf8');
+const packIt = (o: Partial<PackOptions> = {}) =>
+  pack({ app: join(folder, 'app'), out: join(folder, 'out'), molstar: join(folder, 'mol/view'), entries, ...o });
+
+beforeEach(async () => {
+  folder = await mkdtemp(join(tmpdir(), 'molstar-app-test-'));
+  await put(
+    {
+      'molstar-view.js':
+        '// Mol* 6.1.0. What is in here\nexport{a as mount,b as structure,c as panels}from"./chunks/x.js";',
+      'chunks/x.js': 'export const a = 1, b = 2, c = 3;',
+      'molstar-view.global.js': 'globalThis.molstar = { mount: (...a) => said.push(a), structure: (e) => e };',
+    },
+    'mol/view',
+  );
+});
+afterEach(() => rm(folder, { recursive: true, force: true }));
+
+/** Runs the plain scripts of a packed page, in order, as a browser does from a disk; what `mount` was given. */
+async function open(under = 'out') {
+  const html = await read(`${under}/index.html`);
+  const said: unknown[] = [];
+  const scope = {
+    said,
+    document: { baseURI: 'file:///x/index.html' },
+    fetch: async (a: string) => Promise.reject(new Error(`network: ${a}`)),
+    ...{ URL, Response, Uint8Array, atob, console },
+  };
+  const srcs = [...html.matchAll(/<script(?: defer)? src="([^"]+)">/g)].map((m) => m[1]);
+  for (const src of srcs) runInNewContext(await read(`${under}/${src}`), scope);
+  await new Promise((r) => setTimeout(r, 20));
+  return { html, said, srcs };
+}
+
+const Page =
+  '<!DOCTYPE html>\n<head><title>A</title></head><div id="a"></div><script type="module" src="main.ts"></script>';
+const App = {
+  'index.html': Page,
+  'main.ts': `import { mount, structure } from 'molstar';
+import { residue } from './lib/residue';
+// structure('9zzz') is not read
+const rows: unknown = await (await fetch('./rows.json')).json();
+mount('a', structure('1tup'), rows, residue as number);`,
+  'lib/residue.ts': 'export const residue: number = 175;',
+  'rows.json': '[1,2]',
+};
+
+describe('pack', () => {
+  it('an app with modules, types and a file of its own: one plain script after another, and it runs from a disk', async () => {
+    await put(App);
+    const report = await packIt();
+    expect(report).toMatchObject({ layout: 'file', molstar: 'ready-made', left: [] });
+    expect(report.data.map((d) => d.name)).toEqual(['./rows.json', 'https://db.org/1tup.bcif']);
+    const { html, said, srcs } = await open();
+    expect(srcs).toEqual(['data/files.js', 'molstar/molstar-view.global.js', 'app.js']);
+    expect(html).not.toContain('type="module"');
+    expect(said).toEqual([['a', '1tup', [1, 2], 175]]);
+    // the app is as it was, and is in the package to go on from
+    expect(await read('app/index.html')).toBe(Page);
+    expect(await read('out/source/main.ts')).toBe(App['main.ts']);
+  });
+
+  it('as modules: the files where the code reads them, Mol* in its chunks', async () => {
+    await put(App);
+    await packIt({ layout: 'modules', source: false });
+    const all = (await readdir(join(folder, 'out'), { recursive: true })).sort();
+    expect(all).toEqual(expect.arrayContaining(['rows.json', 'molstar/chunks/x.js', 'data/1tup.bcif', '.nojekyll']));
+    expect(all.some((f) => /global|source/.test(f))).toBe(false);
+    expect(await read('out/app.js')).toMatch(/from\s*"\.\/molstar\/molstar-view\.js"/);
+  });
+
+  it('as one page, with nothing beside it', async () => {
+    await put({ ...App, 'a.css': 'p{color:red}', 'index.html': `<link rel=stylesheet href=a.css>${Page}` });
+    const report = await packIt({ out: join(folder, 'one.html') });
+    expect(report.notes).toEqual([]);
+    expect(await read('one.html')).not.toMatch(/<(?:script|link)[^>]+(?:src|href)=/);
+    await expect(packIt({ out: join(folder, 'two.html'), layout: 'modules' })).rejects.toThrow('no modules');
+  });
+
+  it('of an npm package: in the bundle, its licence beside it; no Mol* where none is imported', async () => {
+    await put({
+      'index.html': Page,
+      'main.ts': `import { a } from 'pkg'; document.title = a;`,
+      'node_modules/pkg/package.json': '{"name":"pkg","version":"1.2.3","license":"MIT","main":"i.js"}',
+      'node_modules/pkg/i.js': `exports.a = 'of pkg'`,
+      'node_modules/pkg/LICENSE': 'Copyright somebody',
+    });
+    const report = await packIt();
+    expect(report.molstar).toBe('none');
+    expect(await read('out/app.js')).toContain('of pkg');
+    expect(await read('out/LICENSES.txt')).toMatch(/pkg 1\.2\.3 \(MIT\)\s+Copyright somebody/);
+    expect(await readdir(join(folder, 'out/source'))).not.toContain('node_modules');
+  });
+
+  it('nothing is written when something cannot be: each named, with what to do', async () => {
+    await put({ ...App, 'index.html': `${Page}<img src="no.png">` });
+    await expect(packIt()).rejects.toMatchObject({ message: expect.stringContaining('no.png') });
+    await put({ 'index.html': Page, 'main.ts': `import x from 'nowhere-here'; x()` });
+    await expect(packIt()).rejects.toMatchObject({ next: [expect.stringContaining('npm install nowhere-here')] });
+    await put({ 'main.ts': `import { panels } from 'molstar'; panels()` });
+    await expect(packIt()).rejects.toMatchObject({ next: [expect.stringContaining('--layout modules')] });
+    await put({ 'main.ts': `import '../secret'` });
+    await put({ 'secret.ts': 'alert(1)' }, '');
+    await expect(packIt()).rejects.toThrow('outside the app');
+    expect(await readdir(folder)).not.toContain('out');
+  });
+
+  it('writes over a package it made, never over a folder of somebody', async () => {
+    await put(App);
+    await packIt();
+    await put({ 'main.ts': `document.title = 'again'` });
+    await packIt();
+    expect(await read('out/app.js')).toContain('again');
+    await put({ 'thesis.txt': 'mine' }, 'other');
+    await expect(packIt({ out: join(folder, 'other') })).rejects.toThrow('did not make');
+    expect(await readdir(join(folder, 'other'))).toEqual(['thesis.txt']);
+  });
+
+  it('keeps secrets of the folder out of the source it carries', async () => {
+    await put({ ...App, '.env': 'KEY=1', '.env.local': 'KEY=2', '.git/config': 'x' });
+    await packIt();
+    expect((await readdir(join(folder, 'out/source'))).filter((f) => f.startsWith('.'))).toEqual([]);
+  });
+});
+
+describe('what an app names on the network', () => {
+  let server: ReturnType<typeof createServer>;
+  let at: string;
+  beforeAll(async () => {
+    const files: Record<string, [string, string]> = {
+      '/lib.js': ['text/javascript', `import { b } from './b.js'; export const a = b;`],
+      '/b.js': ['text/javascript', `export const b = 'from afar';`],
+      '/my.cif': ['text/plain', 'data_my'],
+      '/s.css': ['text/css', '@font-face{src:url(/f.woff2)}'],
+      '/f.woff2': ['font/woff2', 'WOFF'],
+    };
+    server = createServer((q, r) => {
+      const f = files[q.url!];
+      r.writeHead(f ? 200 : 404, { 'content-type': f?.[0] ?? 'text/plain' }).end(f?.[1]);
+    });
+    await new Promise<void>((done) => server.listen(0, '127.0.0.1', done));
+    at = `http://127.0.0.1:${(server.address() as AddressInfo).port}`;
+  });
+  afterAll(() => void server.close());
+
+  it('is brought in: a module and what it imports, a style and its font, a data file', async () => {
+    await put({
+      'index.html': `<link rel="stylesheet" href="${at}/s.css">${Page}`,
+      'main.ts': `import { a } from '${at}/lib.js'; document.title = a + '${at}/my.cif';`,
+    });
+    const report = await packIt();
+    expect(await read('out/app.js')).toContain('from afar');
+    expect(report.data.map((d) => d.name)).toEqual([`${at}/my.cif`]);
+    expect(await read('out/index.html')).not.toContain(at);
+    expect(await read('out/styles/1-s.css')).toContain('data:font/woff2');
+  });
+
+  it('what is not there fails the pack, or stays outside when that is allowed', async () => {
+    await put({ 'index.html': Page, 'main.ts': `document.title = '${at}/none.cif'` });
+    await expect(packIt()).rejects.toThrow('answered 404');
+    expect((await packIt({ allowNetwork: true })).left).toEqual([`${at}/none.cif`]);
+  });
+});
+
+it('finds the data that code names, and not what only looks like it', async () => {
+  const code = `structure("1tup"); structure({ entry: 'AF-P04637-F1' }); { ids: ['1cbs', '4hhb'] }; structure(name);
+    a('https://x.org/paper'); a('https://x.org/a.bcif.gz'); fetch('./a.json'); fetch('./gone.json'); \`\${x}.json\``;
+  const found = await findData(code, async (p) => p === './a.json');
+  expect(found).toEqual({
+    entries: ['1tup', 'AF-P04637-F1', '1cbs', '4hhb'],
+    addresses: ['https://x.org/a.bcif.gz'],
+    files: ['./a.json'],
+  });
+});
+
+it('knows the ready-made file on any host', () => {
+  expect(molstarAddress('https://cdn.jsdelivr.net/npm/molstar@6.0.0/build/view/molstar-view.js')).toEqual({
+    version: '6.0.0',
+    file: 'molstar-view.js',
+  });
+  expect(molstarAddress('https://unpkg.com/molstar')).toEqual({ file: 'molstar-view.global.js' });
+  expect(molstarAddress('https://x.org/molstar-tools.js')).toBeUndefined();
+});
+
+describe('the command', () => {
+  const run = async (...argv: string[]) => {
+    let out = '';
+    let err = '';
+    const code = await main(argv, { out: (t) => (out += t), err: (t) => (err += t) });
+    return { code, out, err };
+  };
+
+  it('a wrong line says what is right', async () => {
+    expect(await run()).toMatchObject({ code: 2, err: expect.stringContaining('molstar-app pack') });
+    expect(await run('--help')).toMatchObject({ code: 0, out: expect.stringContaining('Exit codes') });
+    expect((await run('pakc', 'x')).err).toContain('pack, check');
+    expect((await run('pack', 'x')).err).toContain('-o <out>');
+    expect((await run('check', 'x', '--layout', 'file')).err).toContain('It takes --from');
+    expect(await run('pack', join(folder, 'none'), '-o', join(folder, 'o'))).toMatchObject({ code: 2 });
+  });
+
+  it('the parts of `pack`, in a layout of the agent’s own', async () => {
+    const at = (p: string) => join(folder, p);
+    await put({ 'my.cif': 'data_my', 'more.csv': 'a,b' }, 'site');
+    const runtime = await run('runtime', at('site/vendor'), '--molstar', at('mol/view'));
+    expect(runtime.out).toContain('<script src="vendor/molstar-view.global.js"></script>');
+    expect((await run('data', at('site/d'), at('site/my.cif'))).out).toContain('<script src="d/files.js"></script>');
+    await run('data', at('site/d'), at('site/more.csv'));
+    expect(await read('site/d/files.js')).toMatch(/\.\/my\.cif[\s\S]*\.\/more\.csv/);
+    await writeFile(
+      at('site/index.html'),
+      '<script src="d/files.js"></script><script src="https://x.org/a.js"></script>',
+    );
+    const inline = await run('inline', at('site/index.html'), '-o', at('one.html'), '--json');
+    expect(inline.code).toBe(1);
+    expect(JSON.parse(inline.out).left).toEqual([{ address: 'https://x.org/a.js', why: 'outside' }]);
+    expect((await run('zip', at('site'), '-o', at('site.zip'))).code).toBe(0);
+  });
+});

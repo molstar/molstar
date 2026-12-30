@@ -112,6 +112,21 @@ const headOf = (version, types) => `// @ts-self-types="./${types}"
 // How to use it: https://cdn.jsdelivr.net/npm/molstar@${version}/README.md
 `;
 
+/** The licences of the npm packages that `inputs` are of (minifying takes them out of the files). */
+async function licencesOf(root, inputs) {
+  const folders = new Set(
+    inputs.flatMap((file) => /^(.*node_modules\/(?:@[^/]+\/)?[^/]+)\//.exec(path.resolve(root, file))?.[1] ?? []),
+  );
+  const parts = [];
+  for (const folder of folders) {
+    const { name, version, license } = JSON.parse(await fs.readFile(path.join(folder, 'package.json'), 'utf8'));
+    const file = (await fs.readdir(folder)).find((f) => /^(?:licen[sc]e|copying)/i.test(f));
+    const text = file ? (await fs.readFile(path.join(folder, file), 'utf8')).trim() : '';
+    parts.push(`${name} ${version} (${license})\n\n${text}\n`);
+  }
+  return parts.sort().join(`\n${'-'.repeat(80)}\n\n`);
+}
+
 /** Builds both into `outDir`; the gzipped size of what each starts with, checked against `budgets` (kB). */
 export async function buildView({ root, outDir }) {
   const dir = path.join(root, 'distributions/molstar');
@@ -119,7 +134,17 @@ export async function buildView({ root, outDir }) {
   await fs.rm(outDir, { recursive: true, force: true });
   const start = await module(dir, 'molstar-view', 'index', version, outDir);
   const seq = await module(dir, 'molstar-seq', 'seq', version, outDir);
-  await script(root, path.join(dir, 'src/global.ts'), version, path.join(outDir, 'molstar-view.global.js'));
+  const { metafile } = await script(
+    root,
+    path.join(dir, 'src/global.ts'),
+    version,
+    path.join(outDir, 'molstar-view.global.js'),
+    { metafile: true },
+  );
+  await fs.writeFile(
+    path.join(outDir, 'THIRD-PARTY-LICENSES.txt'),
+    await licencesOf(root, Object.keys(metafile.inputs)),
+  );
   // (written after minifying, which takes every comment out)
   for (const [file, types] of [
     ['molstar-view.js', 'molstar-view.d.ts'],

@@ -76,6 +76,7 @@ export const Left = {
   '@molstar/backgrounds-extension': 'a look of its own, found by its name',
   '@molstar/shader-backgrounds-extension': 'the same',
   '@molstar/screen-effects-extension': 'the same',
+  '@molstar/app-export-extension': 'what `@molstar/app-cli` is made of',
   '@molstar/bond-orders-extension': 'a special case of bonds',
   '@molstar/debug-helpers-extension': 'for who works on Mol*',
   '@molstar/g3d-extension': 'a rare format, which an error names it for',

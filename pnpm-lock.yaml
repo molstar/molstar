@@ -1012,6 +1012,34 @@ importers:
         specifier: 'catalog:'
         version: 7.0.2
 
+  cli/app:
+    dependencies:
+      '@molstar/app-export-extension':
+        specifier: workspace:^
+        version: link:../../packages/extensions/app-export
+      '@molstar/core':
+        specifier: workspace:^
+        version: link:../../packages/core
+      '@molstar/struct-plugin':
+        specifier: workspace:^
+        version: link:../../packages/struct/plugin
+      esbuild:
+        specifier: ^0.28.1
+        version: 0.28.1
+      molstar:
+        specifier: workspace:^
+        version: link:../../distributions/molstar
+      tslib:
+        specifier: 'catalog:'
+        version: 2.8.1
+    devDependencies:
+      '@types/node':
+        specifier: 22.20.1
+        version: 22.20.1
+      typescript:
+        specifier: 'catalog:'
+        version: 7.0.2
+
   cli/chem-comp-dict:
     dependencies:
       '@molstar/core':
@@ -2734,6 +2762,22 @@ importers:
       '@types/webxr':
         specifier: 'catalog:'
         version: 0.5.24
+      typescript:
+        specifier: 'catalog:'
+        version: 7.0.2
+
+  packages/extensions/app-export:
+    dependencies:
+      tslib:
+        specifier: 'catalog:'
+        version: 2.8.1
+    devDependencies:
+      '@molstar/core':
+        specifier: workspace:^
+        version: link:../../core
+      '@types/node':
+        specifier: 22.20.1
+        version: 22.20.1
       typescript:
         specifier: 'catalog:'
         version: 7.0.2

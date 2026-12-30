@@ -43,6 +43,12 @@
       "private": true
     },
     {
+      "name": "@molstar/app-cli",
+      "path": "cli/app",
+      "kind": "cli",
+      "private": false
+    },
+    {
       "name": "@molstar/chem-comp-dict-cli",
       "path": "cli/chem-comp-dict",
       "kind": "cli",
@@ -315,6 +321,12 @@
     {
       "name": "@molstar/anvil-extension",
       "path": "packages/extensions/anvil",
+      "kind": "extension",
+      "private": false
+    },
+    {
+      "name": "@molstar/app-export-extension",
+      "path": "packages/extensions/app-export",
       "kind": "extension",
       "private": false
     },

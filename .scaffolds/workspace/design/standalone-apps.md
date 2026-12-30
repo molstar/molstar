@@ -193,6 +193,9 @@ to an agent and what came of it.
 
 - **What a slide shows is real**: its code the example's own source, its size read from the build, its package made by the CLI as
   Storybook is built and there to be downloaded. So a guide cannot say what the command no longer does.
+- **Designed from its first version** (the author, 2026-12-30: demos "should look nice and professional from the get-go"): real
+  content, a layout, type and colors chosen for it, looked at on a desktop and a phone before it is shown. So are the
+  templates of `new`. A bare page is for tests, and stays out of what is shown.
 - **A lesson has sources**, as [rulings](../execution/agent-guides/drafts/rulings.md) has it: the variants' data and each fact cited.
 - **The frame is shared**: the slides, keys, notes and address of the first guide become one frame; a guide is its slides and its app.
 - **The first guide's slides on the one HTML file** say that Mol\* comes from a CDN: they gain the packed way and lead to the second.

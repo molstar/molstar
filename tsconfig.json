@@ -14,6 +14,9 @@
       "path": "./apps/viewer"
     },
     {
+      "path": "./cli/app"
+    },
+    {
       "path": "./cli/chem-comp-dict"
     },
     {
@@ -150,6 +153,9 @@
     },
     {
       "path": "./packages/extensions/anvil"
+    },
+    {
+      "path": "./packages/extensions/app-export"
     },
     {
       "path": "./packages/extensions/assembly-symmetry"
