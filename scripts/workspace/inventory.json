@@ -337,8 +337,8 @@
       "private": false
     },
     {
-      "name": "@molstar/app-export-extension",
-      "path": "packages/extensions/app-export",
+      "name": "@molstar/app-builder-extension",
+      "path": "packages/extensions/app-builder",
       "kind": "extension",
       "private": false
     },

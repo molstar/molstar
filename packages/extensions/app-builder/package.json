@@ -1,5 +1,5 @@
 {
-  "name": "@molstar/app-export-extension",
+  "name": "@molstar/app-builder-extension",
   "version": "6.0.0-dev.1",
   "type": "module",
   "description": "Makes a page that uses Mol* stand alone: its files in one table, one HTML file or a zip, read with no network.",
@@ -14,7 +14,7 @@
   "repository": {
     "type": "git",
     "url": "git+https://github.com/molstar/molstar.git",
-    "directory": "packages/extensions/app-export"
+    "directory": "packages/extensions/app-builder"
   },
   "engines": {
     "node": ">=22.13.0"

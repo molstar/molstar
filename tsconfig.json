@@ -155,7 +155,7 @@
       "path": "./packages/extensions/anvil"
     },
     {
-      "path": "./packages/extensions/app-export"
+      "path": "./packages/extensions/app-builder"
     },
     {
       "path": "./packages/extensions/assembly-symmetry"

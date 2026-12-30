@@ -7,7 +7,7 @@ Stage 1: an app, packed
 - [x] **FILES** (normal) `PackedAssets` over the table, `assets` in the canvas, the policy outermost;
       a relative address from a disk; entries, an AlphaFold DB index,
       documents, pictures, sessions each read from it with no network; a document cannot add to it; `molstar.files`
-- [x] **MAKER** (normal) `@molstar/app-export-extension`: one file, one `.html`, modules; text safe inside a script; licences;
+- [x] **MAKER** (normal) `@molstar/app-builder-extension`: one file, one `.html`, modules; text safe inside a script; licences;
       zip; the same in Node and a page
 - [x] **STEPS** (normal) `@molstar/app-cli`: `runtime`, `data`, `zip`, `inline`: each alone, on an app not made by us; what it
       did and what is left, in words and `--json`; nobody's HTML or code changed

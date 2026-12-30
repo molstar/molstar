@@ -24,7 +24,7 @@ import {
   tagsOf,
   withValue,
   zipFiles,
-} from '@molstar/app-export-extension';
+} from '@molstar/app-builder-extension';
 import {
   type AssetReader,
   type Bundled,
@@ -38,7 +38,7 @@ import {
   withAssets,
 } from './bundle.js';
 import { literalsOf } from './literals.js';
-import { findData, type FoundData, hasMolstar, isAddress, readNamed } from './data.js';
+import { filesOfDocuments, findData, type FoundData, hasMolstar, isAddress, readNamed } from './data.js';
 import {
   download,
   type Files,
@@ -60,6 +60,7 @@ import {
 import type { EntryReader } from './entries.js';
 import { ExitCode, Failure, messageOf } from './failure.js';
 import { type MolstarFiles, molstarAddress, molstarFiles, ScriptFile } from './molstar-files.js';
+import { StoryFile, StoryFolder, storyAddress, storyFiles } from './story-files.js';
 
 export interface PackOptions {
   /** A folder with an `index.html`, or a page. */
@@ -96,6 +97,8 @@ export interface PackReport {
   readonly gzipped: number;
   /** How Mol* is in it: `ready-made` (the file of `molstar`), `bundled` (what the app imports of it) or `none`. */
   readonly molstar: 'ready-made' | 'bundled' | 'none';
+  /** `<mvs-story>` is in it, which has a Mol* of its own. */
+  readonly story: boolean;
   readonly data: readonly PackedItem[];
   /** The app's own files in `source/`. */
   readonly source: readonly string[];
@@ -237,10 +240,22 @@ export async function pack(options: PackOptions): Promise<PackReport> {
     return ready;
   };
   let hasScript = false;
+  /** `<mvs-story>`: the tag that brings it, said once. */
+  let hasStory = false;
+  const storyTag =
+    layout === 'file'
+      ? `<script defer src="${StoryFolder}/${StoryFile.file}"></script>`
+      : `<script type="module" src="${StoryFolder}/${StoryFile.modules}"></script>`;
+  const storyVersions = new Set<string>();
   for (const tag of tags) {
     if (tag.name !== 'script') continue;
     const { src, type = '' } = tag.attributes;
-    if (type === 'importmap') written.set(tag, '');
+    const story = src === undefined ? undefined : storyAddress(src);
+    if (story) {
+      written.set(tag, hasStory ? '' : storyTag);
+      hasStory = true;
+      if (story.version) storyVersions.add(story.version);
+    } else if (type === 'importmap') written.set(tag, '');
     else if (type === 'module') {
       modules.push({
         tag,
@@ -337,10 +352,18 @@ export async function pack(options: PackOptions): Promise<PackReport> {
       layout === 'file'
         ? `<script defer src="${appName}.js"></script>`
         : `<script type="module" src="${appName}.js"></script>`;
+    const storyLine = made.story.size && !hasStory ? `${storyTag}\n` : '';
+    hasStory ||= made.story.size > 0;
+    for (const address of made.story) {
+      const { version } = storyAddress(address) ?? {};
+      if (version) storyVersions.add(version);
+    }
     // (else each is found only as the one that imports it has run: a wave after the other)
     const { first } = made.startsWithScene ? await readyMade(layout) : { first: [] };
     const early = first.map((name) => `<link rel="modulepreload" href="molstar/${name}">\n`).join('');
-    modules.forEach(({ tag }, i) => written.set(tag, i === modules.length - 1 ? style + early + molstar + script : ''));
+    modules.forEach(({ tag }, i) =>
+      written.set(tag, i === modules.length - 1 ? style + early + molstar + storyLine + script : ''),
+    );
   }
   const usesReady = hasScript || !!made?.molstar.size;
   if (usesReady) {
@@ -349,6 +372,15 @@ export async function pack(options: PackOptions): Promise<PackReport> {
     for (const said of versions)
       if (said !== version)
         notes.push(`The page names Mol* ${said}; ${version} is packed (--molstar <folder> for another).`);
+  }
+
+  if (hasStory) {
+    const { files: story, version } = await storyFiles(layout, options.molstar);
+    for (const [name, bytes] of story) add(`${StoryFolder}/${name}`, bytes);
+    for (const said of storyVersions)
+      if (version && said !== version) notes.push(`The page names <mvs-story> ${said}; ${version} is packed.`);
+    if (usesReady || made?.hasMolstarPackages)
+      notes.push('Two copies of Mol* are in it: <mvs-story> has its own, beside the one of your scripts.');
   }
 
   // 2. Its styles, pictures and sounds
@@ -489,6 +521,15 @@ export async function pack(options: PackOptions): Promise<PackReport> {
     );
   const data = new Map<string, { readonly file: DataFile; readonly from: string }>();
   for (const file of before.values()) data.set(file.address, { file, from: file.address });
+  /** A file of the app as data, by the address that the page reads. */
+  const keepable = async (path: string) => {
+    const found = await own(path);
+    if (!found || found === OutsideApp) return undefined;
+    const address = path.startsWith('/') ? path : `./${path.replace(/^(?:\.\/)+/, '')}`;
+    used.add(found.place);
+    const file: DataFile = { address, bytes: found.bytes, type: mediaType(found.place) };
+    return [address, { file, from: found.place }] as const;
+  };
   const readData = async (named: string, from: string, isSure = true, isTold = true) => {
     try {
       const context = { from: root, page: root, ...(options.entries ? { entries: options.entries } : {}) };
@@ -509,21 +550,46 @@ export async function pack(options: PackOptions): Promise<PackReport> {
       }
     }
   };
+  const stories = tags.flatMap(({ name, attributes: a }) =>
+    name === 'mvs-story' && a.src?.trim() ? [a.src.trim()] : [],
+  );
+  if (tags.some((t) => t.name === 'mvs-story') && !hasStory)
+    notes.push('The page has a <mvs-story>, and no script that brings it: import "@molstar/mvs-stories".');
   await Promise.all([
+    ...stories
+      .filter(isOutside)
+      .map((s) => new URL(s, 'https://x.invalid').href)
+      .map((s) => readData(s, s)),
+    ...stories
+      .filter((s) => !isOutside(s) && !isInline(s))
+      .map(async (s) => {
+        const found = await keepable(s);
+        if (found) data.set(...found);
+        else failed.push(`${s}, the story of a <mvs-story>, is not in the app's folder`);
+      }),
     ...all((f) => f.entries).map((id) => readData(id, id)),
     ...all((f) => f.perhaps).map((id) => readData(id, id, false)),
     ...all((f) => f.guessed).map((id) => readData(id, id, false, false)),
     ...all((f) => f.addresses).map((address) => (before.has(address) ? undefined : readData(address, address))),
     ...all((f) => f.files).map(async (path) => {
-      const found = await own(path);
-      if (!found || found === OutsideApp) return;
-      // (by the address its code reads)
-      const address = path.startsWith('/') ? path : `./${path.replace(/^(?:\.\/)+/, '')}`;
-      data.set(address, { file: { address, bytes: found.bytes, type: mediaType(found.place) }, from: found.place });
-      used.add(found.place);
+      const found = await keepable(path);
+      if (found) data.set(...found);
     }),
   ]);
   for (const named of options.data ?? []) await readData(isAddress(named) ? named : named.replace(/^\/+/, ''), named);
+  // what the documents among them read in turn
+  const named = await filesOfDocuments(
+    [...data.values()].map((d) => d.file),
+    async (address) => {
+      const found = await own(address);
+      if (!found || found === OutsideApp) return undefined;
+      used.add(found.place);
+      return found.bytes;
+    },
+  );
+  for (const { address, bytes, by } of named.files)
+    data.set(address, { file: { address, bytes, type: mediaType(address) }, from: by });
+  for (const { address, why } of named.missed) miss(address, why);
   if (failed.length)
     throw new Failure(
       `${failed.length === 1 ? 'Something' : 'Some things'} the app needs cannot be packed:\n  ${failed.join('\n  ')}`,
@@ -562,7 +628,9 @@ export async function pack(options: PackOptions): Promise<PackReport> {
   if (kind === 'html') {
     const inlined = await inlinePage(text, async (path) => files.get(path));
     for (const l of inlined.left) if (!left.has(l.address)) notes.push(`${l.address} is not in the page (${l.why})`);
-    const said = [...(usesReady ? ['Mol*: MIT, https://molstar.org'] : []), licences].filter(Boolean).join('\n\n');
+    const said = [...(usesReady || hasStory ? ['Mol*: MIT, https://molstar.org'] : []), licences]
+      .filter(Boolean)
+      .join('\n\n');
     // (its licences go with it: a comment of the page)
     const comment = said ? `\n<!--\n${said.replace(/-(?=-)/g, '- ')}\n-->\n` : '';
     result = inlined.html + comment;
@@ -612,6 +680,7 @@ export async function pack(options: PackOptions): Promise<PackReport> {
     layout,
     size,
     gzipped: typeof result === 'string' ? gzipSize(encode(result)) : shown.reduce((sum, [, b]) => sum + gzipSize(b), 0),
+    story: hasStory,
     molstar: usesReady ? 'ready-made' : made?.hasMolstarPackages ? 'bundled' : 'none',
     data: packed.map(({ file, from }) => ({ name: file.address, size: file.bytes.length, from })),
     source,

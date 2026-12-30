@@ -13,7 +13,7 @@ import { stat } from 'node:fs/promises';
 import type { AddressInfo } from 'node:net';
 import { basename, dirname, join, resolve } from 'node:path';
 import { pathToFileURL } from 'node:url';
-import { mediaType, tagsOf } from '@molstar/app-export-extension';
+import { mediaType, tagsOf } from '@molstar/app-builder-extension';
 import { type BrowserPage, findBrowser, withPage } from './browser.js';
 import { isAsset } from './data.js';
 import { isFolder, isIn, readIf, writeOne } from './disk.js';

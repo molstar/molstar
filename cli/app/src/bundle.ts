@@ -11,12 +11,13 @@ import { builtinModules } from 'node:module';
 import { existsSync } from 'node:fs';
 import { dirname, extname, join, relative, resolve } from 'node:path';
 import * as esbuild from 'esbuild';
-import type { DataLayout } from '@molstar/app-export-extension';
+import type { DataLayout } from '@molstar/app-builder-extension';
 import { besideScript, isAsset } from './data.js';
 import { download, type Files, isIn, posix, readIf } from './disk.js';
 import { Failure } from './failure.js';
 import { literalsOf } from './literals.js';
 import { molstarAddress } from './molstar-files.js';
+import { StoryFile, StoryFolder, storyAddress } from './story-files.js';
 
 export interface ModuleScript {
   /** Its path from the app's folder, or its address; else its text. */
@@ -63,6 +64,8 @@ export interface Bundled {
   readonly outside: readonly string[];
   /** The ready-made Mol* is imported, by these addresses. */
   readonly molstar: ReadonlySet<string>;
+  /** `<mvs-story>` is, by these. */
+  readonly story: ReadonlySet<string>;
   /** The page starts with a scene (`mount`, `createMount`), of modules: not one whose code a click loads. */
   readonly startsWithScene: boolean;
   /** Mol* is in the bundle, from its packages. */
@@ -162,6 +165,7 @@ const PlainName = /^(?:@[^/]+\/)?[^./][^/]*/;
 export async function bundle(scripts: readonly ModuleScript[], o: BundleOptions): Promise<Bundled> {
   const outside = new Set<string>();
   const molstar = new Set<string>();
+  const story = new Set<string>();
   const builtins = new Set(builtinModules);
   const appName = o.name ?? 'app';
   const folderOf = (file: string) => {
@@ -201,6 +205,12 @@ export async function bundle(scripts: readonly ModuleScript[], o: BundleOptions)
           return o.layout === 'file'
             ? { path: 'molstar', namespace: 'molstar' }
             : { path: './molstar/molstar-view.js', external: true };
+        }
+        if (storyAddress(path)) {
+          story.add(path);
+          return o.layout === 'file'
+            ? { path: 'mvs-story', namespace: 'mvs-story' }
+            : { path: `./${StoryFolder}/${StoryFile.modules}`, external: true };
         }
         if (/^(?:https?:)?\/\//i.test(path) || (isRemote && /^\.{0,2}\//.test(path))) {
           const address = new URL(path, isRemote ? args.importer : 'https://page.invalid/').href;
@@ -248,6 +258,11 @@ export async function bundle(scripts: readonly ModuleScript[], o: BundleOptions)
       build.onLoad({ filter: /.*/, namespace: 'none' }, () => ({ contents: 'module.exports = {};', loader: 'js' }));
       build.onLoad({ filter: /.*/, namespace: 'molstar' }, () => ({
         contents: `const m = globalThis.molstar;\n${o.names.map((n) => `export const ${n} = m[${JSON.stringify(n)}];`).join('\n')}`,
+        loader: 'js',
+      }));
+      // (its own script defines the tag)
+      build.onLoad({ filter: /.*/, namespace: 'mvs-story' }, () => ({
+        contents: 'export const defineMvsStory = () => {};',
         loader: 'js',
       }));
       build.onLoad({ filter: /.*/, namespace: 'remote' }, async (args) => {
@@ -345,6 +360,7 @@ export async function bundle(scripts: readonly ModuleScript[], o: BundleOptions)
     packages,
     outside: [...outside],
     molstar,
+    story,
     startsWithScene,
     hasMolstarPackages: inputs.some((i) => /[\\/](?:struct-plugin|struct[\\/]plugin)[\\/]/.test(i)),
     warnings: result.warnings.map(({ text, location }) =>

@@ -8,10 +8,11 @@
 
 import { readdir } from 'node:fs/promises';
 import { basename, dirname, isAbsolute, join, posix as posixPath, relative, resolve } from 'node:path';
-import { type DataFile, type DataLayout, dataTable, readTable } from '@molstar/app-export-extension';
-import { download, isFolder, posix, readIf, writeInto } from './disk.js';
+import { type DataFile, type DataLayout, dataTable, readTable } from '@molstar/app-builder-extension';
+import { isDocument, namedByDocument } from './documents.js';
+import { download, isFolder, isIn, posix, readIf, writeInto } from './disk.js';
 import { type EntryReader, isEntry, readEntries } from './entries.js';
-import { ExitCode, Failure } from './failure.js';
+import { ExitCode, Failure, messageOf } from './failure.js';
 import { literalsOf } from './literals.js';
 
 export const isAddress = (text: string) => /^https?:\/\//i.test(text);
@@ -50,17 +51,71 @@ export async function readNamed(
   return [...files, ...(await entries(ids))];
 }
 
+/** A file that a document names and that cannot be had. */
+export interface MissedFile {
+  readonly address: string;
+  readonly why: string;
+}
+
+/**
+ * The files that the documents among `files` read, each once, but for those that are there: read by `local` (`./my.cif`,
+ * from the page) or from the network. One that cannot be read is told, not thrown: all of them are known at once.
+ */
+export async function filesOfDocuments(
+  files: readonly DataFile[],
+  local: (address: string) => Promise<Uint8Array | undefined>,
+): Promise<{ files: (DataFile & { readonly by: string })[]; missed: MissedFile[] }> {
+  const known = new Set(files.map((f) => f.address));
+  const named = new Map<string, string>();
+  const missed: MissedFile[] = [];
+  for (const file of files.filter((f) => isDocument(f.address))) {
+    try {
+      for (const { address, by } of await namedByDocument(file))
+        if (!known.has(address) && !named.has(address)) named.set(address, by);
+    } catch (e) {
+      missed.push({ address: file.address, why: messageOf(e) });
+    }
+  }
+  const read = await Promise.all(
+    [...named].map(async ([address, by]) => {
+      try {
+        const bytes = isAddress(address) ? (await download(address)).bytes : await local(address);
+        if (bytes) return { address, bytes, by };
+        missed.push({ address, why: `${address}, named by ${by}, is not there` });
+      } catch (e) {
+        missed.push({ address, why: `${messageOf(e)} (named by ${by})` });
+      }
+      return undefined;
+    }),
+  );
+  return { files: read.filter((f) => f !== undefined), missed };
+}
+
 export interface DataStep {
   readonly folder: string;
   readonly named: readonly string[];
   readonly layout: DataLayout;
+  /** What cannot be read of the files that a document names is left out, told. */
+  readonly allowNetwork?: boolean;
   readonly entries?: EntryReader;
 }
 
 /** The step `data`: the files and their table in `folder`, with what is in it already; the page is beside the folder. */
-export async function dataStep({ folder, named, layout, entries }: DataStep) {
+export async function dataStep({ folder, named, layout, allowNetwork, entries }: DataStep) {
   const at = resolve(folder);
-  const files = await readNamed(named, { from: process.cwd(), page: dirname(at), ...(entries ? { entries } : {}) });
+  const page = dirname(at);
+  const given = await readNamed(named, { from: process.cwd(), page, ...(entries ? { entries } : {}) });
+  const { files: more, missed } = await filesOfDocuments(given, async (address) => {
+    const path = resolve(page, address);
+    return isIn(page, path) ? readIf(path) : undefined;
+  });
+  if (missed.length && !allowNetwork)
+    throw new Failure(
+      `What a document names cannot be read:\n  ${missed.map((m) => m.why).join('\n  ')}`,
+      ExitCode.Io,
+      ['Correct it in the document, or give --allow-network to go on without.'],
+    );
+  const files: DataFile[] = [...given, ...more.map(({ address, bytes }) => ({ address, bytes }))];
   const before = (await isFolder(at)) ? await readIf(join(at, 'files.js')) : undefined;
   const known = before && readTable(new TextDecoder().decode(before));
   if (before && !known)
@@ -75,7 +130,7 @@ export async function dataStep({ folder, named, layout, entries }: DataStep) {
     own.filter((n) => !ours.has(n)),
   );
   await writeInto(at, new Map(made.files));
-  return { files, line: `<script src="${basename(at)}/files.js"></script>` };
+  return { files, missed, line: `<script src="${basename(at)}/files.js"></script>` };
 }
 
 /** What Mol* and pages read, by the end of its name. */

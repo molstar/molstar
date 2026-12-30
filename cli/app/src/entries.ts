@@ -7,7 +7,7 @@
 // What an entry's id (`1tup`, `AF-P04637-F1`) reads: asked of Mol*'s own loader, headless, with every address it reads
 // written down. Not built here from a pattern: a database's index is read on the way to some files.
 
-import type { DataFile } from '@molstar/app-export-extension';
+import type { DataFile } from '@molstar/app-builder-extension';
 import { createStructPlugin, MinimalStructPluginSpec } from '@molstar/struct-plugin';
 import { entryFile, entryOf } from '@molstar/struct-plugin/extension';
 import { Task } from '@molstar/core/task';

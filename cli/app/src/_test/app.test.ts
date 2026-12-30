@@ -44,6 +44,14 @@ beforeEach(async () => {
     },
     'mol/view',
   );
+  await put(
+    {
+      'mvs-story.js': 'import "./chunks/s.js";',
+      'chunks/s.js': 'export const s = 1;',
+      'mvs-story.global.js': 'said.push("mvs-story");',
+    },
+    'mol/view',
+  );
   await put({ 'first-picture.json': '["molstar-view.js", "chunks/x.js", "chunks/gone.js"]' }, 'mol/view');
 });
 afterEach(() => rm(folder, { recursive: true, force: true }));
@@ -460,5 +468,91 @@ describe('the command', () => {
     expect(inline.code).toBe(1);
     expect(JSON.parse(inline.out).left).toEqual([{ address: 'https://x.org/a.js', why: 'outside' }]);
     expect((await run('zip', at('site'), '-o', at('site.zip'))).code).toBe(0);
+  });
+});
+
+describe('a story', () => {
+  const node = (url: string) => ({ kind: 'download', params: { url } });
+  const Story = JSON.stringify({
+    kind: 'multiple',
+    metadata: { version: '1', timestamp: '2026-01-01T00:00:00Z', title: 'S' },
+    snapshots: [
+      {
+        metadata: { key: 'one', description: '![a](pictures/a.png)' },
+        root: { kind: 'root', children: [node('one.cif')] },
+      },
+      { metadata: { description: '' }, root: { kind: 'root', children: [node('./one.cif')] } },
+    ],
+  });
+  const Tag =
+    '<script type="module" src="https://cdn.jsdelivr.net/npm/@molstar/mvs-stories@6.0.0/build/mvs-story.js"></script>';
+  const StoryApp = {
+    'index.html': `<!DOCTYPE html><head>${Tag}</head><mvs-story src="data/s.mvsj"><a href="data/s.mvsj">Open</a></mvs-story>`,
+    'data/s.mvsj': Story,
+    'data/one.cif': 'data_one',
+    'data/pictures/a.png': 'a',
+  };
+
+  it('its element, its document and all that names, in both layouts', async () => {
+    await put(StoryApp);
+    const report = await packIt();
+    expect(report).toMatchObject({ molstar: 'none', story: true, left: [] });
+    expect(report.data.map((d) => [d.name, d.from])).toEqual([
+      ['./data/one.cif', 'step "one" of ./data/s.mvsj'],
+      ['./data/pictures/a.png', 'the text of step "one" of ./data/s.mvsj'],
+      ['./data/s.mvsj', 'data/s.mvsj'],
+    ]);
+    const { said, srcs } = await open();
+    expect(srcs).toEqual([expect.stringMatching(/files\.js$/), 'mvs-story/mvs-story.global.js']);
+    expect(said).toEqual(['mvs-story']);
+
+    await packIt({ out: join(folder, 'site'), layout: 'modules' });
+    expect(await read('site/index.html')).toContain('<script type="module" src="mvs-story/mvs-story.js"></script>');
+    expect(await read('site/mvs-story/chunks/s.js')).toContain('const s');
+    expect(await read('site/data/one.cif')).toBe('data_one');
+  });
+
+  it('its element by an import, beside the scripts of the page; two copies are told', async () => {
+    await put({
+      ...StoryApp,
+      'index.html':
+        '<!DOCTYPE html><mvs-story src="data/s.mvsj"></mvs-story><script type="module" src="main.js"></script>',
+    });
+    await put({ 'main.js': "import '@molstar/mvs-stories'; import { mount } from 'molstar'; mount(1);" });
+    const report = await packIt();
+    expect(report.notes.join()).toContain('Two copies of Mol*');
+    const { said } = await open();
+    expect(said).toEqual(['mvs-story', [1]]);
+  });
+
+  it('every file that is missing is told at once, with where it is named', async () => {
+    await put({ ...StoryApp });
+    await rm(join(folder, 'app/data/one.cif'));
+    await rm(join(folder, 'app/data/pictures/a.png'));
+    await expect(packIt()).rejects.toThrow(
+      /a\.png, named by the text of step "one" of \.\/data\/s\.mvsj, is not there\n.*one\.cif, named by step "one"/,
+    );
+    await expect(readdir(join(folder, 'out'))).rejects.toThrow();
+  });
+
+  it('an archive: what is in it is its own', async () => {
+    const { MVSData } = await import('@molstar/mvs-builder');
+    const data = JSON.parse(Story);
+    const bytes = await MVSData.toMVSX(data, { assets: { 'one.cif': 'x', './one.cif': 'x' } });
+    await put({ ...StoryApp, 'index.html': StoryApp['index.html'].replaceAll('.mvsj', '.mvsx') });
+    await writeFile(join(folder, 'app/data/s.mvsx'), bytes);
+    const { data: packed } = await packIt();
+    expect(packed.map((d) => d.name)).toEqual(['./data/pictures/a.png', './data/s.mvsx']);
+  });
+
+  it('the step data follows a document too', async () => {
+    await put(StoryApp);
+    const said: string[] = [];
+    const io = { out: (t: string) => said.push(t), err: (t: string) => said.push(t) };
+    expect(await main(['data', join(folder, 'app/packed'), join(folder, 'app/data/s.mvsj')], io)).toBe(0);
+    expect(said.join()).toContain('./data/pictures/a.png');
+    await rm(join(folder, 'app/data/one.cif'));
+    expect(await main(['data', join(folder, 'app/other'), join(folder, 'app/data/s.mvsj')], io)).toBe(4);
+    expect(said.join()).toContain('./data/one.cif, named by step');
   });
 });

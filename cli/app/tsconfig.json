@@ -9,7 +9,8 @@
   "exclude": ["src/**/_test/**"],
   "references": [
     { "path": "../../packages/core" },
+    { "path": "../../packages/struct/mvs/builder" },
     { "path": "../../packages/struct/plugin" },
-    { "path": "../../packages/extensions/app-export" }
+    { "path": "../../packages/extensions/app-builder" }
   ]
 }

@@ -1,4 +1,4 @@
-# @molstar/app-export-extension
+# @molstar/app-builder-extension
 
 Makes a page that uses Mol\* stand alone: files in, a package out. Pure, the same in Node and in a page. What most
 people want is the command over it, [`@molstar/app-cli`](https://www.npmjs.com/package/@molstar/app-cli).

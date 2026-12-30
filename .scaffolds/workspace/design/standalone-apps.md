@@ -203,7 +203,7 @@ to an agent and what came of it.
 
 | Package | What |
 |---|---|
-| `@molstar/app-export-extension` (new) | `.`: files in, package out: the table, the forms, the templates, the zip; pure, in Node and a page. `/struct-plugin`: `export.app`, lazy. `/struct-viewer`: its place in Export |
+| `@molstar/app-builder-extension` (new) | `.`: files in, package out: the table, the forms, the templates, the zip; pure, in Node and a page. `/struct-plugin`: `export.app`, lazy. `/struct-viewer`: its place in Export |
 | `@molstar/app-cli` (new) | the steps and `pack`: esbuild, the disk, the browser |
 | `@molstar/mvs-builder` | every address a document names, its texts and animation too; one that fails is told, not thrown |
 | `@molstar/struct-viewer` | `assets` in `createStructCanvas` |

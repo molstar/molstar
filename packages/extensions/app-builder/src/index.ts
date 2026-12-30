@@ -4,7 +4,7 @@
  * @author David Sehnal <david.sehnal@gmail.com>
  */
 
-// `@molstar/app-export-extension`: files in, a package out. Pure: the same in Node (the command `molstar-app`) and in a
+// `@molstar/app-builder-extension`: files in, a package out. Pure: the same in Node (the command `molstar-app`) and in a
 // page (the viewer's export). It knows nothing of where a file came from.
 
 export { mediaType } from './media-types.js';

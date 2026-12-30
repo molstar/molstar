@@ -8,7 +8,7 @@
 
 import { basename, dirname, join, resolve } from 'node:path';
 import { parseArgs } from 'node:util';
-import { type DataLayout, inlinePage, zipFiles } from '@molstar/app-export-extension';
+import { type DataLayout, inlinePage, zipFiles } from '@molstar/app-builder-extension';
 import { check, type CheckReport, type OpenedFrom } from './check.js';
 import { dataStep } from './data.js';
 import {
@@ -91,7 +91,7 @@ const Takes: Readonly<Record<string, readonly (keyof Values)[]>> = {
   pack: ['output', 'layout', 'data', 'allow-network', 'no-source', 'molstar', 'condition'],
   check: ['from', 'screenshot', 'browser', 'timeout'],
   runtime: ['layout', 'molstar'],
-  data: ['layout'],
+  data: ['layout', 'allow-network'],
   inline: ['output'],
   zip: ['output'],
 };
@@ -183,11 +183,17 @@ const Steps: Readonly<Record<string, (positionals: readonly string[], values: Va
     const [folder, ...named] = positionals;
     if (!folder || !named.length)
       throw usage('Name the folder, then what goes in it: molstar-app data my-app/data 1tup');
-    const { files, line } = await dataStep({ folder, named, layout: layoutOf(values.layout) });
+    const { files, missed, line } = await dataStep({
+      folder,
+      named,
+      layout: layoutOf(values.layout),
+      ...(values['allow-network'] ? { allowNetwork: true } : {}),
+    });
+    const left = missed.map((m) => `  NOT IN IT: ${m.why}\n`).join('');
     const list = files.map((f) => ({ address: f.address, size: f.bytes.length }));
     return {
-      text: `In ${folder}:\n${list.map((f) => `  ${f.address} (${sizeWord(f.size)})`).join('\n')}\nIn the page, before the script of Mol*:\n  ${line}\n`,
-      json: { folder, files: list, line },
+      text: `In ${folder}:\n${list.map((f) => `  ${f.address} (${sizeWord(f.size)})`).join('\n')}\n${left}In the page, before the script of Mol*:\n  ${line}\n`,
+      json: { folder, files: list, missed, line },
     };
   },
 
@@ -238,7 +244,8 @@ export function packWords(r: PackReport): string {
       : 'for a visitor';
   const lines = [
     `${r.out} (${sizeWord(r.size)}; ${sizeWord(r.gzipped)} ${visitor})`,
-    `  Mol*: ${MolstarWords[r.molstar]}`,
+    ...(r.story ? ['  <mvs-story>: its own file, with the Mol* it draws with'] : []),
+    ...(r.story && r.molstar === 'none' ? [] : [`  Mol*: ${MolstarWords[r.molstar]}`]),
   ];
   for (const d of r.data)
     lines.push(`  data: ${d.name} (${sizeWord(d.size)}${d.from && d.from !== d.name ? `, for ${d.from}` : ''})`);

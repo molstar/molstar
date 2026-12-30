@@ -1014,12 +1014,18 @@ importers:
 
   cli/app:
     dependencies:
-      '@molstar/app-export-extension':
+      '@molstar/app-builder-extension':
         specifier: workspace:^
-        version: link:../../packages/extensions/app-export
+        version: link:../../packages/extensions/app-builder
       '@molstar/core':
         specifier: workspace:^
         version: link:../../packages/core
+      '@molstar/mvs-builder':
+        specifier: workspace:^
+        version: link:../../packages/struct/mvs/builder
+      '@molstar/mvs-stories':
+        specifier: workspace:^
+        version: link:../../packages/struct/mvs/stories
       '@molstar/struct-plugin':
         specifier: workspace:^
         version: link:../../packages/struct/plugin
@@ -2781,7 +2787,7 @@ importers:
         specifier: 'catalog:'
         version: 7.0.2
 
-  packages/extensions/app-export:
+  packages/extensions/app-builder:
     dependencies:
       tslib:
         specifier: 'catalog:'

@@ -8,7 +8,7 @@
 
 import { createRequire } from 'node:module';
 import { dirname, join, resolve } from 'node:path';
-import type { DataLayout } from '@molstar/app-export-extension';
+import type { DataLayout } from '@molstar/app-builder-extension';
 import { type Files, filesUnder, readIf } from './disk.js';
 import { ExitCode, Failure } from './failure.js';
 

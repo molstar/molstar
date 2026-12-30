@@ -105,7 +105,7 @@ behavior that follows a load asks for it ahead. Fixed: `config.sequence.onDemand
 
 All as recommended (the author, 2026-12-30: "Start stage 1").
 
-1. **The names**: `@molstar/app-cli` with `molstar-app`, `@molstar/app-export-extension`. Recommended: these; "pack" is
+1. **The names**: `@molstar/app-cli` with `molstar-app`, `@molstar/app-builder-extension`. Recommended: these; "pack" is
    `particle-pack`'s. Goes to: the design, §1 and §8.
 2. **One file or modules**: answered (the author, 2026-12-30): both, a choice. Left: what is done when nothing is said.
    Recommended: one file, which opens from a disk too. In §4.
