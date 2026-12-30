@@ -2,6 +2,7 @@
  * Copyright (c) 2026 mol* contributors, licensed under MIT, See LICENSE file for more info.
  *
  * @author Alexander Rose <alexander.rose@weirdbyte.de>
+ * @author David Sehnal <david.sehnal@gmail.com>
  */
 
 import { describe, expect, it } from 'vitest';
@@ -17,8 +18,8 @@ describe('SerialInstances', () => {
   });
 
   it('is known without an array of them', () => {
-    // more than an array holds: reading it throws
-    const n = 2 ** 40;
+    // more than an array can ever hold: reading it throws (2 ** 40 is given its terabytes on a Mac, and filled)
+    const n = Number.MAX_SAFE_INTEGER;
     const cell = SerialInstances.create(n);
     expect(SerialInstances.is(cell)).toBe(true);
     expect(SerialInstances.getCount(cell)).toBe(n);
