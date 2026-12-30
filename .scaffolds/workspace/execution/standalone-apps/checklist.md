@@ -24,7 +24,7 @@ Stage 1: an app, packed
 - [x] **SLIDES-1** (normal) the guides' shared frame; "An app of your own around a molecule" (its app in `examples/`, its data cited)
       and "Send it, or put it on the web", the package made by the CLI in the Storybook build
 - [x] EVAL-1: the five tasks, the hidden judge and the runner ([eval](eval/README.md)); an untouched app fails, a right answer passes
-- [ ] **EVAL-1** (normal) a round, asked for first: Haiku and Sonnet, three runs each; what they stumbled on
+- [x] **EVAL-1** (normal) a round, asked for first: Haiku and Sonnet, three runs each; what they stumbled on
       fixed in defaults and words first
 - [ ] GATE 1: an app of the author's own packed and sent
 

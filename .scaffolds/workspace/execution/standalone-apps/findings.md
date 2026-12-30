@@ -51,6 +51,41 @@ hand; the table of files is not built.
 - **A page is seen while it loads** (the author, 2026-12-30: "while the APP loads in storybook it shows "bad ui""): a guide shows its app once
   drawn, and the app has no empty table before its data. Goes to TEMPLATES: a template loads well by itself.
 
+## EVAL-1, 2026-12-30: 30 runs
+
+Five tasks, Haiku and Sonnet, three runs each. **29 of 30**: 26 by the judge, 3 by eye (`small-sonnet`, all three: scripts of their own on
+Mol\*'s low-level code, whose picture has no words). The one that failed made the right site and left it in `my-app/out`, not `out`.
+
+- **What the score does not say.** The first ten were judged 6 of 10 at first; two were refused for a changed source, a rule since dropped
+  for `web`. The command and the packages were refreshed between the first ten and the other twenty. The judge sees no colors: two of three
+  `small-haiku` pages lost the look and passed.
+- **Not clean**: the agents ran in this project's session, with its memory, and one took `1tup.bcif` from another checkout on the disk. For
+  EVAL-2: a folder and a user of their own.
+- **Cost**: 7 to 38 tool calls, 40 s to 10 min; `small` and `web` with Sonnet the longest.
+- **Sizes**: 2.1 to 2.4 MB before the first picture for `web` and most of `build` (3.0 packed over a build that had Mol\* in it); `small`
+  1.9 to 2.3 MB with Haiku, 0.86 with Sonnet's own scripts.
+
+What they stumbled on:
+
+- **Names put together in code** (`'1cb' + x`) are given by `--data`: all six found it, the words are enough.
+- **A build that leaves Mol\* outside** renames `structure`; its entry was not found. Fixed, with a test.
+- **The smallest option lost the look**: the README's table named `createStructCanvas` with its size only. It now says what it lacks.
+- **`source/` of a built app** is the build over again (8.8 MB of 18). Open.
+- **A site built with Vite alone** has no licence file of Mol\*'s. Open.
+- **`check` presses no buttons**; the better runs pressed them by a script of their own. Open: a way to say what to press.
+- **Two made a still** for slow lines: a picture after 0.5 and 1.1 s, the live one after 14 to 19. Goes to TEMPLATES.
+- The backends' folders of `@molstar/graphics` "cannot be imported": so on purpose, and both found the public way.
+
+Of Mol\* itself, seen again here:
+
+- **Two representations in one place: the first written wins** (sticks around a residue, then the residue in orange: it stays pink). Five
+  runs told of it. Open.
+- **The camera is not fitted anew when `update` brings another structure**: the third carrier is cut off below. Open.
+
+**Modules on a slow line, measured** (p53 app, HTTP/1.1, gzipped, until the picture is ready; one run each): 1.6 Mbit/s 15.4 s against 17.8
+as one file; 10 Mbit/s 4.4 against 4.6; 30 Mbit/s 3.6 against 3.4. A third less to load, but 112 files in waves. Open: name the first
+picture's files in the page (`modulepreload`).
+
 ## Found in passing
 
 - `MVSData.toMVSX` leaves out what a text names (`![](a.png)`, `!play-audio`) and the animation's addresses, and throws at

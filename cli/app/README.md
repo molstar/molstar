@@ -37,11 +37,11 @@ keys and `node_modules` are left out of `source/`; of a page given alone (`pack 
 
 **How large it is follows from what you import.** Measured with one structure, as a visitor's browser takes it:
 
-| The app imports                                                        | Size   |
-| ---------------------------------------------------------------------- | ------ |
-| `molstar`, or its CDN address: the ready-made file, nothing to install | 3.3 MB |
-| `@molstar/parts-extension`: parts and MolViewSpec                      | 2.3 MB |
-| `createStructCanvas` of `@molstar/struct-viewer/canvas`                | 1.8 MB |
+| The app imports                                                                                 | Size   |
+| ----------------------------------------------------------------------------------------------- | ------ |
+| `molstar`, or its CDN address: the ready-made file, nothing to install                          | 3.3 MB |
+| `@molstar/parts-extension`: parts and MolViewSpec, the same picture as with `molstar`           | 2.3 MB |
+| `createStructCanvas` of `@molstar/struct-viewer/canvas`: Mol\*'s own look, no `show` or `color` | 1.8 MB |
 
 `check` needs an installed Chrome, Chromium or Edge. It tells what each picture shows in words, whether anything is
 drawn in it, and the step for each thing missing. It presses no buttons, so data that a press reads is yours to name
