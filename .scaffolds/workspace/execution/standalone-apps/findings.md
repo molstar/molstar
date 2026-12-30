@@ -1,0 +1,60 @@
+# Findings: standalone apps
+
+## Tried, 2026-12-30
+
+Headless Chrome (software GL), every address outside the page blocked; `molstar` and the story element as built on
+2026-12-29; the structure 1TUP, 342 kB of BinaryCIF.
+
+| Tried | Result |
+|---|---|
+| an app of one's own: a button and an output, a stylesheet, a local TypeScript module, `fflate` from npm, a top-level `await`, `molstar` by its CDN address; packed by a 20-line script, opened from a disk | **works**, 5 files; the button changes the picture |
+| parts, modules, from a server | works; 173 files read, 5.3 MB raw |
+| parts, modules, from a disk | nothing runs: the browser refuses the module (CORS) |
+| parts, the plain script, data in the page, from a disk | works |
+| the same, the structure by a relative address | "relative locations are not read" |
+| `structure('1tup')` with no network | "the page could not reach www.ebi.ac.uk": nothing can give it the file today |
+| a story as `.mvsx`, the element's modules, from a server | works; 57 files, 5.1 MB raw |
+| a story, the element as one script (built by hand with esbuild), from a disk | works |
+| both as one `.html`, from a disk | works (7.4 and 10.1 MB raw; 2.35 and 3.18 MB gzipped) |
+| a scene with two snapshots saved by the default plugin, opened by a story page's plugin | opens, the steps are there and run |
+| the same with no network | fails: an address is saved, not its file (`session/write.ts`, `engineAsset`) |
+
+Leaner compositions, each bundled by esbuild into one script from the sources (six in 4 s in all), opened from a disk; each
+drew 1TUP:
+
+| Composition | raw | gzipped |
+|---|---|---|
+| all that `molstar` starts with | 9.8 MB | 3,174 kB |
+| `@molstar/parts-extension` alone | 7.1 MB | 2,229 kB |
+| `createStructCanvas` with the minimal plugin | 5.7 MB | 1,808 kB |
+
+Keeping WebGL alone by the repository's backend set took only 30 to 50 kB more off, against about 270 kB off the start in
+[plugin-size](../../plans/plugin-size.md): not looked into. In modules the minimal plugin starts at about 1,013 kB (the same plan).
+
+Sizes, gzipped: `molstar-view.global.js` 3,091 kB; `mvs-story.global.js` 2,279 kB. The app's data in that trial was wired by
+hand; the table of files is not built.
+
+## Found in passing
+
+- `MVSData.toMVSX` leaves out what a text names (`![](a.png)`, `!play-audio`) and the animation's addresses, and throws at
+  the first file that fails. Goes to ADDRESSES.
+- `distributions/molstar/build/view` has no third-party licence file; `build/viewer` and `build/mvs-stories` have one. Goes
+  to MAKER, and matters to the release by itself.
+- `mvs-mvsj-to-mvsx` is described in `@molstar/mvs-render-cli`'s README, but the package's `bin` has only `mvs-render`.
+- A script inlined in HTML: neither file has `</script` in it today, both have `<!--`. The maker escapes both.
+
+## Questions for Gate 0
+
+All as recommended (the author, 2026-12-30: "Start stage 1").
+
+1. **The names**: `@molstar/app-cli` with `molstar-app`, `@molstar/app-export-extension`. Recommended: these; "pack" is
+   `particle-pack`'s. Goes to: the design, §1 and §8.
+2. **One file or modules**: answered (the author, 2026-12-30): both, a choice. Left: what is done when nothing is said.
+   Recommended: one file, which opens from a disk too. In §4.
+3. **The table of files**: answered (the author, 2026-12-30: "can we jut write a custom asset manager?"): yes, and core stays as it
+   is. `createStructPlugin` takes one already; only `mount` and the canvas have to pass it on. In §3, FILES.
+4. **What the viewer exports**: answered (the author, 2026-12-30): a script and its data, not bound to a format of ours;
+   MolViewSpec where it fits. A session is only how a scene made by hand is kept beside the script. In §5.
+5. **Is the source kept in the package by default?** Recommended: yes: an app somebody's agent can go on from. Goes to: §4.
+6. **The order**: the steps and `pack` first, then stories, then the viewer? Recommended: so; the viewer could go before stories. Goes
+   to: the plan.

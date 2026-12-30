@@ -1,0 +1,58 @@
+# Checklist: standalone apps
+
+- [x] GATE 0: the design and its open questions; the draft agreed into `design/`
+
+Stage 1: an app, packed
+
+- [ ] **FILES** (normal) `PackedAssets` over the table, `assets` in the canvas, `mount` and `<mvs-story>`, the policy outermost;
+      a relative address from a disk; entries, an AlphaFold DB index,
+      documents, pictures, sessions each read from it with no network; a document cannot add to it; `molstar.files`
+- [ ] **MAKER** (normal) `@molstar/app-export-extension`: one file, one `.html`, modules; text safe inside a script; licences;
+      zip; the same in Node and a page
+- [ ] **STEPS** (normal) `@molstar/app-cli`: `runtime`, `data`, `zip`, `inline`: each alone, on an app not made by us; what it
+      did and what is left, in words and `--json`; nobody's HTML or code changed
+- [ ] STEPS: `check` in an installed browser, the network off, for any page; each thing missing names the step to run; no
+      browser is no pass
+- [ ] **PACK** (normal) the steps in order over a folder, an `.html` and a `dist/`: TypeScript, local modules, npm packages,
+      styles, top-level `await`, `molstar` by name and by CDN address; no option that a step lacks
+- [ ] PACK: `--layout file` and `modules`; the composition by the imports (`molstar`, the parts, a canvas with features),
+      each in either layout, its size printed; two copies told
+- [ ] PACK: fit for a static host: relative addresses, run from a subfolder, `.nojekyll`, a file over 25 MB named
+- [ ] PACK: literal entries and addresses found; a missing one fails, `--allow-network`
+- [ ] both packages in `inventory.json`, the root `tsconfig.json`; `check:workspace`, `version:check`
+- [ ] an app packed and opened from a disk in Safari and Firefox by hand
+- [ ] **SLIDES-1** (normal) the guides' shared frame; "An app of your own around a molecule" (its app in `examples/`, its data cited)
+      and "Send it, or put it on the web", the package made by the CLI in the Storybook build
+- [ ] **EVAL-1** (normal) the five tasks, the hidden judge and the runner; Haiku and Sonnet, three runs each; what they stumbled on
+      fixed in defaults and words first
+- [ ] GATE 1: an app of the author's own packed and sent
+
+Stage 2: stories and templates
+
+- [ ] **ADDRESSES** (normal) every address of a document (texts, on-load commands, animation); each failure told
+- [ ] **STORY-SCRIPT** (small) `build/mvs-story.global.js`, its budget
+- [ ] **TEMPLATES** (normal) `new` with `app` and `story`; a scene alone given to `pack`; the note for the next agent; `source/`
+- [ ] TEMPLATES: `data --record`
+- [ ] GATE 2: the templates, desktop and phone, light and dark
+
+Stage 3: out of the viewer
+
+- [ ] **HOLD** (core) `session.save` `hold: 'all'`: opened with no network; the title kept
+- [ ] **SESSION-SCENE** (core) a session in `mount` and in `<mvs-story>`; its steps by command
+- [ ] **EXPORT** (normal) `export.app`, its place in Export, lazy; what goes in and what cannot be drawn, said before
+- [ ] EXPORT: the runtime's file beside the viewer (`scripts/deploy.js`), the CDN's for an embedding, `runtime`
+- [ ] GATE 3: a scene exported, then changed by an agent
+
+Stage 4: told
+
+- [ ] **GUIDE** (normal) the map's row, READMEs, the docs page, the changelog; the lesson of the storybook packed
+- [ ] **SLIDES-2** (normal) "Only what the app needs", "From the viewer to an app"; the first guide leads to them
+- [ ] SLIDES: the author's eye: each guide by its slides alone, desktop and phone
+- [ ] **HOSTS** (small) "Put it on the web": what we would pick for each case first; GitHub Pages in full, the others in a line and a link, limits read again; what
+      `pack` and the export say at their end
+- [ ] **SMOKE** (normal) from packed tarballs, an app packed and run with the network off
+- [ ] **EVAL-2** the novice pass: the tasks again with the guide, and two unseen; Haiku and Sonnet
+- [ ] **the fix lane** its failures
+- [ ] **the measurements** against the plan's budgets
+- [ ] GATE: last
+- [ ] FINALIZE
