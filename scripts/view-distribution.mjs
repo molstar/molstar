@@ -56,14 +56,14 @@ async function module(dir, name, source, version, outDir) {
     });
     return new Map(output.filter((o) => o.type === 'chunk').map((c) => [c.fileName, c]));
   };
-  const startOf = (chunks) => {
+  const startOf = (chunks, from = [`${name}.js`]) => {
     const files = new Set();
     const add = (file) => {
       if (files.has(file) || !chunks.has(file)) return;
       files.add(file);
       chunks.get(file).imports.forEach(add);
     };
-    add(`${name}.js`);
+    from.forEach(add);
     return [...files];
   };
   // what it starts with, asked of a build that splits it as it falls
@@ -71,8 +71,25 @@ async function module(dir, name, source, version, outDir) {
   const start = new Set(startOf(split).flatMap((file) => split.get(file).moduleIds));
   const chunks = await run({ groups: [{ name: 'start', test: (id) => start.has(id), minSize: 0 }] }, true);
   refuseCycles(chunks);
-  return { files: startOf(chunks), names: chunks.get(`${name}.js`).exports };
+  return {
+    files: startOf(chunks),
+    names: chunks.get(`${name}.js`).exports,
+    chunks,
+    /** The files with these modules in them, and what each imports, the module's own first. */
+    filesOf: (ids) => {
+      const of = (id) =>
+        [...chunks.values()].find((c) => c.facadeModuleId === id) ??
+        [...chunks.values()].find((c) => c.moduleIds.includes(id));
+      return {
+        files: startOf(chunks, [`${name}.js`, ...ids.flatMap((id) => of(id)?.fileName ?? [])]),
+        gone: ids.filter((id) => !of(id)),
+      };
+    },
+  };
 }
+
+/** The late modules that a first picture loads, from the root: recorded in a browser by `first-picture.mjs`. */
+export const FirstPicture = 'distributions/molstar/first-picture.json';
 
 /** Two chunks that import each other can run in the wrong order ("S is not a constructor"), in a browser only. */
 function refuseCycles(chunks) {
@@ -143,6 +160,14 @@ export async function buildViewFiles({ root, outDir }) {
     path.join(outDir, 'THIRD-PARTY-LICENSES.txt'),
     await licencesOf(root, Object.keys(metafile.inputs)),
   );
+  // what a page's first picture loads, for a page to name: found in waves else, each a way to the server and back
+  const late = JSON.parse(await fs.readFile(path.join(root, FirstPicture), 'utf8'));
+  const { files: first, gone } = start.filesOf(late.map((id) => path.join(root, id)));
+  if (gone.length)
+    throw new Error(
+      `${FirstPicture} names what is no module of molstar-view.js any more: ${gone.map((id) => path.relative(root, id)).join(', ')}. Record it again: node scripts/first-picture.mjs`,
+    );
+  await fs.writeFile(path.join(outDir, 'first-picture.json'), `${JSON.stringify(first, null, 1)}\n`);
   // (written after minifying, which takes every comment out)
   for (const [file, types] of [
     ['molstar-view.js', 'molstar-view.d.ts'],

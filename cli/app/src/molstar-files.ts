@@ -21,6 +21,8 @@ export interface MolstarFiles {
   readonly names: readonly string[];
   /** By name in the folder they are put in. */
   readonly files: Files;
+  /** The modules that a first picture loads, by name as in `files`; none: a page of one script, or an older `molstar`. */
+  readonly first: readonly string[];
 }
 
 /** `from`: a folder with them; else the `molstar` package's own that this command came with. */
@@ -59,7 +61,9 @@ export async function molstarFiles(layout: DataLayout, from?: string): Promise<M
   if (licence) files.set('LICENSE', licence);
   const others = await readIf(join(folder, 'THIRD-PARTY-LICENSES.txt'));
   if (others) files.set('THIRD-PARTY-LICENSES.txt', others);
-  return { version, names: layout === 'file' ? names.filter((n) => n !== 'panels') : names, files };
+  const list = layout === 'modules' ? await readIf(join(folder, 'first-picture.json')) : undefined;
+  const first = list ? (JSON.parse(new TextDecoder().decode(list)) as string[]).filter((name) => files.has(name)) : [];
+  return { version, first, names: layout === 'file' ? names.filter((n) => n !== 'panels') : names, files };
 }
 
 /** An address of `molstar`'s own page files, on any host: its version where it says one. */

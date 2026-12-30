@@ -63,6 +63,8 @@ export interface Bundled {
   readonly outside: readonly string[];
   /** The ready-made Mol* is imported, by these addresses. */
   readonly molstar: ReadonlySet<string>;
+  /** The page starts with a scene (`mount`, `createMount`), of modules: not one whose code a click loads. */
+  readonly startsWithScene: boolean;
   /** Mol* is in the bundle, from its packages. */
   readonly hasMolstarPackages: boolean;
   readonly warnings: readonly string[];
@@ -331,6 +333,7 @@ export async function bundle(scripts: readonly ModuleScript[], o: BundleOptions)
     // a plain script has no `await` of its own, and its names would be the page's
     else files.set(name, new TextEncoder().encode(`(async()=>{${new TextDecoder().decode(contents)}\n})();\n`));
   }
+  const startsWithScene = !isFile && scenesAtStart(result);
   const inputs = Object.keys(result.metafile.inputs)
     .filter((i) => !/^[\w-]+:/.test(i) && i !== '<stdin>')
     .map((i) => resolve(o.root, i));
@@ -342,11 +345,28 @@ export async function bundle(scripts: readonly ModuleScript[], o: BundleOptions)
     packages,
     outside: [...outside],
     molstar,
+    startsWithScene,
     hasMolstarPackages: inputs.some((i) => /[\\/](?:struct-plugin|struct[\\/]plugin)[\\/]/.test(i)),
     warnings: result.warnings.map(({ text, location }) =>
       location ? `${location.file}:${location.line}: ${text}` : text,
     ),
   };
+}
+
+/** Whether the entry, or a chunk it imports as it starts, has `mount` or `createMount` of the ready-made Mol*. */
+function scenesAtStart(result: esbuild.BuildResult<{ write: false; metafile: true }>): boolean {
+  const { outputs } = result.metafile;
+  const seen = new Set<string>();
+  const visit = (path: string): boolean => {
+    if (seen.has(path)) return false;
+    seen.add(path);
+    const text = result.outputFiles.find((f) => posix(f.path).endsWith(`/${path}`))?.text ?? '';
+    for (const [, names] of text.matchAll(/\bimport\s*([^"'()]*?)\s*from\s*["']\.\/molstar\/molstar-view\.js["']/g))
+      if (/^\*|[{,]\s*(?:mount|createMount)\b/.test(names)) return true;
+    return outputs[path].imports.some((i) => i.kind === 'import-statement' && !i.external && visit(i.path));
+  };
+  // (what is imported on demand is an entry point of esbuild's too)
+  return Object.keys(outputs).some((path) => outputs[path].entryPoint === '<stdin>' && visit(path));
 }
 
 /** The folder of the npm package a file is in; none for the app's own. */

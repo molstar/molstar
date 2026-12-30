@@ -43,6 +43,13 @@ probe `molstar?.Viewer`. The classic viewer's script makes a new global; it take
 
   About 15 merged files did not run (a cycle between them).
 
+- **`build/view/first-picture.json`**: the files that a scene's first picture loads, the module's own first, for a page
+  to name (`<link rel="modulepreload">`; `molstar-app pack --layout modules` does). Why: the late ones are else found in
+  waves; named, the picture is there 0.5 to 0.8 s sooner at 10 and 30 Mbit/s, 2 s at 1.6, with nothing more to load.
+  Made by each build from `first-picture.json` beside `budgets.json`, the late modules by their sources, which
+  `node scripts/first-picture.mjs` records in Chrome; the build fails where one of them is gone. Without `Sequence`,
+  whose 0.5 MB is no part of the picture.
+
 - `build/view/molstar-view.global.js`: one file, since a second cannot be found from a zip or a disk.
 - **`jsdelivr`, `unpkg`** in `package.json` name the plain script: an address with no path (`npm/molstar@6…` in a
   `<script src>`) would otherwise be npm's entry, whose imports no page can follow.

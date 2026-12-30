@@ -337,7 +337,10 @@ export async function pack(options: PackOptions): Promise<PackReport> {
       layout === 'file'
         ? `<script defer src="${appName}.js"></script>`
         : `<script type="module" src="${appName}.js"></script>`;
-    modules.forEach(({ tag }, i) => written.set(tag, i === modules.length - 1 ? style + molstar + script : ''));
+    // (else each is found only as the one that imports it has run: a wave after the other)
+    const { first } = made.startsWithScene ? await readyMade(layout) : { first: [] };
+    const early = first.map((name) => `<link rel="modulepreload" href="molstar/${name}">\n`).join('');
+    modules.forEach(({ tag }, i) => written.set(tag, i === modules.length - 1 ? style + early + molstar + script : ''));
   }
   const usesReady = hasScript || !!made?.molstar.size;
   if (usesReady) {

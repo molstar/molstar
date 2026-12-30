@@ -9,7 +9,8 @@ Stage 1 is built: the files, the maker, the command, the first two guides with t
 
 ## Next
 
-1. What EVAL-1 (29 of 30) left open, in [findings](findings.md): `modulepreload`, `source/` of a build.
+1. What EVAL-1 (29 of 30) left open, in [findings](findings.md): `source/` of a build; the sequence code that every
+   default `mount` loads.
 2. A packed app opened from a disk in Safari and Firefox by hand.
 3. Gate 1: the author packs an app of their own.
 

@@ -1,0 +1,13 @@
+[
+  "packages/extensions/parts/src/struct/scene/scene.ts",
+  "packages/extensions/parts/src/struct/scene/to-mvs.ts",
+  "packages/struct/plugin/src/default.ts",
+  "packages/struct/plugin/src/extensions/host.ts",
+  "packages/struct/plugin/src/features/canvas/view-props.ts",
+  "packages/struct/plugin/src/features/focus/surroundings-engine.ts",
+  "packages/struct/plugin/src/features/look/engine-themes.ts",
+  "packages/struct/plugin/src/features/look/names.ts",
+  "packages/struct/plugin/src/features/mvs/archives.ts",
+  "packages/struct/plugin/src/features/mvs/load.ts",
+  "packages/struct/plugin/src/load/runs.ts"
+]

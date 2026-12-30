@@ -83,8 +83,14 @@ Of Mol\* itself, seen again here:
 - **The camera is not fitted anew when `update` brings another structure**: the third carrier is cut off below. Fixed, with a test (parts `_spec` §6, §7).
 
 **Modules on a slow line, measured** (p53 app, HTTP/1.1, gzipped, until the picture is ready; one run each): 1.6 Mbit/s 15.4 s against 17.8
-as one file; 10 Mbit/s 4.4 against 4.6; 30 Mbit/s 3.6 against 3.4. A third less to load, but 112 files in waves. Open: name the first
-picture's files in the page (`modulepreload`).
+as one file; 10 Mbit/s 4.4 against 4.6; 30 Mbit/s 3.6 against 3.4. A third less to load, but 112 files in waves.
+
+**The first picture's files named in the page** (`modulepreload`, 106 files; medians of three, one at 1.6; s): p53 app 30 Mbit/s 2.27 →
+1.68, 10 Mbit/s 3.64 → 2.84, 1.6 Mbit/s 15.1 → 13.1; a page of the default `mount` 30 Mbit/s 2.84 → 2.20, 10 Mbit/s 3.86 → 3.17. The same
+bytes. The static imports alone gain nothing; the data named too, nothing measurable. Built into `pack`.
+
+**The default `mount` loads the sequence band's code (0.5 MB, 68 files) on every page**, also where no `mountSequence` shows it: the
+behavior that follows a load asks for it ahead. Open.
 
 ## Found in passing
 

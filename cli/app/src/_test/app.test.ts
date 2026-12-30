@@ -44,6 +44,7 @@ beforeEach(async () => {
     },
     'mol/view',
   );
+  await put({ 'first-picture.json': '["molstar-view.js", "chunks/x.js", "chunks/gone.js"]' }, 'mol/view');
 });
 afterEach(() => rm(folder, { recursive: true, force: true }));
 
@@ -98,6 +99,25 @@ describe('pack', () => {
     expect(all).toEqual(expect.arrayContaining(['rows.json', 'molstar/chunks/x.js', 'data/1tup.bcif', '.nojekyll']));
     expect(all.some((f) => /global|source/.test(f))).toBe(false);
     expect(await read('out/app.js')).toMatch(/from\s*"\.\/molstar\/molstar-view\.js"/);
+  });
+
+  it('as modules: the page names what its first picture loads, where it starts with one', async () => {
+    const hints = async (main: string, more: Record<string, string> = {}, layout: 'file' | 'modules' = 'modules') => {
+      await put({ 'index.html': Page, 'main.ts': main, ...more });
+      await packIt({ layout });
+      return [...(await read('out/index.html')).matchAll(/<link rel="modulepreload" href="([^"]+)">/g)].map(
+        (m) => m[1],
+      );
+    };
+    const all = ['molstar/molstar-view.js', 'molstar/chunks/x.js'];
+    const scene = `import { mount as show, structure } from 'molstar'; show('a', structure('1tup'));`;
+    expect(await hints(scene)).toEqual(all);
+    expect(await hints(scene, {}, 'file')).toEqual([]);
+    expect(await hints(`import './scene.ts';`, { 'scene.ts': scene })).toEqual(all);
+    expect(await hints(`import * as m from 'molstar'; m.mount('a');`)).toEqual(all);
+    // (a click loads it, or it is no scene)
+    expect(await hints(`document.onclick = () => import('./scene.ts');`)).toEqual([]);
+    expect(await hints(`import { structure } from 'molstar'; document.title = String(structure);`)).toEqual([]);
   });
 
   it('as one page, with nothing beside it', async () => {
