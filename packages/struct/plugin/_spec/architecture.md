@@ -14,13 +14,13 @@ Part of the specification indexed in [README.md](README.md).
   `@molstar/struct-plugin/default` (`src/default.ts`: the default spec and every built-in feature),
   `@molstar/struct-plugin/spec-full` (every built-in with the canvas given),
   `@molstar/struct-plugin/features/canvas/parts/*` (the canvas's parts and their loaders: plugin › Canvas › Parts),
-  `@molstar/struct-plugin/features/{measurement,superposition,trajectory,tools}` (one feature alone, as `/default` gives
-  it: its folder's `entry.ts`, no internals; `tools/index.ts`), `@molstar/struct-plugin/features/camera/headless`
-  (framing as a value, with no view: for an extension that makes its camera so), `@molstar/struct-plugin/loci`
-  (`toLoci`), `@molstar/struct-plugin/session-io` (`sessionCodecs`, `translateV5`, `sessionTree`, `sessionReads`),
-  `@molstar/struct-plugin/session-scene` (`SavedSession`: plugin › Loading › A scene in a page),
-  `@molstar/struct-plugin/testing` (Node: `testStructPlugin`, `fixtureAssets`, `manualClock`),
-  `@molstar/struct-plugin/testing-canvas` (a view with no GPU: `standInCanvasHost`, `fakeImagePass`),
+  `@molstar/struct-plugin/features/{measurement,state-tree,superposition,trajectory,tools}` (one feature alone, as
+  `/default` gives it: its folder's `entry.ts`, no internals; `state-tree/index.ts`, `tools/index.ts`),
+  `@molstar/struct-plugin/features/camera/headless` (framing as a value, with no view: for an extension that makes its
+  camera so), `@molstar/struct-plugin/loci` (`toLoci`), `@molstar/struct-plugin/session-io` (`sessionCodecs`,
+  `translateV5`, `sessionTree`, `sessionReads`), `@molstar/struct-plugin/session-scene` (`SavedSession`: plugin ›
+  Loading › A scene in a page), `@molstar/struct-plugin/testing` (Node: `testStructPlugin`, `fixtureAssets`,
+  `manualClock`), `@molstar/struct-plugin/testing-canvas` (a view with no GPU: `standInCanvasHost`, `fakeImagePass`),
   `@molstar/struct-plugin/commands/menu` (`createStructMenu`: the command menu's model, plugin › Commands › Menu), and,
   from `@molstar/engine-headless`, `headless-canvas-host` (`headlessCanvasHost`: Node's renderer, apart so a browser
   bundle never resolves the native modules; the port's types, `CanvasHost`, are that package's `canvas-host`,
@@ -35,11 +35,11 @@ Part of the specification indexed in [README.md](README.md).
 - **The default UI's entries**, no contract (`@molstar/struct-viewer` is released with the plugin): `/events/bindings`,
   `/extensions/places`, `/features/canvas/{backend,device,helper-place,look,look-params,model,request}`,
   `/features/keys/remap`, `/features/look/themes`, `/features/sequence`, `/features/sequence/clicks`,
-  `/features/{measurement,superposition,tools,trajectory}` (a page's scene that needs one takes it here: `/default`
-  would bring every feature's lazy code into the page's bundle), `/features/snapshots/links`,
-  `/models/{look-config,overlay}`, `/persistence/{storage,stores}`, `/session/ref-id`. Each a module of its own, not one
-  barrel or `/default`: the viewer's start takes no feature's code (`viewer/src/_test/menu-chunk.test.ts`). The README
-  lists them for who embeds, `package.json` points there.
+  `/features/{measurement,state-tree,superposition,tools,trajectory}` (a page's scene that needs one takes it here:
+  `/default` would bring every feature and both graphics backends into its first picture; `molstar`'s build refuses it),
+  `/features/snapshots/links`, `/models/{look-config,overlay}`, `/persistence/{storage,stores}`, `/session/ref-id`. Each
+  a module of its own, not one barrel or `/default`: the viewer's start takes no feature's code
+  (`viewer/src/_test/menu-chunk.test.ts`). The README lists them for who embeds, `package.json` points there.
 - Every entry is named in `package.json`, no `./*`: another subpath does not resolve. Why: the root is what a minimal
   host bundles, so what only the default spec, a converter or a host speaking `@molstar/model` needs is an entry of its
   own (the root measured: `plugin, minimal`, plugin › Performance).

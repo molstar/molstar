@@ -412,8 +412,10 @@ async function packApp(options: PackOptions): Promise<PackReport> {
       if (version) storyVersions.add(version);
     }
     // (else each is found only as the one that imports it has run: a wave after the other)
-    const { first } = made.startsWithScene ? await readyMade(layout) : { first: [] };
-    const early = first.map((name) => `<link rel="modulepreload" href="molstar/${name}">\n`).join('');
+    const { first, backends } = made.startsWithScene ? await readyMade(layout) : { first: [], backends: undefined };
+    const early =
+      first.map((name) => `<link rel="modulepreload" href="molstar/${name}">\n`).join('') +
+      (backends ? `${backendHint(backends)}\n` : '');
     modules.forEach(({ tag }, i) =>
       written.set(tag, i === modules.length - 1 ? style + early + molstar + storyLine + script : ''),
     );
@@ -753,7 +755,11 @@ async function packApp(options: PackOptions): Promise<PackReport> {
   if (kind === 'html' && total > LargeFile)
     notes.push(`The page is ${sizeWord(total)}: some hosts take files up to 25 MB.`);
   // (of the ready-made modules a visitor loads those of the first picture; the rest waits until something needs it)
-  const { first } = usesReady ? await readyMade(layout) : { first: [] as string[] };
+  const { first: always, backends } = usesReady
+    ? await readyMade(layout)
+    : { first: [] as string[], backends: undefined };
+  // (with the larger of the two backends)
+  const first = [...always, ...(backends?.webgpu ?? [])];
   const isLate = (name: string) =>
     first.length > 0 &&
     /^molstar\/.*\.js$/.test(name) &&
@@ -775,6 +781,16 @@ async function packApp(options: PackOptions): Promise<PackReport> {
     notes,
     left: [...left],
   };
+}
+
+/**
+ * The files of the graphics backend that this browser draws with, named as those of the first picture are: asked in the
+ * page, since only it knows (as Mol*'s own `requestViewCode` does). One that turns out not to work leaves the other to
+ * be found by Mol*, a little later.
+ */
+function backendHint({ webgpu, webgl }: NonNullable<MolstarFiles['backends']>): string {
+  const both = JSON.stringify([webgpu, webgl]).replaceAll('<', '\\u003c');
+  return `<script>for (const name of ${both}[navigator.gpu ? 0 : 1]) document.head.append(Object.assign(document.createElement('link'), { rel: 'modulepreload', href: 'molstar/' + name }));</script>`;
 }
 
 function importsOf(tags: readonly Tag[]): ImportMap {

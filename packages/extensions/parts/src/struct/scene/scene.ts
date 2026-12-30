@@ -24,7 +24,10 @@ import { ModelSymmetry } from '@molstar/model/formats/structure/property/symmetr
 import { SpacegroupCell } from '@molstar/core/math/geometry';
 import type { Structure } from '@molstar/model/model/structure/structure/structure';
 import { Vec3 } from '@molstar/core/math/linear-algebra/3d/vec3';
-import { StateTree, Superposition } from '@molstar/struct-plugin/default';
+// (its types alone: the module has every feature and both graphics backends, which a first picture would load)
+import type {} from '@molstar/struct-plugin/default';
+import { StateTree } from '@molstar/struct-plugin/features/state-tree';
+import { Superposition } from '@molstar/struct-plugin/features/superposition';
 import {
   MvsFeatures,
   type Scene,

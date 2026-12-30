@@ -28,6 +28,8 @@ export interface MolstarFiles {
   readonly size: MolstarSize;
   /** The modules that a first picture loads, by name as in `files`; none: a page of one script, or an older `molstar`. */
   readonly first: readonly string[];
+  /** What it loads besides, by the graphics backend that the browser has; none: an older `molstar`, or no `first`. */
+  readonly backends?: { readonly webgpu: readonly string[]; readonly webgl: readonly string[] };
 }
 
 /**
@@ -75,9 +77,22 @@ export async function molstarFiles(
   if (licence) files.set('LICENSE', licence);
   const others = await readIf(join(folder, 'THIRD-PARTY-LICENSES.txt'));
   if (others) files.set('THIRD-PARTY-LICENSES.txt', others);
-  const list = layout === 'modules' ? await readIf(join(folder, 'first-picture.json')) : undefined;
-  const first = list ? (JSON.parse(new TextDecoder().decode(list)) as string[]).filter((name) => files.has(name)) : [];
-  return { version, size, first, names: layout === 'file' ? names.filter((n) => n !== 'panels') : names, files };
+  const listed = async (name: string) => {
+    const list = layout === 'modules' ? await readIf(join(folder, name)) : undefined;
+    return list && JSON.parse(new TextDecoder().decode(list));
+  };
+  const had = (list: readonly string[] = []) => list.filter((name) => files.has(name));
+  const first = had(await listed('first-picture.json'));
+  const by = first.length ? await listed('first-picture-backends.json') : undefined;
+  const backends = by && { webgpu: had(by.webgpu), webgl: had(by.webgl) };
+  return {
+    version,
+    size,
+    first,
+    backends,
+    names: layout === 'file' ? names.filter((n) => n !== 'panels') : names,
+    files,
+  };
 }
 
 /** An address of `molstar`'s own page files, on any host: its version where it says one. */

@@ -44,8 +44,8 @@ authors and for Node scripts that drive a structure plugin without a UI. In a pa
 These are exported for `@molstar/struct-viewer` and the extensions of this repository, and may change in any release:
 `events/bindings`, `extensions/places`, `features/canvas/{backend,device,helper-place,look,look-params,model,request}`,
 `features/keys/remap`, `features/look/themes`, `features/sequence`, `features/sequence/clicks`,
-`features/{measurement,superposition,tools,trajectory}`, `features/snapshots/links`, `models/{look-config,overlay}`,
-`persistence/{storage,stores}`, `session/ref-id`. Build on the others.
+`features/{measurement,state-tree,superposition,tools,trajectory}`, `features/snapshots/links`,
+`models/{look-config,overlay}`, `persistence/{storage,stores}`, `session/ref-id`. Build on the others.
 
 ## Install
 

@@ -227,6 +227,11 @@
       "types": "./lib/features/measurement/entry.d.ts",
       "import": "./lib/features/measurement/entry.js"
     },
+    "./features/state-tree": {
+      "molstar-src": "./src/features/state-tree/index.ts",
+      "types": "./lib/features/state-tree/index.d.ts",
+      "import": "./lib/features/state-tree/index.js"
+    },
     "./features/superposition": {
       "molstar-src": "./src/features/superposition/entry.ts",
       "types": "./lib/features/superposition/entry.d.ts",

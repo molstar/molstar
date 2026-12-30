@@ -133,6 +133,28 @@ describe('pack', () => {
     expect(await hints(`import { structure } from 'molstar'; document.title = String(structure);`)).toEqual([]);
   });
 
+  it('as modules: the page names the files of the graphics backend that the browser has, not of both', async () => {
+    const chunks = { 'chunks/gpu.js': 'export {}', 'chunks/gl.js': 'export {}' };
+    const list = '{ "webgpu": ["chunks/gpu.js", "chunks/gone.js"], "webgl": ["chunks/gl.js"] }';
+    await put({ ...chunks, 'first-picture-backends.json': list }, 'mol/view');
+    await put({
+      'index.html': Page,
+      'main.ts': `import { mount, structure } from 'molstar'; mount('a', structure('1tup'));`,
+    });
+    await packIt({ layout: 'modules' });
+    const html = await read('out/index.html');
+    expect(html.match(/<link rel="modulepreload" href="[^"]*g(?:pu|l)\.js"/g)).toBeNull();
+    const script = /<script>(for [^<]*)<\/script>/.exec(html)![1];
+    const named = (navigator: object) => {
+      const links: { rel: string; href: string }[] = [];
+      const document = { createElement: () => ({}), head: { append: (l: (typeof links)[0]) => links.push(l) } };
+      runInNewContext(script, { navigator, document });
+      return links;
+    };
+    expect(named({ gpu: {} })).toEqual([{ rel: 'modulepreload', href: 'molstar/chunks/gpu.js' }]);
+    expect(named({})).toEqual([{ rel: 'modulepreload', href: 'molstar/chunks/gl.js' }]);
+  });
+
   it('with the light Mol* in one file, all of it where the code names what that has not, or on request', async () => {
     const scriptsOf = async (o: Partial<PackOptions>, code: string) => {
       await rm(join(folder, 'out'), { recursive: true, force: true });

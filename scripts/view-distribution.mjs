@@ -92,6 +92,37 @@ async function module(dir, name, source, version, outDir) {
 /** The late modules that a first picture loads, from the root: recorded in a browser by `first-picture.mjs`. */
 export const FirstPicture = 'distributions/molstar/first-picture.json';
 
+/** Each graphics backend by its module: a browser draws with one, so a page names the files of that one alone. */
+export const Backends = {
+  webgpu: 'packages/struct/plugin/src/features/canvas/backends/webgpu.ts',
+  webgl: 'packages/struct/plugin/src/features/canvas/backends/webgl.ts',
+};
+
+/**
+ * What no first picture needs: one import of it from a module that every scene loads (`@molstar/struct-plugin/default`,
+ * which has it all) brings hundreds of kB.
+ */
+const NotFirst = {
+  'every feature': /\/struct\/plugin\/src\/default\.ts$/,
+  'a graphics backend': /\/graphics\/src\/gl\/(?:webgpu|webgl)\/(?:backend|context)\.ts$/,
+  'particles (but their list)':
+    /\/(?:graphics\/src\/repr\/particles\/representation|model\/src\/formats\/particles|engine\/core\/src\/state\/(?:transforms|formats)\/particles)\b/,
+};
+
+/** The files `files` of `chunks` that have in them what no first picture needs, in words. */
+export function notFirst(chunks, files) {
+  return files.flatMap((file) =>
+    chunks
+      .get(file)
+      .moduleIds.map((id) => id.split(path.sep).join('/'))
+      .flatMap((id) =>
+        Object.entries(NotFirst)
+          .filter(([, of]) => of.test(id))
+          .map(([what]) => `${what}: ${id.replace(/^.*\/(?=packages\/)/, '')} in ${file}`),
+      ),
+  );
+}
+
 /** Two chunks that import each other can run in the wrong order ("S is not a constructor"), in a browser only. */
 function refuseCycles(chunks) {
   const done = new Set();
@@ -174,7 +205,19 @@ export async function buildViewFiles({ root, outDir }) {
     throw new Error(
       `${FirstPicture} names what is no module of molstar-view.js any more: ${gone.map((id) => path.relative(root, id)).join(', ')}. Record it again: node scripts/first-picture.mjs`,
     );
+  const wrong = notFirst(start.chunks, first);
+  if (wrong.length)
+    throw new Error(`A first picture would load what it does not use; find who imports it:\n- ${wrong.join('\n- ')}`);
   await fs.writeFile(path.join(outDir, 'first-picture.json'), `${JSON.stringify(first, null, 1)}\n`);
+  // (what it loads besides, by the backend that the browser has)
+  const backends = Object.fromEntries(
+    Object.entries(Backends).map(([id, module]) => {
+      const { files, gone } = start.filesOf([path.join(root, module)]);
+      if (gone.length) throw new Error(`${module} is no module of molstar-view.js any more (\`Backends\`)`);
+      return [id, files.filter((f) => !first.includes(f))];
+    }),
+  );
+  await fs.writeFile(path.join(outDir, 'first-picture-backends.json'), `${JSON.stringify(backends, null, 1)}\n`);
   // (written after minifying, which takes every comment out)
   for (const [file, types] of [
     ['molstar-view.js', 'molstar-view.d.ts'],
@@ -185,12 +228,12 @@ export async function buildViewFiles({ root, outDir }) {
     const at = path.join(outDir, file);
     await fs.writeFile(at, headOf(version, types) + (await fs.readFile(at, 'utf8')));
   }
-  return { dir, version, start, seq };
+  return { dir, version, start, seq, first, backends };
 }
 
 /** Builds both into `outDir`; the gzipped size of what each starts with, checked against `budgets` (kB). */
 export async function buildView({ root, outDir }) {
-  const { dir, version, start, seq } = await buildViewFiles({ root, outDir });
+  const { dir, version, start, seq, first, backends } = await buildViewFiles({ root, outDir });
   const types = await viewTypes({ root, version });
   const view = types.get('molstar-view.d.ts');
   const reference = await viewReference({ root, version, types: view.text });
@@ -218,6 +261,7 @@ export async function buildView({ root, outDir }) {
   };
   const sizes = {
     'molstar-view.js': await sizeOf(start.files),
+    'first picture': await sizeOf([...first, ...backends.webgpu]),
     'molstar-seq.js': await sizeOf(seq.files),
     'molstar-view.global.js': await sizeOf(['molstar-view.global.js']),
     'molstar-view.light.global.js': await sizeOf(['molstar-view.light.global.js']),

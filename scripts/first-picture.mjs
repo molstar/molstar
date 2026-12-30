@@ -10,7 +10,7 @@ import { tmpdir } from 'node:os';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { chromium } from 'playwright';
-import { buildViewFiles, FirstPicture } from './view-distribution.mjs';
+import { Backends, buildViewFiles, FirstPicture } from './view-distribution.mjs';
 
 // Records which late modules of `molstar-view.js` a first picture loads (a cartoon and sticks, as parts), in the installed
 // Chrome: `node scripts/first-picture.mjs`. By hand, when the build says that one is gone, or a picture loads others.
@@ -46,16 +46,24 @@ try {
   await browser.close();
   server.close();
 }
+// (one with no facade is asked for by its last module, which the others are there for)
+const isLate = new Set([...start.chunks.values()].flatMap((c) => c.dynamicImports));
 const late = [...asked]
+  .filter((name) => isLate.has(name) && !start.files.includes(name))
   .map((name) => start.chunks.get(name))
-  .filter((c) => c?.isDynamicEntry && c.facadeModuleId)
-  .map((c) => path.relative(root, c.facadeModuleId).split(path.sep).join('/'))
+  .map((c) =>
+    path
+      .relative(root, c.facadeModuleId ?? c.moduleIds.at(-1))
+      .split(path.sep)
+      .join('/'),
+  )
+  // the backend is the browser's: named apart (`first-picture-backends.json`)
+  .filter((module) => !Object.values(Backends).includes(module))
   .sort();
 await fs.writeFile(path.join(root, FirstPicture), `${JSON.stringify(late, null, 2)}\n`);
 await fs.rm(outDir, { recursive: true });
-const missed = [...asked].filter(
-  (n) => n.startsWith('chunks/') && !start.filesOf(late.map((id) => path.join(root, id))).files.includes(n),
-);
+const told = start.filesOf([...late, ...Object.values(Backends)].map((id) => path.join(root, id))).files;
+const missed = [...asked].filter((n) => n.startsWith('chunks/') && !told.includes(n));
 console.log(
   `${FirstPicture}: ${late.length} modules, ${[...asked].length} files asked for${missed.length ? `; not told by them: ${missed.join(', ')}` : ''}`,
 );
