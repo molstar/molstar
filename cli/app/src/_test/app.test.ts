@@ -12,7 +12,7 @@ import { dirname, join } from 'node:path';
 import { runInNewContext } from 'node:vm';
 import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it } from 'vitest';
 import { type Opened, whatAndWhere } from '../check.js';
-import { checkWords, helpOf, main } from '../cli.js';
+import { changesOf, checkWords, helpOf, main } from '../cli.js';
 import { findData } from '../data.js';
 import { molstarAddress } from '../molstar-files.js';
 import { pack, type PackOptions } from '../pack.js';
@@ -704,6 +704,12 @@ describe('the words of the command', () => {
     expect(words({ pressed: [{ ...press, problem: 'there is none' }] })).toContain(
       "there are: 'Step's view', 'Sticks'",
     );
+  });
+
+  it('what a press only hid, or showed again, is not told as gone or new', () => {
+    const [seen, hid] = ['component: Water', 'component: Water (hidden)'];
+    expect(changesOf({ now: [hid], gone: [seen] })).toEqual(['hidden: component: Water']);
+    expect(changesOf({ now: [seen, 'a'], gone: [hid, 'b'] })).toEqual(['shown again: component: Water', '+ a', '- b']);
   });
 
   it('an error says where it was', () => {

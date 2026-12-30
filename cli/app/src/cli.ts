@@ -26,6 +26,7 @@ import {
 import { ExitCode, Failure, messageOf } from './failure.js';
 import { ModuleFile, molstarFiles, ScriptFiles } from './molstar-files.js';
 import { pack, type PackReport } from './pack.js';
+import type { Pressed } from './press.js';
 import { record } from './record.js';
 import { StoryFile, storyFiles } from './story-files.js';
 import { newStep } from './template.js';
@@ -367,6 +368,20 @@ export function packWords(r: PackReport): string {
   return `${lines.join('\n')}\n`;
 }
 
+/** What a press changed, a line each; what is only hidden, or shown again, is told so. */
+export function changesOf({ now, gone }: Pick<Pressed, 'now' | 'gone'>): string[] {
+  const Hidden = ' (hidden)';
+  const hidden = now.filter((l) => l.endsWith(Hidden) && gone.includes(l.slice(0, -Hidden.length)));
+  const again = gone.filter((l) => l.endsWith(Hidden) && now.includes(l.slice(0, -Hidden.length)));
+  const isTold = (l: string) => [...hidden, ...again].some((h) => l === h || l + Hidden === h);
+  return [
+    ...hidden.map((l) => `hidden: ${l.slice(0, -Hidden.length)}`),
+    ...again.map((l) => `shown again: ${l.slice(0, -Hidden.length)}`),
+    ...now.filter((l) => !isTold(l)).map((l) => `+ ${l}`),
+    ...gone.filter((l) => !isTold(l)).map((l) => `- ${l}`),
+  ];
+}
+
 export function checkWords(r: CheckReport): string {
   const lines: string[] = [];
   for (const o of r.opened) {
@@ -383,7 +398,7 @@ export function checkWords(r: CheckReport): string {
     if (!o.shows.length && o.drawn.length)
       lines.push(`  ${o.drawn.filter(Boolean).length} of ${o.drawn.length} canvases drawn`);
     for (const p of o.pressed) {
-      const did = [...p.now.map((l) => `+ ${l}`), ...p.gone.map((l) => `- ${l}`)];
+      const did = changesOf(p);
       const said = did.length
         ? 'the picture shows'
         : p.looksChanged

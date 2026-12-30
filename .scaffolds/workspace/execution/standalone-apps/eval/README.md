@@ -15,3 +15,7 @@ node judge.mjs <that folder>
 - An agent sees its own folder and the installed packages; neither the judge nor this repository is named to it.
 - Beside the verdict, write down from each agent's report: calls, wrong options, what it gave up, whether it said "done" of
   something the judge refused. That goes to `../findings.md`.
+- **Then a diagnostic turn** (the author's trick, 2026-12-30): once a run is judged, ask its agent, which still has all of it in mind,
+  what it read and skipped, why it took this way and not that one, what cost most and which one sentence, where, would have
+  saved it, what it took for true unchecked. It runs nothing and changes nothing. Ask those that failed, struggled or missed an
+  option; ask of what they did, without naming the answer. What it says of itself is a lead: look in the run whether it is so.

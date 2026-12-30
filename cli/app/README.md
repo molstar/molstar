@@ -103,7 +103,7 @@ site works in any folder of a server.
 
 **While Mol\* loads**, a slow line shows an empty box for some seconds. A still of the first view fills it:
 `check my-app --still my-app/still.webp`, then `#picture { background: url(still.webp) center / cover }`, and pack
-again. Take it again when the first view changes.
+again. Keep it small (`.webp`, tens of kB): it goes into the stylesheet. Take it again when the first view changes.
 
 **The first version is a start.** Before you call it done, press every button, turn the picture, and look at it on a
 phone's width. Easily missed: a way back to the whole picture after a click that zooms in, which says so
