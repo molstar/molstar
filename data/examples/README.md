@@ -9,7 +9,8 @@ one chain H of nine residues numbered 50, 51, 52, 52A, 52B, 53, 54, 55, 55A, a C
 parser case.
 
 `2dn1.bcif` and `2dn2.bcif` (hemoglobin with oxygen and without): PDBe's BinaryCIF as above, recorded 2026-12-30; the
-entries of `examples/hemoglobin-exhibit`, packed into the Storybook's guide.
+entries of `examples/hemoglobin-exhibit`, packed into the Storybook's guide. `1hew.bcif` (lysozyme with three sugars) and
+`1stp.bcif` (streptavidin with biotin), as above: the entries of `molstar-app new`'s two templates, packed there too.
 
 `3cwh-xul-glu181.cif`: the atom_site rows of GLU A 181 and XUL 401 of PDB 3CWH (wwPDB CC0 1.0), recorded 2026-12-28 from
 `https://files.rcsb.org/download/3CWH.cif`: a neutron structure, the protein's hydrogens on carbon typed H and its

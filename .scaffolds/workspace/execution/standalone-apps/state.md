@@ -4,14 +4,13 @@ Branch: `parts-26-12-30`
 
 ## Where it stands
 
-Stage 1 is built and passed Gate 1. Stage 2 is built: a document's files, `<mvs-story>` as one script, `new` with its two
-templates, a story packed by itself, the note, `--record`. What they showed is in [findings](findings.md).
+Stage 1 is built and passed Gate 1, Stage 2 Gate 2 (2026-12-30). What they showed is in [findings](findings.md). Stage 3
+is being built.
 
 ## Next
 
-1. What EVAL-1 (29 of 30) left open, in [findings](findings.md): `source/` of a build.
-2. A packed app opened from a disk in Safari and Firefox by hand.
-3. Gate 2: the author's look at the two templates; then stage 3, when the author says so.
+1. Stage 3 in the checklist's order: a session that holds its files, a session as a page's scene, the export.
+2. What EVAL-1 (29 of 30) left open, in [findings](findings.md): `source/` of a build.
 
 ## Blocked
 

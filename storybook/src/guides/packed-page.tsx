@@ -62,7 +62,9 @@ export class PackedPage<S = unknown> {
     const drawn = async () => {
       let app: { ready?: Promise<unknown> } | undefined;
       while (page === this.page) {
-        app = [...(page?.querySelectorAll<Shown>('*') ?? [])].find((e) => e.molstar)?.molstar?.app;
+        // (a story's picture is in its element)
+        const root = page?.querySelector('mvs-story')?.shadowRoot ?? page;
+        app = [...(root?.querySelectorAll<Shown>('*') ?? [])].find((e) => e.molstar)?.molstar?.app;
         if (app && page && this.of.isFilled(page)) break;
         await wait(16);
       }

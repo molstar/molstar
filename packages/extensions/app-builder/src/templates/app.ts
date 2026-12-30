@@ -15,6 +15,7 @@ const Html = (version: string) => `<!DOCTYPE html>
     <meta charset="utf-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1" />
     <title>How lysozyme opens bacteria</title>
+    <link rel="icon" type="image/svg+xml" href="icon.svg" />
     <link rel="stylesheet" href="style.css" />
     <!-- 'molstar', for a page opened from a server as it is written; molstar-app pack puts Mol* in the package -->
     <script type="importmap">
@@ -376,9 +377,17 @@ footer a {
 }
 `;
 
+const Icon = `<!-- The page's icon in a browser's tab: swap it for your own. -->
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 32 32">
+  <path d="M16 16 29.4 9.2A15 15 0 1 0 29.4 22.8Z" fill="#5f7d8c"/>
+  <circle cx="24.5" cy="16" r="4.5" fill="#e8a317"/>
+</svg>
+`;
+
 export const appTemplate = ({ version }: TemplateOptions): Record<string, string> => ({
   'index.html': Html(version),
   'places.js': Places,
   'app.js': App,
   'style.css': Style,
+  'icon.svg': Icon,
 });

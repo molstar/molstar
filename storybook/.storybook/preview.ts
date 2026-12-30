@@ -24,6 +24,8 @@ const preview: Preview = {
             'Building an app with Mol* and an agent',
             'An app of your own around a molecule',
             'Send it, or put it on the web',
+            'More examples',
+            ['Places in a protein', 'A story in steps'],
           ],
           // Struct*: the viewer's docs pages first (in reading order), then the design pages and the stories
           'Struct*',

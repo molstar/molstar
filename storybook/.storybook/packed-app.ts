@@ -4,7 +4,7 @@
  * @author David Sehnal <david.sehnal@gmail.com>
  */
 
-import { mkdir, readdir, readFile, rm } from 'node:fs/promises';
+import { mkdir, readdir, readFile, rm, writeFile } from 'node:fs/promises';
 import path from 'node:path';
 import type { Plugin } from 'vite';
 import { buildViewFiles } from '../../scripts/view-distribution.mjs';
@@ -19,7 +19,12 @@ const ResolvedId = `\0${ModuleId}`;
 const Base = 'packed-app';
 const Cache = path.join(monorepoRoot, 'storybook/node_modules/.cache/packed-app');
 const Files = path.join(Cache, 'files');
+/** Of `examples/`; and the templates as `molstar-app new` writes them, with the entry each reads. */
 const Apps: readonly string[] = ['p53-variants', 'hemoglobin-exhibit'];
+const Templates: Readonly<Record<string, { readonly template: 'app' | 'story'; readonly entry: string }>> = {
+  'lysozyme-places': { template: 'app', entry: '1hew' },
+  'streptavidin-story': { template: 'story', entry: '1stp' },
+};
 /** From this repository: neither a build nor a guide needs the network. */
 const readEntries = (ids: readonly string[]) =>
   Promise.all(
@@ -68,7 +73,7 @@ async function buildMolstar(): Promise<string> {
 }
 
 async function make(name: string): Promise<PackedApp> {
-  const { check, checkWords, pack, packWords } = await import('@molstar/app-cli').catch((e) => {
+  const { check, checkWords, newApp, pack, packWords } = await import('@molstar/app-cli').catch((e) => {
     throw new Error(
       `The guides' apps are packed by the built @molstar/app-cli: run \`npx tsc -b cli/app\` first. ${e}`,
     );
@@ -76,10 +81,15 @@ async function make(name: string): Promise<PackedApp> {
   molstarFiles ??= buildMolstar();
   molstarFiles.catch(() => (molstarFiles = undefined));
   const molstar = await molstarFiles;
-  const app = path.join(monorepoRoot, 'examples', name, 'app');
+  const from = Templates[name];
+  const app = from ? path.join(Cache, 'new', name) : path.join(monorepoRoot, 'examples', name, 'app');
+  if (from) {
+    await mkdir(app, { recursive: true });
+    for (const [file, bytes] of await newApp(from.template)) await writeFile(path.join(app, file), bytes);
+  }
   const at = (file: string) => path.join(Files, name, file);
   const run = (out: string, layout: 'file' | 'modules' = 'file') =>
-    pack({ app, out: at(out), layout, molstar, entries: readEntries });
+    pack({ app, out: at(out), layout, molstar, entries: readEntries, ...(from ? { data: [from.entry] } : {}) });
   const reports = await Promise.all([run('site'), run(`${name}.zip`), run(`${name}.html`), run('modules', 'modules')]);
   const [folder, zip, page, modules] = reports.map((r, i) => {
     const file = path.basename(r.out);
@@ -109,7 +119,10 @@ export function packedAppPlugin(): Plugin {
   return {
     name: 'molstar-packed-app',
     configResolved: (config) => void (isBuild = config.command === 'build'),
-    resolveId: (id) => (id.startsWith(ModuleId) && Apps.includes(id.slice(ModuleId.length)) ? `\0${id}` : null),
+    resolveId: (id) =>
+      id.startsWith(ModuleId) && [...Apps, ...Object.keys(Templates)].includes(id.slice(ModuleId.length))
+        ? `\0${id}`
+        : null,
     async load(id) {
       if (!id.startsWith(ResolvedId)) return null;
       return `export default ${JSON.stringify(await once(id.slice(ResolvedId.length)))};`;

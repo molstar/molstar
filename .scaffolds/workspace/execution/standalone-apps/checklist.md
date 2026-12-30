@@ -20,7 +20,7 @@ Stage 1: an app, packed
 - [x] PACK: fit for a static host: relative addresses, run from a subfolder, `.nojekyll`, a file over 25 MB named
 - [x] PACK: literal entries and addresses found; a missing one fails, `--allow-network`
 - [x] both packages in `inventory.json`, the root `tsconfig.json`; `check:workspace`, `version:check`
-- [ ] an app packed and opened from a disk in Safari and Firefox by hand
+- [x] an app packed and opened from a disk in Safari and Firefox by hand
 - [x] **SLIDES-1** (normal) the guides' shared frame; "An app of your own around a molecule" (its app in `examples/`, its data cited)
       and "Send it, or put it on the web", the package made by the CLI in the Storybook build
 - [x] EVAL-1: the five tasks, the hidden judge and the runner ([eval](eval/README.md)); an untouched app fails, a right answer passes
@@ -34,7 +34,8 @@ Stage 2: stories and templates
 - [x] **STORY-SCRIPT** (small) `build/mvs-story.global.js`, its budget; `<mvs-story>` reads packed files
 - [x] **TEMPLATES** (normal) `new` with `app` and `story`; a scene alone given to `pack`; the note for the next agent; `source/`
 - [x] TEMPLATES: `data --record`
-- [ ] GATE 2: the templates, desktop and phone, light and dark
+- [x] GATE 2: the templates, desktop and phone, light and dark (2026-12-30): passed, Safari and Firefox too; asked for the
+      loading message in its place, an icon in each page, the templates in the Storybook's guides, done
 
 Stage 3: out of the viewer
 

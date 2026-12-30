@@ -6,10 +6,10 @@
 
 /** The guide's and its app's styles. The guide follows the Storybook's theme; the app has its own look, as an app does. */
 export const Styles = `
-guide-slides, variants-slides, publish-slides { display: block; --ink: #14212b; --dim: #55646f; --paper: #fff; --line: #d9dfe3; --lift: #f1f4f5;
+guide-slides, variants-slides, publish-slides, example-page { display: block; --ink: #14212b; --dim: #55646f; --paper: #fff; --line: #d9dfe3; --lift: #f1f4f5;
   --accent: #14695f; --s: #9a4d08; --n: #14695f; --k: #6b4fa0;
   --serif: 'Iowan Old Style', 'Palatino Linotype', Palatino, Georgia, serif; --mono: ui-monospace, 'SF Mono', Menlo, Consolas, monospace; }
-[data-msui-theme='dark'] :is(guide-slides, variants-slides, publish-slides) { --ink: #e9eef1; --dim: #a3b1bb; --paper: #10181e; --line: #2b3942; --lift: #1a252d;
+[data-msui-theme='dark'] :is(guide-slides, variants-slides, publish-slides, example-page) { --ink: #e9eef1; --dim: #a3b1bb; --paper: #10181e; --line: #2b3942; --lift: #1a252d;
   --accent: #7fe0cf; --s: #ffc27a; --n: #7fe0cf; --k: #c3adf0; }
 .gt { position: relative; height: 100vh; height: 100dvh; display: grid; grid-template-rows: minmax(0, 1fr) auto auto; overflow: hidden;
   background: var(--paper); color: var(--ink); font: 400 clamp(16px, 1.25vw, 22px)/1.5 ui-sans-serif, system-ui, sans-serif; }
@@ -85,6 +85,7 @@ guide-slides, variants-slides, publish-slides { display: block; --ink: #14212b; 
 .gt-files .gt-in { padding-left: 1.4em; }
 .gt-steps { list-style: decimal; margin: 0; padding: 0 0 0 1.4em; display: grid; gap: 0.7em; max-width: 60ch; } .gt-steps li::marker { color: var(--accent); font-weight: 600; }
 .gt-download { display: inline-block; color: var(--paper); background: var(--accent); border-radius: 999px; padding: 0.45em 1.3em; text-decoration: none; font-weight: 600; } .gt-download:hover { background: color-mix(in srgb, var(--accent) 85%, var(--ink)); }
+.gt-actions { display: flex; flex-wrap: wrap; align-items: center; gap: 0.6em 1.2em; }
 .gt a:not(.gt-download) { color: inherit; text-underline-offset: 3px; }
 
 /* the app: a lesson, with its own look */

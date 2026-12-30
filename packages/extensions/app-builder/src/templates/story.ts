@@ -26,6 +26,7 @@ const Html = (version: string, { title, lead, scene, sources = [] }: StoryPage) 
     <meta charset="utf-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1" />
     <title>${escaped(title)}</title>
+    <link rel="icon" type="image/svg+xml" href="icon.svg" />
     <link rel="stylesheet" href="style.css" />
     <!-- <mvs-story>, for a page opened from a server as it is written; molstar-app pack puts it in the package -->
     <script type="module" src="https://cdn.jsdelivr.net/npm/@molstar/mvs-stories@${version}/build/mvs-story.js"></script>
@@ -92,6 +93,10 @@ header p {
 }
 mvs-story {
   --mvs-story-accent: var(--accent);
+  /* (what is in the tag stands until the story does, and where that cannot be opened: in the middle) */
+  display: grid;
+  place-content: center;
+  text-align: center;
   flex: 1;
   min-height: 540px;
   border-block: 1px solid var(--line);
@@ -128,6 +133,16 @@ a:focus-visible {
     padding: 14px 20px 24px;
   }
 }
+`;
+
+const Icon = `<!-- The page's icon in a browser's tab: swap it for your own. -->
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 32 32">
+  <rect width="32" height="32" rx="7" fill="#101c27"/>
+  <path d="M7 22 16 11l9 11" fill="none" stroke="#9db4c6" stroke-width="2.5"/>
+  <circle cx="7" cy="22" r="4" fill="#9db4c6"/>
+  <circle cx="25" cy="22" r="4" fill="#9db4c6"/>
+  <circle cx="16" cy="11" r="5" fill="#ff8a4c"/>
+</svg>
 `;
 
 /* The sample: why biotin does not come off streptavidin, in four steps. */
@@ -316,5 +331,6 @@ const SamplePage: StoryPage = {
 export const storyTemplate = ({ version, story }: TemplateOptions): Record<string, string> => ({
   'index.html': Html(version, story ?? SamplePage),
   'style.css': Style,
+  'icon.svg': Icon,
   ...(story ? {} : { 'story.mvsj': `${JSON.stringify(Sample, undefined, 1)}\n` }),
 });

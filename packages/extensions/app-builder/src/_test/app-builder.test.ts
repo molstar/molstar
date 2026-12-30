@@ -113,7 +113,7 @@ describe('the page of a story of one’s own', () => {
   it('says its words as words, and no source that nobody gave', () => {
     const story = { title: 'A <b> & "c"', scene: 'my%20story.mvsj' };
     const files = templateFiles('story', { version: '6.0.0', story });
-    expect(Object.keys(files)).toEqual(['index.html', 'style.css']);
+    expect(Object.keys(files)).toEqual(['index.html', 'style.css', 'icon.svg']);
     expect(files['index.html']).toContain('<h1>A &lt;b&gt; &amp; &quot;c&quot;</h1>');
     expect(files['index.html']).toContain('mvs-stories@6.0.0/');
     expect(files['index.html']).not.toContain('1STP');
