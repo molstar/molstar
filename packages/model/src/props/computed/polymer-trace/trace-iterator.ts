@@ -25,7 +25,7 @@ import { SecondaryStructureProvider } from '../secondary-structure.js';
 import { HelixOrientationProvider } from '../helix-orientation.js';
 import type { SecondaryStructure } from '../../../model/structure/model/properties/secondary-structure.js';
 import { Segmentation } from '@molstar/core/data/int/segmentation';
-import type { SortedArray } from '@molstar/core/data/int/sorted-array';
+import { SortedArray } from '@molstar/core/data/int/sorted-array';
 
 function isHelixSS(ss: SecondaryStructureType.Flag) {
   return SecondaryStructureType.is(ss, SecondaryStructureType.Flag.Helix);
@@ -75,16 +75,19 @@ interface PolymerTraceElement {
   center: StructureElement.Location;
   centerPrev: StructureElement.Location;
   centerNext: StructureElement.Location;
+  /** of a polymer's first or last residue, cyclic or not */
   first: boolean;
   last: boolean;
+  /** where the trace ends: the first or last of a polymer that is not cyclic, or of coarse elements next to each other */
   initial: boolean;
   final: boolean;
+  /** the first or last of a cyclic polymer whose other end, next to it, the unit has too: the trace closes there */
+  closedStart: boolean;
+  closedEnd: boolean;
   secStrucFirst: boolean;
   secStrucLast: boolean;
   secStrucType: SecondaryStructureType;
   moleculeType: MoleculeType;
-  coarseBackboneFirst: boolean;
-  coarseBackboneLast: boolean;
 
   p0: Vec3;
   p1: Vec3;
@@ -106,12 +109,12 @@ function createPolymerTraceElement(structure: Structure, unit: Unit): PolymerTra
     last: false,
     initial: false,
     final: false,
+    closedStart: false,
+    closedEnd: false,
     secStrucFirst: false,
     secStrucLast: false,
     secStrucType: SecStrucTypeNA,
     moleculeType: MoleculeType.Unknown,
-    coarseBackboneFirst: false,
-    coarseBackboneLast: false,
     p0: Vec3(),
     p1: Vec3(),
     p2: Vec3(),
@@ -139,12 +142,14 @@ export class AtomicPolymerTraceIterator implements Iterator<PolymerTraceElement>
   private cyclicPolymerMap: Map<ResidueIndex, ResidueIndex>;
   private residueSegmentMin: ResidueIndex;
   private residueSegmentMax: ResidueIndex;
+  // where the polymer is cyclic its other end, next to its first or last residue, and how far its range goes from there
+  private cyclicPrev: ResidueIndex | -1 = -1;
+  private cyclicPrevMin: ResidueIndex;
+  private cyclicNext: ResidueIndex | -1 = -1;
+  private cyclicNextMax: ResidueIndex;
   private prevSecStrucType: SecondaryStructureType;
   private currSecStrucType: SecondaryStructureType;
   private nextSecStrucType: SecondaryStructureType;
-  private prevCoarseBackbone: boolean;
-  private currCoarseBackbone: boolean;
-  private nextCoarseBackbone: boolean;
   private state: AtomicPolymerTraceIteratorState = AtomicPolymerTraceIteratorState.nextPolymer;
   private polymerRanges: SortedArray<ElementIndex>;
   private residueAtomSegments: Segmentation<ElementIndex, ResidueIndex>;
@@ -188,29 +193,51 @@ export class AtomicPolymerTraceIterator implements Iterator<PolymerTraceElement>
     }
   }
 
-  private updateResidueSegmentRange(polymerSegment: Segmentation.Segment<number>) {
-    const { index } = this.residueAtomSegments;
-    this.residueSegmentMin = index[this.polymerRanges[polymerSegment.index * 2]];
-    this.residueSegmentMax = index[this.polymerRanges[polymerSegment.index * 2 + 1]];
+  /** The index of the polymer range with `residueIndex`, -1 if none has it */
+  private getPolymerRangeIndex(residueIndex: ResidueIndex) {
+    const element = this.residueAtomSegments.offsets[residueIndex];
+    // (the ranges' first and last elements by turns, a residue's first element at or after a range's first)
+    const i = SortedArray.findPredecessorIndex(this.polymerRanges, element);
+    if (i >= this.polymerRanges.length) return -1;
+    return i % 2 === 1 || this.polymerRanges[i] === element ? i >> 1 : -1;
   }
 
+  private updateResidueSegmentRange(polymerSegment: Segmentation.Segment<number>) {
+    const { index } = this.residueAtomSegments;
+    const min = index[this.polymerRanges[polymerSegment.index * 2]];
+    const max = index[this.polymerRanges[polymerSegment.index * 2 + 1]];
+    this.residueSegmentMin = min;
+    this.residueSegmentMax = max;
+
+    // (a first residue's other end is after it, a last one's before it: a range of the one alone has both beside it)
+    const prev = this.cyclicPolymerMap.get(min);
+    const prevRange = prev !== undefined && prev > min ? this.getPolymerRangeIndex(prev) : -1;
+    this.cyclicPrev = prevRange === -1 ? -1 : prev!;
+    if (prevRange !== -1) this.cyclicPrevMin = index[this.polymerRanges[prevRange * 2]];
+    const next = this.cyclicPolymerMap.get(max);
+    const nextRange = next !== undefined && next < max ? this.getPolymerRangeIndex(next) : -1;
+    this.cyclicNext = nextRange === -1 ? -1 : next!;
+    if (nextRange !== -1) this.cyclicNextMax = index[this.polymerRanges[nextRange * 2 + 1]];
+  }
+
+  /**
+   * The residue at `residueIndex`, or beyond an end of the polymer range the last there is: the range's own, or of a
+   * cyclic polymer as far on from its other end as the range there goes (the same one: around it, however often)
+   */
   private getResidueIndex(residueIndex: number) {
-    if (residueIndex < this.residueSegmentMin) {
-      const cyclicIndex = this.cyclicPolymerMap.get(this.residueSegmentMin);
-      if (cyclicIndex !== undefined) {
-        residueIndex = cyclicIndex - (this.residueSegmentMin - residueIndex - 1);
-      } else {
-        residueIndex = this.residueSegmentMin;
-      }
-    } else if (residueIndex > this.residueSegmentMax) {
-      const cyclicIndex = this.cyclicPolymerMap.get(this.residueSegmentMax);
-      if (cyclicIndex !== undefined) {
-        residueIndex = cyclicIndex + (residueIndex - this.residueSegmentMax - 1);
-      } else {
-        residueIndex = this.residueSegmentMax;
-      }
+    const { residueSegmentMin: min, residueSegmentMax: max, cyclicPrev, cyclicNext } = this;
+    if (residueIndex >= min && residueIndex <= max) return residueIndex as ResidueIndex;
+    const isBefore = residueIndex < min;
+    if ((isBefore ? cyclicPrev : cyclicNext) === -1) return isBefore ? min : max;
+    if (isBefore ? cyclicPrev === max : cyclicNext === min) {
+      const count = max - min + 1;
+      return (min + ((((residueIndex - min) % count) + count) % count)) as ResidueIndex;
     }
-    return residueIndex as ResidueIndex;
+    return (
+      isBefore
+        ? Math.max(cyclicPrev - (min - residueIndex - 1), this.cyclicPrevMin)
+        : Math.min(cyclicNext + (residueIndex - max - 1), this.cyclicNextMax)
+    ) as ResidueIndex;
   }
 
   private getSecStruc(residueIndex: ResidueIndex): SecondaryStructureType.Flag {
@@ -232,12 +259,29 @@ export class AtomicPolymerTraceIterator implements Iterator<PolymerTraceElement>
     }
   }
 
-  private setFromToVector(out: Vec3, residueIndex: ResidueIndex, ss: SecondaryStructureType.Flag) {
+  /**
+   * A residue's direction across the trace, by its backbone atoms, or lacking one by the trace: across the plane of
+   * its point `b` and its neighbors' `a` and `c`. The same whichever residue asks, so the frame goes on from one to the
+   * next where the atoms begin or end. A tubular helix is round and has none: `beside`, its neighbor's
+   */
+  private setAcross(
+    out: Vec3,
+    residueIndex: ResidueIndex,
+    ss: SecondaryStructureType.Flag,
+    a: Vec3,
+    b: Vec3,
+    c: Vec3,
+    beside: Vec3,
+  ) {
+    const from = this.directionFromElementIndex[residueIndex];
+    const to = this.directionToElementIndex[residueIndex];
     if (this.helixOrientationCenters && isHelixSS(ss)) {
-      Vec3.set(out, 1, 0, 0);
+      Vec3.copy(out, beside);
+    } else if (from === -1 || to === -1) {
+      Vec3.triangleNormal(out, a, b, c);
     } else {
-      this.atomicPos(tmpVecA, this.directionFromElementIndex[residueIndex]);
-      this.atomicPos(tmpVecB, this.directionToElementIndex[residueIndex]);
+      this.atomicPos(tmpVecA, from);
+      this.atomicPos(tmpVecB, to);
       Vec3.sub(out, tmpVecB, tmpVecA);
     }
   }
@@ -263,12 +307,6 @@ export class AtomicPolymerTraceIterator implements Iterator<PolymerTraceElement>
           this.currSecStrucType =
             residueIndexBeg === residueIndexBegPrev ? SecStrucTypeNA : this.getSecStruc(residueIndexBegPrev);
           this.nextSecStrucType = this.getSecStruc(residueIndexBeg);
-          this.currCoarseBackbone =
-            this.directionFromElementIndex[residueIndexBegPrev] === -1 ||
-            this.directionToElementIndex[residueIndexBegPrev] === -1;
-          this.nextCoarseBackbone =
-            this.directionFromElementIndex[residueIndexBeg] === -1 ||
-            this.directionToElementIndex[residueIndexBeg] === -1;
           break;
         }
       }
@@ -287,17 +325,9 @@ export class AtomicPolymerTraceIterator implements Iterator<PolymerTraceElement>
       this.currSecStrucType = this.getSecStruc(residueIndex);
       this.nextSecStrucType = residueIndex === residueIndexNext1 ? SecStrucTypeNA : this.getSecStruc(residueIndexNext1);
 
-      this.prevCoarseBackbone = this.currCoarseBackbone;
-      this.currCoarseBackbone = this.nextCoarseBackbone;
-      this.nextCoarseBackbone =
-        this.directionFromElementIndex[residueIndexNext1] === -1 ||
-        this.directionToElementIndex[residueIndexNext1] === -1;
-
       value.secStrucType = this.currSecStrucType;
       value.secStrucFirst = this.prevSecStrucType !== this.currSecStrucType;
       value.secStrucLast = this.currSecStrucType !== this.nextSecStrucType;
-      value.coarseBackboneFirst = this.prevCoarseBackbone !== this.currCoarseBackbone;
-      value.coarseBackboneLast = this.currCoarseBackbone !== this.nextCoarseBackbone;
       value.first = residueIndex === this.residueSegmentMin;
       value.last = residueIndex === this.residueSegmentMax;
       value.moleculeType = this.moleculeType[residueIndex];
@@ -308,6 +338,10 @@ export class AtomicPolymerTraceIterator implements Iterator<PolymerTraceElement>
       value.centerPrev.element = this.traceElementIndex[residueIndexPrev1];
       value.center.element = this.traceElementIndex[residueIndex];
       value.centerNext.element = this.traceElementIndex[residueIndexNext1];
+
+      const { polymerElements } = this.unit;
+      value.closedStart = value.first && !value.initial && SortedArray.has(polymerElements, value.centerPrev.element);
+      value.closedEnd = value.last && !value.final && SortedArray.has(polymerElements, value.centerNext.element);
 
       const ssPrev3 = this.getSecStruc(residueIndexPrev3);
       const ssPrev2 = this.getSecStruc(residueIndexPrev2);
@@ -333,8 +367,11 @@ export class AtomicPolymerTraceIterator implements Iterator<PolymerTraceElement>
       const isHelixNext2 = isHelixSS(ssNext2);
       const isHelixNext3 = isHelixSS(ssNext3);
 
+      // a helix of one residue has no axis of its own: along the chain (`secStrucFirst` is not set of a chain's first)
+      const isHelixAlone = isHelix && (value.secStrucFirst || value.initial) && value.secStrucLast;
+
       // handle positions for tubular helices
-      if (this.helixOrientationCenters && !(isHelix && value.secStrucFirst && value.secStrucLast)) {
+      if (this.helixOrientationCenters && !isHelixAlone) {
         if (isHelix !== isHelixPrev1) {
           if (isHelix) {
             Vec3.copy(this.p0, this.p3);
@@ -394,24 +431,20 @@ export class AtomicPolymerTraceIterator implements Iterator<PolymerTraceElement>
         }
       }
 
-      if (this.currCoarseBackbone) {
-        Vec3.triangleNormal(this.d01, this.p1, this.p2, this.p3);
-        Vec3.triangleNormal(this.d12, this.p2, this.p3, this.p4);
-        Vec3.triangleNormal(this.d23, this.p3, this.p4, this.p5);
-        Vec3.triangleNormal(this.d34, this.p4, this.p5, this.p6);
-      } else {
-        this.setFromToVector(this.d01, residueIndexPrev1, ssPrev1);
-        this.setFromToVector(this.d12, residueIndex, ss);
-        this.setFromToVector(this.d23, residueIndexNext1, ssNext1);
-        this.setFromToVector(this.d34, residueIndexNext2, ssNext2);
-      }
+      this.setAcross(this.d12, residueIndex, ss, this.p2, this.p3, this.p4, Vec3.unitX);
+      this.setAcross(this.d01, residueIndexPrev1, ssPrev1, this.p1, this.p2, this.p3, this.d12);
+      this.setAcross(this.d23, residueIndexNext1, ssNext1, this.p3, this.p4, this.p5, this.d12);
+      this.setAcross(this.d34, residueIndexNext2, ssNext2, this.p4, this.p5, this.p6, this.d23);
 
       const helixFlag = isHelix && this.helixOrientationCenters;
 
       // extend termini
       const f = 1.5;
       if (residueIndex === residueIndexPrev1 || (ss !== ssPrev1 && helixFlag)) {
-        Vec3.setMagnitude(tmpDir, Vec3.sub(tmpDir, this.p3, this.p4), f);
+        // (alone at a chain's end: from the residue before it)
+        if (isHelixAlone && value.final) Vec3.sub(tmpDir, this.p2, this.p3);
+        else Vec3.sub(tmpDir, this.p3, this.p4);
+        Vec3.setMagnitude(tmpDir, tmpDir, f);
         Vec3.add(this.p2, this.p3, tmpDir);
         Vec3.add(this.p1, this.p2, tmpDir);
         Vec3.add(this.p0, this.p1, tmpDir);
@@ -442,6 +475,27 @@ export class AtomicPolymerTraceIterator implements Iterator<PolymerTraceElement>
       this.setControlPoint(value.p2, this.p2, this.p3, this.p4, ss);
       this.setControlPoint(value.p3, this.p3, this.p4, this.p5, ssNext1);
       this.setControlPoint(value.p4, this.p4, this.p5, this.p6, ssNext2);
+
+      // next to a tubular helix the points go on straight to its axis' end and as far beyond (of a strand from its
+      // smoothed point: from the atom it would end beside the axis)
+      if (this.helixOrientationCenters && !isHelix) {
+        if (isHelixPrev1) {
+          Vec3.fromArray(tmpVecA, this.helixOrientationCenters, residueIndexPrev1 * 3);
+          Vec3.lerp(value.p1, value.p2, tmpVecA, 2);
+          Vec3.lerp(value.p0, value.p2, tmpVecA, 4);
+        } else if (isHelixPrev2) {
+          Vec3.fromArray(tmpVecA, this.helixOrientationCenters, residueIndexPrev2 * 3);
+          Vec3.lerp(value.p0, value.p1, tmpVecA, 2);
+        }
+        if (isHelixNext1) {
+          Vec3.fromArray(tmpVecA, this.helixOrientationCenters, residueIndexNext1 * 3);
+          Vec3.lerp(value.p3, value.p2, tmpVecA, 2);
+          Vec3.lerp(value.p4, value.p2, tmpVecA, 4);
+        } else if (isHelixNext2) {
+          Vec3.fromArray(tmpVecA, this.helixOrientationCenters, residueIndexNext2 * 3);
+          Vec3.lerp(value.p4, value.p3, tmpVecA, 2);
+        }
+      }
 
       this.setDirection(value.d12, this.d01, this.d12, this.d23);
       this.setDirection(value.d23, this.d12, this.d23, this.d34);
@@ -499,10 +553,21 @@ export class CoarsePolymerTraceIterator implements Iterator<PolymerTraceElement>
   private state: CoarsePolymerTraceIteratorState = CoarsePolymerTraceIteratorState.nextPolymer;
   private conformation: CoarseSphereConformation | CoarseGaussianConformation;
   private elementIndex: number;
+  // the elements next to each other in the model that the current one is of: the trace ends where the unit lacks some
+  private runStart = 0;
+  private runEnd = 0;
   hasNext: boolean = false;
 
   private getElementIndex(elementIndex: number) {
-    return Math.min(Math.max(this.polymerSegment.start, elementIndex), this.polymerSegment.end - 1) as ElementIndex;
+    return Math.min(Math.max(this.runStart, elementIndex), this.runEnd - 1) as ElementIndex;
+  }
+
+  private updateRun() {
+    const { elements } = this.unit;
+    this.runStart = this.elementIndex;
+    this.runEnd = this.elementIndex + 1;
+    while (this.runEnd < this.polymerSegment.end && elements[this.runEnd] === elements[this.runEnd - 1] + 1)
+      this.runEnd += 1;
   }
 
   private pos(target: Vec3, elementIndex: number) {
@@ -520,12 +585,14 @@ export class CoarsePolymerTraceIterator implements Iterator<PolymerTraceElement>
 
         if (this.elementIndex < this.polymerSegment.end) {
           this.state = CoarsePolymerTraceIteratorState.nextElement;
+          this.updateRun();
           break;
         }
       }
     }
 
     if (this.state === CoarsePolymerTraceIteratorState.nextElement) {
+      if (this.elementIndex === this.runEnd) this.updateRun();
       const elementIndexPrev2 = this.getElementIndex(this.elementIndex - 2);
       const elementIndexPrev1 = this.getElementIndex(this.elementIndex - 1);
       const elementIndexNext1 = this.getElementIndex(this.elementIndex + 1);
@@ -562,6 +629,9 @@ export class CoarsePolymerTraceIterator implements Iterator<PolymerTraceElement>
 
       this.value.first = this.elementIndex === this.polymerSegment.start;
       this.value.last = this.elementIndex === this.polymerSegment.end - 1;
+      // (never cyclic)
+      this.value.initial = this.elementIndex === this.runStart;
+      this.value.final = this.elementIndex === this.runEnd - 1;
 
       if (this.elementIndex + 1 >= this.polymerSegment.end) {
         this.state = CoarsePolymerTraceIteratorState.nextPolymer;

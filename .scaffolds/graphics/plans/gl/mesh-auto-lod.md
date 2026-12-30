@@ -1474,18 +1474,15 @@ Done in the vertex stage and the frames, the mesh unchanged:
 
 Left of it:
 
-- A tubular helix's ends: the trace continued straight beyond a helix's first and last point, by points 1.5 Å apart
-  away from its neighbor in the helix (`TubeStraightStart`, `TubeStraightEnd` in a point's code; the built trace's
-  iterator does the same for a helix's first and last residues), whatever the chain goes on with: the coil next to it
-  still goes to the helix's point. So also at a chain's end (no overhang of the helix's height). A helix of one point
-  as before. Tubular helices 5.1% / 3.8% apart before, 1.8% / 1.4% now.
+- A tubular helix's ends: straight along its axis beyond its first and last point, by the way to the iterator's point
+  there (`PolymerTraceFrames.beyond`, `TubeStraightStart`, `TubeStraightEnd`), and what is next to it on to the axis
+  (`TubeAxisBefore`, `TubeAxisAfter`). The rule and its reasons: `packages/graphics/_spec/geometry.md`, section 5.
 - Four around are the mesh's plank: four vertex ids a ring more than the finest grid's (`TubeCorners`), the corners
   of the rectangle of a profile's whole width and height, the grid's alone, its sides shaded by their faces (a
   corner is one vertex of two sides). 2 along, 4 around: 11% apart before, 4.1% now. Two around (a flat strip) as
   before.
-- Round caps (`roundCap`, of tubular helices; `TubeRoundCaps` in a point's code): the half span next to a cap in
-  half its rings, back by the cap's radius towards its end, the other half the quarter circle to the pole at the
-  span's end (the mesh's); flat at four around. 7.9% apart from the mesh close up before, 2.3% now.
+- Round caps (`roundCap`, of tubular helices; `TubeRoundCaps` in a point's code): half an ellipsoid over the whole span
+  of the helix's last residue, as the mesh's; flat at four around.
 - The nucleic span from 0.3 of the way from the point before to as far to the next (`TubeShortSpan`, the mesh's
   `NucleicShift`): 1tup's strands 1.0% apart before, 0.9% now.
 

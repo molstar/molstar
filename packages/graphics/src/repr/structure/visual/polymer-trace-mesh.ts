@@ -7,7 +7,7 @@
 
 import { ParamDefinition as PD } from '@molstar/core/util/param-definition';
 import type { VisualContext } from '../../visual.js';
-import { StructureElement, Unit, type Structure } from '@molstar/model/model/structure';
+import { Unit, type Structure } from '@molstar/model/model/structure';
 import type { Theme } from '@molstar/graphics/theme/theme';
 import { Mesh } from '@molstar/graphics/geo/geometry/mesh/mesh';
 import { MeshBuilder } from '@molstar/graphics/geo/geometry/mesh/mesh-builder';
@@ -34,6 +34,7 @@ import type { VisualUpdateState } from '../../util.js';
 import { SecondaryStructureProvider } from '@molstar/model/props/computed/secondary-structure';
 import { addRibbon } from '@molstar/graphics/geo/geometry/mesh/builder/ribbon';
 import { addSphere } from '@molstar/graphics/geo/geometry/mesh/builder/sphere';
+import { lerp } from '@molstar/core/math/interpolate';
 import { Vec3 } from '@molstar/core/math/linear-algebra';
 import { BaseGeometry } from '@molstar/graphics/geo/geometry/base';
 import { getQualityProps } from '../../util.js';
@@ -91,30 +92,30 @@ export type PolymerTraceMeshProps = typeof DefaultPolymerTraceMeshProps;
 const tmpV1 = Vec3();
 
 /**
- * A unit's trace's bounding sphere, the built mesh's and the tube's (`geometry.md §5`): the unit's, out by the size
- * factor, or farther to its trace elements out by the widest profile drawn at them (an arrow's corner, a tubular
- * helix), where sizes above the defaults reach past the atoms
+ * A unit's trace's bounding sphere, one rule for the built mesh and the tube (`geometry.md §5`): the unit's, out by the
+ * size factor, or farther to where the trace is drawn, out by the widest profile there (an arrow's corner, a tubular
+ * helix). `include` its points, and its spans' ends where the unit cuts a chain: they are beyond the unit's atoms
  */
-export function getPolymerTraceBoundingSphere(
+export function createPolymerTraceSphere(
   unit: Unit,
-  structure: Structure,
-  theme: Theme,
   props: Pick<PolymerTraceMeshProps, 'sizeFactor' | 'aspectRatio' | 'arrowFactor' | 'tubularHelices'>,
 ) {
   const { sizeFactor, aspectRatio, arrowFactor, tubularHelices } = props;
+  const isCoarse = Unit.isCoarse(unit);
   const sphere = Sphere3D.expand(Sphere3D(), unit.boundary.sphere, sizeFactor);
-  // a profile's half width and height, of a size of 1: to its corner
-  const wide = Math.hypot(1, aspectRatio * Math.max(1, arrowFactor));
-  const extent = sizeFactor * (tubularHelices ? Math.max(wide, aspectRatio * 1.5 * Math.SQRT2) : wide);
-  const location = StructureElement.Location.create(structure, unit);
-  const c = unit.conformation;
-  for (let i = 0, il = unit.polymerElements.length; i < il; ++i) {
-    location.element = unit.polymerElements[i];
-    const reach =
-      Vec3.distance(sphere.center, c.invariantPosition(location.element, tmpV1)) + theme.size.size(location) * extent;
-    if (reach > sphere.radius) sphere.radius = reach;
-  }
-  return sphere;
+  // of a size of 1: to a profile's corner, by its half width and height, and how far it goes on past a chain's end
+  const round = isCoarse ? aspectRatio / 2 : tubularHelices ? aspectRatio * 1.5 : 0;
+  const wide = isCoarse ? 0 : Math.hypot(1, Math.max(1, aspectRatio * Math.max(1, arrowFactor)));
+  const corner = sizeFactor * Math.max(wide, round * Math.SQRT2);
+  const past = sizeFactor * OverhangFactor * (isCoarse ? aspectRatio / 2 : 1);
+  return {
+    sphere,
+    /** `point` of the trace, of `size`; whether a chain ends there */
+    include(point: Vec3, size: number, isChainEnd: boolean) {
+      const reach = Vec3.distance(sphere.center, point) + size * (isChainEnd ? corner + past : corner);
+      if (reach > sphere.radius) sphere.radius = reach;
+    },
+  };
 }
 
 export function createPolymerTraceMesh(
@@ -125,7 +126,8 @@ export function createPolymerTraceMesh(
   props: PolymerTraceMeshProps,
   mesh?: Mesh,
 ) {
-  const polymerElementCount = unit.polymerElements.length;
+  const { polymerElements } = unit;
+  const polymerElementCount = polymerElements.length;
 
   if (!polymerElementCount) return Mesh.createEmpty(mesh);
   const {
@@ -146,6 +148,7 @@ export function createPolymerTraceMesh(
   const builderState = MeshBuilder.createState(vertexCount, vertexCount / 10, mesh);
 
   const isCoarse = Unit.isCoarse(unit);
+  const bounds = createPolymerTraceSphere(unit, props);
   const state = createCurveSegmentState(linearSegments);
   const { curvePoints, normalVectors, binormalVectors, widthValues, heightValues } = state;
 
@@ -166,23 +169,36 @@ export function createPolymerTraceMesh(
 
     interpolateCurveSegment(state, v, tension, shift);
 
-    let w0 = theme.size.size(v.centerPrev) * sizeFactor;
-    let w1 = theme.size.size(v.center) * sizeFactor;
-    let w2 = theme.size.size(v.centerNext) * sizeFactor;
+    const s0 = theme.size.size(v.centerPrev);
+    const s1 = theme.size.size(v.center);
+    const s2 = theme.size.size(v.centerNext);
+    bounds.include(v.p2, s1, v.initial || v.final);
+    if (!v.initial && !v.closedStart && polymerElements[i - 1] !== v.centerPrev.element) {
+      bounds.include(Vec3.fromArray(tmpV1, curvePoints, 0), lerp(s0, s1, shift), false);
+    }
+    if (!v.final && !v.closedEnd && polymerElements[i + 1] !== v.centerNext.element) {
+      bounds.include(Vec3.fromArray(tmpV1, curvePoints, linearSegments * 3), lerp(s1, s2, shift), false);
+    }
+
+    let w0 = s0 * sizeFactor;
+    let w1 = s1 * sizeFactor;
+    let w2 = s2 * sizeFactor;
     if (isCoarse) {
       w0 *= aspectRatio / 2;
       w1 *= aspectRatio / 2;
       w2 *= aspectRatio / 2;
     }
 
-    const startCap = v.secStrucFirst || v.coarseBackboneFirst || v.first;
-    const endCap = v.secStrucLast || v.coarseBackboneLast || v.last;
+    // (not where a cyclic polymer closes)
+    const startCap = v.secStrucFirst || v.initial || (v.first && !v.closedStart);
+    const endCap = v.secStrucLast || v.final || (v.last && !v.closedEnd);
     const hasRoundCap = isHelix && tubularHelices && roundCap;
 
     let segmentCount = linearSegments;
+    let offset = 0;
     if (v.initial) {
       segmentCount = Math.max(Math.round(linearSegments * shift), 1);
-      const offset = linearSegments - segmentCount;
+      offset = linearSegments - segmentCount;
       curvePoints.copyWithin(0, offset * 3);
       binormalVectors.copyWithin(0, offset * 3);
       normalVectors.copyWithin(0, offset * 3);
@@ -206,7 +222,7 @@ export function createPolymerTraceMesh(
       const h2 = w2 * aspectRatio;
       const arrowHeight = v.secStrucLast ? h1 * arrowFactor : 0;
 
-      interpolateSizes(state, w0, w1, w2, h0, h1, h2, shift);
+      interpolateSizes(state, w0, w1, w2, h0, h1, h2, shift, offset);
 
       if (radialSegments === 2) {
         addRibbon(
@@ -259,7 +275,7 @@ export function createPolymerTraceMesh(
         h2 = w2;
       }
 
-      interpolateSizes(state, w0, w1, w2, h0, h1, h2, shift);
+      interpolateSizes(state, w0, w1, w2, h0, h1, h2, shift, offset);
 
       const [normals, binormals] = isNucleicType ? [binormalVectors, normalVectors] : [normalVectors, binormalVectors];
       if (isNucleicType) {
@@ -338,7 +354,7 @@ export function createPolymerTraceMesh(
 
   const m = MeshBuilder.getMesh(builderState);
 
-  m.setBoundingSphere(getPolymerTraceBoundingSphere(unit, structure, theme, props));
+  m.setBoundingSphere(bounds.sphere);
 
   return m;
 }

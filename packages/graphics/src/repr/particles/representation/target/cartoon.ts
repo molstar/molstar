@@ -21,9 +21,10 @@ import {
   createFramesPolymerTraceTube,
   createStructurePolymerTraceTube,
   createPolymerTraceTubeMesh,
+  getTracePointCount,
   PolymerTraceTubeParams,
 } from '../../../structure/visual/polymer-trace-tube.js';
-import type { PolymerTraceFrames } from '@molstar/model/props/computed/polymer-trace/frames';
+import { getPolymerTraceFrames, type PolymerTraceFrames } from '@molstar/model/props/computed/polymer-trace/frames';
 import { FarOctahedronPixels } from './surface-levels.js';
 import { ParticleSiteTrace } from '@molstar/model/model/particles/particle-list';
 
@@ -113,10 +114,12 @@ export function getCartoonTargetFinest(props: CartoonTargetProps, points = 0) {
   return finest;
 }
 
-/** The points of a target's trace (a structure's: its polymer elements, a point each, before its frames are made) */
+/** The points a target's trace is drawn by (a structure's by its frames, its secondary structure attached) */
 function getCartoonTargetPoints(target: { structure?: Structure; trace?: ParticleSiteTrace }) {
-  let count = target.trace?.count ?? 0;
-  if (target.structure) for (const unit of target.structure.units) count += unit.polymerElements.length;
+  const { structure, trace } = target;
+  let count = trace ? getTracePointCount(trace) : 0;
+  if (structure)
+    for (const unit of structure.units) count += getTracePointCount(getPolymerTraceFrames(unit, structure));
   return count;
 }
 
@@ -169,7 +172,7 @@ export function createCartoonSitesTargetGeometry(
   return createFramesPolymerTraceTube(
     [frames],
     TraceSize,
-    getTraceProps(props, trace.count),
+    getTraceProps(props, getCartoonTargetPoints({ trace })),
     existing,
     undefined,
     octahedron ? getCartoonFarStart(props) : undefined,

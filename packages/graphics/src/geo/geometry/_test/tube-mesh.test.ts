@@ -5,6 +5,8 @@
  */
 
 import {
+  TubeAxisAfter,
+  TubeAxisBefore,
   TubeHidden,
   TubeLevelSegments,
   TubeProfile,
@@ -116,6 +118,22 @@ describe('tube mesh', () => {
     }
   });
 
+  it("has a flat ellipse's own normals at a coarse grid, its edges' too: far off its faces there", () => {
+    const [w, h] = [1, 0.2];
+    const mesh = createTubeMesh(chain(4, w, h, TubeProfile.elliptical), 4, 2);
+    let edges = 0;
+    for (let i = 0; i < mesh.vertexCount; ++i) {
+      const [ny, nz] = [mesh.normals[i * 3 + 1], mesh.normals[i * 3 + 2]];
+      // a cap's
+      if (Math.hypot(ny, nz) < 0.5) continue;
+      const [y, z] = [mesh.vertices[i * 3 + 1], mesh.vertices[i * 3 + 2]];
+      const l = Math.hypot(y / w ** 2, z / h ** 2);
+      expect((ny * y) / w ** 2 / l + (nz * z) / h ** 2 / l).toBeCloseTo(1, 4);
+      if (Math.abs(ny) > 0.99) edges += 1;
+    }
+    expect(edges).toBeGreaterThan(0);
+  });
+
   it('is a coarser grid of the same surface at a level, a rectangle of its corners at four around', () => {
     const data = chain(4, 2, 0.5, TubeProfile.square);
     const fine = createTubeMesh(data, 4, 0);
@@ -157,7 +175,7 @@ describe('tube mesh', () => {
     }
   });
 
-  it('closes round caps as half spheres, their poles at the ends', () => {
+  it('closes round caps over a whole span, their poles at its end', () => {
     // a chain's own ends are out by twice the height: caps within the chain, at the ends of points' spans
     const data = chain(7, 1, 1, TubeProfile.elliptical);
     data[2 * TubeStride + 9] += 16 + TubeRoundCaps;
@@ -169,29 +187,63 @@ describe('tube mesh', () => {
       if (round.points[i] !== 4) continue;
       const [x, y, z] = [round.vertices[i * 3], round.vertices[i * 3 + 1], round.vertices[i * 3 + 2]];
       max = Math.max(max, x);
-      // past the cap's center (the tube's radius before the span's end at 4.5): on the sphere around it, its normal
-      // the sphere's
+      // past the span's start (3.5): on the sphere around it, the span as long as the tube's radius; its normal near the
+      // sphere's, a built tube's (`addTube`), at the pole along the axis
       if (x <= 3.5 + 1e-6 || Math.hypot(y, z) > 0.999) continue;
       onCap += 1;
       expect(Math.hypot(x - 3.5, y, z)).toBeCloseTo(1, 4);
-      expect(
-        round.normals[i * 3] * (x - 3.5) + round.normals[i * 3 + 1] * y + round.normals[i * 3 + 2] * z,
-      ).toBeCloseTo(1, 4);
+      const [nx, ny, nz] = [round.normals[i * 3], round.normals[i * 3 + 1], round.normals[i * 3 + 2]];
+      expect(nx * (x - 3.5) + ny * y + nz * z).toBeGreaterThan(x > 4.5 - 1e-6 ? 0.9999 : 0.94);
     }
     // to the pole, at the span's end
     expect(max).toBeCloseTo(4.5, 4);
     expect(onCap).toBeGreaterThan(TubeLevelSegments[0][1]);
   });
 
+  it('keeps the round caps of a tube wider than its span is long within the span, not folded back over it', () => {
+    // as a tubular helix's: a radius of 1.5 at spans of 1
+    const data = chain(7, 1.5, 1.5, TubeProfile.elliptical);
+    data[2 * TubeStride + 9] += 16 + TubeRoundCaps;
+    data[4 * TubeStride + 9] += 32 + TubeRoundCaps;
+    for (const level of [0, 1, 2]) {
+      const mesh = createTubeMesh(data, 7, level);
+      const range = (point: number) => {
+        let [min, max] = [Infinity, -Infinity];
+        for (let i = 0; i < mesh.vertexCount; ++i) {
+          if (mesh.points[i] !== point) continue;
+          min = Math.min(min, mesh.vertices[i * 3]);
+          max = Math.max(max, mesh.vertices[i * 3]);
+        }
+        return [min, max];
+      };
+      expect(range(2)[0]).toBeCloseTo(1.5, 4);
+      expect(range(2)[1]).toBeCloseTo(2.5, 4);
+      expect(range(4)[0]).toBeCloseTo(3.5, 4);
+      expect(range(4)[1]).toBeCloseTo(4.5, 4);
+      // outward faces all along: a side's normal never into the tube
+      for (let i = 0; i < mesh.indices.length; i += 3) {
+        const [a, b, c] = [0, 1, 2].map((k) => {
+          const v = mesh.indices[i + k] * 3;
+          return Vec3.create(mesh.vertices[v], mesh.vertices[v + 1], mesh.vertices[v + 2]);
+        });
+        if (mesh.points[mesh.indices[i]] !== 2 && mesh.points[mesh.indices[i]] !== 4) continue;
+        const face = Vec3.triangleNormal(Vec3(), a, b, c);
+        expect(face[1] * (a[1] + b[1] + c[1]) + face[2] * (a[2] + b[2] + c[2])).toBeGreaterThan(-1e-4);
+      }
+    }
+  });
+
   it('continues a trace straight beyond a point, and starts a short span nearer the point before', () => {
     // a corner: along x to the third point, then along y
-    const corner = (flags: (i: number) => number) => {
+    const corner = (flags: (i: number) => number, beyond?: readonly [number, number, number]) => {
       const data = chain(6, 0.5, 0.5, TubeProfile.elliptical);
       for (let i = 3; i < 6; ++i) {
         data[i * TubeStride] = 2;
         data[i * TubeStride + 1] = i - 2;
       }
       for (let i = 0; i < 6; ++i) data[i * TubeStride + 9] += flags(i);
+      // where its trace goes on straight the point holds the way to its point beyond
+      if (beyond) data.set(beyond, 2 * TubeStride + 4);
       return createTubeMesh(data, 6, 0);
     };
     /** the extent of a point's span: its vertices' box */
@@ -211,15 +263,33 @@ describe('tube mesh', () => {
     expect(box(plain, 2)[2]).toBeLessThan(2.6);
     // its trace ending there, straight: about half a step (0.75) beyond the point (the spline's, its points not
     // evenly apart), no higher than the tube
-    const straight = corner((i) => (i === 2 ? 32 + TubeStraightEnd : i === 3 ? 16 : 0));
+    const step = TubeStraightStep;
+    const straight = corner((i) => (i === 2 ? 32 + TubeStraightEnd : i === 3 ? 16 + TubeAxisBefore : 0), [step, 0, 0]);
     const b = box(straight, 2);
     expect(b[2]).toBeCloseTo(2 + 0.5 * TubeStraightStep, 1);
     expect(b[3]).toBeLessThan(0.5 + 1e-4);
     // and starting there: as far before the point
-    const from = corner((i) => (i === 2 ? 16 + TubeStraightStart : i === 1 ? 32 : 0));
+    const from = corner((i) => (i === 2 ? 16 + TubeStraightStart : i === 1 ? 32 + TubeAxisAfter : 0), [0, -step, 0]);
     expect(box(from, 2)[1]).toBeCloseTo(-0.5 * TubeStraightStep, 1);
+    // what is next to it goes on to it, not halfway: no gap between them (the spline's, less than a tenth off)
+    expect(box(plain, 3)[1]).toBeGreaterThan(0.3);
+    expect(Math.abs(box(straight, 3)[1])).toBeLessThan(0.1);
+    expect(box(plain, 1)[2]).toBeLessThan(1.7);
+    expect(Math.abs(box(from, 1)[2] - 2)).toBeLessThan(0.1);
+    // the point smoothed off its axis' end (a step back from the point beyond): to the end
+    const off = corner((i) => (i === 2 ? 32 + TubeStraightEnd : i === 3 ? 16 + TubeAxisBefore : 0), [step, step, 0]);
+    const axisEnd = step * (1 - Math.SQRT1_2);
+    let nearest = Infinity;
+    for (let i = 0; i < off.vertexCount; ++i) {
+      if (off.points[i] !== 3) continue;
+      const v = off.vertices;
+      nearest = Math.min(nearest, Math.hypot(v[i * 3] - 2 - axisEnd, v[i * 3 + 1] - axisEnd, v[i * 3 + 2]));
+    }
+    // the middle of its cap
+    expect(nearest).toBeLessThan(0.1);
     const along = chain(6, 0.5, 0.5, TubeProfile.elliptical);
     along[2 * TubeStride + 9] += 16 + TubeStraightStart;
+    along.set([-step, 0, 0], 2 * TubeStride + 4);
     expect(box(createTubeMesh(along, 6, 0), 2)[0]).toBeCloseTo(2 - 0.5 * TubeStraightStep, 1);
 
     // a short span: from 0.3 of the way from the point before to as far to the next

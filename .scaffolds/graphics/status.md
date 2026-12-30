@@ -7,7 +7,8 @@
 `slice-14` (levels of structures' ball & stick), `slice-15` (less memory for a list's layers), `slice-17` (illumination
 that lights right, views of part of a canvas), `slice-18` (each light by its own rays), `slice-19` (an emitter's light
 counted once), `slice-20` (light from an environment), `slice-21` (what a particle pack opens with), `slice-22` (a
-faster cull for a list's layers); `slice-17` to `slice-20` are on their branch alone. `slice-2` to `slice-5` built,
+faster cull for a list's layers), `slice-23` (a cartoon from control points as the built mesh); `slice-17` to `slice-20`
+are on their branch alone. `slice-2` to `slice-5` built,
 reviewed and merged on the integration branch, each at its last gate: the author's end review. Each starts at its Gate
 0, where the author answers the plan's questions (the public API ones among them).
 
@@ -26,6 +27,7 @@ reviewed and merged on the integration branch, each at its last gate: the author
 | less memory | what a list's layers have in common held once, on the page store and off it: poses, values, members, cells; marks as something is marked; very large surfaces in bricks; what is made for a view kept by the view's number (`slice-15`) | `_spec/particle-store.md`, sections 1, 2 and 5, `_spec/canvas.md`, section 1; open items in `packages/graphics/TODO.md` |
 | what a pack opens with | Automatic Detail: a surface, a cartoon, ball & stick over it by distance, a function and an action of the engine; what a layer draws in place of what it can't shows only where no other layer draws the molecule (`slice-21`) | `_spec/levels-of-detail.md`, section 1; open items in `packages/graphics/TODO.md` |
 | a faster cull | copies looked at by group, by the view and the layer's distances, on the page store and off it; each layer its own cull; a list's cartoons culled on the GPU at any count; the store's CPU time a frame halved (`slice-22`) | `_spec/particle-store.md`, section 2; open items in `packages/graphics/TODO.md` |
+| cartoons from control points | as the built mesh by residue, at every end and change of kind: tubular helices, cyclic chains, varying sizes, coarse units, missing backbone, a part of a chain; one bounding sphere that holds it (`slice-23`) | `_spec/geometry.md`, section 5; open items in `packages/graphics/TODO.md` |
 | ambient occlusion | no contour at the near plane, the packed texel's view z at 24 bits, a flat surface not occluding itself, the normal from adjacent pixels, only the depth levels in reach built, a kernel a multi-sample (`slice-13`) | `_spec/effects.md`, section 3; open items in `packages/graphics/TODO.md` |
 | illumination | surfaces not occluding themselves, reflected light in the color of what it falls on, evenly spread rays, a denoise on the light alone (`slice-17`); each light by its own rays, on by default, rays that find thin things, reflected light not too dark (`slice-18`); an emitter's own light once (`slice-19`) | `_spec/effects.md`, section 4; open items in `packages/graphics/TODO.md` |
 | views of part of a target | illumination, ambient occlusion and outlines as on a canvas of the view's size, stereo's eyes among them (`slice-17`) | `_spec/effects.md`, section 5; open items in `packages/graphics/TODO.md` |

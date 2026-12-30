@@ -158,6 +158,9 @@
 - A representation updated after its canvas is detached keeps coarse levels.
 - A tube's shading is by half where a round profile blends into a rectangle in one chain (no such chain seen).
 - The nucleotides' own visuals keep the structure's quality up close in large structures.
+- A residue of size 0 beside a cap: the tube draws nothing up to the cap, the built mesh goes on to half the neighbor's
+  size (no size theme gives 0 unless told to).
+- Cyclic polymers' cartoons are held by made-up rings alone: no example has one.
 
 ## Vertex arenas
 
