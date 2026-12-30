@@ -12,7 +12,7 @@ import type { Node } from '@molstar/core/repr/tree';
 import { DefaultStructPluginConfig } from './config.js';
 import { readSession } from './session/io.js';
 
-export { type SessionReads, sessionReads } from './session/addresses.js';
+export { type SessionReads, sessionReads } from './session/reads.js';
 export { sessionCodecs } from './session/codecs.js';
 export { translateV5 } from './session/v5.js';
 

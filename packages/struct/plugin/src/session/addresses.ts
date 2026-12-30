@@ -17,9 +17,14 @@ export { mayHoldPassword, withoutPassword };
 const AddressKeys: ReadonlySet<string | undefined> = new Set(['url', 'uri', 'serverUrl']);
 
 /** `v` with each address in it by `as`, and any other text by `text`; the same value where none changed. */
-function mapped(v: unknown, as: (address: string) => string, key?: string, text?: (s: string) => string): unknown {
+function mapped(
+  v: unknown,
+  as: (address: string, key?: string) => string,
+  key?: string,
+  text?: (s: string) => string,
+): unknown {
   if (typeof v === 'string') {
-    if (AddressKeys.has(key) && /^[a-z][a-z0-9+.-]*:/i.test(v)) return as(v);
+    if (AddressKeys.has(key) && /^[a-z][a-z0-9+.-]*:/i.test(v)) return as(v, key);
     return text ? text(v) : v;
   }
   if (v === null || typeof v !== 'object' || ArrayBuffer.isView(v)) return v;
@@ -55,39 +60,20 @@ function fields(v: object, of: (x: unknown, key: string) => unknown): object {
   return out ?? v;
 }
 
-/** Every plain-string address in a tree's params (`AddressKeys`, a source given by address): what an open reads. */
-export function plainUrls(root: Node): string[] {
-  const out: string[] = [];
+/** Each plain-string address in a tree's params with the param's name. */
+export function addressesOf(root: Node): (readonly [address: string, key?: string])[] {
+  const out: [string, string?][] = [];
   visitTree(root, (n) => {
-    mapped(n.params, (a) => {
-      out.push(a);
+    mapped(n.params, (a, key) => {
+      out.push([a, key]);
       return a;
     });
   });
   return out;
 }
 
-/** What a session reads from the network once it is open, and the texts of its story, which name pictures and sounds. */
-export interface SessionReads {
-  readonly addresses: readonly string[];
-  readonly texts: readonly string[];
-  /** The commands its steps run as they load, by step: a sound's address is among them. */
-  readonly onLoad: readonly Readonly<Record<string, unknown>>[];
-}
-
-/** What of a session is not in its file (`@molstar/struct-plugin/session-io`): for who puts the files beside it. */
-export function sessionReads(root: Node): SessionReads {
-  const texts: string[] = [];
-  const onLoad: Record<string, unknown>[] = [];
-  visitTree(root, ({ kind, params }) => {
-    if (kind !== 'step' || !params) return;
-    if (typeof params.description === 'string' && params['description-format'] !== 'plaintext')
-      texts.push(params.description);
-    const commands = (params.engine as { onLoadMarkdownCommands?: unknown } | undefined)?.onLoadMarkdownCommands;
-    if (commands && typeof commands === 'object') onLoad.push(commands as Record<string, unknown>);
-  });
-  return { addresses: [...new Set(plainUrls(root))].filter((a) => /^https?:/i.test(a)), texts, onLoad };
-}
+/** Every plain-string address in a tree's params (`AddressKeys`, a source given by address): what an open reads. */
+export const plainUrls = (root: Node): string[] => addressesOf(root).map(([address]) => address);
 
 /** Every address a session's file says: those, and where its steps' documents are from (read by nothing at the open). */
 export function saidUrls(root: Node): string[] {

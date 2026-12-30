@@ -38,7 +38,7 @@ export {
   type SceneChanges,
   type SceneMark,
 } from './load/tree-changes.js';
-export { keysOf, mayHoldPassword, plainUrls, withoutPasswords } from './session/addresses.js';
+export { keysOf, mayHoldPassword, plainUrls, withoutPassword, withoutPasswords } from './session/addresses.js';
 export { stoppedBy } from './security/stopped-by.js';
 export { rmsdWords } from './features/superposition/words.js';
 export { documentNodeOf, documentOrder, movedBy, placeOfStructure } from './load/document-nodes.js';

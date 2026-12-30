@@ -24,6 +24,7 @@ export { type DataFile, dataTable, type DataLayout, type DataTable, readTable } 
 export { zipFiles } from './zip.js';
 export {
   DataFolder,
+  exportNote,
   MolstarScript,
   NoteFile,
   type NoteOptions,

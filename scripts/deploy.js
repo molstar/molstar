@@ -28,6 +28,10 @@ const repositoryPath = path.join(deployDir, 'molstar.github.io');
 const buildPaths = {
   viewer: path.join(root, 'distributions/molstar/build/viewer'),
   structViewer: path.join(root, 'apps/struct-viewer/build'),
+  pageFiles: [
+    [path.join(root, 'distributions/molstar/build/view'), 'molstar-view.global.js'],
+    [path.join(root, 'packages/struct/mvs/stories/build'), 'mvs-story.global.js'],
+  ],
   stories: path.join(root, 'distributions/molstar/build/mvs-stories'),
   storiesViewer: path.join(root, 'apps/stories-viewer/build'),
   mesoscale: path.join(root, 'apps/mesoscale-explorer/build'),
@@ -86,6 +90,10 @@ function copyStructViewer() {
   const target = path.join(localPath, prefixes.struct);
   fsExtra.copySync(buildPaths.structViewer, target, { overwrite: true });
   replaceFile(path.join(target, 'index.html'), analyticsTag, lateAnalyticsCode('struct-viewer:ready'));
+  // what a page exported from it draws with (`export.app`), at the version of the viewer (`apps/struct-viewer/src/index.ts`)
+  for (const [folder, script] of buildPaths.pageFiles)
+    for (const name of [script, 'THIRD-PARTY-LICENSES.txt'])
+      fsExtra.copySync(path.join(folder, name), path.join(target, 'page', script.split(/-view|\./)[0], name));
 }
 
 /** The UI Storybook (`storybook/`), its static build at `ui-storybook/` (`--storybook-prefix`); its paths are relative. */

@@ -27,10 +27,11 @@ Part of the specification indexed in [README.md](README.md).
   re-exported from the root as `attachCanvas`'s parameter). A host imports these entries only.
 - **An extension's entries**: `/extension` (what its loaded part uses beyond the root: `StructEngineContext`, the
   scene's cell edits, `propertiesNodeOf`, `decoratedParent`, `LoadedStructure`, and for a scene of its own `entryOf`,
-  `accessionOf`, `entryFile`, `structureOfNode`: plugin › Loading › A scene in a page; its stub imports the root alone),
-  `/image-frame` (an image's region: `drawnCrop`, `autoRegion`, …), `/animations` (the engine's exportable animations),
-  `/features/canvas/backends/*`, `/security/policy` (the defaults, `judgeRead`), and the modules a `declare module`
-  names: `/commands/table`, `/config`. Fixtures: `/testing-cifs`, `/testing-maps`, `/testing-picks`.
+  `accessionOf`, `entryFile`, `structureOfNode`, and `withoutPassword` for an address that goes out: plugin › Loading ›
+  A scene in a page; its stub imports the root alone), `/image-frame` (an image's region: `drawnCrop`, `autoRegion`, …),
+  `/animations` (the engine's exportable animations), `/features/canvas/backends/*`, `/security/policy` (the defaults,
+  `judgeRead`), and the modules a `declare module` names: `/commands/table`, `/config`. Fixtures: `/testing-cifs`,
+  `/testing-maps`, `/testing-picks`.
 - **The default UI's entries**, no contract (`@molstar/struct-viewer` is released with the plugin): `/events/bindings`,
   `/extensions/places`, `/features/canvas/{backend,device,helper-place,look,look-params,model,request}`,
   `/features/keys/remap`, `/features/look/themes`, `/features/sequence`, `/features/sequence/clicks`,

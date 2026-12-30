@@ -24,6 +24,16 @@
       "molstar-src": "./src/index.ts",
       "types": "./lib/index.d.ts",
       "import": "./lib/index.js"
+    },
+    "./struct-plugin": {
+      "molstar-src": "./src/struct-plugin.ts",
+      "types": "./lib/struct-plugin.d.ts",
+      "import": "./lib/struct-plugin.js"
+    },
+    "./struct-viewer": {
+      "molstar-src": "./src/struct-viewer.ts",
+      "types": "./lib/struct-viewer.d.ts",
+      "import": "./lib/struct-viewer.js"
     }
   },
   "files": [
@@ -41,11 +51,20 @@
   },
   "devDependencies": {
     "@molstar/core": "workspace:^",
+    "@molstar/engine": "workspace:^",
+    "@molstar/struct-plugin": "workspace:^",
+    "@molstar/struct-viewer": "workspace:^",
+    "@molstar/test-harness": "workspace:^",
+    "@molstar/ui": "workspace:^",
     "@types/node": "catalog:",
     "typescript": "catalog:"
   },
   "peerDependencies": {
-    "@molstar/core": "workspace:^"
+    "@molstar/core": "workspace:^",
+    "@molstar/engine": "workspace:^",
+    "@molstar/struct-plugin": "workspace:^",
+    "@molstar/struct-viewer": "workspace:^",
+    "@molstar/ui": "workspace:^"
   },
   "homepage": "https://molstar.org",
   "bugs": {
@@ -54,5 +73,19 @@
   "publishConfig": {
     "access": "public",
     "tag": "dev"
+  },
+  "peerDependenciesMeta": {
+    "@molstar/engine": {
+      "optional": true
+    },
+    "@molstar/struct-plugin": {
+      "optional": true
+    },
+    "@molstar/struct-viewer": {
+      "optional": true
+    },
+    "@molstar/ui": {
+      "optional": true
+    }
   }
 }

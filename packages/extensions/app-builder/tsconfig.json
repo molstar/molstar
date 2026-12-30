@@ -7,5 +7,11 @@
   },
   "include": ["src/**/*"],
   "exclude": ["src/**/_test/**"],
-  "references": [{ "path": "../../../packages/core" }]
+  "references": [
+    { "path": "../../../packages/core" },
+    { "path": "../../../packages/engine/core" },
+    { "path": "../../../packages/struct/plugin" },
+    { "path": "../../../packages/struct/viewer" },
+    { "path": "../../../packages/ui/core" }
+  ]
 }

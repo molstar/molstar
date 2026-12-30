@@ -76,7 +76,12 @@ export async function filesOfDocuments(
   };
   for (const file of files) {
     try {
-      if (isSession(file.address)) add((await readSession(file)).files);
+      if (isSession(file.address)) {
+        const session = await readSession(file);
+        add(session.files);
+        for (const server of session.servers)
+          issues.push(`${file.address} reads a map in parts from ${server}: that is drawn only with a network`);
+      }
       if (!isDocument(file.address)) continue;
       const document = await readDocument(file);
       const wrong = MVSData.validationIssues(document.data)?.map((i) => i.trim()) ?? [];

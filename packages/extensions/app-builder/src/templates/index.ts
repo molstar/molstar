@@ -10,6 +10,8 @@ import { appTemplate } from './app.js';
 import { type ScenePage, sceneTemplate } from './scene.js';
 import { type StoryPage, storyTemplate } from './story.js';
 
+import { DataFolder } from './places.js';
+
 export { DataFolder, MolstarScript, StoryScript } from './places.js';
 export type { ScenePage } from './scene.js';
 export type { StoryPage } from './story.js';
@@ -63,3 +65,42 @@ npx @molstar/app-cli check ../changed          # opens it with no network: what 
 - This is a version to go on from. What is easily missed: a way back to the whole picture, a phone's width, dark mode,
   and where each fact is from.
 ${data.length ? `\nThe data in it:\n\n${data.map((d) => `- ${d}`).join('\n')}\n` : ''}`;
+
+/** For whoever goes on from an export of the viewer: there the page's files are its source. */
+export const exportNote = ({
+  hasSteps,
+  data,
+}: {
+  readonly hasSteps: boolean;
+  readonly data: readonly string[];
+}) => `# How to change this page
+
+Exported from the Mol\\* viewer. It opens by a double click, with no network and nothing to build: change a file, reload.
+
+- \`index.html\` has the words, \`style.css\` the look${hasSteps ? '' : ', `app.js` the buttons and how they work'}.
+- \`${DataFolder}/files.js\` is the scene as it was saved, with the files it reads. Nobody edits that: ${
+  hasSteps
+    ? 'a step is changed in the viewer, and\n  the page exported again.'
+    : '`app.js` changes the\n  picture by commands, and what was made by hand is made again in the viewer.'
+}
+${
+  hasSteps
+    ? '- The story is `<mvs-story>`: https://www.npmjs.com/package/@molstar/mvs-stories'
+    : `- The commands: \`await view.describe({ can: 'command' })\` in the browser's console lists them. How to use Mol\\*:
+  https://www.npmjs.com/package/molstar`
+}
+- As it is, it is a version to go on from. It has no words of yours but the title: what there is to see, and where each
+  fact is from.
+
+\`\`\`sh
+npx @molstar/app-cli check .                             # opens it with no network: what is drawn, what is missing
+npx @molstar/app-cli inline index.html -o ../page.html   # all of it in one file
+\`\`\`
+
+To put it on the web, copy the folder to any static host: GitHub Pages (https://docs.github.com/pages) stays, Netlify Drop
+(https://app.netlify.com/drop) is quickest. Everybody can read what is in it.
+
+The data in it:
+
+${data.map((d) => `- ${d}`).join('\n')}
+`;

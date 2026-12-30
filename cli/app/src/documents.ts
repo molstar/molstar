@@ -11,7 +11,7 @@ import { Task } from '@molstar/core/task';
 import { unzip } from '@molstar/core/util/zip/zip';
 import type { DataFile } from '@molstar/app-builder-extension';
 import type { MVSData } from '@molstar/mvs-builder';
-import { documentAddresses, soundsOf, textAddresses } from '@molstar/mvs-builder/addresses';
+import { documentAddresses } from '@molstar/mvs-builder/addresses';
 import { sessionReads, sessionTree } from '@molstar/struct-plugin/session-io';
 import { ExitCode, Failure, messageOf } from './failure.js';
 
@@ -76,19 +76,18 @@ export function namedByDocument(
 export async function readSession({ address, bytes }: Pick<DataFile, 'address' | 'bytes'>) {
   try {
     const root = await sessionTree(bytes);
-    const { addresses, texts, onLoad } = sessionReads(root);
-    const named = new Map<string, NamedFile>(addresses.map((a) => [a, { address: a, by: address }]));
-    const told = [
-      ...texts.flatMap((t) => textAddresses(t).map((f) => f.address)),
-      ...onLoad.flatMap((c) => soundsOf(new Map(Object.entries(c))).map(String)),
+    const { addresses, told, servers } = sessionReads(root);
+    const files: NamedFile[] = [
+      ...addresses.map((a) => ({ address: a, by: address })),
+      ...told.map((a) => ({ address: a, by: `a text of ${address}` })),
     ];
-    for (const a of told)
-      if (/^https?:/i.test(a) && !named.has(a)) named.set(a, { address: a, by: `a text of ${address}` });
     const title = root.params?.title;
     return {
       ...(typeof title === 'string' && title.trim() ? { title: title.trim() } : {}),
       steps: root.children?.find((c) => c.kind === 'snapshots')?.children?.length ?? 0,
-      files: [...named.values()],
+      files,
+      /** What it reads a part at a time, which no page can have with it. */
+      servers,
     };
   } catch (e) {
     throw new Failure(`${address} is no session of the viewer: ${messageOf(e)}`, ExitCode.Io);

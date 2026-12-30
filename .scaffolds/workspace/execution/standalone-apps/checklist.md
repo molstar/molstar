@@ -42,8 +42,8 @@ Stage 3: out of the viewer
 - [x] **HOLD** (core) a session opened with no network: what it reads is in the page's table (design §5, changed from
       `hold: 'all'`); the title kept
 - [x] **SESSION-SCENE** (core) a session in `mount` and in `<mvs-story>`; its steps by command
-- [ ] **EXPORT** (normal) `export.app`, its place in Export, lazy; what goes in and what cannot be drawn, said before
-- [ ] EXPORT: the runtime's file beside the viewer (`scripts/deploy.js`), the CDN's for an embedding, `runtime`
+- [x] **EXPORT** (normal) `export.app`, its place in Export, lazy; what goes in and what cannot be drawn, said before
+- [x] EXPORT: the runtime's file beside the viewer (`scripts/deploy.js`), the CDN's for an embedding, `runtime`
 - [ ] GATE 3: a scene exported, then changed by an agent
 
 Stage 4: told

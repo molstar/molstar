@@ -15,6 +15,9 @@ import './favicon.svg';
 import './embedded.html';
 import { composeApp } from './compose.js';
 
+/** Where the deploy puts Mol*'s files for an exported page (`scripts/deploy.js`). */
+const PageFiles = 'page';
+
 async function start() {
   // when the app's code is in and evaluated: what `packages/struct/_measure/load.mjs` reads (as `struct-viewer:plugin`)
   performance.mark('struct-viewer:start');
@@ -22,7 +25,7 @@ async function start() {
   if (!app) return;
   let composed: Awaited<ReturnType<typeof composeApp>>;
   try {
-    composed = await composeApp(app, location.search);
+    composed = await composeApp(app, location.search, { pageFiles: PageFiles });
   } finally {
     // the page's splash goes once the viewer is up (its canvas follows), and when it could not be made (what it says is not hidden)
     document.dispatchEvent(new Event('struct-viewer:ready'));

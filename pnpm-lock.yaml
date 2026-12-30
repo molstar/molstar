@@ -814,6 +814,9 @@ importers:
       '@molstar/anvil-extension':
         specifier: workspace:^
         version: link:../../packages/extensions/anvil
+      '@molstar/app-builder-extension':
+        specifier: workspace:^
+        version: link:../../packages/extensions/app-builder
       '@molstar/assembly-symmetry-extension':
         specifier: workspace:^
         version: link:../../packages/extensions/assembly-symmetry
@@ -2796,6 +2799,21 @@ importers:
       '@molstar/core':
         specifier: workspace:^
         version: link:../../core
+      '@molstar/engine':
+        specifier: workspace:^
+        version: link:../../engine/core
+      '@molstar/struct-plugin':
+        specifier: workspace:^
+        version: link:../../struct/plugin
+      '@molstar/struct-viewer':
+        specifier: workspace:^
+        version: link:../../struct/viewer
+      '@molstar/test-harness':
+        specifier: workspace:^
+        version: link:../../../test-harness
+      '@molstar/ui':
+        specifier: workspace:^
+        version: link:../../ui/core
       '@types/node':
         specifier: 22.20.1
         version: 22.20.1
@@ -4181,6 +4199,9 @@ importers:
       '@molstar/mvs':
         specifier: workspace:^
         version: link:../mvs/runtime
+      '@molstar/mvs-builder':
+        specifier: workspace:^
+        version: link:../mvs/builder
       '@molstar/seq-viewer':
         specifier: workspace:^
         version: link:../../seq/viewer

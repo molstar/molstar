@@ -120,12 +120,14 @@ each composition of §2 comes in either.
 
 ### 5. Out of the viewer
 
-Export, **Standalone app**: a scene and its snapshots as a zip or an `.html`.
+Export, **Web page** (named so by the author, 2026-12-30; the name may change): a scene and its snapshots as a zip or an `.html`.
 
 - **What comes out is an app: a script and its data**, bound by no format of ours (the author, 2026-12-30: "the point is the
   pairing of the custom script + the parts. so we are much less bound by constrains of the existing "schemas""). The script
-  is short and readable, and is where an agent goes on: a UI, parts over the scene, commands. MolViewSpec is used where it
-  fits: a story that came as one goes out as one.
+  is short and readable, and is where an agent goes on: a UI, parts over the scene, commands. A story goes out as a
+  session too, also one that came as MolViewSpec. Changed while building (it was "a story that came as one goes out as
+  one"): the viewer keeps no document of what it opened and writes no MolViewSpec, and the person's changes are only in the
+  session; who has the `.mvsj` packs it with `molstar-app`.
 - **What was made by hand in the viewer is data beside the script**, a session file: Struct\* saves any scene so today, with
   its steps and texts. The app opens it and builds on it; nobody writes or reads it by hand.
 - **The files a session read by address go in the page's table, beside it** (Files, above): `pack` of a session and the
@@ -135,7 +137,8 @@ Export, **Standalone app**: a scene and its snapshots as a zip or an `.html`.
 - **The session keeps its story's title** (it was lost).
 - **A session is a scene an app can show**: `mount('app', { session })`, and `<mvs-story>` opens one. Then an exported
   scene can stand in a UI of one's own, its steps by `snapshot.next`, and is not only a fixed page.
-- **What the page's plugin cannot draw** (an extension's cells) is said before the save, by name, not found out later.
+- **What the page's plugin cannot draw** (an extension's cells) is said before the save, by name, not found out later: a second
+  plugin with a page's features opens the session from the packed files alone, and what it misses is listed.
 - **Before the save, a list of what goes in**: the files, with a person's own marked and an address with a key named. Why: a
   session made to keep is made to give away here.
 - **Lazy, and light**: the maker and its panel load at the first press. Mol\*'s file for the page is not in the viewer's
@@ -257,4 +260,5 @@ read fails the run; `--allow-network` lets it stay outside, listed.
 |---|---|
 | the table, its reads, the policy over it | `plugin/security` › Packed files |
 | the steps, their options and exit codes | design-only: said by `cli/app/README.md` and `molstar-app --help` |
-| stages 2 to 4 | design-only: the lanes that build them write the rows |
+| the export from the viewer | `packages/extensions/app-builder/_spec` › From the viewer |
+| stage 4 | design-only: the lanes that build them write the rows |

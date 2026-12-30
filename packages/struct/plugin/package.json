@@ -322,14 +322,15 @@
   },
   "dependencies": {
     "@molstar/core": "workspace:^",
+    "@molstar/engine": "workspace:^",
+    "@molstar/engine-headless": "workspace:^",
     "@molstar/graphics": "workspace:^",
     "@molstar/io": "workspace:^",
     "@molstar/model": "workspace:^",
     "@molstar/mvs": "workspace:^",
-    "@molstar/engine": "workspace:^",
-    "@molstar/engine-headless": "workspace:^",
-    "@molstar/struct-query-language": "workspace:^",
+    "@molstar/mvs-builder": "workspace:^",
     "@molstar/seq-viewer": "workspace:^",
+    "@molstar/struct-query-language": "workspace:^",
     "@molstar/ui": "workspace:^",
     "rxjs": "catalog:",
     "tslib": "catalog:"
