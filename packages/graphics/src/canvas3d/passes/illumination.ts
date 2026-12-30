@@ -3,6 +3,7 @@
  *
  * @author Alexander Rose <alexander.rose@weirdbyte.de>
  * @author Gianluca Tomasello <giagitom@gmail.com>
+ * @author David Sehnal <david.sehnal@gmail.com>
  */
 
 import { type PassBuilder } from './pass-builder.js';
@@ -421,6 +422,7 @@ export class IlluminationPass {
           renderer.renderGaussianSplats(scene.primitives, camera),
         );
       }
+      this.drawPass.renderSplatLight(b, renderer, camera, scene, this.transparentTarget, false);
 
       if (outlineEnabled || effectReads || ssaoEnabled || bloomEnabled || overlayOcclusion) {
         b.begin(this.drawPass.depthTargetTransparent, { label: 'transparent depth' });

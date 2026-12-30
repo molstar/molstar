@@ -3,6 +3,7 @@
  *
  * @author Alexander Rose <alexander.rose@weirdbyte.de>
  * @author Gianluca Tomasello <giagitom@gmail.com>
+ * @author David Sehnal <david.sehnal@gmail.com>
  */
 
 import { depth_wgsl } from './chunks/depth.wgsl.js';
@@ -935,7 +936,8 @@ fn fragmentMain(in: VertexOutput) -> @location(0) vec4<f32> {
     #endif
 
     #if defined(dBlendTransparency)
-        if (blendTransparency && transparentColor.a != 0.0) {
+        // splats that add light have color without alpha
+        if (blendTransparency && any(transparentColor != vec4<f32>(0.0))) {
             // blending
             color = transparentColor + color * (1.0 - transparentColor.a);
             alpha = transparentColor.a + alpha * (1.0 - transparentColor.a);

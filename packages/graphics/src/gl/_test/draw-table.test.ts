@@ -2,6 +2,7 @@
  * Copyright (c) 2026 mol* contributors, licensed under MIT, See LICENSE file for more info.
  *
  * @author Alexander Rose <alexander.rose@weirdbyte.de>
+ * @author David Sehnal <david.sehnal@gmail.com>
  */
 
 import { describe, expect, it } from 'vitest';
@@ -344,6 +345,33 @@ describe('draw table', () => {
     expect(PassDraws.gaussianSplats.check(row(table, s).facts, row(table, s).state)).toBe(false);
     const m = meshObject({ alpha: 0.5 });
     expect(PassDraws.gaussianSplats.select!(getDrawFacts(m.values), 0)).toBe(false);
+  });
+
+  it('draws splats that add light by the light pass only, and picks them', () => {
+    const renderables: GraphicsRenderable[] = [];
+    const table = createDrawTable(renderables);
+    const s = splatsObject();
+    renderables.push(s);
+    table.add(s);
+    table.refresh();
+    const covering = row(table, s);
+    expect(PassDraws.splatLight.check(covering.facts, covering.state)).toBe(false);
+    ValueCell.update(s.values.dSplatLight, true);
+    table.refresh();
+    const { facts, state } = row(table, s);
+    expect(PassDraws.splatLight.check(facts, state)).toBe(true);
+    expect(PassDraws.pick.check(facts, state)).toBe(true);
+    for (const pass of [
+      PassDraws.gaussianSplats,
+      PassDraws.gaussianSplatsBackground,
+      PassDraws.opaque,
+      PassDraws.depth,
+      PassDraws.pickDepth,
+      PassDraws.blendedTransparent,
+      PassDraws.clipGhost,
+    ]) {
+      expect(pass.check(facts, state)).toBe(false);
+    }
   });
 
   it('lists the slots whose values changed, each once', () => {

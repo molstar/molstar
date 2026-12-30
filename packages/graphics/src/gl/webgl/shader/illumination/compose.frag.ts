@@ -2,6 +2,7 @@
  * Copyright (c) 2024-2026 mol* contributors, licensed under MIT, See LICENSE file for more info.
  *
  * @author Alexander Rose <alexander.rose@weirdbyte.de>
+ * @author David Sehnal <david.sehnal@gmail.com>
  */
 
 import { common } from '../chunks/common.glsl.js';
@@ -204,7 +205,8 @@ void main() {
 
     #ifdef dBlendTransparency
         if (blendTransparency) {
-            if (transparentColor.a != 0.0) {
+            // splats that add light have color without alpha
+            if (transparentColor != vec4(0.0)) {
                 // blending
                 color = transparentColor + color * (1.0 - transparentColor.a);
                 alpha = transparentColor.a + alpha * (1.0 - transparentColor.a);

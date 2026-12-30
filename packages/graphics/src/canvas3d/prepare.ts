@@ -261,7 +261,10 @@ export function createCanvas3DPreparer(
       }
 
       const listPrimitives = group(primitives.length);
-      const hasGaussianSplats = primitives.some((p) => p.signature.type === 'gaussian-splats');
+      const hasSplats = (light: boolean) =>
+        primitives.some(({ signature: s }) => s.type === 'gaussian-splats' && !!s.defines.dSplatLight === light);
+      const hasGaussianSplats = hasSplats(false);
+      const hasSplatLight = hasSplats(true);
       const listVolumes = group(volumes.length);
       // the averages decide between exclusive branches (e.g. bloom composites the background over emissive objects
       // only, postprocessing blends transparency only with transparent objects): planned with none and some
@@ -274,6 +277,7 @@ export function createCanvas3DPreparer(
               volumes: { value: listVolumes },
               hasOpaque: { value: true },
               hasGaussianSplats: { value: hasGaussianSplats },
+              hasSplatLight: { value: hasSplatLight },
               opacityAverage: { value: opacityAverage },
               transparencyMin: { value: 0 },
               emissiveAverage: { value: emissiveAverage },

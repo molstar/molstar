@@ -10,6 +10,7 @@ import type { OcclusionPyramid } from './compute/cell-cull.js';
 import { type SplatOrderGpu, updateSplatOrder } from './renderable/gaussian-splats-order.js';
 import { createSplatSorter, isSplatSortSupported, SplatSortKernels } from './compute/splat-sort.js';
 import type { GaussianSplatsValues } from './renderable/gaussian-splats.js';
+import { updateSplatLight } from './renderable/gaussian-splats-light.js';
 import { Viewport } from '@molstar/core/util/viewport';
 import type { RenderCamera } from './camera.js';
 import type { Scene } from './scene.js';
@@ -224,6 +225,11 @@ interface Renderer {
    * attached opaque depth, not writing it
    */
   renderGaussianSplats: (group: Scene.Group, camera: RenderCamera) => void;
+  /**
+   * The light of Gaussian splats that add theirs (`SplatLightPass`), summed per channel onto a target without depth, in
+   * any order; the scene's opaque depth in `depthTexture`
+   */
+  renderSplatLight: (group: Scene.Group, camera: RenderCamera, depthTexture: Texture) => void;
   renderVolume: (group: Scene.Group, camera: RenderCamera, depthTexture: Texture) => void;
   renderWboitTransparent: (group: Scene.Group, camera: RenderCamera, depthTexture: Texture) => void;
   renderDpoitTransparent: (
@@ -1476,12 +1482,16 @@ namespace Renderer {
 
     const sortGaussianSplats = (scene: Scene, camera: RenderCamera) => {
       Mat4.mul(splatModelView, camera.view, scene.primitives.view);
-      const gpu = getSplatSorter();
+      const gpu = scene.hasGaussianSplats ? getSplatSorter() : undefined;
       const { renderables } = scene.primitives;
       for (let i = 0, il = renderables.length; i < il; ++i) {
         const r = renderables[i];
         if (r.state.disposed || !r.state.visible || r.values.dGeometryType.ref.value !== 'gaussianSplats') continue;
-        if (updateSplatOrder(r.values as unknown as GaussianSplatsValues, splatModelView, gpu)) r.update();
+        const values = r.values as unknown as GaussianSplatsValues;
+        // light has no order, but a scale of its data
+        if (values.dSplatLight.ref.value ? updateSplatLight(values) : updateSplatOrder(values, splatModelView, gpu)) {
+          r.update();
+        }
       }
     };
 
@@ -1686,6 +1696,7 @@ namespace Renderer {
           dTransparentBackfaces: defines.dTransparentBackfaces,
           dXrayShaded: defines.dXrayShaded,
           dPointStyle: defines.dPointStyle,
+          dSplatLight: !!defines.dSplatLight,
           uDoubleSided: signature.doubleSided,
           hasReflection: signature.hasReflection,
           transparencyAverage: 0,
@@ -1938,6 +1949,11 @@ namespace Renderer {
       drawPass(transparentBackground ? PassDraws.gaussianSplatsBackground : PassDraws.gaussianSplats, group);
     };
 
+    const renderSplatLight = (group: Scene.Group, camera: RenderCamera, depthTexture: Texture) => {
+      updateInternal(group, camera, depthTexture, null, Mask.Transparent, false);
+      renderPass(PassDraws.splatLight, group);
+    };
+
     const renderVolume = (group: Scene.Group, camera: RenderCamera, depthTexture: Texture) => {
       updateInternal(group, camera, depthTexture, null, Mask.Transparent, false);
       drawPass(PassDraws.volume, group);
@@ -2001,7 +2017,7 @@ namespace Renderer {
       update,
       prepareCull: culling.prepare,
       prepareGaussianSplats: (scene: Scene, camera: RenderCamera) => {
-        if (scene.hasGaussianSplats) sortGaussianSplats(scene, camera);
+        if (scene.hasGaussianSplats || scene.hasSplatLight) sortGaussianSplats(scene, camera);
       },
       prepareCullView: (scene: Scene.Group, isWhole?: boolean) => culling.prepareView(scene, isWhole),
       prepareSphereRaster: culling.prepareRaster,
@@ -2031,6 +2047,7 @@ namespace Renderer {
       renderOpaque,
       renderBlendedTransparent,
       renderGaussianSplats,
+      renderSplatLight,
       renderVolume,
       renderWboitTransparent,
       renderDpoitTransparent,

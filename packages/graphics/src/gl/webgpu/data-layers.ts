@@ -2,6 +2,7 @@
  * Copyright (c) 2026 mol* contributors, licensed under MIT, See LICENSE file for more info.
  *
  * @author Alexander Rose <alexander.rose@weirdbyte.de>
+ * @author David Sehnal <david.sehnal@gmail.com>
  */
 
 import { StorageBufferSpec } from '../compute.js';
@@ -20,7 +21,7 @@ import { type RenderableSchema, UniformSpec } from '../renderable/schema.js';
  * colors by group (`tSiteColor`, a table by type or an entry a group, with `tSiteType` a group's type), a target's and a copy's
  * by levels (`tTargetColor`, `tCopyColor`). Gaussian splats' rotation, scales and opacity
  * (`tSplat`, `rgba16i`, two elements a splat) too, and their draw order (`tSplatOrder`, a `u32` index an `rgba8`
- * element). A schema has at most `MaxSchemaDataLayers` of them (the page define's
+ * element) and, where they add light, their amplitudes (`tSplatDensity`, a float a channel). A schema has at most `MaxSchemaDataLayers` of them (the page define's
  * bits, two a layer of the schema), the list any number
  */
 export const DataLayers = {
@@ -47,6 +48,7 @@ export const DataLayers = {
   tCopyColor: 'rgba8',
   tSplat: 'rgba16i',
   tSplatOrder: 'rgba8',
+  tSplatDensity: 'rgba32f',
   tSplatSh: 'rgba8',
 } as const;
 export type DataLayer = keyof typeof DataLayers;
