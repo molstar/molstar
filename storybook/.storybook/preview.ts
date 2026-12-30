@@ -49,6 +49,7 @@ const preview: Preview = {
             ],
             'Design',
           ],
+          'Graphics',
           'UI',
           [
             'Introduction',
