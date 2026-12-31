@@ -27,6 +27,8 @@ In a page with no modules (a notebook, a file opened from a disk), one script:
 
 <ReadmeCode of="molstar" language="html" has="molstar-view.global.js" />
 
+With no sequence viewer, particles or WebGPU in the page, `molstar-view.light.global.js` is the same, a third smaller.
+
 With npm it is the same module: `import { mount, structure, show } from 'molstar'`.
 
 ## Is it right?
@@ -45,6 +47,8 @@ With npm it is the same module: `import { mount, structure, show } from 'molstar
   confidence.
 - **A file**: `structure({ url: './model.cif' })`, from your page's own server; `structure({ data, format: 'pdb' })`,
   its text in the page.
+- **A scene saved from the viewer** (`.molsx`, `.molsj`): `mount('app', { session: './scene.molsx' })`. Its snapshots
+  are steps: `(await view.plugin).commands.run('snapshot.next')`.
 - **What leaves the page**: an entry's id goes to the public server that has it. A file you give stays in the page.
 
 ## A page that changes
@@ -55,6 +59,23 @@ step:
 <ExampleCode source={lesson} name="lesson.ts" />
 
 <ExampleCode source={start} name="start.ts" />
+
+## The camera
+
+`focus('ligand')` among the parts says where the picture looks. A command moves it later, from a button of yours:
+
+```js
+const plugin = await view.plugin;
+// with more room around it
+await plugin.commands.run('camera.frame', { target: 'ligand', padding: 0.5 });
+// the whole scene, closer
+await plugin.commands.run('camera.frame', { padding: -0.2 });
+// the way back
+await plugin.commands.run('camera.reset');
+```
+
+`padding` is a part of the size of what is framed: above 0 adds room, below 0 goes closer. A page where a click zooms in
+needs a way back that says so.
 
 ## Send it, or put it on the web
 

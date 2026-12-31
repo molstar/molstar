@@ -176,6 +176,31 @@ is the export's format until you pick another (PNG in the other modes).
 It needs half-float images (light above white); without them the export is a plain JPEG. Rendering the image twice takes
 about twice as long as a standard export.
 
+## Gaussian splats that add light
+
+Gaussian splats cover what is behind them by default. With their `light` parameter on they add their light instead, for
+a volume fitted as a sum of Gaussians (a tomogram, a fluorescence image): a pixel is the volume's sum along its ray, and
+nothing is sorted. There are up to four channels, each with a color and a window: the light shown black, and the light
+shown as the whole color, where 1 is about the most the volume gives.
+
+```ts
+import { Color } from '@molstar/core/util/color';
+import { GaussianSplats } from '@molstar/graphics/geo/geometry/gaussian-splats/gaussian-splats';
+
+// `density`: four floats a splat, its amplitude in each channel, in the volume's own unit
+const splats = GaussianSplats.create(positionGroup, splatData, count, undefined, undefined, { density });
+
+const light = {
+  name: 'on' as const,
+  params: { channels: [{ window: [0, 0.6] as [number, number], color: Color(0x00ff00) }] },
+};
+```
+
+Surfaces, clip objects and the near and far planes cut a splat's light where they cross it, and a click picks the
+brightest group on the ray. It needs WebGL2 or WebGPU, and the canvas pass `splatLight`: the default passes and Struct\*
+have it, a canvas composed by hand lists `SplatLightPass` (in Struct\*, `LazySplatLight`). The
+[UI Storybook](https://molstar.org/ui-storybook/) shows both ways side by side, under **Graphics › Gaussian splats**.
+
 ## From code
 
 ```ts

@@ -187,6 +187,9 @@ changes: what is the same is neither read nor drawn again.
   zoom it always. `{ scroll: 'picture' }` gives the picture all of it, for a page that is nothing else.
 - **The background** is your page's, and changes with its dark theme; `{ background: '#fff' }` sets another.
 - `await view.plugin` is the whole of Mol\*, for what a scene does not say.
+- **To frame a place later**: `(await view.plugin).commands.run('camera.frame', { target: 'ligand', padding: 0.5 })`.
+  `padding` is a part of the size of what is framed: above 0 more room, below 0 (to -0.9) closer. With no `target` it is
+  the whole scene. `config.camera.framePadding` is what a frame without one has, 0 to start with.
 
 ## The canvas alone
 

@@ -9,6 +9,7 @@ server that somebody started. `molstar-app` puts all of it into one package, whi
 ```sh
 npx @molstar/app-cli pack my-app -o my-app.zip   # the page, Mol*, its data
 npx @molstar/app-cli check my-app                # opened with no network: what is drawn, what is missing
+npx @molstar/app-cli check my-app --press 'Show the pocket' --width 390   # after that button, on a phone
 ```
 
 `check` takes the packed folder, unzipped, or the page before it is packed. The npm address answers once Mol\* 6 is
@@ -35,10 +36,15 @@ on the server, and works in a subfolder.
 
 - **A folder or a zip** (`-o my-app`, `-o my-app.zip`): what to take if you do not know. It opens by a double click and
   from any server.
-- **One HTML file** (`-o my-app.html`): where only a single file can go. About 3 MB with a small structure. Many mail
-  systems refuse an `.html`; zip it.
+- **One HTML file** (`-o my-app.html`): where only a single file can go. About 3 MB with a small structure: Mol\* is its
+  light file there, without the sequence viewer, particles and WebGPU, unless your code names one of them (`--full`
+  packs all of it). Many mail systems refuse an `.html`; zip it.
 - **Modules** (`-o my-app --layout modules`): for a page many people visit. The picture is there sooner, but it opens
   from a server only, not by a double click.
+
+**What the page reads as it runs** is packed where its code names it. An address that a script puts together is not
+found by reading the script: `check` names what is missing, `--data` packs it, and `--record` runs the page once and
+packs what it read.
 
 ## GitHub Pages, step by step
 
@@ -82,6 +88,15 @@ be able to read, and ask before you upload it anywhere.
 
 ## More
 
-Two guides in the [UI Storybook](https://molstar.org/ui-storybook/) go through this with a live app: "An app of your own
-around a molecule" and "Send it, or put it on the web". Every option is in the
+The guides in the [UI Storybook](https://molstar.org/ui-storybook/) each go through one with a live app:
+
+| Guide                                           | What it is about                                                          |
+| ----------------------------------------------- | ------------------------------------------------------------------------- |
+| An app of your own around a molecule            | a page with a table and a picture that answer each other                  |
+| From the viewer to an app                       | a scene made in Struct\*, saved as a web page and changed from there      |
+| A lesson about vitamin A, one request at a time | a page made with an agent, and what was asked for after its first version |
+| Send it, or put it on the web                   | which form for whom, and where it goes                                    |
+| Only what the app needs                         | a page made smaller by what it imports                                    |
+
+"More examples" there has the two pages that `new` writes. Every option is in the
 [command's README](https://github.com/molstar/molstar/tree/master/cli/app#readme).

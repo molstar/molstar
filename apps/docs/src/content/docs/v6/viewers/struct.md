@@ -82,6 +82,14 @@ plugin.behaviors.update('core.behavior.pointer-bindings', {
 });
 ```
 
+### A scene as a web page
+
+**Export › Web page** saves what is on the screen as a page of its own, a zip or one HTML file, which opens with no
+network: Mol\* and the structures are in it, and the snapshots are told as a story. What goes in, and what cannot, is
+listed before you save. The page is a start: its words, look and script are yours to change.
+[Where to put it](/docs/v6/start/on-the-web/). The default viewer has it; it is `AppExport` and `AppExportViews` of
+`@molstar/app-builder-extension`.
+
 ### Residue numbers
 
 A residue often has two numbers: its place in the sequence as the file gives it, and its author's. The labels name both
