@@ -5,6 +5,7 @@
  * @author Alexander Rose <alexander.rose@weirdbyte.de>
  * @author Eric E <etongfu@@outlook.com>
  * @author David Sehnal <david.sehnal@gmail.com>
+ * @author dayfarer <256912981+dayfarer@users.noreply.github.com>
  */
 
 import { Column } from '@molstar/core/data/db';
@@ -62,6 +63,17 @@ function isToken(tokenizer: Tokenizer, str: string) {
   );
 }
 
+/** Moves past the header of a section of the current molecule; false, without moving, when the molecule has none. */
+function findSection(tokenizer: Tokenizer, name: string) {
+  const scan = { ...tokenizer };
+  while (!isToken(scan, name)) {
+    if (isToken(scan, '@<TRIPOS>MOLECULE') || scan.position >= scan.length) return false;
+    markLine(scan);
+  }
+  Object.assign(tokenizer, scan);
+  return true;
+}
+
 /** Reads its header; what is wrong with it, none when it is right. */
 function handleMolecule(state: State): string | undefined {
   const { tokenizer, molecule } = state;
@@ -78,10 +90,11 @@ function handleMolecule(state: State): string | undefined {
   const values = getTokenString(tokenizer).trim().split(reWhitespace);
   molecule.num_atoms = parseInt(values[0]);
   if (!(molecule.num_atoms >= 0)) return 'No number of atoms under @<TRIPOS>MOLECULE';
-  molecule.num_bonds = parseInt(values[1]);
-  molecule.num_subst = parseInt(values[2]);
-  molecule.num_feat = parseInt(values[3]);
-  molecule.num_sets = parseInt(values[4]);
+  // only the number of atoms is required
+  molecule.num_bonds = parseInt(values[1]) || 0;
+  molecule.num_subst = parseInt(values[2]) || 0;
+  molecule.num_feat = parseInt(values[3]) || 0;
+  molecule.num_sets = parseInt(values[4]) || 0;
 
   markLine(tokenizer);
   const mol_type = getTokenString(tokenizer);
@@ -219,8 +232,10 @@ async function handleAtoms(state: State): Promise<Mol2Atoms> {
 async function handleBonds(state: State): Promise<Mol2Bonds> {
   const { tokenizer, molecule } = state;
 
-  while (!isToken(tokenizer, '@<TRIPOS>BOND') && tokenizer.position < tokenizer.data.length) {
-    markLine(tokenizer);
+  if (!findSection(tokenizer, '@<TRIPOS>BOND')) {
+    const int = Column.Undefined(0, Column.Schema.int);
+    const str = Column.Undefined(0, Column.Schema.str);
+    return { count: 0, bond_id: int, origin_atom_id: int, target_atom_id: int, bond_type: str, status_bits: str };
   }
 
   const initialTokenizerPosition = tokenizer.position;
@@ -279,11 +294,7 @@ async function handleBonds(state: State): Promise<Mol2Bonds> {
 
 async function handleSubstructures(state: State): Promise<Mol2Substructure | undefined> {
   const { tokenizer, molecule } = state;
-  if (molecule.num_subst === 0) return;
-
-  while (!isToken(tokenizer, '@<TRIPOS>SUBSTRUCTURE') && tokenizer.position < tokenizer.data.length) {
-    markLine(tokenizer);
-  }
+  if (molecule.num_subst === 0 || !findSection(tokenizer, '@<TRIPOS>SUBSTRUCTURE')) return;
 
   const initialTokenizerPosition = tokenizer.position;
   const initialTokenizerLineNumber = tokenizer.lineNumber;
