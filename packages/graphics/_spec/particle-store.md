@@ -77,13 +77,14 @@ it changes, not the list.
   a shape's own; a trace's tube; a surface made on the GPU, in the vertex arena) and of what a merged object is one of:
   a tube's finest grid, a surface's arena, spheres of quantized sites or not (`dSites`: their tables by type; their
   sticks' object of one kind too), the sides drawn (`uDoubleSided`, by a target's own quality, as the merge key's: one
-  value an object; a value its targets can differ in is in the key or read by target, never the first target's, which
-  would draw all of them by it), the range drawn in (`uLod`: a layer's fallbacks have another); never its levels (a
-  member's stages its own, its rows'). An object's pool holds a record for every member of the store, the empty one for
-  those not its own (their reach below 0: the prediction gives them no sphere, its records draw none of the member's
-  stages). Why: flat lists group members by merge key, so a store of one object drew one kind, the ranges and the grid
-  of its first member (a cartoon's quality by the targets' order, `cartoonLodMemory` without effect); the empty records
-  spare a map from a store's member to an object's. A target of no kind a store draws is left out of its runs.
+  value an object, in its own uniform block: the material's is one for a representation's objects; a value its targets
+  can differ in is in the key or read by target, never the first target's, which would draw all of them by it), the
+  range drawn in (`uLod`: a layer's fallbacks have another); never its levels (a member's stages its own, its rows'). An
+  object's pool holds a record for every member of the store, the empty one for those not its own (their reach below 0:
+  the prediction gives them no sphere, its records draw none of the member's stages). Why: flat lists group members by
+  merge key, so a store of one object drew one kind, the ranges and the grid of its first member (a cartoon's quality by
+  the targets' order, `cartoonLodMemory` without effect); the empty records spare a map from a store's member to an
+  object's. A target of no kind a store draws is left out of its runs.
 - **A surface made on the GPU: a record's cells read again, its levels tables of one member**
   (`paged-surface-levels.ts`). A record's cells are its pool's, not its surface's: what a surface writes once extracted
   (its count, its table's base) and its arena's buffers (others once the arena grew) are copied again (`refreshArena`),

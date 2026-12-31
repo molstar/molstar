@@ -13,8 +13,10 @@ import { Camera, type ICamera } from './camera.js';
 import type { StereoCamera } from './camera/stereo.js';
 import { Viewport } from './camera/util.js';
 import type { Helper } from './helper/helper.js';
+import type { FrameOccluder } from './passes/frame-occluder.js';
 import type { PassBuilder } from './passes/pass-builder.js';
 import type { OcclusionPyramid } from '@molstar/graphics/gl/compute/cell-cull';
+import type { Texture } from '@molstar/graphics/gl/texture';
 import type { EffectPhase, EffectView } from './effects/effect.js';
 import type { ViewHistory } from './view-history.js';
 import type { EffectList } from './effects/effect-list.js';
@@ -58,7 +60,22 @@ export type RenderContext<C extends ICamera | StereoCamera = Camera | StereoCame
    * `complete`: no draw of the depth skipped (else none is built)
    */
   occlusion?: (b: PassBuilder, camera: ICamera, complete: boolean) => OcclusionPyramid | undefined;
+  /** As `occlusion`, of the farthest back faces: illumination's thickness is culled against them */
+  backOcclusion?: BackOcclusion;
+  /**
+   * What the visible objects hide by their content (WebGPU, `HiZParams.occluderGrid`): illumination dims by its density
+   * the rays that run hidden, in place of drawing how far back everything reaches
+   */
+  occluder?: FrameOccluder;
 };
+
+/** The levels of the farthest back faces (`OcclusionPyramid.isBack`, `HiZPass.planBacks`) */
+export interface BackOcclusion {
+  /** those last built: the first phase's */
+  readonly pyramid: OcclusionPyramid | undefined;
+  /** builds those of the backs drawn so far into `packedDepth`: the second phase's, and the next frame's first's */
+  plan: (b: PassBuilder, camera: ICamera, packedDepth: Texture, complete: boolean) => OcclusionPyramid | undefined;
+}
 
 /**
  * Set canvas size taking `devicePixelRatio` into account; the drawing buffer is at least 1×1 (e.g. while the container

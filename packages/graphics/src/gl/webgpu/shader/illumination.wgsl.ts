@@ -3,11 +3,13 @@
  *
  * @author Alexander Rose <alexander.rose@weirdbyte.de>
  * @author Gianluca Tomasello <giagitom@gmail.com>
+ * @author David Sehnal <david.sehnal@gmail.com>
  */
 
 import { depth_wgsl } from './chunks/depth.wgsl.js';
 import { dither_wgsl } from './chunks/dither.wgsl.js';
 import { environment_light_wgsl } from './chunks/environment-light.wgsl.js';
+import { occluder_grid_wgsl } from './chunks/occluder-grid.wgsl.js';
 import { packing_wgsl } from './chunks/packing.wgsl.js';
 import { quad_vert_wgsl, texture_read_wgsl } from './chunks/quad.wgsl.js';
 import { outline_read_wgsl, pack_2x4_wgsl } from './outlines.wgsl.js';
@@ -33,6 +35,7 @@ ${packing_wgsl}
 ${quad_vert_wgsl}
 ${TraceTextures.map(texture_read_wgsl).join('\n')}
 ${environment_light_wgsl('uObject')}
+${occluder_grid_wgsl}
 #if defined(dShadowEnable)
     ${texture_read_wgsl('tShaded')}
 #endif
@@ -53,6 +56,9 @@ const RayPosNormalNudge = 0.0001;
 const MaxRangeLevel = 10;
 // the most stretches of a ray (\`rayMarch\`)
 const MaxStretches = 24;
+// how much denser the grid is taken to be for a ray (\`getHiddenDensity\`): its density is that of molecules spread evenly
+// over a cell, but they stand close, and a ray starts at one (\`effects.md §4\`)
+const HiddenDensity = 3.0;
 
 // https://www.pcg-random.org/
 // https://jcgt.org/published/0009/03/02/
@@ -74,6 +80,14 @@ fn unitVector(u: vec2<f32>) -> vec3<f32> {
     let x = r * cos(a);
     let y = r * sin(a);
     return vec3<f32>(x, y, z);
+}
+
+/** the optical depth of hidden space a ray gets through, by chance: 1 on average */
+fn getHiddenReach(state: ptr<function, u32>) -> f32 {
+    if (uObject.uFrontThickness == 0.0) {
+        return 0.0;
+    }
+    return -log(max(randomFloat(state), 1e-6));
 }
 
 fn randomUnitVector(state: ptr<function, u32>) -> vec3<f32> {
@@ -205,8 +219,35 @@ fn getViewZ(depth: f32) -> f32 {
     #endif
 }
 
+// how dense the hidden space around the view space \`position\` is taken to be (1/Å), by the grid
+fn getHiddenDensity(position: vec3<f32>) -> f32 {
+    // what its objects do not draw blocks nothing: by distance, or cut away
+    if (-position.z < uObject.uGridRange.x || -position.z > uObject.uGridRange.y) {
+        return 0.0;
+    }
+    let p = (uObject.uGridTransform * vec4<f32>(position, 1.0)).xyz;
+    if (any(p < uObject.uGridMin) || any(p > uObject.uGridMax) || (uObject.uClipCount > 0 && clipTest(p, 0))) {
+        return 0.0;
+    }
+    // between the centers of the cells
+    let g = (p - uObject.uGridMin) / (uObject.uGridMax - uObject.uGridMin) * uObject.uGridDims - 0.5;
+    let first = floor(g);
+    let f = g - first;
+    let last = vec3<i32>(uObject.uGridDims) - 1;
+    var density = 0.0;
+    for (var i = 0; i < 8; i++) {
+        let corner = vec3<i32>(i & 1, (i >> 1u) & 1, i >> 2u);
+        let w = select(1.0 - f, f, corner == vec3<i32>(1));
+        density += w.x * w.y * w.z * gridDensity(clamp(vec3<i32>(first) + corner, vec3<i32>(0), last));
+    }
+    return density * HiddenDensity;
+}
+
 // how far behind its front, at view \`z\`, the back of the surface read at \`coords\` is taken to be (\`TraceRanges\` has the same)
 fn getSurfaceThickness(coords: vec2<f32>, z: f32) -> f32 {
+    if (uObject.uFrontThickness > 0.0) {
+        return max(uObject.uMinThickness, uObject.uFrontThickness * getColor(coords).a);
+    }
     #if defined(dThicknessMode_auto)
         return max(uObject.uMinThickness, (z - getViewZ(getThickness(coords))) * uObject.uThicknessFactor * getColor(coords).a);
     #else
@@ -292,6 +333,8 @@ struct Hit {
     stride: f32,
     pixel: f32,
     near: bool,
+    // in hidden space, by its density alone (\`getHiddenDensity\`)
+    hidden: bool,
 };
 
 // where a ray is at \`t\`: the uv read there, its view z, \`t\`
@@ -331,7 +374,8 @@ fn mayHit(a: vec4<f32>, b: vec4<f32>, thickness: f32) -> bool {
     #else
         let range = getRange(tRanges, vec2<i32>(uObject.uTexSize), a.xy * uObject.uTexSize, b.xy * uObject.uTexSize);
     #endif
-    return b.w > a.w && min(a.z, b.z) <= range.x && max(a.z, b.z) >= range.y - thickness;
+    // (with a grid anywhere behind a front)
+    return b.w > a.w && min(a.z, b.z) <= range.x && (uObject.uFrontThickness > 0.0 || max(a.z, b.z) >= range.y - thickness);
 }
 
 // view z of the front and of the back of the surface read at \`coords\`, the farthest of two by two texels
@@ -407,13 +451,15 @@ fn getLook(looks: ptr<function, Looks>, way: Way, u: f32) -> f32 {
 // these its way is cut into stretches, and only those are looked at that may have a hit, by the cells they are in
 // (\`mayHit\`): few looks find thin things far off. \`dive\`: how far beneath the surface, by the length of its way, the ray
 // may be until it comes out (\`getDive\`). \`thickness\`: of every surface, 0 for its own. \`shift\`, 0 to 1: how much of the
-// way to the next look each is moved
-fn rayMarch(origin: vec3<f32>, dir: vec3<f32>, startSlope: vec2<f32>, dive: f32, thickness: f32, shift: f32, nearSteps: i32, steps: i32) -> Hit {
+// way to the next look each is moved. \`reach\`: \`getHiddenReach\`
+fn rayMarch(origin: vec3<f32>, dir: vec3<f32>, startSlope: vec2<f32>, dive: f32, thickness: f32, shift: f32, nearSteps: i32, steps: i32, reach: f32) -> Hit {
     let ray = Ray(origin, dir, (uObject.uProjection * vec4<f32>(origin, 1.0)).xyw, (uObject.uProjection * vec4<f32>(dir, 0.0)).xyw);
     let pixel = getPixelSize(origin);
     // nothing is drawn past the near and the far plane: there the ray left the scene
     let end = select(-uObject.uNear - origin.z, uObject.uFar + origin.z, dir.z < 0.0) / max(abs(dir.z), 1e-6);
-    var hit = Hit(true, origin, vec2<f32>(0.0), 0.0, pixel, false);
+    var hit = Hit(true, origin, vec2<f32>(0.0), 0.0, pixel, false, false);
+    // the optical depth of the hidden space passed
+    var passed = 0.0;
 
     let start = viewSpaceToScreenSpace(origin);
     var t = 0.0;
@@ -440,6 +486,14 @@ fn rayMarch(origin: vec3<f32>, dir: vec3<f32>, startSlope: vec2<f32>, dive: f32,
             if (behind >= leeway * t && behind < limit) {
                 hit.missed = false;
                 break;
+            }
+            if (uObject.uFrontThickness > 0.0 && behind >= limit) {
+                passed += getHiddenDensity(origin + dir * t) * hit.stride;
+                if (passed > reach) {
+                    hit.missed = false;
+                    hit.hidden = true;
+                    break;
+                }
             }
         }
         leeway = select(leeway, 0.0, behind < -pixel);
@@ -475,8 +529,11 @@ fn rayMarch(origin: vec3<f32>, dir: vec3<f32>, startSlope: vec2<f32>, dive: f32,
             let surfaceA = getSurface(a.xy);
             let surfaceB = getSurface(b.xy);
             let isA = isHit(surfaceA, a.z, leeway * a.w, thickness, abs(dir.z) * strideA);
+            // behind a front, past what the ray may dive beneath its own
+            let isBehindA = surfaceA.x - a.z > leeway * a.w;
             leeway = select(leeway, 0.0, surfaceA.x < a.z - pixel);
             let isB = isHit(surfaceB, b.z, leeway * b.w, thickness, abs(dir.z) * strideB);
+            let isBehindB = surfaceB.x - b.z > leeway * b.w;
             leeway = select(leeway, 0.0, surfaceB.x < b.z - pixel);
             if (isA || isB) {
                 hit.missed = false;
@@ -485,6 +542,25 @@ fn rayMarch(origin: vec3<f32>, dir: vec3<f32>, startSlope: vec2<f32>, dive: f32,
                 t = select(b.w, a.w, isA);
                 hit.coords = select(b.xy, a.xy, isA);
                 break;
+            }
+            // and by more than the front reaches back: blocked by what is likely there
+            if (uObject.uFrontThickness > 0.0) {
+                if (isBehindA) {
+                    passed += getHiddenDensity(origin + dir * a.w) * strideA;
+                }
+                let inA = passed > reach;
+                if (!inA && isBehindB) {
+                    passed += getHiddenDensity(origin + dir * b.w) * strideB;
+                }
+                if (passed > reach) {
+                    hit.missed = false;
+                    hit.near = false;
+                    hit.hidden = true;
+                    hit.stride = select(strideB, strideA, inA);
+                    t = select(b.w, a.w, inA);
+                    hit.coords = select(b.xy, a.xy, inA);
+                    break;
+                }
             }
         }
     }
@@ -496,19 +572,19 @@ fn rayMarch(origin: vec3<f32>, dir: vec3<f32>, startSlope: vec2<f32>, dive: f32,
 //
 
 // what a ray from a surface of \`slope\` hits; one that was \`bounced\` before counts for less and is looked at less
-fn trace(rayPos: vec3<f32>, rayDir: vec3<f32>, slope: vec2<f32>, bounced: bool) -> RayHitInfo {
+fn trace(rayPos: vec3<f32>, rayDir: vec3<f32>, slope: vec2<f32>, bounced: bool, reach: f32) -> RayHitInfo {
     var hit: Hit;
     if (bounced) {
-        hit = rayMarch(rayPos, rayDir, slope, 0.0, 0.0, 0.0, 1, max(uObject.uSteps / 5, 6));
+        hit = rayMarch(rayPos, rayDir, slope, 0.0, 0.0, 0.0, 1, max(uObject.uSteps / 5, 6), reach);
     } else {
-        hit = rayMarch(rayPos, rayDir, slope, 0.0, 0.0, 0.0, 3, uObject.uSteps);
+        hit = rayMarch(rayPos, rayDir, slope, 0.0, 0.0, 0.0, 3, uObject.uSteps, reach);
     }
 
     // it went behind a surface between the last two looks
     var hidden = hit.position;
     var seen = hidden - rayDir * hit.stride;
     var coords = hit.coords;
-    if (!hit.missed && !hit.near) {
+    if (!hit.missed && !hit.near && !hit.hidden) {
         binarySearch(&seen, &hidden);
         coords = clampToRead(viewSpaceToScreenSpace(hidden));
     }
@@ -527,7 +603,7 @@ fn trace(rayPos: vec3<f32>, rayDir: vec3<f32>, slope: vec2<f32>, bounced: bool) 
     // its back or far behind its front, a side that is not drawn: a wall where the ray went behind it (\`effects.md §4\`)
     let depth = getDepth(coords);
     let behind = getViewZ(depth) + getSlopeShift(hitInfo.slope, hidden.z, coords) - hidden.z;
-    let isWall = behind > hit.pixel + distance(seen, hidden) || dot(hitInfo.normal, rayDir) > 0.0;
+    let isWall = hit.hidden || behind > hit.pixel + distance(seen, hidden) || dot(hitInfo.normal, rayDir) > 0.0;
     if (isWall) {
         hitInfo.normal = normalize(vec3<f32>(-rayDir.xy, 0.0625));
         hitInfo.slope = vec2<f32>(0.0);
@@ -537,8 +613,8 @@ fn trace(rayPos: vec3<f32>, rayDir: vec3<f32>, slope: vec2<f32>, bounced: bool) 
         hitInfo.position = seen;
     }
     hitInfo.color = color.rgb;
-    // (onto others twice what it shows itself: a stronger glow around it)
-    hitInfo.emissive = color.rgb * normal.a * 2.0;
+    // (onto others twice what it shows itself: a stronger glow around it; what is hidden is another, of no known glow)
+    hitInfo.emissive = select(color.rgb * normal.a * 2.0, vec3<f32>(0.0), hit.hidden);
 
     // the background is no surface, whatever color it is cleared to
     if (isBackground(depth)) {
@@ -620,7 +696,7 @@ fn getAmbientLight(normal: vec3<f32>) -> vec3<f32> {
                 let start = surface.position + surface.normal * RayPosNormalNudge;
                 // (the rays to a light run alike: by the same looks all of them miss the same thin things)
                 let shift = 0.99 * randomFloat(rngState);
-                if (!rayMarch(start, dir, surface.slope, dive, uObject.uShadowThickness, shift, 3, uObject.uSteps).missed) {
+                if (!rayMarch(start, dir, surface.slope, dive, uObject.uShadowThickness, shift, 3, uObject.uSteps, getHiddenReach(rngState)).missed) {
                     hidden += light;
                 }
             }
@@ -671,7 +747,7 @@ fn lightForRay(surface: RayHitInfo, facet: vec3<f32>, firstUnitVector: vec3<f32>
         // shoot a ray out into the world
         let lastNormal = hitInfo.normal;
         let lastColor = hitInfo.color;
-        hitInfo = trace(rayPos, rayDir, hitInfo.slope, bounceIndex > 1);
+        hitInfo = trace(rayPos, rayDir, hitInfo.slope, bounceIndex > 1, getHiddenReach(rngState));
 
         // if the ray missed, we are done
         if (hitInfo.missed) {
@@ -727,8 +803,10 @@ fn lightForRay(surface: RayHitInfo, facet: vec3<f32>, firstUnitVector: vec3<f32>
 
 @fragment
 fn fragmentMain(in: VertexOutput) -> @location(0) vec4<f32> {
-    // the target is as large as uTexSize
-    fragCoords = in.position.xy / uObject.uTexSize;
+    // the target is as large as uTexSize, or has the first of each 2 x 2 pixels
+    let isQuarter = uObject.uQuarter != 0u;
+    let fragCoord = select(in.position.xy, floor(in.position.xy) * 2.0 + 0.5, isQuarter);
+    fragCoords = fragCoord / uObject.uTexSize;
     let depth = getDepth(fragCoords);
 
     if (isBackground(depth)) {
@@ -747,13 +825,14 @@ fn fragmentMain(in: VertexOutput) -> @location(0) vec4<f32> {
     // initialize a random number state based on the frame's pixel (uFrameOffset: a tile of an image's offset in it)
     // and uFrameNo, the pixel with a bottom-left origin as the GLSL program's \`gl_FragCoord\` (the same random
     // sequences)
-    let glFragCoord = vec2<f32>(in.position.x, uObject.uTexSize.y - in.position.y) + uObject.uFrameOffset;
+    let glFragCoord = vec2<f32>(fragCoord.x, uObject.uTexSize.y - fragCoord.y) + uObject.uFrameOffset;
     var rngState = (u32(glFragCoord.x) * 1973u + u32(glFragCoord.y) * 9277u + u32(uObject.uFrameNo) * 26699u) | 1u;
 
     // raytrace for this pixel
     var light = vec4<f32>(0.0);
     for (var index = 0; index < uObject.uRendersPerFrame; index++) {
-        let firstUnitVector = spreadUnitVector(glFragCoord, index);
+        // (evenly over those traced: by their place among them)
+        let firstUnitVector = spreadUnitVector(select(glFragCoord, floor(glFragCoord * 0.5) + 0.5, isQuarter), index);
         light += lightForRay(surface, facet, firstUnitVector, &rngState) / f32(uObject.uRendersPerFrame);
     }
 
@@ -935,7 +1014,8 @@ fn fragmentMain(in: VertexOutput) -> @location(0) vec4<f32> {
     #endif
 
     #if defined(dBlendTransparency)
-        if (blendTransparency && transparentColor.a != 0.0) {
+        // splats that add light have color without alpha
+        if (blendTransparency && any(transparentColor != vec4<f32>(0.0))) {
             // blending
             color = transparentColor + color * (1.0 - transparentColor.a);
             alpha = transparentColor.a + alpha * (1.0 - transparentColor.a);

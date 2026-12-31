@@ -51,7 +51,15 @@ describe('what the canvas draws (`models.canvas.drawn`)', () => {
     await q.settle();
     const drawn = q.models.canvas.drawn.value!;
     expect(drawn.effects).toEqual(DefaultCanvasEffects.map((e) => e.id));
-    expect(drawn.passes).toEqual(['wboit', 'dpoit', 'volume', 'clipGhost', 'illumination', 'multiSample']);
+    expect(drawn.passes).toEqual([
+      'wboit',
+      'dpoit',
+      'volume',
+      'clipGhost',
+      'splatLight',
+      'illumination',
+      'multiSample',
+    ]);
     expect(drawn.unsupported).toEqual({});
     // the output chain's order: a field per effect it lists, its own order by default
     expect(Object.keys((drawn.order as { params: object }).params)).toEqual(

@@ -22,10 +22,11 @@ import {
   createStructurePolymerTraceTube,
   createPolymerTraceTubeMesh,
   getTracePointCount,
+  getTubeMeshGrids,
   PolymerTraceTubeParams,
 } from '../../../structure/visual/polymer-trace-tube.js';
 import { getPolymerTraceFrames, type PolymerTraceFrames } from '@molstar/model/props/computed/polymer-trace/frames';
-import { FarOctahedronPixels } from './surface-levels.js';
+import { dropTargetFarLevel, FarOctahedronPixels, setFarLevels } from './surface-levels.js';
 import { ParticleSiteTrace } from '@molstar/model/model/particles/particle-list';
 
 // A structure target as a cartoon: its polymers' traces one tube drawn from control points (`Tubes`: no vertices of
@@ -67,6 +68,20 @@ export function getCartoonTargetChoice(
   return canDrawPolymerTraceTube(graphics) ? 'cartoon' : 'cartoon-mesh';
 }
 
+/**
+ * Where a cartoon's levels in a mesh start (`getTubeMeshGrids`; Å a pixel covers), the finest's 0 first, the last its
+ * far level (the coarsest grid, the same for every target): one alone where its quality is that grid, or without levels
+ */
+export function getCartoonMeshStarts(props: CartoonTargetProps) {
+  return getTubeMeshGrids(getTraceProps(props)).map((grid) => grid.error / props.lodTolerance || 0);
+}
+
+/**
+ * What of a cartoon's levels a mesh is of: its far level alone, standing in before its start (`setFarLevels`), or those
+ * from one on (`getCartoonMeshStarts`) without the far one. None: all of them
+ */
+export type CartoonMeshPart = 'far' | number;
+
 /** A cartoon target's geometry by its `choice` (`getCartoonTargetChoice`): the tube, or its surface in a mesh */
 export async function createCartoonTarget(
   ctx: VisualContext,
@@ -74,6 +89,7 @@ export async function createCartoonTarget(
   props: CartoonTargetProps,
   choice: 'cartoon' | 'cartoon-mesh',
   existing?: Geometry,
+  part?: CartoonMeshPart,
 ): Promise<Geometry> {
   const asMesh = choice === 'cartoon-mesh';
   const tubes = existing?.kind === 'tubes' ? (existing as Tubes) : undefined;
@@ -81,11 +97,22 @@ export async function createCartoonTarget(
     ? await createCartoonTargetGeometry(ctx, target.structure, props, tubes, !asMesh)
     : createCartoonSitesTargetGeometry(target.sites!.trace!, props, tubes, !asMesh);
   if (!asMesh) return tube;
-  const mesh = createPolymerTraceTubeMesh(
-    tube,
-    getTraceProps(props),
-    existing?.kind === 'mesh' ? (existing as Mesh) : undefined,
-  );
+  const before = existing?.kind === 'mesh' ? (existing as Mesh) : undefined;
+  const traceProps = getTraceProps(props);
+  const starts = getCartoonMeshStarts(props);
+  const far = starts.length - 1;
+  let mesh: Mesh;
+  if (part === undefined || far === 0) {
+    mesh = createPolymerTraceTubeMesh(tube, traceProps, before);
+  } else if (part === 'far') {
+    mesh = createPolymerTraceTubeMesh(tube, traceProps, before, far);
+    const { flat } = getTubeMeshGrids(traceProps)[far];
+    setFarLevels(mesh, starts[far], props.lodTolerance, true, traceProps, flat);
+  } else {
+    mesh = createPolymerTraceTubeMesh(tube, traceProps, before, Math.min(part, far - 1), far);
+    ValueCell.update(mesh.lodLevels, Object.assign(mesh.lodLevels.ref.value, { own: true }));
+    dropTargetFarLevel(mesh);
+  }
   cartoonMeshes.add(mesh);
   return mesh;
 }

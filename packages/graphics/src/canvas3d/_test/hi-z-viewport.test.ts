@@ -7,7 +7,7 @@
 import { describe, expect, it } from 'vitest';
 import { Vec2 } from '@molstar/core/math/linear-algebra';
 import { Viewport } from '../camera/util.js';
-import { getHiZLevelZeroInvSize, getHiZLevelZeroSize } from '../passes/hi-z.js';
+import { getHiZLevelZeroInvSize, getHiZLevelZeroSize } from '../passes/hi-z-levels.js';
 
 /** where the first level's far corner lands in the drawing buffer, in pixels (the shaders' `pos * uInvSize`) */
 function farCorner(viewport: Viewport, buffer: { width: number; height: number }) {

@@ -45,9 +45,18 @@ export class DenoisePass {
   /** what the passes share */
   private readonly shared: ReturnType<typeof getSharedValues>;
   private readonly renderables: readonly DenoiseRenderable[];
+  private readonly fillRenderable: DenoiseRenderable;
   private readonly projection = Mat4();
 
-  constructor(graphics: GraphicsContext, targets: PassTargets, light: Texture, normal: Texture, depth: Texture) {
+  constructor(
+    graphics: GraphicsContext,
+    targets: PassTargets,
+    light: Texture,
+    normal: Texture,
+    depth: Texture,
+    /** `fill`'s */
+    quarterLight: Texture,
+  ) {
     const width = light.getWidth();
     const height = light.getHeight();
     // light above 1 (beside an emitter) and steps finer than 8 bits
@@ -58,6 +67,7 @@ export class DenoisePass {
     this.renderables = DenoiseSteps.map((step, i) =>
       getDenoiseRenderable(graphics, this.shared, i === 0 ? light : this.targets[(i - 1) % 2].texture, step),
     );
+    this.fillRenderable = getDenoiseRenderable(graphics, this.shared, quarterLight, 2, true);
   }
 
   setSize(width: number, height: number) {
@@ -70,20 +80,17 @@ export class DenoisePass {
     return this.targets[0].getByteCount() + this.targets[1].getByteCount();
   }
 
-  /**
-   * `light` (`TracingHistory.accumulateTarget`) denoised, its differences up to about `tolerance` taken for noise; drawn
-   * in the current viewport, `camera`'s
-   */
-  render(b: PassBuilder, camera: Camera, light: Texture, tolerance: number): Texture {
+  /** Sets what the passes share for `camera` */
+  private update(camera: Camera) {
     const { uTexSize, uBounds, uEye, uNear, uFar, dOrthographic } = this.shared;
     const [width, height] = uTexSize.ref.value;
     const { viewport } = camera;
     const projection = getTargetProjection(this.projection, camera.projection, viewport, width, height);
     const orthographic = camera.state.mode === 'orthographic' ? 1 : 0;
-    let needsUpdate = false;
     if (dOrthographic.ref.value !== orthographic) {
       ValueCell.update(dOrthographic, orthographic);
-      needsUpdate = true;
+      for (const renderable of this.renderables) renderable.update();
+      this.fillRenderable.update();
     }
     ValueCell.updateIfChanged(uNear, camera.near);
     ValueCell.updateIfChanged(uFar, camera.far);
@@ -97,7 +104,24 @@ export class DenoisePass {
         (width / 2) * projection[0],
       ),
     );
+  }
 
+  /**
+   * Draws the light of all pixels into `target` (`TracingHistory.accumulateTarget`) where that of the first of each 2 x 2
+   * is traced (`TracingPass.quarterTarget`), each from those around on its surface; in the current viewport, `camera`'s
+   */
+  fill(b: PassBuilder, camera: Camera, target: RenderTarget) {
+    this.update(camera);
+    b.begin(target, { label: 'trace fill' });
+    b.quad(this.fillRenderable, RenderState.Default);
+  }
+
+  /**
+   * `light` (`TracingHistory.accumulateTarget`) denoised, its differences up to about `tolerance` taken for noise; drawn
+   * in the current viewport, `camera`'s
+   */
+  render(b: PassBuilder, camera: Camera, light: Texture, tolerance: number): Texture {
+    this.update(camera);
     const { tLight } = this.renderables[0].values;
     const lightChanged = tLight.ref.value !== light;
     if (lightChanged) ValueCell.update(tLight, light);
@@ -105,7 +129,7 @@ export class DenoisePass {
     // each pass' light is smoother than what it read: its differences more likely the surface's, so half the tolerance
     this.renderables.forEach((renderable, i) => {
       ValueCell.updateIfChanged(renderable.values.uTolerance, tolerance / 2 ** i);
-      if (needsUpdate || (i === 0 && lightChanged)) renderable.update();
+      if (i === 0 && lightChanged) renderable.update();
       b.begin(this.targets[i % 2], { label: 'denoise' });
       b.quad(renderable, RenderState.Default);
     });
@@ -115,6 +139,7 @@ export class DenoisePass {
   /** Frees its programs on the context, which may outlive the pass (`Passes.destroy`); the pass is not drawn after */
   destroy() {
     for (const renderable of this.renderables) renderable.dispose();
+    this.fillRenderable.dispose();
   }
 }
 
@@ -122,7 +147,7 @@ export class DenoisePass {
 
 export const DenoiseSchema = {
   ...QuadSchema,
-  /** the traced light, or as the pass before leaves it */
+  /** the traced light, or as the pass before leaves it; that of the first pixel of each 2 x 2 (`dFill`) */
   tLight: TextureSpec('texture', 'rgba', 'float', 'nearest'),
   /** octahedral-encoded normals, `packNormalToRGBA` */
   tNormal: TextureSpec('texture', 'rgba', 'ubyte', 'nearest'),
@@ -143,6 +168,8 @@ export const DenoiseSchema = {
   /** how far apart the taps are, in pixels */
   uStep: UniformSpec('f'),
   uTolerance: UniformSpec('f'),
+  /** each pixel's light is made of that of the traced ones around, no matter how it differs (`DenoisePass.fill`) */
+  dFill: DefineSpec('boolean'),
 };
 export const DenoiseShaderCode = ShaderCode('illumination-denoise');
 type DenoiseRenderable = ComputeRenderable<Values<typeof DenoiseSchema>>;
@@ -167,12 +194,14 @@ function getDenoiseRenderable(
   shared: ReturnType<typeof getSharedValues>,
   light: Texture,
   step: number,
+  fill = false,
 ): DenoiseRenderable {
   const values: Values<typeof DenoiseSchema> = {
     ...shared,
     tLight: ValueCell.create(light),
     uStep: ValueCell.create(step),
     uTolerance: ValueCell.create(1),
+    dFill: ValueCell.create(fill),
   };
 
   const schema = { ...DenoiseSchema };

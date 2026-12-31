@@ -54,7 +54,7 @@ const effects = own<any>((v) => {
   return wrong < 0 ? undefined : `its item ${wrong} is no effect`;
 });
 const PassKinds = fields<PassSet>(
-  { wboit: any, dpoit: any, volume: any, clipGhost: any, illumination: any, multiSample: any },
+  { wboit: any, dpoit: any, volume: any, clipGhost: any, splatLight: any, illumination: any, multiSample: any },
   {},
 );
 const passes = own<any>((v) => {

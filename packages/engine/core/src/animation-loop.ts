@@ -54,6 +54,7 @@ export class PluginAnimationLoop {
     t: number,
     options?: {
       isSynchronous?: boolean;
+      mayWait?: boolean;
       manualDraw?: boolean;
       animation?: PluginAnimationManager.AnimationInfo;
       updateControls?: boolean;

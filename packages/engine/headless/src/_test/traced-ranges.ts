@@ -32,8 +32,11 @@ const getTargets = (maxSize: number) => [
   { width: maxSize, height: 3, levels: 10, view: { x: 0, y: 0, width: maxSize, height: 3 } },
 ];
 
-/** Every level's cells hold the nearest front and the farthest back of their texels, the first the farthest surface */
-export async function expectRanges(graphics: GraphicsContext, mode: Camera.Mode) {
+/**
+ * Every level's cells hold the nearest front and the farthest back of their texels, the first the farthest surface.
+ * `frontThickness`: how far back what is of density 1 reaches, where a grid tells of hidden space (WebGPU)
+ */
+export async function expectRanges(graphics: GraphicsContext, mode: Camera.Mode, frontThickness = 0) {
   const props: TracingProps = { ...PD.getDefaultValues(TracingParams), minThickness: 1.5, thicknessFactor: 2 };
   const targets = new PassTargets(graphics);
   // (one for all: it is made for another size as a canvas is resized)
@@ -69,7 +72,7 @@ export async function expectRanges(graphics: GraphicsContext, mode: Camera.Mode)
           // packed as RGBA the most of a depth is in the last
           backs[i * 4 + 3] = (toDepth(front - thickness) * 256) / 255;
           colors[i * 4 + 3] = density;
-          if (inView) surfaces[i] = [front, front - Math.max(1.5, thickness * 2 * density)];
+          if (inView) surfaces[i] = [front, front - Math.max(1.5, (frontThickness || thickness * 2) * density)];
         }
       }
       const [depth, thickness, color] = [depths, backs, colors].map((array) => {
@@ -86,7 +89,7 @@ export async function expectRanges(graphics: GraphicsContext, mode: Camera.Mode)
         (view.x + view.width) / width,
         (view.y + view.height) / height,
       );
-      const plan = () => ranges!.plan(createRenderBuilder(graphics), seen, camera, bounds, props);
+      const plan = () => ranges!.plan(createRenderBuilder(graphics), seen, camera, bounds, props, frontThickness);
       // drawn again once its program is compiled
       plan();
       await graphics.resources.pending.whenReady();

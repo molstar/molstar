@@ -4,6 +4,7 @@
  * @author Alexander Rose <alexander.rose@weirdbyte.de>
  * @author Áron Samuel Kovács <aron.kovacs@mail.muni.cz>
  * @author Gianluca Tomasello <giagitom@gmail.com>
+ * @author David Sehnal <david.sehnal@gmail.com>
  */
 
 import type { GraphicsContext, HostDrawDepth, RenderPassTarget, RenderTargetType } from '@molstar/graphics/gl/context';
@@ -42,6 +43,7 @@ import { type CopyRenderable, createCopyRenderable } from '@molstar/graphics/gl/
 import { isDebugMode, isTimingMode } from '@molstar/core/util/debug';
 import type { AssetManager } from '@molstar/core/util/assets';
 import type { VolumePass } from './volume.js';
+import type { SplatLightPass } from './splat-light.js';
 import { OverlayPass } from './overlay.js';
 import type { ClipGhostOption, ClipGhostPass } from './clip-ghost.js';
 import type { RenderContext } from '../util.js';
@@ -86,6 +88,8 @@ export interface FrameSpec {
   overlay: boolean;
   /** the clip ghost draws */
   clipGhost: boolean;
+  /** splats add their light (`SplatLightPass`): summed apart, by the opaque depth's texture */
+  splatLight: boolean;
   /** the post-processing pass composes the scene (SSAO, outlines, shadows, bloom, the background) */
   postprocessing: boolean;
   /** an effect of the output chain draws in the view's phase */
@@ -171,8 +175,9 @@ export class DrawPass {
   private _dpoit: DpoitPass | undefined;
   private _volume: VolumePass | undefined;
   private _clipGhost: ClipGhostPass | undefined;
+  private _splatLight: SplatLightPass | undefined;
   /** the pass of `kind` of the set, an error where absent: read only where the set has it */
-  private passOf<K extends 'wboit' | 'dpoit' | 'volume' | 'clipGhost'>(kind: K) {
+  private passOf<K extends 'wboit' | 'dpoit' | 'volume' | 'clipGhost' | 'splatLight'>(kind: K) {
     const pass = this.passes.get(kind);
     if (!pass) throw new Error(`no ${kind} pass in the context's passes`);
     return pass as NonNullable<typeof pass>;
@@ -207,6 +212,14 @@ export class DrawPass {
       this.colorTarget.getWidth(),
       this.colorTarget.getHeight(),
       this.depthTextureOpaque,
+    ));
+  }
+  get splatLight() {
+    const SplatLight = this.passOf('splatLight');
+    return (this._splatLight ??= new SplatLight(
+      this.targets,
+      this.colorTarget.getWidth(),
+      this.colorTarget.getHeight(),
     ));
   }
   readonly marking: MarkingPass;
@@ -258,6 +271,7 @@ export class DrawPass {
     overlayLayer: false,
     overlay: false,
     clipGhost: false,
+    splatLight: false,
     postprocessing: false,
     chain: false,
     imageStage: false,
@@ -352,7 +366,7 @@ export class DrawPass {
     this.passesVersion = this.passes.version;
     // an instance of a class the set no longer has (removed, or replaced by another): made again on its next use
     const { passes } = this;
-    const stale = (pass: object | undefined, kind: 'wboit' | 'dpoit' | 'volume' | 'clipGhost') => {
+    const stale = (pass: object | undefined, kind: 'wboit' | 'dpoit' | 'volume' | 'clipGhost' | 'splatLight') => {
       const Pass = passes.get(kind);
       return !!pass && !(Pass && pass instanceof Pass);
     };
@@ -371,6 +385,10 @@ export class DrawPass {
     if (stale(this._clipGhost, 'clipGhost')) {
       this._clipGhost!.dispose();
       this._clipGhost = undefined;
+    }
+    if (stale(this._splatLight, 'splatLight')) {
+      this._splatLight!.dispose();
+      this._splatLight = undefined;
     }
     this.setTransparency(this.requestedTransparency);
   }
@@ -521,7 +539,8 @@ export class DrawPass {
       this.chain.getByteCount() +
       (this._volume?.getByteCount() ?? 0) +
       this.overlay.getByteCount() +
-      (this._clipGhost?.getByteCount() ?? 0)
+      (this._clipGhost?.getByteCount() ?? 0) +
+      (this._splatLight?.getByteCount() ?? 0)
     );
   }
 
@@ -551,6 +570,7 @@ export class DrawPass {
     this.chain.setSize(width, height);
     this.overlay.setSize(width, height);
     this._clipGhost?.setSize(width, height);
+    this._splatLight?.setSize(width, height);
   }
 
   /** The emissive objects into `target` (bloom's emissive mode), occluded by the opaque depth */
@@ -750,6 +770,7 @@ export class DrawPass {
       b.begin(this.pass(target, 'none'), { label: 'dpoit evaluate' });
       this.dpoit.render(b);
       this.renderGaussianSplats(b, renderer, camera, scene, target);
+      this.renderSplatLight(b, renderer, camera, scene, this.pass(target, 'none'), transparentBackground);
     }
 
     if (PostprocessingPass.isEnabled(scene, postprocessingProps)) {
@@ -818,6 +839,7 @@ export class DrawPass {
       b.begin(this.pass(target, depth), { label: 'wboit evaluate' });
       this.wboit.render(b);
       this.renderGaussianSplats(b, renderer, camera, scene, target);
+      this.renderSplatLight(b, renderer, camera, scene, this.pass(target, 'none'), transparentBackground);
     }
 
     if (PostprocessingPass.isEnabled(scene, postprocessingProps)) {
@@ -930,6 +952,8 @@ export class DrawPass {
             renderer.renderGaussianSplats(scene.primitives, camera),
           );
         }
+        const target = isPostprocessingEnabled ? this.transparentColorTarget : this.colorTarget;
+        this.renderSplatLight(b, renderer, camera, scene, this.pass(target, 'none'), transparentBackground);
       }
 
       if (isPostprocessingEnabled) {
@@ -972,6 +996,27 @@ export class DrawPass {
     );
   }
 
+  /** Whether the scene has splats that add light and this context draws them (its passes have `SplatLightPass`) */
+  private hasSplatLight(scene: Scene) {
+    return scene.hasSplatLight && !!this.passes.get('splatLight')?.isSupported(this.graphics);
+  }
+
+  /**
+   * The light of splats that add theirs onto `target` (without depth: the pass reads the opaque depth), after the other
+   * transparency, which doesn't dim it
+   */
+  renderSplatLight(
+    b: PassBuilder,
+    renderer: Renderer,
+    camera: ICamera,
+    scene: Scene,
+    target: RenderPassTarget,
+    transparentBackground: boolean,
+  ) {
+    if (!this.hasSplatLight(scene)) return;
+    this.splatLight.render(b, renderer, camera, scene, this.depthTextureOpaque, target, transparentBackground);
+  }
+
   /**
    * What a frame of the eye `ctx` draws, decided before its parts (`planScene`, `planHelpers`, `planOutput`,
    * `presentMarking`): what follows the scene decides where it draws (straight into the drawing buffer where nothing
@@ -994,6 +1039,7 @@ export class DrawPass {
     spec.overlayLayer = helper.overlay.isEnabled;
     // the ghost's composite reads the opaque depth texture too
     spec.clipGhost = this.isClipGhostEnabled(props.clipGhost, scene);
+    spec.splatLight = this.hasSplatLight(scene);
     spec.postprocessing = PostprocessingPass.isEnabled(scene, props.postprocessing);
     // the range (`colorTypeFor`), before the chain is asked: its output step draws where the light above 1 is kept
     const { colorSpace } = ctx.renderer.props;
@@ -1015,6 +1061,7 @@ export class DrawPass {
       !spec.volumes &&
       !spec.overlayLayer &&
       !spec.clipGhost &&
+      !spec.splatLight &&
       !spec.postprocessing &&
       !spec.chain &&
       !spec.imageStage &&
@@ -1184,7 +1231,7 @@ export class DrawPass {
 
   /** without post-processing, whether the scene's image is in the colour target (volumes, OIT, the overlay, the ghost) */
   private inColorTarget(spec: FrameSpec) {
-    return spec.volumes || spec.overlayLayer || spec.clipGhost || spec.wboit || spec.dpoit;
+    return spec.volumes || spec.overlayLayer || spec.clipGhost || spec.splatLight || spec.wboit || spec.dpoit;
   }
 
   /**

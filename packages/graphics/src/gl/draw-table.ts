@@ -80,6 +80,8 @@ export enum DrawFact {
   GaussianSplats = 1 << 28,
   /** its own range (`uLod`) by size on screen (`LodUnit`): the row's by the view's scale (`LodView.layerScale`) */
   LodScreen = 1 << 29,
+  /** gaussian splats that add light (`dSplatLight`): a pass of their own (`SplatLightPass`), not the splats' */
+  SplatLight = 1 << 30,
 }
 
 /** The cells `getDrawFacts` and the row's bounds read: a change of any refreshes the row */
@@ -91,6 +93,7 @@ export const DrawFactCells = [
   'emissiveAverage',
   'uEmissive',
   'dGeometryType',
+  'dSplatLight',
   'imageOpaque',
   'dPointStyle',
   'dXrayShaded',
@@ -228,6 +231,7 @@ export function getCheckFacts(values: Values): number {
   const opaqueImage = geometryType === 'image' && alpha === 1 && !!getValue(values, 'imageOpaque');
   if (geometryType === 'text' || (geometryType === 'image' && !opaqueImage)) f |= DrawFact.TextOrImage;
   if (geometryType === 'gaussianSplats') f |= DrawFact.GaussianSplats;
+  if (getValue(values, 'dSplatLight')) f |= DrawFact.SplatLight;
   if (getValue(values, 'dPointStyle') === 'fuzzy') f |= DrawFact.FuzzyPoints;
   const xray = getValue(values, 'dXrayShaded');
   if (xray === 'on' || xray === 'inverted') f |= DrawFact.Xray;

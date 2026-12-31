@@ -161,13 +161,16 @@ const WebGLTarget: TargetDescriptor = { key: 'webgl', hasStencil: true };
 
 const tmpPixel = new Uint8Array(1 * 4);
 
+/**
+ * Whether nothing is left to wait for: the commands before `sync` ran, or are gone with a lost context, which signals no
+ * fence made before the loss, restored neither (null)
+ */
+function isSyncDone(gl: WebGL2RenderingContext, sync: WebGLSync) {
+  return gl.isContextLost() || gl.getSyncParameter(sync, gl.SYNC_STATUS) !== gl.UNSIGNALED;
+}
+
 function checkSync(gl: WebGL2RenderingContext, sync: WebGLSync, resolve: () => void) {
-  // a lost context signals no fence made before the loss, and its commands are gone: nothing is left to wait for
-  if (gl.isContextLost()) {
-    resolve();
-    return;
-  }
-  if (gl.getSyncParameter(sync, gl.SYNC_STATUS) === gl.SIGNALED) {
+  if (isSyncDone(gl, sync)) {
     gl.deleteSync(sync);
     resolve();
   } else {
@@ -200,6 +203,25 @@ export function waitForGpuCommandsComplete(gl: GLRenderingContext): Promise<void
       waitForGpuCommandsCompleteSync(gl);
       resolve();
     }
+  });
+}
+
+/** Time between asking the GPU whether a frame ended (ms): asked at once again, that is all the page does meanwhile */
+const WatchMs = 2;
+
+/** As `waitForGpuCommandsComplete`, asking less often */
+function watchGpuCommands(gl: WebGL2RenderingContext): Promise<void> {
+  return new Promise((resolve) => {
+    const sync = gl.fenceSync(gl.SYNC_GPU_COMMANDS_COMPLETE, 0);
+    const check = () => {
+      if (!sync || isSyncDone(gl, sync)) {
+        if (sync) gl.deleteSync(sync);
+        resolve();
+      } else {
+        setTimeout(check, WatchMs);
+      }
+    };
+    setTimeout(check, WatchMs);
   });
 }
 
@@ -756,6 +778,7 @@ export function createContext(gl: GLRenderingContext, props: Partial<WebGLContex
       readPixels(gl, x, y, width, height, buffer);
     },
     waitForGpuCommandsComplete: () => waitForGpuCommandsComplete(gl),
+    watchGpuCommands: isWebGL2(gl) ? () => watchGpuCommands(gl) : undefined,
     readRenderTarget: async (target: RenderTarget, x: number, y: number, width: number, height: number) => {
       endRenderPass(state);
       bindTarget(target);

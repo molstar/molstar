@@ -2,6 +2,7 @@
  * Copyright (c) 2026 mol* contributors, licensed under MIT, See LICENSE file for more info.
  *
  * @author Alexander Rose <alexander.rose@weirdbyte.de>
+ * @author David Sehnal <david.sehnal@gmail.com>
  */
 
 import { Cylinders } from '@molstar/graphics/geo/geometry/cylinders/cylinders';
@@ -327,6 +328,28 @@ function linearCodebook(min: number, max: number) {
   const values = Array.from({ length: 256 }, (_, i) => min + (range * i) / 255);
   const code = (v: number) => Math.max(0, Math.min(255, Math.round(((v - min) / range) * 255)));
   return { values, code };
+}
+
+/**
+ * `count` faint Gaussian splats of three channels in a ball, for splats that add light: the first long along z, the
+ * others round, their amplitudes a density
+ */
+export function splatHaze(count: number, radius: number): GaussianSplats {
+  const { positionGroup, splatData } = GaussianSplats.createArrays(count);
+  const density = new Float32Array(count * 4);
+  const golden = Math.PI * (3 - Math.sqrt(5));
+  for (let i = 0; i < count; ++i) {
+    const z = 1 - (2 * i + 1) / count;
+    const r = radius * Math.cbrt(((i * 0.7548776662) % 1) + 0.02);
+    const angle = golden * i;
+    const across = Math.sqrt(1 - z * z);
+    const channel = i % 3;
+    positionGroup.set([r * across * Math.cos(angle), r * across * Math.sin(angle), r * z, int32ToFloatBits(i)], i * 4);
+    const size = Math.log(radius * 0.12);
+    setSplat(splatData, i, size, size, size + (channel === 0 ? 1.4 : 0), 0.3 * channel, 0.2, 0, 1, 1);
+    density[i * 4 + channel] = 0.02;
+  }
+  return GaussianSplats.create(positionGroup, splatData, count, undefined, undefined, { density });
 }
 
 /** Version 3's exponential map of a unit rotation `x, y, z, w` (w made positive), as splat-transform writes it */

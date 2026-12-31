@@ -2,6 +2,7 @@
  * Copyright (c) 2026 mol* contributors, licensed under MIT, See LICENSE file for more info.
  *
  * @author David Sehnal <david.sehnal@gmail.com>
+ * @author Alexander Rose <alexander.rose@weirdbyte.de>
  */
 
 import { describe, expect, it, vi } from 'vitest';
@@ -105,11 +106,20 @@ describe('the Node-safe ports', () => {
     expect(tick).not.toHaveBeenCalled();
     clock.step(20);
     expect(tick).toHaveBeenCalledTimes(1);
-    expect(tick).toHaveBeenCalledWith(20, { isSynchronous: true });
+    expect(tick).toHaveBeenCalledWith(20, { isSynchronous: true, mayWait: false });
     await loop.lastTick;
     // no canvas, no animation: no next frame asked for
     expect(loop.frameRequested).toBe(false);
     loop.dispose();
+
+    // a page's clock: a frame may wait for the GPU, which on a manual one would differ from run to run
+    const frames: ((time: number) => void)[] = [];
+    const page = new EngineLoop(engine, { now: () => 0, requestFrame: (fn) => (frames.push(fn), () => {}) });
+    page.requestFrame();
+    frames[0](40);
+    expect(tick).toHaveBeenLastCalledWith(40, { isSynchronous: true, mayWait: true });
+    await page.lastTick;
+    page.dispose();
     engine.dispose();
   });
 

@@ -143,12 +143,12 @@ export const StoreArenaSharedKeys: readonly string[] = [
 
 /**
  * The merge of a store's member of `type` and `values` (its render object's): the members a store draws as one object
- * are those of one key. Spheres of one size factor (beads beside ball & stick have another), of quantized sites or not
- * (`dSites`: their sizes and colors by type), and meshes one, whatever their levels (a member's stages its own, its
- * row's in the cull: `paged-stages.ts`); a tube by its finest grid (`itemLevel`: an object's lists are of one grid each); a surface
- * in the vertex arena by its arena (an object draws from one arena's buffers); each by the sides drawn too, a target's
- * by its quality, and by the range it is drawn in: a layer's fallbacks have another than its others (`fallbackLod`), and
- * an object one
+ * are those of one key. Of one material density (what stands in for a cartoon or a ball & stick has another). Spheres of
+ * one size factor (beads beside ball & stick have another), of quantized sites or not (`dSites`: their sizes and colors
+ * by type), and meshes one, whatever their levels (a member's stages its own, its row's in the cull: `paged-stages.ts`);
+ * a tube by its finest grid (`itemLevel`: an object's lists are of one grid each); a surface in the vertex arena by its
+ * arena (an object draws from one arena's buffers); each by the sides drawn too, a target's by its quality, and by the
+ * range it is drawn in: a layer's fallbacks have another than its others (`fallbackLod`), and an object one
  */
 export function getStoreObjectKey(
   type: string,
@@ -156,11 +156,12 @@ export function getStoreObjectKey(
     itemLevel?: ValueCell<number>;
     uDoubleSided?: ValueCell<boolean>;
     uSizeFactor?: ValueCell<number>;
+    uDensity?: ValueCell<number>;
     dSites?: ValueCell<boolean>;
     uLod?: ValueCell<ArrayLike<number>>;
   },
 ) {
-  const sides = `ds:${!!getDoubleSided(values)}|lod:${getStoreObjectRange(values)}`;
+  const sides = `ds:${!!getDoubleSided(values)}|lod:${getStoreObjectRange(values)}|d:${values.uDensity?.ref.value}`;
   if (type === 'tubes') return `tubes|${sides}|il:${values.itemLevel?.ref.value ?? 0}`;
   if (type === 'texture-mesh') return `texture-mesh|${sides}|a:${getArenaKey(values as never)}`;
   if (type === 'spheres')

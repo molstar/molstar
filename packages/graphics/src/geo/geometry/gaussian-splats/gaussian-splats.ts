@@ -2,6 +2,7 @@
  * Copyright (c) 2026 mol* contributors, licensed under MIT, See LICENSE file for more info.
  *
  * @author Alexander Rose <alexander.rose@weirdbyte.de>
+ * @author David Sehnal <david.sehnal@gmail.com>
  */
 
 import { ValueCell } from '@molstar/core/util';
@@ -9,7 +10,7 @@ import { Sphere3D } from '@molstar/core/math/geometry';
 import { hashFnv32a } from '@molstar/core/data/util';
 import { Vec2, Vec3, Vec4 } from '@molstar/core/math/linear-algebra';
 import { ParamDefinition as PD } from '@molstar/core/util/param-definition';
-import type { Color } from '@molstar/core/util/color';
+import { Color } from '@molstar/core/util/color';
 import {
   type DataArray,
   calculateTransformBoundingSphere,
@@ -45,6 +46,14 @@ import {
 } from '../center-group.js';
 import { getMaxSplatScale, NoSplatSh, type SplatSh, SplatStride, SplatTexels } from './splat-data.js';
 import { ShBasisCounts } from '@molstar/model/formats/shape/gaussian-splat/data';
+import {
+  MaxLightChannels,
+  NoLight,
+  NoSplatDensity,
+  SplatDensityStride,
+  type SplatLightLook,
+  updateSplatLight,
+} from '@molstar/graphics/gl/renderable/gaussian-splats-light';
 
 /**
  * Gaussian splats: anisotropic 3D Gaussians with an opacity, colored by group (3D Gaussian splatting scenes), drawn as
@@ -70,6 +79,13 @@ export interface GaussianSplats {
   readonly shDegree: ValueCell<number>;
   readonly shScale: ValueCell<number>;
 
+  /** the amplitudes of splats that add light (`SplatLight.density`), the shaders' `tSplatDensity` */
+  readonly density: ValueCell<DataArray<Float32Array>>;
+  /** whether they have any (else their opacities), the shaders' `dSplatDensity` */
+  readonly hasDensity: ValueCell<boolean>;
+  /** the light a window's 1 stands for (`SplatLight.scale`), undefined: estimated */
+  readonly lightScale: ValueCell<Vec4 | undefined>;
+
   /** `packed` (the arrays above on the GPU) or `sog` (SOG's images read in place, `sog`), the shaders' `dSplatEncoding` */
   readonly encoding: ValueCell<GaussianSplats.Encoding>;
   /** SOG's images, where the encoding is `sog` (null textures otherwise) */
@@ -94,6 +110,20 @@ export namespace GaussianSplats {
   export const BoundsSigmas = 3;
 
   export type Encoding = 'packed' | 'sog';
+
+  /**
+   * What splats fitted to a volume as a sum of Gaussians have in place of an opacity (`Params.light`): the volume's
+   * values are the sum of `amplitude · exp(-½ d²)`, `d` the distance from each center in its standard deviations
+   */
+  export interface SplatLight {
+    /** four floats a splat, its amplitude in each channel, in the volume's unit (below 0 too); none: the opacities */
+    readonly density?: Float32Array;
+    /**
+     * the light a window's 1 stands for, per channel: a line integral, the volume's unit times a length. None:
+     * estimated, about the most the volume gives. The same for objects whose light is one volume's
+     */
+    readonly scale?: Vec4;
+  }
 
   /** SOG's images read in place (the `sog` encoding, see `createSog`), shared with the values */
   export interface Sog {
@@ -167,9 +197,11 @@ export namespace GaussianSplats {
     splatCount: number,
     splats?: GaussianSplats,
     sh: SplatSh = NoSplatSh,
+    light?: SplatLight,
   ): GaussianSplats {
     const s = splats ?? createObject();
     setArrays(s, positionGroup, splatData, splatCount, sh);
+    setLight(s, light);
     releaseSog(s.sog);
     ValueCell.updateIfChanged(s.encoding, 'packed');
     ValueCell.update(s.gpuPositionGroup, s.positionGroup.ref.value);
@@ -190,6 +222,7 @@ export namespace GaussianSplats {
     const positionGroup = input.positionGroup ?? createGroupsOnly(input.count);
     // the packed layers empty
     setArrays(s, positionGroup, new Int16Array(0), input.count, NoSplatSh, 0);
+    setLight(s, undefined);
     // the degree drawn from the palette (the packed layer empty)
     ValueCell.updateIfChanged(s.shDegree, hasSh ? Math.min(3, sh!.degree) : 0);
     const keep = new Set<Texture>([t.meansLow, t.meansHigh, t.scales, t.quats, t.sh0]);
@@ -227,6 +260,19 @@ export namespace GaussianSplats {
     ValueCell.updateIfChanged(s.encoding, 'sog');
     ValueCell.update(s.gpuPositionGroup, NoPositionGroup);
     return s;
+  }
+
+  function setLight(splats: GaussianSplats, light: SplatLight | undefined) {
+    const { splatCount } = splats;
+    const { density, scale } = light ?? {};
+    if (density && density.length < splatCount * SplatDensityStride) {
+      throw new Error(`density of ${density.length} floats for ${splatCount} splats (${SplatDensityStride} each)`);
+    }
+    const has = !!density && splatCount > 0;
+    if (has) ValueCell.update(splats.density, createDataArray(splatCount, SplatDensityStride, Float32Array, density));
+    else ValueCell.updateIfChanged(splats.density, NoSplatDensity);
+    ValueCell.updateIfChanged(splats.hasDensity, has);
+    if (scale || splats.lightScale.ref.value) ValueCell.update(splats.lightScale, scale && Vec4.clone(scale));
   }
 
   /** The centers of the `sog` encoding read later (`SogInput.positionGroup` none), the CPU's for the sorts and bounds */
@@ -335,6 +381,9 @@ export namespace GaussianSplats {
       shData: ValueCell.create(createShDataArray(NoSplatSh, 0)),
       shDegree: ValueCell.create<number>(0),
       shScale: ValueCell.create(NoSplatSh.scale),
+      density: ValueCell.create(NoSplatDensity),
+      hasDensity: ValueCell.create<boolean>(false),
+      lightScale: ValueCell.create<Vec4 | undefined>(undefined),
       encoding: ValueCell.create<Encoding>('packed'),
       sog: createSogCells(),
       gpuPositionGroup: ValueCell.create(data.positionGroup.ref.value),
@@ -396,6 +445,12 @@ export namespace GaussianSplats {
     };
   }
 
+  /** The windows and colors of `light` with nothing set: a channel each, one that has no light adds none */
+  const DefaultChannels = [0x00ff00, 0xff00ff, 0x00ffff, 0xffff00].map((c) => ({
+    window: [0, 1] as [number, number],
+    color: Color(c),
+  }));
+
   export const Params = {
     ...BaseGeometry.Params,
     sizeFactor: PD.Numeric(1, { min: 0, max: 10, step: 0.01 }, { description: 'Scales the size of every splat.' }),
@@ -404,13 +459,46 @@ export namespace GaussianSplats {
       { min: 1, max: 4, step: 0.1 },
       {
         description:
-          'The extent of a splat in standard deviations (at 3 its edge is 1.1% of its center, at 2 13.5%: visibly cut).',
+          'The extent of a splat in standard deviations (at 3 its edge is 1.1% of its center, at 2 13.5%: visibly cut); splats that add light lose as much of theirs.',
       },
     ),
     alphaCutoff: PD.Numeric(
       1 / 255,
       { min: 0, max: 0.5, step: 0.001 },
-      { description: 'Fragments of a lower coverage (the falloff times the opacity) are not drawn.' },
+      {
+        description:
+          'Fragments of a lower coverage (the falloff times the opacity) are not drawn; every one is where splats add light.',
+      },
+    ),
+    light: PD.MappedStatic(
+      'off',
+      {
+        off: PD.Group({}),
+        on: PD.Group({
+          channels: PD.ObjectList(
+            {
+              window: PD.Interval(
+                [0, 1],
+                { min: 0, max: 2, step: 0.001 },
+                {
+                  description:
+                    "The light shown black and the light shown as the channel's whole color; 1 is about the most the volume gives.",
+                },
+              ),
+              color: PD.Color(Color(0x00ff00)),
+            },
+            ({ color }) => `Channel ${Color.toHexStyle(color)}`,
+            {
+              defaultValue: DefaultChannels,
+              description: `At most ${MaxLightChannels}, in the order of the splats' amplitudes.`,
+            },
+          ),
+        }),
+      },
+      {
+        description:
+          'Splats add their light, summed along each pixel’s ray, instead of covering what is behind them: for a volume fitted as a sum of Gaussians. Not drawn on WebGL1.',
+      },
     ),
   };
   export type Params = typeof Params;
@@ -476,7 +564,7 @@ export namespace GaussianSplats {
       0,
     );
 
-    return {
+    const values: GaussianSplatsValues = {
       dGeometryType: ValueCell.create('gaussianSplats'),
 
       dSplatEncoding: splats.encoding,
@@ -502,8 +590,10 @@ export namespace GaussianSplats {
       uSogShCoefficients: splats.sog.shCoefficients,
       uSogShCount: splats.sog.shCount,
       uSogShDim: splats.sog.shDim,
-      // the splats' own order until sorted for a view (by the renderer)
-      tSplatOrder: ValueCell.create(createSplatOrder(splats.splatCount, instanceCount)),
+      // the splats' own order until sorted for a view (by the renderer); none in light, which reads none
+      tSplatOrder: ValueCell.create(
+        props.light.name === 'on' ? createSplatOrder(1, 1) : createSplatOrder(splats.splatCount, instanceCount),
+      ),
       // sorted on the GPU (WebGPU) once the renderer has, the order its buffer
       dSplatGpuOrder: ValueCell.create(false),
       sSplatOrder: ValueCell.create(undefined as unknown as StorageBuffer),
@@ -524,7 +614,19 @@ export namespace GaussianSplats {
       uSizeFactor: ValueCell.create(props.sizeFactor),
       uKernelSize: ValueCell.create(props.kernelSize),
       uSplatAlphaCutoff: ValueCell.create(props.alphaCutoff),
+      dSplatLight: ValueCell.create<boolean>(props.light.name === 'on'),
+      dSplatDensity: splats.hasDensity,
+      tSplatDensity: splats.density,
+      uSplatLightScale: ValueCell.create(Vec4.create(1, 1, 1, 1)),
+      splatLightScale: splats.lightScale,
+      splatLight: ValueCell.create(getLook(props)),
     };
+    if (values.dSplatLight.ref.value) updateSplatLight(values);
+    return values;
+  }
+
+  function getLook(props: PD.Values<Params>): SplatLightLook {
+    return props.light.name === 'on' ? { channels: props.light.params.channels.slice(0, MaxLightChannels) } : NoLight;
   }
 
   function createValuesSimple(
@@ -544,6 +646,20 @@ export namespace GaussianSplats {
     ValueCell.updateIfChanged(values.uSizeFactor, props.sizeFactor);
     ValueCell.updateIfChanged(values.uKernelSize, props.kernelSize);
     ValueCell.updateIfChanged(values.uSplatAlphaCutoff, props.alphaCutoff);
+    const light = props.light.name === 'on';
+    ValueCell.updateIfChanged(values.dSplatLight, light);
+    ValueCell.update(values.splatLight, getLook(props));
+    if (light) {
+      ValueCell.updateIfChanged(values.dSplatGpuOrder, false);
+      updateSplatLight(values);
+    } else {
+      // one splat is not sorted; more are, their order made for their count there (`updateSplatOrder`, which tells a
+      // changed count by the order's: not to be made here)
+      const instanceCount = values.instanceCount.ref.value;
+      if (values.uVertexCount.ref.value === 1 && values.tSplatOrder.ref.value.count !== instanceCount) {
+        ValueCell.update(values.tSplatOrder, createSplatOrder(1, instanceCount));
+      }
+    }
   }
 
   function updateBoundingSphere(values: GaussianSplatsValues, splats: GaussianSplats) {
@@ -579,7 +695,7 @@ export namespace GaussianSplats {
 
   function updateRenderableState(state: RenderableState, props: PD.Values<Params>) {
     BaseGeometry.updateRenderableState(state, props);
-    // blended back to front, never writing depth
+    // blended back to front, or added (`Params.light`), never writing depth
     state.opaque = false;
     state.writeDepth = false;
   }

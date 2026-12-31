@@ -277,8 +277,8 @@ which makes the labels (the minimal spec).
 
 What the canvas can draw with beside the scene, each a **part** (`features/canvas/part.ts`): a post-processing effect
 (occlusion, outline, shadow, bloom, glow light, depth of field, tone mapping, antialiasing, sharpening) or an optional
-pass of the canvas's context (the transparencies `wboit` and `dpoit`, volumes, the clip ghost, illumination,
-multi-sampling).
+pass of the canvas's context (the transparencies `wboit` and `dpoit`, volumes, the clip ghost, splats that add light,
+illumination, multi-sampling).
 
 - **A composition names each part one of two ways, or not at all** (`Canvas.with({ parts })`): the part
   (`features/canvas/parts/<id>`: `ShadowPart`), its code in the start, or its lazy loader (`features/canvas/parts/lazy`:

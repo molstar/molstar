@@ -548,6 +548,11 @@ export interface GraphicsContext {
   /** Resolves when the GPU finished the submitted commands */
   waitForGpuCommandsComplete: () => Promise<void>;
   /**
+   * As `waitForGpuCommandsComplete`, for what asks after every frame: resolves up to some ms late where the GPU has to
+   * be asked again and again (WebGL2). Undefined where only waiting for it tells (WebGL1)
+   */
+  watchGpuCommands?: () => Promise<void>;
+  /**
    * Keeps the image of the canvas across frames, for several Canvas3D instances drawing parts of it: a frame of one
    * leaves those of the others. Only where presenting drops it: WebGL has `preserveDrawingBuffer`
    */

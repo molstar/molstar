@@ -10,6 +10,7 @@ import type { OcclusionPyramid } from './compute/cell-cull.js';
 import { type SplatOrderGpu, updateSplatOrder } from './renderable/gaussian-splats-order.js';
 import { createSplatSorter, isSplatSortSupported, SplatSortKernels } from './compute/splat-sort.js';
 import type { GaussianSplatsValues } from './renderable/gaussian-splats.js';
+import { updateSplatLight } from './renderable/gaussian-splats-light.js';
 import { Viewport } from '@molstar/core/util/viewport';
 import type { RenderCamera } from './camera.js';
 import type { Scene } from './scene.js';
@@ -60,7 +61,6 @@ import {
   getSolidInteriorFillStates,
   getSolidInteriorMarkState,
   isPassDrawn,
-  OpaqueState,
   type Pass as PassDrawsPass,
   PassDraws,
 } from './renderer/pass-draws.js';
@@ -74,7 +74,7 @@ import {
 } from './renderer/environment-light.js';
 import { createRendererDrawLists, type PassPart, WholePass } from './renderer/draw-lists.js';
 import { createSolidInteriorCaps } from './renderer/solid-interior-caps.js';
-import { createGpuCulling } from './renderer/gpu-culling.js';
+import { createGpuCulling, type SphereRasterOf } from './renderer/gpu-culling.js';
 import { createViewNumbers } from './renderer/view-numbers.js';
 import { createRenderPassAttachments } from './render-pass-attachments.js';
 
@@ -150,29 +150,34 @@ interface Renderer {
    * after its `update`, no pass open: the objects culled on the GPU that hold no lists of the view (another was culled
    * since, or they changed) culled for it, not tested against a pyramid (`Renderable.prepareCullView`); nothing where all
    * do. They have no CPU fallback: a view not culled for them draws none of them (a warning once an object in debug
-   * mode). `isWhole`: all of them, nothing left out as hidden by what is in front (the thickness)
+   * mode). `isWhole`: all of them, nothing left out as hidden by what is in front, split for the sphere raster (the
+   * thickness: `prepareSphereRaster` of the `'back'` after it). `twoPhase`: what is hidden from behind left out, as
+   * `prepareCull`'s, by `backs` (`OcclusionPyramid.isBack`), none yet: nothing
    */
-  prepareCullView: (scene: Scene.Group, isWhole?: boolean) => void;
-  /** The objects whose second phase is to run after the last `prepareCull` with `twoPhase` (none: no second part) */
+  prepareCullView: (scene: Scene.Group, isWhole?: boolean, twoPhase?: boolean, backs?: OcclusionPyramid) => void;
+  /** The objects whose second phase is to run after the last cull with `twoPhase` (none: no second part) */
   readonly cullSecondPending: number;
   /**
    * After the opaque pass's first part, no pass open: the second phase of GPU culling against `pyramid`, of the depth so
-   * far, and of the sphere raster; none: left out. Then `renderOpaqueSecond`
+   * far, and of the sphere raster; none: left out. Then `renderOpaqueSecond` (the thickness' `renderDepthOpaqueBackSecond`)
    */
   prepareCullSecond: (scene: Scene.Group, pyramid: OcclusionPyramid | undefined) => void;
   /** The opaque pass's second part: what the second phase found, on the first part's target */
   renderOpaqueSecond: (group: Scene.Group, camera: RenderCamera) => void;
   /**
    * The tracing pass's second part (illumination's input), as `renderOpaqueSecond`; the passes after it draw both
-   * phases (the back depth)
+   * phases
    */
   renderTracingSecond: (group: Scene.Group, camera: RenderCamera) => void;
   /**
    * Draws the small opaque spheres of `scene` by the sphere raster (`sphereRaster`, WebGPU with `atomicMinMax64`) for
-   * the next `renderOpaque`, which resolves them; after `update` and `prepareCull`, no pass open (compute)
+   * the next `renderOpaque` or `renderTracing`, which resolves them; after `update` and `prepareCull`, no pass open
+   * (compute). `of`: `'view'` (the default), or of illumination, whose image accumulates what is drawn once, so that no
+   * copy may be missing till the next frame: `'input'` for `renderTracing`, `'back'` their farthest backs for the next
+   * `renderDepthOpaqueBack`, after `prepareCullView` with `isWhole`
    */
-  prepareSphereRaster: (scene: Scene.Group, camera: RenderCamera) => void;
-  /** The objects the last `prepareCull` culled on the GPU */
+  prepareSphereRaster: (scene: Scene.Group, camera: RenderCamera, of?: SphereRasterOf) => void;
+  /** The objects the last `prepareCull` (or `prepareCullView` with `isWhole`) culled on the GPU */
   readonly gpuCulledCount: number;
   setTime: (time: number) => void;
 
@@ -187,6 +192,8 @@ interface Renderer {
   renderDepth: (group: Scene.Group, camera: RenderCamera) => void;
   renderDepthOpaque: (group: Scene.Group, camera: RenderCamera) => void;
   renderDepthOpaqueBack: (group: Scene.Group, camera: RenderCamera) => void;
+  /** Its second part, after `prepareCullView` with `twoPhase` and `prepareCullSecond` */
+  renderDepthOpaqueBackSecond: (group: Scene.Group, camera: RenderCamera) => void;
   renderDepthTransparent: (group: Scene.Group, camera: RenderCamera, depthTexture: Texture) => void;
   /**
    * The ghost pass: what the clip objects remove, as depth (the `depth` variant, `uClipGhost`), of
@@ -224,6 +231,11 @@ interface Renderer {
    * attached opaque depth, not writing it
    */
   renderGaussianSplats: (group: Scene.Group, camera: RenderCamera) => void;
+  /**
+   * The light of Gaussian splats that add theirs (`SplatLightPass`), summed per channel onto a target without depth, in
+   * any order; the scene's opaque depth in `depthTexture`
+   */
+  renderSplatLight: (group: Scene.Group, camera: RenderCamera, depthTexture: Texture) => void;
   renderVolume: (group: Scene.Group, camera: RenderCamera, depthTexture: Texture) => void;
   renderWboitTransparent: (group: Scene.Group, camera: RenderCamera, depthTexture: Texture) => void;
   renderDpoitTransparent: (
@@ -431,7 +443,7 @@ export const RendererParams = {
   }),
   sphereRaster: PD.Select('auto', PD.arrayToOptions(['off', 'auto', 'on', 'only'] as const), {
     description:
-      'Draw small opaque spheres by compute kernels instead of impostor quads (WebGPU with 64-bit atomics, perspective views). "auto" draws those of objects culled on the GPU (merged, many instances: their instances split), where measured faster; "on" also those of unmerged objects (split per sphere, their quads drawn all the same: no faster); merged objects need GPU culling either way (`gpuCulling`); "only" (for testing) draws all spheres of the eligible objects by the kernels, whatever their size, and none as quads of the objects it draws whole (their spheres through the near plane are missing; an instance of a merged object through it drawn as quads).',
+      'Draw small opaque spheres by compute kernels instead of impostor quads (WebGPU with 64-bit atomics), what illumination traces too. "auto" draws those of objects culled on the GPU (merged, many instances: their instances split), where measured faster; "on" also those of unmerged objects (split per sphere, their quads drawn all the same: no faster); merged objects need GPU culling either way (`gpuCulling`); "only" (for testing) draws all spheres of the eligible objects by the kernels, whatever their size, and none as quads of the objects it draws whole (their spheres through the near plane are missing; an instance of a merged object through it drawn as quads).',
   }),
   levelSpread: PD.Numeric(
     LevelSpread,
@@ -1476,12 +1488,16 @@ namespace Renderer {
 
     const sortGaussianSplats = (scene: Scene, camera: RenderCamera) => {
       Mat4.mul(splatModelView, camera.view, scene.primitives.view);
-      const gpu = getSplatSorter();
+      const gpu = scene.hasGaussianSplats ? getSplatSorter() : undefined;
       const { renderables } = scene.primitives;
       for (let i = 0, il = renderables.length; i < il; ++i) {
         const r = renderables[i];
         if (r.state.disposed || !r.state.visible || r.values.dGeometryType.ref.value !== 'gaussianSplats') continue;
-        if (updateSplatOrder(r.values as unknown as GaussianSplatsValues, splatModelView, gpu)) r.update();
+        const values = r.values as unknown as GaussianSplatsValues;
+        // light has no order, but a scale of its data
+        if (values.dSplatLight.ref.value ? updateSplatLight(values) : updateSplatOrder(values, splatModelView, gpu)) {
+          r.update();
+        }
       }
     };
 
@@ -1686,6 +1702,7 @@ namespace Renderer {
           dTransparentBackfaces: defines.dTransparentBackfaces,
           dXrayShaded: defines.dXrayShaded,
           dPointStyle: defines.dPointStyle,
+          dSplatLight: !!defines.dSplatLight,
           uDoubleSided: signature.doubleSided,
           hasReflection: signature.hasReflection,
           transparencyAverage: 0,
@@ -1735,22 +1752,22 @@ namespace Renderer {
       kernels: Set<readonly KernelRequest[]> | undefined,
     ) => {
       const requests: PipelineRequest[] = [];
-      const { variant, select, check, draws, caps } = getPassDraws(pass, transparentBackground);
+      const { variant, select, check, draws, caps, rasterState } = getPassDraws(pass, transparentBackground);
       const capsDrawn = solidInteriorCapSupported && target.hasStencil;
       const request = (r: GraphicsRenderable, flag: Flag, passState: RenderState) => {
         const state = getObjectState(getObjectFacts(r), variant, flag, passState);
         if (state) requests.push({ item: r.renderItem, variant, state, target });
       };
-      // the opaque pass with the raster on: the resolves of its objects (`renderOpaque`), drawn before the impostors
-      const resolves = pass.name === 'opaque' && culling.isRasterAvailable();
+      // with the raster on: the resolves of the pass's objects (`renderOpaque`), drawn before the impostors
+      const resolveState = culling.isRasterAvailable() ? rasterState : undefined;
       for (const r of renderables) {
         const facts = getObjectFacts(r);
         const state = getDrawState(r.state);
         if (r.state.disposed || (select && !select(facts, state)) || (!all && !check(facts, state))) continue;
         for (const { flag, passState } of draws(facts)) request(r, flag, passState);
         if (kernels && r.cullKernels) kernels.add(r.cullKernels);
-        if (resolves && culling.isRasterCandidate(r)) {
-          requests.push({ item: r.renderItem, variant: 'color', state: OpaqueState, target, define: 'dSphereResolve' });
+        if (resolveState && culling.isRasterCandidate(r)) {
+          requests.push({ item: r.renderItem, variant, state: resolveState, target, define: 'dSphereResolve' });
           kernels?.add(SphereRasterKernels);
         }
         if (caps && capsDrawn && hasSolidInteriorCap(facts) && (all || caps.check(facts, state))) {
@@ -1801,7 +1818,29 @@ namespace Renderer {
     const renderDepthOpaqueBack = (group: Scene.Group, camera: RenderCamera) => {
       updateInternal(group, camera, null, null, Mask.Opaque, false);
       ValueCell.updateIfChanged(globalUniforms.uDepthBack, true);
+      culling.resolveRaster(PassDraws.depthOpaqueBack);
+      culling.beginRasterPass();
       renderPass(PassDraws.depthOpaqueBack, group);
+      culling.endRasterPass();
+      // the second part draws them too
+      if (culling.secondPending === 0) culling.finishRaster();
+      ValueCell.updateIfChanged(globalUniforms.uDepthBack, false);
+    };
+
+    const renderDepthOpaqueBackSecond = (group: Scene.Group, camera: RenderCamera) => {
+      updateInternal(group, camera, null, null, Mask.Opaque, false);
+      ValueCell.updateIfChanged(globalUniforms.uDepthBack, true);
+      // the levels' passes set theirs
+      ctx.setViewport(viewport.x, viewport.y, viewport.width, viewport.height);
+      ctx.setScissor(viewport.x, viewport.y, viewport.width, viewport.height);
+      culling.resolveRaster(PassDraws.depthOpaqueBackSecond);
+      culling.beginRasterPass();
+      drawingSecond = true;
+      renderPass(PassDraws.depthOpaqueBackSecond, group);
+      drawingSecond = false;
+      culling.endRasterPass();
+      culling.finishRaster();
+      culling.secondDone();
       ValueCell.updateIfChanged(globalUniforms.uDepthBack, false);
     };
 
@@ -1865,7 +1904,12 @@ namespace Renderer {
 
     const renderTracing = (group: Scene.Group, camera: RenderCamera) => {
       updateInternal(group, camera, null, null, Mask.Opaque, false);
+      culling.resolveRaster(PassDraws.tracing);
+      culling.beginRasterPass();
       renderPass(PassDraws.tracing, group);
+      culling.endRasterPass();
+      // the second part draws them too
+      if (culling.secondPending === 0) culling.finishRaster();
     };
 
     const renderTracingSecond = (group: Scene.Group, camera: RenderCamera) => {
@@ -1873,9 +1917,13 @@ namespace Renderer {
       // the pyramid's passes set theirs
       ctx.setViewport(viewport.x, viewport.y, viewport.width, viewport.height);
       ctx.setScissor(viewport.x, viewport.y, viewport.width, viewport.height);
+      culling.resolveRaster(PassDraws.tracingSecond);
+      culling.beginRasterPass();
       drawingSecond = true;
       renderPass(PassDraws.tracingSecond, group);
       drawingSecond = false;
+      culling.endRasterPass();
+      culling.finishRaster();
       culling.secondDone();
     };
 
@@ -1903,12 +1951,12 @@ namespace Renderer {
     const renderOpaque = (group: Scene.Group, camera: RenderCamera) => {
       updateInternal(group, camera, null, null, Mask.Opaque, false);
       // the raster's spheres first, the impostors leave them out (`prepareSphereRaster`)
-      culling.resolveRaster();
+      culling.resolveRaster(PassDraws.opaque);
       // the objects' raster values change per view (set by `prepareSphereRaster`, reset by `finish`): their draws are
       // walked and their data flushed before a recording replays (`flushDataChanges`)
-      culling.beginOpaque();
+      culling.beginRasterPass();
       drawPass(PassDraws.opaque, group);
-      culling.endOpaque();
+      culling.endRasterPass();
       // the second part draws them too
       if (culling.secondPending === 0) culling.finishRaster();
     };
@@ -1918,12 +1966,12 @@ namespace Renderer {
       // the pyramid's passes set theirs
       ctx.setViewport(viewport.x, viewport.y, viewport.width, viewport.height);
       ctx.setScissor(viewport.x, viewport.y, viewport.width, viewport.height);
-      culling.resolveRaster();
-      culling.beginOpaque();
+      culling.resolveRaster(PassDraws.opaqueSecond);
+      culling.beginRasterPass();
       drawingSecond = true;
       renderPass(PassDraws.opaqueSecond, group);
       drawingSecond = false;
-      culling.endOpaque();
+      culling.endRasterPass();
       culling.finishRaster();
       culling.secondDone();
     };
@@ -1936,6 +1984,11 @@ namespace Renderer {
     const renderGaussianSplats = (group: Scene.Group, camera: RenderCamera) => {
       updateInternal(group, camera, null, null, Mask.Transparent, false);
       drawPass(transparentBackground ? PassDraws.gaussianSplatsBackground : PassDraws.gaussianSplats, group);
+    };
+
+    const renderSplatLight = (group: Scene.Group, camera: RenderCamera, depthTexture: Texture) => {
+      updateInternal(group, camera, depthTexture, null, Mask.Transparent, false);
+      renderPass(PassDraws.splatLight, group);
     };
 
     const renderVolume = (group: Scene.Group, camera: RenderCamera, depthTexture: Texture) => {
@@ -2001,9 +2054,10 @@ namespace Renderer {
       update,
       prepareCull: culling.prepare,
       prepareGaussianSplats: (scene: Scene, camera: RenderCamera) => {
-        if (scene.hasGaussianSplats) sortGaussianSplats(scene, camera);
+        if (scene.hasGaussianSplats || scene.hasSplatLight) sortGaussianSplats(scene, camera);
       },
-      prepareCullView: (scene: Scene.Group, isWhole?: boolean) => culling.prepareView(scene, isWhole),
+      prepareCullView: (scene: Scene.Group, isWhole?: boolean, twoPhase?: boolean, backs?: OcclusionPyramid) =>
+        culling.prepareView(scene, isWhole, false, isWhole, twoPhase, backs),
       prepareSphereRaster: culling.prepareRaster,
       get cullSecondPending() {
         return culling.secondPending;
@@ -2018,6 +2072,7 @@ namespace Renderer {
       renderDepth,
       renderDepthOpaque,
       renderDepthOpaqueBack,
+      renderDepthOpaqueBackSecond,
       renderClipGhost,
       renderDepthTransparent,
       renderMarkingDepth,
@@ -2031,6 +2086,7 @@ namespace Renderer {
       renderOpaque,
       renderBlendedTransparent,
       renderGaussianSplats,
+      renderSplatLight,
       renderVolume,
       renderWboitTransparent,
       renderDpoitTransparent,

@@ -85,7 +85,7 @@ export interface AddMeshInput {
         groups: Float32Array | Uint32Array | Uint8Array;
         vertexCount: number;
         drawCount: number;
-        vertexMapping?: number[];
+        vertexMapping?: ArrayLike<number>;
         /** where data by vertex is not by drawn vertex (`MeshGeoData.dataIndices`) */
         dataIndices?: ArrayLike<number>;
         /** the vertices of data by vertex per instance where not `vertexCount` (`MeshGeoData.dataVertexCount`) */
@@ -105,7 +105,7 @@ export interface AddMeshInput {
   mode: MeshMode;
   graphics: GraphicsContext | undefined;
   ctx: RuntimeContext;
-  vertexMapping?: number[];
+  vertexMapping?: ArrayLike<number>;
 }
 
 export type MeshGeoData = {
@@ -121,7 +121,7 @@ export type MeshGeoData = {
   instanceIndex: number;
   isGeoTexture: boolean;
   mode: MeshMode;
-  vertexMapping?: number[];
+  vertexMapping?: ArrayLike<number>;
   /**
    * per drawn vertex the index of its data by vertex (`vertex`, `vertexInstance` colors and layers), where not the drawn
    * index: a surface's in the vertex arena, its index in the surface (`readArenaVertices`' `localIndices`)

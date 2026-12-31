@@ -2,6 +2,7 @@
  * Copyright (c) 2026 mol* contributors, licensed under MIT, See LICENSE file for more info.
  *
  * @author Alexander Rose <alexander.rose@weirdbyte.de>
+ * @author David Sehnal <david.sehnal@gmail.com>
  */
 
 import * as toneMapping from '../../canvas3d/effects/tone-mapping.js';
@@ -10,6 +11,7 @@ import * as bloom from '../../canvas3d/passes/bloom.js';
 import * as glowLight from '../../canvas3d/passes/glow-light.js';
 import * as cas from '../../canvas3d/passes/cas.js';
 import * as clipGhost from '../../canvas3d/passes/clip-ghost.js';
+import * as splatLight from '../../canvas3d/passes/splat-light.js';
 import * as denoise from '../../canvas3d/passes/denoise.js';
 import * as dof from '../../canvas3d/passes/dof.js';
 import * as dpoit from '../../canvas3d/passes/dpoit.js';
@@ -61,6 +63,7 @@ export const ComputeShaders: [name: string, shaderCode: ShaderCode, schema: Rend
     illumination.MultiSampleComposeSchema,
   ],
   ['clip-ghost', clipGhost.ClipGhostShaderCode, clipGhost.ClipGhostSchema],
+  ['splat-light', splatLight.SplatLightShaderCode, splatLight.SplatLightSchema],
   ['marking-depth', marking.MarkingDepthShaderCode, marking.MarkingDepthSchema],
   ['marking-dim', marking.DimShaderCode, marking.DimSchema],
   ['marking-overlay', marking.OverlayShaderCode, marking.OverlaySchema],
@@ -94,6 +97,9 @@ export const ComputeShaders: [name: string, shaderCode: ShaderCode, schema: Rend
   ['tone-mapping', toneMapping.ToneMappingShaderCode, toneMapping.ToneMappingSchema],
 ];
 
+/** Those of WGSL alone (`WgslOnlyShaders`) */
+export const WgslOnlyComputeShaders: typeof ComputeShaders = [['hi-z-back', hiZ.HiZBackShaderCode, hiZ.HiZBackSchema]];
+
 /** modules defining shader codes, by path relative to `packages/graphics/src` */
 export const ShaderModules: { [path: string]: object } = {
   'canvas3d/effects/tone-mapping.ts': toneMapping,
@@ -113,6 +119,7 @@ export const ShaderModules: { [path: string]: object } = {
   'canvas3d/passes/postprocessing.ts': postprocessing,
   'canvas3d/passes/shadow.ts': shadow,
   'canvas3d/passes/smaa.ts': smaa,
+  'canvas3d/passes/splat-light.ts': splatLight,
   'canvas3d/passes/ssao.ts': ssao,
   'canvas3d/passes/trace-ranges.ts': traceRanges,
   'canvas3d/passes/tracing.ts': tracing,

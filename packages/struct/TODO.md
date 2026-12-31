@@ -44,11 +44,17 @@
   providers on the clock port (the animation slice); streaming the crop and the PNG rows (the export's peak is about 3.1
   frames, `peakBytes`); the PNG encoder (`features/export/png.ts`) is generic: a candidate for `@molstar/core` with a
   test; the 4V6X fixture for the heavy export bounds (`data/large/4v6x.bcif`, `node scripts/fetch-large-fixtures.mjs`);
-  the image cases (`features/export/_test/ image-cases.ts`) run on Dawn, not yet on native GL (`gl` not installed here);
+  an `.hdr` file picked as light or background, kept in a session and opened again, was tried in Chrome on WebGPU alone;
   a tile edge off the occlusion's 4×4 dither and quarter-depth lattice (8 px at its default half resolution) may differ
   where occlusion tiles: the grid could keep its edges on that lattice (the image pass; untested, as the cases' sizes
   are on it already); a MolViewSpec story loaded while no canvas is attached sets what it says nothing of in the look
   (the light, the exposure) to the defaults, where one that is attached keeps it.
+- **An image in tiles differs from the whole one now and then on CI's native GL** (`features/export/_test/`
+  `image-gl.test.ts`): in 3 of some 45 runs (1CBS once, 27 pixels in a line for a limit of 16; the horizontal gradient
+  twice, 439 and 731 for 262), the same code passing before and after. Not seen on Dawn or on a Windows machine, where
+  the images are the same in every run. The cause is unknown, a seam in an exported image not ruled out. A failure says
+  where the pixels are, whether they stay with both drawn again, which of the two changed, and the processor
+  (`image-cases.ts`): read it before a limit is raised.
 - **Hover and events followups (HOVER)**: `plugin.events.session` and `.snapshot` emitted by their areas; `models.drag`
   and `models.input` (the drag in progress, the modifiers held); a particle's hover (`HoverState.particle`,
   `particleLine`); the engine's rxjs on the hover path (the rxjs lane); the code mocks' `HoverState.lines`,
@@ -83,6 +89,9 @@
   wired to the places model's `open`, `close`, `active`, `grouped`.
 - **A particle list can't be renamed** (PARTICLES, 2026-11-27): the engine's list cell has no label param; a rename
   needs one there first.
+- **Automatic Detail of a list that is open**: a particle pack opens with it, but no command shows a list that way later
+  (its layers removed, or changed one by one). The engine has it as an action, `ShowParticleDetail`
+  (`packages/engine/core/src/state/formats/particles/detail.ts`).
 - **`LazyStructExtension.preload` not built** (EXTHOST removed the unused field from the code; the design keeps it as a
   configuration item): load after `ready`, idle.
 - **`selection.set-granularity`'s other gestures** with the toolbar's level sets (FIX-B: `select` only now).
