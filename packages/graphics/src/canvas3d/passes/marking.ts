@@ -4,6 +4,7 @@
  * @author Alexander Rose <alexander.rose@weirdbyte.de>
  * @author Gianluca Tomasello <giagitom@gmail.com>
  * @author David Sehnal <david.sehnal@gmail.com>
+ * @author Trina0224 <5771864+Trina0224@users.noreply.github.com>
  */
 
 import { type PassBuilder } from './pass-builder.js';
@@ -453,7 +454,7 @@ export class MarkingPass {
         Color.toVec3Normalized(overlayValues.uOcclusionColor.ref.value, occlusionProps.params.color),
       );
     }
-    if (markingShading !== 'off') {
+    if (dim || markingShading !== 'off') {
       ValueCell.update(
         overlayValues.uFogColor,
         Color.toVec3Normalized(overlayValues.uFogColor.ref.value, backgroundColor),
@@ -572,6 +573,15 @@ export class MarkingPass {
     const depthTest = props.marking.ghostEdgeStrength < 1 || dim;
     // the base's background transparent as it was composed (an underlay beneath it), not only where the canvas's is
     this.sceneTransparent = props.transparentBackground || !!options.sceneTransparent;
+    // Only a known solid background can supply the uncovered part of a silhouette (marking.md §2).
+    const pp = props.postprocessing;
+    const solid =
+      !this.sceneTransparent && (!pp.enabled || (pp.background.variant.name === 'off' && pp.outline.name === 'off'));
+    const aa = pp.enabled ? pp.antialiasing.name : 'off';
+    ValueCell.updateIfChanged(
+      this.overlay.values.uDimSilhouettes,
+      dim && solid && (aa === 'smaa' || (aa === 'off' && offsets.length > 1)),
+    );
     const depthJitter = options.opaqueDepthJitter;
     // the scene's depth read shifted (a sample's jitter other than the one it was drawn with)
     // a camera, or a stereo eye jittered through its stereo camera
@@ -809,7 +819,8 @@ export class MarkingPass {
       this.dim = {
         // linear so that it can be used as antialiasing input
         target: this.targets.createRenderTarget(width, height, 'none', 'uint8', 'linear'),
-        aaTarget: this.targets.createRenderTarget(width, height, 'none'),
+        // Four bilinear samples at the pixel corners reach all eight neighbours in the overlay.
+        aaTarget: this.targets.createRenderTarget(width, height, 'none', 'uint8', 'linear'),
         renderable: getDimRenderable(this.graphics, this.depthTarget.texture, this.maskTarget.texture),
       };
     }
@@ -1004,6 +1015,7 @@ export const OverlaySchema = {
   uSelectFillStrength: UniformSpec('f'),
   uDimColor: UniformSpec('v3'),
   uDimStrength: UniformSpec('f'),
+  uDimSilhouettes: UniformSpec('b'),
   tSsaoDepth: TextureSpec('texture', 'rgba', 'ubyte', 'linear'),
   uOcclusionColor: UniformSpec('v3'),
   uFogColor: UniformSpec('v3'),
@@ -1065,6 +1077,7 @@ function getOverlayRenderable(ctx: GraphicsContext, maskTexture: Texture): Overl
     uSelectFillStrength: ValueCell.create(0),
     uDimColor: ValueCell.create(Vec3()),
     uDimStrength: ValueCell.create(0),
+    uDimSilhouettes: ValueCell.create(false),
     // placeholders until marking shading is used
     tSsaoDepth: ValueCell.create(maskTexture),
     uOcclusionColor: ValueCell.create(Vec3()),

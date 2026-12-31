@@ -30,6 +30,15 @@ Hover and selection mark parts of what is drawn: a marker an element, an object'
 
 ## 2. Edges
 
+- **Dimming at silhouettes**: a resolved pixel of an opaque object on a solid background already contains its coverage.
+  Resolve the dim colour against the same background before blending at the requested strength. Weighting the blend by
+  coverage again leaves a rim of the original colour.
+- The dim texture's alpha is area, independent of opacity and fog. SMAA blends that area linearly and RGB with exponent
+  2.2. Keep the attenuation in red relative to that area's encoded value. A jitter sample just outside the silhouette
+  contributes the background, within one texel of the silhouette. Four bilinear reads at the pixel corners cover all
+  eight neighbours without crossing the view bounds.
+- Keep the regular overlay where a mark or a transparent layer contributes, and where the background cannot be inferred
+  (transparent output, an underlay, a background effect or an outline).
 - **An edge where the marked coverage changes**: the marking pass's overlay reads the mask (red 0 where marked) at four
   texels `uEdgeScale` apart; marked parts that touch are one region, with no edge between them, and a mark's kind
   colours an edge but makes none. Why: the outline is of what is marked, not of each part.

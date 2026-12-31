@@ -3,6 +3,7 @@
  *
  * @author Alexander Rose <alexander.rose@weirdbyte.de>
  * @author David Sehnal <david.sehnal@gmail.com>
+ * @author Trina0224 <5771864+Trina0224@users.noreply.github.com>
  */
 
 import { depth_wgsl } from './chunks/depth.wgsl.js';
@@ -156,14 +157,14 @@ fn getTracedShading(baseLuminance: f32, shadedLuminance: f32, fogAlpha: f32) -> 
 
 /**
  * Marking edges, fill and dimming of one sample; the shading's reads and helpers by the variant's defines. A tone read
- * across a highlight|select seam is resolved as overlay.frag's `resolveKind` says.
+ * across a highlight|select seam is resolved as overlay.frag's `resolveKind` says. See its overlay notes and marking.md §2 for dimming.
  */
 export const overlay_wgsl = (d: DefineLookup) => /* wgsl */ `
 ${depth_wgsl}
 ${packing_wgsl}
 ${quad_vert_wgsl}
 ${texture_read_bounded_wgsl('tMaskTexture')}
-${texture_read_wgsl('tDimTexture')}
+${texture_read_bounded_wgsl('tDimTexture')}
 ${texture_read_wgsl('tTransparentDepth')}
 ${d('dMarkingShading_ssao') ? overlay_ssao_wgsl(d) : ''}
 ${d('dMarkingShading_traced') ? overlay_traced_wgsl : ''}
@@ -179,7 +180,6 @@ fn resolveKind(k: f32, n: vec4<f32>) -> f32 {
 }
 
 #if defined(dMarkingOccluderEdges)
-// the hidden share of a marked sample (the mask's green recovered from its coverage, its opacity's quarter undone)
 fn hiddenAt(m: vec4<f32>) -> f32 {
     return clamp(((m.g - m.r) / max(1.0 - m.r, 0.001) - 0.25) * 2.0, 0.0, 1.0);
 }
@@ -189,22 +189,16 @@ fn hiddenAt(m: vec4<f32>) -> f32 {
 fn coverageAt(coords: vec2<f32>) -> f32 {
     return 1.0 - read_tMaskTexture(coords).r;
 }
-// whether marked coverage lies within two \`d\` steps on both sides of \`coords\` (half covered counts)
 fn bridged(coords: vec2<f32>, d: vec2<f32>) -> f32 {
     let before = max(coverageAt(coords - d), coverageAt(coords - 2.0 * d));
     let after = max(coverageAt(coords + d), coverageAt(coords + 2.0 * d));
     return clamp(2.0 * min(before, after), 0.0, 1.0);
 }
-// the coverage at \`coords\` closed: a gap narrower than the edge (\`d\` its half) is covered
 fn closedAt(coords: vec2<f32>, c: f32, d: vec4<f32>) -> f32 {
     return max(c, max(bridged(coords, d.xy), bridged(coords, d.zw)));
 }
 #endif
 
-// edge of the marked regions at \`coords\` (alpha 0 if none): the mask is antialiased, so the coverage can be taken from
-// single texels, \`uEdgeScale\` texels apart; closed (\`closedAt\`) with \`dMarkingCloseGaps\`; with
-// \`dMarkingOccluderEdges\`, also where both samples are marked and one hidden (an unmarked occluder crosses the mark);
-// rgb: hidden, outer (the mask), kind
 fn getEdge(coords: vec2<f32>) -> vec4<f32> {
     let texSizeInv = uObject.uTexSizeInv;
     let edgeScale = uObject.uEdgeScale;
@@ -250,13 +244,10 @@ fn getEdge(coords: vec2<f32>) -> vec4<f32> {
         }
     #endif
 
-    // the sample covering the most of the marked region, mask values are 0.0 where marked
     let mx = select(m2, m1, m1.r < m2.r);
     let my = select(m4, m3, m3.r < m4.r);
     let m = select(my, mx, mx.r < my.r);
 
-    // the samples average marked and unmarked texels and unmarked ones are 1.0 in every channel,
-    // so the values of the marked texels can be recovered from how much they are covered
     let marked = clamp((m.gba - m.r) / max(1.0 - m.r, 0.001), vec3<f32>(0.0), vec3<f32>(1.0));
 
     let visibility = select(0.0, 1.0, marked.x > 0.5);
@@ -273,16 +264,16 @@ fn unpackMarkingOpacity(g: f32) -> f32 {
 fn fragmentMain(in: VertexOutput) -> @location(0) vec4<f32> {
     let coords = fragmentUv(in.position, 1.0 / uObject.uTexSizeInv);
 
-    // coverage of the visible unmarked geometry, see dim
     var dimCoverage = 0.0;
+    var dimArea = 1.0;
     var dimFogAlpha = 1.0;
     if (uObject.uDimStrength > 0.0) {
         let d = read_tDimTexture(coords);
         dimCoverage = d.r;
+        dimArea = d.a;
         dimFogAlpha = d.r / max(d.g, 0.001);
     }
 
-    // solid fill covering the interior of marked regions, sampled directly from the mask
     var fillRgb = vec3<f32>(0.0);
     var fillAlpha = 0.0;
     var fillOpacity = 1.0;
@@ -299,16 +290,12 @@ fn fragmentMain(in: VertexOutput) -> @location(0) vec4<f32> {
             fillRgb = select(select(select(uObject.uSelectFillColor, uObject.uMarkSecondaryFillColor, marked.y > 0.17), uObject.uMarkPrimaryFillColor, marked.y > 0.5), uObject.uHighlightFillColor, marked.y > 0.83);
             let fillStrength = select(uObject.uSelectFillStrength, uObject.uHighlightFillStrength, marked.y > 0.17);
             fillFogAlpha = marked.z;
-            // marked.x: 1.0 = hidden, 0.0 = visible; without depth test every marked texel reads as hidden
             let visibility = select(1.0, 0.0, uObject.uDepthTest != 0u && marked.x > 0.5);
             fillOpacity = unpackMarkingOpacity(marked.x);
             fillAlpha = coverage * fillStrength * visibility * fillFogAlpha * fillOpacity;
         }
     }
 
-    // the front transparent layer, cleared to 0.0 (no alpha) where there is none: a fill below full opacity is of a
-    // transparent fragment, the fill of opaque geometry is seen through the layer; an unmarked layer is dimmed by its
-    // alpha, the opaque share behind it by what it lets through
     var layerAlpha = 0.0;
     var layerDepth = 0.0;
     if (uObject.uHasTransparentDepth != 0u && (uObject.uDimStrength > 0.0 || fillAlpha > 0.0)) {
@@ -320,12 +307,11 @@ fn fragmentMain(in: VertexOutput) -> @location(0) vec4<f32> {
     let dimLayer = select(0.0, layerAlpha, uObject.uDimStrength > 0.0 && !(fillAlpha > 0.0 && fillOfLayer));
     let dimOpaque = (1.0 - dimLayer) * dimCoverage;
     let dimWeight = dimLayer + dimOpaque;
-    let dimAlpha = uObject.uDimStrength * dimWeight;
+    var dimAlpha = uObject.uDimStrength * dimWeight;
     if (!fillOfLayer) {
         fillAlpha *= 1.0 - layerAlpha;
     }
 
-    // keep the shading of the image, so that blending toward the color does not wash it out
     var dimRgb = uObject.uDimColor;
     #if defined(dMarkingShading_ssao)
         if (dimAlpha > 0.0 || fillAlpha > 0.0) {
@@ -345,7 +331,6 @@ fn fragmentMain(in: VertexOutput) -> @location(0) vec4<f32> {
         if (dimAlpha > 0.0 || fillAlpha > 0.0) {
             let baseLuminance = luminance(read_tBase(coords).rgb);
             #if defined(dShadedLinear)
-                // drawn in linear light, the base encoded: compared as the base is
                 let shadedLuminance = luminance(linearToSRGB3(read_tShaded(coords).rgb));
             #else
                 let shadedLuminance = luminance(read_tShaded(coords).rgb);
@@ -354,6 +339,18 @@ fn fragmentMain(in: VertexOutput) -> @location(0) vec4<f32> {
             fillRgb *= getTracedShading(baseLuminance, shadedLuminance, fillFogAlpha);
         }
     #endif
+
+    if (uObject.uDimSilhouettes != 0u && dimArea < 1.0 && layerAlpha == 0.0 && read_tMaskTexture(coords).r == 1.0) {
+        let o = 0.5 * uObject.uTexSizeInv;
+        if (dimArea > 0.0 || read_tDimTexture(coords + o).a > 0.0 ||
+            read_tDimTexture(coords - o).a > 0.0 ||
+            read_tDimTexture(coords + vec2<f32>(o.x, -o.y)).a > 0.0 ||
+            read_tDimTexture(coords - vec2<f32>(o.x, -o.y)).a > 0.0) {
+            dimRgb = pow(mix(pow(uObject.uFogColor, vec3<f32>(2.2)), pow(dimRgb, vec3<f32>(2.2)), dimArea), vec3<f32>(1.0 / 2.2));
+            dimAlpha = uObject.uDimStrength;
+            if (dimArea > 0.0) { dimAlpha *= min(1.0, dimCoverage / pow(dimArea, 1.0 / 2.2)); }
+        }
+    }
 
     let e = getEdge(coords);
     var edgeRgb = vec3<f32>(0.0);
@@ -368,7 +365,6 @@ fn fragmentMain(in: VertexOutput) -> @location(0) vec4<f32> {
         edgeAlpha *= select(uObject.uSelectEdgeStrength, uObject.uHighlightEdgeStrength, edgeValue.z > 0.17);
     }
 
-    // premultiplied, so that partially covered pixels are not weighted by alpha twice; dim, fill, edge from bottom to top
     let rgb = fillRgb * fillAlpha + dimRgb * dimAlpha * (1.0 - fillAlpha);
     let alpha = fillAlpha + dimAlpha * (1.0 - fillAlpha);
     return vec4<f32>(edgeRgb * edgeAlpha + rgb * (1.0 - edgeAlpha), edgeAlpha + alpha * (1.0 - edgeAlpha));
