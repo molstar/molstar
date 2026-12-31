@@ -2,6 +2,7 @@
  * Copyright (c) 2026 mol* contributors, licensed under MIT, See LICENSE file for more info.
  *
  * @author David Sehnal <david.sehnal@gmail.com>
+ * @author SuhrudhC <152193534+SuhrudhC@users.noreply.github.com>
  */
 
 import fs from 'node:fs';
@@ -115,6 +116,22 @@ describe('Shrake-Rupley lookup radius', () => {
     for (const a of asa.area) {
       expect(a).toBeGreaterThan(0);
       expect(a).toBeLessThan(0.99 * free);
+    }
+  });
+});
+
+describe('relative accessible surface area', () => {
+  it('takes a residue named by a force field, and selenomethionine, as its standard amino acid', () => {
+    const standard: Record<string, string[]> = {
+      HIS: ['HSD', 'HSE', 'HSP', 'HID', 'HIE', 'HIP'],
+      ASP: ['ASH', 'ASPP'],
+      GLU: ['GLH', 'GLUP'],
+      LYS: ['LYN', 'LSN'],
+      MET: ['MSE'],
+    };
+    for (const [compId, names] of Object.entries(standard)) {
+      const expected = AccessibleSurfaceArea.normalize(compId, 100);
+      for (const name of names) expect(AccessibleSurfaceArea.normalize(name, 100), name).toBe(expected);
     }
   });
 });
