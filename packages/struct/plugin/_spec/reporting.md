@@ -495,7 +495,8 @@ quiescence signal, so each source is listed:
 | the bridge's writes             | collected and not written                                                                                                                            | `bridge`        |
 | a frame (with `frames`)         | the canvas not idle (`Canvas3D.isIdle`) or a state animation; on a manual clock settle steps it a frame (`frameMs`)                                  | `frame`         |
 
-- The plugin passes its own sources too (its commands, lazy parts, properties).
+- The plugin passes its own sources too (its commands, lazy parts, properties; the sequence's loads and the code its
+  spec needs, a group's or a bridge's: until it lands their commands find nothing).
 - **Options**: `timeoutMs` (`config.settle.timeoutMs`, 30,000; `Infinity` waits for ever), `signal` (rejects with
   `aborted`), `frames` (`config.settle.frames`, true), `onTimeout` (`reject` with `struct.plugin.settle-timeout` naming
   each pending kind and label, the list on `error.pending`; `resolve` returns `{ settled: false, pending }`).

@@ -845,9 +845,13 @@ export class SequenceRuntime {
       void this.clear();
   }
 
-  /** What settle waits for: loads into the viewer in flight. */
+  /**
+   * What settle waits for: loads into the viewer in flight, and the code the spec shown needs (a group's, a bridge's):
+   * until it lands their commands find nothing. A failed one leaves the model with none to wait for.
+   */
   collect(out: PendingWork[]) {
-    if (this.#loading > 0 || this.#tracks.resting) out.push({ kind: 'derived', label: 'sequence: loading' });
+    if (this.#loading > 0 || this.#tracks.resting || this.viewer.spec.model.value.loading)
+      out.push({ kind: 'derived', label: 'sequence: loading' });
   }
 
   dispose() {
