@@ -14,8 +14,9 @@ and `1stp.bcif` (streptavidin with biotin), as above: the entries of `molstar-ap
 too. `1hew.bcif` and `2dn1.bcif` are also questions of `examples/struct-practical`, with `1tup.bcif`.
 
 `p53-targets.tsv`: twelve human genes, p53's and eleven it switches on, with their places in GRCh38 (Ensembl REST,
-release 116, recorded 2026-12-31) and a few words each of our own; `grch38.chrom.sizes`: the lengths of chromosomes 1 to
-22 and X of GRCh38.p14 (equal to Ensembl's). The data of `examples/p53-genome` and `examples/struct-own-build`.
+release 116, recorded 2026-12-31) a few words each of our own, and the entry that has its protein (PDB, one of AlphaFold
+DB; `chains`: the author's); `grch38.chrom.sizes`: the lengths of chromosomes 1 to 22 and X of GRCh38.p14 (equal to
+Ensembl's). The data of `examples/p53-genome` and `examples/struct-own-build`.
 
 `antibody/`: the entries of `examples/antibody-formats` (1FVC, 1N8Z, 7KBP, 6ZQK, 7PKL, 8FFJ; wwPDB CC0 1.0), recorded
 2026-12-31 from RCSB's ModelServer, `https://models.rcsb.org/v1/<id>/full?encoding=bcif&copy_all_categories=false`;

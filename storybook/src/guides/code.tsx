@@ -20,6 +20,7 @@ import partsCode from '@molstar/double-helix-example/app/parts.js?raw';
 import readyMadeCode from '@molstar/double-helix-example/app/ready-made.js?raw';
 import tourCode from '@molstar/gramicidin-tour-example/app/app.js?raw';
 import genomeFeatures from '@molstar/p53-genome-example/src/features.ts?raw';
+import genomeProteins from '@molstar/p53-genome-example/src/proteins.ts?raw';
 import genomeRing from '@molstar/p53-genome-example/src/ring.ts?raw';
 import genomeStart from '@molstar/p53-genome-example/src/start.ts?raw';
 import genomeFormat from '@molstar/p53-genome-example/src/targets-format.ts?raw';
@@ -38,6 +39,7 @@ const Codes = [
   partsCode,
   readyMadeCode,
   genomeFeatures,
+  genomeProteins,
   genomeRing,
   genomeFormat,
   genomeStart,

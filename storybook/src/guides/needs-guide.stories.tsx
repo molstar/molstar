@@ -23,14 +23,14 @@ class NeedsGuide extends UiElement<true> {
 defineElements([NeedsGuide]);
 
 const meta: Meta = {
-  title: 'Build with Mol*/Publishing/Only what the app needs',
+  title: 'Build with Mol*/Publishing/A page that opens fast',
   parameters: { layout: 'fullscreen' },
 };
 export default meta;
 
 /** Named as its title: one entry in the sidebar, no folder. */
 export const Guide_: StoryObj = {
-  name: 'Only what the app needs',
+  name: 'A page that opens fast',
   render: () => {
     const el = document.createElement(NeedsGuide.tag) as NeedsGuide;
     el.model = true;

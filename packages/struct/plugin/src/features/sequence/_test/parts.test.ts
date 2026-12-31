@@ -120,6 +120,20 @@ describe('the sequence’s parts', () => {
     expect((await load(await make([FilesPart]), file)).codes).toEqual([]);
   });
 
+  it('a group of tracks folds with no part added', async () => {
+    const b = createSeqSpec({ title: 'A group' });
+    const s = b.data.sequence('s', { alphabet: 'dna', letters: 'ACGTACGTACGT' });
+    b.views.view('main', (v) => {
+      const group = v.section('s', { of: s }).group('more', { label: 'More' });
+      for (const id of ['a', 'b']) group.track(id, {}).layer('l', { type: 'letters' });
+    });
+    const q = await make();
+    expect((await load(q, printJson(b.build()))).codes).toEqual([]);
+    const band = await q.models.sequence.viewer();
+    await band.execute('groups.toggle', { address: '/views/main/s/more' });
+    expect(band.view.foldedGroups('/views/main/s')).toEqual(['more']);
+  });
+
   it('a source that cannot be read is the load’s issue, naming it', async () => {
     const b = createSeqSpec({ title: 'A file' });
     const source = b.data.source('file', { format: 'chrom-sizes', uri: '/no/such.sizes' });

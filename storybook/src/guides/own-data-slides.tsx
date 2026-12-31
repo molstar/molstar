@@ -43,9 +43,9 @@ export const OwnDataSlides: readonly OwnDataSlide[] = [
     layout: 'app',
     title: 'The page',
     gene: 'CDKN1A',
-    body: () => <p>A protein on its DNA, and where in the genome the genes it switches on are. Press one.</p>,
+    body: () => <p>Press a gene: where it is in the genome, and the protein it makes.</p>,
     notes:
-      'p53 stops a damaged cell from dividing. The structure is PDB 1TUP. The ring is the human genome, a sector a chromosome, with a line from the gene of p53 to each gene it switches on. Press a gene in the list or on the ring: the other one follows.',
+      'p53 stops a damaged cell from dividing. TP53 is its own gene, and shows it on DNA. The ring is the human genome, a sector a chromosome, with a line from the gene of p53 to each gene it switches on. Press a gene in the list or on the ring: the other one follows, and so does the molecule. Press it again to go back to p53.',
   },
   {
     id: 'who',
@@ -227,6 +227,23 @@ export const OwnDataSlides: readonly OwnDataSlide[] = [
       'One function, choose, is called from both sides, so they cannot disagree. The structure has the same kind of models: plugin.models.selection, plugin.models.focus and the others.',
   },
   {
+    id: 'protein',
+    layout: 'side',
+    title: 'Let a row bring its structure',
+    gene: 'TNFRSF10B',
+    body: () => (
+      <>
+        <Source of="gene-protein" />
+        <p>
+          The table says which PDB entry has the protein of a gene, and in which chains. It is loaded when the gene is
+          first pressed, and takes the color that the gene has on the ring. What it holds on to is grey.
+        </p>
+      </>
+    ),
+    notes:
+      'All but the first come from the PDB while you read, so this slide needs a network. One gene, CCNG1, has no entry there: its row names a model of AlphaFold DB, and the page says that it is predicted. A row that cannot be loaded says so in the picture.',
+  },
+  {
     id: 'ways-in',
     layout: 'text',
     title: 'Which way in for your data',
@@ -295,7 +312,7 @@ export const OwnDataSlides: readonly OwnDataSlide[] = [
           <GuideLink>An app of your own around a molecule</GuideLink>: data on the residues, with much less code
         </li>
         <li>
-          <GuideLink>Only what the app needs</GuideLink>: a small picture in a page that has to be quick
+          <GuideLink>A page that opens fast</GuideLink>: a still first, and Mol* when somebody asks for it
         </li>
       </ul>
     ),

@@ -413,10 +413,11 @@ and SeqViewSpec loading work with no UI (a host, a test).
 - **Viewer**: the plugin imports `@molstar/seq-viewer/headless` only (Seq\*'s headless entry: the viewer made with no
   target, the ports' types, the structure link, the core's entries a headless spec lists), never its views or its
   default spec (which lists the UI's parts). The composition is the plugin's: the seq runtime, what the band draws with
-  (`LettersRegistry`) and the composition's parts (Parts); the hover, navigate, select, addressing and editing
-  behaviors; no story; its assets read as Loading says. Its jumps (a focus, the way back at its end, Fit) ease over the
-  camera's `transition.durationMs`, a cut under reduced motion (the platform's or the device setting's). Why: a focus is
-  one act, and a band that jumped while the camera eased read as two.
+  (`LettersRegistry`) and the composition's parts (Parts); the hover, navigate, select, addressing, editing and groups
+  behaviors (a group's header is drawn for any spec with one, so a press folds it); no story; its assets read as Loading
+  says. Its jumps (a focus, the way back at its end, Fit) ease over the camera's `transition.durationMs`, a cut under
+  reduced motion (the platform's or the device setting's). Why: a focus is one act, and a band that jumped while the
+  camera eased read as two.
 - **Parts** (`Sequence.with({ parts })`, by the canvas's rule: plugin › Canvas › Parts): the layer types and layouts of
   Seq\*'s past the band's own, for a SeqViewSpec that asks for them, named as the part (`features/sequence/parts/`
   `rings`, `pairs` with the bridges, `grid` with matrices, `rows` with logos, `regions`: its code in the start; `all`),

@@ -98,7 +98,7 @@ live app:
 | A lesson about vitamin A, one request at a time | a page made with an agent, and what was asked for after its first version    |
 | Your own data beside a structure                | a genome ring, a structure and a table in one page, and how the data gets in |
 | Send it, or put it on the web                   | which form for whom, and where it goes                                       |
-| Only what the app needs                         | a page made smaller by what it imports                                       |
+| A page that opens fast                          | a still first, and three ways to put Mol\* in a page                         |
 
 "Templates" there has the two pages that `new` writes. Every option is in the
 [command's README](https://github.com/molstar/molstar/tree/master/cli/app#readme).

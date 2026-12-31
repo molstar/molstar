@@ -61,28 +61,28 @@ export const AntibodySlides: readonly AntibodySlide[] = [
     title: 'It took several rounds',
     body: () => (
       <div class="gt-stack">
-        <Prompt who="It began with">
-          Maybe an example of antibody analysis, with structure alignment, indels, and the antibody drawn as a diagram?
-          Maybe multiple forms of the same CDR: VHH, bispecific, and the more complex forms too?
+        <Prompt who="Begin with the subject">
+          Compare antibodies that have the same binding site in different formats. Draw each one, align their sequences,
+          and lay their structures on the target.
         </Prompt>
         <table class="gt-table">
           <thead>
             <tr>
-              <th scope="col">Then we saw</th>
-              <th scope="col">And it became</th>
+              <th scope="col">What the first page had</th>
+              <th scope="col">What it has now</th>
             </tr>
           </thead>
           <tbody>
             <tr>
-              <th scope="row">“The diagrams should look nicer”</th>
+              <th scope="row">Plain boxes, a size for each drawing</th>
               <td>Shaded domains with their loops, all at one scale</td>
             </tr>
             <tr>
-              <th scope="row">“Why do we have the switch between the domains?”</th>
-              <td>Both domains on one axis, no switch</td>
+              <th scope="row">One domain at a time, and a switch</th>
+              <td>Both domains on one axis</td>
             </tr>
             <tr>
-              <th scope="row">“This seems quite boring”</th>
+              <th scope="row">Which letters differ, and nothing else</th>
               <td>What HER2 covers, and how far each format moves the site</td>
             </tr>
           </tbody>

@@ -46,12 +46,8 @@ const Fit = `
   .gt-side .own-page[data-part='drawing'] .sheet { grid-template: 'formats formats' 104px 'format molecule' minmax(0, 1fr) / 264px minmax(0, 1fr); }
   .gt-side .own-page[data-part='letters'] .sheet { grid-template: 'formats' 104px 'molecule' minmax(0, 1fr) 'letters' auto / minmax(0, 1fr); }
 }
-@media (min-width: 1100px) {
-  .gt-whole .own-page .sheet { grid-template: 'formats format molecule' minmax(0, 1fr) 'letters letters letters' auto / 124px 480px minmax(0, 1fr); }
-  .gt-whole .own-page .format { flex-direction: row; align-items: center; }
-  .gt-whole .own-page #drawing { flex: 0 0 200px; height: 100%; } .gt-whole .own-page #drawing svg { --unit: 1.7px; }
-  .gt-whole .own-page #formats button { padding: 2px 4px; gap: 1px; }
-}
+.gt-whole:has(.own-page) .gt-app { padding-top: calc(3vh + 4.2em); } .gt-whole:has(.own-page) .gt-slide { padding-top: 3vh; }
+.gt-whole .own-page #formats button { padding: 2px 4px; gap: 1px; }
 @media (min-width: 821px) { .gt-cover .gt-app:has(.own-page) { left: 40%; padding: 4vh 2.5vw 4vh 0; } .gt-cover:has(.own-page) .gt-slide { right: 60%; } }
 .gt-cover:has(.own-page) .gt-slide h2 { font-size: clamp(34px, 4.4vw, 80px); }
 .gt-cover .gt-window:has(.own-page) { border: 1px solid var(--line); border-radius: 12px; }

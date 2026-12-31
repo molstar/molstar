@@ -292,7 +292,7 @@ export const ExportSlides: readonly PageSlide<TourState>[] = [
         </ul>
         <p>
           To send it or to publish it: <GuideLink>Send it, or put it on the web</GuideLink>. To make it load faster:{' '}
-          <GuideLink>Only what the app needs</GuideLink>.
+          <GuideLink>A page that opens fast</GuideLink>.
         </p>
       </div>
     ),

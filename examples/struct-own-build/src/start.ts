@@ -18,11 +18,12 @@ export const Files = {
 /** p53 on its DNA in the viewer, a genome ring in its band. */
 export async function start(files: typeof Files = Files) {
   const { plugin, viewer } = await createViewer(document.getElementById('viewer')!);
-  await plugin.commands.run('data.load-url', { url: files.structure });
   // (a SeqViewSpec made here has no address, so those in it are said in full)
   const full = (file: string) => new URL(file, document.baseURI).href;
   const spec = genomeRing({ genes: full(files.genes), chromosomes: full(files.chromosomes) });
+  // (first: with a ring there, a structure loaded later does not put its own letters in its place)
   await plugin.commands.run('data.load-svs', { data: spec });
+  await plugin.commands.run('data.load-url', { url: files.structure });
   // the ring has taken its room: the structure is framed in what is left
   await plugin.settle();
   await plugin.commands.run('camera.reset', {});

@@ -182,7 +182,7 @@ export const PublishSlides: readonly PageSlide<ExhibitState>[] = [
           </tbody>
         </table>
         <p>
-          Is that too much for your page? <GuideLink>Only what the app needs</GuideLink> makes one wait for less.
+          Is that too much for your page? <GuideLink>A page that opens fast</GuideLink> makes one wait for less.
         </p>
       </div>
     ),

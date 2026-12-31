@@ -9,7 +9,7 @@ import { createSeqSpec, theme } from '@molstar/seq-core/lang';
 
 /** What a gene does for the cell (`effect` in the table), and its color: on the ring and in the page. */
 export const Effects = {
-  p53: { name: 'The switch', color: '#1c2433' },
+  p53: { name: 'The switch', color: '#4f6aa3' },
   stop: { name: 'Stops the cell', color: '#d9480f' },
   repair: { name: 'Repairs DNA', color: '#1971c2' },
   end: { name: 'Ends the cell', color: '#9c36b5' },

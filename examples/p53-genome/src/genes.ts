@@ -15,7 +15,7 @@ export async function readTable(url: string): Promise<Gene[]> {
     .trim()
     .split(/\r?\n/)
     .map((line) => line.split('\t'));
-  return rows.map((row) => Object.fromEntries(head.map((name, i) => [name, row[i]])));
+  return rows.map((row) => Object.fromEntries(head.map((name, i) => [name, row[i] ?? ''])));
 }
 
 function el<K extends keyof HTMLElementTagNameMap>(tag: K, className: string, ...children: (Node | string)[]) {

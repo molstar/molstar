@@ -69,13 +69,13 @@ export function siteSpec(all: Formats): string {
     const section = view.section('site', { of: site });
     const tracks = {
       loops: section.track('loops', { label: 'Loops' }),
-      buried: section.track('buried', { label: 'Covered by HER2', height: 30 }),
+      buried: section.track('buried', { label: 'Covered by HER2', height: 24 }),
       trastuzumab: section.track('trastuzumab', { label: 'Trastuzumab' }),
       pertuzumab: section.track('pertuzumab', { label: 'Pertuzumab' }),
     };
-    const shift = section.group('shift', { label: 'Moved from the Fab, Å' });
+    const shift = section.group('shift', { label: 'Moved from the Fab, Å', summary: 'none' });
     const moved = formats.filter((f) => f !== lead);
-    const shifts = moved.map(({ id, name }) => shift.track(id, { label: name, height: 18 }));
+    const shifts = moved.map(({ id, name }) => shift.track(id, { label: name, height: 15 }));
 
     Kinds.forEach((kind, i) => {
       const target = systemOf('trastuzumab', kind);

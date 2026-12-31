@@ -91,11 +91,21 @@ export function diagram(format: Format, on?: { point(part?: Part): void; press(p
       );
       const name = `${domain.of ?? ''} ${domain.kind}`.trim();
       if (seen) {
-        const said = { class: 'domain', role: 'button', tabindex: 0, 'aria-label': name };
+        const said = {
+          class: 'domain',
+          role: 'button',
+          tabindex: 0,
+          'aria-label': name,
+          'aria-pressed': false,
+          'data-place': `${part.chain.id}:${domain.from}-${domain.to}`,
+        };
         for (const [k, v] of Object.entries(said)) shape.setAttribute(k, `${v}`);
         shape.addEventListener('pointerenter', () => on.point(part));
         shape.addEventListener('pointerleave', () => on.point());
-        shape.addEventListener('click', () => on.press(part));
+        shape.addEventListener('click', (e) => {
+          e.stopPropagation();
+          on.press(part);
+        });
         shape.addEventListener('keydown', (e) => {
           const { key } = e as KeyboardEvent;
           if (key !== 'Enter' && key !== ' ') return;

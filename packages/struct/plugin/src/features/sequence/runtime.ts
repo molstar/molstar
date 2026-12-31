@@ -23,6 +23,7 @@ import {
   createSeqSpec,
   createSeqViewer,
   EditingProvider,
+  GroupsProvider,
   type EditContext,
   type EditRunOptions,
   type EditStep,
@@ -200,6 +201,8 @@ export class SequenceRuntime {
         { provider: SelectProvider, params: BandSelect },
         { provider: AddressingProvider },
         { provider: EditingProvider },
+        // (its headers are drawn for any spec with groups: a press on one folds it; its body loads with such a spec)
+        { provider: GroupsProvider },
       ],
       ports: { assets: () => ({ reader }) },
       history: () => history,

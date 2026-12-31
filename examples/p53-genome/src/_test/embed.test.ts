@@ -20,7 +20,9 @@ beforeEach(() => {
   document.body.innerHTML = /<body[^>]*>([\s\S]*)<script/.exec(read('../index.html').toString())![1];
   vi.stubGlobal('fetch', async (url: string | Request) => {
     const name = `${typeof url === 'string' ? url : url.url}`.split('/').pop();
-    return new Response(read(`../../../../data/examples/${name}`));
+    // (the entries of the PDB: any protein will do)
+    const here = /^(1tup|p53-|grch38)/.test(name!);
+    return new Response(read(`../../../../data/examples/${here ? name : '2ocj.bcif'}`));
   });
 });
 afterEach(async () => {
@@ -54,13 +56,26 @@ it("the ring, the molecule and the page's own list of genes, one with another", 
   expect(buttons).toHaveLength(12);
   expect(document.querySelectorAll('#genes section')).toHaveLength(5);
   const gene = buttons.find((b) => b.querySelector('.name')!.textContent === 'FAS')!;
+  // p53 on its DNA first; a gene brings its protein, and p53 is hidden
+  const legend = () => document.getElementById('legend')!.textContent;
+  await vi.waitFor(() => expect(legend()).toBe('p53DNAPDB 1TUP'));
   gene.click();
   expect(gene.getAttribute('aria-pressed')).toBe('true');
   expect(document.getElementById('about')!.textContent).toContain('tells the cell to end itself');
+  await vi.waitFor(() => expect(legend()).toBe('FasFADD, which passes it onPDB 3EZQ'));
+  const shown = () => {
+    const { scene } = plugin.models;
+    return scene.resolveStructures().refs.map((ref) => scene.get(ref)?.visible);
+  };
+  expect(shown().filter(Boolean)).toHaveLength(1);
+  // pressed again: back to p53, and the ring is still the ring
+  gene.click();
+  await vi.waitFor(() => expect(legend()).toBe('p53DNAPDB 1TUP'));
+  expect(sequence.source.value).toBe('svs');
   // (the chromosomes are a file too: there is a place to select once it is read)
   const band = await sequence.viewer();
   await vi.waitFor(() => {
-    gene.click();
+    if (gene.getAttribute('aria-pressed') !== 'true') gene.click();
     expect(band.selection.value.value.shown.parts[0]?.system).toContain('chr10');
   });
 

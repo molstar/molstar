@@ -142,14 +142,17 @@
         position: absolute;
         inset: 0 0 auto 0;
         display: flex;
-        align-items: center;
+        align-items: start;
         gap: 14px;
         padding: 10px 12px 8px 16px;
         color: #4c5870;
         font-size: 13px;
         pointer-events: none;
       }
-      .molecule figcaption span::before {
+      #legend {
+        display: grid;
+      }
+      #legend span[style]::before {
         content: '';
         display: inline-block;
         width: 9px;
@@ -227,8 +230,7 @@
         <figure class="molecule">
           <div id="molecule"></div>
           <figcaption>
-            <span style="--is: #6f86b3">p53, three copies</span>
-            <span style="--is: #e0a83c">DNA</span>
+            <div id="legend" aria-live="polite"></div>
             <button type="button" id="reset">Reset view</button>
           </figcaption>
         </figure>

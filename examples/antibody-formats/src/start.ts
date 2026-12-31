@@ -11,7 +11,7 @@ import { mountSequenceBand } from '@molstar/struct-viewer/ui';
 import { formatOf, siteSpec, systemOf } from './alignment.js';
 import { diagram } from './diagram.js';
 import { features } from './features.js';
-import { type Format, type Formats, Kinds, type Part, siteOf } from './formats.js';
+import { type Format, type Formats, Kinds, siteOf } from './formats.js';
 import { Molecules } from './molecules.js';
 
 /** Where a file of the page's data is: in a folder here, as well the address of a server. */
@@ -58,10 +58,27 @@ export async function start(file: (name: string) => string = fileOf) {
     await run('hover.set', { target: target || null, surface: 'page' });
   };
   // #endregion
-  const press = async ({ chain, domain }: Part) => {
-    const target = (await molecules.get(format)).at(chain.id, domain.from, domain.to);
-    await run('selection.set', { target });
+  // #region antibody-press
+  // pressed, it stays lit; pressed again, or anywhere beside, no more
+  let pressed = '';
+  const press = async (chain?: string, from = 0, to = from) => {
+    const next = chain ? `${chain}:${from}-${to}` : '';
+    if (!next || next === pressed) return void (await run('selection.clear'));
+    await run('selection.set', { target: (await molecules.get(format)).at(chain!, from, to) });
+    mark(next);
   };
+  // #endregion
+  const mark = (now: string) => {
+    pressed = now;
+    for (const domain of byId('drawing').querySelectorAll<SVGElement>('[data-place]'))
+      domain.setAttribute('aria-pressed', `${domain.dataset.place === now}`);
+  };
+  // (cleared in another way, by a key: the drawing follows)
+  const cleared = plugin.models.selection.summary.listen(({ empty }) => {
+    if (empty) mark('');
+  });
+  byId('drawing').onclick = () => void press();
+  const beside = plugin.on('click', ({ onNothing }) => void (onNothing && press()));
 
   const about = (fit?: { rmsd: number; paired: number }) => {
     const { name, what, about, target, note, entry, method } = format;
@@ -90,7 +107,7 @@ export async function start(file: (name: string) => string = fileOf) {
     // #region antibody-drawing
     const drawing = diagram(next, {
       point: (part) => void point(part?.chain.id, part?.domain.from, part?.domain.to),
-      press: (part) => void press(part),
+      press: ({ chain, domain }) => void press(chain.id, domain.from, domain.to),
     });
     byId('drawing').replaceChildren(drawing);
     // #endregion
@@ -136,12 +153,14 @@ export async function start(file: (name: string) => string = fileOf) {
     // (what is under the click itself: a finger points at nothing before it)
     const { left, top } = byId('alignment').querySelector('canvas')!.getBoundingClientRect();
     const hit = viewer.hit(e.clientX - left, e.clientY - top);
-    if (!hit) return;
+    // a header folds its tracks, by itself
+    if (hit?.target === 'group-header') return;
+    if (!hit) return void press();
     // in a format's track: that format is shown
     const of = formatOf(all, hit.layer);
     if (of && of !== format) await show(of);
     const at = residuesAt(hit);
-    if (at) await run('selection.set', { target: (await molecules.get(format)).at(at.chain, at.from, at.to) });
+    await press(at?.chain, at?.from, at?.to);
   });
 
   // every format lies as the reference does, so one side shows the site of each, its loops up as in the drawings
@@ -155,6 +174,8 @@ export async function start(file: (name: string) => string = fileOf) {
 
   const dispose = async () => {
     hovers();
+    cleared();
+    beside();
     band.dispose();
     await end();
   };

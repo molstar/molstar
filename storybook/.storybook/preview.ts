@@ -34,7 +34,7 @@ const preview: Preview = {
               'Comparing six antibody formats',
             ],
             'Publishing',
-            ['Send it, or put it on the web', 'Only what the app needs'],
+            ['Send it, or put it on the web', 'A page that opens fast'],
             'Templates',
             ['Places in a protein', 'A story in steps'],
           ],

@@ -30,6 +30,7 @@ export {
   NavigateProvider,
   SelectProvider,
 } from './behaviors/providers.js';
+export { GroupsProvider } from './behaviors/groups.js';
 export {
   type ChannelLook,
   type HostMap,

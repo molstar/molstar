@@ -26,7 +26,7 @@ const Folders: Readonly<Record<string, string>> = {
   'Your own data beside a structure': 'making-an-app',
   'Comparing six antibody formats': 'making-an-app',
   'Send it, or put it on the web': 'publishing',
-  'Only what the app needs': 'publishing',
+  'A page that opens fast': 'publishing',
 };
 
 /** To a page of this Storybook. */

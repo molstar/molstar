@@ -8,6 +8,7 @@ import { createStructCanvas } from '@molstar/struct-viewer/canvas';
 import { mountSequenceBand } from '@molstar/struct-viewer/ui';
 import { features } from './features.js';
 import { type Gene, GeneList, readTable } from './genes.js';
+import { Beside, colorOf, Proteins } from './proteins.js';
 import { genomeRing } from './ring.js';
 
 // #region files
@@ -32,11 +33,7 @@ export async function start(files: typeof Files = Files) {
   const { run } = plugin.commands;
 
   // #region load
-  await run('data.load-url', { url: files.structure });
-  await run('representation.color', { target: 'protein', color: '#6f86b3' });
-  await run('representation.color', { target: 'nucleic', color: '#e0a83c' });
-  await run('representation.hide', { target: 'water' });
-
+  // the ring first: with one there, a structure loaded later does not put its own letters in its place
   // (a SeqViewSpec made here has no address, so those in it are said in full)
   const full = (file: string) => new URL(file, document.baseURI).href;
   const spec = genomeRing({ genes: full(files.genes), chromosomes: full(files.chromosomes) });
@@ -46,11 +43,16 @@ export async function start(files: typeof Files = Files) {
   const ring = await plugin.models.sequence.viewer();
   // the page's own list, from the same table
   const genes = await readTable(files.genes);
-  const list = new GeneList(byId('genes'), byId('about'), genes, (gene) => choose(gene));
+  // (pressed again: back to p53)
+  const list = new GeneList(byId('genes'), byId('about'), genes, (gene) => choose(gene === chosen ? undefined : gene));
+  const proteins = new Proteins(plugin, { '1TUP': files.structure });
+  let chosen: Gene | undefined;
 
   // #region choose
   const choose = (gene?: Gene) => {
+    chosen = gene;
     list.show(gene);
+    void showProtein(gene ?? genes[0]);
     ring.selection.clear();
     if (!gene) return;
     const place = `(sequence :name ${gene.chromosome})/(range :from ${gene.start} :to ${gene.end})`;
@@ -67,12 +69,35 @@ export async function start(files: typeof Files = Files) {
   });
   // #endregion
 
-  const reset = () => run('camera.frame', { padding: -0.1 });
-  byId('reset').onclick = reset;
-  list.show();
+  /** The protein a gene makes, and what is what in the picture. */
+  const showProtein = async (gene: Gene) => {
+    const say = (...said: [words: string, color?: string][]) =>
+      byId('legend').replaceChildren(
+        ...said.map(([words, color]) => {
+          const line = Object.assign(document.createElement('span'), { textContent: words });
+          if (color) line.style.setProperty('--is', color);
+          return line;
+        }),
+      );
+    const own: [string, string] = [gene.protein, colorOf(gene)];
+    say(own, [`Loading ${gene.entry} …`]);
+    try {
+      if (!(await proteins.show(gene))) return;
+    } catch {
+      if (gene === (chosen ?? genes[0])) say(own, [`${gene.entry} could not be loaded. Press the gene to try again.`]);
+      return;
+    }
+    const beside = gene.beside.split(';').filter(Boolean);
+    say(own, ...beside.map((b): [string, string] => [b, b === 'DNA' ? Beside.DNA : Beside.other]), [
+      gene.entry.startsWith('AF-') ? `${gene.entry}, predicted` : `PDB ${gene.entry}`,
+    ]);
+    await reset(300);
+  };
+
+  const reset = (durationMs?: number) => run('camera.frame', { padding: 0.05, durationMs });
+  byId('reset').onclick = () => reset();
+  choose(genes[0]);
   await plugin.settle();
-  await reset();
-  choose(genes.find((g) => g.gene === 'CDKN1A'));
 
   const dispose = async () => {
     clicks();

@@ -4,7 +4,7 @@
  * @author David Sehnal <david.sehnal@gmail.com>
  */
 
-// The app of the guide "Only what the app needs", as its slides use it: the article behind its still, or one of the pages
+// The app of the guide "A page that opens fast", as its slides use it: the article behind its still, or one of the pages
 // whose picture is drawn at once.
 
 import helix from 'virtual:packed-app/double-helix';
