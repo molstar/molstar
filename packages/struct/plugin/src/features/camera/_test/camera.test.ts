@@ -5,7 +5,7 @@
  */
 
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
-import { Vec3 } from '@molstar/core/math/linear-algebra';
+import { Mat4, Vec3 } from '@molstar/core/math/linear-algebra';
 import { Camera } from '@molstar/graphics/canvas3d/camera';
 import { load1cbs, type SceneTestPlugin, sceneFeatures, sceneTestPlugin } from '../../../models/_test/scene-fixture.js';
 import { Snapshots } from '../../snapshots/index.js';
@@ -224,6 +224,32 @@ describe('the camera commands', () => {
       await check();
       // in the middle of what it frames there is nothing to see
       await expect(p.run('camera.frame', { padding: -1 })).rejects.toThrow();
+    } finally {
+      detach();
+    }
+  });
+
+  it('a moved structure is framed where it is: a target in it, padded or not, with a view and headless', async () => {
+    const camera = async () => (await p.run<CameraState>('camera.snapshot')).data!;
+    const frame = async (args: object) => {
+      await p.run('camera.frame', { durationMs: 0, ...args });
+      return Vec3.create(...(await camera()).target);
+    };
+    const target = 'ligand';
+    const before = await frame({ target });
+    const all = await frame({});
+    const by = Vec3.create(200, -40, 15);
+    await p.run('structure.transform', { structure: one.structure, matrix: Mat4.fromTranslation(Mat4(), by) });
+    const moved = (from: Vec3) => Vec3.add(Vec3(), from, by);
+    const check = async () => {
+      for (const padding of [undefined, 0.5, -0.5])
+        expect(Vec3.distance(await frame({ target, padding }), moved(before))).toBeLessThan(0.01);
+    };
+    await check();
+    expect(Vec3.distance(await frame({}), moved(all))).toBeLessThan(0.01);
+    attach();
+    try {
+      await check();
     } finally {
       detach();
     }

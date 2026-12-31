@@ -13,6 +13,7 @@ import { Sphere3D } from '@molstar/core/math/geometry';
 import type { StateObjectCell } from '@molstar/core/state';
 import { Loci } from '@molstar/model/model/loci';
 import { StructureElement } from '@molstar/model/model/structure/structure/element';
+import { placedLoci } from '../../engine/decorators.js';
 import type { Ref } from '../../models/scene-types.js';
 import { isCodedError } from '../../reporting/errors.js';
 import type { TargetInput } from '../../selection/types.js';
@@ -62,7 +63,7 @@ export function placeFrom(
   if (r && atoms) {
     reprs = under.structures(new Set(r.loci.keys()));
     for (const l of r.loci.values()) {
-      if (!StructureElement.Loci.isEmpty(l)) around = grow(around, StructureElement.Loci.getBoundingSphere(l));
+      if (!StructureElement.Loci.isEmpty(l)) around = grow(around, Loci.getBoundingSphere(placedLoci(ctx.engine, l))!);
     }
   }
   for (const [ref, part] of nodes) {

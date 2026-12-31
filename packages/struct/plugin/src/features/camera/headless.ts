@@ -17,6 +17,7 @@ import { Grid } from '@molstar/model/model/volume/grid';
 import type { PluginContext } from '@molstar/engine/context';
 import { DefaultCameraFocusOptions } from '@molstar/engine/state/manager/camera';
 import { PluginStateObject } from '@molstar/engine/state/objects';
+import { placedLoci } from '../../engine/decorators.js';
 
 export { changeCameraRotation, structureLayingTransform } from '@molstar/engine/state/manager/focus-camera/orient-axes';
 export type { CameraState } from './model.js';
@@ -24,14 +25,14 @@ export type { CameraState } from './model.js';
 export type FramedEngine = PluginContext;
 
 /**
- * The spheres `camera.frame` frames: those of `loci`, else every structure's (not its components', inside it), else,
- * with no structure, every volume's.
+ * The spheres `camera.frame` frames, each where it is drawn (moved, superposed): those of `loci`, else every
+ * structure's (not its components', inside it), else, with no structure, every volume's.
  */
 export function frameSpheres(engine: PluginContext, loci: readonly Loci[] | undefined): Sphere3D[] {
   const spheres: Sphere3D[] = [];
   if (loci) {
     for (const l of loci) {
-      const s = Loci.getBoundingSphere(l);
+      const s = Loci.getBoundingSphere(placedLoci(engine, l));
       if (s) spheres.push(s);
     }
     return spheres;
@@ -40,7 +41,8 @@ export function frameSpheres(engine: PluginContext, loci: readonly Loci[] | unde
   for (const cell of cells.values()) {
     if (!PluginStateObject.Molecule.Structure.is(cell.obj) || cell.obj.data.elementCount === 0) continue;
     if (PluginStateObject.Molecule.Structure.is(cells.get(cell.transform.parent)?.obj)) continue;
-    spheres.push(cell.obj.data.boundary.sphere);
+    const { data } = cell.obj;
+    spheres.push((engine.helpers.substructureParent.get(data)?.obj?.data ?? data).boundary.sphere);
   }
   if (spheres.length) return spheres;
   // a map moved or drawn at several places is a decorator's on the one read, as its custom properties are: the last of

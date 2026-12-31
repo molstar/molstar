@@ -11,7 +11,7 @@
 import { printSexpr } from '@molstar/core/repr/codecs/sexpr';
 import type { Node, Value } from '@molstar/core/repr/tree';
 import { describe, expect, it } from 'vitest';
-import { checkSeqSpec, createSeqSpec, specBounds, theme } from '../index.js';
+import { checkSeqSpec, createSeqSpec, measure, specBounds, theme } from '../index.js';
 
 function spec(color: unknown, more: { scale?: boolean; type?: string; channel?: string } = {}) {
   const b = createSeqSpec();
@@ -112,5 +112,28 @@ describe('the builder’s theme forms', () => {
     const n = spec('#ff0000', { scale: true });
     const views = n.children!.find((c) => c.kind === 'views')!;
     expect(views.children!.map((c) => `${c.kind}:${c.id}`)).toContain('scale:cons');
+  });
+});
+
+describe("the measures of an alignment's rows", () => {
+  it('the builder has each, as the language reads it', () => {
+    const colors: Value[] = [
+      theme.rules([theme.rule([theme.eq(measure.matchesReference(), 1)], '#eeeeee')], '#ffbf5e'),
+      theme.rules([theme.rule([theme.ge(measure.share({ gaps: 'ignore', by: 'group' }), 0.5)], '#eeeeee')]),
+      theme.rules([theme.rule([theme.ge(measure.identity(), 0.5)], '#eeeeee')]),
+    ];
+    for (const color of colors) {
+      const b = createSeqSpec();
+      const aln = b.data.alignment('aln', {
+        alphabet: 'protein',
+        rows: { label: ['a', 'b'], letters: ['MEEP', 'ME-P'] },
+        reference: 'a',
+      });
+      b.views.view('main', (view) => {
+        view.section('s', { of: aln }).track('t').layer('l', { type: 'rows', data: aln, color });
+      });
+      expect(checkSeqSpec(b.build()).filter((i) => i.severity === 'error')).toEqual([]);
+    }
+    expect(printSexpr(measure.share({ by: 'group' }))).toBe('(share :by group)');
   });
 });
