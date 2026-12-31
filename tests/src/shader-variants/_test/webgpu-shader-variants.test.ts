@@ -6,24 +6,37 @@
  */
 
 import { describe, expect, it } from 'vitest';
+import { getWgslKernelNames } from '@molstar/graphics/gl/webgpu/shader/kernels';
+import { getWgslProgramNames } from '@molstar/graphics/gl/webgpu/shader/programs';
 import {
   buildSources,
   compileSource,
+  getKernelRequests,
   MVSDocuments,
   prepareAllKernels,
-  recordCompiles,
   SourceNames,
   walkVariants,
 } from '../matrix.js';
+import { WebGPUPrograms } from '../programs.js';
 import { createVariantPlugin, listMVSDocuments, readRepositoryFile, WebGPU } from './node.js';
-
-/** Programs Node has no means for: SMAA reads its lookup tables as `HTMLImageElement`s (checked in the browser) */
-const NodeUnsupported = new Set(['smaa-edges', 'smaa-weights', 'smaa-blend']);
 
 const takeErrors = (graphics: unknown) => (graphics as { takeErrors?: () => string[] }).takeErrors?.() ?? [];
 
 // Minutes per source: on demand only (`SHADER_VARIANTS=1 pnpm native:run -- pnpm test:unit tests/src/shader-variants`)
 const OnDemand = process.env.SHADER_VARIANTS === '1';
+
+// Nothing compiled, so with every change: a program or kernel added without a place in the sweep is found here, not by
+// the next run on demand
+describe('the names of the shader variants on WebGPU', () => {
+  it('have every registered kernel', () => {
+    const requested = new Set(getKernelRequests().map((r) => r.code.name));
+    expect(getWgslKernelNames().filter((name) => !requested.has(name))).toEqual([]);
+  });
+
+  it('have every registered program', () => {
+    expect([...WebGPUPrograms].sort()).toEqual(getWgslProgramNames().sort());
+  });
+});
 
 describe.skipIf(!OnDemand)('shader variants', () => {
   it('read every MolViewSpec document of the repository', () => {
@@ -41,15 +54,13 @@ describe.skipIf(!OnDemand || !WebGPU)('shader variants on WebGPU', () => {
   it.each(SourceNames)(
     '%s compile cleanly',
     async (name) => {
-      const { plugin, dispose } = await createVariantPlugin({ webgpu: WebGPU! }, 'webgpu');
+      const { plugin, record, dispose } = await createVariantPlugin({ webgpu: WebGPU! }, 'webgpu');
       try {
         const { graphics } = plugin.canvas3d!;
-        const record = recordCompiles(graphics);
         const sources = await buildSources(plugin, readRepositoryFile);
         console.log(await compileSource(plugin, sources.find((s) => s.name === name)!, record.count));
         expect(await record.problems()).toEqual([]);
         expect(takeErrors(graphics)).toEqual([]);
-        record.stop();
       } finally {
         dispose();
       }
@@ -58,24 +69,21 @@ describe.skipIf(!OnDemand || !WebGPU)('shader variants on WebGPU', () => {
   );
 
   it('kernels compile cleanly', async () => {
-    const { plugin, dispose } = await createVariantPlugin({ webgpu: WebGPU! }, 'webgpu');
+    const { plugin, record, dispose } = await createVariantPlugin({ webgpu: WebGPU! }, 'webgpu');
     try {
       const { graphics } = plugin.canvas3d!;
-      const record = recordCompiles(graphics);
       await prepareAllKernels(graphics);
       expect(await record.problems()).toEqual([]);
       expect(takeErrors(graphics)).toEqual([]);
-      record.stop();
     } finally {
       dispose();
     }
   }, 120_000);
 
   it('cover every program and kernel', async () => {
-    const { plugin, dispose } = await createVariantPlugin({ webgpu: WebGPU! }, 'webgpu');
+    const { plugin, record, dispose } = await createVariantPlugin({ webgpu: WebGPU! }, 'webgpu');
     try {
       const { graphics } = plugin.canvas3d!;
-      const record = recordCompiles(graphics);
       const walk = await walkVariants(plugin, readRepositoryFile, record.count);
       await prepareAllKernels(graphics);
 
@@ -89,8 +97,9 @@ describe.skipIf(!OnDemand || !WebGPU)('shader variants on WebGPU', () => {
         `shader variants on WebGPU\n  ${walk.summary.join('\n  ')}\n  first by preparing: ${byPrepare.join(', ')}; ` +
           `first by drawing: ${byFrames.join(', ')}`,
       );
-      expect(record.uncovered().filter((name) => !NodeUnsupported.has(name))).toEqual([]);
-      record.stop();
+      expect(record.uncovered()).toEqual([]);
+      expect(await record.problems()).toEqual([]);
+      expect(takeErrors(graphics)).toEqual([]);
     } finally {
       dispose();
     }

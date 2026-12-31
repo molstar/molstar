@@ -36,6 +36,7 @@ import {
   ProgramStatusUnused,
 } from '../runtime-program.js';
 import type { DefineValues, ShaderCode } from '../shader-code.js';
+import { isDefineIgnored } from './shader-code.js';
 import type { RenderableSchema } from '../renderable/schema.js';
 import { asGLRenderbuffer, createRenderbuffer, type GLRenderbuffer } from './renderbuffer.js';
 import {
@@ -65,6 +66,7 @@ import {
   type TextureType,
 } from '../texture.js';
 import { ValueCell } from '@molstar/core/util';
+import { Compile, type CompileJob } from '../compile-job.js';
 import { createPendingWork } from '../pending-work.js';
 import { type VertexArray, createVertexArray } from './vertex-array.js';
 import {
@@ -93,6 +95,9 @@ function defineValueHash(v: boolean | number | string): number {
 
 /** The largest shared quad index buffer (`quad-indices.ts`): WebGL buffers are sized by the driver */
 const QuadIndicesMaxBytes = 2 ** 31;
+
+/** How often a program linking in idle time is asked for */
+const IdlePollMs = 16;
 
 function wrapCached<T extends Resource>(resourceItem: ReferenceItem<T>) {
   const wrapped = {
@@ -153,8 +158,9 @@ export interface WebGLResources extends GraphicsResources {
 
   destroy: () => void;
   /**
-   * Lets go of what holds the resources from outside (the runtime programs' listener), without destroying them: a lost
-   * context's, whose objects are gone with it (`destroy({ lost: true })`), so that it can be collected
+   * Lets go of what holds the resources from outside (the runtime programs' listener, the timers of programs that link),
+   * without destroying them: a lost context's, whose objects are gone with it (`destroy({ lost: true })`), so that it can
+   * be collected
    */
   detach: () => void;
 }
@@ -253,10 +259,80 @@ export function createResources(
     if (!extensions.parallelShaderCompile || program.isCompiled()) return;
     compilingPrograms.add(program);
     if (compiled) return;
-    pending.track(new Promise<void>((resolve) => (compiled = resolve)), 'programs');
+    pending.track(new Promise<void>((resolve) => (compiled = resolve)), 'programs', { compiles: true });
     setTimeout(pollCompiling, 0);
   }
+
+  /** what `collectCompiles` collects, while its plan runs */
+  let collecting: CompileJob[] | undefined;
+  /** the programs with a job, by id, until it is done or dropped */
+  const linkJobs = new Set<number>();
+  /**
+   * Programs made while collecting that no frame asked for yet, by id: not pending, or the frames would link and wait
+   * for them (`linkPrograms`, `finalizePrograms`)
+   */
+  const plannedPrograms = new Map<number, Program>();
+  /** What a frame asks for is no longer only planned: pending, as if made now */
+  function usePlanned(id: number, name: string) {
+    const program = plannedPrograms.get(id);
+    if (!program) return;
+    plannedPrograms.delete(id);
+    addProgram(program, name);
+  }
+  /**
+   * Links; a runtime program that cannot be (a directive not known) by its status (`getProgramStatus`), not a throw: its
+   * code is not the app's to fix at runtime. Returns whether it is linked
+   */
+  function tryLink(program: Program, name: string) {
+    try {
+      program.link();
+      return true;
+    } catch (e) {
+      if (!getRuntimeProgramSources(name)) throw e;
+      programFailures.set(name, e instanceof Error ? e.message : String(e));
+      return false;
+    }
+  }
+  /** Links `program` as pending work, or as a job where compiles are collected */
+  function requestLink(program: Program) {
+    if (!collecting) {
+      program.link();
+      trackCompiling(program);
+      return;
+    }
+    const { id } = program;
+    if (program.isLinked() || linkJobs.has(id)) return;
+    linkJobs.add(id);
+    const forget = () => void linkJobs.delete(id);
+    collecting.push(
+      new Compile(`program ${id} (${program.variant})`, () => linkInIdleTime(program).finally(forget), forget),
+    );
+  }
+  /** Linked without a frame waiting: asked for less often than a frame's (`pollCompiling`) */
+  async function linkInIdleTime(program: Program) {
+    if (!tryLink(program, programNames.get(program.id) ?? '')) return;
+    await new Promise<void>((resolve) => {
+      const poll = () => {
+        // (forgotten: the context lost, its programs unknown to the one restored)
+        if (!linkJobs.has(program.id) || program.isCompiled()) resolve();
+        else setTimeout(poll, IdlePollMs);
+      };
+      setTimeout(poll, IdlePollMs);
+    });
+  }
+  /** Pending until ready: a graphics program linked as frames need it, a compute program at once */
+  function addProgram(program: Program, name: string) {
+    if (program.variant !== 'compute') {
+      pendingPrograms.add(program);
+    } else if (tryLink(program, name) && getRuntimeProgramSources(name)) {
+      // a runtime program's compile is pending work: drawn once compiled (an image pass waits), no frame blocks on it
+      trackCompiling(program);
+    }
+  }
+
   function clearCompiling() {
+    linkJobs.clear();
+    plannedPrograms.clear();
     compilingPrograms.clear();
     compiled?.();
     compiled = undefined;
@@ -282,7 +358,7 @@ export function createResources(
 
   /** the programs by name (`ShaderCode.name`), for their status (`getProgramStatus`) */
   const programsByName = new Map<string, Set<Program>>();
-  const programNames = new Map<Program, string>();
+  const programNames = new Map<number, string>();
   /** what a program of a name could not be made of (its source not preprocessed: a directive it does not know) */
   const programFailures = new Map<string, string>();
   // a runtime program removed (its last use released): its failure forgotten with it; its linked programs stay in the
@@ -296,6 +372,9 @@ export function createResources(
     if (!programs || programs.size === 0) return ProgramStatusUnused;
     let compiling = false;
     for (const p of programs) {
+      // (what asks for its status draws nothing until it is ready: nothing else would ask for a planned one)
+      if (collecting) requestLink(p);
+      else usePlanned(p.id, shaderCode.name);
       // linked in the background (parallel compile): finalized once done, without waiting
       if (!p.isCompiled() || !p.finalize(false)) {
         compiling = true;
@@ -304,6 +383,8 @@ export function createResources(
       const errors = p.getErrors();
       if (errors) return { state: 'error', errors };
     }
+    const linkFailure = programFailures.get(shaderCode.name);
+    if (linkFailure !== undefined) return { state: 'error', errors: [{ message: linkFailure }] };
     return compiling ? ProgramStatusCompiling : ProgramStatusReady;
   }
 
@@ -312,7 +393,7 @@ export function createResources(
       const array = [props.shaderCode.id];
       const variant = (props.defineValues.dRenderVariant?.ref.value || '') as string;
       Object.keys(props.defineValues).forEach((k) => {
-        if (!props.shaderCode.ignoreDefine?.(k, variant, props.defineValues)) {
+        if (!isDefineIgnored(props.shaderCode, k, variant, props.defineValues)) {
           array.push(hashString(k), defineValueHash(props.defineValues[k].ref.value));
         }
       });
@@ -324,7 +405,7 @@ export function createResources(
     (props: ProgramProps) => {
       let program: Program;
       try {
-        program = createProgram(gl, state, extensions, parameters, getShader, props, uniformBlocks);
+        program = createProgram(gl, state, extensions, parameters, getShader, props, uniformBlocks, !!collecting);
       } catch (e) {
         if (!getRuntimeProgramSources(props.shaderCode.name)) throw e;
         // its status (`getProgramStatus`), not a throw: a runtime program's code is not the app's to fix at runtime, and
@@ -334,25 +415,21 @@ export function createResources(
         const variant = (props.defineValues.dRenderVariant?.ref.value || '') as string;
         program = createFailedProgram(variant, [{ message }]);
       }
-      if (program.variant !== 'compute') {
-        pendingPrograms.add(program);
-      } else if (getRuntimeProgramSources(props.shaderCode.name)) {
-        // a runtime program's compile is pending work: drawn once compiled (an image pass waits), no frame blocks on it
-        trackCompiling(program);
-      }
+      if (collecting) plannedPrograms.set(program.id, program);
+      else addProgram(program, props.shaderCode.name);
       const wrapped = wrap('program', program);
       const { name } = props.shaderCode;
       let named = programsByName.get(name);
       if (!named) programsByName.set(name, (named = new Set()));
       named.add(wrapped);
-      programNames.set(wrapped, name);
+      programNames.set(wrapped.id, name);
       return wrapped;
     },
     (program: Program) => {
       pendingPrograms.delete(program);
-      const name = programNames.get(program);
+      const name = programNames.get(program.id);
       if (name !== undefined) {
-        programNames.delete(program);
+        programNames.delete(program.id);
         const named = programsByName.get(name);
         named?.delete(program);
         if (named?.size === 0) programsByName.delete(name);
@@ -480,7 +557,9 @@ export function createResources(
     },
     renderPassAttachments: (color, depth) => createBackendRenderPassAttachments(attachmentsBackend, color, depth),
     program: (defineValues: DefineValues, shaderCode: ShaderCode, schema: RenderableSchema) => {
-      return wrapCached(programCache.get({ defineValues, shaderCode, schema }));
+      const item = programCache.get({ defineValues, shaderCode, schema });
+      if (!collecting) usePlanned(item.value.id, shaderCode.name);
+      return wrapCached(item);
     },
     getProgramStatus,
     renderbuffer: (format: RenderbufferFormat, attachment: RenderbufferAttachment, width: number, height: number) => {
@@ -561,17 +640,39 @@ export function createResources(
     linkPrograms: (variants?: ProgramVariant[]) => {
       for (const p of pendingPrograms) {
         if (variants && !variants.includes(p.variant)) continue;
-        p.link();
-        trackCompiling(p);
+        requestLink(p);
       }
     },
     preparePipelines: (requests: Iterable<PipelineRequest>) => {
       for (const { item, variant } of requests) {
-        const program = (item as RenderItem<ProgramVariant>).getProgram(variant) as Program;
-        program.link();
-        trackCompiling(program);
+        requestLink((item as RenderItem<ProgramVariant>).getProgram(variant) as Program);
       }
-      return pending.whenReady();
+      return collecting ? Promise.resolve() : pending.whenReady();
+    },
+    arePipelinesReady: (requests: Iterable<PipelineRequest>) => {
+      for (const { item, variant } of requests) {
+        const program = (item as RenderItem<ProgramVariant>).getProgram(variant) as Program;
+        // compiled is enough: a program is finalized only as it is first drawn with
+        if (!program.isReady() && !(program.isLinked() && program.isCompiled())) return false;
+      }
+      return true;
+    },
+    get isCollecting() {
+      return !!collecting;
+    },
+    collectCompiles: (plan: () => void) => {
+      const jobs: CompileJob[] = [];
+      collecting = jobs;
+      try {
+        plan();
+      } catch (e) {
+        // else later plans take them for asked for
+        for (const job of jobs) job.drop();
+        throw e;
+      } finally {
+        collecting = undefined;
+      }
+      return jobs;
     },
     finalizePrograms: (variants?: ProgramVariant[], isSynchronous?: boolean) => {
       let isReady = true;
@@ -611,7 +712,11 @@ export function createResources(
       return linkStatus;
     },
 
-    detach: () => removeRuntimePrograms(),
+    detach: () => {
+      removeRuntimePrograms();
+      // the polls ended: the canvas's restored context knows none of these programs
+      clearCompiling();
+    },
     destroy: () => {
       removeRuntimePrograms();
       programFailures.clear();

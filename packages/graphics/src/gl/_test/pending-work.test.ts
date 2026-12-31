@@ -47,6 +47,23 @@ describe('pending work', () => {
     expect(pending.isReady()).toBe(true);
   });
 
+  it('tells the compiles from the other work', async () => {
+    const pending = createPendingWork();
+    const image = deferred();
+    const compile = deferred();
+    pending.track(image.promise, 'an image');
+    expect(pending.isCompiling).toBe(false);
+    pending.track(compile.promise, 'a pipeline', { compiles: true });
+    expect(pending.isCompiling).toBe(true);
+    const compiled = pending.whenCompiled();
+    compile.reject(new Error('failed'));
+    await compiled;
+    expect(pending.isCompiling).toBe(false);
+    expect(pending.isReady()).toBe(false);
+    image.resolve();
+    await pending.whenReady();
+  });
+
   it('emits settled per tracked promise', async () => {
     const pending = createPendingWork();
     let count = 0;

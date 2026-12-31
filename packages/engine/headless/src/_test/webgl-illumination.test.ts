@@ -14,6 +14,7 @@ import {
   BlackWhiteRed,
   Bonded,
   Coarse,
+  createTicks,
   expectDarkBacks,
   expectDarkSides,
   expectDenoisedImage,
@@ -92,6 +93,33 @@ describe.skipIf(!glModule)('illumination on WebGL', { tags: ['medium'] }, () => 
       expectUnoccluded(pixels);
     });
   }
+
+  it('stays on where props change or objects are added while other work is pending', async (ctx) => {
+    await traceAtoms(plugin, BlackWhiteRed, { rays: 1, denoise: true });
+    const canvas = plugin.canvas3d!;
+    if (!canvas.accumulation) skip(ctx);
+    const { tick } = createTicks(plugin);
+    const draw = () => {
+      canvas.requestDraw();
+      tick();
+    };
+    let loaded = () => {};
+    const loading = new Promise<void>((resolve) => (loaded = resolve));
+    try {
+      // drawn without it before: what that draws with is there
+      for (const enabled of [false, true]) {
+        canvas.setProps({ illumination: { ...canvas.props.illumination, enabled } });
+        for (let i = 0; i < 3; ++i) draw();
+      }
+      expect(canvas.accumulation!.done).toBeGreaterThan(0);
+      void canvas.graphics.resources.pending.track(loading, 'an image that takes long');
+      canvas.setProps({ transparentBackground: !canvas.props.transparentBackground });
+      draw();
+      expect(canvas.accumulation!.done).toBeGreaterThan(0);
+    } finally {
+      loaded();
+    }
+  });
 
   it('does not occlude a lone atom by its own facets where its mesh is coarse', async (ctx) => {
     const atom = { position: [0, 0, 0], color: Color(0x804020) } as const;

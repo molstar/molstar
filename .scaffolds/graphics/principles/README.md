@@ -104,11 +104,14 @@ them.
   each what an update, one that fails, a clip, letting go, an image and an export find and do: a test each where that is
   not nothing. A random test draws the area's own special values too: never, always, 0, the
   largest. A change to what is culled, or to the room of its lists, has its first frames after a jump compared, on a
-  freshly loaded page, with later ones of the same view. Why: a fix passed its tests and changed nothing in the app;
+  freshly loaded page, with later ones of the same view. A change to what is compiled when, or to what waits for it, is
+  looked at frame by frame with the compiles held back past every limit (a second), and its test holds them back
+  (`holdPipelines`) and counts the draws skipped. Why: a fix passed its tests and changed nothing in the app;
   "made, not drawn yet", which no other update knew of, was most of what two reviews of work cut into turns found;
   three rounds of review each found one more update that left bounds or a grid behind; 1,200 random sets of ranges
   passed while one never drawn left a hole; a page that had shown every view once kept the room that made, and hid
-  copies missing from a first frame.
+  copies missing from a first frame; a first use was timed to its first frame, and
+  that frame was black.
 - **A bound states the figures it stands between** {#graphics-bound-figures}: a test's threshold has beside it the
   figure measured with the change and the one without; a figure of error names its reference, and the reference goes
   through nothing that is judged, nor has a limit of its method (a ray's reach, its steps): where one is kept, the
@@ -142,12 +145,14 @@ them.
   puts the contested part on a side branch with its figures and reports; one review a lane, and one of its fixes where
   they touch what is drawn, for what they broke alone (not of tests or notes): an older fault goes to the package's
   TODO, unfixed, and where the fixes made faults still, the work stops, the area being too complex, and a
-  simplification is proposed before anything else; questions batched at the gate; short records (a findings row a lane,
-  a brief under 400 words). A lane still stops for a copy missing, a public API, a loosened check or a refused step.
+  simplification is proposed before anything else; what is written after that and changes what is drawn, or when (a fix
+  from the author's look), gets one review before the last gate; questions batched at the gate; short records (a
+  findings row a lane, a brief under 400 words). A lane still stops for a copy missing, a public API, a loosened check or a refused step.
   Why: the full loop was slow and detailed at the wrong time; this one ran a whole work with no regression traced to
   it. Fix rounds were left out at first: 8 of some 20 defects a work's reviews found were in the fixes before. Reviewed
   till one found nothing, they went on for 13 rounds, each older fault fixed giving the next its findings; one number
-  in place of a dozen answers ended them.
+  in place of a dozen answers ended them. A fix from the author's look passed every lane
+  with three faults in it.
 - **Gates run what their stage reached** (tightens the method's Gates): a gate runs the checks its stage's changes
   reach on the merged tree, widened to the consumers of a changed export; the full set (every package's quick lane,
   the heavy lane, every Dawn file) runs once, at the close, slow suites split into parts run at once, each short of

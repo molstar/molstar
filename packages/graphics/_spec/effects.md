@@ -290,6 +290,13 @@ surface is lit with, so a surface nothing occludes looks as it is shaded.
     hundreds of Å, but they stand close, and a ray starts at one. Chosen by the same views; a thicker front and a higher
     factor do much the same, so only one of them is a param.
   - It is that of one content, the one that hides most (`getSceneOccluder`). All else drawn is a front as thick.
+  - The program reads its cells only where the scene has one (`dDensityGrid`, `sceneMayHaveOccluder`), and from the
+    first frame so drawn on, a grid or not. Why: put in place in every call of `rayMarch` it is more than half of the
+    program's compile time (1.3 s against 0.6 s), which every scene paid at illumination's first use; kept, no frame
+    waits for a program as grids come and go. The scene's, not the frame's: a grid that hides nothing now (its object
+    hidden) would else have the plan compile one program and the frame want the other.
+  - A grid that comes to a view being traced is left out, its input drawn as without one, until that program is compiled
+    (`TracingPass.isGridAwaited`); the view is then traced anew. Why: a trace skipped is an image without its light.
   - What the content does not draw stops nothing: what is clipped away, and what is nearer or farther than it is drawn.
   - The input decides, for all its iterations (`TracingHistory.occluder`). Why: no average is of two kinds of light. An
     image keeps the grid there was as it began, for all its tiles (`ImagePass.setOccluder`): the canvas draws meanwhile.

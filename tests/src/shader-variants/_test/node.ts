@@ -17,7 +17,9 @@ import { HeadlessPluginContext } from '@molstar/engine-headless/context';
 import type { ExternalModules } from '@molstar/engine-headless/screenshot';
 import { DefaultPluginSpec } from '@molstar/engine/default-spec';
 import { PluginSpec } from '@molstar/engine/spec';
-import type { ReadFile } from '../matrix.js';
+import { Canvas3DContext } from '@molstar/graphics/canvas3d/canvas3d';
+import { vi } from 'vitest';
+import { type CompileRecord, type ReadFile, recordCompiles } from '../matrix.js';
 
 // The Node side of the shader variants: the repository's files, a headless plugin,
 // the optional native modules. Test helpers, not a test file itself.
@@ -70,7 +72,8 @@ export const GL = (() => {
 /**
  * A headless plugin with the MolViewSpec runtime (for its documents) on `backend`, its canvas large enough for every
  * level of the blurs and pyramids; with a font that draws nothing (labels draw their glyphs with a 2D canvas, which
- * Node has not, and only the programs matter here). `dispose` releases both
+ * Node has not, and only the programs matter here); and the record of what its context compiles, from before the canvas
+ * makes its passes (WebGL compiles their programs with them). `dispose` releases all
  */
 export async function createVariantPlugin(modules: ExternalModules, backend: 'webgl' | 'webgpu') {
   const context = {
@@ -80,6 +83,12 @@ export async function createVariantPlugin(modules: ExternalModules, backend: 'we
     getImageData: (_x: number, _y: number, w: number, h: number) => ({ data: new Uint8ClampedArray(w * h * 4) }),
   };
   setCanvasModule({ createCanvas: () => ({ getContext: () => context }) });
+  const { fromGraphicsWithoutCanvas } = Canvas3DContext;
+  let record: CompileRecord | undefined;
+  const spy = vi.spyOn(Canvas3DContext, 'fromGraphicsWithoutCanvas').mockImplementation((graphics, ...args) => {
+    record = recordCompiles(graphics);
+    return fromGraphicsWithoutCanvas(graphics, ...args);
+  });
   const spec = DefaultPluginSpec();
   const plugin = await HeadlessPluginContext.create(
     modules,
@@ -91,10 +100,15 @@ export async function createVariantPlugin(modules: ExternalModules, backend: 'we
     { width: 256, height: 256 },
     { backend },
   );
+  spy.mockRestore();
+  if (!record) throw new Error('the headless canvas made its context another way: nothing recorded');
+  const recorded = record;
   await plugin.init();
   return {
     plugin,
+    record: recorded,
     dispose: () => {
+      recorded.stop();
       plugin.dispose();
       setCanvasModule(undefined);
       clearFontAtlasCache();

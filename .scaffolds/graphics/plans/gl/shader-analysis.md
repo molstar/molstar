@@ -9,10 +9,14 @@
   pursued).
 - **Layout** (`tests/src/shader-variants/`, the `tests` package: Node and the browser share it):
   - `matrix.ts`: the sources (`buildSources`), one source compiled alone (`compileSource`: its precompile list, then its
-    props as frames of the real scene, `prepareFrames`), all of them for coverage (`walkVariants`), the kernels
-    (`prepareAllKernels`), and what a context compiles (`recordCompiles`: WebGPU, Tint's messages of every shader module
-    and the pipelines; WebGL, every program asked for and the compile and link logs, queried late so that compiling
-    stays parallel). Files through a reader (Node: the file system; the browser: the served repository);
+    props as frames of the real scene, `prepareFrames`), every program once for coverage (`walkVariants`: without the
+    define axes, the canvas options with one object a kind), the kernels (`prepareAllKernels`), and what a context
+    compiles from its start on (`recordCompiles`: WebGPU, Tint's messages of every shader module and the pipelines;
+    WebGL, every program asked for and the compile and link logs, queried late so that compiling stays parallel). Files
+    through a reader (Node: the file system; the browser: the served repository);
+  - `feature-scene.ts`: the scene of what no other source draws (splats, clip ghosts, the occluder grid, the farthest
+    backs' levels; for WebGL a direct volume and smoothed surface colors, which its precompiling has not), drawn too;
+    `programs.ts`: the programs' names, held against the registered ones by the quick lane, as the kernels are;
   - `_test/`: Dawn (`webgpu-shader-variants.test.ts`) and native `gl` (`webgl-shader-variants.test.ts`), a test per
     source (`-t '<source>'` runs one), the kernels, the coverage. On demand only, never in a lane or CI (minutes per
     source): `SHADER_VARIANTS=1 pnpm native:run -- pnpm test:unit tests/src/shader-variants`;

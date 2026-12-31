@@ -88,6 +88,9 @@ const Isolated = new Set([
   'packages/struct/plugin/src/session/_test/kinds.test.ts',
   // lists every registered provider: another file's registrations are listed too
   'cli/state-docs/src/_test/state-docs.test.ts',
+  // compare the registered programs with those the sweep names: an extension's tests register its own
+  'tests/src/shader-variants/_test/webgl-shader-variants.test.ts',
+  'tests/src/shader-variants/_test/webgpu-shader-variants.test.ts',
   // spies on `Vec3.orthogonalize` before `curve-segment.ts` loads and keeps it in a constant
   'packages/graphics/src/repr/structure/visual/util/polymer/_test/cartoon-geometry.test.ts',
 ]);

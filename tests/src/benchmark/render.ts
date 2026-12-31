@@ -301,7 +301,7 @@ export async function getScene(id: string, graphics: GraphicsContext, input: Ren
   canvas.style.height = `${height}px`;
 
   if (input.transparency) context.setProps({ transparency: input.transparency });
-  // progressive multi-sampling would make frames differ, picking warm-up would run in between
+  // progressive multi-sampling would make frames differ, picking warm-up and what is compiled at rest would run in between
   const create = () =>
     Canvas3D.create(
       context,
@@ -315,7 +315,7 @@ export async function getScene(id: string, graphics: GraphicsContext, input: Ren
           mode: input.multiSample === 'temporal' ? 'temporal' : input.multiSample ? 'on' : 'off',
         },
       },
-      { warmUp: false },
+      { warmUp: false, idlePrecompile: false },
       { effects: DefaultCanvasEffects },
     );
   const canvas3d = input.bundles?.record ? withBundleRecording(graphics, create) : create();

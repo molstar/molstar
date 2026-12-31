@@ -338,6 +338,12 @@ export const DefaultCanvas3DAttribs = {
    */
   warmUp: true,
   /**
+   * while the canvas is at rest, compile what the props likely next draw with (illumination, the other projection, each
+   * effect, the other transparency modes), so that turning one on doesn't wait for compiling; two at a time, never what
+   * a frame waits for. In browsers with `requestIdleCallback`
+   */
+  idlePrecompile: true,
+  /**
    * a camera somebody placed (a view set, a person's own move: `Camera.placements`) stays while anything it was placed
    * over is there, whatever comes or moves; false: new content out of view resets it, as in v5
    */

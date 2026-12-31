@@ -25,7 +25,7 @@ import {
 import { BaseGeometry } from '@molstar/graphics/geo/geometry/base';
 import { InstanceStorageLimits } from '@molstar/graphics/gl/instance-storage';
 import { AutoItemClass } from '@molstar/graphics/gl/compute/cell-cull';
-import { SphereRasterKernels } from '@molstar/graphics/gl/compute/sphere-raster';
+import { getSphereRasterKernels } from '@molstar/graphics/gl/compute/sphere-raster';
 import type { GraphicsContext } from '@molstar/graphics/gl/context';
 import { Renderer } from '@molstar/graphics/gl/renderer';
 import { createFrame, type LodLevelsValue } from '@molstar/graphics/gl/renderable';
@@ -967,7 +967,10 @@ describe.skipIf(!WebGPU.module)('GPU culling of merged render objects', () => {
       expect(other.hasKernels(MergedCullKernels)).toBe(true);
       // the sphere raster's, its resolves planned with the opaque pass (`sphereRaster` 'auto': of objects culled on the GPU)
       const { graphics } = b.canvas3d!;
-      expect(other.hasKernels(SphereRasterKernels)).toBe(graphics.capabilities.atomicMinMax64);
+      expect(other.hasKernels(getSphereRasterKernels(false, false))).toBe(graphics.capabilities.atomicMinMax64);
+      // nothing clipped, nor drawn from behind
+      expect(other.hasKernels(getSphereRasterKernels(false, true))).toBe(false);
+      expect(other.hasKernels(getSphereRasterKernels(true, false))).toBe(false);
     } finally {
       a.dispose();
       b.dispose();

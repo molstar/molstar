@@ -25,6 +25,11 @@ textures, attributes) and rendering equivalent images where both backends suppor
   `#undef`).
 - Defines have the flattened schema names, as in GLSL: string defines as `dX_value`, booleans as `dX`, numbers as `dX`
   with their value.
+- Macros are not expanded in comments: a define named in one would make two texts of the same shader, each compiled.
+- A program is made without the defines of no effect in its render variant (`ShaderCode.ignoreDefine`, one list for both
+  backends), so that objects apart in those alone share it: `pick`, `depth` and `marking` programs know no color, theirs
+  is `dColorType_uniform`. A shader that reads such a define in such a variant takes it off the list: ignored, it is off
+  without an error.
 - Prefer WGSL functions to function-like macros; keep `#if` for small switches inside chunks and TS composition for
   structural choices (which chunks, outputs, entry points).
 - A program binds every texture its source names (layouts come from the referenced names), so a feature a variant turns
@@ -108,8 +113,9 @@ storage buffers follow the textures of their group; they are not part of that la
   unfilterable float and depth formats (e.g. a depth texture bound where WebGL samples `.r`); textures sampled with a
   filtering sampler (`textureSample*`) are `float`.
 - Filtering is a property of the bound texture, as on WebGL: the render item defines `dLinear_<texture>` for bound
-  textures that are linear and of a filterable format (part of the program key), and `texture_read_wgsl(name)` generates
-  `read_<name>(uv)`, a filtered read with it and the nearest texel (`textureLoad`) without.
+  textures that are linear and of a filterable format (part of the program key, of the textures a variant reads), and
+  `texture_read_wgsl(name)` generates `read_<name>(uv)`, a filtered read with it and the nearest texel (`textureLoad`)
+  without.
 - Quad (compute) programs that port GLSL window-space math keep it: `glCoords` gives the GL fragment uv (bottom-up),
   `read_<name>` takes such a uv and flips it to the texture rows, offsets and bounds stay in GL space; their own GL
   projection uniforms keep the `[-1, 1]` formulas (only the global block holds `[0, 1]` matrices).

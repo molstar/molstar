@@ -9,6 +9,8 @@ import { OrderedSet } from '@molstar/core/data/int';
 import { ParamDefinition as PD } from '@molstar/core/util/param-definition';
 import { getLodPixelLevelCount } from '@molstar/graphics/geo/geometry/lod-levels';
 import type { Mesh } from '@molstar/graphics/geo/geometry/mesh/mesh';
+import { MeshLodFade } from '@molstar/graphics/geo/geometry/mesh/mesh-levels';
+import type { LodFadeBy } from '@molstar/graphics/gl/lod-pixels';
 import type { ObjectSignature } from '@molstar/graphics/gl/precompile';
 import { InstanceStorageLimits } from '@molstar/graphics/gl/instance-storage';
 import { canCullOnGpu } from '@molstar/graphics/gl/renderable/merged';
@@ -20,6 +22,7 @@ import {
   type ParticleTarget,
 } from '@molstar/model/model/particles/particle-list';
 import { ParticleNesting } from '@molstar/model/model/particles/particle-nesting';
+import { ParticleDensityGrid } from '@molstar/model/model/particles/particle-tile-opaque';
 import { ParticleTiles } from '@molstar/model/model/particles/particle-tiles';
 import {
   getGeometrySignatures,
@@ -32,11 +35,13 @@ import {
 import type { RepresentationContext } from '../../../representation.js';
 import {
   createParticleTargetPropsProvider,
+  isTargetOccluderOff,
   type ParticleTargetProps,
   ParticleTargetRepresentationParams,
   type ParticleTargetRepresentationProps,
 } from './common.js';
-import { getTargetGeometryChoice, getTargetGeometryUtils } from './geometry.js';
+import { getTargetGeometryChoice, getTargetGeometryUtils, isFarOnlyTarget, isGpuSurfaceChoice } from './geometry.js';
+import { hasSurfaceTargetGpuLevels } from './surface-gpu-levels.js';
 import { getTargetGpuCulling, isPosesGeometry } from './particle-transform.js';
 import { getTemplates } from './expanded.js';
 import { type ColorLevelsProps, getColorLevels, getColorLevelsDefines } from './color-levels.js';
@@ -66,13 +71,27 @@ export function getParticleTargetSignatures(
   // the same targets, groups, props and context as last: a list moved as a whole (the release of a move), where each
   // target's signatures cost a visual's values (848 targets of a cellpack model: 80 ms)
   const key = JSON.stringify([props, ctx.color, ctx.size, ctx.layers]);
+  const occluderGrid = mayHaveOccluderGrid(props, particles);
+  const withGrid = (signatures: ObjectSignature[]) =>
+    occluderGrid ? signatures.map((s) => ({ ...s, occluderGrid })) : signatures.slice();
   const cached = signaturesCache.get(particles.targetMapping);
   if (cached && cached.groups === groups && cached.graphics === ctx.graphics && cached.key === key) {
-    return cached.signatures.slice();
+    return withGrid(cached.signatures);
   }
   const signatures = computeParticleTargetSignatures(props, ctx, particles, groups);
   signaturesCache.set(particles.targetMapping, { groups, graphics: ctx.graphics, key, signatures });
-  return signatures.slice();
+  return withGrid(signatures);
+}
+
+/** Whether the list's objects get an occluder grid (the representation's `setOccluder`), where it is not moved */
+function mayHaveOccluderGrid(props: ParticleTargetRepresentationProps, particles: ParticleList) {
+  if (isTargetOccluderOff(props)) return false;
+  // (the grid of a list with templates is made of theirs)
+  return (
+    props.occluder === 'compute' ||
+    ParticleDensityGrid.get(particles) !== undefined ||
+    ParticleNesting.hasTemplates(particles)
+  );
 }
 
 /** `getParticleTargetSignatures` per target mapping, with what it was computed from */
@@ -95,8 +114,18 @@ function computeParticleTargetSignatures(
   };
   const targetProps = createParticleTargetPropsProvider(props);
   const uniformSize = ctx.size.types.length === 1 && ctx.size.types[0] === 'uniform';
-  // per geometry type: the signatures, the objects (a target each) and their particles
-  const byType = new Map<string, { signatures: ObjectSignature[]; objects: number; instances: number }>();
+  // per geometry type: the signatures, the objects (a target each), their particles, and those of the least and the most
+  const byType = new Map<
+    string,
+    {
+      signatures: ObjectSignature[];
+      objects: number;
+      instances: number;
+      least: number;
+      most: number;
+      isResident?: boolean;
+    }
+  >();
   // a target's signatures by what they are made from (its props, one object per kind and quality, its geometry choice,
   // sizes and defines): the yeast cell's 5,639 targets a few, not a visual's values each (300 ms); added once
   const memo = new Map<ParticleTargetProps, Map<string, ObjectSignature[]>>();
@@ -115,15 +144,13 @@ function computeParticleTargetSignatures(
         : choice === 'structure-spheres'
           ? { types: [uniformSize ? 'uniform' : 'group'] }
           : ctx.size;
-    // surfaces keep varying groups where flat interpolation is supported, a shape's mesh as it is
+    // surfaces keep varying groups where flat interpolation is supported (those made on the GPU have none), a shape's
+    // mesh as it is
     const geometryDefines: SignatureDefines | undefined =
       choice === 'volume-isosurface' ||
       choice === 'blob-surface' ||
-      choice === 'blob-surface-gpu' ||
       choice === 'gaussian-surface' ||
-      choice === 'gaussian-surface-gpu' ||
-      choice === 'molecular-surface' ||
-      choice === 'molecular-surface-gpu'
+      choice === 'molecular-surface'
         ? getSurfaceSignatureDefines(tProps, ctx.graphics)
         : target.kind === 'shape' && target.shape.geometry.kind === 'mesh'
           ? { dVaryingGroup: [(target.shape.geometry as Mesh).varyingGroup.ref.value] }
@@ -155,6 +182,11 @@ function computeParticleTargetSignatures(
         : geometryDefines;
     const utils = getTargetGeometryUtils(target, choice);
     const shapeKind = target.kind === 'shape' ? target.shape.geometry.kind : '';
+    // a surface made on the GPU in levels (`createResidentSurfaceLevels`): drawn by class, culled there whatever its count
+    const isResident =
+      isGpuSurfaceChoice(choice) &&
+      !ctx.color.types.some((t) => /vertex/i.test(t)) &&
+      hasSurfaceTargetGpuLevels(tProps as { lodTolerance?: number; tryUseGpu?: boolean });
     const memoKey = `${choice}|${shapeKind}|${size.types.join()}|${visualDefines ? JSON.stringify(visualDefines) : ''}`;
     let byKey = memo.get(baseProps);
     if (!byKey) memo.set(baseProps, (byKey = new Map()));
@@ -162,36 +194,62 @@ function computeParticleTargetSignatures(
     if (!signatures) {
       // placed by poses where the geometry is (`createTargetParticleTransform`): their instances read from storage on
       // WebGPU (`dInstanceStorage`)
-      signatures = getGeometrySignatures(utils, tProps, { ...ctx, size }, visualDefines).map((s) =>
-        isPosesGeometry(s.type) ? { ...s, instancePoses: true } : s,
-      );
+      // (a cartoon's mesh takes its band by the instance, whatever `lodFadeBy`)
+      const levelBand =
+        choice !== 'cartoon-mesh' &&
+        (isResident || isFarOnlyTarget(choice, tProps, ctx.graphics)) &&
+        hasBandByPart(tProps);
+      signatures = getGeometrySignatures(utils, tProps, { ...ctx, size }, visualDefines).map((s) => ({
+        ...s,
+        ...(isPosesGeometry(s.type) ? { instancePoses: true } : {}),
+        ...(isResident ? { isoClasses: true } : {}),
+        ...(levelBand ? { levelBand } : {}),
+      }));
       byKey.set(memoKey, signatures);
     }
     for (const s of signatures) {
       let entry = byType.get(s.type);
-      if (!entry) byType.set(s.type, (entry = { signatures: [], objects: 0, instances: 0 }));
+      if (!entry) {
+        entry = { signatures: [], objects: 0, instances: 0, least: Infinity, most: 0 };
+        byType.set(s.type, entry);
+      }
       if (!added.has(signatures)) entry.signatures.push(s);
     }
     added.add(signatures);
     const type = signatures[0]?.type;
     if (type) {
       const entry = byType.get(type)!;
+      if (isResident) entry.isResident = true;
       entry.objects += 1;
       entry.instances += count;
+      entry.least = Math.min(entry.least, count);
+      entry.most = Math.max(entry.most, count);
     }
   }
   const out: ObjectSignature[] = [];
   const levels = getLodPixelLevelCount(props.lodPixelSize);
-  for (const [type, { signatures, objects, instances }] of byType) {
-    // few instances are packed as rows, not read from storage (`InstanceStorageLimits`)
-    const drawn =
-      instances >= InstanceStorageLimits.minInstances
-        ? signatures
-        : signatures.map((s) => ({ ...s, instancePoses: false }));
-    const gpuCulling = getTargetGpuCulling(type, props.gpuCulling);
-    out.push(...withMergedSignatures(drawn, { gpuCulling }, { objects, instances, levels, graphics: ctx.graphics }));
+  const { minInstances } = InstanceStorageLimits;
+  for (const [type, { signatures, objects, instances, least, most, isResident }] of byType) {
+    const gpuCulling = (isResident && props.gpuCulling === 'auto') || getTargetGpuCulling(type, props.gpuCulling);
+    const counts = { objects, instances, levels, graphics: ctx.graphics };
+    for (const s of withMergedSignatures(signatures, { gpuCulling }, counts)) {
+      // few instances are packed as rows, not read from storage (`InstanceStorageLimits`): by those of the object, a
+      // target's or all the type's merged
+      if (!s.instancePoses) out.push(s);
+      else if (s.merged) out.push({ ...s, instancePoses: instances >= minInstances });
+      else {
+        if (most >= minInstances) out.push(s);
+        if (least < minInstances) out.push({ ...s, instancePoses: false });
+      }
+    }
   }
   return uniqueSignatures(out);
+}
+
+/** Whether the levels of a target of `props` take their band's share by each part's distance (`hasLevelBandByPart`) */
+function hasBandByPart(props: ParticleTargetProps) {
+  const { lodFade, lodFadeBy } = props as { lodFade?: number; lodFadeBy?: LodFadeBy };
+  return (lodFade ?? MeshLodFade) > 0 && (lodFadeBy ?? 'instance') !== 'instance';
 }
 
 /**

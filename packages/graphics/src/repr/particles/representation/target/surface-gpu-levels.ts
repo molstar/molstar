@@ -74,13 +74,18 @@ export const GaussianSurfaceTargetGpuAutoGrid = 2;
 /** a level's grid made as it is: adjusted by the levels (`getSurfaceTargetGpuLevelGrids`) */
 const LevelGridProps = { adjustResolution: false };
 
+/** Whether a target's surface of `props` is extracted on the GPU in levels (`getSurfaceTargetGpuLevels`), none made */
+export function hasSurfaceTargetGpuLevels(props: { lodTolerance?: number; tryUseGpu?: boolean }) {
+  return (props.lodTolerance ?? 0) > 0 && !!props.tryUseGpu;
+}
+
 /**
  * The props of the levels of a target's surface extracted on the GPU (`getSurfaceTargetGpuLevelGrids`), each
  * with its grid and the range it is drawn over (as `getSurfaceLevels`), from its list's first grid on (`lodFirst`);
  * none without a tolerance
  */
 export function getSurfaceTargetGpuLevels<P extends SurfaceTargetGpuLevelProps>(props: P): P[] | undefined {
-  if (!(props.lodTolerance > 0) || !props.tryUseGpu) return;
+  if (!hasSurfaceTargetGpuLevels(props)) return;
   const grids = getSurfaceTargetGpuLevelGrids(props).slice(props.lodFirst ?? 0);
   const boundary = (j: number) => (SurfaceLevelError * grids[j]) / props.lodTolerance;
   // the finest made (`getSurfaceTargetGpuFinest`): a coarser level's offset to its size

@@ -41,8 +41,6 @@
 - A list a page store refuses as it is added (rotations in a store without) leaves its pages' numbers taken.
 - The occluder pass takes 3 to 5 ms of GPU time in `isg_mature` and `yeast_atoms_3x3x3`, 0.3 in the full cell: unknown.
 - The arena's free pages read back stay short where pages are returned while a read is in flight.
-- `representation-support.ts` predicts the programs of a type's instances together, the renderables decide each by its
-  own (`InstanceStorageLimits`): a wrong prediction compiles at the first draw.
 - Lists of drawn copies grow to their need in up to three frames; an image renders four times at most for it, just
   enough in what was measured.
 - With illumination a stereo view is drawn by its middle camera, and picked by an eye's that its frames do not update.
@@ -180,6 +178,8 @@
   size (no size theme gives 0 unless told to).
 - Cyclic polymers' cartoons are held by made-up rings alone: no example has one. Of a ring of two residues the tube
   draws nothing where both are at one place (a strand, a tubular helix), the built mesh a disc.
+- Spheres, cylinders, lines, points and text set their color and layer varyings before `vModelPosition` (GLSL and WGSL):
+  a color grid or a layer's, sampled at the model position, would read it unset. Meshes alone get those now.
 
 ## Vertex arenas
 
@@ -252,6 +252,9 @@
 - The prediction's near test on the store has less margin than an f32's error at large coordinates: a single sphere
   within 0.01 Å of the raster's near distance can be drawn by neither (in a model of the kernel 4 of 182,000 such at
   5,000 Å, 3,316 at 50,000 Å). Off the store the radius is padded.
+- A list's one target in levels, not culled on the GPU, is told by its programs not merged alone
+  (`getParticleTargetSignatures`), but drawn merged: they compile at its first draw. And surfaces made on the GPU are
+  told not merged too, which none draws.
 
 ## WebGPU backend
 
@@ -261,9 +264,6 @@
   them too (their vertices, indices and counts don't, `_spec/webgpu.md` §1).
 - A canvas texture a host takes itself and wraps (`wrapTarget`) before the context's first pass of a frame is not known
   as the canvas's: not saved by `setPreserveDrawingBuffer`.
-- The sphere raster's two pipelines take 1.3 to 1.5 s to compile, 0.7 to 0.9 without the branch of the farthest backs
-  (`uDepthBack`), which illumination alone draws; the finer levels of a pack that opens wait for them (0.5 s later, a
-  new Chrome profile). A pipeline of its own for the backs, compiled with illumination.
 
 ## Geometry export
 
@@ -342,6 +342,18 @@
 ## Canvas
 
 - The stats display (`canvas3d/helper/stats-display.ts`) is part of the canvas: an extension of its own in its place.
+- A commit holds the frames for all that compiles (`holdFramesWhileCompiling`, 200 ms at most), also for what is
+  requested ahead for a list's next layer: a large pack whose shaders are new is seen 0.3 s later for it (1.60, 1.30 s
+  without, WebGPU). To wait for what was added alone, the canvas has to know which pending work an added object needs.
+  Told by the order of the requests, frames lacked objects: one updated before the commit that adds it, and one added
+  without `prepareObjects`, whose program is requested for another before the commit. That way, too, a commit with
+  nothing to wait for lost its frame, surfaces made on demand and removals counted as added, and a new context counts
+  its work from 0. On WebGL2 `finalizeRequired` waits for every program, whatever the hold.
+- A commit while frames are held for new props, or one that changes the type of the color targets, starts no hold where
+  all its objects' programs are requested already (`commitScene`, `holdFramesUntilPrepared` without `inFlight`): once
+  the props' hold ends, an added object can be missing until they are ready (from reading).
+- A projection set by `camera.setState` alone, not by the props, prepares nothing: with illumination on, the first
+  frames may lack the trace (read in the code, not seen).
 
 ## Plugins on one context
 

@@ -94,6 +94,7 @@ import {
   type QuadIndices,
   QuadItems,
 } from '../quad-indices.js';
+import { Compile, type CompileJob } from '../compile-job.js';
 import { createPendingWork } from '../pending-work.js';
 import { ValueCell } from '@molstar/core/util';
 import { createUniformRing } from './uniform-ring.js';
@@ -186,15 +187,8 @@ export interface WebGPUDrawContext extends WebGPUBindingContext, WebGPUResourceE
   failRecording: (reason: string) => void;
   /** Pipeline of `program` for the current render state and pass target, `undefined` while it compiles */
   getPipeline: (program: WebGPUProgram, drawMode: DrawMode) => GPURenderPipeline | undefined;
-  /** Starts compiling the pipeline of `program` for `state` and `target` unless it exists (pending work) */
-  preparePipeline: (
-    program: WebGPUProgram,
-    drawMode: DrawMode,
-    state: RenderState,
-    target: WebGPUTargetDescriptor,
-  ) => void;
-  /** How render items request their pipelines for `resources.preparePipelines` */
-  readonly itemPreparers: WeakMap<GraphicsRenderItem | ComputeRenderItem | ProgramItem, WebGPUItemPreparer>;
+  /** The programs of the render items, for `resources.preparePipelines` */
+  readonly itemPrograms: WeakMap<GraphicsRenderItem | ComputeRenderItem | ProgramItem, WebGPUItemPrograms>;
   /** Programs shared by the render items of the context */
   readonly programs: WebGPUProgramCache;
   /** Current render state, for dynamic state (stencil reference) */
@@ -240,13 +234,11 @@ export interface WebGPULinkables {
   delete: (linkable: WebGPULinkable) => void;
 }
 
-/** Requests the pipeline of a render item's program for `variant`, `state` and `target` */
-export type WebGPUItemPreparer = (
+/** The program of a render item for `variant` (with `define` on as `renderFullscreen`'s) and how it draws, if any */
+export type WebGPUItemPrograms = (
   variant: ProgramVariant,
-  state: RenderState,
-  target: WebGPUTargetDescriptor,
   define?: string,
-) => void;
+) => { readonly program: WebGPUProgram; readonly drawMode: DrawMode } | undefined;
 
 /** Creates the programs of a render item for a render variant (shader module, pipelines of known keys) */
 export interface WebGPULinkable {
@@ -1321,8 +1313,10 @@ export function createWebGPUContext(device: GPUDevice, options: WebGPUContextOpt
     return state;
   }
 
-  /** pipeline keys compiling in the background, per program */
-  const compilingPipelines = new WeakMap<WebGPUProgram, Set<string>>();
+  /** what `collectCompiles` collects, while its plan runs */
+  let collecting: CompileJob[] | undefined;
+  /** the pipelines compiling in the background, or to compile in idle time (`collectCompiles`), by key per program */
+  const compilingPipelines = new WeakMap<WebGPUProgram, Map<string, Compile>>();
   /** pipeline keys whose background compilation failed: created synchronously, which reports the error once */
   const failedPipelines = new WeakMap<WebGPUProgram, Set<string>>();
   /**
@@ -1339,10 +1333,18 @@ export function createWebGPUContext(device: GPUDevice, options: WebGPUContextOpt
   /** Pipeline configurations by key (render state, target formats, draw mode), shared by the programs */
   const pipelineConfigs = new Map<string, PipelineConfig>();
 
+  /** the runtime programs made while collecting that no frame asked the status of yet: not pending work till then */
+  const plannedPrograms = new WeakSet<WebGPUProgram>();
+  const trackModule = (program: WebGPUProgram) =>
+    void pending.track(program.whenCompiled, `shader module ${program.name}`);
+
   function onProgramCreated(program: WebGPUProgram) {
     // a runtime program's compile known: the frame after draws with it, or knows it failed (`getProgramStatus`); the
     // others' compiles are their pipelines' (tracked as they are requested)
-    if (getRuntimeProgramSources(program.name)) pending.track(program.whenCompiled, `shader module ${program.name}`);
+    if (getRuntimeProgramSources(program.name)) {
+      if (collecting) plannedPrograms.add(program);
+      else trackModule(program);
+    }
     stats.resourceCounts.program += 1;
     // its shader module, holding both stages (programs and modules live as long as the context)
     stats.resourceCounts.shader += 1;
@@ -1384,16 +1386,10 @@ export function createWebGPUContext(device: GPUDevice, options: WebGPUContextOpt
     });
   }
 
-  function preparePipeline(
-    program: WebGPUProgram,
-    drawMode: DrawMode,
-    state: RenderState,
-    target: WebGPUTargetDescriptor,
-  ) {
-    getPipelineFor(program, drawMode, state, target);
-  }
+  const itemPrograms = new WeakMap<GraphicsRenderItem | ComputeRenderItem | ProgramItem, WebGPUItemPrograms>();
 
-  const itemPreparers = new WeakMap<GraphicsRenderItem | ComputeRenderItem | ProgramItem, WebGPUItemPreparer>();
+  const getPipelineKey = (drawMode: DrawMode, state: RenderState, target: WebGPUTargetDescriptor) =>
+    `${getRenderStateId(state)}|${target.key}|${drawMode}`;
 
   function getPipelineFor(
     program: WebGPUProgram,
@@ -1405,7 +1401,7 @@ export function createWebGPUContext(device: GPUDevice, options: WebGPUContextOpt
     if (program.errors) return undefined;
     const last = program.lastPipeline;
     if (last && last.state === state && last.target === target && last.drawMode === drawMode) return last.pipeline;
-    const key = `${getRenderStateId(state)}|${target.key}|${drawMode}`;
+    const key = getPipelineKey(drawMode, state, target);
     const existing = program.pipelines.get(key);
     if (existing) {
       program.lastPipeline = { state, target, drawMode, pipeline: existing };
@@ -1481,19 +1477,36 @@ export function createWebGPUContext(device: GPUDevice, options: WebGPUContextOpt
       program.pipelines.set(key, pipeline);
       return pipeline;
     }
-    let compiling = compilingPipelines.get(program);
-    if (!compiling) compilingPipelines.set(program, (compiling = new Set()));
-    if (!compiling.has(key)) {
-      compiling.add(key);
-      const pipelineDevice = device;
-      const start = now();
-      compilingCount += 1;
-      if (isTimingMode) {
-        if (!compileBatch) compileBatch = { start, count: 0, longest: 0, longestLabel: '' };
-        compileBatch.count += 1;
-      }
-      const label = descriptor.label!;
-      const compiled = pipelineDevice.createRenderPipelineAsync(descriptor).then(
+    let compiles = compilingPipelines.get(program);
+    if (!compiles) compilingPipelines.set(program, (compiles = new Map()));
+    let compile = compiles.get(key);
+    if (!compile) {
+      const forget = () => void compiles.delete(key);
+      const begin = () => compilePipeline(program, key, descriptor).finally(forget);
+      compile = new Compile(`pipeline ${descriptor.label}`, begin, forget);
+      compiles.set(key, compile);
+      collecting?.push(compile);
+    }
+    if (collecting) return undefined;
+    // settling requests a redraw, which draws with the pipeline
+    compile.need(pending);
+    // the draw is skipped: a recording without it would replay without it
+    failRecording('a pipeline compiling');
+    return undefined;
+  }
+
+  /** Compiles a pipeline in the background: `program` has it by `key` once settled, or its failure */
+  function compilePipeline(program: WebGPUProgram, key: string, descriptor: GPURenderPipelineDescriptor) {
+    const start = now();
+    compilingCount += 1;
+    if (isTimingMode) {
+      if (!compileBatch) compileBatch = { start, count: 0, longest: 0, longestLabel: '' };
+      compileBatch.count += 1;
+    }
+    const pipelineDevice = device;
+    return pipelineDevice
+      .createRenderPipelineAsync(descriptor)
+      .then(
         (p) => {
           // pipelines of a replaced device are gone with it
           if (pipelineDevice === device) program.pipelines.set(key, p);
@@ -1512,20 +1525,8 @@ export function createWebGPUContext(device: GPUDevice, options: WebGPUContextOpt
           }
           throw e;
         },
-      );
-      const keys = compiling;
-      // settling requests a redraw, which draws with the pipeline
-      pending.track(
-        compiled.finally(() => {
-          keys.delete(key);
-          onPipelineCompiled(label, start);
-        }),
-        `pipeline ${program.name} ${program.variant} ${key}`,
-      );
-    }
-    // the draw is skipped: a recording without it would replay without it
-    failRecording('a pipeline compiling');
-    return undefined;
+      )
+      .finally(() => onPipelineCompiled(descriptor.label!, start));
   }
 
   /** Advances when one of the shared index buffers is replaced (grown): their ids only increase */
@@ -1718,7 +1719,9 @@ export function createWebGPUContext(device: GPUDevice, options: WebGPUContextOpt
       if (program.errors) return { state: 'error', errors: program.errors };
       const pipelineFailure = pipelineErrors.get(program);
       if (pipelineFailure) return { state: 'error', errors: pipelineFailure };
-      if (!program.compiled) compiling = true;
+      if (program.compiled) continue;
+      compiling = true;
+      if (!collecting && plannedPrograms.delete(program)) trackModule(program);
     }
     if (!any) return ProgramStatusUnused;
     return compiling ? ProgramStatusCompiling : ProgramStatusReady;
@@ -1754,6 +1757,7 @@ export function createWebGPUContext(device: GPUDevice, options: WebGPUContextOpt
     ring,
     stats,
     pending,
+    getCollecting: () => collecting,
     release,
     encode,
     flush: submit,
@@ -1883,8 +1887,7 @@ export function createWebGPUContext(device: GPUDevice, options: WebGPUContextOpt
     },
     failRecording,
     getPipeline,
-    preparePipeline,
-    itemPreparers,
+    itemPrograms,
     get renderState() {
       return renderState;
     },
@@ -2050,9 +2053,35 @@ export function createWebGPUContext(device: GPUDevice, options: WebGPUContextOpt
     finalizePrograms: () => true,
     preparePipelines: (requests: Iterable<PipelineRequest>) => {
       for (const { item, variant, state, target, define } of requests) {
-        itemPreparers.get(item)?.(variant, state, target as WebGPUTargetDescriptor, define);
+        const p = itemPrograms.get(item)?.(variant, define);
+        if (p) getPipelineFor(p.program, p.drawMode, state, target as WebGPUTargetDescriptor);
       }
-      return pending.whenReady();
+      return collecting ? Promise.resolve() : pending.whenReady();
+    },
+    arePipelinesReady: (requests: Iterable<PipelineRequest>) => {
+      for (const { item, variant, state, target, define } of requests) {
+        const p = itemPrograms.get(item)?.(variant, define);
+        if (!p?.program.pipelines.has(getPipelineKey(p.drawMode, state, target as WebGPUTargetDescriptor)))
+          return false;
+      }
+      return true;
+    },
+    collectCompiles: (plan: () => void) => {
+      const jobs: CompileJob[] = [];
+      collecting = jobs;
+      try {
+        plan();
+      } catch (e) {
+        // else later plans take them for asked for
+        for (const job of jobs) job.drop();
+        throw e;
+      } finally {
+        collecting = undefined;
+      }
+      return jobs;
+    },
+    get isCollecting() {
+      return !!collecting;
     },
   };
 

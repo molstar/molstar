@@ -519,6 +519,7 @@ describe('compute wgsl', () => {
       { dOrthographic: 0, dLightCount: 2, dShadowEnable: true, dThicknessMode: 'auto', dBounces: 4 },
     ],
     ['trace', trace_wgsl, { dOrthographic: 1, dLightCount: 0, dThicknessMode: 'fixed', dFrameContext: true }],
+    ['trace', trace_wgsl, { dOrthographic: 0, dLightCount: 1, dThicknessMode: 'auto', dDensityGrid: true }],
     ['trace-ranges', trace_ranges_wgsl, { dOrthographic: 0, dThicknessMode: 'auto' }],
     ['trace-ranges', trace_ranges_wgsl, { dOrthographic: 1, dThicknessMode: 'fixed', dPackedDepth: true }],
     ['illumination-denoise', denoise_wgsl, { dOrthographic: 0 }],

@@ -32,7 +32,7 @@ export interface ShaderExtensions {
   readonly multiview2?: ShaderExtensionsValue;
 }
 
-/** Whether a define doesn't affect the program of a render variant (left out of program keys and sources) */
+/** Whether a define has no effect in a render variant: left out of its program's key and source, on both backends */
 export type IgnoreDefine = (name: string, variant: string, defines: ShaderDefines) => boolean;
 
 /**
@@ -64,17 +64,12 @@ export function ShaderCode(
 // Note: `drawBuffers` need to be 'optional' for wboit
 
 function ignoreDefine(name: string, variant: string, defines: ShaderDefines): boolean {
-  // WebGL bounds the clip loops by the uniform `uClipObjectCount` (a define on WebGL1): one program for all counts
-  if (name === 'dClipObjectCount') return true;
   if (variant.startsWith('color') || variant === 'tracing') {
     if (name === 'dLightCount' || name === 'dEnvironment') {
       return !!defines.dIgnoreLight?.ref.value;
     }
   } else {
     const ignore = ['dSubstanceType', 'dSubstance', 'dColorMarker', 'dCelShaded', 'dLightCount', 'dEnvironment'];
-    if (variant !== 'depth' && variant !== 'marking' && !variant.startsWith('pick')) {
-      ignore.push('dXrayShaded');
-    }
     if (variant !== 'emissive') {
       // emissive bloom seeds from the object's color, so keep the color/overpaint/emissive defines for it
       ignore.push(
@@ -95,6 +90,12 @@ function ignoreDefine(name: string, variant: string, defines: ShaderDefines): bo
 function ignoreDefineUnlit(name: string, variant: string, defines: ShaderDefines): boolean {
   if (name === 'dLightCount' || name === 'dEnvironment') return true;
   return ignoreDefine(name, variant, defines);
+}
+
+function ignoreDefineImage(name: string, variant: string, defines: ShaderDefines): boolean {
+  // filtered by more than the nearest texel, a palette's empty texels are read unfiltered: their alpha too
+  if (name === 'dUsePalette' && defines.dInterpolation?.ref.value !== 'nearest') return false;
+  return ignoreDefineUnlit(name, variant, defines);
 }
 
 export const PointsShaderCode = ShaderCode('points', { drawBuffers: 'optional' }, ignoreDefineUnlit, QuadItems);
@@ -140,4 +141,4 @@ export const DirectVolumeShaderCode = ShaderCode(
   { fragDepth: 'optional', drawBuffers: 'optional' },
   ignoreDefine,
 );
-export const ImageShaderCode = ShaderCode('image', { drawBuffers: 'optional' }, ignoreDefineUnlit);
+export const ImageShaderCode = ShaderCode('image', { drawBuffers: 'optional' }, ignoreDefineImage);

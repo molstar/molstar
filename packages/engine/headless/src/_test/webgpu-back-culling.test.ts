@@ -306,6 +306,8 @@ describe.skipIf(!WebGPU.module)('the thickness culled from behind on WebGPU', ()
   it('draws the pages a view at rest needs after a commit', { tags: ['medium'] }, async () => {
     const canvas = plugin.canvas3d!;
     await showCopies({});
+    // (a list of templates has a density grid, by which no thickness is drawn)
+    setHiZ({ occluderGrid: false });
     const { camera } = canvas;
     const look = (radius: number) =>
       camera.setState(camera.getFocus(Vec3(), radius, Vec3.unitY, Vec3.create(0, 0, -1)), 0);
