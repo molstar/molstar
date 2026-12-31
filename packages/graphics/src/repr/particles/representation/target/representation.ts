@@ -67,7 +67,7 @@ import {
 import {
   destroyTargetGeometry,
   getTargetGeometryChoice,
-  isFarOnlyChoice,
+  isFarOnlyTarget,
   isGpuSurfaceChoice,
   TargetFarOnly,
 } from './geometry.js';
@@ -82,7 +82,9 @@ import {
   hasUnreadTemplates,
 } from './representation-support.js';
 import { createTargetNearSlots } from './representation-near.js';
-import { createTargetFarStage, FarGroup, FarMakeAhead, isNearGroup } from './representation-far.js';
+import { FarMakeAhead, getFarProps } from './far-levels.js';
+import { isNearGroup } from './near-chunks.js';
+import { createTargetFarStage, FarGroup } from './representation-far.js';
 import { BallsGroup, createTargetSticksStage, isSticksGroup } from './representation-sticks.js';
 import { createTargetLoci } from './representation-loci.js';
 import { createTargetViewWants, ResidentGroup } from './representation-wants.js';
@@ -427,7 +429,7 @@ export function ParticleTargetRepresentation(
     sticks.beginUpdate(undefined);
   }
   /** whether visuals are made later of what is drawn: the marks kept for them */
-  const keepsMarks = () => levelCount > 1 || far.farOnly.size > 0 || sticks.targets.size > 0;
+  const keepsMarks = () => levelCount > 1 || far.hasFar() || sticks.targets.size > 0;
 
   const far = createTargetFarStage({
     materialId,
@@ -642,6 +644,7 @@ export function ParticleTargetRepresentation(
           }
           // the store's objects: their uniforms and their culls' clip, no page written again
           slots?.updateClip(clip);
+          far.updateClip(clip);
 
           updated.next(version++);
         }),
@@ -813,7 +816,7 @@ export function ParticleTargetRepresentation(
               if (!near) nearOf.set(p, (near = { ...p, [TargetFarOnly]: 'near' } as ParticleTargetProps));
               return near;
             });
-            all.push(far.getFarProps(base));
+            all.push(getFarProps(base));
             withFar.set(grids, all);
           }
           return all;
@@ -906,17 +909,15 @@ export function ParticleTargetRepresentation(
               targetVisuals.set(key, visual);
             }
 
-            // a surface made on the CPU: its far octahedron, its surface of its own once a view drew it near (`farOnly`)
+            // a surface made on the CPU: its far octahedron (a cartoon's mesh: its coarsest grid), its surface of its own
+            // once a view drew it near (`farOnly`)
             const isFar =
-              !levels &&
-              !ofGpu &&
-              ((base as { lodTolerance?: number }).lodTolerance ?? 0) > 0 &&
-              isFarOnlyChoice(getTargetGeometryChoice(target, base, graphics));
+              !levels && !ofGpu && isFarOnlyTarget(getTargetGeometryChoice(target, base, graphics), base, graphics);
             // ball & stick: its balls, its sticks of their own once a view drew it near
             const isBalls = !!(base as { lodBalls?: number }).lodBalls;
             if (isBalls) sticks.targets.set(targetId, { target, indices, props: base });
-            if (isFar) far.farOnly.set(targetId, { target, indices, props: base });
-            const props = levels ? levels[j] : (ofGpu ?? (isFar ? far.getFarProps(base) : base));
+            if (isFar) far.enterFar(targetId, { target, indices, props: base });
+            const props = levels ? levels[j] : (ofGpu ?? (isFar ? getFarProps(base) : base));
             // a finer level's of the copies near the view alone
             const own = j < coarsest ? near.getLevelIndices(particles, targetId, j, indices) : indices;
             const made = visual;
@@ -971,7 +972,7 @@ export function ParticleTargetRepresentation(
               geometryState.add(entry.renderObject.id, entry.visual.geometryVersion);
             }
           }
-          if (far.farOnly.has(targetId)) {
+          if (far.isFar(targetId)) {
             await batches.flush();
             if (destroyed) return;
             far.setFarStandIn(targetId);
@@ -1009,9 +1010,11 @@ export function ParticleTargetRepresentation(
         retireSlots();
         // the layers on the visuals as made (before they are merged)
         applyLayers(getStateLayers(_state));
+        far.endUpdate();
         updateRenderObjectList(entries);
         await setOccluder(runtime);
       } finally {
+        far.leaveUpdate();
         releaseExpected?.();
         await batches.dispose();
         recordsWritten();

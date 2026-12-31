@@ -106,7 +106,8 @@ Needs G36–G42 ([sources](../sources/README.md#levels-of-detail)).
 
 **Built otherwise** (FAR): a kind's far level is drawn inside its own shader and render objects, as one more level of
 the same geometry, never handed off to another kind's; spheres stay the far stage of sphere targets alone. Its shape
-today is one octahedron of the target (6 vertices), from where its bounds cover `lodFarPixels` (6). Why: no hand-off
+today is one octahedron of the target (6 vertices), from where its bounds cover `lodFarPixels` (6); a cartoon drawn as
+a mesh stands in by its coarsest grid as well, till a near one is made (levels-of-detail › 6). Why: no hand-off
 between objects, so no seam, no second cull and nothing to keep in step; the shape is the kind's choice.
 Levels-of-detail › 6. What follows is the design as agreed.
 

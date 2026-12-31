@@ -5,6 +5,7 @@
  */
 
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import type { StateTransform } from '@molstar/core/state';
 import { Asset } from '@molstar/core/util/assets';
 import { ParamDefinition as PD } from '@molstar/core/util/param-definition';
 import { CustomProperties } from '@molstar/model/model/custom-property';
@@ -14,7 +15,8 @@ import { PluginContext } from '@molstar/engine/context';
 import { DefaultRegistry } from '@molstar/engine/default-registry';
 import { ParticlesRegistry } from '@molstar/engine/particles-registry';
 import { OpenFiles } from '../../../actions/file.js';
-import { ParticleDetailParams } from '../../../helpers/particle-detail.js';
+import { ParticleDetailParams, showParticleDetail } from '../../../helpers/particle-detail.js';
+import { clearParticleLayers, getParticleLayerCells } from '../../../helpers/particle-layers.js';
 import { PluginStateObject as SO } from '../../../objects.js';
 import { ParticlesRepresentation3D } from '../../../transforms/particles/representation.js';
 import { TransformParticleList } from '../../../transforms/particles/transform.js';
@@ -139,6 +141,82 @@ describe('the detail a particle list of molecules is shown in', () => {
     expect(getShown()).toEqual(['spacefill uniform']);
     await apply({});
     expect(getShown()).toEqual(Layers.map((l) => l.replace('particle-entity', 'uniform')));
+  });
+
+  it('shows the surface before the others are made, each layer set again in its own place', async () => {
+    const typeOf = (t: StateTransform) => (t.params as any).type.params.structure.type as string;
+    const isLayer = (t: StateTransform) => t.transformer === ParticlesRepresentation3D;
+    /** each layer as it is made, with how many there are by then */
+    const made: string[] = [];
+    const sub = plugin.state.data.events.object.created.subscribe(({ ref }) => {
+      const { transforms } = plugin.state.data.tree;
+      if (!isLayer(transforms.get(ref))) return;
+      const count = [...plugin.state.data.cells.values()].filter((c) => isLayer(c.transform)).length;
+      made.push(`${typeOf(transforms.get(ref))} ${count}`);
+    });
+    await open(writeParticlePack(createList(createSites(6))));
+    expect(made).toEqual(['gaussian-surface 1', 'cartoon 3', 'ball-and-stick 3']);
+
+    const list = [...plugin.state.data.cells.values()].find((c) => SO.Particle.List.is(c.obj))!.transform.ref;
+    const getLayers = () => getParticleLayerCells(plugin, list).map((c) => [typeOf(c.transform), c.transform.ref]);
+    const before = getLayers();
+    expect(before.map(([type]) => type)).toEqual(['cartoon', 'gaussian-surface', 'ball-and-stick']);
+    made.length = 0;
+    const props = PD.getDefaultValues(ParticleDetailParams);
+    const color = { name: 'uniform', params: {} };
+    await showParticleDetail(plugin, list, color, { ...props, sticksUntil: 0 });
+    expect(getLayers()).toEqual(before.slice(0, 2));
+    await showParticleDetail(plugin, list, color, props);
+    expect(getLayers().slice(0, 2)).toEqual(before.slice(0, 2));
+    expect(made).toEqual(['ball-and-stick 3']);
+    // one removed by hand: that one made again
+    await plugin.build().delete(before[0][1]).commit();
+    await showParticleDetail(plugin, list, color, props);
+    expect(getLayers().map(([type]) => type)).toEqual(['cartoon', 'gaussian-surface', 'ball-and-stick']);
+    expect(getLayers()[1]).toEqual(before[1]);
+    sub.unsubscribe();
+  });
+
+  it('is as set last where it is set again before all layers are made', async () => {
+    await open(writeParticlePack(createList(createSites(6))));
+    const list = [...plugin.state.data.cells.values()].find((c) => SO.Particle.List.is(c.obj))!.transform.ref;
+    await clearParticleLayers(plugin, list);
+    const color = { name: 'particle-entity', params: {} };
+    const props = PD.getDefaultValues(ParticleDetailParams);
+    // as the surface is there, the others to come
+    let second: Promise<unknown> | undefined;
+    const sub = plugin.state.data.events.object.created.subscribe(() => {
+      second ??= showParticleDetail(plugin, list, color, { ...props, sticksUntil: 0 });
+    });
+    await showParticleDetail(plugin, list, color, props);
+    expect(second).toBeDefined();
+    await second;
+    sub.unsubscribe();
+    expect(getShown()).toEqual(Layers.slice(1));
+  });
+
+  it('shows the others where the surface fails, tried once', async () => {
+    await open(writeParticlePack(createList(createSites(6))));
+    const list = [...plugin.state.data.cells.values()].find((c) => SO.Particle.List.is(c.obj))!.transform.ref;
+    await clearParticleLayers(plugin, list);
+    const { definition } = ParticlesRepresentation3D;
+    const apply = definition.apply;
+    let tries = 0;
+    vi.spyOn(definition, 'apply').mockImplementation((params, globalCtx) => {
+      if ((params.params as any).type.params.structure.type !== 'gaussian-surface') return apply(params, globalCtx);
+      tries += 1;
+      throw new Error('no surface');
+    });
+    const props = PD.getDefaultValues(ParticleDetailParams);
+    await showParticleDetail(plugin, list, { name: 'particle-entity', params: {} }, props);
+    expect(tries).toBe(1);
+    const cells = [...plugin.state.data.cells.values()];
+    expect(
+      cells
+        .filter((c) => c.transform.transformer === ParticlesRepresentation3D)
+        .map((c) => c.status)
+        .sort(),
+    ).toEqual(['error', 'ok', 'ok']);
   });
 
   it('is set again, not once more, on a list with a transform on it, by either', async () => {

@@ -445,11 +445,26 @@ export function setTargetFarLevels(
   standIn: boolean,
   band?: { lodFade?: number; lodFadeBy?: LodFadeBy; lodFarPixels?: number },
 ) {
-  const start = getTargetFarStart(points, band?.lodFarPixels);
+  return setFarLevels(mesh, getTargetFarStart(points, band?.lodFarPixels), tolerance, standIn, band);
+}
+
+/**
+ * All of `mesh` as a target's far level from `start` on (Å a pixel covers), and with `standIn` before it
+ * (`setTargetFarLevels`); of `flat` pieces (`MeshLodLevel.flat`)
+ */
+export function setFarLevels(
+  mesh: Mesh,
+  start: number,
+  tolerance: number,
+  standIn: boolean,
+  band?: { lodFade?: number; lodFadeBy?: LodFadeBy },
+  flat = false,
+) {
   const whole = mesh.triangleCount * 3;
+  const side = flat ? -1 : 1;
   const value = [
-    [0, start, standIn ? whole : 0, 1, 1, 0, 0],
-    [start, Infinity, whole, 1, 1, 0, DefaultMeshLodLevels - 1],
+    [0, start, standIn ? whole : 0, side, 1, 0, 0],
+    [start, Infinity, whole, side, 1, 0, DefaultMeshLodLevels - 1],
   ] as unknown as LodLevelsValue[0][];
   ValueCell.update(
     mesh.lodLevels,
@@ -464,7 +479,7 @@ export function setTargetFarLevels(
   return mesh;
 }
 
-/** Whether a target's far octahedron (`setTargetFarLevels`) stands in before its far level; whether that changed */
+/** Whether a target's far level made alone (`setFarLevels`) stands in before its start; whether that changed */
 export function setTargetFarStandIn(mesh: { readonly lodLevels: ValueCell<LodLevelsValue> }, standIn: boolean) {
   const levels = mesh.lodLevels.ref.value;
   if (levels.length !== 2 || !levels.own) return false;
@@ -506,7 +521,7 @@ export function capTargetSurfaceLevel<G extends { readonly lodLevels: ValueCell<
   return geometry;
 }
 
-/** A target's surface levels without its far octahedron (drawn by its far octahedron made alone, elsewhere) */
+/** A target's levels in one mesh without its far one (its octahedron, drawn by one made alone, elsewhere) */
 export function dropTargetFarLevel(mesh: Mesh) {
   const levels = mesh.lodLevels.ref.value;
   if (levels.length < 2 || !levels.own) return mesh;

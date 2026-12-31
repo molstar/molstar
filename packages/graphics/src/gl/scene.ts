@@ -149,6 +149,8 @@ interface Scene extends Object3D {
    * wait for (`levels-of-detail.md §5`)
    */
   whenViewMade: () => Promise<boolean> | undefined;
+  /** another number once more of what `whenViewMade` waits for is made (`Renderable.getViewMadeCount`) */
+  getViewMadeCount: () => number;
   /** what earlier views wanted made let go (`Renderable.letGoViewMade`); none: nothing to let go */
   letGoViewMade: () => Promise<void> | undefined;
   /** the visible objects' finest levels made and kept until released (`Renderable.holdFinest`) */
@@ -621,6 +623,11 @@ namespace Scene {
           if (made) (waits ??= []).push(made);
         }
         return waits && Promise.all(waits).then((made) => made.includes(true));
+      },
+      getViewMadeCount() {
+        let count = 0;
+        for (const r of viewMade) count += r.getViewMadeCount?.() ?? 0;
+        return count;
       },
       letGoViewMade() {
         const waits: Promise<void>[] = [];

@@ -51,7 +51,7 @@ export const CylindersSchema = {
   dCylinderSites: DefineSpec('boolean'),
 
   padding: ValueSpec('number'),
-  uDoubleSided: UniformSpec('b', 'material'),
+  uDoubleSided: UniformSpec('b'),
   dIgnoreLight: DefineSpec('boolean'),
   dCelShaded: DefineSpec('boolean'),
   dXrayShaded: DefineSpec('string', ['off', 'on', 'inverted']),

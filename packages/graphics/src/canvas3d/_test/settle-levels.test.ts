@@ -31,6 +31,26 @@ describe('settleLevels', () => {
     expect(await settled).toBe(false);
   });
 
+  it('waits on while more is made, its time from the last on', async () => {
+    vi.useFakeTimers();
+    let made = 0;
+    const settled = settleLevels(
+      async () => ({ made: new Promise<boolean>(() => {}) }),
+      1000,
+      undefined,
+      () => made,
+    );
+    let done = false;
+    void settled.then(() => (done = true));
+    for (let i = 0; i < 5; ++i) {
+      made += 1;
+      await vi.advanceTimersByTimeAsync(1000);
+      expect(done).toBe(false);
+    }
+    await vi.advanceTimersByTimeAsync(1000);
+    expect(await settled).toBe(false);
+  });
+
   it('gives up on what always wants more', async () => {
     const prime = vi.fn(async () => ({ made: Promise.resolve(true) }));
     expect(await settleLevels(prime, 60_000)).toBe(false);

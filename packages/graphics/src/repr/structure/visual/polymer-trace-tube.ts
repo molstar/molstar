@@ -445,35 +445,70 @@ export function createFramesPolymerTraceTube(
   );
 }
 
+/** A grid a tube's surface in a mesh is made at (`getTubeMeshGrids`) */
+export interface TubeMeshGrid {
+  /** the tube's grid (`TubeLevelSegments`) */
+  readonly level: number;
+  /** how far (Å) it is off the trace at most, no less than a finer one's; 0 for the finest */
+  readonly error: number;
+  /** two around: a strip back to back (`MeshLodLevel.flat`) */
+  readonly flat: boolean;
+}
+
+/**
+ * The grids the surface of a tube of `props` is made at in a mesh, finer first: from one coarser than the tube's finest
+ * (a tube's grid costs no vertices, a mesh's does: the built trace's quality, `getTubeLevel`), and with `lodTolerance`
+ * those after it (`DefaultMeshLodLevels` at most, no far level)
+ */
+export function getTubeMeshGrids(props: PD.Values<PolymerTraceTubeParams>): TubeMeshGrid[] {
+  const first = Math.min(getTubeFinestLevel(props) + 1, TubeLevels - 1);
+  const grids: TubeMeshGrid[] = [{ level: first, error: 0, flat: false }];
+  if (!(props.lodTolerance > 0)) return grids;
+  for (let level = first + 1; level < TubeLevels && grids.length < DefaultMeshLodLevels; ++level) {
+    const [linear, radial] = TubeLevelSegments[level];
+    const error = getPolymerTraceError(props as unknown as PolymerTraceMeshProps, linear, radial);
+    grids.push({ level, error: Math.max(error, grids[grids.length - 1].error), flat: radial === 2 });
+  }
+  return grids;
+}
+
 /**
  * The surface of `tubes` (a tube of `props`) as a mesh, for a backend that draws no tubes: what the vertex stage makes
- * of its points (`createTubeMesh`), from one grid coarser than the tube's finest (a tube's grid costs no vertices, a
- * mesh's does: the built trace's quality, `getTubeLevel`), and with `lodTolerance` the coarser grids after it as the
- * mesh's levels (`setMeshLodLevels`: `DefaultMeshLodLevels` at most, no far level). Its groups are the points'
+ * of its points (`createTubeMesh`), at the grids of `getTubeMeshGrids` as the mesh's levels (`setMeshLodLevels`). Its
+ * groups are the points'. With `from`: those of its grids from that one on alone, it standing for the finer ones, and
+ * with `to` none from that one on, the last before it drawn on: the same ranges as with all of them
  */
-export function createPolymerTraceTubeMesh(tubes: Tubes, props: PD.Values<PolymerTraceTubeParams>, mesh?: Mesh) {
+export function createPolymerTraceTubeMesh(
+  tubes: Tubes,
+  props: PD.Values<PolymerTraceTubeParams>,
+  mesh?: Mesh,
+  from = 0,
+  to = Infinity,
+) {
   const data = tubes.pointData.ref.value.array;
-  const first = Math.min(getTubeFinestLevel(props) + 1, TubeLevels - 1);
-  const at = (level: number, existing?: Mesh) => {
+  const at = ({ level }: TubeMeshGrid, existing?: Mesh) => {
     const m = createTubeMesh(data, tubes.pointCount, level);
     return Mesh.create(m.vertices, m.indices, m.normals, m.groups, m.vertexCount, m.triangleCount, existing);
   };
-  const finest = at(first, mesh);
+  const grids = getTubeMeshGrids(props);
+  const first = Math.min(from, grids.length - 1);
+  const finest = at(grids[first], mesh);
   finest.setBoundingSphere(tubes.boundingSphere);
-  const coarser: MeshLodLevel[] = [];
-  if (props.lodTolerance > 0) {
-    for (let level = first + 1; level < TubeLevels && coarser.length < DefaultMeshLodLevels - 1; ++level) {
-      const [linear, radial] = TubeLevelSegments[level];
-      const error = getPolymerTraceError(props as unknown as PolymerTraceMeshProps, linear, radial);
-      coarser.push({
-        mesh: at(level),
-        error: Math.max(error, coarser[coarser.length - 1]?.error ?? 0),
-        // two around: a strip back to back
-        flat: radial === 2,
-      });
-    }
-  }
-  return setMeshLodLevels(finest, coarser, props.lodTolerance > 0 ? props.lodTolerance : undefined, props.lodFade);
+  const coarser = grids.slice(first + 1).map(
+    (grid, i): MeshLodLevel => ({
+      mesh: first + 1 + i < to ? at(grid) : undefined,
+      error: grid.error,
+      flat: grid.flat,
+    }),
+  );
+  return setMeshLodLevels(
+    finest,
+    coarser,
+    props.lodTolerance > 0 ? props.lodTolerance : undefined,
+    props.lodFade,
+    grids.slice(1, first + 1).map((grid) => grid.error),
+    grids[first].flat,
+  );
 }
 
 /**

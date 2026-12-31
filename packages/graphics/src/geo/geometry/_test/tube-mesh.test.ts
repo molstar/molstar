@@ -9,6 +9,7 @@ import {
   TubeAxisBefore,
   TubeHidden,
   TubeLevelSegments,
+  TubeLevels,
   TubeProfile,
   TubeProfileTurned,
   TubeRoundCaps,
@@ -307,5 +308,34 @@ describe('tube mesh', () => {
     // two points' spans less the first's folded half, and its cap
     expect(whole.triangleCount - piece.triangleCount).toBe(1.5 * l * r * 2 + r);
     expect(piece.points.includes(0) || piece.points.includes(1)).toBe(false);
+  });
+
+  it('has no vertex without a triangle, those of its point, at any grid', () => {
+    for (let level = 0; level < TubeLevels; ++level) {
+      for (const profile of [TubeProfile.elliptical, TubeProfile.rounded, TubeProfile.square]) {
+        const mesh = createTubeMesh(chain(5, 2, 0.5, profile), 5, level);
+        expect(new Set(mesh.indices).size).toBe(mesh.vertexCount);
+        expect(mesh.vertices).toHaveLength(mesh.vertexCount * 3);
+        expect(mesh.indices).toHaveLength(mesh.triangleCount * 3);
+        for (let t = 0; t < mesh.triangleCount; ++t) {
+          const [a, b, c] = mesh.indices.subarray(t * 3, t * 3 + 3);
+          expect([mesh.points[b], mesh.points[c]]).toEqual([mesh.points[a], mesh.points[a]]);
+        }
+      }
+    }
+  });
+
+  it('shades a chain of one point as the sphere it is, at a grid of four around too', () => {
+    const data = chain(1, 1, 1, TubeProfile.elliptical);
+    data.set([3, 0, 0], 0);
+    for (let level = 0; level < TubeLevels - 1; ++level) {
+      const { vertices, normals, vertexCount } = createTubeMesh(data, 1, level);
+      expect(vertexCount).toBeGreaterThan(0);
+      for (let v = 0; v < vertexCount * 3; v += 3) {
+        const at = Vec3.create(vertices[v] - 3, vertices[v + 1], vertices[v + 2]);
+        expect(Vec3.magnitude(at)).toBeCloseTo(2, 5);
+        expect(Vec3.dot(at, Vec3.create(normals[v], normals[v + 1], normals[v + 2]))).toBeCloseTo(2, 5);
+      }
+    }
   });
 });

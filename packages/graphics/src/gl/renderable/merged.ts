@@ -2520,6 +2520,7 @@ export function MergedRenderable(
       ? (cameraPlane: Plane3D, frustum: Frustum3D, lod: LodView) => merged.wants?.view?.(cameraPlane, frustum, lod)
       : undefined,
     whenViewMade: hasWants ? whenViewMade : undefined,
+    getViewMadeCount: () => merged.wants?.madeCount?.() ?? 0,
     letGoViewMade: hasWants
       ? async () => {
           const told = whenRecordsTold();

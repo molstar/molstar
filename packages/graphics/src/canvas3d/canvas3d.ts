@@ -365,9 +365,9 @@ interface Canvas3D {
   getRenderObjects(): GraphicsRenderObject[];
   /**
    * Settles once the finer levels of detail the current view wants are made, the frames from then on drawing them:
-   * whether they were within `maxMs` (default `LevelsWaitMs`), as an image waits by itself (`getImagePass`). The view
-   * is the camera's as it is now: a transition running goes on, what it comes to wanted later. Needs no frames drawn
-   * (`tick`) meanwhile (`levels-of-detail.md §5`).
+   * whether they were, as an image waits by itself (`getImagePass`): given up once none is made for `maxMs` (default
+   * `LevelsWaitMs`). The view is the camera's as it is now: a transition running goes on, what it comes to wanted later.
+   * Needs no frames drawn (`tick`) meanwhile (`levels-of-detail.md §5`).
    * `anew`: what earlier views had made let go first (coarser levels drawn meanwhile), so that the view is drawn the
    * same however the camera came to it: for images compared, not for a view turned to
    */
@@ -2012,17 +2012,22 @@ namespace Canvas3D {
       whenLevelsMade: async ({ maxMs = LevelsWaitMs, anew = false } = {}) => {
         let lost = false;
         let letGo = anew;
-        const settled = await settleLevels(async () => {
-          lost = !(await prepareView());
-          if (lost) return { made: undefined };
-          renderer.primeView(camera, scene);
-          if (letGo) {
-            // told of this view first: none of an earlier one's told after
-            letGo = false;
-            return { made: (scene.letGoViewMade() ?? Promise.resolve()).then(() => true) };
-          }
-          return { made: scene.whenViewMade() };
-        }, maxMs);
+        const settled = await settleLevels(
+          async () => {
+            lost = !(await prepareView());
+            if (lost) return { made: undefined };
+            renderer.primeView(camera, scene);
+            if (letGo) {
+              // told of this view first: none of an earlier one's told after
+              letGo = false;
+              return { made: (scene.letGoViewMade() ?? Promise.resolve()).then(() => true) };
+            }
+            return { made: scene.whenViewMade() };
+          },
+          maxMs,
+          undefined,
+          scene.getViewMadeCount,
+        );
         // what was made and the view (read above, its change no frame's) drawn by the next frame
         requestDraw();
         return settled && !lost;

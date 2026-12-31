@@ -196,7 +196,7 @@ fn vertexMain(in: VertexInput) -> VertexOutput {
     let instanceNormal = adjoint(uObject.uObjectTransform) * (adjoint(transform) * normalize(baseNormal));
     var normal = normalize(adjoint(uGlobal.uModelView) * instanceNormal);
     #if defined(dFlipSided)
-        if (uMaterial.uDoubleSided == 0u) {
+        if (uObject.uDoubleSided == 0u) {
             normal = -normal;
         }
     #endif
@@ -278,7 +278,7 @@ fn fragmentMain(in: VertexOutput, @builtin(front_facing) frontFacing: bool) -> F
         var normal = normalize(cross(fdx, fdy));
     #else
         var normal = -normalize(in.vNormal);
-        if (uMaterial.uDoubleSided != 0u) {
+        if (uObject.uDoubleSided != 0u) {
             normal *= select(-1.0, 1.0, frontFacing);
         }
     #endif
