@@ -566,7 +566,7 @@ fn cylinderImpostor(rayOrigin: vec3<f32>, rayDir: vec3<f32>, start: vec3<f32>, e
         }
     }
 
-    if (uMaterial.uDoubleSided != 0u || solidInterior || depthBack) {
+    if (uObject.uDoubleSided != 0u || solidInterior || depthBack) {
         // body inside
         h = -h;
         t = (-k1 - h) / k2;

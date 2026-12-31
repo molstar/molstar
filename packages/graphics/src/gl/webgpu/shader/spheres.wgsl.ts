@@ -184,10 +184,15 @@ fn vertexMain(in: VertexInput) -> VertexOutput {
         }
     #endif
 
-    #if defined(dRenderVariant_colorBlended) || defined(dRenderVariant_colorWboit) || defined(dRenderVariant_colorDpoit)
+    #if defined(dRenderVariant_colorBlended) || defined(dRenderVariant_colorWboit) || defined(dRenderVariant_colorDpoit) || defined(dRenderVariant_tracing) || defined(dRenderVariant_depth)
         // drawn by the sphere raster (\`rasterizesSphere\`), with a margin: a sphere at its limits drawn by both, never
-        // by neither (the raster's arithmetic is not the vertex stage's)
-        if (uObject.uRasterMaxRadius > 0.0) {
+        // by neither (the raster's arithmetic is not the vertex stage's); of the depths the back's alone
+        #if defined(dRenderVariant_depth)
+            let isRasterPass = uGlobal.uDepthBack != 0u;
+        #else
+            let isRasterPass = true;
+        #endif
+        if (isRasterPass && uObject.uRasterMaxRadius > 0.0) {
             let b = spherePixelBounds(out.vViewPosition, radius, uGlobal.uProjection, uGlobal.uViewport.zw);
             if (rasterizesSphere(out.vViewPosition, radius, uGlobal.uNear * 1.001, b, uObject.uRasterMaxRadius * 0.999)) {
                 out.position.z = 2.0 * out.position.w;
@@ -447,7 +452,7 @@ fn sphereImpostor(radius: f32, point: vec3<f32>, pointViewPosition: vec3<f32>, c
     #if defined(dSolidInterior)
         let backFaces = true;
     #else
-        let backFaces = uMaterial.uDoubleSided != 0u;
+        let backFaces = uObject.uDoubleSided != 0u;
     #endif
     if (backFaces) {
         h.viewPosition = rayDirection * posT + rayOrigin;
@@ -539,7 +544,16 @@ fn fragmentMain(fragmentIn: VertexOutput) -> FragmentOutput {
             discard;
         }
         #if defined(dRenderVariant_emissive)
-            out.fragDepth = emissiveDepth(h.depth, h.interior);
+            // nearer by what the surface's depth changes over a 256th of a pixel, which the corners of a quad are snapped
+            // to and its rays with them: the sphere raster's go through the pixels' centers, and depth is tested with it;
+            // of a back or a cap by its own slope, and only where the raster draws of the object: two caps of a cut are
+            // ordered by less (nothing at the near plane, which has no slope)
+            let emissiveCos = max(abs(dot(h.normal, mix(normalize(in.vPoint), vec3<f32>(0.0, 0.0, 1.0), uGlobal.uIsOrtho))), 0.02);
+            let emissiveStep = cssPixelSize(-h.viewPosition.z, uGlobal.uIsOrtho == 1.0, uGlobal.uProjection[1][1], uGlobal.uViewport.w) / 256.0;
+            let emissiveZ = h.viewPosition.z + emissiveStep * sqrt(1.0 - min(emissiveCos * emissiveCos, 1.0)) / emissiveCos;
+            let emissiveNearer = calcDepth(vec3<f32>(0.0, 0.0, emissiveZ)) - calcDepth(vec3<f32>(0.0, 0.0, h.viewPosition.z));
+            let isEmissiveNearer = !h.interior || uObject.uRasterChunkCount > 0;
+            out.fragDepth = min(1.0, emissiveDepth(h.depth, h.interior) + select(0.0, max(0.0, emissiveNearer), isEmissiveNearer));
         #else
             out.fragDepth = h.depth;
         #endif

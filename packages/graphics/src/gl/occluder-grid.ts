@@ -125,8 +125,8 @@ export interface OccluderObject {
 export interface SceneOccluder {
   readonly grid: OccluderGrid;
   /** of an object it is of: its clip objects (what they remove hides nothing) */
-  readonly clip: ClipStorageValues;
-  readonly range: [near: number, far: number];
+  readonly clip?: ClipStorageValues;
+  readonly range: readonly [near: number, far: number];
 }
 
 /** `range` (`uLodRange`) as distances in a view of `layerScale`, none where not known */

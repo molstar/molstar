@@ -283,6 +283,11 @@ export interface PassDraws {
     readonly passState: RenderState;
     readonly inline?: boolean;
   };
+  /**
+   * the state the resolves of the sphere raster draw with, of the pass's variant, before its objects
+   * (`GpuCulling.resolveRaster`); none: the raster draws none of the pass
+   */
+  readonly rasterState?: RenderState;
 }
 
 function singleDraw(passState: RenderState, flag = Flag.None): (facts: number) => readonly ObjectDraw[] {
@@ -302,6 +307,17 @@ function simplePassDraws(
     check,
     draws: singleDraw(passState),
     caps: { check: caps.check ?? check, mode: caps.mode, passState },
+  };
+}
+
+/** the farthest back faces of what is opaque: of each part (`tracingSecond`) its own */
+function createDepthOpaqueBackPassDraws(): PassDraws {
+  return {
+    variant: 'depth',
+    check: checkOpaque,
+    draws: singleDraw(OpaqueBackState, Flag.DepthBack),
+    caps: { check: checkOpaque, mode: 'back', passState: OpaqueBackState },
+    rasterState: OpaqueBackState,
   };
 }
 
@@ -341,12 +357,8 @@ export const PassDraws = {
   },
   depth: simplePassDraws('depth', (f, s) => !isSplatLight(f, s), OpaqueState, { mode: 'opaque' }),
   depthOpaque: simplePassDraws('depth', checkOpaque, OpaqueState, { mode: 'opaque' }),
-  depthOpaqueBack: {
-    variant: 'depth',
-    check: checkOpaque,
-    draws: singleDraw(OpaqueBackState, Flag.DepthBack),
-    caps: { check: checkOpaque, mode: 'back', passState: OpaqueBackState },
-  },
+  depthOpaqueBack: createDepthOpaqueBackPassDraws(),
+  depthOpaqueBackSecond: createDepthOpaqueBackPassDraws(),
   depthTransparent: simplePassDraws('depth', checkTransparent, OpaqueState, {
     check: checkTransparentCap,
     mode: 'opaque',
@@ -364,11 +376,14 @@ export const PassDraws = {
     }),
     select: (f, s) => !isDirectVolume(f, s),
   },
-  tracing: simplePassDraws('tracing', checkOpaque, OpaqueState, { mode: 'opaque' }),
+  tracing: { ...simplePassDraws('tracing', checkOpaque, OpaqueState, { mode: 'opaque' }), rasterState: OpaqueState },
   // the second part's caps: of the objects whose first part's are of the copies drawn so far (the GPU culls them)
-  tracingSecond: simplePassDraws('tracing', checkOpaque, OpaqueState, { mode: 'opaque' }),
-  opaque: simplePassDraws('color', checkOpaque, OpaqueState, { mode: 'opaque' }),
-  opaqueSecond: simplePassDraws('color', checkOpaque, OpaqueState, { mode: 'opaque' }),
+  tracingSecond: {
+    ...simplePassDraws('tracing', checkOpaque, OpaqueState, { mode: 'opaque' }),
+    rasterState: OpaqueState,
+  },
+  opaque: { ...simplePassDraws('color', checkOpaque, OpaqueState, { mode: 'opaque' }), rasterState: OpaqueState },
+  opaqueSecond: { ...simplePassDraws('color', checkOpaque, OpaqueState, { mode: 'opaque' }), rasterState: OpaqueState },
   blendedTransparent: createBlendedTransparentPassDraws(false),
   blendedTransparentBackground: createBlendedTransparentPassDraws(true),
   volume: { variant: 'color', select: isDirectVolume, check: checkAll, draws: singleDraw(VolumeState) },

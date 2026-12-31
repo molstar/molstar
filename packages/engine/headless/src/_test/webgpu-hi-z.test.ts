@@ -175,7 +175,7 @@ describe.skipIf(!WebGPU.module)('Hi-Z on WebGPU', () => {
     const density = new Float32Array(n * n * n).fill(1);
     const base = { ...grid, density, version: 1 };
     expect(await primed(base)).toEqual(whole);
-    const texture = (hiZ as unknown as { occluderTexture: { loadRows: (...a: unknown[]) => void } }).occluderTexture;
+    const texture = hiZ.frameOccluder!.values.tGrid.ref.value as { loadRows: (...a: unknown[]) => void };
     const rows = vi.spyOn(texture, 'loadRows');
     for (let z = 0; z < n; ++z) {
       for (let y = 0; y < n; ++y) density.fill(0, (z * n + y) * n, (z * n + y) * n + n / 2);
@@ -212,15 +212,21 @@ describe.skipIf(!WebGPU.module)('Hi-Z on WebGPU', () => {
       spy.mockClear();
       canvas.requestDraw();
       canvas.tick((time += 1000) as now.Timestamp, { isSynchronous: true });
-      const pass = spy.mock.contexts.at(-1) as unknown as { occluder: unknown; occluderRange: number[] };
-      return pass.occluder === grid ? [...pass.occluderRange] : undefined;
+      const occluder = (spy.mock.contexts.at(-1) as HiZPass).frameOccluder?.current;
+      return occluder?.grid === grid ? [...occluder.range] : undefined;
     };
     try {
       setOccluderGrid(object.state, grid);
       expect(held(Vec4.create(0, 0, 0, 0), true)).toEqual([0, Infinity]);
       expect(held(Vec4.create(850, 1150, 50, 0), false)).toEqual([900, 1100]);
       expect(held(Vec4.create(850, 1150, 50, 0), true)).toBeUndefined();
+      // the grid not used, by the prop
+      canvas.setProps({ hiZ: { ...canvas.props.hiZ, occluderGrid: false } });
+      expect(held(Vec4.create(0, 0, 0, 0), true)).toBeUndefined();
+      canvas.setProps({ hiZ: { ...canvas.props.hiZ, occluderGrid: true } });
+      expect(held(Vec4.create(0, 0, 0, 0), true)).toEqual([0, Infinity]);
     } finally {
+      canvas.setProps({ hiZ: { ...canvas.props.hiZ, occluderGrid: true } });
       spy.mockRestore();
       setOccluderGrid(object.state, undefined);
       ValueCell.update(uLodRange, range);

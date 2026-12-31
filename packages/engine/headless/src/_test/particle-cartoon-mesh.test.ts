@@ -124,8 +124,10 @@ describe('a cartoon target on WebGL', () => {
         // a mesh, its levels ranges of it; a trace, far thinner than the atoms' spheres
         expect(plain.kinds).toEqual(['mesh']);
         expect(plain.levels).toEqual([0]);
-        expect(leveled.kinds).toEqual(['mesh']);
-        expect(leveled.levels).toEqual([4]);
+        // its coarsest grid, drawn from afar and standing in till a view near has the finer ones made: all four, an
+        // object of their own
+        expect(leveled.kinds).toEqual(d === 40 ? ['mesh', 'mesh'] : ['mesh']);
+        expect(leveled.levels).toEqual(d === 40 ? [2, 4] : [2]);
         expect(plain.drawn).toBeGreaterThan(spacefill.drawn / 10);
         expect(plain.drawn).toBeLessThan(spacefill.drawn / 2);
         // near: the finest level, as without levels; far: a coarser one, the copies still drawn

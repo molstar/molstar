@@ -77,22 +77,30 @@ async function firstFrame(plugin: HeadlessPluginContext, frame: () => void) {
 // on new devices (the first frame's compiles are what it tests); medium: 1cbs, a second or more a case
 describe.skipIf(!WebGPU.module)('sphere raster prepared on WebGPU', () => {
   // quick: one residue, prepared
-  it('while representations build: drawn in the first frame, one residue', async () => {
-    const { plugin, frame } = await createPlugin('on');
-    try {
-      const canvas = plugin.canvas3d!;
-      if (!canvas.graphics.capabilities.atomicMinMax64) return;
-      frame();
-      await canvas.graphics.resources.pending.whenReady();
-      await addSpacefill(plugin, true);
-      // the resolve drawn: its pipeline and the kernels were ready (else the impostors draw that frame)
-      const { compiled, rasterDrawn } = await firstFrame(plugin, frame);
-      expect(compiled).toEqual([]);
-      expect(rasterDrawn).toBe(true);
-    } finally {
-      plugin.dispose();
-    }
-  }, 60_000);
+  it.each([
+    ['one residue', false],
+    ['one residue traced', true],
+  ])(
+    'while representations build: drawn in the first frame, %s',
+    async (_, isTraced) => {
+      const { plugin, frame } = await createPlugin('on');
+      try {
+        const canvas = plugin.canvas3d!;
+        if (!canvas.graphics.capabilities.atomicMinMax64) return;
+        canvas.setProps({ illumination: { ...canvas.props.illumination, enabled: isTraced } });
+        frame();
+        await canvas.graphics.resources.pending.whenReady();
+        await addSpacefill(plugin, true);
+        // the resolve drawn: its pipeline and the kernels were ready (else the impostors draw that frame)
+        const { compiled, rasterDrawn } = await firstFrame(plugin, frame);
+        expect(compiled).toEqual([]);
+        expect(rasterDrawn).toBe(true);
+      } finally {
+        plugin.dispose();
+      }
+    },
+    60_000,
+  );
 
   for (const prepare of [true, false]) {
     it(

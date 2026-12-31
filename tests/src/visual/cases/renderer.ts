@@ -359,6 +359,7 @@ export const RendererCases: VisualTestCase[] = [
   },
   {
     id: 'renderer/environment/studio-metal',
+    requires: Impostor,
     description: 'Metal meshes and spheres that mirror the studio.',
     canvasProps: { renderer: { environment: environment('studio') } },
     view: ObliqueView,
@@ -373,6 +374,7 @@ export const RendererCases: VisualTestCase[] = [
   },
   {
     id: 'renderer/environment/skybox',
+    requires: Impostor,
     description: 'A white metal ball that mirrors the skybox, turned: at its edge it has the colors beside it.',
     canvasProps: {
       renderer: {
@@ -407,6 +409,7 @@ export const RendererCases: VisualTestCase[] = [
   },
   {
     id: 'renderer/environment/panorama',
+    requires: Impostor,
     description: 'A white metal ball that mirrors the panorama shown, turned: at its edge it has the colors beside it.',
     canvasProps: {
       renderer: {
@@ -441,6 +444,7 @@ export const RendererCases: VisualTestCase[] = [
   },
   {
     id: 'renderer/environment/image',
+    requires: Impostor,
     description: 'Metal that mirrors a picture of all directions, in gray.',
     canvasProps: {
       renderer: {

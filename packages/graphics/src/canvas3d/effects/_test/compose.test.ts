@@ -7,6 +7,7 @@
 import { describe, expect, it, vi } from 'vitest';
 import { ValueCell } from '@molstar/core/util';
 import { ParamDefinition as PD } from '@molstar/core/util/param-definition';
+import type { RenderTarget } from '@molstar/graphics/gl/render-target';
 import type { Scene } from '@molstar/graphics/gl/scene';
 import type { DrawPass } from '../../passes/draw.js';
 import type { PassBuilder } from '../../passes/pass-builder.js';
@@ -20,7 +21,7 @@ const builder = { drawing: true, setType: () => {}, typeOf: () => 'uint8' } as u
 const io = { scene, path: 'draw', phase: 'compose', input: 0, ignoreOutline: false, colorTarget: {} } as ComposeIO;
 const ctx = { drawPass: {} as DrawPass, width: 8, height: 8 };
 
-/** a producer active where its prop is true, its slot the define `d<id>` */
+/** a producer active where its prop is true, its slot the define `d<id>`, `planned` told each time it draws */
 function producer(id: string, planned: string[], compositesBackground = false): ComposeProducer<boolean> {
   return {
     id,
@@ -29,7 +30,9 @@ function producer(id: string, planned: string[], compositesBackground = false): 
     isActive: (props) => (props as unknown as Record<string, boolean>)[id],
     compositesBackground,
     create: () => ({
-      plan: () => planned.push(id),
+      plan: (b) => {
+        if (b.drawing) planned.push(id);
+      },
       bind(values, active) {
         const define = values[`d${id}`];
         if (define.ref.value === active) return false;
@@ -93,10 +96,7 @@ describe('ComposeProducers', () => {
     const other = props({ a: true });
     expect(draws(2, other)).toBe(true);
     expect(draws(2, other)).toBe(false);
-    // plans between that set what it binds: a preparing one, one of the input's own phase, the draw pass's
-    const preparing = { ...builder, drawing: false } as PassBuilder;
-    expect(draws(2, other, preparing)).toBe(true);
-    expect(draws(2, other)).toBe(true);
+    // plans between that draw: one of the input's own phase, the draw pass's
     draws(2, other, builder, 'input');
     expect(draws(2, other)).toBe(true);
     expect(draws(0, other)).toBe(true);
@@ -110,6 +110,74 @@ describe('ComposeProducers', () => {
     // other producers listed
     producers.use([a]);
     expect(draws(2, other)).toBe(true);
+  });
+
+  it('keeps what it drew through a preparing plan, which binds what it is of', () => {
+    const planned: string[] = [];
+    const producers = new ComposeProducers([producer('a', planned), producer('glow', planned)], ctx);
+    const values = { da: ValueCell.create(false), dglow: ValueCell.create(false) };
+    const bound = () => {
+      producers.bind(values);
+      return [values.da.ref.value, values.dglow.ref.value];
+    };
+    const drawn = { ...io, input: 1 };
+    const on = props({ a: true, glow: false });
+
+    producers.plan(builder, drawn, on);
+    expect(bound()).toEqual([true, false]);
+    // of other props, of the scene's passes too
+    const preparing = { ...builder, drawing: false } as PassBuilder;
+    producers.plan(preparing, { ...drawn, phase: 'input' }, props({ a: false, glow: true }));
+    producers.plan(preparing, drawn, props({ a: false, glow: true }));
+    expect(bound()).toEqual([false, true]);
+    producers.plan(builder, drawn, on);
+    expect(bound()).toEqual([true, false]);
+    expect(planned).toEqual(['a']);
+    // and what is drawn next is drawn
+    producers.plan(preparing, drawn, on);
+    producers.plan(builder, { ...drawn, input: 2 }, on);
+    expect(planned).toEqual(['a', 'a']);
+  });
+
+  it('draws again once the storage of a target it drew into was released', () => {
+    const planned: string[] = [];
+    const generations = new Map<unknown, number>();
+    const targets = {
+      newestGenerationOf: (resources: Iterable<unknown>) =>
+        Math.max(0, ...Array.from(resources, (r) => generations.get(r) ?? 0)),
+    };
+    const target = (texture: object) => ({ attachments: { color: [texture] } }) as unknown as RenderTarget;
+    const [own, another] = [{}, {}];
+    const a = producer('a', planned);
+    const drawing: ComposeProducer<boolean> = {
+      ...a,
+      create: (c) => {
+        const instance = a.create(c);
+        return {
+          ...instance,
+          plan(b, o, value) {
+            b.begin(target(own));
+            instance.plan(b, o, value);
+          },
+        };
+      },
+    };
+    const producers = new ComposeProducers([drawing], { ...ctx, drawPass: { targets } as unknown as DrawPass });
+    const on = props({ a: true });
+    const draws = () => {
+      planned.length = 0;
+      producers.plan({ ...builder, begin: () => {} }, { ...io, input: 1 }, on);
+      return planned.length > 0;
+    };
+
+    generations.set(own, 1);
+    expect(draws()).toBe(true);
+    expect(draws()).toBe(false);
+    generations.set(another, 2);
+    expect(draws()).toBe(false);
+    generations.set(own, 3);
+    expect(draws()).toBe(true);
+    expect(draws()).toBe(false);
   });
 
   it("draws a view's producers, one instance per producer, the slots of those not listed bound off", () => {

@@ -18,6 +18,7 @@ import { ParticleTargetRepresentationProvider } from '@molstar/graphics/repr/par
 import { ColorTheme } from '@molstar/graphics/theme/color';
 import { BuiltInColorThemes } from '@molstar/graphics/theme/color/catalog';
 import { SizeTheme } from '@molstar/graphics/theme/size';
+import { CustomProperties } from '@molstar/model/model/custom-property';
 import { Particle, type ParticleList, type ParticleTarget } from '@molstar/model/model/particles/particle-list';
 import { ParticleNesting } from '@molstar/model/model/particles/particle-nesting';
 
@@ -96,6 +97,65 @@ export function createNested(sheet: ParticleList, center = getSheetCenter(4)) {
       [1, createMolecule(0, 6)],
     ]),
   } as never);
+}
+
+/** one site, overlapping its neighbors (a dense packing: a cover, not a lattice of dots) */
+export const GridSite: ParticleTarget = {
+  kind: 'sites',
+  sites: { count: 1, positions: Float32Array.of(0, 0, 0), radii: Float32Array.of(3) },
+};
+
+export function createList(fields: Partial<ParticleList> & Pick<ParticleList, 'count' | 'coordinates' | 'targets'>) {
+  return {
+    targetInfo: new Map(),
+    getParticleLabel: (i: number) => `particle ${i}`,
+    sourceData: { kind: 'test', name: 'test', data: {} },
+    customProperties: new CustomProperties(),
+    _propertyData: Object.create(null),
+    ...fields,
+  } as ParticleList;
+}
+
+/** an 8³ grid of 4 Å, two targets (alternating slabs along z), an entity a target: coarse levels of its own */
+function createTemplate(of = GridSite) {
+  const n = 512;
+  const coordinates = new Float32Array(n * 3);
+  for (let i = 0; i < n; ++i)
+    coordinates.set([(i % 8) * 4, (Math.floor(i / 8) % 8) * 4, Math.floor(i / 64) * 4], i * 3);
+  const targets = Int32Array.from({ length: n }, (_, i) => Math.floor(i / 64) % 2);
+  return createList({
+    label: 'template',
+    count: n,
+    coordinates,
+    targets,
+    targetInfo: new Map([
+      [0, { name: 'a' }],
+      [1, { name: 'b' }],
+    ]),
+    targetMapping: new Map([
+      [0, of],
+      [1, of],
+    ]),
+    entities: Int32Array.from(targets),
+    entityInfo: new Map([
+      [0, { name: 'A' }],
+      [1, { name: 'B' }],
+    ]),
+  });
+}
+
+/** four copies of the template on a line 100 Å apart */
+export function createNestedGrid(of = GridSite) {
+  return createList({
+    label: 'nested',
+    count: 4,
+    coordinates: Float32Array.of(0, 0, 0, 100, 0, 0, 200, 0, 0, 300, 0, 0),
+    targets: new Int32Array(4),
+    targetInfo: new Map([[0, { name: 'copy' }]]),
+    targetMapping: new Map<number, ParticleTarget>([
+      [0, { kind: 'particles', particles: createTemplate(of), center: Vec3.create(14, 14, 14) }],
+    ]),
+  });
 }
 
 export interface TargetReprOptions {

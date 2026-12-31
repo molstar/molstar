@@ -37,6 +37,9 @@ fn getSurface(i: vec2<i32>) -> vec2<f32> {
         return Nothing;
     }
     let front = getViewZ(depth);
+    if (uObject.uFrontThickness > 0.0) {
+        return vec2<f32>(front, front - max(uObject.uMinThickness, uObject.uFrontThickness * textureLoad(tColor, i, 0).a));
+    }
     #if defined(dThicknessMode_auto)
         let back = getViewZ(unpackRGBAToDepth(textureLoad(tThickness, i, 0)));
         let thickness = (front - back) * uObject.uThicknessFactor * textureLoad(tColor, i, 0).a;

@@ -342,6 +342,8 @@ export interface Renderable<T extends RenderableValues> {
    * (`levels-of-detail.md §5`)
    */
   whenViewMade?: () => Promise<boolean> | undefined;
+  /** how many of them were made so far, where that takes long (`MergedWants.madeCount`): whether making goes on */
+  getViewMadeCount?: () => number;
   /**
    * What views wanted made let go, once the last cull is told (nothing told till then wanted any more): settles once
    * it is, coarser levels drawn in its place; what a view primed after it wants is made by that view alone
@@ -386,10 +388,12 @@ export interface Renderable<T extends RenderableValues> {
   ) => boolean;
   /**
    * Culls on the GPU for a view drawn by other passes than a frame's first (`Renderer.prepareCullView`; no pass open), not
-   * tested against a pyramid: nothing where what was culled last is of that view and stands, or the CPU culls it
+   * tested against the frame's pyramid: nothing where what was culled last is of that view and stands, or the CPU culls it
    * (`leaveCull`). `isWhole`: all the same, nothing left out as hidden (the thickness). It replaces the last culling: the
    * next `prepareCull` culls the frame's view again. `isPrimed`: whole, nothing drawn of it, what it wants made for an
-   * image or a frame after it (`Renderer.primeView`)
+   * image or a frame after it (`Renderer.primeView`). `raster`: split for the sphere raster, as `prepareCull` (none for
+   * an object a frame leaves to the CPU culling). `twoPhase`, `pyramid`: as `prepareCull`'s, the levels those of the
+   * farthest backs (`OcclusionPyramid.isBack`)
    */
   prepareCullView?: (
     cameraPlane: Plane3D,
@@ -397,6 +401,9 @@ export interface Renderable<T extends RenderableValues> {
     lod: LodView,
     isWhole?: boolean,
     isPrimed?: boolean,
+    raster?: MergedRasterParams,
+    twoPhase?: boolean,
+    pyramid?: OcclusionPyramid,
   ) => boolean;
   /**
    * A frame that leaves it to the CPU culling (`rasterSpheres`): what the GPU culled for an earlier one let go. Why: that
@@ -419,7 +426,8 @@ export interface Renderable<T extends RenderableValues> {
   getRasterInput?: (lod: LodView) => MergedRasterInput | undefined;
   /**
    * Whether the sphere raster draws the instances of `getRasterInput` in the pass being drawn (set by the renderer for
-   * the raster view's opaque pass, `sphere-raster-pass.ts`): the impostors leave them out; part of `drawVersion`
+   * the passes of the raster's view that resolve it, `sphere-raster-pass.ts`): the impostors leave them out; part of
+   * `drawVersion`
    */
   rasterDrawn?: boolean;
   render: (variant: GraphicsRenderVariant, globals: GlobalBindings) => void;

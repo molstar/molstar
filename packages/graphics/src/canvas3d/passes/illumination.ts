@@ -25,7 +25,7 @@ import { Vec3 } from '@molstar/core/math/linear-algebra/3d/vec3';
 import { Vec4 } from '@molstar/core/math/linear-algebra/3d/vec4';
 import { PostprocessingPass, type PostprocessingProps } from './postprocessing.js';
 import type { DrawPass } from './draw.js';
-import { type MarkingProps, type MarkingShading, SingleSample } from './marking.js';
+import { type MarkingPresentOptions, type MarkingProps, type MarkingShading, SingleSample } from './marking.js';
 import { TraceShaderCode, TracingHistory, TracingPass } from './tracing.js';
 import type { TraceInput } from './frame-context.js';
 import { ViewHistory, type ViewHistoryEntry } from '../view-history.js';
@@ -93,6 +93,10 @@ class IlluminationHistory implements ViewHistoryEntry {
   inputFrameId = 0;
   /** whether the input drew the transparent depth (cleared: also without transparent objects), for its readers */
   transparentDepthDrawn = false;
+  /** the camera jitter the input was drawn with, in pixels */
+  readonly inputJitter = Vec2();
+  /** whether the helpers drew into the input's opaque depth (`IlluminationPass.renderHelpers`) */
+  helpersInDepth = false;
   readonly tracing: TracingHistory;
   /** the average of the samples so far, see `IlluminationPass.renderMultiSample` */
   readonly multiSampleComposeTarget: RenderTarget;
@@ -293,6 +297,7 @@ export class IlluminationPass {
       light,
       this.tracing.normalTextureOpaque,
       drawPass.depthTextureOpaque,
+      this.tracing.quarterTarget.texture,
     );
     this.composeRenderable = getComposeRenderable(
       graphics,
@@ -460,8 +465,10 @@ export class IlluminationPass {
 
   private renderHelpers(b: PassBuilder, ctx: RenderContext<Camera>) {
     const { renderer, camera, helper, frame } = ctx;
+    const hasHelpers = this.hasHelpers(helper);
+    if (b.drawing) this.current.helpersInDepth = hasHelpers;
     b.begin(this.transparentTarget, { label: 'helpers' });
-    if (helper.debug.isEnabled || helper.pointer.isEnabled) {
+    if (hasHelpers) {
       b.begin(this.transparentWithDepth, { label: 'helpers' });
       // into the composite, before the output step: their colours in its space (decoded where linear)
       const linear = renderer.props.colorSpace === 'linear';
@@ -533,28 +540,28 @@ export class IlluminationPass {
     h.prevSampleIndex = -1;
   }
 
-  /** Every view's quality adapted to the frame times starts over */
-  resetQuality() {
-    if (this.initialized) this.tracing.resetQuality();
+  /** The quality adapted to the times of its frames starts over: `history`'s view's, or every view's */
+  resetQuality(history?: ViewHistory) {
+    if (!this.initialized) return;
+    if (history) this.stateOf(history).tracing.quality.reset();
+    else this.tracing.resetQuality();
   }
 
-  /** The next iteration of `history`'s view (the pass's own where undefined) is held back, not slow to draw */
-  pause(history?: ViewHistory) {
-    if (this.initialized) this.stateOf(history).tracing.pause();
+  /**
+   * What takes the time (ms) of the frame of `history`'s view drawn last, which adapts its quality
+   * (`TraceQuality.takeTimer`)
+   */
+  takeTimer(history?: ViewHistory) {
+    return this.initialized ? this.stateOf(history).tracing.quality.takeTimer() : undefined;
   }
 
   /** `history`'s view (the pass's own where undefined) iterates again from the first */
-  restart(clearAdjustedProps = false, history?: ViewHistory) {
+  restart(history?: ViewHistory) {
     if (!this._supported) return;
     const h = this.use(history);
     h.iteration = 0;
     h.prevSampleIndex = -1;
-    if (!this.initialized) {
-      // its quality: from the start where the tracing is made
-      if (clearAdjustedProps) h.tracing.clearAdjustedProps = true;
-      return;
-    }
-    this.tracing.restart(clearAdjustedProps);
+    if (this.initialized) this.tracing.restart();
   }
 
   private renderInternal(
@@ -565,6 +572,8 @@ export class IlluminationPass {
     iteration: number,
     /** the trace's average starts over */
     startAverage = iteration === 0,
+    /** no iteration goes on with it */
+    endAverage = iteration + 1 >= this.getMaxIterations(props.illumination),
     /** the image is composed of the trace's average (`compose`), else the iteration traces only */
     composed = true,
     /** as `compose`'s */
@@ -593,9 +602,21 @@ export class IlluminationPass {
       iteration,
       forceRenderInput,
       startAverage,
+      endAverage,
       clipGhost,
     );
+    // (prepared in any case: a view that moves comes to need it at once)
+    if (!b.drawing || this.tracing.isQuarter) {
+      const { x, y, width, height } = ctx.camera.viewport;
+      if (b.drawing) {
+        this.graphics.setViewport(x, y, width, height);
+        this.graphics.setScissor(x, y, width, height);
+      }
+      this.denoise.fill(b, ctx.camera, this.tracing.accumulateTarget);
+    }
     const inputDrawn = iteration === 0 || forceRenderInput;
+    // (its time would be the trace's without the denoise that a composed one has)
+    if (b.drawing && !composed) this.current.tracing.quality.takeTimer();
     if (inputDrawn) this.renderComposeInput(b, ctx, props, clipGhost);
     if (composed) this.compose(b, ctx, props, inputDrawn, clipGhost, samples);
 
@@ -627,6 +648,12 @@ export class IlluminationPass {
     const { renderer, camera, scene } = ctx;
     if (b.drawing) {
       this.current.inputFrameId = ctx.frameId ?? 0;
+      const { viewOffset } = camera;
+      Vec2.set(
+        this.current.inputJitter,
+        viewOffset.enabled ? viewOffset.offsetX : 0,
+        viewOffset.enabled ? viewOffset.offsetY : 0,
+      );
       this.composeIO.input += 1;
     }
     // render color & depth
@@ -822,7 +849,7 @@ export class IlluminationPass {
       restart: inputDrawn,
       samples: 1,
       shading: this.markingShading,
-      transparentDepth: null,
+      ...this.getMarkingDepths(ctx, b.drawing),
       sceneTransparent: this.drawPass.isSceneTransparent(ctx.scene, props),
     });
   }
@@ -866,7 +893,17 @@ export class IlluminationPass {
     const forceRenderInput = !b.drawing || iteration === 0 || this.current.prevSampleIndex !== sampleIndex;
     // a canvas shows the samples so far, an image all of them
     const averaged = ctx.output ? sample.before + 1 : Math.min(offsetList.length, maxIterations);
-    this.renderInternal(b, sampleCtx, props, forceRenderInput, iteration, sample.first, composed, averaged);
+    this.renderInternal(
+      b,
+      sampleCtx,
+      props,
+      forceRenderInput,
+      iteration,
+      sample.first,
+      sample.last,
+      composed,
+      averaged,
+    );
     if (b.drawing) this.current.prevSampleIndex = sampleIndex;
 
     if (b.drawing) {
@@ -930,8 +967,10 @@ export class IlluminationPass {
     // the helpers' overlay drawn), not only by the colour space
     const linear = effects || !b.drawing ? this.drawPass.chainLinear : this.current.multiSampleLinear;
     this.setColorProduct(base, b.drawing, linear);
-    // a single sample on the first iteration, which is also the one rendered while the camera moves
-    const samples = iteration === 0 ? 1 : Math.ceil(offsetList.length / maxIterations);
+    // a single sample on the first iteration, which is also the one rendered while the camera moves; an image's with
+    // the input of the same jitter, a canvas's one an iteration (`marking.md §3`)
+    const following = ctx.output || sample.first ? Math.ceil(offsetList.length / maxIterations) : 0;
+    const samples = iteration === 0 ? 1 : following;
     this.drawPass.drawLayer(b, ctx, 'afterChain', base, 'read-only', this.planned, true);
     this.drawPass.marking.present(b, ctx, props, {
       base,
@@ -940,7 +979,7 @@ export class IlluminationPass {
       restart: iteration === 0,
       samples,
       shading: this.markingShading,
-      transparentDepth: null,
+      ...this.getMarkingDepths(ctx, b.drawing),
       sceneTransparent: this.drawPass.isSceneTransparent(ctx.scene, props),
     });
     if (timing) graphics.timer.groupEnd('IlluminationPass.renderMultiSample');
@@ -983,11 +1022,30 @@ export class IlluminationPass {
       restart: false,
       samples: 0,
       shading: this.markingShading,
-      transparentDepth: null,
+      ...this.getMarkingDepths(ctx, true),
       sceneTransparent: this.drawPass.isSceneTransparent(ctx.scene, props),
     });
     this._products.copyFrom(this.planned);
     return true;
+  }
+
+  /**
+   * The input's depths marking reads in place of its depth pass (`MarkingPass.getSceneDepth`), those of the iterations
+   * after it too. No opaque depth where the helpers drew into it: marking would take theirs for the scene's. Preparing:
+   * of an input without a jitter (several samples read it shifted anyway)
+   */
+  private getMarkingDepths(
+    ctx: RenderContext<Camera>,
+    drawing: boolean,
+  ): Pick<MarkingPresentOptions, 'transparentDepth' | 'opaqueDepth' | 'opaqueDepthJitter'> {
+    const { current, drawPass } = this;
+    const helpersInDepth = drawing ? current.helpersInDepth : this.hasHelpers(ctx.helper);
+    const transparentDepth = drawing ? current.transparentDepthDrawn : this.transparentDepthPrepared;
+    return {
+      transparentDepth: transparentDepth ? drawPass.depthTextureTransparent : null,
+      opaqueDepth: helpersInDepth || drawPass.packedDepth ? null : drawPass.depthTextureOpaque,
+      opaqueDepthJitter: drawing ? current.inputJitter : undefined,
+    };
   }
 
   /** The products of the iteration's scene: the depths of its input (`inputFrameId`), not the image yet */

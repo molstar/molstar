@@ -669,6 +669,7 @@ export const GeometryCases: VisualTestCase[] = [
     id: 'geometry/gaussian-splats/light',
     description:
       'Splats that add light, three channels each through its window and color, a sphere in their middle hiding the light behind it.',
+    requires: Impostor,
     view: ObliqueView,
     scene: async () => [
       await shapeRepr('splats', splatHaze(900, 4), {

@@ -20,6 +20,15 @@ takes from it.
   them again). An update needing new programs, or a representation's objects replaced by others (a list switched from
   spheres to surfaces: else frames with neither), holds the frames until they are ready, and the hold's release asks for
   a frame.
+- **With illumination, the canvas's loop waits for the GPU** (`UnfinishedFrames`, `isHeldBack`): an iteration for the
+  frame before it, a new view, scene or marks for all but one. Why: a browser takes about five frames ahead of a busy
+  GPU, and what the user did showed only after them (a tenth of a second to two); one ahead, as without any the GPU
+  idles while the page draws. A frame held back consumes nothing (requests, marks, a resize): the next one draws them,
+  and the camera as it is then; controls and picks go on. Not held: a synchronous tick, unless its caller says that it
+  may (`mayWait`: a loop that asks again while the canvas is not idle), `renderView`, a commit's own frame, images, XR,
+  and with `targetFps` 0; nor a drawing buffer sized anew, which is empty until drawn. All but images and XR are counted
+  and timed. An output drawn alone is no new view. For a second on end at the most, should the GPU not answer. WebGL1
+  has no fence: nothing is held there, and an iteration's time is that till the next frame.
 - **The camera reset to new content alone**: after a commit the camera is fitted again where the scene was empty, where
   the view overlaps none of it, or where an object reaches past the visible bounds before the commit by more than
   `CameraResetMargin` (0.15) of the smaller radius of the two, the view off it (`camera-reset.ts`). Why: the same
@@ -92,6 +101,23 @@ takes from it.
   XR, `hiZ.twoPhase` off) a frame is asked for while the levels are of another number (after `frameStarted`, in which a
   host may change that), for the CPU's test as they are read back, or failed to be (`HiZPass.takeCatchUp`): what comes
   into view shows a frame late.
+- **Illumination's thickness is culled from behind** (WebGPU; `HiZPass.planBacks`, `BackLevels`): what lies wholly
+  before the farthest back faces leaves it as it is. As the front's, in two phases: by the backs of the frame before,
+  then what that left out by those drawn so far, whose levels serve the next frame too (built once a frame, 2 to 4 ms; a
+  back only the second phase finds is missing in them, which hides less). None without the second phase, or in an image,
+  nor for an object the frame leaves to the CPU culling alone (the levels would cost a small model more than they save).
+  Why: it draws all of the view, the front's occlusion being no use to it, and was two thirds of what a full cell took
+  to illuminate. It hides less than the front's: a view holds more at its far side.
+- **It is drawn before the tracing input** (`TracingPass.renderInput`). Why: the passes after draw by the lists last
+  culled, which have to be the front's; those from behind lack what is seen. A page store culls for the input again even
+  where both are of one view with nothing to test against. Why: only a frame's own cull asks for the pages it wants.
+- **Its levels hold the nearest of the backs a texel covers, negated**, so that the smallest of four is the next level's
+  as the front's is. A sphere is tested by its part in view, for the front not at all where it reaches past the border.
+  Why: close to the camera most of what is before the backs does.
+- **An occluder grid is an estimate, and `hiZ.occluderGrid` turns it off**: what is drawn hides alone, by its depth.
+  Why: the grid closes the gaps between molecules by their density, without which a dense cell hides little, but what
+  shows through a gap can be missing. With it illumination takes no thickness drawn (`effects.md §4`), so nothing is
+  culled from behind by it. It is loaded once a frame for both (`FrameOccluder`), and an image has the canvas's.
 - **At most four frames in a row only follow the one before, the last culled by the frustum alone**
   (`FrameRequests.requestFollowUp`). Why: a host that writes in each `frameStarted` makes every frame one of another
   number than its levels, so each asked for the next, without end; the last must hide nothing by what was before it, or
@@ -115,9 +141,9 @@ takes from it.
   page wanted): reading it is quiet work (`PendingWork.track`), which no frame follows, but `whenReady` waits for from
   the cull on. The last cull's is always read, those before it as they can be, by the kind of view: a frame's, another
   of a frame, an image's (`createCullReads`). Why: the canvas draws again as pending work settles, and each of two culls
-  of a frame (illumination: its input by the depth of before, its thickness without) takes the other's place, so both
-  are new in every frame: a view at rest was drawn without end. A view read a few times only would rest too, but not
-  find what changed after.
+  of a frame (illumination: its thickness by the backs of before, its input by the depth) takes the other's place, so
+  both are new in every frame: a view at rest was drawn without end. A view read a few times only would rest too, but
+  not find what changed after.
 - **A frame's jittered samples are culled as its unjittered view**, a camera's (`setJitterCullView`) and a stereo one's
   eyes, whose joint view stays (`StereoCamera.update`; a host's own view offset is no sample's, followed). Why: one cull
   for all of them, and a view that is another at every sample is never at rest: its levels were told and its samples

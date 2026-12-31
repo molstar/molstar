@@ -6,6 +6,8 @@
  */
 
 import type { PassBuilder } from './pass-builder.js';
+import type { FrameOccluder } from './frame-occluder.js';
+import { createOccluderGridValues, OccluderGridSchema } from '@molstar/graphics/gl/compute/occluder-grid';
 import { QuadSchema, QuadValues } from '@molstar/graphics/gl/compute/util';
 import {
   DefineSpec,
@@ -25,13 +27,11 @@ import { getTargetProjection } from '../camera/util.js';
 import type { Scene } from '@molstar/graphics/gl/scene';
 import type { RenderTarget } from '@molstar/graphics/gl/render-target';
 import { ShaderCode } from '@molstar/graphics/gl/shader-code';
-import { type ComputeRenderable, createComputeRenderable, type Frame } from '@molstar/graphics/gl/renderable';
+import { type ComputeRenderable, createComputeRenderable } from '@molstar/graphics/gl/renderable';
 import { Vec2 } from '@molstar/core/math/linear-algebra/3d/vec2';
 import { Mat4 } from '@molstar/core/math/linear-algebra/3d/mat4';
 import { Vec4 } from '@molstar/core/math/linear-algebra/3d/vec4';
 import { Vec3 } from '@molstar/core/math/linear-algebra/3d/vec3';
-import { now } from '@molstar/core/util/now';
-import { clamp } from '@molstar/core/math/interpolate';
 import type { DrawPass } from './draw.js';
 import { setFrameBounds } from './frame-context.js';
 import type { RenderContext } from '../util.js';
@@ -39,6 +39,7 @@ import { createRenderPassAttachments, type RenderPassAttachments } from '@molsta
 import type { ViewHistoryEntry } from '../view-history.js';
 import type { PassTargets } from './pass-targets.js';
 import { TracingParams, type TracingProps } from './params.js';
+import { TraceQuality, type TraceWork } from './trace-quality.js';
 import { TraceRanges, type TraceSurfaces } from './trace-ranges.js';
 // the programs of tracing, its denoiser and the illumination pass's compose, per backend (`programs/*.glsl-programs.ts`,
 // `*.wgsl-programs.ts`): imported with the pass that makes the first of them, not only with the illumination pass
@@ -57,7 +58,7 @@ const RayStep = Vec2.create(0.7548776662466927, 0.5698402909980532);
 
 /**
  * What tracing keeps of a view across frames (`ViewHistory`, through `IlluminationPass`): the running average of the
- * traces and the quality adapted to the frame times
+ * traces and the quality adapted to their times
  */
 export class TracingHistory implements ViewHistoryEntry {
   /**
@@ -67,18 +68,19 @@ export class TracingHistory implements ViewHistoryEntry {
   readonly accumulateTarget: RenderTarget;
   /** the rays a pixel in the average so far */
   rays = 0;
+  /** whether that is filled in from one pixel in four (`TracingPass.isQuarter`): the next iteration replaces it */
+  isFilled = false;
   /** the rays a pixel since the first iteration, over all the averages */
   allRays = 0;
-  /** when the last frame was traced; 0 where the time since is no frame's: none traced yet, paused since */
-  prevTime = 0;
-  /** the time from the frame before to that one, 0 where not known */
-  frameTime = 0;
-  rendersPerFrame = 1;
-  refineSteps = 1;
-  steps = 16;
-  clearAdjustedProps = true;
-  /** the pass's quality generation adapted from (`TracingPass.resetQuality`) */
-  quality = 0;
+  /**
+   * what tells of the space hidden in its input: the grid loaded as that was drawn, for the iterations after it too;
+   * none: how far back everything reaches (`TracingPass.renderThickness`)
+   */
+  occluder?: FrameOccluder;
+  /** how much its frames trace, adapted to the times of its iterations */
+  readonly quality = new TraceQuality();
+  /** the pass's generation that is of (`TracingPass.resetQuality`) */
+  qualityGeneration = 0;
 
   constructor(targets: PassTargets, width: number, height: number) {
     this.accumulateTarget = targets.createRenderTarget(width, height, 'none', 'float32');
@@ -87,11 +89,7 @@ export class TracingHistory implements ViewHistoryEntry {
   setSize(width: number, height: number) {
     if (width === this.accumulateTarget.getWidth() && height === this.accumulateTarget.getHeight()) return;
     this.accumulateTarget.setSize(width, height);
-  }
-
-  /** The next frame is held back: the quality is not adapted to the time till it (`effects.md §4`) */
-  pause() {
-    this.prevTime = 0;
+    this.quality.reset();
   }
 
   getByteCount() {
@@ -119,18 +117,24 @@ export class TracingPass {
     return this.thicknessTarget.texture;
   }
   readonly composeTarget: RenderTarget;
+  /** the light of the first pixel of each 2 x 2, where a frame traces no more (`isQuarter`); sized where first drawn */
+  readonly quarterTarget: RenderTarget;
   /** the view traced (`use`) */
   private h!: TracingHistory;
   /** the running average of the view traced */
   get accumulateTarget() {
     return this.h.accumulateTarget;
   }
+  /** whether the last frame traced one pixel in four: `quarterTarget` is to be filled into `accumulateTarget` */
+  get isQuarter() {
+    return this.h.isFilled;
+  }
   /** the rays a pixel in that average */
   get rays() {
     return this.h.rays;
   }
   /** bumped by `resetQuality`: each view's adapted quality starts over */
-  private quality = 0;
+  private qualityGeneration = 0;
 
   /** where a ray may hit something, of the tracing input and of an image's context (`FrameContext.trace`) */
   private readonly ranges: TraceRanges;
@@ -203,6 +207,7 @@ export class TracingPass {
       drawPass.depthTargetTransparent.depthRenderbuffer!,
     );
     this.composeTarget = targets.createRenderTarget(width, height, 'none', 'uint8', 'linear');
+    this.quarterTarget = targets.createRenderTarget(1, 1, 'none', 'float32');
     this.mixedAttachmentFormats = mixedAttachmentFormats;
 
     this.ranges = new TraceRanges(graphics, targets, this.surfaces);
@@ -281,6 +286,26 @@ export class TracingPass {
     return changed;
   }
 
+  /**
+   * The rays dimmed by the grid that was there as the view's input was drawn, set for each render: the views of a
+   * context share the renderable, each has a grid of its own; returns whether a texture changed
+   */
+  private setOccluder(camera: Camera, props: TracingProps) {
+    const { values } = this.traceRenderable;
+    const { occluder } = this.h;
+    ValueCell.updateIfChanged(values.uFrontThickness, occluder ? props.frontThickness / SolidDensity : 0);
+    // (no texture kept that its owner may destroy)
+    const grid = occluder ? occluder.values.tGrid.ref.value : this.contextDepthPlaceholder.texture;
+    const changed = values.tGrid.ref.value !== grid;
+    if (changed) ValueCell.update(values.tGrid, grid);
+    if (!occluder) return changed;
+    for (const name of OccluderGridUniforms) {
+      ValueCell.update(values[name] as ValueCell<unknown>, occluder.values[name].ref.value);
+    }
+    ValueCell.update(values.uGridTransform, Mat4.invert(values.uGridTransform.ref.value, camera.view));
+    return changed;
+  }
+
   private getContextRanges() {
     this.contextRanges ??= new TraceRanges(this.graphics, this.drawPass.targets, this.surfaces);
     return this.contextRanges;
@@ -289,13 +314,14 @@ export class TracingPass {
   /** Plans the `ranges` of the view, and those of the image's context where its rays leave the tile */
   private planRanges(b: PassBuilder, camera: Camera, props: TracingProps) {
     const { values } = this.traceRenderable;
-    this.ranges.plan(b, this.surfaces, camera, values.uBounds.ref.value, props);
+    const frontThickness = values.uFrontThickness.ref.value;
+    this.ranges.plan(b, this.surfaces, camera, values.uBounds.ref.value, props, frontThickness);
     const context = this.drawPass.frameContext;
     if (!values.dFrameContext.ref.value || !context?.trace) return;
     const { depth, packedLevels: packedDepth, trace } = context;
     const ranges = this.getContextRanges();
     ranges.setSize(context.width, context.height);
-    ranges.plan(b, { depth, packedDepth, ...trace }, camera, WholeTarget, props);
+    ranges.plan(b, { depth, packedDepth, ...trace }, camera, WholeTarget, props, frontThickness);
   }
 
   getByteCount() {
@@ -304,6 +330,7 @@ export class TracingPass {
       (this.contextRanges?.getByteCount() ?? 0) +
       this.thicknessTarget.getByteCount() +
       this.composeTarget.getByteCount() +
+      this.quarterTarget.getByteCount() +
       this.colorTextureOpaque.getByteCount() +
       this.normalTextureOpaque.getByteCount() +
       this.shadedTextureOpaque.getByteCount() +
@@ -312,18 +339,65 @@ export class TracingPass {
     );
   }
 
+  /**
+   * The thickness: the farthest back faces of everything in view, also of what the front hides whole, so never culled by
+   * the front's occlusion (its pyramid or lists; the CPU's test is off in illumination). The merged objects culled on the
+   * GPU are culled for it from behind, in two phases, where `occlusion` is there: what lies wholly before the farthest
+   * backs leaves it as it is
+   */
+  private renderThickness(
+    b: PassBuilder,
+    renderer: Renderer,
+    camera: ICamera,
+    scene: Scene,
+    occlusion: RenderContext['backOcclusion'],
+  ) {
+    const { stats } = this.graphics;
+    const { skippedDraws } = stats;
+    if (b.drawing) {
+      renderer.prepareCullView(scene.primitives, true, !!occlusion, occlusion?.pyramid);
+      renderer.prepareSphereRaster(scene.primitives, camera, 'back');
+    }
+    b.begin(this.thicknessPass, {
+      label: 'thickness',
+      // the farthest back faces (`renderDepthOpaqueBack`), depth reversed: cleared to the near plane (packed as ones)
+      clear: { color: [1, 1, 1, 1], depth: 1 },
+    });
+    b.renderer({ name: 'depthOpaqueBack' }, scene.primitives, () =>
+      renderer.renderDepthOpaqueBack(scene.primitives, camera),
+    );
+    // the levels of what is drawn so far: the second phase's, and the next frame's first's
+    if (!occlusion || !b.drawing || renderer.gpuCulledCount === 0) return;
+    const isSecondPending = renderer.cullSecondPending > 0;
+    const pyramid = occlusion.plan(b, camera, this.thicknessTarget.texture, stats.skippedDraws === skippedDraws);
+    if (isSecondPending) {
+      renderer.prepareCullSecond(scene.primitives, pyramid);
+      b.begin(this.thicknessPass, { label: 'thickness second' });
+      renderer.renderDepthOpaqueBackSecond(scene.primitives, camera);
+    }
+    // the levels' passes set theirs
+    const { x, y, width, height } = camera.viewport;
+    this.graphics.setViewport(x, y, width, height);
+    this.graphics.setScissor(x, y, width, height);
+  }
+
   private renderInput(
     b: PassBuilder,
     renderer: Renderer,
     camera: ICamera,
     scene: Scene,
     props: TracingProps,
-    frame: Frame,
-    occlusion: RenderContext['occlusion'],
+    ctx: RenderContext,
     clipGhost: boolean,
   ) {
+    const { occlusion } = ctx;
     const timing = isTimingMode && b.drawing;
     if (timing) this.graphics.timer.group('TracePass.renderInput');
+
+    // before the input: the passes after draw the input's lists, not the thickness'. Prepared also where a grid tells
+    // of hidden space now (its object moved or made transparent, it does no more)
+    if (props.thicknessMode === 'auto' && !(b.drawing && this.h.occluder))
+      this.renderThickness(b, renderer, camera, scene, ctx.backOcclusion);
 
     // no pass open yet: GPU culling for the tracing input, against the pyramid of an earlier frame
     // (`setOcclusionPyramid`) and, with `occlusion`, in a second phase against that of its depth so far (as `DrawPass`'s
@@ -333,6 +407,8 @@ export class TracingPass {
       renderer.prepareCull(scene.primitives, !!occlusion, clipGhost);
       // the gaussian splats' order, for the transparent block of the illuminated image
       renderer.prepareGaussianSplats(scene, camera);
+      // the sphere raster of this view, resolved in both parts of the input
+      renderer.prepareSphereRaster(scene.primitives, camera, 'input');
     }
     this.inputTarget.depth = this.drawPass.depthTextureOpaque;
     b.begin(this.inputTarget, { label: 'tracing input' });
@@ -345,23 +421,6 @@ export class TracingPass {
       b.begin(this.inputTarget, { label: 'tracing input second' });
       renderer.renderTracingSecond(scene.primitives, camera);
     }
-
-    //
-
-    if (props.thicknessMode === 'auto') {
-      // the farthest back faces of everything in view, also of what the front hides whole: never culled by the front's
-      // occlusion (its pyramid or lists), the merged objects culled on the GPU culled again for it, no pass open, which
-      // the passes after draw too; the others by the frame's lists (the occlusion test is off in illumination)
-      if (b.drawing) renderer.prepareCullView(scene.primitives, true);
-      b.begin(this.thicknessPass, {
-        label: 'thickness',
-        // the farthest back faces (`renderDepthOpaqueBack`), depth reversed: cleared to the near plane (packed as ones)
-        clear: { color: [1, 1, 1, 1], depth: 1 },
-      });
-      b.renderer({ name: 'depthOpaqueBack' }, scene.primitives, () =>
-        renderer.renderDepthOpaqueBack(scene.primitives, camera),
-      );
-    }
     if (timing) this.graphics.timer.groupEnd('TracePass.renderInput');
   }
 
@@ -372,6 +431,7 @@ export class TracingPass {
     if (width !== w || height !== h) {
       this.thicknessTarget.setSize(width, height);
       this.composeTarget.setSize(width, height);
+      this.setQuarterSize(1, 1);
 
       this.colorTextureOpaque.define(width, height);
       this.normalTextureOpaque.define(width, height);
@@ -385,97 +445,47 @@ export class TracingPass {
     }
   }
 
+  private setQuarterSize(width: number, height: number) {
+    const { quarterTarget } = this;
+    if (quarterTarget.getWidth() === width && quarterTarget.getHeight() === height) return;
+    quarterTarget.setSize(width, height);
+  }
+
   /** Traces for the view of `h` (`IlluminationPass`'s state of it) */
   use(h: TracingHistory) {
     this.h = h;
   }
 
-  /** Every view's quality adapted to the frame times starts over (`TracingParams`' bounds) */
+  /** Every view's quality starts over (`TracingParams`' bounds) */
   resetQuality() {
-    this.quality += 1;
+    this.qualityGeneration += 1;
   }
 
-  restart(clearAdjustedProps = false) {
+  restart() {
     this.graphics.beginRenderPass(this.accumulateTarget, { label: 'trace clear', clear: { color: [0, 0, 0, 0] } });
     this.graphics.beginRenderPass(this.composeTarget, { label: 'trace clear', clear: { color: [0, 0, 0, 0] } });
-
-    if (clearAdjustedProps) {
-      this.h.prevTime = 0;
-      this.h.clearAdjustedProps = true;
-    }
   }
 
-  private increaseAdjustedProps(props: TracingProps) {
-    this.h.steps += 1;
-    if (this.h.steps > props.steps) {
-      this.h.refineSteps += 1;
-    }
-    if (this.h.refineSteps > props.refineSteps) {
-      this.h.rendersPerFrame += 1;
-    }
-  }
-
-  private decreaseAdjustedProps(props: TracingProps) {
-    const minRefineSteps = Math.min(1, props.refineSteps);
-    this.h.rendersPerFrame -= 1;
-    if (this.h.rendersPerFrame < 1) {
-      this.h.refineSteps -= 1;
-    }
-    if (this.h.refineSteps < minRefineSteps) {
-      this.h.steps -= 1;
-    }
-  }
-
-  /** The quality of an iteration (`effects.md §4`): full without a frame rate to reach, as an image's */
-  private getAdjustedProps(props: TracingProps, iteration: number) {
+  /** The quality of a frame (`TraceQuality`): full without a frame rate to reach, as an image's */
+  private getAdjustedProps(
+    props: TracingProps,
+    iteration: number,
+    startAverage: boolean,
+    endAverage: boolean,
+  ): TraceWork {
     if (props.targetFps === 0) {
-      return { rendersPerFrame: props.rendersPerFrame[1], refineSteps: props.refineSteps, steps: props.steps };
+      const { rendersPerFrame, refineSteps, steps } = props;
+      return { rendersPerFrame: rendersPerFrame[1], refineSteps, steps, isQuarter: false };
     }
-
-    if (this.h.quality !== this.quality) {
-      this.h.quality = this.quality;
-      this.h.prevTime = 0;
-      this.h.clearAdjustedProps = true;
+    if (this.h.qualityGeneration !== this.qualityGeneration) {
+      this.h.qualityGeneration = this.qualityGeneration;
+      this.h.quality.reset();
     }
-    const currTime = now();
-    const frameTime = this.h.prevTime > 0 ? currTime - this.h.prevTime : 0;
-    const minRefineSteps = Math.min(1, props.refineSteps);
-    // (the light of a view in motion is mostly noise: more looks at each ray show less than they cost)
-    const minSteps = Math.ceil((props.steps * 3) / 8);
-
-    if (this.h.clearAdjustedProps) {
-      this.h.rendersPerFrame = props.rendersPerFrame[0];
-      this.h.refineSteps = minRefineSteps;
-      this.h.steps = minSteps;
-      this.h.clearAdjustedProps = false;
-    }
-
-    if (iteration > 0 && frameTime > 0) {
-      const targetTimeMs = 1000 / props.targetFps;
-      // a long time alone is a wait (the page hidden or busy), not a slow frame, which another follows
-      const slowTime = Math.min(frameTime, this.h.frameTime);
-      if (frameTime < targetTimeMs) {
-        this.increaseAdjustedProps(props);
-      } else if (slowTime > targetTimeMs + 0.5) {
-        for (let f = Math.max(1, Math.round(slowTime / targetTimeMs)); f > 0; --f) this.decreaseAdjustedProps(props);
-      }
-    }
-
-    this.h.prevTime = currTime;
-    this.h.frameTime = frameTime;
-    this.h.rendersPerFrame = clamp(this.h.rendersPerFrame, props.rendersPerFrame[0], props.rendersPerFrame[1]);
-    this.h.refineSteps = clamp(this.h.refineSteps, minRefineSteps, props.refineSteps);
-    this.h.steps = clamp(this.h.steps, minSteps, props.steps);
-
-    return {
-      rendersPerFrame: iteration === 0 ? Math.ceil(this.h.rendersPerFrame / 2) : this.h.rendersPerFrame,
-      refineSteps: iteration === 0 ? minRefineSteps : this.h.refineSteps,
-      steps: iteration === 0 ? minSteps : this.h.steps,
-    };
+    return this.h.quality.next(props, iteration === 0, iteration > 0 && startAverage, endAverage);
   }
 
   /**
-   * Traces a frame (`b`, see `PassBuilder`); preparing keeps the quality adapted to the frame times so far, which only
+   * Traces a frame (`b`, see `PassBuilder`); preparing keeps the quality adapted to the times so far, which only
    * changes uniforms, and the running average
    */
   render(
@@ -487,37 +497,42 @@ export class TracingPass {
     forceRenderInput: boolean,
     /** the running average starts over with this frame (`effects.md §4`) */
     startAverage: boolean,
+    /** and no iteration goes on with it */
+    endAverage: boolean,
     clipGhost = false,
   ) {
     const { values } = this.traceRenderable;
-    const { rendersPerFrame, refineSteps, steps } = b.drawing
-      ? this.getAdjustedProps(props, iteration)
+    const inputDrawn = iteration === 0 || forceRenderInput;
+    const { rendersPerFrame, refineSteps, steps, isQuarter } = b.drawing
+      ? this.getAdjustedProps(props, iteration, startAverage, endAverage)
       : {
           rendersPerFrame: values.uRendersPerFrame.ref.value,
           refineSteps: values.uRefineSteps.ref.value,
           steps: values.uSteps.ref.value,
+          isQuarter: false,
         };
 
     if (isTimingMode && b.drawing) {
       this.graphics.timer.group('TracePass.render', {
-        note: `${rendersPerFrame} rendersPerFrame, ${refineSteps} refineSteps, ${steps} steps`,
+        note: `${rendersPerFrame} rendersPerFrame, ${refineSteps} refineSteps, ${steps} steps${isQuarter ? ', one pixel in four' : ''}`,
       });
     }
 
     const { renderer, camera, scene, frame } = ctx;
     const { x, y, width, height } = camera.viewport;
 
-    const inputDrawn = iteration === 0 || forceRenderInput;
     if (inputDrawn) {
       // render color & depth
       renderer.setTransparentBackground(transparentBackground);
       if (b.drawing) {
+        this.h.occluder = props.thicknessMode === 'auto' ? ctx.occluder : undefined;
+        this.h.occluder?.load();
         renderer.setDrawingBufferSize(this.composeTarget.getWidth(), this.composeTarget.getHeight());
         renderer.setPixelRatio(ctx.helper.screen.pixelRatio);
         renderer.setViewport(x, y, width, height);
         renderer.update(camera, scene, frame);
       }
-      this.renderInput(b, renderer, camera, scene, props, frame, ctx.occlusion, clipGhost);
+      this.renderInput(b, renderer, camera, scene, props, ctx, clipGhost);
     }
 
     const orthographic = camera.state.mode === 'orthographic' ? 1 : 0;
@@ -530,6 +545,7 @@ export class TracingPass {
     Vec4.set(values.uBounds.ref.value, v.x / w, v.y / h, (v.x + v.width) / w, (v.y + v.height) / h);
     ValueCell.update(values.uBounds, values.uBounds.ref.value);
     let needsUpdateTrace = this.setContext(camera, w, h);
+    if (b.drawing && this.setOccluder(camera, props)) needsUpdateTrace = true;
     if (inputDrawn || this.rangesOf !== this.h) {
       this.planRanges(b, camera, props);
       if (b.drawing) this.rangesOf = this.h;
@@ -537,13 +553,23 @@ export class TracingPass {
 
     if (b.drawing) {
       this.graphics.setRenderState(RenderState.Default);
-      this.graphics.setViewport(x, y, width, height);
-      this.graphics.setScissor(x, y, width, height);
+      if (isQuarter) this.setQuarterSize(Math.ceil(w / 2), Math.ceil(h / 2));
+      // (each 2 x 2 that the view has a pixel of)
+      const size = isQuarter ? 2 : 1;
+      const left = Math.floor(x / size);
+      const bottom = Math.floor(y / size);
+      const right = Math.ceil((x + width) / size);
+      const top = Math.ceil((y + height) / size);
+      this.graphics.setViewport(left, bottom, right - left, top - bottom);
+      this.graphics.setScissor(left, bottom, right - left, top - bottom);
     }
 
     // trace, blended into the running average: a frame weighs as many rays as it traced (the quality is adapted), so
     // the first replaces
-    b.begin(this.accumulateTarget, { label: 'trace' });
+    // (no value of an earlier frame is left in the other target: `restart` clears the average alone)
+    if (isQuarter) b.begin(this.quarterTarget, { label: 'trace', clear: { color: [0, 0, 0, 0] } });
+    else b.begin(this.accumulateTarget, { label: 'trace' });
+    ValueCell.updateIfChanged(values.uQuarter, isQuarter);
     ValueCell.update(this.traceRenderable.values.uFrameNo, iteration);
     const { crop } = camera;
     const fo = this.traceRenderable.values.uFrameOffset.ref.value;
@@ -608,7 +634,8 @@ export class TracingPass {
       const so = values.uSpreadOffset.ref.value;
       ValueCell.update(values.uSpreadOffset, Vec2.set(so, (allRays * RayStep[0]) % 1, (allRays * RayStep[1]) % 1));
       this.h.allRays += rendersPerFrame;
-      this.h.rays = startAverage ? rendersPerFrame : this.h.rays + rendersPerFrame;
+      this.h.rays = startAverage || this.h.isFilled ? rendersPerFrame : this.h.rays + rendersPerFrame;
+      this.h.isFilled = isQuarter;
       const weight = rendersPerFrame / this.h.rays;
       this.graphics.setBlendConstant(weight, weight, weight, weight);
     }
@@ -629,6 +656,13 @@ export class TracingPass {
 //
 
 const WholeTarget = Vec4.create(0, 0, 1, 1);
+
+/** The material density `frontThickness` is of: a spacefill's and a surface's, in the representations of structures */
+const SolidDensity = 0.5;
+
+const OccluderGridUniforms = (Object.keys(OccluderGridSchema) as (keyof typeof OccluderGridSchema)[]).filter(
+  (name) => name !== 'tGrid',
+);
 
 export const TraceSchema = {
   ...QuadSchema,
@@ -687,6 +721,8 @@ export const TraceSchema = {
    */
   uFrameOffset: UniformSpec('v2'),
   uRendersPerFrame: UniformSpec('i'),
+  /** the target has one pixel for each 2 x 2, the first of them */
+  uQuarter: UniformSpec('b'),
 
   dBounces: DefineSpec('number'),
   uSteps: UniformSpec('i'),
@@ -697,6 +733,14 @@ export const TraceSchema = {
   uMinThickness: UniformSpec('f'),
   uThicknessFactor: UniformSpec('f'),
   uThickness: UniformSpec('f'),
+  /**
+   * above 0 where a grid tells of hidden space (WebGPU, `FrameOccluder`), `dThicknessMode` then unread: how far behind its
+   * front a surface blocks every ray, times its material's density
+   */
+  uFrontThickness: UniformSpec('f'),
+  ...OccluderGridSchema,
+  /** from view space into the grid's */
+  uGridTransform: UniformSpec('m4'),
 
   dShadowEnable: DefineSpec('boolean'),
   uShadowSoftness: UniformSpec('f'),
@@ -758,6 +802,7 @@ function getTraceRenderable(
     uSpreadOffset: ValueCell.create(Vec2()),
     uFrameOffset: ValueCell.create(Vec2()),
     uRendersPerFrame: ValueCell.create(1),
+    uQuarter: ValueCell.create(false),
 
     dBounces: ValueCell.create(4),
     uSteps: ValueCell.create(32),
@@ -768,6 +813,9 @@ function getTraceRenderable(
     uMinThickness: ValueCell.create(0.5),
     uThicknessFactor: ValueCell.create(1),
     uThickness: ValueCell.create(4),
+    uFrontThickness: ValueCell.create(0),
+    ...createOccluderGridValues(contextDepth),
+    uGridTransform: ValueCell.create(Mat4.identity()),
 
     dShadowEnable: ValueCell.create(false),
     uShadowSoftness: ValueCell.create(0.1),

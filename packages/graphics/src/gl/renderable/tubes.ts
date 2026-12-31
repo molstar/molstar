@@ -48,7 +48,7 @@ export const TubesSchema = {
   // three elements per point, the first's fourth the group (an integer)
   tTube: DataSpec('rgb32f-i32', undefined, 3),
 
-  uDoubleSided: UniformSpec('b', 'material'),
+  uDoubleSided: UniformSpec('b'),
   dIgnoreLight: DefineSpec('boolean'),
   dCelShaded: DefineSpec('boolean'),
   dFlatShaded: DefineSpec('boolean'),
