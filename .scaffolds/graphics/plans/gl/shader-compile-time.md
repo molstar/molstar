@@ -2,10 +2,10 @@
 
 ## Status
 
-- **Current**: done. Solid-interior cylinders fixed (their cap functions at one call site each: fresh shader text,
-  WebGPU pipeline 955-1327 -> 522 ms, WebGL2 case 2.8 -> 1.0 s). No pipeline is slow enough to matter now, and what
-  users wait for compiles while representations build (`pipeline-readiness.md` step 7); reopen where a pipeline over
-  200 ms shows up again (How to measure). WebGL2's slower slowest programs stay open, ANGLE's side.
+- **Current**: reopened by `slice-28`: with every kernel and pass compiled, 44 WebGPU pipelines take over 200 ms, the
+  sphere raster and illumination's trace the longest (Measured again). The raster's kernels are split by what a frame
+  draws, the trace compiles the density grid only where one is drawn. Done before: solid-interior cylinders (their cap
+  functions at one call site each: WebGPU 955-1327 -> 522 ms). WebGL2's slower slowest programs stay open, ANGLE's side.
 - **Why**: the compilers inline every call site with what it calls (FXC on D3D12, ANGLE's on WebGL), so a large function
   reached from several exclusive branches is compiled that many times.
 
@@ -24,6 +24,35 @@ may run alongside. A WebGPU case's reference page is WebGL2's: both write to wha
   cylinders with solid interiors and pixel clipping, 260 color, 200 marking, 186 pick; spheres alike 168, 148, 136.
 - **WebGL2**: 950 programs, 84 s in all, median 64 ms, slowest 882 ms, 87 over 200 ms. Direct volumes are the most, 25 s
   of 99 programs (median 243 ms, 83 ms on WebGPU).
+
+## Measured again: every pass and kernel too
+
+`node scripts/shader-compiles.mjs --time all` (Chrome, a page alone, each text made unique; the machine otherwise idle).
+
+- **The same text compiles once**: the first pipeline of a text takes 126 ms (median of 70), each further one of it 1 ms
+  (134 pipelines), whatever its key, state or targets. So texts are counted, not pipelines, and programs keyed by their
+  text would gain nothing.
+- **WebGPU**: 1344 pipelines, 146 s, median 106 ms, 44 over 200 ms. The slowest: `sphere-raster-wide` 1277, `trace`
+  1256, `sphere-raster` 1209, `paged-cull` 507, cylinders for DPOIT 424, `instance-copy` 351, spheres for tracing 324.
+- **WebGL2**: 503 programs, 54 s, median 88 ms, 38 over 200 ms. The slowest: `trace` 1421, cylinders for DPOIT 884.
+- **The sphere raster** by what a kernel holds (medians of 3, ms): all 1036; the fronts without clipping 272; the
+  farthest backs without clipping 276. So it is four kernels: fronts or backs, clipped or not, each compiled when first
+  drawn. Measured as built, both widths: 208 to 236 without clipping, 648 to 783 with. Frames before and after (the
+  raster's scenes, medians of 3 rounds): the same or faster.
+- **`trace`** (WebGPU, medians of 3, ms): as it was 1334; without the density grid's reads 611; without shadow rays 809;
+  one call of `rayMarch` for all bounces 790; one call and no grid 448. The grid is behind `dDensityGrid` now. Two calls
+  stay: the second's bounds are the first bounce's own, an eighth of a frame's time (`_spec/effects.md`).
+
+- **A pack opened** (`MG_1184`, WebGPU, every shader new, medians of 6 runs in swapped order): everything made after
+  3.48 s, 2.41 with the raster's kernels split; the first picture as before (0.27, 0.29 s). WebGL2 has no raster: 6.6 s
+  both.
+- **When the pack is first seen** (the same, medians of 6 runs, by the canvas's pixels): 1.86 s, 1.77 with the kernels
+  split. With its surfaces' programs told right too, 1.60 against 1.88 (runs of their own, the machine slower), and
+  everything made no later. Two causes: the surfaces' signatures lacked the classes and the band by fragment, so their
+  programs were compiled when first drawn; a define named in a comment made a second text. The frames held for the
+  second layer's programs cost another 0.3 s (the package's TODO, Canvas).
+- **No gain**: asking for all layers' programs before the second update (4 runs, without that hold: the same, the
+  longest gap 291 → 338 ms).
 
 ## Dropped
 

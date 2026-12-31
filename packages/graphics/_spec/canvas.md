@@ -20,6 +20,14 @@ takes from it.
   them again). An update needing new programs, or a representation's objects replaced by others (a list switched from
   spheres to surfaces: else frames with neither), holds the frames until they are ready, and the hold's release asks for
   a frame.
+- **Illumination is drawn once all it draws with is compiled, the view without it till then** (`illuminationAwaited`):
+  turned on, the view goes on as it was, held only for what it lacks itself; changed while on, the last image is held
+  first (`MaxFrameHoldMs`). It waits for compiles alone (`PendingWork.whenCompiled`): an image that loads would keep it
+  off without a limit. No pass target is released meanwhile: the plan is of the frames with it. Its progress is 0 of its
+  iterations meanwhile (`accumulation`), and the canvas wants frames. Why: a trace or compose skipped while it compiles
+  is a black image, and holding the frames for seconds a frozen canvas. Where no frame without it was drawn or compiled
+  (on from the start, a new context), its frames are held as after any commit or change, then drawn as they are:
+  compiling the others too would delay it.
 - **With illumination, the canvas's loop waits for the GPU** (`UnfinishedFrames`, `isHeldBack`): an iteration for the
   frame before it, a new view, scene or marks for all but one. Why: a browser takes about five frames ahead of a busy
   GPU, and what the user did showed only after them (a tenth of a second to two); one ahead, as without any the GPU
@@ -244,3 +252,27 @@ views on one canvas again at the size each is shown (a zoomable board: its zoom)
 - **Not the pointer**: the size of the pick targets, the pick padding and `preferAtomPixelPadding` stay. Why: a finger
   is as large at any zoom.
 - **Cheap at each step of a zoom**: uniforms and the scale line; no target made, nothing compiled.
+
+## 5. Compiled at rest
+
+`Canvas3DAttribs.idlePrecompile`: while the canvas is at rest, what the props likely next draw with is compiled, so that
+a feature's first use waits for nothing (`idle-precompile.ts`, the scheduler; `likely-props.ts`, the candidates).
+
+- **Toggles of the props as they are, one change each**: illumination, the other projection, each effect, the other
+  transparency modes, in this order. Why: what a click changes, the slowest to compile first; two changes together or
+  another quality multiply what is compiled for a small chance of use.
+- **The picture's, not the hover's**: what a hover draws with a toggle on is left to the warm-up after the change. Why:
+  it is ready 0.15 s after it, and would be a compile more for each effect.
+- **Not in the way of a frame**: planned and begun in `requestIdleCallback` only, half a second after the last frame and
+  with nothing awaited; two compiles at a time. Why: a compile cannot be stopped, so a frame's own waits behind those
+  begun. Without `requestIdleCallback`, or where a compile blocks (WebGL without `KHR_parallel_shader_compile`), nothing
+  is compiled ahead: a timer cannot tell idle time.
+- **No pending work until a frame asks for it** (`GraphicsResources.collectCompiles`, `Compile`): it asks for no frame
+  and holds no image. A frame that needs one still waiting or compiling has it from then on as its own; so has one that
+  asks for its status alone (`getProgramStatus`: a background of a shader draws nothing until that says ready).
+- **Dropped and planned anew** as the scene or the props change; at most 256 compiles a canvas. Why: what is compiled
+  stays for the context's life, with its memory.
+- **Planning makes passes, not their targets**: what is planned is never drawn. What such a pass loads (SMAA's lookup
+  images) is no frame's work either until one needs it (`GraphicsResources.isCollecting`). Why: work that settles draws
+  a frame, which starts an illuminated image over.
+- **On by default, off in headless canvases**: one draws what it is asked for and is gone.

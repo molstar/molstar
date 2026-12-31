@@ -13,6 +13,7 @@ import {
   getInstanceClipCount,
   getPixelClipCount,
   getStorageClipVersion,
+  hasPixelClip,
   packStorageClipObjects,
 } from '../clip-storage.js';
 import { ValueCell } from '@molstar/core/util';
@@ -25,6 +26,7 @@ import {
   type ComputeContext,
   type ComputeKernel,
   KernelCode,
+  type KernelRequest,
   type StorageBuffer,
   StorageBufferSpec,
 } from '../compute.js';
@@ -32,7 +34,7 @@ import type { GraphicsRenderItem } from '../render-item.js';
 import { type LodLevelsValue, LodView } from '../renderable.js';
 import type { SpheresValues } from '../renderable/spheres.js';
 import type { MergedRasterInput } from '../renderable/merged-culler.js';
-import { UniformSpec } from '../renderable/schema.js';
+import { DefineSpec, UniformSpec } from '../renderable/schema.js';
 import { getTransformParts, hasInstanceCells } from '../transform-parts.js';
 import { CulledData, CulledRegionAnyLevel } from '../culled-data.js';
 import { ReversedZeroToOne } from '../depth-range.js';
@@ -203,6 +205,10 @@ export const SphereRasterSchema = {
   uSizeIndexType: UniformSpec('i'),
   uSize: UniformSpec('f'),
   uSizeFactor: UniformSpec('f'),
+  /** whether the object has clip objects of pixel clipping (`hasPixelClip`) */
+  dClipObjects: DefineSpec('boolean'),
+  /** the farthest back of the spheres at a pixel kept, not the nearest front (`SphereRasterView.isBack`) */
+  dDepthBack: DefineSpec('boolean'),
   /**
    * pixel clipping as the impostors' (`sphereImpostor`, `dClipSphere`): the clip objects (`getPixelClipCount`, in
    * `clipObjects`), whether they clip spheres whole by their centers instead (`dClipPrimitive`), whether a clipped
@@ -213,8 +219,6 @@ export const SphereRasterSchema = {
   uClipPrimitive: UniformSpec('i'),
   uSolidInterior: UniformSpec('i'),
   uDoubleSided: UniformSpec('i'),
-  /** 1: the farthest back of the spheres at a pixel kept, not the nearest front (`SphereRasterView.isBack`) */
-  uDepthBack: UniformSpec('i'),
   uInvModelView: UniformSpec('m4'),
   /**
    * a clipping layer (`dClipping`, `tClipping` from the data pages): its offset (-1 without), whether by instance
@@ -256,17 +260,44 @@ export const SphereRasterWideSpheres = 16;
 export const SphereRasterArgsWords = 12;
 const ArgsBytes = SphereRasterArgsWords * 4;
 
-/** The kernels to prepare (`ComputeContext.prepareKernels`) */
-export const SphereRasterKernels = [
+const SphereRasterChunkKernels: readonly KernelRequest[] = [
   { code: SphereRasterCullKernel, schema: SphereRasterCullSchema },
   { code: SphereRasterRegionsKernel, schema: SphereRasterRegionsSchema },
   { code: SphereRasterBlocksKernel, schema: SphereRasterBlocksSchema },
   { code: SphereRasterBlocksArgsKernel, schema: SphereRasterBlocksArgsSchema },
   ...PrefixSumKernels,
   { code: SphereRasterArgsKernel, schema: SphereRasterArgsSchema },
-  { code: SphereRasterKernel, schema: SphereRasterSchema },
-  { code: SphereRasterWideKernel, schema: SphereRasterSchema },
 ];
+
+function createSphereRasterKernels(dDepthBack: boolean, dClipObjects: boolean): readonly KernelRequest[] {
+  const defines = { dDepthBack, dClipObjects };
+  return [
+    ...SphereRasterChunkKernels,
+    { code: SphereRasterKernel, schema: SphereRasterSchema, defines },
+    { code: SphereRasterWideKernel, schema: SphereRasterSchema, defines },
+  ];
+}
+
+/** by `getRasterIndex` */
+const SphereRasterKernels = [
+  createSphereRasterKernels(false, false),
+  createSphereRasterKernels(true, false),
+  createSphereRasterKernels(false, true),
+  createSphereRasterKernels(true, true),
+];
+
+function getRasterIndex(isBack: boolean, isClipped: boolean) {
+  return (isBack ? 1 : 0) + (isClipped ? 2 : 0);
+}
+
+/**
+ * The kernels to prepare (`ComputeContext.prepareKernels`) for the objects of a view: the farthest backs or the nearest
+ * fronts (`SphereRasterView.isBack`), of objects with clip objects of pixel clipping (`hasPixelClip`) or without.
+ * Kernels of their own, as they take the longest to compile and most views need neither. The same array every call
+ */
+export function getSphereRasterKernels(isBack: boolean, isClipped: boolean): readonly KernelRequest[] {
+  return SphereRasterKernels[getRasterIndex(isBack, isClipped)];
+}
 
 /** The view the spheres are drawn in */
 export interface SphereRasterView {
@@ -362,6 +393,9 @@ export function canRasterSpheres(values: SpheresValues) {
 
 type Cells<S> = { [k in keyof S]: ValueCell<any> };
 
+/** The kernels writing an object's chunks into the visibility buffer: `sphere-raster`, `sphere-raster-wide`, singles */
+type RasterKernels = { raster: ComputeKernel; wide: ComputeKernel; singles: ComputeKernel };
+
 type ObjectKernels = {
   /** a merged object's regions' dispatch: its raster records' blocks and their dispatch (`dispatchRegions`) */
   blocks?: {
@@ -373,11 +407,10 @@ type ObjectKernels = {
   /** the pass appending the chunks: `sphere-raster-cull` or `sphere-raster-regions` */
   chunk: ComputeKernel;
   args: ComputeKernel;
-  raster: ComputeKernel;
-  rasterWide: ComputeKernel;
-  rasterSingles: ComputeKernel;
+  /** by `getRasterIndex`, each made when first drawn with (`getRasterKernels`), all of `rasterValues` */
+  rasters: (RasterKernels | undefined)[];
   chunkValues: Cells<typeof SphereRasterCullSchema> | Cells<typeof SphereRasterRegionsSchema>;
-  rasterValues: Cells<typeof SphereRasterSchema>;
+  rasterValues: Omit<Cells<typeof SphereRasterSchema>, 'dClipObjects' | 'dDepthBack'>;
   argsValues: Cells<typeof SphereRasterArgsSchema>;
   /** unmerged objects: the transforms' rows and `aInstance`, packed where they changed */
   transforms?: StorageBuffer;
@@ -477,9 +510,11 @@ export function createSphereRaster(compute: ComputeContext, resources: GraphicsR
   function destroyKernels(k: ObjectKernels) {
     k.chunk.destroy();
     k.args.destroy();
-    k.raster.destroy();
-    k.rasterWide.destroy();
-    k.rasterSingles.destroy();
+    for (const r of k.rasters) {
+      r?.raster.destroy();
+      r?.wide.destroy();
+      r?.singles.destroy();
+    }
     k.transforms?.destroy();
     k.instances?.destroy();
     k.clipObjects.destroy();
@@ -536,7 +571,7 @@ export function createSphereRaster(compute: ComputeContext, resources: GraphicsR
    */
   function drawSecond() {
     let begun = false;
-    for (const { k, index, culled } of prepared) {
+    for (const { k, raster, index, culled } of prepared) {
       if (!culled?.secondDispatched) continue;
       if (!begun) compute.beginComputePass({ label: 'sphere raster, second phase' });
       begun = true;
@@ -549,14 +584,24 @@ export function createSphereRaster(compute: ComputeContext, resources: GraphicsR
       );
       dispatchRegions(k, culled, culled.secondRecords);
       k.args.dispatch(1);
-      k.raster.dispatchIndirect(args!, index * ArgsBytes);
-      k.rasterWide.dispatchIndirect(args!, index * ArgsBytes + 32);
-      k.rasterSingles.dispatchIndirect(args!, index * ArgsBytes + 16);
+      dispatchRaster(raster, index);
     }
     if (begun) compute.endComputePass();
   }
+  /** the chunks of the object at `index` written by its arguments (`sphere-raster-args`) */
+  function dispatchRaster({ raster, wide, singles }: RasterKernels, index: number) {
+    raster.dispatchIndirect(args!, index * ArgsBytes);
+    wide.dispatchIndirect(args!, index * ArgsBytes + 32);
+    singles.dispatchIndirect(args!, index * ArgsBytes + 16);
+  }
   /** the objects of the last `draw` */
-  const prepared: { k: ObjectKernels; threads: number; index: number; culled?: MergedRasterInput }[] = [];
+  const prepared: {
+    k: ObjectKernels;
+    raster: RasterKernels;
+    threads: number;
+    index: number;
+    culled?: MergedRasterInput;
+  }[] = [];
   let offerCounts: (() => void) | undefined;
 
   function getKernels(object: SphereRasterObject, vis: StorageBuffer, chunks: StorageBuffer) {
@@ -639,7 +684,6 @@ export function createSphereRaster(compute: ComputeContext, resources: GraphicsR
       uClipPrimitive: ValueCell.create(0),
       uSolidInterior: ValueCell.create(0),
       uDoubleSided: ValueCell.create(0),
-      uDepthBack: ValueCell.create(0),
       uInvModelView: ValueCell.create(Mat4()),
       uClippingOffset: ValueCell.create(-1),
       uClippingInstance: ValueCell.create(0),
@@ -690,12 +734,7 @@ export function createSphereRaster(compute: ComputeContext, resources: GraphicsR
         ? compute.createKernel(SphereRasterRegionsKernel, SphereRasterRegionsSchema, chunkValues as never)
         : compute.createKernel(SphereRasterCullKernel, SphereRasterCullSchema, chunkValues as never),
       args: compute.createKernel(SphereRasterArgsKernel, SphereRasterArgsSchema, argsValues),
-      raster: compute.createKernel(SphereRasterKernel, SphereRasterSchema, rasterValues),
-      rasterWide: compute.createKernel(SphereRasterWideKernel, SphereRasterSchema, rasterValues),
-      rasterSingles: compute.createKernel(SphereRasterKernel, SphereRasterSchema, {
-        ...rasterValues,
-        uSingles: ValueCell.create(1),
-      }),
+      rasters: [],
       chunkValues,
       rasterValues,
       argsValues,
@@ -707,6 +746,29 @@ export function createSphereRaster(compute: ComputeContext, resources: GraphicsR
     };
     kernels.set(key, k);
     return k;
+  }
+
+  /** the object's raster kernels of a view (`getSphereRasterKernels`): front and back views of a frame take turns */
+  function getRasterKernels(k: ObjectKernels, isBack: boolean, isClipped: boolean) {
+    const index = getRasterIndex(isBack, isClipped);
+    let r = k.rasters[index];
+    if (!r) {
+      const values = {
+        ...k.rasterValues,
+        dDepthBack: ValueCell.create(isBack),
+        dClipObjects: ValueCell.create(isClipped),
+      };
+      r = {
+        raster: compute.createKernel(SphereRasterKernel, SphereRasterSchema, values),
+        wide: compute.createKernel(SphereRasterWideKernel, SphereRasterSchema, values),
+        singles: compute.createKernel(SphereRasterKernel, SphereRasterSchema, {
+          ...values,
+          uSingles: ValueCell.create(1),
+        }),
+      };
+      k.rasters[index] = r;
+    }
+    return r;
   }
 
   /**
@@ -906,7 +968,8 @@ export function createSphereRaster(compute: ComputeContext, resources: GraphicsR
         const segmentLayer = culled ? item.getDataLayer?.('tSegment') : undefined;
         if (culled && !segmentLayer) continue;
         // a clipping layer's flags per sphere (pixel clipping): without its data the impostors draw the object
-        const withClipping = getPixelClipCount(values) > 0 && values.dClipping.ref.value;
+        const isClipped = hasPixelClip(values);
+        const withClipping = isClipped && values.dClipping.ref.value;
         const clipping = withClipping ? item.getDataLayer?.('tClipping') : undefined;
         if (withClipping && !clipping) continue;
         const k = getKernels(object, vis, chunks);
@@ -1009,20 +1072,20 @@ export function createSphereRaster(compute: ComputeContext, resources: GraphicsR
         ValueCell.updateIfChanged(c.uClipPrimitive, values.dClipPrimitive.ref.value ? 1 : 0);
         ValueCell.updateIfChanged(c.uSolidInterior, values.dSolidInterior.ref.value ? 1 : 0);
         ValueCell.updateIfChanged(c.uDoubleSided, values.uDoubleSided.ref.value ? 1 : 0);
-        ValueCell.updateIfChanged(c.uDepthBack, view.isBack ? 1 : 0);
         ValueCell.update(c.uInvModelView, Mat4.invert(c.uInvModelView.ref.value, view.modelView));
         ValueCell.updateIfChanged(c.uClippingOffset, clipping ? clipping.offset : -1);
         ValueCell.updateIfChanged(c.uClippingInstance, values.uInstanceGranularity.ref.value ? 1 : 0);
         ValueCell.updateIfChanged(c.clipping, clipping ? clipping.buffer : positions.buffer);
         const threads = culled ? culled.levels * instanceCount : instanceCount;
-        prepared.push({ k, threads, index: i, culled });
+        const raster = getRasterKernels(k, !!view.isBack, isClipped);
+        prepared.push({ k, raster, threads, index: i, culled });
         ranges[i].drawn = true;
         Mat4.copy(ranges[i].levels, levels);
         ranges[i].transforms = culled ? culled.data : k.transforms;
       }
 
       compute.beginComputePass({ label: 'sphere raster' });
-      for (const { k, threads, index, culled } of prepared) {
+      for (const { k, raster, threads, index, culled } of prepared) {
         if (culled) {
           dispatchRegions(k, culled, culled.records);
         } else {
@@ -1030,9 +1093,7 @@ export function createSphereRaster(compute: ComputeContext, resources: GraphicsR
           k.chunk.dispatch(x, y);
         }
         k.args.dispatch(1);
-        k.raster.dispatchIndirect(args!, index * ArgsBytes);
-        k.rasterWide.dispatchIndirect(args!, index * ArgsBytes + 32);
-        k.rasterSingles.dispatchIndirect(args!, index * ArgsBytes + 16);
+        dispatchRaster(raster, index);
       }
       compute.endComputePass();
       const drawnObjects = objects.slice();

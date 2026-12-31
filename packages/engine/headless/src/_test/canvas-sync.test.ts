@@ -303,8 +303,13 @@ for (const [backend, modules] of Backends) {
       for (const props of cases) {
         canvas.setProps(props);
         try {
+          // drawn while illumination compiles: no more frames wanted for that alone
           canvas.requestDraw();
-          // the first drawn once the programs are compiled
+          tick();
+          if (canvas.renderView({ isSynchronous: true, plan })) expect(canvas.wantsFrames).toBe(false);
+          // what settles asks for a frame, as any pending work
+          await canvas.graphics.resources.pending.whenReady();
+          canvas.requestDraw();
           let drawn = false;
           for (let i = 0; i < 40 && !drawn; ++i) {
             tick();

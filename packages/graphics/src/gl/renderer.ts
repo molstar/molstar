@@ -16,7 +16,8 @@ import type { RenderCamera } from './camera.js';
 import type { Scene } from './scene.js';
 import type { GraphicsContext, PipelineRequest, TargetDescriptor } from './context.js';
 import type { KernelRequest } from './compute.js';
-import { SphereRasterKernels } from './compute/sphere-raster.js';
+import { hasPixelClip } from './clip-storage.js';
+import { getSphereRasterKernels } from './compute/sphere-raster.js';
 import { Mat3, Mat4, Vec3, Vec4, Vec2 } from '@molstar/core/math/linear-algebra';
 import { Euler } from '@molstar/core/math/linear-algebra/3d/euler';
 import { type GraphicsRenderable, type Frame, createFrame, LevelSpread, LodView } from './renderable.js';
@@ -1698,6 +1699,8 @@ namespace Renderer {
         const fixed: { [k: string]: unknown } = {
           dGeometryType: defines.dGeometryType,
           dSolidInterior: !!defines.dSolidInterior,
+          dClipObjects: !!defines.dClipObjects,
+          dClipVariant: defines.dClipVariant,
           dFlipSided: !!defines.dFlipSided,
           dTransparentBackfaces: defines.dTransparentBackfaces,
           dXrayShaded: defines.dXrayShaded,
@@ -1752,7 +1755,10 @@ namespace Renderer {
       kernels: Set<readonly KernelRequest[]> | undefined,
     ) => {
       const requests: PipelineRequest[] = [];
-      const { variant, select, check, draws, caps, rasterState } = getPassDraws(pass, transparentBackground);
+      const { variant, select, check, draws, caps, rasterState, rasterBack } = getPassDraws(
+        pass,
+        transparentBackground,
+      );
       const capsDrawn = solidInteriorCapSupported && target.hasStencil;
       const request = (r: GraphicsRenderable, flag: Flag, passState: RenderState) => {
         const state = getObjectState(getObjectFacts(r), variant, flag, passState);
@@ -1768,7 +1774,7 @@ namespace Renderer {
         if (kernels && r.cullKernels) kernels.add(r.cullKernels);
         if (resolveState && culling.isRasterCandidate(r)) {
           requests.push({ item: r.renderItem, variant, state: resolveState, target, define: 'dSphereResolve' });
-          kernels?.add(SphereRasterKernels);
+          kernels?.add(getSphereRasterKernels(!!rasterBack, hasPixelClip(r.values)));
         }
         if (caps && capsDrawn && hasSolidInteriorCap(facts) && (all || caps.check(facts, state))) {
           request(r, Flag.SolidInteriorMark, getSolidInteriorMarkState(caps.passState));

@@ -108,7 +108,8 @@ function createHeadlessCanvas3D(graphics: GraphicsContext, options?: HeadlessScr
   const canvas3d = Canvas3D.create(
     context,
     options?.canvas ?? defaultCanvas3DParams(),
-    {},
+    // it draws what it is asked for and is gone
+    { idlePrecompile: false },
     {
       effects: options?.effects ?? DefaultCanvasEffects,
     },

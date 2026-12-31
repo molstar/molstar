@@ -20,6 +20,7 @@ import {
   type TransientRange,
 } from '../compute.js';
 import { ValueCell } from '@molstar/core/util';
+import { Compile, type CompileJob } from '../compile-job.js';
 import type { PendingWork } from '../pending-work.js';
 import {
   type DefineLookup,
@@ -47,6 +48,8 @@ export interface WebGPUComputeEnv {
   readonly ring: UniformRing;
   readonly stats: GraphicsStats;
   readonly pending: PendingWork;
+  /** what `GraphicsResources.collectCompiles` collects, while its plan runs */
+  readonly getCollecting: () => CompileJob[] | undefined;
   release: Release;
   /** Records commands outside of passes (ends the open pass encoder) */
   encode: (commands: (encoder: GPUCommandEncoder) => void) => void;
@@ -485,38 +488,50 @@ function getKernelRequestKey(request: KernelRequest) {
 function prepareKernelPipelines(
   env: WebGPUComputeEnv,
   pipelines: Map<string, KernelPipeline>,
-  compiling: Map<string, Promise<void>>,
+  compiling: Map<string, Compile>,
   requests: Iterable<KernelRequest>,
 ): Promise<void> {
+  const collecting = env.getCollecting();
   const waits: Promise<void>[] = [];
   for (const request of requests) {
     const { code, schema } = request;
     const { key, defines } = getKernelRequestKey(request);
     if (pipelines.has(key)) continue;
-    let compiled = compiling.get(key);
-    if (!compiled) {
-      const { descriptor, layout, bindings, uniforms } = getKernelPipelineDescriptor(env, code, schema, defines);
-      const start = now();
-      compiled = env.device.createComputePipelineAsync(descriptor).then(
-        (pipeline) => {
-          compiling.delete(key);
-          if (isTimingMode) console.log(`Compiled kernel pipeline ${code.name} in ${(now() - start).toFixed(2)} ms`);
-          // a kernel created meanwhile compiled its own synchronously
-          if (pipelines.has(key)) return;
-          env.stats.resourceCounts.kernel += 1;
-          pipelines.set(key, { id: getNextKernelPipelineId(), pipeline, layout, bindings, uniforms });
-        },
-        // reported by the synchronous creation of the first kernel using it
-        () => {
-          compiling.delete(key);
-        },
-      );
-      compiling.set(key, compiled);
-      env.pending.track(compiled, `kernel pipeline ${code.name}`);
+    let compile = compiling.get(key);
+    if (!compile) {
+      const forget = () => void compiling.delete(key);
+      const begin = () => compileKernelPipeline(env, pipelines, key, code, schema, defines).finally(forget);
+      compile = new Compile(`kernel pipeline ${code.name}`, begin, forget);
+      compiling.set(key, compile);
+      collecting?.push(compile);
     }
-    waits.push(compiled);
+    if (collecting) continue;
+    compile.need(env.pending);
+    waits.push(compile.start());
   }
   return waits.length ? Promise.all(waits).then(() => {}) : Promise.resolve();
+}
+
+async function compileKernelPipeline(
+  env: WebGPUComputeEnv,
+  pipelines: Map<string, KernelPipeline>,
+  key: string,
+  code: KernelCode,
+  schema: KernelSchema,
+  defines: DefineValues,
+) {
+  const { descriptor, layout, bindings, uniforms } = getKernelPipelineDescriptor(env, code, schema, defines);
+  const start = now();
+  try {
+    const pipeline = await env.device.createComputePipelineAsync(descriptor);
+    if (isTimingMode) console.log(`Compiled kernel pipeline ${code.name} in ${(now() - start).toFixed(2)} ms`);
+    // a kernel created meanwhile compiled its own synchronously
+    if (pipelines.has(key)) return;
+    env.stats.resourceCounts.kernel += 1;
+    pipelines.set(key, { id: getNextKernelPipelineId(), pipeline, layout, bindings, uniforms });
+  } catch {
+    // reported by the synchronous creation of the first kernel using it
+  }
 }
 
 /** The linear sampler of kernels per device (`sLinear`, clamped to the edge) */
@@ -688,8 +703,8 @@ function getStorageBufferCount(schema: KernelSchema) {
 export function createWebGPUComputeContext(env: WebGPUComputeEnv): ComputeContext {
   /** pipelines per kernel name, defines and schema */
   const pipelines = new Map<string, KernelPipeline>();
-  /** pipelines compiling in the background, by the same key */
-  const compiling = new Map<string, Promise<void>>();
+  /** pipelines compiling in the background, or to compile in idle time (`collectCompiles`), by the same key */
+  const compiling = new Map<string, Compile>();
   const { limits } = env.device;
   const ownBuffers = new WeakSet<StorageBuffer>();
   const transient = createTransientRing(env);

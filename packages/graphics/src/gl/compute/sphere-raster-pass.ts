@@ -10,16 +10,16 @@ import { isDebugMode } from '@molstar/core/util/debug';
 import { now } from '@molstar/core/util/now';
 import { Mat4 } from '@molstar/core/math/linear-algebra/3d/mat4';
 import { Vec4 } from '@molstar/core/math/linear-algebra/3d/vec4';
-import type { ComputeContext, StorageBuffer } from '../compute.js';
+import type { ComputeContext, KernelRequest, StorageBuffer } from '../compute.js';
 import type { GraphicsResources } from '../context.js';
 import type { GlobalBindings, GraphicsRenderVariant } from '../render-item.js';
 import type { Renderable } from '../renderable.js';
 import type { SpheresValues } from '../renderable/spheres.js';
-import { isStorageClipSupported } from '../clip-storage.js';
+import { hasPixelClip, isStorageClipSupported } from '../clip-storage.js';
 import {
   canRasterSpheres,
   createSphereRaster,
-  SphereRasterKernels,
+  getSphereRasterKernels,
   type SphereRasterObject,
   SphereRasterVisibilityBytes,
   type SphereRasterView,
@@ -219,13 +219,13 @@ export function createSphereRasterPass(compute: ComputeContext, resources: Graph
     }
   }
 
-  // compiled in the background: no raster until they are ready
-  let preparing = false;
-  function hasKernels() {
-    if (compute.hasKernels(SphereRasterKernels)) return true;
-    if (!preparing) {
-      preparing = true;
-      compute.prepareKernels(SphereRasterKernels).finally(() => (preparing = false));
+  // compiled in the background: the impostors draw an object until its kernels of the view are ready
+  const preparing = new Set<readonly KernelRequest[]>();
+  function hasKernels(kernels: readonly KernelRequest[]) {
+    if (compute.hasKernels(kernels)) return true;
+    if (!preparing.has(kernels)) {
+      preparing.add(kernels);
+      compute.prepareKernels(kernels).finally(() => preparing.delete(kernels));
     }
     return false;
   }
@@ -250,6 +250,9 @@ export function createSphereRasterPass(compute: ComputeContext, resources: Graph
           );
         }
       }
+      // of the view's kernels, asked for once each: those of objects without clip objects and with
+      let isReady: boolean | undefined;
+      let isClippedReady: boolean | undefined;
       for (const r of renderables) {
         const values = r.values as SpheresValues;
         if (!('dSphereResolve' in values)) continue;
@@ -272,15 +275,20 @@ export function createSphereRasterPass(compute: ComputeContext, resources: Graph
           if (isDebugMode) report.push(`${id} not culled on the GPU (auto)`);
           continue;
         }
+        const isClipped = hasPixelClip(values);
+        const ready = isClipped
+          ? (isClippedReady ??= hasKernels(getSphereRasterKernels(!!view.isBack, true)))
+          : (isReady ??= hasKernels(getSphereRasterKernels(!!view.isBack, false)));
+        if (!ready) {
+          if (isDebugMode) report.push(`${id} kernels compiling`);
+          continue;
+        }
         objects.push({ item: r.renderItem, values, culled });
         renderablesOf.push(r);
       }
-      if (objects.length === 0 || !hasKernels()) {
+      if (objects.length === 0) {
         releaseHeld();
-        if (isDebugMode) {
-          if (objects.length > 0) report.push('kernels compiling');
-          logReport(view);
-        }
+        if (isDebugMode) logReport(view);
         return;
       }
 

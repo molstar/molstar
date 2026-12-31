@@ -31,6 +31,9 @@ export class SmaaPass {
   private readonly edgesTarget: RenderTarget;
   private readonly weightsTarget: RenderTarget;
 
+  /** the lookup images while they load, no frame's work yet (`requestLookups`) */
+  private loading: Promise<void> | undefined;
+
   private readonly edgesRenderable: EdgesRenderable;
   private readonly weightsRenderable: WeightsRenderable;
   private readonly blendRenderable: BlendRenderable;
@@ -46,7 +49,26 @@ export class SmaaPass {
     this.edgesRenderable = getEdgesRenderable(graphics, input);
     this.weightsRenderable = getWeightsRenderable(graphics, this.edgesTarget.texture);
     this.blendRenderable = getBlendRenderable(graphics, input, this.weightsTarget.texture);
+    const { tArea, tSearch } = this.weightsRenderable.values;
+    this.loading = Promise.all([loadLookup(tArea, 'area'), loadLookup(tSearch, 'search')]).then(() => {
+      this.loading = undefined;
+    });
+    // (reported once it is a frame's work)
+    this.loading.catch(() => {});
+    this.requestLookups();
   }
+
+  /**
+   * The lookup images pending work once a frame needs them: a pass made to compile its programs while at rest
+   * (`collectCompiles`) loads them for none, and as they settled a frame would be drawn, an accumulated image started over
+   */
+  private requestLookups() {
+    const { resources } = this.graphics;
+    if (!this.loading || this.isRequested || resources.isCollecting) return;
+    this.isRequested = true;
+    void resources.pending.track(this.loading, 'SMAA lookup textures');
+  }
+  private isRequested = false;
 
   getByteCount() {
     return this.edgesTarget.getByteCount() + this.weightsTarget.getByteCount();
@@ -128,6 +150,7 @@ export class SmaaPass {
   render(b: EffectBuilder, viewport: Viewport, target: RenderPassTarget) {
     const timing = isTimingMode && b.drawing;
     if (timing) this.graphics.timer.group('SmaaPass.render');
+    this.requestLookups();
     b.begin(this.edgesTarget, 'smaa edges');
     if (b.drawing) this.updateState(viewport);
     b.quad(this.edgesRenderable, RenderState.Default);
@@ -222,9 +245,6 @@ function getWeightsRenderable(ctx: GraphicsContext, edgesTexture: Texture): Weig
     dMaxSearchSteps: ValueCell.create(16),
   };
 
-  loadLookup(ctx, areaTexture, values.tArea, 'area');
-  loadLookup(ctx, searchTexture, values.tSearch, 'search');
-
   const schema = { ...WeightsSchema };
   const renderItem = ctx.createComputeRenderItem('triangles', WeightsShaderCode, schema, values);
 
@@ -263,11 +283,9 @@ function getBlendRenderable(ctx: GraphicsContext, colorTexture: Texture, weights
   return createComputeRenderable(renderItem, values);
 }
 
-/** Loads the lookup image `name` into `texture`, then updates `cell`; tracked in the context's pending work */
-function loadLookup(ctx: GraphicsContext, texture: Texture, cell: ValueCell<Texture>, name: 'area' | 'search') {
-  const load = getLookupImage(name).then((image) => {
-    texture.load(image);
-    ValueCell.update(cell, texture);
-  });
-  ctx.resources.pending.track(load, `SMAA ${name} texture`);
+/** Loads the lookup image `name` into the texture of `cell`, then updates it */
+async function loadLookup(cell: ValueCell<Texture>, name: 'area' | 'search') {
+  const image = await getLookupImage(name);
+  cell.ref.value.load(image);
+  ValueCell.update(cell, cell.ref.value);
 }

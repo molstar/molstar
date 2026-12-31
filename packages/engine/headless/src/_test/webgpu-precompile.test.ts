@@ -15,6 +15,7 @@ import { ClipGhostParams } from '@molstar/graphics/canvas3d/passes/clip-ghost';
 import { DofParams } from '@molstar/graphics/canvas3d/passes/dof';
 import { FxaaParams } from '@molstar/graphics/canvas3d/passes/fxaa';
 import { OutlineParams } from '@molstar/graphics/canvas3d/passes/outline';
+import { SsaoParams } from '@molstar/graphics/canvas3d/passes/params';
 import {
   createSignatureProgramItem,
   getObjectSignature,
@@ -344,7 +345,22 @@ describe.skipIf(!WebGPU.module)('object signatures on WebGPU', () => {
   // frames after a props change wait for their own pipelines only; those of hovering (pick, marking) with the new
   // props are warmed up in idle time, so the first hover after it compiles nothing
   it('a props change warms up the hover pipelines of its frames', { tags: ['medium'] }, async () => {
-    for (const warmUp of [true, false]) {
+    const switchOcclusion = (plugin: HeadlessPluginContext) => {
+      const { postprocessing } = plugin.canvas3d!.props;
+      const isOn = postprocessing.occlusion.name === 'on';
+      const on = { name: 'on' as const, params: PD.getDefaultValues(SsaoParams) };
+      const occlusion = isOn ? { name: 'off' as const, params: {} } : on;
+      plugin.canvas3d!.setProps({ postprocessing: { ...postprocessing, enabled: true, occlusion } });
+    };
+    const light = (plugin: HeadlessPluginContext) => plugin.setLightMode('natural');
+    for (const [warmUp, change, isCompiled] of [
+      // marks are shaded as the occlusion has it
+      [true, switchOcclusion, false],
+      // control: without warming up, the hover compiles them
+      [false, switchOcclusion, true],
+      // nothing of a pick or a mark goes by the lights
+      [false, light, false],
+    ] as const) {
       const { plugin, graphics } = await createPlugin();
       try {
         const canvas = plugin.canvas3d!;
@@ -365,16 +381,15 @@ describe.skipIf(!WebGPU.module)('object signatures on WebGPU', () => {
         };
         await settle();
         canvas.setAttribs({ warmUp });
-        plugin.setLightMode('natural');
+        change(plugin);
         await settle();
         const tracked = pending.trackedCount;
         canvas.mark({ loci: { kind: 'every-loci' } }, MarkerAction.Highlight);
         frame();
         await canvas.asyncIdentify(Vec2.create(16, 16))?.wait();
         const compiled = pending.trackedSince(tracked);
-        if (warmUp) expect(compiled).toEqual([]);
-        // control: without warming up, the hover compiles them
-        else expect(compiled.length).toBeGreaterThan(0);
+        if (isCompiled) expect(compiled.length).toBeGreaterThan(0);
+        else expect(compiled).toEqual([]);
       } finally {
         plugin.dispose();
       }

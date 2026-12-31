@@ -15,6 +15,8 @@ export interface PendingWorkOptions {
    * as each lands draws a still view without end
    */
   readonly quiet?: boolean;
+  /** a compile (a pipeline, program or kernel): what `whenCompiled` waits for */
+  readonly compiles?: boolean;
   /** of quiet work that waits for its time, called as it is waited for: begins it now */
   readonly hurry?: () => void;
 }
@@ -42,6 +44,10 @@ export interface PendingWork {
    * commit requested, not an idle warm-up started while waiting), nor quiet work; also when cleared
    */
   whenSettled(): Promise<void>;
+  /** Resolves when the compiles pending now have settled (`track`), whatever else is pending; also when cleared */
+  whenCompiled(): Promise<void>;
+  /** Whether a compile is pending */
+  readonly isCompiling: boolean;
   /** Resolves when the quiet work pending now has settled (`track`); also when cleared */
   whenQuietSettled(): Promise<void>;
   /** Emits when tracked work settles (not quiet work), e.g. to request a redraw */
@@ -55,6 +61,8 @@ const RecentLabelCount = 64;
 export function createPendingWork(): PendingWork {
   /** what is pending, and whether it holds frames */
   const pending = new Map<Promise<unknown>, boolean>();
+  /** the compiles among it */
+  const compiling = new Set<Promise<unknown>>();
   /** the quiet work, each what hurries it */
   const quietly = new Map<Promise<unknown>, (() => void) | undefined>();
   const settled = new Subject<void>();
@@ -88,18 +96,20 @@ export function createPendingWork(): PendingWork {
     track: <T>(
       promise: Promise<T>,
       label: string,
-      { holdsFrames = true, quiet = false, hurry }: PendingWorkOptions = {},
+      { holdsFrames = true, quiet = false, hurry, compiles = false }: PendingWorkOptions = {},
     ) => {
       const work = quiet ? quietly : pending;
       if (quiet) quietly.set(promise, hurry);
       else {
         pending.set(promise, holdsFrames);
+        if (compiles) compiling.add(promise);
         trackedCount += 1;
         recent.push(label);
         if (recent.length > RecentLabelCount) recent.shift();
       }
       const done = () => {
         if (!work.delete(promise)) return;
+        compiling.delete(promise);
         if (settleWaiters.length > 0) {
           settleWaiters = settleWaiters.filter((w) => {
             w.left.delete(promise);
@@ -130,10 +140,15 @@ export function createPendingWork(): PendingWork {
       for (const [promise, holdsFrames] of pending) if (holdsFrames) holding.add(promise);
       return whenAllSettled(holding);
     },
+    whenCompiled: () => whenAllSettled(new Set(compiling)),
+    get isCompiling() {
+      return compiling.size > 0;
+    },
     whenQuietSettled,
     settled,
     clear: () => {
       pending.clear();
+      compiling.clear();
       quietly.clear();
       // forgotten work may never settle
       const w = settleWaiters;

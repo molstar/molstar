@@ -14,13 +14,13 @@
   not tried; `cel/*` benchmark cases (on demand) measure cel shading.
 - Step 2 done for the clip object count on WebGL: the presence is the boolean define `dClipObjects`, the count the
   material uniform `uClipObjectCount` (`loopBound`: a define on WebGL1), WebGL ignores `dClipObjectCount`
-  (`ignoreDefine`), so WebGL2 has one program for all counts; the GLSL clip loops are no longer unrolled. WebGPU keeps
-  the count a pipeline constant (`oClipObjectCount` from the number define): a uniform bound cost it 15% with 1 and
-  23% with 3 clip objects (`clip/globule-300k-spacefill-large-*`, on demand: inverted spheres that cut nothing, every
-  fragment testing), a constant bound with a `break` still 6-10%, a guarded fixed loop 65%. Measured, three interleaved
-  rounds (2560x1440): WebGL2 3 clip objects 33.2 to 29.0 ms, WebGL1 33.3 to 24.9 ms, 1 clip object and none unchanged;
-  WebGPU unchanged. Checked: the visual suites (WebGL2, WebGL1, WebGPU, WebGL2 without uniform blocks), the headless
-  WebGPU tests.
+  (`isDefineIgnored`), so WebGL2 has one program for all counts; the GLSL clip loops are no longer unrolled. WebGPU
+  keeps the count a pipeline constant (`oClipObjectCount` from the number define): a uniform bound cost it 15% with 1
+  and 23% with 3 clip objects (`clip/globule-300k-spacefill-large-*`, on demand: inverted spheres that cut nothing,
+  every fragment testing), a constant bound with a `break` still 6-10%, a guarded fixed loop 65%. Measured, three
+  interleaved rounds (2560x1440): WebGL2 3 clip objects 33.2 to 29.0 ms, WebGL1 33.3 to 24.9 ms, 1 clip object and none
+  unchanged; WebGPU unchanged. Checked: the visual suites (WebGL2, WebGL1, WebGPU, WebGL2 without uniform blocks), the
+  headless WebGPU tests.
 - Step 2 done for the size type, as the color type: `dSizeType` has `uniform` and `texture`, the object uniform
   `uSizeIndexType` selects the index (`SizeTypeIndex`: instance, group, groupInstance, vertex, vertexInstance; a
   `switch` in WGSL, an `if` chain in GLSL), the type itself is the value `sizeType` (`setSizeType`; read by merged

@@ -288,6 +288,8 @@ export interface PassDraws {
    * (`GpuCulling.resolveRaster`); none: the raster draws none of the pass
    */
   readonly rasterState?: RenderState;
+  /** the raster draws the farthest backs in the pass, by kernels of their own (`getSphereRasterKernels`) */
+  readonly rasterBack?: boolean;
 }
 
 function singleDraw(passState: RenderState, flag = Flag.None): (facts: number) => readonly ObjectDraw[] {
@@ -318,6 +320,7 @@ function createDepthOpaqueBackPassDraws(): PassDraws {
     draws: singleDraw(OpaqueBackState, Flag.DepthBack),
     caps: { check: checkOpaque, mode: 'back', passState: OpaqueBackState },
     rasterState: OpaqueBackState,
+    rasterBack: true,
   };
 }
 

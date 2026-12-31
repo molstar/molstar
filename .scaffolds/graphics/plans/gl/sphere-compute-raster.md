@@ -196,7 +196,7 @@
      from it at full resolution.
 7. **Views**: one dispatch per view into the view's buffer: stereo eyes, XR views, the multi-sample jitter (the
    camera's jittered projection), `viewOffset` of tiled screenshots. The pick pass draws impostors.
-8. **Plans and readiness**: the kernels are prepared in the background on first use (`SphereRasterKernels`), the
+8. **Plans and readiness**: the kernels are prepared in the background on first use (`getSphereRasterKernels`), the
    resolve's program and pipeline on first draw; and ahead with the raster on: the opaque pass's requests
    (`renderer.collect`) carry each eligible object's resolve (`PipelineRequest.define`, the program `renderFullscreen`
    draws; a precompile list's stand-ins by spheres and opacity), and `Canvas3D.precompile` and `prepareObjects`

@@ -12,6 +12,7 @@ import type { Subject } from 'rxjs';
 import type { Mat4 } from '@molstar/core/math/linear-algebra';
 import type { Viewport } from '@molstar/core/util/viewport';
 import type { ValueCell } from '@molstar/core/util';
+import type { CompileJob } from './compile-job.js';
 import type { PendingWork } from './pending-work.js';
 import type { now } from '@molstar/core/util/now';
 import type { GraphicsCapabilities } from './capabilities.js';
@@ -104,6 +105,19 @@ export interface GraphicsResources {
    * The program of a request is the one its item selects at the call (its current defines and textures).
    */
   preparePipelines: (requests: Iterable<PipelineRequest>) => Promise<void>;
+  /** Whether draws of `requests` have their pipelines, else they are skipped (WebGL: wait); asks for none */
+  arePipelinesReady: (requests: Iterable<PipelineRequest>) => boolean;
+  /**
+   * What `plan` asks to compile (`preparePipelines`, `linkPrograms`, `ComputeContext.prepareKernels`) and is neither
+   * compiled nor asked for yet: jobs for the caller to begin (in idle time) instead of begun at once. A frame asking for
+   * one of them meanwhile has it compiled as ever, as pending work. None where `plan` throws
+   */
+  collectCompiles: (plan: () => void) => CompileJob[];
+  /**
+   * Whether a plan of `collectCompiles` runs: what a pass loads besides is no frame's yet, so not pending work until one
+   * asks for it (a settling one draws, and starts an accumulated image over)
+   */
+  readonly isCollecting: boolean;
 
   /** Asynchronous work frames may depend on; `ImagePass` waits for it, `Canvas3D` redraws when it settles */
   readonly pending: PendingWork;

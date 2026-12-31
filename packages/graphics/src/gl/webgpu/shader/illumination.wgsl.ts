@@ -35,7 +35,9 @@ ${packing_wgsl}
 ${quad_vert_wgsl}
 ${TraceTextures.map(texture_read_wgsl).join('\n')}
 ${environment_light_wgsl('uObject')}
-${occluder_grid_wgsl}
+#if defined(dDensityGrid)
+    ${occluder_grid_wgsl}
+#endif
 #if defined(dShadowEnable)
     ${texture_read_wgsl('tShaded')}
 #endif
@@ -219,8 +221,10 @@ fn getViewZ(depth: f32) -> f32 {
     #endif
 }
 
-// how dense the hidden space around the view space \`position\` is taken to be (1/Å), by the grid
+// how dense the hidden space around the view space \`position\` is taken to be (1/Å), by the grid; without one it is not
+// compiled: in every call of \`rayMarch\` it is more than half of the program's compile time
 fn getHiddenDensity(position: vec3<f32>) -> f32 {
+    #if defined(dDensityGrid)
     // what its objects do not draw blocks nothing: by distance, or cut away
     if (-position.z < uObject.uGridRange.x || -position.z > uObject.uGridRange.y) {
         return 0.0;
@@ -241,6 +245,9 @@ fn getHiddenDensity(position: vec3<f32>) -> f32 {
         density += w.x * w.y * w.z * gridDensity(clamp(vec3<i32>(first) + corner, vec3<i32>(0), last));
     }
     return density * HiddenDensity;
+    #else
+        return 0.0;
+    #endif
 }
 
 // how far behind its front, at view \`z\`, the back of the surface read at \`coords\` is taken to be (\`TraceRanges\` has the same)

@@ -50,6 +50,8 @@ export interface Program extends GraphicsProgram {
    * extension (linking then blocks in `finalize`) and once destroyed
    */
   isCompiled: () => boolean;
+  /** Whether `link` was called, finished or not */
+  isLinked: () => boolean;
   /**
    * The compile or link errors once finalized (`finalize`), undefined where it linked: a failed program is ready (it
    * waits for nothing) but never draws (`render-item.ts`); a runtime program's errors in its fragment source's lines
@@ -429,6 +431,7 @@ export function createFailedProgram(variant: string, errors: readonly ProgramErr
     variant: normalizeVariant(variant),
     isReady: () => true,
     isCompiled: () => true,
+    isLinked: () => true,
     getErrors: () => errors,
     link: noop,
     finalize: () => true,
@@ -453,6 +456,8 @@ export function createProgram(
   getShader: ShaderGetter,
   props: ProgramProps,
   useBlocks: boolean,
+  /** also a compute program is linked by `link` or `finalize` only (planned ahead, `collectCompiles`) */
+  isPlanned = false,
 ): Program {
   const { shaderCode: _shaderCode, schema } = props;
   // as they are now, which the program is cached by: a render item's cells may have changed until it is linked
@@ -544,7 +549,7 @@ export function createProgram(
     gl.linkProgram(program);
     linked = true;
   }
-  if (variant === 'compute') link();
+  if (variant === 'compute' && !isPlanned) link();
 
   /** Assigns the texture units and sets the sampler uniforms to them, leaving the current program as it was */
   function setTextureUnits(defines: DefineLookup) {
@@ -635,9 +640,10 @@ export function createProgram(
       if (finalized || destroyed || !extensions.parallelShaderCompile) return true;
       return linked && !!gl.getProgramParameter(program, extensions.parallelShaderCompile.COMPLETION_STATUS);
     },
+    isLinked: () => linked,
     getErrors: () => errors,
     link: () => {
-      if (!linked) link();
+      if (!linked && !destroyed) link();
     },
     finalize(force?: boolean): boolean {
       if (!linked) link();

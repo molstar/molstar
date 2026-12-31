@@ -48,6 +48,10 @@ export interface Canvas3DParts {
   readonly output: 'drawing-buffer' | RenderTarget;
   /** the canvas's props, changed in place by `setProps` */
   readonly props: Canvas3DProps;
+  /** whether frames are illuminated: on, supported and not awaited (`canvas.md §1`) */
+  readonly illuminated: boolean;
+  /** whether illumination is on and compiling, the frames drawn without it */
+  readonly illuminationAwaited: boolean;
   readonly attribs: Canvas3DAttribs;
   /** `dispose` was called */
   readonly disposed: boolean;

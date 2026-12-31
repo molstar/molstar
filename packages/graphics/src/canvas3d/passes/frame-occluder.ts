@@ -18,11 +18,14 @@ import {
 import { createOccluderGridValues, type OccluderGridValues } from '@molstar/graphics/gl/compute/occluder-grid';
 import type { GraphicsContext } from '@molstar/graphics/gl/context';
 import {
+  getOccluderGrid,
   getSceneOccluder,
   type OccluderGrid,
   type OccluderObject,
   type SceneOccluder,
+  usesOccluderGrid,
 } from '@molstar/graphics/gl/occluder-grid';
+import type { ObjectSignature } from '@molstar/graphics/gl/precompile';
 import type { Scene } from '@molstar/graphics/gl/scene';
 import type { Texture } from '@molstar/graphics/gl/texture';
 
@@ -40,6 +43,23 @@ export function getVisibleOccluder(scene: Scene, every: boolean, layerScale?: nu
     hiding.push(r as unknown as OccluderObject);
   }
   return getSceneOccluder(hiding, every, layerScale);
+}
+
+/**
+ * Whether frames of `scene` (and `objects` to come) with `props` may have an occluder: an object, shown or not, has a
+ * grid. Planned and drawn by it, a frame has the program planned for it also where the grid hides nothing now
+ * (`getVisibleOccluder`)
+ */
+export function sceneMayHaveOccluder(
+  graphics: GraphicsContext,
+  scene: Scene,
+  props: { readonly occluderGrid: boolean },
+  objects?: readonly ObjectSignature[],
+): boolean {
+  if (!props.occluderGrid || !usesOccluderGrid(graphics)) return false;
+  return (
+    !!objects?.some((o) => o.occluderGrid) || scene.renderables.some((r) => getOccluderGrid(r.state) !== undefined)
+  );
 }
 
 /**

@@ -486,6 +486,7 @@ export class ImagePass {
    */
   async prepare() {
     this.sync();
+    this.setOccluder();
     this.drawPass.setTransparency(this.scene.transparency);
     ShaderManager.ensureRequired(this.graphics, this.scene, this.helper.overlay, this.passes, this.effects, this.props);
     // the background is updated before the render: the draw pass chooses its clear from the background's state
@@ -579,6 +580,7 @@ export class ImagePass {
       frame: this._frame,
       effects: this.effects,
       occluder: this.occluder?.current && this.occluder,
+      mayHaveOccluder: () => !!this.occluder?.current,
       time: this.time,
     };
   }

@@ -231,8 +231,13 @@ function WebGLProfile(
         host.remove();
         return undefined;
       }
-      // no idle-time picking warm-up: cases don't hover, and it slows the runs
-      const canvas3d = Canvas3D.create(context, {}, { warmUp: false }, { effects: CanvasEffects });
+      // no picking warm-up, nothing compiled at rest: cases don't hover or turn on more, and it slows the runs
+      const canvas3d = Canvas3D.create(
+        context,
+        {},
+        { warmUp: false, idlePrecompile: false },
+        { effects: CanvasEffects },
+      );
       canvas3d.handleResize();
       const imagePass = canvas3d.getImagePass({});
 
@@ -314,8 +319,13 @@ function WebGPUProfile(
       const { graphics } = context;
       if (!isWebGPUContext(graphics)) throw new Error('expected a WebGPU context');
       const { device } = graphics;
-      // no idle-time picking warm-up: cases don't hover, and it slows the runs
-      const canvas3d = Canvas3D.create(context, {}, { warmUp: false }, { effects: CanvasEffects });
+      // no picking warm-up, nothing compiled at rest: cases don't hover or turn on more, and it slows the runs
+      const canvas3d = Canvas3D.create(
+        context,
+        {},
+        { warmUp: false, idlePrecompile: false },
+        { effects: CanvasEffects },
+      );
       canvas3d.handleResize();
       const imagePass = canvas3d.getImagePass({});
 

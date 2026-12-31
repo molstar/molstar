@@ -301,7 +301,10 @@ fn main() {
  * \`atomicStoreMax\` of its id (\`SphereRasterTable\`: its chunk and lane) and its depth (reversed, as \`frag_depth\`).
  * Pixel clipping as the impostors' (\`sphereImpostor\`, \`dClipSphere\`): a sphere whole by its center
  * (\`dClipPrimitive\`), else per pixel the point it shows, its front, the cap of its solid interior where the front is
- * clipped (\`clipExit\`), its back where double sided, or none, the depth of that point written
+ * clipped (\`clipExit\`), its back where double sided, or none, the depth of that point written.
+ * Made without what few views need: clip objects (\`dClipObjects\`), the farthest backs in place of the fronts
+ * (\`dDepthBack\`). \`rasterPixel\` is inlined at each of its calls, so either costs all three its compile time: with
+ * both read at run time 1.0 s, 0.27 without clip objects, 0.7 with them
  */
 export const sphere_raster_wgsl = (chunksPerWorkgroup: number) => /* wgsl */ `
 enable atomic_vec2u_min_max;
@@ -310,6 +313,7 @@ ${pack_int_wgsl}
 ${size_wgsl}
 ${sphere_raster_common_wgsl}
 ${sphere_raster_transform_wgsl}
+#if defined(dClipObjects)
 ${clip_storage_wgsl('clipObjects', '0u', 'uParams.uClipObjectCount')}
 
 /** model space (\`clip_pixel_wgsl\`'s, the model scale 1 in the raster's views) of view-space \`p\` */
@@ -327,6 +331,7 @@ fn clipFlag(group: u32, e: vec4<u32>) -> i32 {
     let word = clipping[u32(uParams.uClippingOffset) + (index >> 2u)];
     return i32((word >> ((index & 3u) * 8u)) & 0xffu);
 }
+#endif
 
 /**
  * the center and group of sphere \`i\` of instance \`slot\`: from \`tPositionGroup\`, or quantized (\`tSite\`, int16 x, y, z
@@ -399,7 +404,7 @@ fn sphereSize(i: u32, group: u32, e: vec4<u32>, slot: u32) -> f32 {
 
 /**
  * Writes the point sphere \`id\` (at view-space \`c\` of \`radius\`) shows at pixel \`px\`, if any: its front, or with
- * \`clipPixels\` its cap, its back or none (\`clipExit\`); with \`uDepthBack\` the farthest point no clip object removes
+ * \`clipPixels\` its cap, its back or none (\`clipExit\`); with \`dDepthBack\` the farthest point no clip object removes
  */
 fn rasterPixel(px: vec2<i32>, c: vec3<f32>, radius: f32, id: u32, flag: i32, clipPixels: bool, fade: u32) {
     let projection = uParams.uProjection;
@@ -429,21 +434,25 @@ fn rasterPixel(px: vec2<i32>, c: vec3<f32>, radius: f32, id: u32, flag: i32, cli
     }
     let hits = raySphere(ray, c - origin, radius);
     if (hits.x < 0.0) { return; }
+    #if defined(dDepthBack)
+    // as the fragments' back depth (\`sphereImpostor\`, \`uDepthBack\`)
+    var t = hits.z;
+    #else
     var t = hits.y;
-    if (uParams.uDepthBack != 0) {
-        // as the fragments' back depth (\`sphereImpostor\`, \`uDepthBack\`)
-        t = hits.z;
-        if (clipPixels) {
-            let back = clipModel(origin + ray * hits.z);
-            if (uParams.uSolidInterior != 0) {
-                let s = clipExit(back, clipModel(origin + ray * hits.y), 0.0, flag);
-                if (s < 0.0) { return; }
-                t = mix(hits.z, hits.y, s);
-            } else if (clipTest(back, flag)) {
-                return;
-            }
+    #endif
+    #if defined(dClipObjects) && defined(dDepthBack)
+    if (clipPixels) {
+        let back = clipModel(origin + ray * hits.z);
+        if (uParams.uSolidInterior != 0) {
+            let s = clipExit(back, clipModel(origin + ray * hits.y), 0.0, flag);
+            if (s < 0.0) { return; }
+            t = mix(hits.z, hits.y, s);
+        } else if (clipTest(back, flag)) {
+            return;
         }
-    } else if (clipPixels) {
+    }
+    #elif defined(dClipObjects)
+    if (clipPixels) {
         let front = clipModel(origin + ray * hits.y);
         if (clipTest(front, flag)) {
             let back = clipModel(origin + ray * hits.z);
@@ -459,6 +468,7 @@ fn rasterPixel(px: vec2<i32>, c: vec3<f32>, radius: f32, id: u32, flag: i32, cli
             }
         }
     }
+    #endif
     let hit = origin + ray * t;
     let clip = projection * vec4<f32>(hit, 1.0);
     // reversed depth, as \`frag_depth\`: nearer is larger, and positive floats order as their bits; beyond the far plane
@@ -466,8 +476,10 @@ fn rasterPixel(px: vec2<i32>, c: vec3<f32>, radius: f32, id: u32, flag: i32, cli
     let depth = clip.z / clip.w;
     if (depth <= 0.0 || depth > 1.0) { return; }
     var order = bitcast<u32>(depth);
+    #if defined(dDepthBack)
     // the farthest kept: turned around, above none's still (below infinity's bits)
-    if (uParams.uDepthBack != 0) { order = 0x7f800000u - order; }
+    order = 0x7f800000u - order;
+    #endif
     atomicStoreMax(&vis[u32(px.y) * u32(viewport.x) + u32(px.x)], vec2<u32>(id, order));
 }
 
@@ -569,10 +581,11 @@ fn rasterRound(r: u32, lid: u32, local: u32, singles: bool, objectWord: u32, chu
     // and the object's (its transform scales the centers, the radii with them), as the vertex stage's
     let objectScale = length(uParams.uObjectTransform[0].xyz);
 
-    let clipped = uParams.uClipObjectCount > 0;
     var flag = 0;
-    if (valid && clipped) { flag = clipFlag(group, instance); }
-    if (valid && clipped && uParams.uClipPrimitive != 0 && clipTest(model, flag)) { valid = false; }
+    #if defined(dClipObjects)
+    if (valid) { flag = clipFlag(group, instance); }
+    if (valid && uParams.uClipPrimitive != 0 && clipTest(model, flag)) { valid = false; }
+    #endif
     var radius = 0.0;
     if (valid) { radius = sphereSize(i, group, instance, e.x) * poseScale * objectScale * uParams.uModelScale; }
     let scale = bitcast<f32>(instance.w);
@@ -599,11 +612,13 @@ fn rasterRound(r: u32, lid: u32, local: u32, singles: bool, objectWord: u32, chu
 
     // clipped per pixel only where the sphere reaches a clip object's surface
     var clipPixels = false;
-    if (valid && clipped && uParams.uClipPrimitive == 0) {
+    #if defined(dClipObjects)
+    if (valid && uParams.uClipPrimitive == 0) {
         let k = clipSphereClass(model, radius / uParams.uModelScale, flag);
         if (k == 2u) { valid = false; }
         clipPixels = k == 1u;
     }
+    #endif
     let c = (uParams.uModelView * vec4<f32>(model, 1.0)).xyz;
     let viewport = uParams.uViewport;
     var lo = vec2<i32>(0);

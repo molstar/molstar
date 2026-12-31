@@ -2,7 +2,35 @@
 
 ## Status
 
-- **Current**: not started.
+- **Current**: steps 2 to 4 are built (`packages/graphics/_spec/canvas.md` §5), with the toggles of §1's tier 1 alone;
+  tiers 2 to 4 wait for the figures of its first uses.
+- **Built otherwise than below**: no second `PendingWork` (§3): the backends collect what a plan asks for as jobs, which
+  the canvas's scheduler begins; a frame that asks for one makes it ordinary pending work. No count a scene (§1), only
+  one a canvas (256): with one change each a scene's toggles come to few. A WebGL program is finalized at its first use
+  (§5), not in a slice: finalized at rest, the frame that blocks at illumination's first use still did (241, 237 ms).
+- **Measured** (`node scripts/first-uses.mjs`, 1cbs in the viewer, every shader new, RTX 4070 Ti), ms from the change to
+  the first frame drawn with it, before and after a rest:
+
+  | Turned on         | WebGPU    | WebGL2    |
+  | ----------------- | --------- | --------- |
+  | illumination      | 1072 → 21 | 1726 → 21 |
+  | other projection  | 56 → 9    | 55 → 9    |
+  | outline           | 145 → 19  | 105 → 20  |
+  | transparency mode | 306 → 19  | 163 → 14  |
+  | depth of field    | 99 → 19   | 102 → 9   |
+  | shadow            | 50 → 19   | 51 → 11   |
+
+  On WebGL2 the page then stands for 240 ms once at illumination (1550 before), by inference ANGLE's compile at a
+  program's first draw into several targets (below). The rest takes 54 compiles on WebGPU, 43 and 3.2 s on WebGL2, the
+  transparency modes last. Another method of antialiasing is no toggle, so not among them. An effect turned on still
+  compiles one pipeline, no frame waiting: the hover's overlay, by the warm-up after the change.
+- **On a second visit** (the browser's shader cache warm) as much is gained: illumination 1069 → 8 on WebGPU and 1675 →
+  10 on WebGL2 (there the longest gap 1494 → 233), outline 147 → 4 and 111 → 3, transparency mode 273 → 19 and 145 → 3.
+  Why: without the rest, a second visit's first use waits about as long as a first one's.
+- **A drag that begins while they compile** is as smooth as without: the longest gap between frames 19 ms, 56 frames in
+  its first second, on both backends, as before. While the two in flight finish, a frame takes about 0.2 ms more of the
+  CPU (`illumination-mesoscale/postsyn-whole`: 1.17 to 1.37 ms; the same as before with nothing compiling). So the
+  benchmarks and the visual suite turn it off, as the warm-up.
 - **Why**: what the current scene and props draw is prepared already (the warm-up, `prepareObjects`, precompile
   lists); what the user turns on next is not. A feature's first use still compiles while frames are held (up to 1 s)
   or its draws wait: illumination 11 pipelines, the last ready after 315 ms on WebGPU, 6 links and 360 ms on WebGL2
@@ -25,11 +53,11 @@
   `holdFramesWhileCompiling` (a commit, at most `MaxCommitHoldMs` 200 ms) wait for `pending.whenSettled()`: all work
   pending at that moment. WebGL also skips frames until `ShaderManager.finalizeRequired`. A WebGPU draw whose pipeline
   compiles is skipped.
-- **Keys**: WebGL programs by shader code, define values not ignored (`ignoreDefine`) and declaration hashes
-  (`programCache`); WebGPU programs by `name|defines|schemaKey`, their pipelines by
-  `renderStateId|target.key|drawMode`; kernels by `getKernelRequestKey`; objects by `getSignatureKey` (kind, merged,
-  defines without the variant, linear textures, double-sided, reflection). No cache evicts before the context goes:
-  what is compiled once stays, as does its memory.
+- **Keys**: programs by the defines with an effect in their render variant (`ShaderCode.ignoreDefine`, both backends):
+  WebGL's with the shader code and the declaration hashes (`programCache`), WebGPU's by `name|defines|schemaKey`, their
+  pipelines by `renderStateId|target.key|drawMode`; kernels by `getKernelRequestKey`; objects by `getSignatureKey`
+  (kind, merged, defines without the variant, linear textures, double-sided, reflection). No cache evicts before the
+  context goes: what is compiled once stays, as does its memory.
 - **Variant space**: every program of `shaders/coverage`: 2019 WebGPU pipelines (103 s one after the other, median
   45 ms, slowest 260 ms), 950 WebGL2 programs (84 s, median 64 ms, slowest 882 ms)
   ([shader-compile-time.md](shader-compile-time.md)). A scene: 1cbs loads with 32 pipelines, 1grm with its first

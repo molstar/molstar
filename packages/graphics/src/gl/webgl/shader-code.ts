@@ -8,7 +8,7 @@
 import { assertUnreachable } from '@molstar/core/util/type-helpers';
 import type { DefineLookup } from '../renderable/schema.js';
 import { countLineBreaks } from '../runtime-program.js';
-import type { IgnoreDefine, ShaderCode, ShaderDefines, ShaderExtensions } from '../shader-code.js';
+import type { ShaderCode, ShaderDefines, ShaderExtensions } from '../shader-code.js';
 import { type PreprocessorDefines, preprocessShader } from '../shader-preprocessor.js';
 import { isWebGL2, type GLRenderingContext } from './compat.js';
 import type { WebGLParameters } from './context.js';
@@ -39,13 +39,26 @@ function preprocess(str: string, shaderDefines: ShaderDefines, defines: Preproce
   return preprocessShader(replaceCounts(str, shaderDefines), defines, { keepLines });
 }
 
-function getDefinesCode(defines: ShaderDefines, ignore?: IgnoreDefine) {
+/**
+ * Whether the program of a render variant is made without a define: those of no effect in it, and of the GLSL alone
+ * - the count of clip objects: the uniform `uClipObjectCount` bounds the loops over them (WebGL1: a define itself,
+ *   `getWebGL1Schema`), one program for all counts
+ * - x-ray shading in the emissive variant, which has no normal
+ */
+export function isDefineIgnored(shaderCode: ShaderCode, name: string, variant: string, defines: ShaderDefines) {
+  const { ignoreDefine } = shaderCode;
+  if (!ignoreDefine) return false;
+  if (name === 'dClipObjectCount' || (name === 'dXrayShaded' && variant === 'emissive')) return true;
+  return ignoreDefine(name, variant, defines);
+}
+
+function getDefinesCode(defines: ShaderDefines, shaderCode: ShaderCode) {
   if (defines === undefined) return '';
   const variant = (defines.dRenderVariant?.ref.value || '') as string;
 
   const lines = [];
   for (const name in defines) {
-    if (ignore?.(name, variant, defines)) continue;
+    if (isDefineIgnored(shaderCode, name, variant, defines)) continue;
 
     const define = defines[name];
     const v = define.ref.value;
@@ -325,8 +338,8 @@ export function addShaderDefines(
   declarations?: ShaderDeclarations,
 ): GlslSources {
   const source = getGlslProgram(shaderCode.name);
-  const vertHeader = getDefinesCode(defines, shaderCode.ignoreDefine);
-  const fragHeader = getDefinesCode(defines, shaderCode.ignoreDefine);
+  const vertHeader = getDefinesCode(defines, shaderCode);
+  const fragHeader = getDefinesCode(defines, shaderCode);
   const vertPrefix = isWebGL2(gl)
     ? getGlsl300VertPrefix(extensions, shaderCode.extensions)
     : getGlsl100VertPrefix(extensions, shaderCode.extensions);

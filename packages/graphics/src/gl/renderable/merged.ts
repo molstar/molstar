@@ -368,6 +368,8 @@ export function createMergedValues(
     gpuCullingRasterOnly: ValueCell.create(rasterOnly),
     /** its items drawn by class where the GPU culls it, for its signature (`ObjectSignature.itemClasses`) */
     gpuCullingItemClasses: ValueCell.create(hasItemClasses(type, members.length)),
+    /** its surfaces drawn by class where the GPU culls it, for its signature (`ObjectSignature.isoClasses`) */
+    gpuCullingIsoClasses: ValueCell.create(!!wants?.drawn && 'isoIndices' in shared),
   };
   // the members' geometry is not copied: the render item uploads their arrays as parts (`SegmentedArray`)
   for (const { key, ctor } of vertexAttributes) {

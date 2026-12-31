@@ -5,13 +5,22 @@
  */
 
 import { describe, expect, it } from 'vitest';
-import { buildSources, compileSource, recordCompiles, SourceNames, walkVariants } from '../matrix.js';
+import { getGlslProgramNames } from '@molstar/graphics/gl/webgl/programs';
+import { buildSources, compileSource, SourceNames, walkVariants } from '../matrix.js';
+import { WebGLPrograms } from '../programs.js';
 import { createVariantPlugin, GL, readRepositoryFile } from './node.js';
 
-/** Programs the native `gl` package can't run: SMAA reads its lookup tables as `HTMLImageElement`s */
-const NodeUnsupported = new Set(['smaa-edges', 'smaa-weights', 'smaa-blend']);
+/** Programs the native `gl` package (WebGL1) can't run: splats that add light, and Hi-Z's asynchronous reads */
+const NodeUnsupported = new Set(['splat-light', 'hi-z']);
 
 const takeErrors = (graphics: unknown) => (graphics as { takeErrors?: () => string[] }).takeErrors?.() ?? [];
+
+// Nothing compiled, as on WebGPU
+describe('the names of the shader variants on WebGL', () => {
+  it('have every registered program', () => {
+    expect([...WebGLPrograms].sort()).toEqual(getGlslProgramNames().sort());
+  });
+});
 
 // The variants scenes reach, compiled and linked as WebGL1 GLSL by the native `gl` package: each source alone
 // (`-t '<source>'` runs one) without a compile or link failure, and all of them for the coverage of every program.
@@ -19,15 +28,13 @@ const takeErrors = (graphics: unknown) => (graphics as { takeErrors?: () => stri
 describe.skipIf(process.env.SHADER_VARIANTS !== '1' || !GL)('shader variants on WebGL', () => {
   for (const name of SourceNames) {
     it(`${name} compile and link`, async () => {
-      const { plugin, dispose } = await createVariantPlugin({ gl: GL! }, 'webgl');
+      const { plugin, record, dispose } = await createVariantPlugin({ gl: GL! }, 'webgl');
       try {
         const { graphics } = plugin.canvas3d!;
-        const record = recordCompiles(graphics);
         const sources = await buildSources(plugin, readRepositoryFile);
         console.log(await compileSource(plugin, sources.find((s) => s.name === name)!, record.count));
         expect(await record.problems()).toEqual([]);
         expect(takeErrors(graphics)).toEqual([]);
-        record.stop();
       } finally {
         dispose();
       }
@@ -35,13 +42,14 @@ describe.skipIf(process.env.SHADER_VARIANTS !== '1' || !GL)('shader variants on 
   }
 
   it('cover every program', async () => {
-    const { plugin, dispose } = await createVariantPlugin({ gl: GL! }, 'webgl');
+    const { plugin, record, dispose } = await createVariantPlugin({ gl: GL! }, 'webgl');
     try {
-      const record = recordCompiles(plugin.canvas3d!.graphics);
+      const { graphics } = plugin.canvas3d!;
       const walk = await walkVariants(plugin, readRepositoryFile, record.count);
       console.log(`shader variants on WebGL\n  ${walk.summary.join('\n  ')}`);
       expect(record.uncovered().filter((name) => !NodeUnsupported.has(name))).toEqual([]);
-      record.stop();
+      expect(await record.problems()).toEqual([]);
+      expect(takeErrors(graphics)).toEqual([]);
     } finally {
       dispose();
     }

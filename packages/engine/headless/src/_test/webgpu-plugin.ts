@@ -141,13 +141,14 @@ export async function createWebGPUPlugin(
   return plugin;
 }
 
-/** The pipelines `graphics` compiles from here on held back until the returned function is called */
-export function holdPipelines(graphics: unknown) {
+/** The pipelines `graphics` compiles from here on (those with `isHeld` labels) held back until the returned function is called */
+export function holdPipelines(graphics: unknown, isHeld: (label: string) => boolean = () => true) {
   const { device } = graphics as { device: GPUDevice };
   const create = device.createRenderPipelineAsync;
   let release = () => {};
   const held = new Promise<void>((resolve) => (release = resolve));
-  device.createRenderPipelineAsync = (descriptor) => held.then(() => create.call(device, descriptor));
+  device.createRenderPipelineAsync = (descriptor) =>
+    isHeld(descriptor.label ?? '') ? held.then(() => create.call(device, descriptor)) : create.call(device, descriptor);
   return () => {
     device.createRenderPipelineAsync = create;
     release();
