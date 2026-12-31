@@ -29,7 +29,7 @@ afterEach(async () => {
 });
 
 it('a format is loaded when it is asked for, and laid on the first', async () => {
-  const [page] = await start(`${location.origin}/antibody`);
+  const [page] = await start((name) => `${location.origin}/${name}`);
   made = [page];
   const { plugin } = page;
   const structures = () => plugin.models.scene.roots.value.filter((n) => n.kind === 'structure');

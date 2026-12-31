@@ -33,7 +33,7 @@ export class Molecules {
   constructor(
     private readonly plugin: StructPlugin,
     private readonly all: Formats,
-    private readonly folder: string,
+    private readonly file: (name: string) => string,
   ) {}
 
   get reference() {
@@ -66,18 +66,15 @@ export class Molecules {
 
   private async load(format: Format): Promise<Molecule> {
     const { run } = this.plugin.commands;
-    // #region load
-    const file = await run('data.load-url', { url: `${this.folder}/${format.file}`, preset: 'empty' });
+    const file = await run('data.load-url', { url: this.file(format.file), preset: 'empty' });
     const [structure] = got(file).structures;
     if (format.assembly) await run('structure.set-assembly', { structure, assembly: format.assembly });
-    // #endregion
     const at: Molecule['at'] = (chain, from, to = from) => ({
       structures: [structure],
       select: { address: `${chain}:${from}-${to}`, numbering: 'label' },
     });
     const fit = format === this.reference ? undefined : await this.superpose(format, structure, at);
 
-    // #region look
     const drawn = async (chain: string, type: string, color: string, params?: object) => {
       const target: TargetInput = { structures: [structure], select: { address: chain, numbering: 'label' } };
       const component = await run('component.add', { target, label: `Chain ${chain}` });
@@ -87,25 +84,26 @@ export class Molecules {
     };
     const antibody: string[] = [];
     for (const { id } of format.chains) antibody.push(await drawn(id, 'cartoon', Colors.other));
+    // #region antibody-colors
     for (const { chain, domain } of partsOf(format).filter(isModelled))
       await run('representation.color', { target: at(chain.id, domain.from, domain.to), color: colorOf(domain) });
+    // #endregion
     for (const { chain, domain } of partsOf(format).filter((p) => p.domain.of === 'trastuzumab' && isModelled(p)))
       for (const [from, to] of Object.values(this.all.loops[domain.kind as 'VH' | 'VL'])) {
         const start = domain.from - 1;
         await run('representation.color', { target: at(chain.id, start + from, start + to), color: Colors.loops });
       }
-    // #endregion
     const chain = format === this.reference ? this.all.target.chain : format.own;
     const target = chain && (await drawn(chain, 'gaussian-surface', Colors.target, { alpha: 0.55 }));
     return { structure, antibody, target, fit, at };
   }
 
-  // #region superpose
   /** By the heavy domain of the site: every model has it, in whichever chain it is. */
   private async superpose(format: Format, structure: string, at: Molecule['at']) {
     const reference = await this.get(this.reference);
     const there = partOf(this.reference, 'VH', 'trastuzumab')!;
     const here = partOf(format, 'VH', 'trastuzumab')!;
+    // #region antibody-superpose
     const done = await this.plugin.commands.run('superposition.by-chains', {
       reference: reference.structure,
       structures: [reference.structure, structure],
@@ -116,6 +114,6 @@ export class Molecules {
       fit: 'pruned',
     });
     return got(done).results[0].pruned;
+    // #endregion
   }
-  // #endregion
 }

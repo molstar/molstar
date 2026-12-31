@@ -10,6 +10,10 @@
 // app's own source, so what is shown is what runs.
 
 import type { Child } from '@molstar/ui/dom';
+import antibodyAlignment from '@molstar/antibody-formats-example/src/alignment.ts?raw';
+import antibodyFeatures from '@molstar/antibody-formats-example/src/features.ts?raw';
+import antibodyMolecules from '@molstar/antibody-formats-example/src/molecules.ts?raw';
+import antibodyStart from '@molstar/antibody-formats-example/src/start.ts?raw';
 import canvasCode from '@molstar/double-helix-example/app/canvas.js?raw';
 import stillCode from '@molstar/double-helix-example/app/page.js?raw';
 import partsCode from '@molstar/double-helix-example/app/parts.js?raw';
@@ -38,6 +42,10 @@ const Codes = [
   genomeFormat,
   genomeStart,
   practical,
+  antibodyAlignment,
+  antibodyFeatures,
+  antibodyMolecules,
+  antibodyStart,
 ].join('\n');
 
 const Names =

@@ -8,6 +8,6 @@ import { MinimalStructPluginSpec } from '@molstar/struct-plugin';
 import { Focus, Hover, Selection, Sequence, Superposition } from '@molstar/struct-plugin/default';
 
 /** What this page uses of Mol*: what is not named here is not in its file. */
-// #region features
+// #region antibody-features
 export const features = [...MinimalStructPluginSpec().features!, Selection, Focus, Hover, Superposition, Sequence];
 // #endregion

@@ -24,6 +24,7 @@ const Folders: Readonly<Record<string, string>> = {
   'An app of your own around a molecule': 'making-an-app',
   'From the viewer to an app': 'making-an-app',
   'Your own data beside a structure': 'making-an-app',
+  'Comparing six antibody formats': 'making-an-app',
   'Send it, or put it on the web': 'publishing',
   'Only what the app needs': 'publishing',
 };

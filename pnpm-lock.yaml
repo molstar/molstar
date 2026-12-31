@@ -5058,6 +5058,9 @@ importers:
 
   storybook:
     dependencies:
+      '@molstar/antibody-formats-example':
+        specifier: workspace:^
+        version: link:../examples/antibody-formats
       '@molstar/core':
         specifier: workspace:^
         version: link:../packages/core

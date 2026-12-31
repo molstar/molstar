@@ -11,7 +11,6 @@ import { Colors, type Formats, type Kind, Kinds, type Origin, type Part, partOf 
 
 const lettersOf = ({ chain, domain }: Part) => chain.sequence.slice(domain.from - 1, domain.to);
 
-// #region pair
 /** Where a domain lies on another: runs with no gap in them, and the letters that differ (positions from 0). */
 export function pair(domain: string, reference: string) {
   const { aliA, aliB } = align([...domain], [...reference], { substMatrix: 'blosum62' });
@@ -33,7 +32,6 @@ export function pair(domain: string, reference: string) {
   }
   return { runs, differs };
 }
-// #endregion
 
 /** A domain in the spec: what is hovered or clicked is a place on it. */
 export const systemOf = (of: Origin, kind: Kind) => `/data/${of}-${kind}`;
@@ -47,25 +45,26 @@ export function siteSpec(all: Formats): string {
   const other = formats.find((f) => partOf(f, 'VH', 'pertuzumab'))!;
   const b = createSeqSpec({ title: 'The binding site, residue by residue' });
 
-  // #region data
   // the axis: the two domains as one complex
   const domain = (of: Origin, kind: Kind) => lettersOf(partOf(of === 'trastuzumab' ? lead : other, kind, of)!);
   for (const of of ['trastuzumab', 'pertuzumab'] as const)
     for (const kind of Kinds) b.data.sequence(`${of}-${kind}`, { alphabet: 'protein', letters: domain(of, kind) });
+  // #region antibody-axis
   const site = b.data.complex('site', { name: 'The binding site' }, (complex) => {
     complex.unit('VH', { of: systemOf('trastuzumab', 'VH'), label: 'Heavy domain' });
     complex.unit('VL', { of: systemOf('trastuzumab', 'VL'), label: 'Light domain' });
   });
+  // #endregion
 
   // a map puts pertuzumab's domains on that axis, and with them whatever else is said of them
   const pairs = Kinds.map((kind) => pair(domain('pertuzumab', kind), domain('trastuzumab', kind)));
+  // #region antibody-map
   Kinds.forEach((kind, i) => {
     const [from, to] = [systemOf('pertuzumab', kind), systemOf('trastuzumab', kind)];
     b.data.map(`on-${kind}`, { from, to, method: 'segments', segments: pairs[i].runs });
   });
   // #endregion
 
-  // #region view
   b.views.view('main', (view) => {
     const section = view.section('site', { of: site });
     const tracks = {
@@ -86,19 +85,23 @@ export function siteSpec(all: Formats): string {
       const named = b.data.ranges(`loops-${kind}`, { target, rows: { start, end, label: Object.keys(loops[kind]) } });
       tracks.loops.layer(kind, { type: 'ranges', data: named, color: Colors.loops });
 
+      // #region antibody-covered
       const covered = b.data.values(`buried-${kind}`, { target, values: Float32Array.from(buried[kind]) });
       tracks.buried.layer(kind, { type: 'values', data: covered, color: Colors.covered, domain: [0, 80] });
+      // #endregion
 
       const same = '#e9edf4';
       tracks.trastuzumab.layer(kind, { type: 'letters', data: target, color: same });
       const { differs } = pairs[i];
       const own = systemOf('pertuzumab', kind);
+      // #region antibody-differs
       const others = b.data.ranges(`differs-${kind}`, {
         target: own,
         rows: { start: differs, end: differs.map((at) => at + 1) },
       });
       const color = theme.rules([theme.rule([theme.in(others)], Colors.differs, "differs from trastuzumab's")], same);
       tracks.pertuzumab.layer(kind, { type: 'letters', data: own, color });
+      // #endregion
 
       // the loops' bars in the loops' color: a layer for them, and one for the rest
       moved.forEach(({ id, site }, j) => {
@@ -115,6 +118,5 @@ export function siteSpec(all: Formats): string {
       });
     });
   });
-  // #endregion
   return printJson(b.build());
 }

@@ -31,6 +31,7 @@ const preview: Preview = {
               'From the viewer to an app',
               'A lesson about vitamin A, one request at a time',
               'Your own data beside a structure',
+              'Comparing six antibody formats',
             ],
             'Publishing',
             ['Send it, or put it on the web', 'Only what the app needs'],

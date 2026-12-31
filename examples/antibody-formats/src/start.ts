@@ -14,7 +14,8 @@ import { features } from './features.js';
 import { type Format, type Formats, Kinds, type Part, siteOf } from './formats.js';
 import { Molecules } from './molecules.js';
 
-const Folder = '../../../data/examples/antibody';
+/** Where a file of the page's data is: in a folder here, as well the address of a server. */
+const fileOf = (name: string) => `../../../data/examples/antibody/${name}`;
 
 const byId = <T extends HTMLElement>(id: string) => document.getElementById(id) as T;
 const text = (tag: string, className: string, ...children: (Node | string)[]) => {
@@ -24,18 +25,16 @@ const text = (tag: string, className: string, ...children: (Node | string)[]) =>
 };
 
 /** One binding site in six formats: how each is built, how each looks on the target, and where their letters differ. */
-export async function start(folder = Folder) {
-  const all: Formats = await (await fetch(`${folder}/formats.json`)).json();
+export async function start(file: (name: string) => string = fileOf) {
+  const all: Formats = await (await fetch(file('formats.json'))).json();
 
-  // #region place
   const { plugin, dispose: end } = await createStructCanvas('molecule', {
     spec: { features, config: { sequence: { trackNames: true } } },
     scroll: 'page',
   });
   const band = mountSequenceBand(plugin, byId('alignment'));
-  // #endregion
   const { run } = plugin.commands;
-  const molecules = new Molecules(plugin, all, folder);
+  const molecules = new Molecules(plugin, all, file);
 
   // what is pointed at: no color of the picture's own
   await run('canvas.set', { look: { marking: { highlightColor: 0xffd23f } } });
@@ -43,7 +42,6 @@ export async function start(folder = Folder) {
   let format = molecules.reference;
   let withTarget = true;
 
-  // #region formats
   const buttons = new Map<Format, HTMLButtonElement>();
   for (const f of all.formats) {
     const button = text('button', '', diagram(f), text('span', '', f.name)) as HTMLButtonElement;
@@ -52,19 +50,18 @@ export async function start(folder = Folder) {
     buttons.set(f, button);
     byId('formats').append(button);
   }
-  // #endregion
 
-  // #region point
+  // #region antibody-point
   // a domain of the drawing, a letter of the alignment: each is lit in the molecule while it is pointed at
   const point = async (chain?: string, from = 0, to = from) => {
     const target = chain && (await molecules.get(format)).at(chain, from, to);
     await run('hover.set', { target: target || null, surface: 'page' });
   };
+  // #endregion
   const press = async ({ chain, domain }: Part) => {
     const target = (await molecules.get(format)).at(chain.id, domain.from, domain.to);
     await run('selection.set', { target });
   };
-  // #endregion
 
   const about = (fit?: { rmsd: number; paired: number }) => {
     const { name, what, about, target, note, entry, method } = format;
@@ -80,7 +77,6 @@ export async function start(folder = Folder) {
     );
   };
 
-  // #region show
   /** On the antibody: HER2 is larger, and goes on past the edge. */
   const frame = async (durationMs?: number) => {
     const { structure } = await molecules.get(format);
@@ -91,11 +87,13 @@ export async function start(folder = Folder) {
   const show = async (next: Format, durationMs?: number) => {
     format = next;
     for (const [f, button] of buttons) button.ariaPressed = `${f === next}`;
+    // #region antibody-drawing
     const drawing = diagram(next, {
       point: (part) => void point(part?.chain.id, part?.domain.from, part?.domain.to),
       press: (part) => void press(part),
     });
     byId('drawing').replaceChildren(drawing);
+    // #endregion
     about();
     await run('selection.clear');
     const { fit } = await molecules.show(next, withTarget);
@@ -103,7 +101,6 @@ export async function start(folder = Folder) {
     about(fit);
     await frame(durationMs);
   };
-  // #endregion
 
   const target = byId<HTMLButtonElement>('target');
   target.onclick = async () => {
@@ -114,7 +111,6 @@ export async function start(folder = Folder) {
   };
   byId('reset').onclick = () => void reset();
 
-  // #region alignment
   await run('data.load-svs', { data: siteSpec(all) });
   const viewer = await plugin.models.sequence.viewer();
   /** What a mark of the picture is in the format shown: every format has the site's residues, one for one. */
@@ -130,10 +126,12 @@ export async function start(folder = Folder) {
       return { chain: chain.id, from: domain.from + on[0], to: domain.from + on[on.length - 1] - 1 };
     }
   };
+  // #region antibody-hover
   const hovers = viewer.hover.version.listen(() => {
     const at = residuesAt(viewer.hover.current);
     void point(at?.chain, at?.from, at?.to);
   });
+  // #endregion
   byId('alignment').addEventListener('click', async (e) => {
     // (what is under the click itself: a finger points at nothing before it)
     const { left, top } = byId('alignment').querySelector('canvas')!.getBoundingClientRect();
@@ -145,7 +143,6 @@ export async function start(folder = Folder) {
     const at = residuesAt(hit);
     if (at) await run('selection.set', { target: (await molecules.get(format)).at(at.chain, at.from, at.to) });
   });
-  // #endregion
 
   // every format lies as the reference does, so one side shows the site of each, its loops up as in the drawings
   const reset = async () => {

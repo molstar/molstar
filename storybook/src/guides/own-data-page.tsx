@@ -24,7 +24,7 @@ export interface OwnDataSlide extends SlideOf<OwnDataPage> {
 const Fit = `
 .own-page, .own-page .page { height: 100%; }
 .gt-side .own-page .head { display: none; }
-.gt-cover .gt-app:has(.own-page) { left: 40%; padding: 4vh 2.5vw 4vh 0; } .gt-cover:has(.own-page) .gt-slide { right: 60%; }
+@media (min-width: 821px) { .gt-cover .gt-app:has(.own-page) { left: 40%; padding: 4vh 2.5vw 4vh 0; } .gt-cover:has(.own-page) .gt-slide { right: 60%; } }
 .gt-cover:has(.own-page) .gt-slide h2 { font-size: clamp(34px, 4.4vw, 80px); }
 .gt-cover .gt-window:has(.own-page) { border: 1px solid var(--line); border-radius: 12px; }
 @media (max-width: 820px) { .gt-app:has(.own-page) { height: auto !important; } .own-page, .own-page .page, .gt-window:has(.own-page) { height: auto; } }
