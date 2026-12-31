@@ -157,11 +157,12 @@ export function getBlobSurfaceBoundingSphere(
   out: Sphere3D,
   sphere: Sphere3D,
   maxAtomRadius: number,
-  props: Pick<BlobDensityProps, 'blobSize' | 'radiusOffset' | 'smoothness'>,
+  props: Pick<BlobDensityProps, 'blobSize' | 'radiusOffset' | 'smoothness'> & { readonly lodCoarsest?: number },
   resolution: number,
 ) {
   const reach = Math.min(2, Math.sqrt(1 + Math.log(BlobOverlapCount) / props.smoothness));
-  const margin = Math.max(resolution, BlobOvershootPerSize * props.blobSize);
+  // of a level the coarsest's grid: the same bounds for each (`getSurfaceLevelsOutwards`)
+  const margin = Math.max(resolution, props.lodCoarsest ?? 0, BlobOvershootPerSize * props.blobSize);
   return Sphere3D.expand(out, sphere, reach * (maxAtomRadius + props.radiusOffset) + margin);
 }
 

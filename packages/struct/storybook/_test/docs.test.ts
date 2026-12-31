@@ -102,8 +102,8 @@ function hasChain(hs: readonly { level: number; title: string }[], chain: readon
 }
 
 describe('the Docs pages', () => {
-  it('are seven, numbered, each titled under Viewer/Docs/', () => {
-    expect(pages.length).toBe(7);
+  it('are eight, numbered, each titled under Viewer/Docs/', () => {
+    expect(pages.length).toBe(8);
     pages.forEach((f, i) => expect(f.startsWith(`${i + 1}-`), f).toBe(true));
     for (const f of pages) expect(/<Meta title="([^"]+)"/.exec(text(f))?.[1], f).toMatch(/^Viewer\/Docs\//);
   });

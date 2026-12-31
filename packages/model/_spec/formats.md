@@ -74,10 +74,11 @@ colors without a message.
   radii where the list has them; fibers, numeric attributes, the cell; a row a target (its id, name, entity,
   compartment, particle range, radius, its sites and their chains as runs; the sites quantized: int16 positions by the
   target's origin and scale, 8 bytes a site with a type indexing a table of radii and, where every target's sites have
-  them, elements (atomic numbers, version 5; a type a distinct radius and element: S and P share a radius); the
-  rotations snorm16, 8 bytes a particle within about 1e-4 rad, read as they are: `ParticleRotations`; the positions on a
-  21-bit grid of the list's box, 8 bytes a particle within half a step, the yeast cell's 0.011 Å: `GridPositions`). Why:
-  it is the list's storage, read as views, not a document for other tools (mmCIF stays the exchange format).
+  them, elements (atomic numbers, version 5; a type a distinct radius, element and residue's name: S and P share a
+  radius); the rotations snorm16, 8 bytes a particle within about 1e-4 rad, read as they are: `ParticleRotations`; the
+  positions on a 21-bit grid of the list's box, 8 bytes a particle within half a step, the yeast cell's 0.011 Å:
+  `GridPositions`). Why: it is the list's storage, read as views, not a document for other tools (mmCIF stays the
+  exchange format).
   - The particles sorted by target, a target's particles a range: its id, entity and compartment stored once, not per
     particle; no keys (a particle's key is its index in the pack). The writer refuses a target whose particles differ in
     what it stores once. A target's particles' radius is one by definition: stored once (the largest where a list's
@@ -177,14 +178,33 @@ colors without a message.
   - A target's reach and volume (`reach`, `volume`, version 6: `ParticleTileCatalog.getTargetRadius` and
     `getTargetVolume` of its sites as written, what a reader computes): a tile set's catalog without a pass over the
     sites (the yeast's 0.8 s); computed where absent.
-  - A target's sites' trace (`trace`, optional in its `sites`: a range of the `site.trace` block, int16, 5 a point,
+  - The sites' residues' names (`label_comp_id`): `siteResidueNames`, the first empty (not known: not given, or `UNK`),
+    and `siteResidues`, an index of them a type, so a type is a distinct radius, element and name (the yeast cell's 7
+    types 170). Why: the type is a uint16 a site already, so no byte more a site, and spheres and surfaces color by it
+    through the table they look up. Names alone, no sequence index (2 to 4 bytes a site): a color by a residue's place
+    in its chain needs one.
+  - The sites' kinds (`siteKinds`, a type apart by them too, optional): `ParticleSiteTrace.Kind` and one more, 0 not
+    known: what a site's residue is of by its trace's point, its secondary structure (`withStructureSiteTrace`: the atom
+    of the structure at its place). Why by site, the trace's points having them: a site does not tell its point, and
+    spheres and surfaces color as the cartoon they hand over to. No byte more a site.
+  - A target's bonds (`bonds`, optional in its `sites`: a range of words of the `site.bonds` block and how many bonds;
+    `particle-packed-bonds.ts`), by distance, written by default where all targets of sites have elements, none of a
+    coarse target or read. Each bond once, at its lower site, its partner by its offset (places further along): the
+    sites lie in Morton order, so most offsets take one byte. Two bits a site of how many bonds go up (3: three or more,
+    the rest before its offsets), then the offsets as varints; and a start a block of 64 sites, so that a GPU unpacks
+    the blocks side by side. About 1.5 bytes a bond, 8 to 15 % of a pack. Why: no search as a view comes near (0.75 s
+    for 1.7 million atoms). They hold for the order written: sites ordered again or coarsened drop them. A target of no
+    bonds says so (`count` 0), one without `bonds` is searched.
+  - A target's sites' trace (`trace`, optional in its `sites`: a range of the `site.trace` block, int16, 6 a point,
     `ParticleSiteTrace.pack`): its polymers' control points as they are drawn, a residue each: the position as the
-    sites' (their origin and scale), the direction across octahedral (2 B), and kind, caps and chain neighbors as bits.
-    Final frames, not the atoms to make them from: sites keep no residues or atom names, and coarsened sites
-    (`ParticleSites.coarsen`) have lost the atoms. PetWorld's: 188 k points, 1.9 MB on 38 MB. Made from a structure
-    (`createStructureSiteTrace`, `formats/particles/site-trace`: its units' frames, `props/computed/polymer-trace/`);
-    the mmCIF particle reader's targets get theirs with `traces` (a model built of the file for it, the module loaded
-    only then: the reader builds none otherwise).
+    sites' (their origin and scale), the direction across octahedral (2 B), kind (as the secondary structure theme tells
+    apart, drawn as fewer: `getShapes`), caps and chain neighbors as bits, and its residue's name (an index of
+    `siteResidueNames`). A block of another width is refused: written again. Final frames, not the atoms to make them
+    from: sites keep no sequence or atom names, and coarsened sites (`ParticleSites.coarsen`) have lost the atoms.
+    PetWorld's: 188 k points, 2.3 MB on 38 MB. Made from a structure (`createStructureSiteTrace`,
+    `formats/particles/site-trace`: its units' frames, `props/computed/polymer-trace/`, a part of a chain closed at its
+    ends); the mmCIF particle reader's targets get theirs with `traces` (a model built of the file for it, the module
+    loaded only then: the reader builds none otherwise).
   - A target's sites' extremes (`extremes`, optional in its `sites`: the quantized positions' min and max of each chain,
     of all sites without chains; `ParticleSitesQuantized.extremes`): a chain's box, its boundary's, decoded as the sites
     are with no pass over them (the yeast cell's 20 M sites: 113 ms at load); computed where absent. An optional field
@@ -197,7 +217,8 @@ colors without a message.
   not a particle (the yeast cell: 0.63 GB). Readers take either: `ParticleValues.get` for a particle (a binary search,
   the run found last tried first), `forEachRun` (`forEachRun2` for two) to visit all, `map` to derive per-particle
   values in the same form (a theme's color index: a value a run), `toArray` only where a whole array is needed. `keys`
-  is optional (none: a particle's key is its index).
+  is optional: without, a particle's key is its index past `firstKey` (a tile's list: its first particle's index in the
+  whole, not 4 B a particle), read by `Particle.getKey`.
 
 ## 4. Writers and export
 

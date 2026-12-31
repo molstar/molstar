@@ -9,6 +9,7 @@ import { clip_flag_wgsl, clip_functions_wgsl, clip_instance_wgsl, clip_pixel_wgs
 import { segment_wgsl } from './chunks/segment.wgsl.js';
 import { common_wgsl } from './chunks/common.wgsl.js';
 import { light_wgsl } from './chunks/light.wgsl.js';
+import { round_normal_change_wgsl } from './chunks/environment-light.wgsl.js';
 import {
   apply_interior_wgsl,
   apply_light_wgsl,
@@ -32,11 +33,26 @@ import {
   tracing_output_wgsl,
   wboit_output_wgsl,
 } from './chunks/output.wgsl.js';
+import { MaxSiteTypes } from '../../renderable/site-color.js';
 import { packing_wgsl } from './chunks/packing.wgsl.js';
 import { read_from_texture_wgsl } from './chunks/read-from-texture.wgsl.js';
-import { assign_size_wgsl, assign_varyings_wgsl, vertex_output_wgsl } from './chunks/varyings.wgsl.js';
+import { assign_site_color_wgsl } from './chunks/site-color.wgsl.js';
+import {
+  assign_lod_factor_wgsl,
+  assign_size_wgsl,
+  assign_varyings_wgsl,
+  vertex_output_wgsl,
+} from './chunks/varyings.wgsl.js';
 
-/** Cylinder impostors: a box per cylinder (6 vertices, 4 triangles), ray-cylinder intersection per fragment */
+/** The color by group of the vertex' cylinder (`out.vColor`), its group `groupIndex`, by its middle's distance */
+const cylinder_site_color = assign_site_color_wgsl(
+  'segmentSiteColorBase(in)',
+  '1.0',
+  '1.0',
+  'applyTumble(aTransform, invariantBoundingSphere(in))',
+);
+
+/** Cylinder impostors: a quad per cylinder (`QuadIndexPattern`), ray-cylinder intersection per fragment */
 export const cylinders_wgsl = /* wgsl */ `
 ${common_wgsl}
 ${read_from_texture_wgsl}
@@ -51,7 +67,16 @@ ${packing_wgsl}
     #define dClipCylinder
 #endif
 
-${vertex_output_wgsl(`    // the cylinder's start and size, end and cap, the same at every corner of its box
+// a stick between two balls: its half at the end of the color of the end's own group (\`tCylinder\`'s)
+#if defined(dSecondGroup) && defined(dColorType_texture) && !defined(dUsePalette) && (defined(dRenderVariant_color) || defined(dRenderVariant_tracing) || defined(dRenderVariant_emissive))
+    #define dEndColor
+#endif
+// colors mixed along the axis: by where the cylinder is hit
+#if defined(dDualColor) && !defined(dSecondGroup) && defined(dColorType_texture) && !defined(dUsePalette) && (defined(dRenderVariant_color) || defined(dRenderVariant_tracing) || defined(dRenderVariant_emissive))
+    #define dAxisColor
+#endif
+
+${vertex_output_wgsl(`    // the cylinder's start and size, end and cap, the same at every corner of its quad
     @location(9) @interpolate(flat) vCylinderStart: vec4<f32>,
     @location(10) @interpolate(flat) vCylinderEnd: vec4<f32>,
 #if defined(dClipCylinder)
@@ -59,7 +84,10 @@ ${vertex_output_wgsl(`    // the cylinder's start and size, end and cap, the sam
     // skipped if 0
     @location(11) @interpolate(flat) vClipSome: u32,
 #endif
-    ${lod_instance_output_wgsl(12)}`)}
+    ${lod_instance_output_wgsl(12)}
+#if defined(dEndColor) || defined(dAxisColor)
+    @location(13) @interpolate(flat) vEndColor: vec3<f32>,
+#endif`)}
 
 /** The fragment's \`vClipSome\`: the clip objects may cut its cylinder, else its clip tests are skipped */
 var<private> clipSome: bool = true;
@@ -70,25 +98,89 @@ ${fragment_output_wgsl('    @builtin(frag_depth) fragDepth: f32,')}
 fn vertexMain(in: VertexInput) -> VertexOutput {
     var out: VertexOutput;
 
-    // the cylinder of the vertex (3 texels of \`tCylinder\`) and the corner of its box (6 vertices per cylinder)
-    let item = i32(in.vertexIndex) / 6;
+    // the cylinder of the vertex (3 texels of \`tCylinder\`) and the corner of its quad (6 vertex ids per cylinder,
+    // of them 0, 1, 2 and 4 drawn indexed)
+    var item = i32(in.vertexIndex) / 6;
+    #if defined(dSegmented) && defined(dItemClasses)
+        // a class's draw (\`uIsoClass\`): a copy's from its member's first, those past the member's count not drawn
+        if (uDraw.uIsoClass != 0) {
+            let classItems = segmentClassItems(in);
+            if (item >= classItems.x) {
+                out.position = vec4<f32>(0.0, 0.0, 2.0, 1.0);
+                return out;
+            }
+            item += classItems.y;
+        }
+    #endif
     let corner = i32(in.vertexIndex) % 6;
     // the data vertex ('vertex' color, size): the start for the corners at the start, else the end
-    let vertexId = item * 2 + select(1, 0, corner < 2);
-    let cylinderStart = read_tCylinder(item * 3); // start xyz, group
-    let cylinderEnd = read_tCylinder(item * 3 + 1); // end xyz, radius scale
-    let cylinderFlags = read_tCylinder(item * 3 + 2); // cap, color mode
-    // an integer (\`rgb32f-i32\`)
-    let group = readGroup_tCylinder(item * 3);
+    let atStart = corner == 0 || corner == 1 || corner == 3;
+    let vertexId = item * 2 + select(1, 0, atStart);
+    #if defined(dCylinderSites)
+        // between two quantized centers: their groups, 32 bits each in two of 16
+        #if defined(dSegmented)
+            let siteOriginScale = segmentCylinderSites(in);
+            let siteBase = segmentGroups(in).z;
+        #else
+            let siteOriginScale = vec4<f32>(uObject.uSiteOrigin, uObject.uSiteScale);
+            let siteBase = 0;
+        #endif
+        let ends = vec4<i32>(read_tCylinderSites(item));
+        let group = ends.y * 65536 + (ends.x & 0xffff);
+        let endGroup = ends.w * 65536 + (ends.z & 0xffff);
+        let startSite = read_tSite(siteBase + group);
+        let endSite = read_tSite(siteBase + endGroup);
+        let cylinderStart = vec4<f32>(siteOriginScale.xyz + startSite.xyz * siteOriginScale.w, 0.0);
+        let cylinderEnd = vec4<f32>(siteOriginScale.xyz + endSite.xyz * siteOriginScale.w, 1.0);
+        let cylinderFlags = vec4<f32>(3.0, 2.0, f32(endGroup), 0.0);
+    #else
+        let cylinderStart = read_tCylinder(item * 3); // start xyz, group
+        let cylinderEnd = read_tCylinder(item * 3 + 1); // end xyz, radius scale
+        let cylinderFlags = read_tCylinder(item * 3 + 2); // cap, color mode, the end's group, types (dSecondGroup)
+        // an integer (\`rgb32f-i32\`)
+        let group = readGroup_tCylinder(item * 3);
+        let endGroup = i32(cylinderFlags.z);
+    #endif
     let colorMode = cylinderFlags.y;
-    // -1 or 1 along the axis, across it and up
-    let mapping = vec3<f32>(
-        select(1.0, -1.0, corner < 2),
-        select(-1.0, 1.0, corner == 0 || corner == 2 || corner == 3),
-        select(-1.0, 1.0, corner == 3 || corner == 5),
+    // -1 or 1 along the axis and across it
+    let mapping = vec2<f32>(
+        select(1.0, -1.0, atStart),
+        select(-1.0, 1.0, corner == 0 || corner == 2 || corner == 5),
     );
+    #if defined(dSecondGroup)
+        // the types of the two ends (\`Cylinders.siteTypes\`), as \`tSite\`'s: for sizes and colors by type
+        #if defined(dCylinderSites)
+            let site = vec4<f32>(0.0, 0.0, 0.0, startSite.w);
+            let endType = endSite.w;
+        #else
+            let siteTypes = i32(cylinderFlags.w);
+            let site = vec4<f32>(0.0, 0.0, 0.0, f32(siteTypes % ${MaxSiteTypes}));
+            let endType = f32(siteTypes / ${MaxSiteTypes});
+        #endif
+        #if defined(dSegmented)
+            let siteSizeIndex = segmentSizeBase(in) + i32(site.w);
+        #else
+            let siteSizeIndex = i32(site.w);
+        #endif
+    #endif
     ${assign_varyings_wgsl}
+    #if defined(dEndColor) || defined(dAxisColor)
+        // a color by data vertex: the start's and the end's, at every corner both
+        let vertexColored = uObject.uColorIndexType == 3 || uObject.uColorIndexType == 4;
+        var endBaseColor = out.vColor;
+        if (vertexColored) {
+            let startIndex = colorIndex - select(1, 0, atStart);
+            out.vColor = vec4<f32>(read_tColor(startIndex).rgb, 1.0);
+            endBaseColor = vec4<f32>(read_tColor(startIndex + 1).rgb, 1.0);
+        }
+    #endif
     ${assign_size_wgsl}
+    #if defined(dCylinderSites) && !defined(dSizeType_uniform)
+        // the thinner of the two
+        if (uObject.uSizeIndexType == 5) {
+            size = min(size, unpackSize(read_tSize(siteSizeIndex + i32(endType) - i32(site.w))) * uMaterial.uSizeFactor);
+        }
+    #endif
 
     let aTransform = affineTransform(in.aTransform0, in.aTransform1, in.aTransform2);
     let transform = applyTumble(aTransform, invariantBoundingSphere(in));
@@ -100,11 +192,42 @@ fn vertexMain(in: VertexInput) -> VertexOutput {
     // then the model
     let start = (uGlobal.uModel * (uObject.uObjectTransform * (transform * vec4<f32>(wigStart, 1.0)))).xyz;
     let end = (uGlobal.uModel * (uObject.uObjectTransform * (transform * vec4<f32>(wigEnd, 1.0)))).xyz;
-    let vSize = size * cylinderEnd.w * uGlobal.uModelScale;
-    out.vCylinderStart = vec4<f32>(start, vSize);
+    var vSize = size * cylinderEnd.w * uGlobal.uModelScale;
     out.vCylinderEnd = vec4<f32>(end, cylinderFlags.x);
 
-    var modelPosition = (start + end) * 0.5;
+    let modelPosition = (start + end) * 0.5;
+    // drawn whole or not, and colored, by its middle's distance (as a sphere by its center's)
+    out.vModelPosition = modelPosition;
+    ${assign_lod_factor_wgsl}
+    {
+        let mvPosition = uGlobal.uView * vec4<f32>(modelPosition, 1.0);
+        let radius = vSize;
+        ${cylinder_site_color}
+        #if defined(dEndColor)
+            let startColor = out.vColor;
+            out.vColor = endBaseColor;
+            {
+                let groupIndex = groupIndex + endGroup - group;
+                let site = vec4<f32>(0.0, 0.0, 0.0, endType);
+                ${cylinder_site_color}
+            }
+            out.vEndColor = out.vColor.rgb;
+            out.vColor = startColor;
+        #endif
+    }
+    // never thinner than some pixels (\`LodLevelsValue.minPixels\`), its color by its own size
+    let leastRadius = select(
+        uDraw.uLodOffset * (dot(uGlobal.uCameraPlane.xyz, modelPosition) + uGlobal.uCameraPlane.w) / uGlobal.uModelScale,
+        -uDraw.uLodOffset,
+        uDraw.uLodOffset < 0.0,
+    );
+    vSize = max(vSize, leastRadius * uGlobal.uModelScale);
+    // nor, as lines, than one of the pass's own pixels (a canvas or a pick below full resolution)
+    if (uDraw.uLodOffset != 0.0) {
+        let depth = -(uGlobal.uView * vec4<f32>(modelPosition, 1.0)).z;
+        vSize = max(vSize, select(depth, 1.0, uGlobal.uProjection[2][3] == 0.0) / (uGlobal.uProjection[1][1] * uGlobal.uViewport.w));
+    }
+    out.vCylinderStart = vec4<f32>(start, vSize);
 
     #if defined(dClipCylinder)
         // pixel clipping by the bounding sphere: a cylinder clipped whole moved out of [0, w], one not cut not tested
@@ -121,31 +244,64 @@ fn vertexMain(in: VertexInput) -> VertexOutput {
         out.vClipSome = select(0u, 1u, clipClass == 1u);
     #endif
     let camDir = -mix(normalize(modelPosition - uGlobal.uCameraPosition), uGlobal.uCameraDir, uGlobal.uIsOrtho);
-    var dir = end - start;
-    var f = select(0.0, 1.0, mapping.x > 0.0);
-    // ensure cylinder 'dir' is pointing towards the camera
-    if (dot(camDir, dir) < 0.0) {
-        dir = -dir;
-        f = 1.0 - f;
+    // the quad: across the view before the whole cylinder, as long and wide as it is from there, so in perspective it
+    // covers all of it; \`across\` from its start to its end
+    let axis = end - start;
+    let axisLength = length(axis);
+    let along = dot(axis, camDir);
+    let lies = axis - along * camDir;
+    let lieLength = length(lies);
+    let steep = abs(along) / axisLength;
+    var across: vec3<f32>;
+    if (lieLength > 0.00001 * axisLength) {
+        across = lies / lieLength;
+    } else {
+        // seen end on: any
+        across = normalize(cross(camDir, select(vec3<f32>(0.0, 1.0, 0.0), vec3<f32>(1.0, 0.0, 0.0), abs(camDir.x) < 0.9)));
     }
+    let left = cross(camDir, across);
+    // a little more than it covers, for the rounding at its edges
+    let halfAcross = (0.5 * lieLength + vSize * steep) * 1.002;
+    let halfLeft = vSize * 1.002;
+    let front = 0.5 * abs(along) + vSize * sqrt(max(0.0, 1.0 - steep * steep));
 
-    var left = cross(camDir, dir);
-    var up = cross(left, dir);
-    left = vSize * normalize(left);
-    up = vSize * normalize(up);
+    let middle = uGlobal.uProjection * (uGlobal.uView * vec4<f32>(modelPosition, 1.0));
+    let reach = 0.5 * axisLength + vSize;
+    let reachW = reach * abs(uGlobal.uProjection[2].w);
+    let reachXY = reach * vec2<f32>(
+        abs(uGlobal.uProjection[0].x) + abs(uGlobal.uProjection[2].x),
+        abs(uGlobal.uProjection[1].y) + abs(uGlobal.uProjection[2].y),
+    ) + reachW;
+    // no length, or out of the view by its bounding sphere: not drawn
+    let outside = axisLength == 0.0 || middle.w < -reachW || any(abs(middle.xy) > middle.w + reachXY);
 
-    // move vertex in object-space from center to corner
-    modelPosition += mapping.x * dir + mapping.y * left + mapping.z * up;
-    out.vModelPosition = modelPosition;
-
-    let mvPosition = uGlobal.uView * vec4<f32>(modelPosition, 1.0);
-    out.vViewPosition = mvPosition.xyz;
-    out.position = uGlobal.uProjection * mvPosition;
-
-    // in front of the near plane (clip z is reversed): onto it, to avoid clipping the box; the fragment depth is the
-    // impostor's
-    if (out.position.z > out.position.w) {
+    let frontPosition = modelPosition + camDir * front;
+    let toFront = frontPosition - uGlobal.uCameraPosition;
+    // the view's own direction: \`uCameraDir\` is the target's, elsewhere than a headset looks
+    let forward = -vec3<f32>(uGlobal.uView[0].z, uGlobal.uView[1].z, uGlobal.uView[2].z);
+    let leastW = dot(toFront, forward) - halfAcross * abs(dot(across, forward)) - halfLeft * abs(dot(left, forward));
+    if (uGlobal.uIsOrtho == 0.0 && (dot(toFront, camDir) >= 0.0 || leastW < 0.01 * uGlobal.uModelScale)) {
+        // around, beside or right before the camera, where no quad before it is: the whole view
+        let viewCorner = vec3<f32>(
+            mapping.x * (1.0 + abs(uGlobal.uProjection[2].x)) / uGlobal.uProjection[0].x,
+            mapping.y * (1.0 + abs(uGlobal.uProjection[2].y)) / uGlobal.uProjection[1].y,
+            -1.0,
+        );
+        let viewRotation = mat3x3<f32>(uGlobal.uView[0].xyz, uGlobal.uView[1].xyz, uGlobal.uView[2].xyz);
+        out.vModelPosition = uGlobal.uCameraPosition + viewCorner * viewRotation;
+        out.vViewPosition = viewCorner;
+        out.position = uGlobal.uProjection * vec4<f32>(viewCorner, 1.0);
         out.position.z = out.position.w;
+    } else {
+        out.vModelPosition = frontPosition + mapping.x * halfAcross * across + mapping.y * halfLeft * left;
+        let mvPosition = uGlobal.uView * vec4<f32>(out.vModelPosition, 1.0);
+        out.vViewPosition = mvPosition.xyz;
+        out.position = uGlobal.uProjection * mvPosition;
+        // in front of the near plane (clip z is reversed): onto it, to avoid clipping the quad; the fragment depth is
+        // the impostor's
+        if (out.position.z > out.position.w) {
+            out.position.z = out.position.w;
+        }
     }
 
     #if defined(dDualColor) && (defined(dRenderVariant_color) || defined(dRenderVariant_tracing) || defined(dRenderVariant_emissive)) && defined(dColorType_texture)
@@ -153,19 +309,32 @@ fn vertexMain(in: VertexInput) -> VertexOutput {
         // - for colorMode between 0 and 1 use colorMode to interpolate
         // - for colorMode == 2 do nothing, i.e., use vColor
         // - for colorMode == 3 use position on cylinder axis to interpolate
+        #if defined(dAxisColor)
+            var endColor = select(out.vColor.rgb, endBaseColor.rgb, vertexColored);
+        #else
+            var endColor = out.vColor.rgb;
+        #endif
         if (dualColor) {
             if (colorMode <= 1.0) {
                 out.vColor = vec4<f32>(mix(out.vColor.rgb, color2, colorMode), out.vColor.a);
+                endColor = out.vColor.rgb;
             } else if (colorMode == 3.0) {
-                out.vColor = vec4<f32>(mix(out.vColor.rgb, color2, mix(-0.25, 1.25, f / 1.5)), out.vColor.a);
+                // the other color's half is another cylinder: at the end the middle of both
+                endColor = mix(out.vColor.rgb, color2, 0.5);
             }
         }
+        #if defined(dAxisColor)
+            out.vEndColor = endColor;
+        #endif
     #endif
     #if defined(dClipCylinder)
         if (clipClass == 2u) {
             out.position.z = 2.0 * out.position.w;
         }
     #endif
+    if (lodCulled || outside) {
+        out.position.z = 2.0 * out.position.w;
+    }
     ${clip_instance_wgsl}
     ${lod_instance_distance_wgsl('transform')}
     return out;
@@ -299,7 +468,10 @@ fn cylinderImpostor(rayOrigin: vec3<f32>, rayDir: vec3<f32>, start: vec3<f32>, e
     let bard = dot(ba, rayDir);
     let baoc = dot(ba, oc);
 
-    let k2 = baba - bard * bard;
+    // baba - bard * bard by the cross product, which a float has digits of near the axis; not 0 for a ray along it (seen
+    // end on): its hits of the body far away, so it is the caps' within the radius
+    let sideways = cross(ba, rayDir);
+    let k2 = max(dot(sideways, sideways), 0.000000001 * baba);
     let k1 = baba * dot(oc, rayDir) - baoc * bard;
     let k0 = baba * dot(oc, oc) - baoc * baoc - radius * radius * baba;
 
@@ -394,7 +566,7 @@ fn cylinderImpostor(rayOrigin: vec3<f32>, rayDir: vec3<f32>, start: vec3<f32>, e
         }
     }
 
-    if (uMaterial.uDoubleSided != 0u || solidInterior || depthBack) {
+    if (uObject.uDoubleSided != 0u || solidInterior || depthBack) {
         // body inside
         h = -h;
         t = (-k1 - h) / k2;
@@ -437,21 +609,31 @@ fn cylinderImpostor(rayOrigin: vec3<f32>, rayDir: vec3<f32>, start: vec3<f32>, e
 }
 
 @fragment
+#if defined(dEndColor) || defined(dAxisColor)
+fn fragmentMain(input: VertexOutput) -> FragmentOutput {
+    var in = input;
+#else
 fn fragmentMain(in: VertexOutput) -> FragmentOutput {
+#endif
     var out: FragmentOutput;
     ${clip_flag_wgsl('in.vMarkerClipping.y')}
     #if defined(dClipCylinder)
         clipSome = in.vClipSome != 0u;
     #endif
 
-    let rayOrigin = in.vModelPosition;
     let rayDir = mix(normalize(in.vModelPosition - uGlobal.uCameraPosition), uGlobal.uCameraDir, uGlobal.uIsOrtho);
+    // by the start, for the precision of a long cylinder seen nearly end on: the quad is before all of it
+    let rayOrigin = in.vModelPosition + dot(in.vCylinderStart.xyz - in.vModelPosition, rayDir) * rayDir;
 
     let h = cylinderImpostor(rayOrigin, rayDir, in.vCylinderStart.xyz, in.vCylinderEnd.xyz, in.vCylinderStart.w, in.vCylinderEnd.w, clipFlag);
     if (!h.hit || h.depth < 0.0 || h.depth > 1.0) {
         discard;
     }
-    out.fragDepth = h.depth;
+    #if defined(dRenderVariant_emissive)
+        out.fragDepth = emissiveDepth(h.depth, h.interior);
+    #else
+        out.fragDepth = h.depth;
+    #endif
 
     let modelPosition = h.modelPosition;
     let viewPosition = h.viewPosition;
@@ -467,7 +649,18 @@ fn fragmentMain(in: VertexOutput) -> FragmentOutput {
     }
 
     var normal = normalize(adjoint(uGlobal.uView) * -normalize(h.cameraNormal));
+    ${round_normal_change_wgsl('in.vCylinderStart.w', 'h.isCap')}
 
+    #if defined(dEndColor)
+        let axis = in.vCylinderEnd.xyz - in.vCylinderStart.xyz;
+        if (dot(modelPosition - in.vCylinderStart.xyz, axis) > 0.5 * dot(axis, axis)) {
+            in.vColor = vec4<f32>(in.vEndColor, in.vColor.w);
+        }
+    #elif defined(dAxisColor)
+        let axis = in.vCylinderEnd.xyz - in.vCylinderStart.xyz;
+        let onAxis = clamp(dot(modelPosition - in.vCylinderStart.xyz, axis) / dot(axis, axis), 0.0, 1.0);
+        in.vColor = vec4<f32>(mix(in.vColor.rgb, in.vEndColor, onAxis), in.vColor.w);
+    #endif
     ${assign_material_wgsl}
     ${apply_occlusion_wgsl}
     ${check_transparency_wgsl}
@@ -485,7 +678,7 @@ fn fragmentMain(in: VertexOutput) -> FragmentOutput {
         ${apply_light_wgsl}
         ${apply_marker_wgsl}
         #if defined(dRenderVariant_tracing)
-            ${tracing_output_wgsl('normal')}
+            ${tracing_output_wgsl('normal', 'ambientPart')}
         #else
             ${apply_fog_wgsl}
             ${wboit_output_wgsl}

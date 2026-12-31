@@ -14,7 +14,15 @@ import type { TextureMesh } from '@molstar/graphics/geo/geometry/texture-mesh/te
 import type { GraphicsContext } from '@molstar/graphics/gl/context';
 import { createPackedAtomStore, type PackedAtomStore } from '@molstar/graphics/gl/compute/packed-atoms';
 import { openComputeBatch } from '@molstar/graphics/gl/compute/batch';
-import { DefaultGaussianDensityProps } from '@molstar/graphics/repr/structure/visual/util/gaussian';
+import { releaseScratchBuffers } from '@molstar/graphics/gl/compute/scratch';
+import {
+  DefaultGaussianDensityProps,
+  preparePositionGaussianDensity,
+} from '@molstar/graphics/repr/structure/visual/util/gaussian';
+import {
+  computeBatchedGaussianSurface,
+  GaussianSurfaceBatchLimits,
+} from '@molstar/graphics/repr/structure/visual/util/gaussian-surface-batch';
 import {
   createPositionGaussianSurfaceTextureMesh,
   GaussianSurfaceMeshParams,
@@ -76,6 +84,41 @@ function latticePdb(n: number, spacing: number) {
   return `${lines.join('\n')}\nEND\n`;
 }
 
+type ComputeGraphics = GraphicsContext & { compute: ComputeContext };
+
+/** The surface of `count` points on a lattice `spacing` Å apart, slightly jittered */
+function createLatticeSurface(graphics: ComputeGraphics, count: number, spacing: number, resolution: number) {
+  const n = Math.ceil(Math.cbrt(count));
+  const at = (d: number) =>
+    Float32Array.from({ length: count }, (_, i) => spacing * (Math.floor(i / n ** d) % n) + Math.sin(i * (d + 1)));
+  const position = { x: at(0), y: at(1), z: at(2), indices: OrderedSet.ofBounds(0, count) };
+  const { box, sphere } = getBoundary(position);
+  const props = { ...DefaultGaussianDensityProps, resolution, radiusOffset: 1 };
+  return createPositionGaussianSurfaceTextureMesh(
+    graphics,
+    () => position,
+    box,
+    sphere,
+    () => 1.7,
+    count,
+    props,
+  )!;
+}
+
+/** The vertices of `mesh` read back: how many, their center and their mean group */
+async function readSurface(graphics: ComputeGraphics, mesh: TextureMesh) {
+  await mesh.arena.extracted;
+  const { vertexCount, vertices, groups } = (await mesh.arena.read(graphics.compute, mesh.vertexCount))!;
+  const center = Vec3();
+  let group = 0;
+  for (let i = 0; i < vertexCount; ++i) {
+    for (let k = 0; k < 3; ++k) center[k] += vertices[4 * i + k] / vertexCount;
+    // packed as group + 1
+    group += (groups[i * 4] * 65536 + groups[i * 4 + 1] * 256 + groups[i * 4 + 2] - 1) / vertexCount;
+  }
+  return { vertexCount, center, group };
+}
+
 describe.skipIf(!WebGPU.module)('Gaussian surfaces on WebGPU: CPU or GPU', () => {
   it('computes small surfaces on the CPU, others on the GPU at any resolution', async () => {
     const plugin = await createWebGPUPlugin(DefaultPluginSpec(), { width: 16, height: 16 });
@@ -130,33 +173,11 @@ describe.skipIf(!WebGPU.module)('Gaussian surfaces on WebGPU: CPU or GPU', () =>
     }
   });
 
-  it('extracts position sets in a batch as each alone, an empty surface among them', async () => {
+  it('extracts position sets in a batch as each alone, an empty surface among them', { tags: ['medium'] }, async () => {
     const plugin = await createWebGPUPlugin(DefaultPluginSpec(), { width: 16, height: 16 });
     try {
       await plugin.init();
-      const graphics = plugin.canvas3d!.graphics as GraphicsContext & { compute: ComputeContext };
-      // `count` points on a lattice `spacing` Å apart
-      const create = (count: number, spacing: number, resolution: number) => {
-        const n = Math.ceil(Math.cbrt(count));
-        const at = (d: number) =>
-          Float32Array.from(
-            { length: count },
-            (_, i) => spacing * (Math.floor(i / n ** d) % n) + Math.sin(i * (d + 1)),
-          );
-        const position = { x: at(0), y: at(1), z: at(2), indices: OrderedSet.ofBounds(0, count) };
-        const sphere = getBoundary(position).sphere;
-        const props = { ...DefaultGaussianDensityProps, resolution, radiusOffset: 1 };
-        const { box } = getBoundary(position);
-        return createPositionGaussianSurfaceTextureMesh(
-          graphics,
-          () => position,
-          box,
-          sphere,
-          () => 1.7,
-          count,
-          props,
-        )!;
-      };
+      const graphics = plugin.canvas3d!.graphics as ComputeGraphics;
       // of two grids, one alone at its own; points too far apart for a surface at theirs
       const sets: [count: number, spacing: number, resolution: number][] = [
         [200, 3, 1],
@@ -166,20 +187,12 @@ describe.skipIf(!WebGPU.module)('Gaussian surfaces on WebGPU: CPU or GPU', () =>
         [27, 60, 30],
         [8, 60, 30],
       ];
-      const read = async (mesh: TextureMesh) => {
-        await mesh.arena.extracted;
-        const { vertexCount, vertices } = (await mesh.arena.read(graphics.compute, mesh.vertexCount))!;
-        const sum = Vec3();
-        for (let i = 0; i < vertexCount; ++i) {
-          for (let k = 0; k < 3; ++k) sum[k] += vertices[4 * i + k] / vertexCount;
-        }
-        return { vertexCount, center: sum };
-      };
+      const read = (mesh: TextureMesh) => readSurface(graphics, mesh);
       const alone = [];
-      for (const s of sets) alone.push(await read(await create(...s)));
+      for (const s of sets) alone.push(await read(await createLatticeSurface(graphics, ...s)));
       const passes = vi.spyOn(graphics.compute, 'beginComputePass');
       const scope = openComputeBatch(graphics.compute);
-      const all = sets.map((s) => create(...s));
+      const all = sets.map((s) => createLatticeSurface(graphics, ...s));
       scope.close();
       const batched = await Promise.all((await Promise.all(all)).map(read));
       // a stack of each grid of several sets
@@ -199,7 +212,160 @@ describe.skipIf(!WebGPU.module)('Gaussian surfaces on WebGPU: CPU or GPU', () =>
     }
   });
 
-  it('reads packed atoms on the GPU as those gathered on the CPU, alone and in a batch, each uploaded once', async () => {
+  it('makes a large surface in the bricks its atoms touch as over its whole grid, alone and in a batch', {
+    tags: ['medium'],
+  }, async () => {
+    const plugin = await createWebGPUPlugin(DefaultPluginSpec(), { width: 16, height: 16 });
+    const { slots } = GaussianSurfaceBatchLimits;
+    try {
+      await plugin.init();
+      const graphics = plugin.canvas3d!.graphics as ComputeGraphics;
+      // one small beside the margin of its grid; the last one's atoms far apart: few of its grid's bricks
+      const sets: [count: number, spacing: number, resolution: number][] = [
+        [900, 3, 1],
+        [400, 3, 0.8],
+        [8, 3, 1],
+        [8, 80, 1],
+      ];
+      const create = (s: (typeof sets)[0]) => createLatticeSurface(graphics, ...s);
+      const read = (mesh: TextureMesh) => readSurface(graphics, mesh);
+      const passes = vi.spyOn(graphics.compute, 'beginComputePass');
+      const whole = [];
+      for (const s of sets) whole.push(await read(await create(s)));
+      // one a surface and one for each short of pages
+      const extractions = passes.mock.calls.filter(([props]) => props?.label === 'gaussian density').length;
+      passes.mockClear();
+      // none left of another test's
+      releaseScratchBuffers(graphics.compute);
+      const buffers = vi.spyOn(graphics.compute, 'createBuffer');
+      const count = (label: string) => passes.mock.calls.filter(([props]) => props?.label === label).length;
+      const expectAsWhole = (surfaces: Awaited<ReturnType<typeof read>>[]) => {
+        // each counted, then made in as many bricks: none short of them and extracted again, none over its whole grid
+        expect(count('gaussian density bricks count')).toBe(extractions);
+        expect(count('gaussian density bricks')).toBe(extractions);
+        expect(count('gaussian density')).toBe(0);
+        sets.forEach(([atoms], i) => {
+          const { vertexCount, center, group } = whole[i];
+          expect(vertexCount).toBeGreaterThan(0);
+          expect(Math.abs(surfaces[i].vertexCount - vertexCount), `${i}`).toBeLessThanOrEqual(vertexCount * 0.005);
+          expect(Vec3.distance(surfaces[i].center, center), `${i}`).toBeLessThan(0.05);
+          expect(Math.abs(surfaces[i].group - group), `${i}`).toBeLessThan(atoms * 0.005);
+        });
+        passes.mockClear();
+      };
+      GaussianSurfaceBatchLimits.slots = 8;
+      const alone = [];
+      for (const s of sets) alone.push(await read(await create(s)));
+      expectAsWhole(alone);
+      const scope = openComputeBatch(graphics.compute);
+      const all = sets.map(create);
+      scope.close();
+      expectAsWhole(await Promise.all((await Promise.all(all)).map(read)));
+      // about 100 cells a side the last one's grid, 8 bytes a cell
+      const sizes = buffers.mock.calls.filter(([, label]) => label === 'gaussian bricks density').map(([size]) => size);
+      expect(sizes.length).toBeGreaterThan(0);
+      expect(Math.max(...sizes)).toBeLessThan((100 ** 3 * 8) / 2);
+    } finally {
+      GaussianSurfaceBatchLimits.slots = slots;
+      vi.restoreAllMocks();
+      plugin.dispose();
+    }
+  });
+
+  it('lays out the atoms of a long surface once, and none of one no longer wanted', async () => {
+    const plugin = await createWebGPUPlugin(DefaultPluginSpec(), { width: 16, height: 16 });
+    try {
+      await plugin.init();
+      const graphics = plugin.canvas3d!.graphics as ComputeGraphics;
+      const passes = vi.spyOn(graphics.compute, 'beginComputePass');
+      const count = (label: string) => passes.mock.calls.filter(([props]) => props?.label === label).length;
+      // 600 Å long: a cube of that size were large, its own grid is not
+      const at = (step: number) => Float32Array.from({ length: 200 }, (_, i) => i * step);
+      const position = { x: at(3), y: at(0), z: at(0), indices: OrderedSet.ofBounds(0, 200) };
+      const { box, sphere } = getBoundary(position);
+      const props = { ...DefaultGaussianDensityProps, resolution: 1, radiusOffset: 1 };
+      const radius = () => 1.7;
+      const getPosition = vi.fn(() => position);
+      const mesh = await createPositionGaussianSurfaceTextureMesh(
+        graphics,
+        getPosition,
+        box,
+        sphere,
+        radius,
+        200,
+        props,
+      )!;
+      expect((await readSurface(graphics, mesh)).vertexCount).toBeGreaterThan(0);
+      expect(count('gaussian density')).toBeGreaterThan(0);
+      expect(getPosition).toHaveBeenCalledTimes(count('gaussian density'));
+
+      passes.mockClear();
+      const { slots } = GaussianSurfaceBatchLimits;
+      GaussianSurfaceBatchLimits.slots = 8;
+      try {
+        const density = preparePositionGaussianDensity(position, box, radius, props, graphics.compute);
+        const target = { isCurrent: () => false } as Parameters<typeof computeBatchedGaussianSurface>[1]['target'];
+        const request = { graphics, density, smoothness: props.smoothness, key: {}, target };
+        expect(await computeBatchedGaussianSurface(undefined, request)).toEqual({ skipped: true });
+        expect(passes).not.toHaveBeenCalled();
+      } finally {
+        GaussianSurfaceBatchLimits.slots = slots;
+      }
+    } finally {
+      vi.restoreAllMocks();
+      plugin.dispose();
+    }
+  });
+
+  it('makes the surface and wireframe of a large unit and of a whole structure in bricks', {
+    tags: ['medium'],
+  }, async () => {
+    const plugin = await createWebGPUPlugin(DefaultPluginSpec(), { width: 16, height: 16 });
+    const { slots } = GaussianSurfaceBatchLimits;
+    try {
+      await plugin.init();
+      const data = await plugin.builders.data.rawData({ data: latticePdb(8, 12), label: 'lattice' });
+      const trajectory = await plugin.builders.structure.parseTrajectory(data, 'pdb');
+      const model = await plugin.builders.structure.createModel(trajectory);
+      const structure = await plugin.builders.structure.createStructure(model);
+      const canvas = plugin.canvas3d!;
+      const passes = vi.spyOn(canvas.graphics.compute!, 'beginComputePass');
+      const count = (label: string) => passes.mock.calls.filter(([props]) => props?.label === label).length;
+      for (const visual of [
+        'gaussian-surface-mesh',
+        'gaussian-surface-wireframe',
+        'structure-gaussian-surface-mesh',
+        'structure-gaussian-surface-wireframe',
+      ]) {
+        const drawn: number[] = [];
+        for (const limit of [slots, 8]) {
+          GaussianSurfaceBatchLimits.slots = limit;
+          passes.mockClear();
+          const repr = await plugin.builders.structure.representation.addRepresentation(structure, {
+            type: 'gaussian-surface',
+            typeParams: { quality: 'custom', resolution: 1, lodTolerance: 0, tryUseGpu: true, visuals: [visual] },
+          });
+          canvas.commit(true);
+          await canvas.graphics.resources.pending.whenReady();
+          expect(count('gaussian density') > 0, `${visual} ${limit}`).toBe(limit === slots);
+          expect(count('gaussian density bricks') > 0, `${visual} ${limit}`).toBe(limit !== slots);
+          const [surface] = canvas.getRenderObjects();
+          drawn.push(surface.values.drawCount.ref.value);
+          await plugin.build().delete(repr!).commit();
+        }
+        expect(drawn[0], visual).toBeGreaterThan(0);
+        expect(Math.abs(drawn[1] - drawn[0]), visual).toBeLessThanOrEqual(drawn[0] * 0.005);
+      }
+    } finally {
+      GaussianSurfaceBatchLimits.slots = slots;
+      vi.restoreAllMocks();
+      plugin.dispose();
+    }
+  });
+
+  it('reads packed atoms on the GPU as those gathered on the CPU, alone and in a batch, each uploaded once', {
+    tags: ['medium'],
+  }, async () => {
     const plugin = await createWebGPUPlugin(DefaultPluginSpec(), { width: 16, height: 16 });
     try {
       await plugin.init();
@@ -318,7 +484,14 @@ describe.skipIf(!WebGPU.module)('Gaussian surfaces on WebGPU: CPU or GPU', () =>
       for (const resolution of [3, 8]) {
         const repr = await plugin.builders.structure.representation.addRepresentation(structure, {
           type: 'gaussian-surface',
-          typeParams: { quality: 'custom', resolution, tryUseGpu: true, radiusOffset: 2, smoothness: 1 },
+          typeParams: {
+            quality: 'custom',
+            resolution,
+            lodTolerance: 0,
+            tryUseGpu: true,
+            radiusOffset: 2,
+            smoothness: 1,
+          },
         });
         canvas.commit(true);
         await canvas.graphics.resources.pending.whenReady();
@@ -375,7 +548,7 @@ describe.skipIf(!WebGPU.module)('Gaussian surfaces on WebGPU: CPU or GPU', () =>
       };
       const repr = await plugin.builders.structure.representation.addRepresentation(structure, {
         type: 'gaussian-surface',
-        typeParams: { quality: 'custom', resolution: 1, tryUseGpu: true },
+        typeParams: { quality: 'custom', resolution: 1, lodTolerance: 0, tryUseGpu: true },
       });
       // the large chain on the GPU, the small ones on the CPU: each kind merged (the GPU surfaces by their arena)
       expect(await types()).toEqual(['mesh merged', 'mesh merged', 'texture-mesh merged']);

@@ -12,6 +12,7 @@ import type { RuntimeContext } from '@molstar/core/task';
 import { ParamDefinition as PD } from '@molstar/core/util/param-definition';
 import { CustomProperties } from '@molstar/model/model/custom-property';
 import { Particle, type ParticleList, type ParticleTarget } from '@molstar/model/model/particles/particle-list';
+import { ParticleNesting } from '@molstar/model/model/particles/particle-nesting';
 import { ParticleSlots } from '@molstar/model/model/particles/particle-slots';
 import { Theme } from '@molstar/graphics/theme/theme';
 import { isBounded, itWithin } from '@molstar/test-harness/timing';
@@ -111,6 +112,26 @@ describe("a page store's update", () => {
     await paged.update({ runtime: runtime as RuntimeContext }, slotsOf(createList(12 * 8, 1), 8), theme, props);
     expect(paged.renderObjects[0]).toBeDefined();
     expect(runtime.updates).toBeGreaterThanOrEqual(11);
+  });
+
+  it("gives its list's pages room and no more, a nested list's templates and their levels with it", async () => {
+    const ctx = { runtime: countingRuntime() as RuntimeContext };
+    const flat = createTargetPagedObject(0, graphics);
+    await flat.update(ctx, slotsOf(createList(40 * 8, 1), 8), theme, props);
+    expect([flat.store.pageCount, flat.store.pageCapacity]).toEqual([40, 40]);
+
+    // ten templates of 100 particles, a level each (every eighth), and their copies' list: a page each
+    const templates = Array.from({ length: 10 }, () => createList(100, 1));
+    const top: ParticleList = {
+      ...createList(10, 10),
+      targetMapping: new Map(
+        templates.map((particles, i) => [i + 1, { kind: 'particles', particles, center: Vec3() }] as const),
+      ),
+    };
+    expect(templates.map((t) => ParticleNesting.getTemplateLevels(top, t).length)).toEqual(templates.map(() => 1));
+    const nested = createTargetPagedObject(0, graphics);
+    await nested.update(ctx, top, theme, props);
+    expect([nested.store.pageCount, nested.store.pageCapacity]).toEqual([21, 21]);
   });
 
   it('never yields while its object is drawn: a next version bringing new targets one task', async () => {

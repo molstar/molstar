@@ -179,7 +179,7 @@ export const RenderIssues = defineIssues('seq.render', {
   'seq.render.theme.measure': {
     severity: 'warning',
     description: 'A rule reads a measure or a location this layer cannot: its clause does not hold',
-    hint: 'Read a field of the layer’s data, `value` or `letter`; a location must resolve on the data’s system',
+    hint: 'Read a field of the layer’s data, `value` or `letter`; a location must be on the data’s system or joined to it by a map, its rows in the spec; `values`, `pairs`, `grid` and `matrix` have no locations: split their data',
   },
   'seq.render.theme.color': {
     severity: 'warning',
@@ -252,7 +252,7 @@ export const RenderIssues = defineIssues('seq.render', {
   'seq.render.layer.type': {
     severity: 'warning',
     description: 'No type in a layer’s fallback chain is one this target draws: the layer is not drawn',
-    hint: 'Give the layer a fallback this target draws',
+    hint: 'Give the target the type (`types: BuiltInLayerTypes` to `exportSvg`, which draws none by itself; `renderSvg` draws every built-in), or the layer a fallback this target draws',
   },
   'seq.render.layer.hover': {
     severity: 'error',

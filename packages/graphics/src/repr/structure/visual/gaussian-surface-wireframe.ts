@@ -12,11 +12,10 @@ import type { Theme } from '@molstar/graphics/theme/theme';
 import { Lines } from '@molstar/graphics/geo/geometry/lines/lines';
 import {
   computeStructureGaussianDensity,
-  computeStructureGaussianDensityTexture,
   computeUnitGaussianDensity,
-  computeUnitGaussianDensityTexture,
   GaussianDensityParams,
   type GaussianDensityProps,
+  prepareStructureGaussianDensity,
   prepareUnitGaussianDensity,
 } from './util/gaussian.js';
 import { computeMarchingCubesLines } from '@molstar/graphics/geo/util/marching-cubes/algorithm';
@@ -34,14 +33,12 @@ import { ComplexLinesParams, ComplexLinesVisual, type ComplexVisual } from '../c
 import { Tensor } from '@molstar/core/math/linear-algebra/tensor';
 import type { GraphicsContext } from '@molstar/graphics/gl/context';
 import type { ComputeContext } from '@molstar/graphics/gl/compute';
-import type { GaussianDensityTextureData } from '@molstar/graphics/geo/gaussian-density';
 import type { GaussianDensityGridData } from '@molstar/graphics/geo/gaussian-density/gpu';
 import { computeLinesIsosurface } from '@molstar/graphics/geo/geometry/texture-mesh/compute-isosurface';
 import type { StructureGroup } from './util/common.js';
 import { selectVisual } from '../../visual-factory.js';
 import {
   computeArenaGaussianSurface,
-  getComputeDensityTexture,
   getGaussianSurfaceCandidates,
   useGaussianSurfaceGpu,
   estimateGaussianSurfaceVertexCount,
@@ -196,12 +193,11 @@ function estimateLinesVertexCount(compute: ComputeContext, atomCount: number, re
 
 async function createComputeWireframe(
   ctx: VisualContext,
-  computeDensity: (graphics: GraphicsContext & { compute: ComputeContext }) => GaussianDensityTextureData,
+  layout: (compute: ComputeContext) => GaussianDensityGridData,
   props: GaussianDensityProps,
   sphere: Sphere3D,
   groupCount: number,
   lines?: Lines,
-  layout?: (compute: ComputeContext) => GaussianDensityGridData,
 ) {
   const graphics = ctx.graphics;
   if (!graphics?.compute) throw new Error('compute kernels required to create gaussian wireframe lines');
@@ -210,14 +206,13 @@ async function createComputeWireframe(
     compute,
     'lines',
     computeLinesIsosurface,
-    () => computeDensity(compute),
+    () => layout(compute.compute),
     props,
     sphere,
     groupCount,
     [],
     estimateLinesVertexCount(compute.compute, groupCount, props.resolution),
     lines,
-    layout && (() => layout(compute.compute)),
   );
   return surface;
 }
@@ -232,21 +227,11 @@ function createGaussianComputeWireframe(
 ): Promise<Lines> {
   return createComputeWireframe(
     ctx,
-    (graphics) =>
-      computeUnitGaussianDensityTexture(
-        structure,
-        unit,
-        theme.size,
-        props,
-        graphics,
-        getComputeDensityTexture(graphics),
-        true,
-      ),
+    (compute) => prepareUnitGaussianDensity(structure, unit, theme.size, props, compute),
     props,
     unit.boundary.sphere,
     unit.elements.length,
     lines,
-    (compute) => prepareUnitGaussianDensity(structure, unit, theme.size, props, compute),
   );
 }
 
@@ -259,15 +244,7 @@ function createStructureGaussianComputeWireframe(
 ): Promise<Lines> {
   return createComputeWireframe(
     ctx,
-    (graphics) =>
-      computeStructureGaussianDensityTexture(
-        structure,
-        theme.size,
-        props,
-        graphics,
-        getComputeDensityTexture(graphics),
-        true,
-      ),
+    (compute) => prepareStructureGaussianDensity(structure, theme.size, props, compute),
     props,
     structure.boundary.sphere,
     structure.elementCount,

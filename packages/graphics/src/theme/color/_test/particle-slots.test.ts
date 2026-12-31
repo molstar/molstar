@@ -262,10 +262,10 @@ describe('particle index colors of a list drawn by tile', () => {
       const words = new Uint32Array(out.buffer);
       for (let i = 0; i < page.count; ++i) {
         // a particle's color the list's of the particle it was ordered from, by location and by fill alike
-        const c = own(order[page.keys![i]]);
+        const c = own(order[Particle.getKey(page, i)]);
         expect(theme.color(Particle.Location(page, i), false)).toBe(c);
         // the slot list's own location and its flat drawing's alike
-        expect(theme.color(Particle.Location(whole, page.keys![i]), false)).toBe(c);
+        expect(theme.color(Particle.Location(whole, Particle.getKey(page, i)), false)).toBe(c);
         rgba.set([(c >> 16) & 255, (c >> 8) & 255, c & 255, 255]);
         expect(words[i]).toBe(word[0]);
       }
@@ -308,7 +308,7 @@ describe('particle index colors of a large list drawn by tile', () => {
     fillParticleColors(theme, page, out, 0);
     const words = new Uint32Array(out.buffer);
     for (let i = 0; i < page.count; ++i) {
-      const c = own(order[page.keys![i]]);
+      const c = own(order[Particle.getKey(page, i)]);
       rgba.set([(c >> 16) & 255, (c >> 8) & 255, c & 255, 255]);
       expect(words[i]).toBe(word[0]);
     }

@@ -12,7 +12,6 @@ import {
   GaussianDensityTexture,
   GaussianDensityTexture2d,
   prepareGaussianDensityGrid,
-  PackedGaussianDensityTexture3d,
   preparePackedGaussianDensityGrid,
 } from '@molstar/graphics/geo/gaussian-density/gpu';
 import { isComputeGaussianDensitySupported } from '@molstar/graphics/gl/compute/gaussian-density';
@@ -181,7 +180,7 @@ export function computeStructureGaussianDensity(
   });
 }
 
-/** The atoms and grid of `position`s' 3d density on the GPU, not computed (`computePositionGaussianDensityTexture`'s) */
+/** The atoms and grid of `position`s' 3d density on the GPU, not computed, as a structure's */
 export function preparePositionGaussianDensity(
   position: PositionData,
   box: Box3D,
@@ -205,35 +204,6 @@ export function preparePackedGaussianDensity(
   return preparePackedGaussianDensityGrid(atoms, box, maxRadius, p, store);
 }
 
-/** As `computePositionGaussianDensityTexture`, of packed `atoms` */
-export function computePackedGaussianDensityTexture(
-  atoms: PackedAtoms,
-  box: Box3D,
-  maxRadius: number,
-  props: Omit<GaussianDensityProps, 'floodfill'>,
-  graphics: GraphicsContext & { compute: ComputeContext },
-  store: PackedAtomStore | undefined,
-  texture?: Texture,
-  growTexture?: boolean,
-) {
-  const p = ensureComputeResolution(box, props, graphics.compute);
-  return PackedGaussianDensityTexture3d(graphics, atoms, box, maxRadius, p, store, texture, growTexture);
-}
-
-/** The 3d density of `position`s within `box` on the GPU (compute kernels), as a structure's */
-export function computePositionGaussianDensityTexture(
-  position: PositionData,
-  box: Box3D,
-  radius: (index: number) => number,
-  props: Omit<GaussianDensityProps, 'floodfill'>,
-  graphics: GraphicsContext & { compute: ComputeContext },
-  texture?: Texture,
-  growTexture?: boolean,
-) {
-  const p = ensureComputeResolution(box, props, graphics.compute);
-  return GaussianDensityTexture(graphics, position, box, radius, p, texture, growTexture);
-}
-
 export function computeStructureGaussianDensityTexture(
   structure: Structure,
   sizeTheme: SizeTheme<any>,
@@ -247,6 +217,22 @@ export function computeStructureGaussianDensityTexture(
     ? ensureComputeResolution(boundary.box, props, graphics.compute)
     : ensureReasonableResolution(boundary.box, props);
   return GaussianDensityTexture(graphics, position, boundary.box, radius, p, texture, growTexture);
+}
+
+/** The atoms and grid of a structure's 3d density on the GPU, not computed (`computeStructureGaussianDensityTexture`'s) */
+export function prepareStructureGaussianDensity(
+  structure: Structure,
+  sizeTheme: SizeTheme<any>,
+  props: Omit<GaussianDensityProps, 'floodfill'>,
+  compute: ComputeContext,
+) {
+  const { position, boundary, radius } = getStructureConformationAndRadius(structure, sizeTheme, props);
+  return prepareGaussianDensityGrid(
+    position,
+    boundary.box,
+    radius,
+    ensureComputeResolution(boundary.box, props, compute),
+  );
 }
 
 export function computeStructureGaussianDensityTexture2d(

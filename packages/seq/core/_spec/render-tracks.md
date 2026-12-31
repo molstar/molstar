@@ -259,24 +259,26 @@ the bands, never a warm frame's work).
 - **Folded or open**: the viewport's `groups` (the viewer's session set, by group id), else the export's `groups`
   (`renderSvg`'s option, by section), else each group's `collapsed`. Part of the section's key (`sameWindow`, by
   identity).
-- **Open**: a header line `header.groupPx` (20) above the group's first track, in the label column (a chevron ▾ and its
-  label; nothing across the data); its tracks' labels indented `header.groupIndentPx` (12); `trackGap` (4) within it and
-  `groupGap` (8) before and after it. The room before a band is the layout's `leads` (`PlaceContext.leads`, px past
-  `trackGap`), so the header line and the gaps never grow a track's well. An open group's authored summary track is left
-  out (EC-103).
+- **Open**: a header line `header.groupPx` (20) above the group's first track, in the label column (its label and a
+  chevron ▾; nothing across the data); its tracks' labels indented `header.groupIndentPx` (12); `trackGap` (4) within it
+  and `groupGap` (8) before and after it. The room before a band, over blocks too, is the layout's `leads`
+  (`PlaceContext.leads`, px past `trackGap`), so the header line and the gaps never grow a track's well. An open group's
+  authored summary track is left out (EC-103).
 - **Kept across layouts**: a section's folding (by its resolved section, its folds and its shown tracks) and its headers
   (by the folding, the wells' places, the scroll) are kept, so a pan allocates nothing for them; held by
   `_test/groups.quick.ts` (a warm frame and hover 0 B, a pan bounded).
-- **The chevron is chrome**: an export (a figure) draws none, the label at the column's start.
-- **Folded**: one row whose label column is the header (chevron ▸, label, a quiet count "3 tracks"; the label cut before
-  the count, the count before the chevron); its bands: the authored `summary` track (drawn as any track), or with `none`
-  the header line alone (`<group>#header`), or with `auto` the summary: one lane (`<group>#summary`, `lanesHeight(1)`,
-  there when a member draws in one, or empty when nothing else would be drawn; strips alone stand with no lane, the row
-  padded at its top to `header.groupPx`) holding every member layer whose form is `lane`, then a strip a `strip` member
-  (`<group>#strip<k>`, `group.summary.stripPx` high, 1 px apart, at most `group.summary.maxStrips`, the rest counted:
-  "+2 not shown"). A summary layer is its member's keyed `<layer>#summary`, its params with `lanes: 'one'` in the lane
-  form and its `label` the member track's; it prepares as its member (the prep is shared, a toggle prepares nothing
-  again), and a folded member's open form is never laid (a fold makes a frame cheaper).
+- **The chevron is chrome**: an export (a figure) draws none. It stands **right after the name**, the UI's icon
+  (Lucide's), here and in a section's line: as `@molstar/ui`'s concise headers; the column's end is the slots'.
+- **Folded**: one row whose label column is the header (label, chevron ▸, a quiet count "3 tracks", dropped where the
+  whole label does not fit beside it: a header says its name first); its bands: the authored `summary` track (drawn as
+  any track), or with `none` the header line alone (`<group>#header`), or with `auto` the summary: one lane
+  (`<group>#summary`, `lanesHeight(1)`, there when a member draws in one, or empty when nothing else would be drawn;
+  strips alone stand with no lane, the row padded at its top to `header.groupPx`) holding every member layer whose form
+  is `lane`, then a strip a `strip` member (`<group>#strip<k>`, `group.summary.stripPx` high, 1 px apart, at most
+  `group.summary.maxStrips`, the rest counted: "+2 not shown"). A summary layer is its member's keyed `<layer>#summary`,
+  its params with `lanes: 'one'` in the lane form and its `label` the member track's; it prepares as its member (the
+  prep is shared, a toggle prepares nothing again), and a folded member's open form is never laid (a fold makes a frame
+  cheaper).
 - **Summary forms** (`LayerType.collapse`, `lane` | `strip` | `row`; absent, the built-ins': `ranges`, `secondary`,
   `variants`, `pairs` a lane, `values` a strip, `rows` a row; the rest left out). The `row` form (a rows track's
   consensus row) is not drawn yet: a rows member is left out of the summary. The lane form is the ranges layer's
@@ -307,7 +309,7 @@ the section keeping its scroll and history (a host swapping specs loses both).
   its `lane` and `strip` layers in those forms (a folded group's summary layers: a ranges layer in `lanes: one`, its
   prep shared; a values layer as a strip `group.summary.stripPx` high), centred in the line by its padding; with none,
   an empty row. Over the row's start, in the labels pass on a backdrop of `msui-bg`, its header inline (not in the label
-  column, a line has no rows to label): the chevron ▸ (chrome: a figure draws none), the section's name (its system's),
+  column, a line has no rows to label): the section's name (its system's), the chevron ▸ (chrome: a figure draws none),
   then muted the positions in view (`baseSpanText`) and its lit item, `·` between. The lit item is the host's words
   (`FrameInput.lit`, by section address: its selection's or hover's first item), part of the section's key. Why the
   first track with a form and not the first: a section's first track is often its letters or ruler, which have none; why
@@ -320,7 +322,7 @@ the section keeping its scroll and history (a host swapping specs loses both).
   menu, the header cursor's keys), past it the band's items as a folded group's summary marks; made once a layout.
 - **The open header line**: a tracks or text section a reader can fold (the view holds a section folded to its line, or
   its own `folded` is set, `false` too) draws its section header line whatever `section.header` says (`none` still
-  wins): at its start the chevron ▾ (chrome: a figure draws none, its hit none) and the section's name, the states
+  wins): at its start the section's name and the chevron ▾ (chrome: a figure draws none, its hit none), the states
   beside it leaving both whole, its states and slots as any section's (`SectionHeaderLine.fold`). The chevron hits as
   `section-fold`, the rest of the line `section-header`. Part of the section's key (`SectionCache.foldable`): a fold
   elsewhere draws or drops it. Why: two open sections among folded lines read alike ("Domains", "Domains") with no name

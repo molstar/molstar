@@ -379,7 +379,7 @@ overrides:
   svgo>css-select: ^7.0.0
   svgo>css-what: ^8.1.0
   '@types/dom-webcodecs': 0.1.19
-  '@istanbuljs/load-nyc-config>js-yaml': ^4.3.2
+  '@istanbuljs/load-nyc-config>js-yaml': ^4.3.3
   concurrently>shell-quote: ^1.12.0
   source-map-js: ^1.2.2
   '@types/express-serve-static-core': 5.1.2
@@ -625,6 +625,9 @@ importers:
       '@molstar/struct-notebook-example':
         specifier: workspace:^
         version: link:../../examples/struct-notebook
+      '@molstar/struct-own-build-example':
+        specifier: workspace:^
+        version: link:../../examples/struct-own-build
       '@molstar/struct-own-look-example':
         specifier: workspace:^
         version: link:../../examples/struct-own-look
@@ -814,6 +817,9 @@ importers:
       '@molstar/anvil-extension':
         specifier: workspace:^
         version: link:../../packages/extensions/anvil
+      '@molstar/app-builder-extension':
+        specifier: workspace:^
+        version: link:../../packages/extensions/app-builder
       '@molstar/assembly-symmetry-extension':
         specifier: workspace:^
         version: link:../../packages/extensions/assembly-symmetry
@@ -1008,6 +1014,43 @@ importers:
       '@types/webxr':
         specifier: 'catalog:'
         version: 0.5.24
+      typescript:
+        specifier: 'catalog:'
+        version: 7.0.2
+
+  cli/app:
+    dependencies:
+      '@molstar/app-builder-extension':
+        specifier: workspace:^
+        version: link:../../packages/extensions/app-builder
+      '@molstar/core':
+        specifier: workspace:^
+        version: link:../../packages/core
+      '@molstar/mvs-builder':
+        specifier: workspace:^
+        version: link:../../packages/struct/mvs/builder
+      '@molstar/mvs-stories':
+        specifier: workspace:^
+        version: link:../../packages/struct/mvs/stories
+      '@molstar/struct-plugin':
+        specifier: workspace:^
+        version: link:../../packages/struct/plugin
+      esbuild:
+        specifier: ^0.28.1
+        version: 0.28.1
+      molstar:
+        specifier: workspace:^
+        version: link:../../distributions/molstar
+      tslib:
+        specifier: 'catalog:'
+        version: 2.8.1
+    devDependencies:
+      '@molstar/test-harness':
+        specifier: workspace:^
+        version: link:../../test-harness
+      '@types/node':
+        specifier: 22.20.1
+        version: 22.20.1
       typescript:
         specifier: 'catalog:'
         version: 7.0.2
@@ -1466,6 +1509,40 @@ importers:
         specifier: 'catalog:'
         version: 7.0.2
 
+  examples/antibody-formats:
+    dependencies:
+      '@molstar/core':
+        specifier: workspace:^
+        version: link:../../packages/core
+      '@molstar/model':
+        specifier: workspace:^
+        version: link:../../packages/model
+      '@molstar/seq-core':
+        specifier: workspace:^
+        version: link:../../packages/seq/core
+      '@molstar/struct-plugin':
+        specifier: workspace:^
+        version: link:../../packages/struct/plugin
+      '@molstar/struct-viewer':
+        specifier: workspace:^
+        version: link:../../packages/struct/viewer
+      tslib:
+        specifier: 'catalog:'
+        version: 2.8.1
+    devDependencies:
+      '@types/node':
+        specifier: 22.20.1
+        version: 22.20.1
+      '@types/webxr':
+        specifier: 'catalog:'
+        version: 0.5.24
+      typescript:
+        specifier: 'catalog:'
+        version: 7.0.2
+      vitest:
+        specifier: 'catalog:'
+        version: 5.1.0(@types/node@22.20.1)(@vitest/browser-playwright@5.1.0)(@vitest/ui@5.1.0)(jsdom@30.1.3)(vite@8.3.8(@types/node@22.20.1)(esbuild@0.28.1)(sass-embedded@1.105.1)(sass@1.105.1)(yaml@2.9.1))
+
   examples/basic-wrapper:
     dependencies:
       '@molstar/core':
@@ -1605,6 +1682,51 @@ importers:
         specifier: 'catalog:'
         version: 7.0.2
 
+  examples/double-helix:
+    devDependencies:
+      '@molstar/app-cli':
+        specifier: workspace:^
+        version: link:../../cli/app
+      '@molstar/core':
+        specifier: workspace:^
+        version: link:../../packages/core
+      '@molstar/engine':
+        specifier: workspace:^
+        version: link:../../packages/engine/core
+      '@molstar/graphics':
+        specifier: workspace:^
+        version: link:../../packages/graphics
+      '@molstar/io':
+        specifier: workspace:^
+        version: link:../../packages/io
+      '@molstar/model':
+        specifier: workspace:^
+        version: link:../../packages/model
+      '@molstar/model-archive-extension':
+        specifier: workspace:^
+        version: link:../../packages/extensions/model-archive
+      '@molstar/mvs-builder':
+        specifier: workspace:^
+        version: link:../../packages/struct/mvs/builder
+      '@molstar/parts-extension':
+        specifier: workspace:^
+        version: link:../../packages/extensions/parts
+      '@molstar/struct-plugin':
+        specifier: workspace:^
+        version: link:../../packages/struct/plugin
+      '@molstar/struct-query-language':
+        specifier: workspace:^
+        version: link:../../packages/struct/query-language
+      '@molstar/struct-viewer':
+        specifier: workspace:^
+        version: link:../../packages/struct/viewer
+      '@molstar/ui':
+        specifier: workspace:^
+        version: link:../../packages/ui/core
+      playwright:
+        specifier: 'catalog:'
+        version: 1.63.0
+
   examples/glb-export:
     dependencies:
       '@molstar/core':
@@ -1647,6 +1769,36 @@ importers:
       typescript:
         specifier: 'catalog:'
         version: 7.0.2
+
+  examples/gramicidin-tour:
+    devDependencies:
+      '@molstar/app-builder-extension':
+        specifier: workspace:^
+        version: link:../../packages/extensions/app-builder
+      '@molstar/app-cli':
+        specifier: workspace:^
+        version: link:../../cli/app
+      '@molstar/core':
+        specifier: workspace:^
+        version: link:../../packages/core
+      '@molstar/struct-plugin':
+        specifier: workspace:^
+        version: link:../../packages/struct/plugin
+      '@molstar/struct-viewer':
+        specifier: workspace:^
+        version: link:../../packages/struct/viewer
+      playwright:
+        specifier: 'catalog:'
+        version: 1.63.0
+
+  examples/hemoglobin-exhibit:
+    devDependencies:
+      '@molstar/app-cli':
+        specifier: workspace:^
+        version: link:../../cli/app
+      '@molstar/core':
+        specifier: workspace:^
+        version: link:../../packages/core
 
   examples/ihm-restraints:
     dependencies:
@@ -1724,6 +1876,15 @@ importers:
       typescript:
         specifier: 'catalog:'
         version: 7.0.2
+
+  examples/imatinib-talk:
+    devDependencies:
+      '@molstar/app-cli':
+        specifier: workspace:^
+        version: link:../../cli/app
+      playwright:
+        specifier: 'catalog:'
+        version: 1.63.0
 
   examples/interactions:
     dependencies:
@@ -1899,6 +2060,43 @@ importers:
       typescript:
         specifier: 'catalog:'
         version: 7.0.2
+
+  examples/p53-genome:
+    dependencies:
+      '@molstar/core':
+        specifier: workspace:^
+        version: link:../../packages/core
+      '@molstar/seq-core':
+        specifier: workspace:^
+        version: link:../../packages/seq/core
+      '@molstar/struct-plugin':
+        specifier: workspace:^
+        version: link:../../packages/struct/plugin
+      '@molstar/struct-viewer':
+        specifier: workspace:^
+        version: link:../../packages/struct/viewer
+      tslib:
+        specifier: 'catalog:'
+        version: 2.8.1
+    devDependencies:
+      '@types/node':
+        specifier: 22.20.1
+        version: 22.20.1
+      '@types/webxr':
+        specifier: 'catalog:'
+        version: 0.5.24
+      typescript:
+        specifier: 'catalog:'
+        version: 7.0.2
+      vitest:
+        specifier: 'catalog:'
+        version: 5.1.0(@types/node@22.20.1)(@vitest/browser-playwright@5.1.0)(@vitest/ui@5.1.0)(jsdom@30.1.3)(vite@8.3.8(@types/node@22.20.1)(esbuild@0.28.1)(sass-embedded@1.105.1)(sass@1.105.1)(yaml@2.9.1))
+
+  examples/p53-variants:
+    devDependencies:
+      '@molstar/app-cli':
+        specifier: workspace:^
+        version: link:../../cli/app
 
   examples/parts-in-page:
     dependencies:
@@ -2296,6 +2494,37 @@ importers:
         specifier: 'catalog:'
         version: 5.1.0(@types/node@22.20.1)(@vitest/browser-playwright@5.1.0)(@vitest/ui@5.1.0)(jsdom@30.1.3)(vite@8.3.8(@types/node@22.20.1)(esbuild@0.28.1)(sass-embedded@1.105.1)(sass@1.105.1)(yaml@2.9.1))
 
+  examples/struct-own-build:
+    dependencies:
+      '@molstar/core':
+        specifier: workspace:^
+        version: link:../../packages/core
+      '@molstar/seq-core':
+        specifier: workspace:^
+        version: link:../../packages/seq/core
+      '@molstar/struct-plugin':
+        specifier: workspace:^
+        version: link:../../packages/struct/plugin
+      '@molstar/struct-viewer':
+        specifier: workspace:^
+        version: link:../../packages/struct/viewer
+      tslib:
+        specifier: 'catalog:'
+        version: 2.8.1
+    devDependencies:
+      '@types/node':
+        specifier: 22.20.1
+        version: 22.20.1
+      '@types/webxr':
+        specifier: 'catalog:'
+        version: 0.5.24
+      typescript:
+        specifier: 'catalog:'
+        version: 7.0.2
+      vitest:
+        specifier: 'catalog:'
+        version: 5.1.0(@types/node@22.20.1)(@vitest/browser-playwright@5.1.0)(@vitest/ui@5.1.0)(jsdom@30.1.3)(vite@8.3.8(@types/node@22.20.1)(esbuild@0.28.1)(sass-embedded@1.105.1)(sass@1.105.1)(yaml@2.9.1))
+
   examples/struct-own-look:
     dependencies:
       '@molstar/struct-viewer':
@@ -2408,6 +2637,28 @@ importers:
         specifier: 'catalog:'
         version: 5.1.0(@types/node@22.20.1)(@vitest/browser-playwright@5.1.0)(@vitest/ui@5.1.0)(jsdom@30.1.3)(vite@8.3.8(@types/node@22.20.1)(esbuild@0.28.1)(sass-embedded@1.105.1)(sass@1.105.1)(yaml@2.9.1))
 
+  examples/struct-practical:
+    dependencies:
+      '@molstar/struct-viewer':
+        specifier: workspace:^
+        version: link:../../packages/struct/viewer
+      tslib:
+        specifier: 'catalog:'
+        version: 2.8.1
+    devDependencies:
+      '@types/node':
+        specifier: 22.20.1
+        version: 22.20.1
+      '@types/webxr':
+        specifier: 'catalog:'
+        version: 0.5.24
+      typescript:
+        specifier: 'catalog:'
+        version: 7.0.2
+      vitest:
+        specifier: 'catalog:'
+        version: 5.1.0(@types/node@22.20.1)(@vitest/browser-playwright@5.1.0)(@vitest/ui@5.1.0)(jsdom@30.1.3)(vite@8.3.8(@types/node@22.20.1)(esbuild@0.28.1)(sass-embedded@1.105.1)(sass@1.105.1)(yaml@2.9.1))
+
   examples/struct-react-panel:
     dependencies:
       '@molstar/struct-plugin':
@@ -2497,6 +2748,12 @@ importers:
       vitest:
         specifier: 'catalog:'
         version: 5.1.0(@types/node@22.20.1)(@vitest/browser-playwright@5.1.0)(@vitest/ui@5.1.0)(jsdom@30.1.3)(vite@8.3.8(@types/node@22.20.1)(esbuild@0.28.1)(sass-embedded@1.105.1)(sass@1.105.1)(yaml@2.9.1))
+
+  examples/vitamin-a-lesson:
+    devDependencies:
+      '@molstar/app-cli':
+        specifier: workspace:^
+        version: link:../../cli/app
 
   examples/volume-tools:
     dependencies:
@@ -2639,12 +2896,6 @@ importers:
         specifier: 'catalog:'
         version: 2.8.1
     devDependencies:
-      '@molstar/debug-helpers-extension':
-        specifier: workspace:^
-        version: link:../../extensions/debug-helpers
-      '@molstar/geo-export-extension':
-        specifier: workspace:^
-        version: link:../../extensions/geo-export
       '@molstar/io':
         specifier: workspace:^
         version: link:../../io
@@ -2734,6 +2985,37 @@ importers:
       '@types/webxr':
         specifier: 'catalog:'
         version: 0.5.24
+      typescript:
+        specifier: 'catalog:'
+        version: 7.0.2
+
+  packages/extensions/app-builder:
+    dependencies:
+      tslib:
+        specifier: 'catalog:'
+        version: 2.8.1
+    devDependencies:
+      '@molstar/core':
+        specifier: workspace:^
+        version: link:../../core
+      '@molstar/engine':
+        specifier: workspace:^
+        version: link:../../engine/core
+      '@molstar/struct-plugin':
+        specifier: workspace:^
+        version: link:../../struct/plugin
+      '@molstar/struct-viewer':
+        specifier: workspace:^
+        version: link:../../struct/viewer
+      '@molstar/test-harness':
+        specifier: workspace:^
+        version: link:../../../test-harness
+      '@molstar/ui':
+        specifier: workspace:^
+        version: link:../../ui/core
+      '@types/node':
+        specifier: 22.20.1
+        version: 22.20.1
       typescript:
         specifier: 'catalog:'
         version: 7.0.2
@@ -4116,6 +4398,9 @@ importers:
       '@molstar/mvs':
         specifier: workspace:^
         version: link:../mvs/runtime
+      '@molstar/mvs-builder':
+        specifier: workspace:^
+        version: link:../mvs/builder
       '@molstar/seq-viewer':
         specifier: workspace:^
         version: link:../../seq/viewer
@@ -4265,6 +4550,9 @@ importers:
       '@molstar/struct-notebook-example':
         specifier: workspace:^
         version: link:../../../examples/struct-notebook
+      '@molstar/struct-own-build-example':
+        specifier: workspace:^
+        version: link:../../../examples/struct-own-build
       '@molstar/struct-own-look-example':
         specifier: workspace:^
         version: link:../../../examples/struct-own-look
@@ -4776,15 +5064,30 @@ importers:
 
   storybook:
     dependencies:
+      '@molstar/antibody-formats-example':
+        specifier: workspace:^
+        version: link:../examples/antibody-formats
       '@molstar/core':
         specifier: workspace:^
         version: link:../packages/core
+      '@molstar/double-helix-example':
+        specifier: workspace:^
+        version: link:../examples/double-helix
       '@molstar/engine':
         specifier: workspace:^
         version: link:../packages/engine/core
+      '@molstar/gramicidin-tour-example':
+        specifier: workspace:^
+        version: link:../examples/gramicidin-tour
       '@molstar/graphics':
         specifier: workspace:^
         version: link:../packages/graphics
+      '@molstar/hemoglobin-exhibit-example':
+        specifier: workspace:^
+        version: link:../examples/hemoglobin-exhibit
+      '@molstar/imatinib-talk-example':
+        specifier: workspace:^
+        version: link:../examples/imatinib-talk
       '@molstar/io':
         specifier: workspace:^
         version: link:../packages/io
@@ -4797,22 +5100,31 @@ importers:
       '@molstar/mvs-builder':
         specifier: workspace:^
         version: link:../packages/struct/mvs/builder
-      '@molstar/parts-extension':
+      '@molstar/p53-genome-example':
         specifier: workspace:^
-        version: link:../packages/extensions/parts
+        version: link:../examples/p53-genome
+      '@molstar/p53-variants-example':
+        specifier: workspace:^
+        version: link:../examples/p53-variants
       '@molstar/struct-plugin':
         specifier: workspace:^
         version: link:../packages/struct/plugin
+      '@molstar/struct-practical-example':
+        specifier: workspace:^
+        version: link:../examples/struct-practical
       '@molstar/struct-query-language':
         specifier: workspace:^
         version: link:../packages/struct/query-language
-      '@molstar/struct-viewer':
-        specifier: workspace:^
-        version: link:../packages/struct/viewer
       '@molstar/ui':
         specifier: workspace:^
         version: link:../packages/ui/core
+      '@molstar/vitamin-a-lesson-example':
+        specifier: workspace:^
+        version: link:../examples/vitamin-a-lesson
     devDependencies:
+      '@molstar/app-cli':
+        specifier: workspace:^
+        version: link:../cli/app
       '@storybook/addon-a11y':
         specifier: 'catalog:'
         version: 10.6.5(storybook@10.6.5(@types/react@18.3.31)(prettier@3.9.9)(react@18.3.1))
@@ -4917,6 +5229,9 @@ importers:
         specifier: 'catalog:'
         version: 2.8.1
     devDependencies:
+      '@molstar/debug-helpers-extension':
+        specifier: workspace:^
+        version: link:../packages/extensions/debug-helpers
       '@molstar/engine-headless':
         specifier: workspace:^
         version: link:../packages/engine/headless
@@ -7907,8 +8222,8 @@ packages:
   js-tokens@4.0.0:
     resolution: {integrity: sha512-RdJUflcE3cUzKiMqQgsCu06FPu9UdIJO0beYbPhHN4k6apgJtifcoCtT9bcxOpYBtpD2kCM6Sbzg4CausW/PKQ==}
 
-  js-yaml@4.3.2:
-    resolution: {integrity: sha512-SFNOvSJ+Dgf/9An904Yx+CgSlIPCkIpao4qo51lpee25TIRejdH3rhR4EZMGoNx3/TP3O+wzWuiTFl4sqbltzA==}
+  js-yaml@4.3.3:
+    resolution: {integrity: sha512-Ba8qCsNXxvfnGJyExbqwstn5IFwq8XC2HkzWmJasttDy0B+wDPhZ6CfwcSpSUcgjChic8VBPQG0yumFhofT0rQ==}
     hasBin: true
 
   jsdom@30.1.3:
@@ -9710,7 +10025,7 @@ snapshots:
       hast-util-to-string: 3.0.1
       hastscript: 9.0.1
       i18next: 26.4.4(typescript@7.0.2)
-      js-yaml: 4.3.2
+      js-yaml: 4.3.3
       klona: 2.0.6
       magic-string: 1.4.3
       mdast-util-directive: 3.1.1(supports-color@10.2.2)
@@ -12432,7 +12747,7 @@ snapshots:
 
   js-tokens@4.0.0: {}
 
-  js-yaml@4.3.2:
+  js-yaml@4.3.3:
     dependencies:
       argparse: 2.0.1
 

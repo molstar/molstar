@@ -48,10 +48,13 @@ import { Particles } from './features/particles/index.js';
 import type { StructFeature, StructPluginSpec } from './spec.js';
 
 /**
- * Everything built in, the canvas as given: how a composition picks the canvas's parts (plugin › Canvas › Parts) without
- * reaching the default's, which are all in the start.
+ * Everything built in, the canvas and the sequence as given: how a composition picks the canvas's parts (plugin › Canvas ›
+ * Parts) and the sequence's (plugin › Sequence › Parts) without reaching the default's. Not given, each has none.
  */
-export function FullStructPluginSpec(canvas: StructFeature = Canvas): StructPluginSpec {
+export function FullStructPluginSpec(
+  canvas: StructFeature = Canvas,
+  sequence: StructFeature = Sequence,
+): StructPluginSpec {
   return {
     features: [
       Core,
@@ -83,7 +86,7 @@ export function FullStructPluginSpec(canvas: StructFeature = Canvas): StructPlug
       Effects,
       Animation,
       Particles,
-      Sequence,
+      sequence,
       Hover,
       Keys,
       Shape,

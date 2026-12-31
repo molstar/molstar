@@ -415,6 +415,52 @@ function pointsOf(p: number[]): SurfacePoints {
   };
 }
 
+describe('isMeshClosed', () => {
+  /** counted by a map, an edge by its vertices */
+  function isClosed(indices: readonly number[]) {
+    const edges = new Map<string, number>();
+    for (let i = 0; i < indices.length; ++i) {
+      const [a, b] = [indices[i], indices[i % 3 === 2 ? i - 2 : i + 1]];
+      const key = `${Math.min(a, b)} ${Math.max(a, b)}`;
+      edges.set(key, (edges.get(key) ?? 0) + 1);
+    }
+    return edges.size > 0 && [...edges.values()].every((n) => n === 2);
+  }
+  const mesh = (vertexCount: number, indices: readonly number[]) =>
+    ({
+      vertexCount,
+      triangleCount: indices.length / 3,
+      indexBuffer: { ref: { value: Uint32Array.from(indices) } },
+    }) as unknown as Mesh;
+
+  it('finds every edge of two triangles, by any mesh', () => {
+    let seed = 3;
+    const random = (n: number) => Math.floor(((seed = (seed * 16807) % 2147483647) / 2147483647) * n);
+    // a torus' grid: closed; then a triangle taken, given twice, or with another vertex (of its own too)
+    const [nu, nv] = [5, 4];
+    const torus: number[] = [];
+    for (let u = 0; u < nu; ++u) {
+      for (let v = 0; v < nv; ++v) {
+        const at = (i: number, j: number) => ((u + i) % nu) * nv + ((v + j) % nv);
+        torus.push(at(0, 0), at(1, 0), at(0, 1), at(1, 0), at(1, 1), at(0, 1));
+      }
+    }
+    expect(isMeshClosed(mesh(nu * nv, torus))).toBe(true);
+    expect(isMeshClosed(mesh(nu * nv, []))).toBe(false);
+    let closed = 0;
+    for (let round = 0; round < 500; ++round) {
+      const indices = round % 2 ? [...torus] : Array.from({ length: 3 * (1 + random(6)) }, () => random(4));
+      if (round % 4 === 1) indices[random(indices.length)] = random(nu * nv);
+      if (round % 8 === 3) indices.splice(3 * random(indices.length / 3), 3);
+      if (round % 8 === 7) indices.push(...indices.slice(0, 3 * (1 + random(3))));
+      const expected = isClosed(indices);
+      if (expected) closed += 1;
+      expect(isMeshClosed(mesh(nu * nv, indices))).toBe(expected);
+    }
+    expect(closed).toBeGreaterThan(5);
+  });
+});
+
 describe("a target surface's far octahedron", () => {
   it('is one octahedron of its points along their axes, closed, of the volume asked for', () => {
     const ball = pointsOf(createBall());

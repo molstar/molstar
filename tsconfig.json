@@ -14,6 +14,9 @@
       "path": "./apps/viewer"
     },
     {
+      "path": "./cli/app"
+    },
+    {
       "path": "./cli/chem-comp-dict"
     },
     {
@@ -95,6 +98,15 @@
       "path": "./examples/slim-plugin"
     },
     {
+      "path": "./examples/antibody-formats"
+    },
+    {
+      "path": "./examples/p53-genome"
+    },
+    {
+      "path": "./examples/struct-practical"
+    },
+    {
       "path": "./examples/struct-canvas"
     },
     {
@@ -102,6 +114,9 @@
     },
     {
       "path": "./examples/struct-less-tabs"
+    },
+    {
+      "path": "./examples/struct-own-build"
     },
     {
       "path": "./examples/struct-parts"
@@ -150,6 +165,9 @@
     },
     {
       "path": "./packages/extensions/anvil"
+    },
+    {
+      "path": "./packages/extensions/app-builder"
     },
     {
       "path": "./packages/extensions/assembly-symmetry"

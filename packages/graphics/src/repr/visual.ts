@@ -26,6 +26,8 @@ import { getInstanceTransforms, updateTransformData } from '@molstar/graphics/ge
 import {
   calculateInstancesBoundingSphere,
   calculateTransformDataBoundingSphere,
+  createDataArray,
+  isSharedZeros,
 } from '@molstar/graphics/gl/renderable/util';
 import { ValueCell } from '@molstar/core/util';
 import { TextureChanges } from '@molstar/graphics/gl/renderable/texture-changes';
@@ -238,7 +240,7 @@ namespace Visual {
     const instances = instanceCount.ref.value;
     const groups = instanceGranularity.ref.value ? 1 : uGroupCount.ref.value;
     const count = groups * instances;
-    const { array } = tMarker.ref.value;
+    let { array } = tMarker.ref.value;
     const currentStatus = markerStatus.ref.value as MarkerInfo['status'];
     // all clear: an action that only removes changes nothing; skips the loci's lookup and a marking that changed nothing
     if (currentStatus === 0 && isRemoving(action)) return false;
@@ -270,6 +272,14 @@ namespace Visual {
       }
     };
 
+    /** the markers an array of their own before one is written (`createMarkers`: zeros shared by all), uploaded whole */
+    const makeMarkers = () => {
+      if (!isSharedZeros(array)) return;
+      const markers = createDataArray(tMarker.ref.value.count, 1, Uint8Array);
+      array = markers.array;
+      ValueCell.update(tMarker, markers);
+    };
+
     /** the layer's marked entries, kept by range where its count is (`markedCount`) */
     let entries = markedCount ? markedCount.ref.value : -1;
 
@@ -279,6 +289,7 @@ namespace Visual {
     /** the element ranges changed, uploaded instead of the layer (`TextureChanges`); undefined: all of it */
     let ranges: number[] | undefined;
     if (isEveryLoci(loci)) {
+      makeMarkers();
       const info = getMarkerInfo(action, currentStatus);
       if (info.status !== -1) {
         changed = currentStatus !== info.status;
@@ -299,6 +310,7 @@ namespace Visual {
       lociApply(
         loci,
         (interval) => {
+          makeMarkers();
           size += Interval.size(interval);
           const start = Interval.start(interval);
           const end = Interval.end(interval);

@@ -12,7 +12,9 @@ import type { TextureImage, TextureVolume } from '../renderable/util.js';
 import type { GraphicsStats } from '../stats.js';
 import {
   type ColorTextureType,
+  type CubeLevels,
   getColorTextureKind,
+  getCubeSize,
   isColorTextureType,
   type Texture,
   type TextureAttachment,
@@ -582,34 +584,76 @@ export const CubeLayerSides = ['px', 'nx', 'py', 'ny', 'pz', 'nz'] as const;
 
 /**
  * Cube texture (rgba, linear) of six square faces, sampled through a cube view; `loadFaces` takes the face images in
- * `CubeLayerSides` order, rows top to bottom as on WebGL
+ * `CubeLayerSides` order, rows top to bottom as on WebGL, `loadLevels` data (floats of `rgba16float`)
  */
-export function createWebGPUCubeTexture(env: WebGPUResourceEnv, mipmaps: boolean) {
+export function createWebGPUCubeTexture(
+  env: WebGPUResourceEnv,
+  mipmaps: boolean,
+  gpuFormat: 'rgba8unorm' | 'rgba16float' = 'rgba8unorm',
+) {
   const { release } = env;
-  const gpuFormat: GPUTextureFormat = 'rgba8unorm';
   const account = createByteAccount(env.byteCounts, 'cubeTexture');
   const uncount = countResource(env.stats, 'cubeTexture');
   let texture: GPUTexture | undefined;
   let view: GPUTextureView | undefined;
   let size = 0;
+  let bytes = 0;
   let version = 0;
   /** a destroyed texture allocates nothing again (faces decoded after the background changed) */
   let destroyed = false;
 
-  function loadFaces(images: ImageBitmap[]) {
-    if (destroyed) return;
-    const { device } = env;
+  function allocate(newSize: number, mipLevelCount: number, byteCount: number) {
     if (texture) release(texture);
-    size = images[0].width;
-    account(size * size * 4 * 6);
-    const mipLevelCount = mipmaps ? getMipLevelCount(size, size) : 1;
-    texture = device.createTexture({
+    size = newSize;
+    account((bytes = byteCount));
+    texture = env.device.createTexture({
       size: { width: size, height: size, depthOrArrayLayers: 6 },
       format: gpuFormat,
       usage: TextureUsage.TEXTURE_BINDING | TextureUsage.COPY_DST | TextureUsage.RENDER_ATTACHMENT,
       mipLevelCount,
       label: 'cube',
     });
+    view = texture.createView({ dimension: 'cube' });
+    version += 1;
+    return texture;
+  }
+
+  function loadLevels(levels: CubeLevels) {
+    if (destroyed) return;
+    const size = getCubeSize(levels);
+    const [first] = levels;
+    if (first instanceof Uint8Array) {
+      const mipLevelCount = getMipLevelCount(size, size);
+      const target = allocate(size, mipLevelCount, Math.round((first.length * 4) / 3));
+      env.device.queue.writeTexture(
+        { texture: target },
+        first as Uint8Array<ArrayBuffer>,
+        { bytesPerRow: size * 4, rowsPerImage: size },
+        { width: size, height: size, depthOrArrayLayers: 6 },
+      );
+      if (mipLevelCount > 1) env.encode((encoder) => env.generateMipmaps(encoder, target));
+      return;
+    }
+    let byteCount = 0;
+    for (const l of levels) byteCount += l.length * 2;
+    const target = allocate(size, levels.length, byteCount);
+    levels.forEach((level, mipLevel) => {
+      const s = size >> mipLevel;
+      env.device.queue.writeTexture(
+        { texture: target, mipLevel },
+        toHalfFloatArray(level as Float32Array),
+        { bytesPerRow: s * 8, rowsPerImage: s },
+        { width: s, height: s, depthOrArrayLayers: 6 },
+      );
+    });
+  }
+
+  function loadFaces(images: ImageBitmap[]) {
+    if (destroyed) return;
+    const { device } = env;
+    const { width } = images[0];
+    const mipLevelCount = mipmaps ? getMipLevelCount(width, width) : 1;
+    const texture = allocate(width, mipLevelCount, width * width * 4 * 6);
     for (let i = 0; i < 6; ++i) {
       device.queue.copyExternalImageToTexture(
         { source: images[i] },
@@ -617,14 +661,11 @@ export function createWebGPUCubeTexture(env: WebGPUResourceEnv, mipmaps: boolean
         { width: size, height: size },
       );
     }
-    const target = texture;
-    if (mipLevelCount > 1) env.encode((encoder) => env.generateMipmaps(encoder, target));
-    view = texture.createView({ dimension: 'cube' });
-    version += 1;
+    if (mipLevelCount > 1) env.encode((encoder) => env.generateMipmaps(encoder, texture));
   }
 
   const cubeId = getNextTextureId();
-  const t: WebGPUTexture & { loadFaces: typeof loadFaces } = {
+  const t: WebGPUTexture & { loadFaces: typeof loadFaces; loadLevels: typeof loadLevels } = {
     id: cubeId,
     ref: { kind: 'texture', id: cubeId },
     format: gpuFormat,
@@ -644,16 +685,17 @@ export function createWebGPUCubeTexture(env: WebGPUResourceEnv, mipmaps: boolean
     getWidth: () => size,
     getHeight: () => size,
     getDepth: () => 0,
-    getByteCount: () => size * size * 4 * 6,
+    getByteCount: () => bytes,
 
     define: () => notSupported('defining cube textures'),
-    load: () => notSupported('loading cube textures, use loadFaces'),
+    load: () => notSupported('loading cube textures, use loadFaces or loadLevels'),
     loadFaces,
+    loadLevels,
     mipmap: () => {},
     attach: () => notSupported('attaching cube textures'),
     detach: () => notSupported('detaching cube textures'),
     copyFromTexture: () => notSupported('copying into cube textures'),
-    // loaded from images, not a target
+    // loaded from images or data, not a target
     releaseStorage: () => {},
 
     destroy: () => {

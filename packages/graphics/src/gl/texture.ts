@@ -8,6 +8,7 @@
 import { ValueCell } from '@molstar/core/util';
 import { idFactory } from '@molstar/core/util/id-factory';
 import type { ValueOf } from '@molstar/core/util/type-helpers';
+import type { GraphicsCapabilities } from './capabilities.js';
 import type { GraphicsContext } from './context.js';
 import type { DataArray, TextureImage, TextureVolume } from './renderable/util.js';
 
@@ -249,6 +250,23 @@ export async function decodeImage(source: string): Promise<HTMLImageElement> {
   await img.decode();
   return img;
 }
+
+/**
+ * Whether float cube textures of data are filtered and read by level (`GraphicsResources.cubeLevelsTexture`): half
+ * floats, else (WebGL1) floats
+ */
+export function hasCubeLevelsTexture(capabilities: GraphicsCapabilities) {
+  return capabilities.textureLod && (capabilities.halfFloatTextureLinear || capabilities.floatTextureLinear);
+}
+
+/**
+ * The levels of a cube texture in linear light, each a mipmap of the one before, or the first alone in bytes, its mipmaps
+ * made of it: `rgba` of six faces (+x, -x, +y, -y, +z, -z), rows from the top
+ */
+export type CubeLevels = readonly Float32Array[] | readonly [Uint8Array];
+
+/** Texels a side of the first of `levels` */
+export const getCubeSize = ([first]: CubeLevels) => Math.sqrt(first.length / 24);
 
 export type CubeSide = 'nx' | 'ny' | 'nz' | 'px' | 'py' | 'pz';
 

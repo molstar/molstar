@@ -7,6 +7,7 @@
 
 import { describe, expect, it } from 'vitest';
 import { Sphere3D } from '@molstar/core/math/geometry';
+import { Plane3D } from '@molstar/core/math/geometry/primitives/plane3d';
 import { Mat4, Vec3, Vec4 } from '@molstar/core/math/linear-algebra';
 import { Camera } from '../camera.js';
 import { cameraProject } from '../camera/util.js';
@@ -79,6 +80,17 @@ describe('overlay camera', () => {
     camera.update();
     const overlay = new OverlayCamera().update(camera, [sphereObject(Sphere3D.create(Vec3.create(0, 0, 0), 1))], 1);
     expect(overlay.state.fog).toBe(0);
+  });
+
+  it('shows the layers its source shows: an image its canvas, a ray what is drawn', () => {
+    const objects = [sphereObject(Sphere3D.create(Vec3.create(0, 0, 0), 1))];
+    const camera = createCamera('perspective');
+    const overlay = new OverlayCamera().update(camera, objects, 1);
+    expect([overlay.layerScale, overlay.levelPlane]).toEqual([undefined, undefined]);
+    camera.layerScale = 0.01;
+    camera.levelPlane = Plane3D.create(Vec3.create(0, 0, -1), 100);
+    overlay.update(camera, objects, 1);
+    expect([overlay.layerScale, overlay.levelPlane]).toEqual([0.01, camera.levelPlane]);
   });
 
   it("keeps the camera's planes when it has nothing to fit (empty, all behind the camera)", () => {

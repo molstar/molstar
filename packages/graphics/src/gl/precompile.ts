@@ -2,10 +2,10 @@
  * Copyright (c) 2026 mol* contributors, licensed under MIT, See LICENSE file for more info.
  *
  * @author Alexander Rose <alexander.rose@weirdbyte.de>
+ * @author David Sehnal <david.sehnal@gmail.com>
  */
 
-import { canUseInstanceStorage, InstanceStorageDefine } from './instance-storage.js';
-import { hasInstancePoses, type InstancePosesValue } from './transform-parts.js';
+import { canUseInstanceStorage, hasStoredInstancePoses, InstanceStorageDefine } from './instance-storage.js';
 import { ValueCell } from '@molstar/core/util';
 import type { GraphicsContext } from './context.js';
 import {
@@ -65,7 +65,7 @@ export interface ObjectSignature extends RenderableKind {
    */
   readonly rasterSpheres?: number;
   /**
-   * Holds poses (`instancePoses`): its programs read the instances from storage where the context does
+   * Holds many poses (`hasStoredInstancePoses`): its programs read the instances from storage where the context does
    * (`dInstanceStorage`, `instance-storage.ts`) and it is not culled on the GPU; part of the key. Unset in lists
    * derived from params
    */
@@ -114,7 +114,7 @@ function maxRasterSpheres(a: number | undefined, b: number | undefined) {
  * The defines a context sets for all objects (`GlobalDefines`): not in signatures, taken from the context that prepares
  * one
  */
-export const ContextDefines = new Set<string>(['dLightCount', 'dColorMarker', 'dLinearColor']);
+export const ContextDefines = new Set<string>(['dLightCount', 'dColorMarker', 'dLinearColor', 'dEnvironment']);
 
 /** The signature of `renderable`, `undefined` if it wasn't created from a render object (see `createRenderable`) */
 export function getObjectSignature(renderable: GraphicsRenderable): ObjectSignature | undefined {
@@ -133,7 +133,7 @@ export function getObjectSignature(renderable: GraphicsRenderable): ObjectSignat
     gpuCulled: !!renderable.values.gpuCulling?.ref.value,
     itemClasses: !!renderable.values.gpuCullingItemClasses?.ref.value,
     ...(renderable.rasterSpheres !== undefined ? { rasterSpheres: renderable.rasterSpheres } : {}),
-    instancePoses: hasInstancePoses(renderable.values),
+    instancePoses: hasStoredInstancePoses(renderable.values),
   };
 }
 
@@ -274,7 +274,7 @@ export function getRenderObjectSignature(object: GraphicsRenderObject): ObjectSi
     ...getDrawFlags(values),
     gpuCulled: !!values.gpuCulling?.ref.value,
     itemClasses: !!values.gpuCullingItemClasses?.ref.value,
-    instancePoses: hasInstancePoses(values as { instancePoses?: ValueCell<InstancePosesValue> }),
+    instancePoses: hasStoredInstancePoses(values as Parameters<typeof hasStoredInstancePoses>[0]),
   };
 }
 
@@ -325,7 +325,7 @@ export function createSignatureProgramItem(
       k === 'dCulled'
         ? !!signature.gpuCulled && canCullOnGpu(graphics)
         : k === 'dSplatGpuOrder'
-          ? !!graphics.compute && isSplatSortSupported(graphics.compute)
+          ? !signature.defines.dSplatLight && !!graphics.compute && isSplatSortSupported(graphics.compute)
           : k === 'dCulledPaged' ||
               k === 'dLevelBand' ||
               k === 'dCopyMarkers' ||
@@ -337,7 +337,7 @@ export function createSignatureProgramItem(
               : k === InstanceStorageDefine
                 ? !!signature.instancePoses && !gpuCulled && canUseInstanceStorage(graphics)
                 : ContextDefines.has(k)
-                  ? globals[k as keyof GlobalDefines]
+                  ? (globals[k as keyof GlobalDefines] ?? (k === 'dEnvironment' ? 'off' : undefined))
                   : signature.defines[k];
     // number defines (e.g. counts) are define values as well, see `getWgslDefines`
     if (value !== undefined) defineValues[k] = ValueCell.create(value as DefineType);
@@ -439,6 +439,8 @@ export function getSignatureKernels(
   signature: ObjectSignature,
 ): readonly KernelRequest[] | undefined {
   if (signature.type === 'gaussian-splats') {
+    // none that add light: they have no order
+    if (signature.defines.dSplatLight) return undefined;
     return ctx.compute && isSplatSortSupported(ctx.compute) ? SplatSortKernels : undefined;
   }
   return signature.merged && signature.gpuCulled && canCullOnGpu(ctx) ? MergedCullKernels : undefined;

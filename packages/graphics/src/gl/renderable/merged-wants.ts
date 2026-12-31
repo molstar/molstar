@@ -10,15 +10,12 @@ import { now } from '@molstar/core/util/now';
 import { Sphere3D } from '@molstar/core/math/geometry/primitives/sphere3d';
 import { Frustum3D } from '@molstar/core/math/geometry/primitives/frustum3d';
 import { Plane3D } from '@molstar/core/math/geometry/primitives/plane3d';
+import type { ComputeContext } from '../compute.js';
+import { type CullKind, createLatestReads } from '../compute/latest-reads.js';
+import type { PendingWork } from '../pending-work.js';
+import { getLodDistances } from '../lod-range.js';
 import { getDrawnBoundingSphere } from './util.js';
-import {
-  type CullValues,
-  type LodLevelsValue,
-  LevelSpreadLeast,
-  LevelSpreadMost,
-  LodView,
-  type MemberGrid,
-} from '../renderable.js';
+import { type CullValues, type LodLevelsValue, getLevelSpreadLeast, LodView, type MemberGrid } from '../renderable.js';
 import type { MergeRecord } from './merge-key.js';
 import type { MergedCuller } from './merged-culler.js';
 import type { Merged } from './merged.js';
@@ -88,11 +85,19 @@ export interface MergedWants {
    * nothing being made
    */
   whenMade?(): Promise<void> | undefined;
+  /** how many were made so far as views wanted them, where that may take longer than an image waits for nothing */
+  madeCount?(): number;
   /**
    * what was made as views wanted let go, a coarser level drawn in its place, nothing told so far wanted any more
    * (`Renderable.letGoViewMade`; `whenMade` waits for it)
    */
   letGoAll?(): void;
+  /**
+   * the finest level of every member made (at a quality by a structure's size: the one the whole affords), in a view
+   * or not, and kept whatever the memory until released
+   * (`Renderable.holdFinest`; `whenMade` waits for it); none: made as views want alone
+   */
+  holdFinest?(): () => void;
   /**
    * the values of a member's finest geometry made where that is not its own (its levels' surfaces the owner's,
    * `LodLevelsValue.isoBases`), over its own: what reads the members one by one reads that (`getFinestMergedMembers`)
@@ -102,10 +107,10 @@ export interface MergedWants {
 
 /**
  * The times a view's wants wait (ms): `byInstanceMs`, how often a moving view's wants are told by instance at most
- * (`MergedWants.byInstance`); `retellMs`, how long before a view not told is told again (`PagedWants.late`, by the
- * wants' owner). Shorter in a test that waits for them (and set back after it)
+ * (`MergedWants.byInstance`); `retellMs`, how long before a view not told is told again (`MergedWants.late`, by the
+ * wants' owner)
  */
-export const MergedWantsTimes = { byInstanceMs: 100, retellMs: 150 };
+export const MergedWantsTimes = { byInstanceMs: 100, retellMs: 150 } as const;
 
 /** What a merged renderable's wants (`createMergedWantsTeller`) read of it */
 export interface MergedWantsHost {
@@ -114,11 +119,14 @@ export interface MergedWantsHost {
   /** the members' cells culling reads (`memberCull`) */
   readonly memberCull: readonly CullValues[];
   readonly culler: MergedCuller | undefined;
+  /** what the culls are read back with, where there is a culler */
+  readonly compute: ComputeContext | undefined;
+  readonly pending: PendingWork;
   /** culled on the GPU for the sphere raster alone */
   readonly rasterOnly: boolean;
   getMemberGrid(i: number): MemberGrid | undefined;
   getCutSpheres(i: number): Float32Array;
-  getCutSpreads(i: number): Float32Array;
+  getCutSpreads(i: number, spread: number): Float32Array;
 }
 
 /**
@@ -132,8 +140,9 @@ export function createMergedWantsTeller(host: MergedWantsHost) {
   const instanceSphere = Sphere3D();
   /**
    * The least distance from the camera plane of the `count` instances (`spheres`: x, y, z, radius each) the frustum
-   * holds, each times its factor (`spreads`, `LevelSpread`; none: 1), Infinity with none; not looked for under `enough`
-   * (the first found under it given). With `own` (a member's grid, `getMemberGrid`) by its batches and cells, those
+   * holds, each times its factor (`spreads`, no less than `least`; none: 1), Infinity with none; not looked for under `enough`
+   * (the first found under it given). Those outside the object's range (`minDistance` to `maxDistance`, their own
+   * distances) not drawn: not looked at. With `own` (a member's grid, `getMemberGrid`) by its batches and cells, those
    * that may hold a nearer one alone: a member of many copies is looked at every told view
    */
   function getNearestInstance(
@@ -143,6 +152,9 @@ export function createMergedWantsTeller(host: MergedWantsHost) {
     frustum: Frustum3D,
     enough: number,
     spreads: Float32Array | undefined,
+    least: number,
+    minDistance: number,
+    maxDistance: number,
     own?: MemberGrid,
   ) {
     const { normal, constant } = cameraPlane;
@@ -151,11 +163,11 @@ export function createMergedWantsTeller(host: MergedWantsHost) {
     const nz = normal[2];
     const { center } = instanceSphere;
     let best = Infinity;
-    const least = spreads ? LevelSpreadLeast : 1;
     const isNearer = (x: number, y: number, z: number, r: number) => {
       const near = nx * x + ny * y + nz * z + constant - r;
       // not nearer by the least factor, or behind the camera plane whole
       if (near * least >= best || near + 2 * r < 0) return false;
+      if (near > maxDistance || near + 2 * r < minDistance) return false;
       center[0] = x;
       center[1] = y;
       center[2] = z;
@@ -220,7 +232,6 @@ export function createMergedWantsTeller(host: MergedWantsHost) {
     // an image's render: its view primed before it (`Renderer.primeView`), a tile's part of it not told
     if (lod.still && !force) return;
     const object = merged.values.uObjectTransform.ref.version;
-    // a primed view's version not compared yet (at a cull): told whatever it is
     if (
       !force &&
       lod.version !== 0 &&
@@ -239,21 +250,20 @@ export function createMergedWantsTeller(host: MergedWantsHost) {
       }
       wantsTime = time;
     }
-    // a primed view's version is the view culled before it: the next cull's view told again whatever its version
-    wantsView = force ? -1 : lod.version;
+    wantsView = lod.version;
     wantsVersion = wants.version;
     wantsObject = object;
     const levels = wants.levels ?? (merged.cullLevels()?.ref.value as LodLevelsValue | undefined);
     if (!levels?.ranges) return;
     // where each level ends, by the distance of a member's nearest point times its factor (as the vertex stage draws
     // an instance, `LevelSpread`): by the least factor where not its instances' own
-    const least = lod.spread ? LevelSpreadLeast : 1;
+    const least = getLevelSpreadLeast(lod.spread);
     wantedEnds.length = 0;
     for (let j = 0; j < levels.length; ++j) wantedEnds.push(LodView.getRange(levels, j, lod, wantedRange)[1]);
     const objectEnds = wantedEnds.slice();
     const { finest } = wants;
     const coarsest = levels.length - 1;
-    const [minDistance, maxDistance] = uLod.ref.value;
+    const [minDistance, maxDistance] = getLodDistances(uLod.ref.value, lod.layerScale, [0, 0]);
     const hasLod = minDistance !== 0 || maxDistance !== 0;
     wantedMembers.length = 0;
     wantedLevels.length = 0;
@@ -283,14 +293,16 @@ export function createMergedWantsTeller(host: MergedWantsHost) {
         const spheres = getCutSpheres(i);
         // of rows composed in the shader too, whose factor may differ within a hair of an eighth of an Å: such an
         // instance then at the next coarser level made
-        const spreads = lod.spread ? getCutSpreads(i) : undefined;
+        const spreads = lod.spread > 0 ? getCutSpreads(i, lod.spread) : undefined;
         const enough = Math.max(nearest, wantedEnds[0]);
-        nearest = getNearestInstance(spheres, count, cameraPlane, frustum, enough, spreads, own);
-        if (nearest === Infinity || (hasLod && nearest > maxDistance * (lod.spread ? LevelSpreadMost : 1))) continue;
+        const from = hasLod ? minDistance : 0;
+        const to = hasLod ? maxDistance : Infinity;
+        nearest = getNearestInstance(spheres, count, cameraPlane, frustum, enough, spreads, least, from, to, own);
+        if (nearest === Infinity) continue;
         while (level < coarsest && nearest >= wantedEnds[level]) level++;
         if (level >= finest[i] && finest[i] >= coarsest) continue;
-      } else if (count === 1 && lod.spread) {
-        nearest = bound * getCutSpreads(i)[0];
+      } else if (count === 1 && lod.spread > 0) {
+        nearest = bound * getCutSpreads(i, lod.spread)[0];
         while (level < coarsest && nearest >= wantedEnds[level]) level++;
         if (level >= finest[i] && finest[i] >= coarsest) continue;
       }
@@ -302,60 +314,55 @@ export function createMergedWantsTeller(host: MergedWantsHost) {
   }
 
   /** told by what the GPU culled (`MergedWants.drawn`), not by `tellWants` */
-  const tellsCulled = !!culler?.nearest && !rasterOnly;
-  /** the view of the last cull (`culler.nearest`), and whether it is a frame's: none but `whenCullTold` tells others */
+  const nearest = rasterOnly ? undefined : culler?.nearest;
+  const tellsCulled = !!nearest;
+  /** the view of the last cull (`nearest`): a frame's told, another's by `whenCullTold` alone */
   const culledLod = LodView();
-  let culledView = false;
-  let culledVersion = -1;
-  let culledWants = -1;
-  let culledTime = -Infinity;
-  /** the read back in flight: whether what it read was told */
-  let culledRead: Promise<boolean> | undefined;
+  /** the last frame's cull (`nearest.version`) offered to be told, and the version of the wants it was by */
+  let offeredCull = -1;
+  let offeredWants = -1;
+  /** the last cull told, whatever its view, and by which wants */
+  let toldCull = -1;
+  let toldWants = -1;
   let destroyed = false;
+  /** the frames' culls read back, a moving view's once a while: the last one's always, a view at rest since told */
+  const reads = tellsCulled
+    ? createLatestReads(host.compute!, host.pending, {
+        label: 'wanted levels',
+        getWaitMs: () => MergedWantsTimes.byInstanceMs,
+      })
+    : undefined;
   /**
-   * the last cull told (`MergedWants.drawn`), called before the next: where it is another or the wants' version is, one
-   * read back at a time and a moving view's once a while; those left out told later (`MergedWants.late`)
+   * the last cull, a frame's, to be read back and told (`MergedWants.drawn`): one of another view or data, or by the
+   * wants as they are now (without the wait); whether anything is told of it
    */
-  function tellCulled() {
+  function offerCulled() {
     const wants = merged.wants;
-    if (!tellsCulled || !wants || wants.count === 0 || !culledView || culledLod.still) return;
-    const isOther = culler!.nearest!.version !== culledVersion;
-    if (!isOther && wants.version === culledWants) return;
-    if (culledRead || (wants.version === culledWants && now() - culledTime < MergedWantsTimes.byInstanceMs)) {
-      wants.late?.();
-      return;
-    }
-    readCulled(wants);
-  }
-  /**
-   * the last cull read back (copied at the call: a cull after it is not read) and told, after a read in flight; whether
-   * it was told (not: read again when next asked)
-   */
-  function readCulled(wants: MergedWants): Promise<boolean> {
-    const nearest = culler!.nearest!;
-    const { version } = nearest;
-    culledVersion = version;
-    culledWants = wants.version;
-    culledTime = now();
+    if (!nearest || !wants || wants.count === 0) return false;
+    const cull = nearest.version;
+    const isOther = wants.version !== offeredWants;
+    if (!isOther && cull === offeredCull) return true;
+    offeredCull = cull;
+    offeredWants = wants.version;
+    const by = wants.version;
     const lod = { ...culledLod };
-    const before = culledRead;
-    const copied = nearest.read();
-    const tell = async () => {
-      const distances = await copied.catch(() => undefined);
-      await before;
-      if (culledRead === read) culledRead = undefined;
-      if (destroyed || !distances || distances.length !== members.length) {
-        if (culledVersion === version) culledVersion = -1;
-        return false;
-      }
-      wantCulled(wants, distances, lod);
-      // a cull since, the view perhaps at rest from it on
-      if (nearest.version !== culledVersion) wants.late?.();
-      return true;
-    };
-    const read: Promise<boolean> = tell();
-    culledRead = read;
-    return read;
+    reads!.offer([nearest.range], ([data]) => tellCulled(wants, data, lod, cull, by), isOther);
+    return true;
+  }
+  /** what was read of `cull` told, by the wants of then (`by`); whether it was: not where the members are others since */
+  function tellCulled(wants: MergedWants, data: ArrayBuffer, lod: LodView, cull: number, by: number) {
+    if (destroyed) return false;
+    const distances = nearest!.getDistances(data);
+    if (distances.length !== members.length) {
+      // told by the next frame, asked for
+      offeredCull = -1;
+      void host.pending.track(Promise.resolve(), 'wanted levels: other members');
+      return false;
+    }
+    toldCull = cull;
+    toldWants = by;
+    wantCulled(wants, distances, lod);
+    return true;
   }
   /** the levels of the members' nearest instances drawn, by the members' own ends, as `tellWants` */
   function wantCulled(wants: MergedWants, distances: Float32Array, lod: LodView) {
@@ -380,28 +387,34 @@ export function createMergedWantsTeller(host: MergedWantsHost) {
     wants.want(wantedMembers, wantedLevels, wantedDistances);
   }
   /**
-   * the last cull (a primed view's, `Renderer.primeView`) told, whatever its time: whether it was. Read at the call, a
-   * read of an earlier one in flight or not: a frame drawn while it is waited for may cull another view. None where told
-   * already
+   * the last cull (a primed view's, `Renderer.primeView`) told, whatever its time: whether it was. Read at the call: a
+   * frame drawn while it is waited for may cull another view. None where told already, by the wants as they are now
+   * (`version`: what may be made another since, a hold released)
    */
   function whenCullTold(): Promise<boolean> | undefined {
     const wants = merged.wants;
-    if (!wants || wants.count === 0 || destroyed) return undefined;
-    // by the wants as they are now (`version`: what may be made another since, a hold released)
-    if (culler!.nearest!.version === culledVersion && wants.version === culledWants) return culledRead;
-    return readCulled(wants);
+    if (!nearest || !wants || wants.count === 0 || destroyed) return undefined;
+    const cull = nearest.version;
+    const by = wants.version;
+    if (cull === toldCull && by === toldWants) return undefined;
+    const { buffer, byteOffset, byteLength } = nearest.range;
+    const lod = { ...culledLod };
+    return buffer.readAsync(byteOffset, byteLength, true).then(
+      (data) => tellCulled(wants, data, lod, cull, by),
+      () => false,
+    );
   }
-  /** `dispatch` the culler's, the cull before it told first; `isFrame`: the view a frame's, told by the next cull */
-  function dispatchTold(lod: LodView, isFrame: boolean, dispatch: () => boolean) {
-    if (!tellsCulled) return dispatch();
-    tellCulled();
-    const before = culler!.nearest!.version;
+  /** `dispatch` the culler's, for a view of `kind`: a frame's cull told, its own or another view's that stands for it */
+  function dispatchTold(kind: CullKind, lod: LodView, dispatch: () => boolean) {
+    if (!nearest) return dispatch();
+    // a frame's cull not read yet, another view's about to take its place
+    if (kind !== 'frame') reads!.keep();
+    const before = nearest.version;
     const done = dispatch();
-    if (culler!.nearest!.version !== before) {
-      Object.assign(culledLod, lod);
-      culledView = isFrame;
-      if (isFrame && !lod.still) merged.wants?.late?.();
-    }
+    const isOther = nearest.version !== before;
+    if (isOther) Object.assign(culledLod, lod);
+    // nothing told of it: nor of the one before, in its place
+    if (done && kind === 'frame' && !offerCulled() && isOther) reads!.drop();
     return done;
   }
 
@@ -410,12 +423,15 @@ export function createMergedWantsTeller(host: MergedWantsHost) {
     tellsCulled,
     whenCullTold,
     dispatchTold,
-    /** the same cull told again after it (`Renderable.letGoViewMade`) */
+    /** the same view and its cull told again after it (`Renderable.letGoViewMade`) */
     forgetCulled() {
-      culledVersion = -1;
+      wantsView = -1;
+      offeredCull = offeredWants = -1;
+      toldCull = toldWants = -1;
     },
     destroy() {
       destroyed = true;
+      reads?.destroy();
     },
   };
 }

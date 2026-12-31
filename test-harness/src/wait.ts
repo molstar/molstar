@@ -2,6 +2,7 @@
  * Copyright (c) 2026 mol* contributors, licensed under MIT, See LICENSE file for more info.
  *
  * @author David Sehnal <david.sehnal@gmail.com>
+ * @author Alexander Rose <alexander.rose@weirdbyte.de>
  */
 
 // Waiting on a condition (AGENTS.md, Tests; _spec §8): never a fixed sleep or a count of turns. Polls on node's own
@@ -12,6 +13,13 @@ import { setImmediate } from 'node:timers/promises';
 
 /** The default budget: sized for a machine running every worker at once, never the time a test expects to take. */
 export const WaitBudgetMs = 10_000;
+
+/** What `vi.waitFor` and `vi.waitUntil` are given: a time, or options (`vitest.waits.ts`). */
+export type WaitOptions = number | { timeout?: number; interval?: number } | undefined;
+
+/** `options` with the budget where they give no time. */
+export const withWaitBudget = (options: WaitOptions): WaitOptions =>
+  typeof options === 'number' ? options : { ...options, timeout: options?.timeout ?? WaitBudgetMs };
 
 export interface UntilOptions {
   /** Milliseconds to wait at most (`WaitBudgetMs`). */

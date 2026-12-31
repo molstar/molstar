@@ -94,13 +94,16 @@ async function showOf(
 ): Promise<SequenceResult> {
   const plugin = await Promise.race([view.plugin, isEnded]);
   if (!plugin || isOver()) return Disposed;
-  if (!sequenceOf(plugin)) {
+  const model = sequenceOf(plugin);
+  if (!model) {
     const line = importWords('Sequence', '@molstar/struct-plugin/default');
     return failed(
       'no-sequence',
       `This view's mount has not the feature Sequence. Make one that has: createMount([Parts, MolViewSpec], { features: [Sequence] }), after ${line}`,
     );
   }
+  // (a mount's waits for this: its code is loaded for a page that shows it)
+  const wanted = model.want();
   const shown = sequenceBandShown(plugin);
   let band: { dispose(): void } | undefined;
   const follow = () => {
@@ -111,6 +114,7 @@ async function showOf(
   offs.push(listen(shown, follow), () => band?.dispose());
   follow();
   const said = await Promise.race([view.ready, isEnded]);
+  await Promise.race([wanted, isEnded]);
   if (said && !shown.value) await Promise.race([plugin.settle(), isEnded]);
   if (!said || isOver()) return Disposed;
   if (shown.value) {

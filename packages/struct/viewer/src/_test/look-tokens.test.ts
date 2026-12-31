@@ -2,10 +2,11 @@
  * Copyright (c) 2026 mol* contributors, licensed under MIT, See LICENSE file for more info.
  *
  * @author David Sehnal <david.sehnal@gmail.com>
+ * @author Alexander Rose <alexander.rose@weirdbyte.de>
  */
 
 import { globSync, readFileSync } from 'node:fs';
-import { resolve } from 'node:path';
+import { resolve, sep } from 'node:path';
 import { describe, expect, it } from 'vitest';
 
 // What an app may set of the look (ui styles §6) is what every part takes: no corner and no font of a part's own, in
@@ -18,7 +19,9 @@ const Sources = globSync(
   {
     cwd: Packages,
   },
-).filter((f) => !/_test|_stories|_generated|styles\/foundations/.test(f));
+)
+  .map((f) => f.split(sep).join('/'))
+  .filter((f) => !/_test|_stories|_generated|styles\/foundations/.test(f));
 
 /** A part of a page's own shape, not a corner: a pill, a line's end, by file. */
 const Shapes: Readonly<Record<string, readonly string[]>> = {

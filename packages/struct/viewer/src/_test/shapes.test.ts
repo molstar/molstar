@@ -226,6 +226,8 @@ describe('the shapes themselves: the sweep makes its mistakes from them, so what
       'spec.overrides.*',
       // on its element
       'canvas.background',
+      // (by `checkTooltip`)
+      'canvas.tooltip',
     ]);
     // a command's own arguments
     expect(Object.entries(parts).flatMap(([place, s]) => open(s as never, place))).toEqual([

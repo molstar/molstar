@@ -46,6 +46,7 @@ const Changes: [string, ((v: Cells) => void) | undefined][] = [
   ['the color type', (v) => ValueCell.update(v.colorType!, 'instance')],
   ['uLod', (v) => ValueCell.update(v.uLod!, Vec4.create(1, 2, 3, 4))],
   ['uLod, equal components', (v) => ValueCell.update(v.uLod!, Vec4.clone(v.uLod!.ref.value as Vec4))],
+  ['the sides drawn', (v) => ValueCell.update(v.uDoubleSided!, !v.uDoubleSided!.ref.value)],
   ['the level ranges', (v) => ValueCell.update(v.lodLevels!, [[0, 10, 1, 1]])],
   ['in an arena', inArena(arenaA)],
 ];
@@ -91,6 +92,17 @@ describe('sharesMergeKey', () => {
     expect(getLayoutMergeKey(shared)).not.toBe(
       getLayoutMergeKey(values((v) => (withLevel(1)(v), ValueCell.update(v.dColorType!, 'instance')))),
     );
+  });
+
+  it('follows the sides drawn, no part of the layout', () => {
+    const shared = values();
+    const key = getMergeKey(shared);
+    const layout = getLayoutMergeKey(shared);
+    const cell = (shared as unknown as Cells).uDoubleSided as ValueCell<boolean>;
+    ValueCell.update(cell, !cell.ref.value);
+    expect(getMergeKey(shared)).not.toBe(key);
+    expect(getLayoutMergeKey(shared)).toBe(layout);
+    expect(sharesMergeKey(values(), shared)).toBe(false);
   });
 
   it('compares a record (its shared values its prototype) by the keys', () => {

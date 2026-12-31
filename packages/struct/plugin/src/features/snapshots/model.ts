@@ -234,6 +234,11 @@ export class SnapshotsModel {
     return true;
   }
 
+  /** What a session that was opened calls its story; none without steps. */
+  named(title: string | undefined) {
+    if (title?.trim() && this.#manager.state.entries.size) this.#title.set(plainText(title.trim()).text);
+  }
+
   /**
    * A document brought steps, the first of them shown: its name is the story's, unless they were added to a story that has
    * one; then the shown step's on-load commands, as `apply` runs them, once the load is over and not waited for (one that

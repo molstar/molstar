@@ -4,6 +4,8 @@
  * @author Alexander Rose <alexander.rose@weirdbyte.de>
  */
 
+import { flat_normal_change_wgsl } from './environment-light.wgsl.js';
+
 /**
  * A surface's caps of a solid interior (a mesh's, a tube's; `dSolidInterior`), in its fragment stage: the back faces
  * seen through the cut (the near plane or a clip object), drawn where the stencil of the mark pass
@@ -52,6 +54,7 @@ if (capPass) {
 /** After the surface's `normal`: a cap's, facing the view at the near plane, a clip object's at its cut */
 export const solid_interior_cap_normal_wgsl = /* wgsl */ `
 if (capPass) {
+    ${flat_normal_change_wgsl}
     normal = vec3<f32>(0.0, 0.0, -1.0);
     #if defined(dClipObjects)
         if (uDraw.uSolidInteriorClip >= 0) {

@@ -17,7 +17,7 @@ import { points_wgsl } from './points.wgsl.js';
 import { gaussian_splats_wgsl } from './gaussian-splats.wgsl.js';
 import { background_wgsl } from './background.wgsl.js';
 import { direct_volume_wgsl } from './direct-volume.wgsl.js';
-import { hi_z_occluder_wgsl, hi_z_wgsl } from './hi-z.wgsl.js';
+import { hi_z_back_wgsl, hi_z_occluder_wgsl, hi_z_wgsl } from './hi-z.wgsl.js';
 import { image_wgsl } from './image.wgsl.js';
 import { postprocessing_wgsl } from './postprocessing.wgsl.js';
 import { spheres_wgsl } from './spheres.wgsl.js';
@@ -118,6 +118,7 @@ const Programs: { [name: string]: WgslProgram } = {
     getUnsupported: (d) => (value(d, 'dPackDepth') ? 'packed depth copies' : undefined),
   },
   'hi-z': { source: hi_z_wgsl, variants: ['compute'] },
+  'hi-z-back': { source: hi_z_back_wgsl, variants: ['compute'] },
   'hi-z-occluder': { source: hi_z_occluder_wgsl, variants: ['compute'] },
   dim: { source: dim_wgsl, variants: ['compute'] },
   'marking-depth': { source: marking_depth_wgsl, variants: ['compute'] },

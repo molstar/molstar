@@ -5,7 +5,9 @@
  */
 
 import { ValueCell } from '@molstar/core/util';
+import { Axes3D } from '@molstar/core/math/geometry/primitives/axes3d';
 import { Sphere3D } from '@molstar/core/math/geometry/primitives/sphere3d';
+import { Vec3 } from '@molstar/core/math/linear-algebra';
 import { ParamDefinition as PD } from '@molstar/core/util/param-definition';
 import type { LodLevelsValue } from '@molstar/graphics/geo/geometry/lod-levels';
 import type { LodFadeBy } from '@molstar/graphics/gl/lod-pixels';
@@ -14,7 +16,7 @@ import { MeshLodFade } from '@molstar/graphics/geo/geometry/mesh/mesh-levels';
 import { ArenaSurface } from '@molstar/graphics/geo/geometry/arena-surface';
 import type { Mesh } from '@molstar/graphics/geo/geometry/mesh/mesh';
 import { calculateInvariantBoundingSphere } from '@molstar/graphics/gl/renderable/util';
-import type { Structure } from '@molstar/model/model/structure';
+import type { Structure, Unit } from '@molstar/model/model/structure';
 import type { VisualQuality } from '@molstar/graphics/geo/geometry/base';
 import { getQualityProps, type QualityProps } from '../../../util.js';
 import type { UnitsLevels } from '../../units-levels-representation.js';
@@ -29,7 +31,7 @@ import type { UnitsLevels } from '../../units-levels-representation.js';
 
 export const SurfaceLevelsParams = {
   lodTolerance: PD.Numeric(
-    0,
+    4,
     { min: 0, max: 8, step: 0.5 },
     {
       description:
@@ -37,7 +39,7 @@ export const SurfaceLevelsParams = {
     },
   ),
   lodFade: PD.Numeric(
-    MeshLodFade,
+    0,
     { min: 0, max: 0.5, step: 0.01 },
     {
       description:
@@ -58,6 +60,10 @@ export const SurfaceLevelsParams = {
   lodRange: PD.Value<readonly [min: number, max: number, level?: number] | undefined>(undefined, { isHidden: true }),
   /** the finest level's grid (Å) of a coarser level (`getSurfaceLevels`): its offset's (`getSurfaceLevelPropsOffset`) */
   lodFinest: PD.Value<number | undefined>(undefined, { isHidden: true }),
+  /** the coarsest level's grid (Å) of every level (`getSurfaceLevels`): their bounds' (`getSurfaceLevelsOutwards`) */
+  lodCoarsest: PD.Value<number | undefined>(undefined, { isHidden: true }),
+  /** whether the coarsest level's grid is what the whole structure affords (quality `auto`), kept by every unit */
+  lodAffords: PD.Value<boolean | undefined>(undefined, { isHidden: true }),
 };
 export type SurfaceLevelsProps = PD.Values<typeof SurfaceLevelsParams>;
 
@@ -113,6 +119,22 @@ export function getSurfaceLevelPropsOffset(
   props: { readonly resolution: number; readonly lodFinest?: number },
 ) {
   return props.lodFinest === undefined ? 0 : getSurfaceLevelOffset(kind, props.resolution, props.lodFinest);
+}
+
+/**
+ * How far (Å) the bounds of a surface of `props` go out for its offset: the farthest any of its levels is drawn out
+ * (`lodCoarsest`: an offset grows with the grid), its own alone where they are not known. One for all levels: an
+ * instance is drawn by the level whose range holds its bounds' nearest point (`cull_level_instance`), so by bounds of
+ * another radius a level it stood between two, drawn by neither (`levels-of-detail.md §1`)
+ */
+export function getSurfaceLevelsOutwards(
+  kind: SurfaceLevelKind,
+  props: { readonly resolution: number; readonly lodFinest?: number; readonly lodCoarsest?: number },
+) {
+  const { lodFinest, lodCoarsest } = props;
+  const own = getSurfaceLevelPropsOffset(kind, props);
+  if (lodFinest === undefined || lodCoarsest === undefined) return Math.max(0, own);
+  return Math.max(0, own, getSurfaceLevelOffset(kind, lodCoarsest, lodFinest));
 }
 
 /**
@@ -208,21 +230,75 @@ export function getMeshVolume(mesh: Mesh, positions: ArrayLike<number> = mesh.ve
   return { volume: Math.abs(volume), area, winding: volume < 0 ? -1 : 1 };
 }
 
-/** Whether every edge of a mesh's triangles is two triangles' (by vertex index): a closed surface, its volume one */
+/**
+ * Whether every edge of a mesh's triangles is two triangles' (by vertex index): a closed surface, its volume one. The
+ * edges in lists by their lower vertex, in typed arrays: a map by both was most of making a large surface
+ */
 export function isMeshClosed(mesh: Mesh) {
   const ix = mesh.indexBuffer.ref.value;
-  const edges = new Map<number, number>();
-  const n = mesh.vertexCount;
-  for (let t = 0, tl = mesh.triangleCount; t < tl; ++t) {
+  const corners = mesh.triangleCount * 3;
+  // each edge two triangles': half as many edges as corners
+  if (corners === 0 || corners % 2 !== 0) return false;
+  const maxEdges = corners / 2;
+  // a vertex's first edge and an edge's next, plus one: 0 none
+  const first = new Int32Array(mesh.vertexCount);
+  const next = new Int32Array(maxEdges);
+  const upper = new Int32Array(maxEdges);
+  const isShared = new Uint8Array(maxEdges);
+  let edges = 0;
+  for (let t = 0; t < corners; t += 3) {
+    let a = ix[t + 2];
     for (let k = 0; k < 3; ++k) {
-      const a = ix[t * 3 + k];
-      const b = ix[t * 3 + ((k + 1) % 3)];
-      const key = Math.min(a, b) * n + Math.max(a, b);
-      edges.set(key, (edges.get(key) ?? 0) + 1);
+      const b = ix[t + k];
+      const lo = a < b ? a : b;
+      const hi = a < b ? b : a;
+      a = b;
+      let e = first[lo];
+      // (`> 0`: an index past the vertices, of a mesh not valid, has none)
+      while (e > 0 && upper[e - 1] !== hi) e = next[e - 1];
+      if (!(e > 0)) {
+        if (edges === maxEdges) return false;
+        upper[edges] = hi;
+        next[edges] = first[lo];
+        first[lo] = ++edges;
+      } else {
+        if (isShared[e - 1]) return false;
+        isShared[e - 1] = 1;
+      }
     }
   }
-  for (const c of edges.values()) if (c !== 2) return false;
-  return edges.size > 0;
+  // none of more than two: as many as that are of two each
+  return edges === maxEdges;
+}
+
+/**
+ * The props a unit's level of `props` is made with: its grid the coarsest the unit holds at most, no finer than the
+ * finest, one for all its levels (they stay in order). A unit holds a grid of two fifths of its thickness: its atoms'
+ * least extent along their own axes, whatever way it is turned. Why: a small unit (a ligand, a short peptide) falls
+ * between the points of an 8 Å grid, its surface empty: gone from afar, and near till a finer level is made. Of a
+ * molecular surface's volume at 1 Å crambin and a DNA strand (21 Å) keep half and a fifth at 8 Å, a ligand (6) and an
+ * ion nothing. The coarsest grid halved, not set: units of one grid are computed in one batch. Not the coarsest level
+ * where that is what the whole structure affords (`lodAffords`). Not held: scattered atoms (a unit of waters), thick
+ * together, thin each
+ */
+export function getUnitLevelProps<P extends Partial<SurfaceLevelsProps> & { readonly resolution: number }>(
+  unit: Unit,
+  props: P,
+): P {
+  const { resolution, lodFinest, lodCoarsest, lodAffords } = props;
+  if (lodFinest === undefined || lodCoarsest === undefined || resolution <= lodFinest) return props;
+  if (lodAffords && resolution === lodCoarsest) return props;
+  const held = getUnitThickness(unit) * 0.4;
+  let most = lodCoarsest;
+  while (most > held && most > lodFinest) most /= 2;
+  return resolution <= most ? props : { ...props, resolution: Math.max(most, lodFinest) };
+}
+
+/** A unit's least extent (Å) along its atoms' principal axes, with their radius, about (carbon's) */
+export function getUnitThickness(unit: Unit) {
+  const size = Axes3D.size(Vec3(), unit.principalAxes.boxAxes);
+  // atoms on a line have no axes across it (not a number)
+  return (Math.min(size[0], size[1], size[2]) || 0) + 2 * 1.7;
 }
 
 /** The levels at most: the grid's spacing and three coarser ones */
@@ -306,7 +382,9 @@ export function getSurfaceLevels<P extends LevelsProps>(
   // one grid: never offset (a finest grid given with the props, or kept from levels before, unused)
   if (resolutions.length === 1) {
     return [
-      props.lodRange || props.lodFinest !== undefined ? { ...props, lodRange: undefined, lodFinest: undefined } : props,
+      props.lodRange || props.lodFinest !== undefined || props.lodCoarsest !== undefined
+        ? { ...props, lodRange: undefined, lodFinest: undefined, lodCoarsest: undefined, lodAffords: undefined }
+        : props,
     ];
   }
   const boundary = (j: number) => (SurfaceLevelError * resolutions[j]) / props.lodTolerance;
@@ -317,6 +395,8 @@ export function getSurfaceLevels<P extends LevelsProps>(
     resolution: r,
     lodRange: [j === 0 ? 0 : boundary(j), j === resolutions.length - 1 ? Infinity : boundary(j + 1), j] as const,
     lodFinest: resolutions[0],
+    lodCoarsest: resolutions[resolutions.length - 1],
+    lodAffords: props.quality === 'auto' ? true : undefined,
   }));
 }
 
@@ -335,6 +415,7 @@ export function getSurfaceLevelCost(props: { resolution: number }) {
 /** Whether the range a level is drawn over, or its band before it (`lodFade`), differs between the props */
 export function isSurfaceLevelChanged(a: SurfaceLevelsProps, b: SurfaceLevelsProps) {
   if (a.lodTolerance !== b.lodTolerance || a.lodFinest !== b.lodFinest || a.lodFade !== b.lodFade) return true;
+  if (a.lodCoarsest !== b.lodCoarsest || a.lodAffords !== b.lodAffords) return true;
   if (!a.lodRange || !b.lodRange) return a.lodRange !== b.lodRange;
   return a.lodRange[0] !== b.lodRange[0] || a.lodRange[1] !== b.lodRange[1];
 }
@@ -345,7 +426,8 @@ export function isSurfaceLevelChanged(a: SurfaceLevelsProps, b: SurfaceLevelsPro
  * made: `setSurfaceLevelDrawn`), its band by `lodFade` and `lodFadeBy` (a target's). The coarsest level drawn over both, a
  * finer one over neither, till set. A coarser
  * level of `kind` drawn at its offset (`getSurfaceLevelPropsOffset`, along its normals in the vertex stage); a mesh
- * made on the CPU where closed (`getMeshLevelOffset`), its bounds out by it; one made on the GPU its maker's bounds
+ * made on the CPU where closed (`getMeshLevelOffset`), its bounds out by it; one made on the GPU, or of levels that are
+ * objects of their own (`lodCoarsest`), its maker's bounds, the same for each (`getSurfaceLevelsOutwards`)
  */
 export function applySurfaceLevel<G extends { readonly lodLevels: ValueCell<LodLevelsValue> }>(
   geometry: G,
@@ -364,7 +446,7 @@ export function applySurfaceLevel<G extends { readonly lodLevels: ValueCell<LodL
       const outwards = offset;
       offset = getMeshLevelOffset(geometry, outwards);
       // the sphere of its vertices (not one set before: made again in place, it is applied again), out by it
-      if (offset !== 0 && outwards > 0) {
+      if (offset !== 0 && outwards > 0 && props.lodCoarsest === undefined) {
         const v = geometry.vertexBuffer.ref.value;
         const sphere = calculateInvariantBoundingSphere(v, geometry.vertexCount, 1);
         geometry.setBoundingSphere(Sphere3D.expand(sphere, sphere, outwards));

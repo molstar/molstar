@@ -40,6 +40,7 @@ import { arraySetAdd } from '@molstar/core/util/array';
 import { degToRad } from '@molstar/core/math/misc';
 import { createInteriorValues, getInteriorParam, updateInteriorValues } from '../interior.js';
 import { getAnimationParam, createAnimationValues, updateAnimationValues } from '../animation.js';
+import { createSiteColorMemberValues, createSiteColorPropValues } from '@molstar/graphics/gl/renderable/site-color';
 
 export interface Mesh {
   readonly kind: 'mesh';
@@ -869,6 +870,8 @@ export namespace Mesh {
       ...color,
       ...marker,
       ...createEmptyLayersMember(),
+      // set by a particle target (`setTargetSiteColor`)
+      ...createSiteColorMemberValues(),
       ...transform,
       ...BaseGeometry.createCountValues(props, counts),
       meta: ValueCell.create(mesh.meta),
@@ -897,6 +900,7 @@ export namespace Mesh {
       uScreenSize: ValueCell.create(props.screenSize),
       ...createInteriorValues(props.interior),
       ...createAnimationValues(props.animation),
+      ...createSiteColorPropValues(),
     };
   }
 

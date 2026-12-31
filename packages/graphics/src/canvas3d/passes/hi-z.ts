@@ -4,29 +4,23 @@
  * @author Alexander Rose <alexander.rose@weirdbyte.de>
  */
 
+import { BackLevels } from './back-levels.js';
+import { FrameOccluder } from './frame-occluder.js';
+import { getViewportRect, HiZLevels } from './hi-z-levels.js';
 import { createRenderBuilder, type PassBuilder } from './pass-builder.js';
 import {
-  type HiZRenderable,
-  createHiZRenderable,
   type HiZOccluderRenderable,
   createHiZOccluderRenderable,
+  setHiZOccluderView,
 } from '@molstar/graphics/gl/compute/hi-z';
 import { type OccluderGrid, usesOccluderGrid } from '@molstar/graphics/gl/occluder-grid';
-import { Clip } from '@molstar/core/util/clip';
-import {
-  ClipStorageVec4s,
-  type ClipStorageValues,
-  getStorageClipVersion,
-  packStorageClipObjects,
-} from '@molstar/graphics/gl/clip-storage';
+import type { ClipStorageValues } from '@molstar/graphics/gl/clip-storage';
 import { projectSphere } from '@molstar/graphics/gl/project-sphere';
 import type { GraphicsContext } from '@molstar/graphics/gl/context';
 import type { Texture } from '@molstar/graphics/gl/texture';
-import { RenderState } from '@molstar/graphics/gl/render-state';
 import { fasterLog2 as _fasterLog2 } from '@molstar/core/math/approx';
 import type { Sphere3D } from '@molstar/core/math/geometry';
 import { Mat4, Vec4 } from '@molstar/core/math/linear-algebra';
-import { Vec2 } from '@molstar/core/math/linear-algebra/3d/vec2';
 import { Vec3 } from '@molstar/core/math/linear-algebra/3d/vec3';
 import { isDebugMode, isTimingMode } from '@molstar/core/util/debug';
 import { ValueCell } from '@molstar/core/util/value-cell';
@@ -37,28 +31,6 @@ import type { DrawPass } from './draw.js';
 import { ParamDefinition as PD } from '@molstar/core/util/param-definition';
 import type { TextureReader } from '@molstar/graphics/gl/texture-reader';
 import type { OcclusionPyramid } from '@molstar/graphics/gl/compute/cell-cull';
-import { createRenderPassAttachments, type RenderPassAttachments } from '@molstar/graphics/gl/render-pass-attachments';
-
-/** The first level's size: the power of two below the viewport's larger side (`setViewport`) */
-export function getHiZLevelZeroSize(width: number, height: number) {
-  const levels = Math.ceil(Math.log(Math.max(width, height, 2)) / Math.log(2));
-  return Math.pow(2, levels - 1);
-}
-
-/**
- * The first level's texel in the drawing buffer's uv (`uInvSize` of the level shaders), of a level `size` across: the
- * level spans the viewport alone, as the tests read it (a rectangle in [0, 1] of the viewport: `occludedIn`,
- * `isOccluded`). Why: stepped by the drawing buffer's size, a viewport framed in it (a panel docked beside the view)
- * had its levels span the drawing buffer, and a sphere was tested against the depth of another part of the screen
- */
-export function getHiZLevelZeroInvSize(
-  out: Vec2,
-  viewport: Viewport,
-  drawingBuffer: { readonly width: number; readonly height: number },
-  size: number,
-) {
-  return Vec2.set(out, viewport.width / drawingBuffer.width / size, viewport.height / drawingBuffer.height / size);
-}
 
 /**
  * Where a stereo camera's right eye begins, in [0, 1] of `viewport`'s width: both eyes enabled, side by side, each of
@@ -76,19 +48,6 @@ export function getStereoSplit(camera: StereoCamera, viewport: Viewport) {
   return l.width / viewport.width;
 }
 
-/** Whether `pyramid` is of `camera`'s eyes as they are (`OcclusionPyramid.second` the right eye's) */
-export function isStereoPyramidOf(pyramid: OcclusionPyramid, camera: StereoCamera) {
-  const { second } = pyramid;
-  if (!second) return false;
-  const { left, right } = camera;
-  return (
-    Mat4.areEqual(pyramid.view, left.view, 0) &&
-    Mat4.areEqual(pyramid.projection, left.projection, 0) &&
-    Mat4.areEqual(second.view, right.view, 0) &&
-    Mat4.areEqual(second.projection, right.projection, 0)
-  );
-}
-
 // avoiding namespace lookup improved performance in Chrome (Aug 2020)
 const v3transformMat4 = Vec3.transformMat4;
 const fasterLog2 = _fasterLog2;
@@ -102,31 +61,9 @@ function orthographicDepthToViewZ(depth: number, near: number, far: number) {
   return depth * (far - near) - far;
 }
 
-/** `rows` (`[start, end)` pairs, in any order) sorted, those that overlap or touch merged */
-function mergeRows(rows: readonly number[]) {
-  const pairs: [number, number][] = [];
-  for (let k = 0; k < rows.length; k += 2) pairs.push([rows[k], rows[k + 1]]);
-  pairs.sort((a, b) => a[0] - b[0]);
-  const merged: number[] = [];
-  for (const [start, end] of pairs) {
-    const n = merged.length;
-    if (n > 0 && start <= merged[n - 1]) merged[n - 1] = Math.max(merged[n - 1], end);
-    else merged.push(start, end);
-  }
-  return merged;
-}
-
 function depthToViewZ(depth: number, near: number, far: number, projection: Mat4) {
   return projection[11] === -1 ? perspectiveDepthToViewZ(depth, near, far) : orthographicDepthToViewZ(depth, near, far);
 }
-
-type LevelData = {
-  texture: Texture;
-  target: RenderPassAttachments;
-  size: Vec2;
-  invSize: Vec2;
-  offset: number;
-}[];
 
 export const HiZParams = {
   enabled: PD.Boolean(false, {
@@ -144,7 +81,11 @@ export const HiZParams = {
   }),
   twoPhase: PD.Boolean(true, {
     description:
-      "GPU occlusion culling catching up within the frame: what the previous frame's depth left out is tested against the frame's depth so far and drawn where visible. Exact while the camera moves; off, what comes into view shows a frame late, or not until the next draw.",
+      "GPU occlusion culling catching up within the frame: what the previous frame's depth left out is tested against the frame's depth so far and drawn where visible. Exact while the camera moves; off, what comes into view shows a frame late.",
+  }),
+  occluderGrid: PD.Boolean(true, {
+    description:
+      "Content with an occluder grid (particles' densities) hides what is behind it also through the gaps between its molecules, by an estimate, and illumination takes from it how crowded hidden space is. Off, only what is drawn hides: exact, and slower for crowded content. WebGPU.",
   }),
   occluderOpticalDepth: PD.Numeric(
     5,
@@ -183,17 +124,18 @@ export class HiZPass {
   private pyramid?: OcclusionPyramid;
   /** the builds of `pyramid` so far (`OcclusionPyramid.version`) */
   private pyramidVersion = 0;
+  /** what is shown now (`setShown`), as the levels being read back were built, and those the CPU test reads */
+  private shown = 0;
+  private nextShown = 0;
+  private testedShown = 0;
 
   private readonly aabb = Vec4();
-  private readonly levelZeroInvSize = Vec2();
   private readonly vp = Vec3();
 
-  private readonly levelData: LevelData = [];
-  /** `minLevel` the `levelData` offsets and `tex` size were computed for */
-  private layoutMinLevel = -1;
+  private readonly levels: HiZLevels;
+  /** those of the farthest back faces (`planBacks`), made with the first */
+  private backs?: BackLevels;
   private readonly reader: TextureReader<Float32Array>;
-  private readonly tex: Texture;
-  private readonly renderable: HiZRenderable;
   private readonly renderBuilder: PassBuilder;
   private readonly supported: boolean;
 
@@ -204,24 +146,15 @@ export class HiZPass {
   private buffer = new Float32Array(0);
   private frameLag = 0;
   private ready = false;
-  /** the camera of the last frame culled by the CPU test (`noteCulled`): its view, projection scale, near and far */
-  private readonly culledView = Mat4();
-  private readonly culledLens = Vec4();
-  /** that frame culled against levels of another view: what came into view hidden by them (`noteCulled`) */
-  private culledStale = false;
-  /** a frame of that camera drawn again once (`takeCatchUp`): not again until the camera moves */
-  private caughtUp = false;
+  /** the last frame was culled by the CPU test against levels of something else than it shows (`noteCulled`) */
+  private isCulledByOthers = false;
   private catchUp = false;
 
   readonly props: HiZProps;
 
   getByteCount() {
     if (!this.supported) return 0;
-    return (
-      this.tex.getByteCount() +
-      this.reader.getByteCount() +
-      this.levelData.reduce((sum, l) => sum + l.texture.getByteCount(), 0)
-    );
+    return this.levels.getByteCount() + this.reader.getByteCount() + (this.backs?.getByteCount() ?? 0);
   }
 
   clear() {
@@ -232,6 +165,7 @@ export class HiZPass {
     this.frameLag = 0;
     this.ready = false;
     this.pyramid = undefined;
+    if (this.backs) this.backs.pyramid = undefined;
 
     if (this.debug) {
       this.debug.rect.style.display = 'none';
@@ -272,24 +206,45 @@ export class HiZPass {
     return this.pyramid === last ? undefined : this.pyramid;
   }
 
-  /** the occluder grid the first level is primed from, its texture (WebGPU; made at the first grid) */
-  private occluder?: OccluderGrid;
-  private occluderTexture?: Texture;
-  private occluderUploaded?: OccluderGrid;
-  /** the rows of the atlas an update wrote (`[start, end)` pairs), a scratch */
-  private occluderRows: number[] = [];
-  /** the slices' atlas of the last grid uploaded: of the next where the same size */
-  private occluderAtlas?: Float32Array;
+  /**
+   * The levels of the farthest back faces drawn so far with `camera` into `packedDepth` (illumination's thickness,
+   * `RenderContext.backOcclusion`), as `planFrame`'s: what lies wholly before them is hidden from behind. The
+   * next frame's first phase tests against them too (`backPyramid`): of the first phase's backs alone, those the second
+   * finds pass it by themselves. Only where objects are culled on the GPU
+   */
+  planBacks(b: PassBuilder, camera: ICamera, packedDepth: Texture, complete: boolean): OcclusionPyramid | undefined {
+    if (!complete || !this.supported || !this.props.gpu || !this.graphics.compute) return undefined;
+    if (this.levels.all.length <= this.props.minLevel) return undefined;
+    this.backs ??= new BackLevels(this.graphics, packedDepth);
+    return this.backs.plan(b, camera, this.viewport, this.props.minLevel, packedDepth);
+  }
 
+  /** The levels `planBacks` last built */
+  get backPyramid(): OcclusionPyramid | undefined {
+    return this.props.gpu ? this.backs?.pyramid : undefined;
+  }
+
+  /**
+   * What is shown now, by its number (`OcclusionPyramid.now`), of the levels built from here on. Levels built before
+   * stay, those of something else: what is tested against them is tested again (`createCulledAgainst`), not in the
+   * meantime drawn with nothing hidden (`clear`), as each frame of a drag or a trajectory would be
+   */
+  setShown(shown: number) {
+    if (shown === this.shown) return;
+    this.shown = shown;
+    if (this.pyramid) this.pyramid = { ...this.pyramid, now: shown, isSettled: false };
+  }
+
+  private occluder?: FrameOccluder;
   private occluderRenderable?: HiZOccluderRenderable;
-  private readonly invViewProjection = Mat4();
-  private readonly viewProjection = Mat4();
 
   /**
    * What the frame's content hides (`OccluderGrid`, a visible object's): the first level primed from it, a texel's
    * depth the nearer of the drawn depth's and where its ray through the grid reaches the occlusion's threshold
-   * (`HiZProps.occluderOpticalDepth`), so the levels hold through the gaps between molecules. `range`: the distances
-   * from the camera plane its content is drawn at (`getOccluderRange`), all by default. WebGPU; none: as drawn
+   * (`HiZProps.occluderOpticalDepth`), so the levels hold through the gaps between molecules. `clip`: the clip values of
+   * the grid's object (a drag's moved cut too, its uniforms the same frame). `range`: the distances from the camera
+   * plane its content is drawn at (`getOccluderRange`), all by default. WebGPU, and not with `HiZProps.occluderGrid`
+   * off; none: as drawn
    */
   setOccluder(
     grid: OccluderGrid | undefined,
@@ -297,114 +252,21 @@ export class HiZPass {
     range: readonly [near: number, far: number] = [0, Infinity],
   ) {
     // WebGPU's program primes the level (WebGL's builds it plain: no grid uploaded there)
-    this.occluder = this.supported && usesOccluderGrid(this.graphics) ? grid : undefined;
-    this.occluderRange = range;
-    // the grid's object's clip objects (its values: a drag's moved cut too, its uniforms the same frame)
-    this.occluderClip = this.occluder ? clip : undefined;
+    const isUsed = !!grid && this.supported && this.props.occluderGrid && usesOccluderGrid(this.graphics);
+    if (isUsed) this.occluder ??= new FrameOccluder(this.graphics);
+    this.occluder?.set(isUsed ? { grid, clip, range } : undefined);
   }
 
-  /** the clip values of the occluder's object (`setOccluder`), and the version of them packed last */
-  private occluderClip?: ClipStorageValues;
-  private occluderClipVersion = '';
-  private occluderRange: readonly [near: number, far: number] = [0, Infinity];
-  private occluderClipPackedOf?: ClipStorageValues;
-  private readonly occluderClipPacked = new Float32Array(Clip.MaxObjectCount * ClipStorageVec4s * 4);
+  /** What `setOccluder` set, none where none is used: illumination reads the same grid (`RenderContext.occluder`) */
+  get frameOccluder(): FrameOccluder | undefined {
+    return this.occluder?.current && this.occluder;
+  }
 
-  /** the occluder renderable for the first level with `grid` uploaded, made where none */
-  private getOccluderRenderable(grid: OccluderGrid) {
-    const [nx, ny, nz] = grid.dimensions;
-    const columns = Math.ceil(Math.sqrt(nz));
-    if (!this.occluderTexture)
-      this.occluderTexture = this.graphics.resources.texture('image-float32', 'r', 'float', 'nearest');
-    if (this.occluderUploaded !== grid) {
-      // the slices along z side by side, `columns` a row
-      const rows = Math.ceil(nz / columns);
-      const width = columns * nx;
-      const height = rows * ny;
-      // an update of the grid uploaded last (its array written in place): its cells' rows alone (a view's step: a few
-      // tiles' of millions of cells), not the atlas again
-      const last = this.occluderUploaded;
-      const atlas0 = this.occluderAtlas;
-      if (
-        grid.update &&
-        last?.density === grid.density &&
-        last.version === grid.update.from &&
-        atlas0?.length === width * height &&
-        this.occluderTexture.loadRows
-      ) {
-        const boxes = grid.update.boxes;
-        const written = this.occluderRows;
-        written.length = 0;
-        for (let k = 0; k < boxes.length; k += 6) {
-          const [x0, y0, z0, x1, y1, z1] = [
-            boxes[k],
-            boxes[k + 1],
-            boxes[k + 2],
-            boxes[k + 3],
-            boxes[k + 4],
-            boxes[k + 5],
-          ];
-          for (let z = z0; z < z1; ++z) {
-            const ox = (z % columns) * nx;
-            const oy = Math.floor(z / columns) * ny;
-            for (let y = y0; y < y1; ++y) {
-              const from = (z * ny + y) * nx;
-              atlas0.set(grid.density.subarray(from + x0, from + x1), (oy + y) * width + ox + x0);
-            }
-            written.push(oy + y0, oy + y1);
-          }
-        }
-        this.occluderTexture.loadRows({ array: atlas0, width, height }, mergeRows(written));
-        this.occluderUploaded = grid;
-      }
-    }
-    if (this.occluderUploaded !== grid) {
-      const rows = Math.ceil(nz / columns);
-      const width = columns * nx;
-      const height = rows * ny;
-      // the last's array where of the same size (a view's steps: a grid each, of millions of cells)
-      const atlas =
-        this.occluderAtlas?.length === width * height
-          ? this.occluderAtlas.fill(0)
-          : (this.occluderAtlas = new Float32Array(width * height));
-
-      for (let z = 0; z < nz; ++z) {
-        const ox = (z % columns) * nx;
-        const oy = Math.floor(z / columns) * ny;
-        for (let y = 0; y < ny; ++y) {
-          atlas.set(grid.density.subarray((z * ny + y) * nx, (z * ny + y + 1) * nx), (oy + y) * width + ox);
-        }
-      }
-      this.occluderTexture.load({ array: atlas, width, height });
-      this.occluderUploaded = grid;
-    }
-    if (!this.occluderRenderable) {
-      this.occluderRenderable = createHiZOccluderRenderable(
-        this.graphics,
-        this.drawPass.depthTextureOpaque,
-        this.occluderTexture,
-      );
-    }
-    const v = this.occluderRenderable.values;
-    ValueCell.update(v.uGridMin, Vec3.copy(v.uGridMin.ref.value, grid.min));
-    ValueCell.update(v.uGridMax, Vec3.copy(v.uGridMax.ref.value, grid.max));
-    ValueCell.update(v.uGridDims, Vec3.set(v.uGridDims.ref.value, nx, ny, nz));
-    ValueCell.updateIfChanged(v.uGridColumns, columns);
-    ValueCell.updateIfChanged(v.uOpticalDepth, this.props.occluderOpticalDepth);
-    // its clip objects packed where they changed (a cut moved: a frame's few floats)
-    const clip = this.occluderClip;
-    // its versions of the object packed last (another object's cells can be of the same versions)
-    const version = clip ? getStorageClipVersion(clip) : '';
-    if (clip !== this.occluderClipPackedOf || version !== this.occluderClipVersion) {
-      this.occluderClipPackedOf = clip;
-      this.occluderClipVersion = version;
-      const data = v.uClipData.ref.value;
-      const packed = this.occluderClipPacked;
-      const count = clip ? packStorageClipObjects(clip, packed) : 0;
-      for (let k = 0; k < data.length; ++k) data[k] = packed[k];
-      ValueCell.update(v.uClipData, data);
-      ValueCell.updateIfChanged(v.uClipCount, count);
-    }
+  /** the renderable of the first level primed by `occluder`, its grid uploaded */
+  private getOccluderRenderable(occluder: FrameOccluder) {
+    const grid = occluder.load();
+    this.occluderRenderable ??= createHiZOccluderRenderable(this.graphics, this.drawPass.depthTextureOpaque, grid);
+    ValueCell.updateIfChanged(this.occluderRenderable.values.uOpticalDepth, this.props.occluderOpticalDepth);
     return this.occluderRenderable;
   }
 
@@ -439,7 +301,7 @@ export class HiZPass {
   ) {
     if (!this.isActive(props, gpuCulling)) return;
     // no viewport yet (`setViewport`): no levels to build or read
-    if (this.levelData.length <= this.props.minLevel) return;
+    if (this.levels.all.length <= this.props.minLevel) return;
     const { pending } = this.graphics.resources;
     if (b.drawing) {
       // draws are skipped while work is pending (e.g. a pipeline compiling), levels missing them would occlude
@@ -470,114 +332,18 @@ export class HiZPass {
     const timing = isTimingMode && b.drawing;
     if (timing) graphics.timer.group('hi-Z');
 
-    if (b.drawing) {
-      graphics.setRenderState(RenderState.Default);
-      graphics.disableScissor();
-    }
     const trackedCount = pending.trackedCount;
 
-    //
-
-    const v = this.renderable.values;
-    const drawingBuffer = graphics.getDrawingBufferSize();
-    // the first level's texel, its span the viewport's (`getHiZLevelZeroInvSize`)
-    const levelZeroInvSize = getHiZLevelZeroInvSize(
-      this.levelZeroInvSize,
-      this.viewport,
-      drawingBuffer,
-      this.levelData[0]?.size[0] ?? 1,
-    );
-
-    const levels = b.drawing ? this.levelData.length : Math.min(this.levelData.length, 2);
     // the first level primed from the occluder grid where there is one (one view: not a stereo pair's)
-    const occluder = this.occluder && this.buildSplit >= 1 ? this.getOccluderRenderable(this.occluder) : undefined;
+    const { frameOccluder } = this;
+    const occluder = frameOccluder && this.buildSplit >= 1 ? this.getOccluderRenderable(frameOccluder) : undefined;
     if (occluder) {
       const o = occluder.values;
-      Mat4.mul(this.viewProjection, this.buildProjection, this.buildView);
-      Mat4.invert(this.invViewProjection, this.viewProjection);
-      ValueCell.update(o.uViewProjection, Mat4.copy(o.uViewProjection.ref.value, this.viewProjection));
-      ValueCell.update(o.uInvViewProjection, Mat4.copy(o.uInvViewProjection.ref.value, this.invViewProjection));
-      // the distance from the camera plane, unscaled as the objects' ranges are (`fadeLod`)
-      const m = this.buildView;
-      const s = -1 / Math.hypot(m[2], m[6], m[10]);
-      ValueCell.update(o.uGridPlane, Vec4.set(o.uGridPlane.ref.value, m[2] * s, m[6] * s, m[10] * s, m[14] * s));
-      const [near, far] = this.occluderRange;
-      ValueCell.update(o.uGridRange, Vec2.set(o.uGridRange.ref.value, near, Math.min(far, 1e30)));
-      ValueCell.update(
-        o.uViewportRect,
-        Vec4.set(
-          o.uViewportRect.ref.value,
-          this.viewport.x / drawingBuffer.width,
-          this.viewport.y / drawingBuffer.height,
-          this.viewport.width / drawingBuffer.width,
-          this.viewport.height / drawingBuffer.height,
-        ),
-      );
+      setHiZOccluderView(o, this.buildView, this.buildProjection);
+      const rect = getViewportRect(o.uViewportRect.ref.value, this.viewport, graphics.getDrawingBufferSize());
+      ValueCell.update(o.uViewportRect, rect);
     }
-    for (let i = 0; i < levels; ++i) {
-      const td = this.levelData[i];
-      b.begin(td.target, { label: 'hi-z' });
-      // the first level the occluder's where primed: its values as the level's
-      const lv = i === 0 && occluder ? occluder.values : v;
-      if (lv !== v) {
-        ValueCell.update(lv.uTexSize, td.size);
-        ValueCell.update(lv.uInvSize, levelZeroInvSize);
-        ValueCell.update(
-          lv.uRect,
-          Vec4.set(
-            lv.uRect.ref.value,
-            this.viewport.x / drawingBuffer.width,
-            this.viewport.y / drawingBuffer.height,
-            this.viewport.width / drawingBuffer.width,
-            this.viewport.height / drawingBuffer.height,
-          ),
-        );
-        ValueCell.update(lv.tPreviousLevel, this.drawPass.depthTextureOpaque);
-        if (b.drawing) {
-          graphics.setViewport(0, 0, td.size[0], td.size[1]);
-          graphics.clear({ color: [0, 0, 0, 0] });
-        }
-        occluder!.update();
-        b.quad(occluder!, RenderState.Default);
-        if (b.drawing && i >= this.props.minLevel) {
-          this.tex.copyFromTexture(td.texture, 0, 0, td.size[0], td.size[1], td.offset, 0);
-        }
-        continue;
-      }
-      ValueCell.update(v.uTexSize, td.size);
-
-      if (i > 0) {
-        ValueCell.update(v.uInvSize, td.invSize);
-        ValueCell.update(v.uRect, Vec4.set(v.uRect.ref.value, 0, 0, 1, 1));
-        ValueCell.update(v.tPreviousLevel, this.levelData[i - 1].texture);
-      } else {
-        // a vector of its own: the cell holds a level's `invSize` after that level, set in place it would change it
-        ValueCell.update(v.uInvSize, levelZeroInvSize);
-        // the level covers the viewport, from its corner in the drawing buffer
-        ValueCell.update(
-          v.uRect,
-          Vec4.set(
-            v.uRect.ref.value,
-            this.viewport.x / drawingBuffer.width,
-            this.viewport.y / drawingBuffer.height,
-            this.viewport.width / drawingBuffer.width,
-            this.viewport.height / drawingBuffer.height,
-          ),
-        );
-        ValueCell.update(v.tPreviousLevel, this.drawPass.depthTextureOpaque);
-      }
-
-      if (b.drawing) {
-        graphics.setViewport(0, 0, td.size[0], td.size[1]);
-        graphics.clear({ color: [0, 0, 0, 0] });
-      }
-      this.renderable.update();
-      b.quad(this.renderable, RenderState.Default);
-
-      if (b.drawing && i >= this.props.minLevel) {
-        this.tex.copyFromTexture(td.texture, 0, 0, td.size[0], td.size[1], td.offset, 0);
-      }
-    }
+    this.levels.draw(b, this.viewport, this.drawPass.depthTextureOpaque, occluder);
 
     //
 
@@ -593,8 +359,8 @@ export class HiZPass {
             }
           : undefined;
       this.pyramid = {
-        texture: this.tex,
-        levelCount: this.levelData.length,
+        texture: this.levels.texture,
+        levelCount: this.levels.all.length,
         minLevel: this.props.minLevel,
         width,
         height,
@@ -604,6 +370,9 @@ export class HiZPass {
         far: this.buildFar,
         second,
         version: ++this.pyramidVersion,
+        now: this.shown,
+        of: this.shown,
+        isSettled: this.pyramid?.of === this.shown,
       };
       if (read && this.props.enabled && !this.reading) {
         // the CPU test reads these levels with this camera once read back (`tick`)
@@ -611,7 +380,9 @@ export class HiZPass {
         this.nextFar = this.buildFar;
         Mat4.copy(this.nextView, this.buildView);
         Mat4.copy(this.nextProjection, this.buildProjection);
-        this.reader.start([this.tex], 0, 0, this.tex.getWidth(), this.tex.getHeight());
+        this.nextShown = this.shown;
+        const { texture } = this.levels;
+        this.reader.start([texture], 0, 0, texture.getWidth(), texture.getHeight());
         this.reading = true;
         this.frameLag = 0;
       }
@@ -658,7 +429,7 @@ export class HiZPass {
       this.ready = true;
 
       // if (isDebugMode) {
-      //     const p = PixelData.flipY(PixelData.create(this.buffer.slice(), this.tex.getWidth(), this.tex.getHeight()));
+      //     const p = PixelData.flipY(PixelData.create(this.buffer.slice(), this.levels.texture.getWidth(), this.levels.texture.getHeight()));
       //     printTextureImage(p, { scale: MinLevel, id: 'hiz', useCanvas: true, pixelated: true });
       // }
 
@@ -666,43 +437,22 @@ export class HiZPass {
       this.far = this.nextFar;
       Mat4.copy(this.view, this.nextView);
       Mat4.copy(this.projection, this.nextProjection);
-      // the last frame culled against older levels (a camera stopped after moving): drawn again with these, once
-      if (this.culledStale) {
-        this.culledStale = false;
-        this.caughtUp = true;
-        this.catchUp = true;
-      }
+      this.testedShown = this.nextShown;
     }
+    if (this.reading) return;
+    // the last frame culled by the levels of others: drawn again with these, by none where they failed to arrive
+    this.catchUp ||= this.isCulledByOthers;
+    this.isCulledByOthers = false;
   }
 
   /**
-   * After a frame culled by the CPU test (`occlusionTest`) with `camera`: whether its levels were of another view. The
-   * test lags behind (levels read back a frame or more later, no second phase), so what came into view is missing in
-   * that frame; with the camera stopped no frame draws it, so the next levels to arrive draw one (`takeCatchUp`), once
-   * a camera pose. The view compared by its matrix and the projection's scale (not a multi-sample's jitter)
+   * After a frame culled by the CPU test (`occlusionTest`): whether its levels were of something else than it shows
+   * (`setShown`). They lag behind (read back a frame or more later, no second phase), so what came into view is missing
+   * in it; with the camera stopped no other frame draws that, so the next levels to arrive draw one (`takeCatchUp`):
+   * that frame's own, or first those of one before it, their read under way as it was drawn
    */
-  noteCulled(camera: Camera) {
-    if (!this.supported || !this.props.enabled) return;
-    const { view, projection, near, far } = camera;
-    const moved =
-      !Mat4.areEqual(this.culledView, view, 0) ||
-      this.culledLens[0] !== projection[0] ||
-      this.culledLens[1] !== projection[5] ||
-      this.culledLens[2] !== near ||
-      this.culledLens[3] !== far;
-    if (moved) {
-      Mat4.copy(this.culledView, view);
-      Vec4.set(this.culledLens, projection[0], projection[5], near, far);
-      this.caughtUp = false;
-    }
-    const stale =
-      this.ready &&
-      (!Mat4.areEqual(this.view, view, 0) ||
-        this.projection[0] !== projection[0] ||
-        this.projection[5] !== projection[5] ||
-        this.near !== near ||
-        this.far !== far);
-    this.culledStale = stale && !this.caughtUp;
+  noteCulled() {
+    this.isCulledByOthers = !!this.occlusionTest && this.ready && this.testedShown !== this.shown;
   }
 
   /** whether a frame is to be drawn again with the levels that arrived (`noteCulled`); taken once */
@@ -752,8 +502,8 @@ export class HiZPass {
     let y0 = 0;
     let y1 = 0;
     for (; ; ++lod) {
-      if (lod >= this.levelData.length) return false;
-      ts = this.levelData[lod].size[0];
+      if (lod >= this.levels.all.length) return false;
+      ts = this.levels.all[lod].size[0];
       x0 = Math.floor(aabb[0] * ts);
       x1 = Math.floor(aabb[2] * ts);
       y0 = Math.floor(aabb[1] * ts);
@@ -761,10 +511,10 @@ export class HiZPass {
       if (x1 - x0 <= 1 && y1 - y0 <= 1) break;
     }
     if (x0 < 0 || y0 < 0 || x1 >= ts || y1 >= ts) return false;
-    const { offset } = this.levelData[lod];
+    const { offset } = this.levels.all[lod];
 
     // the levels side by side at the top of the texture
-    const dw = this.tex.getWidth();
+    const dw = this.levels.texture.getWidth();
     const { buffer } = this;
     for (const y of [y0, y1]) {
       for (const x of [x0, x1]) {
@@ -782,39 +532,10 @@ export class HiZPass {
     height = Math.max(height, 2);
 
     Viewport.set(this.viewport, x, y, width, height);
-    const levels = Math.ceil(Math.log(Math.max(width, height)) / Math.log(2));
-    if (levels === this.levelData.length && this.layoutMinLevel === this.props.minLevel) return;
+    if (!this.levels.define(width, height, this.props.minLevel)) return;
 
-    const { minLevel } = this.props;
-    this.layoutMinLevel = minLevel;
-    this.buffer = new Float32Array(Math.pow(2, levels - minLevel) * Math.pow(2, levels - 1 - minLevel));
-    this.tex.define(Math.pow(2, levels - minLevel), Math.pow(2, levels - 1 - minLevel));
-
-    for (const td of this.levelData) {
-      td.target.destroy();
-      td.texture.destroy();
-    }
-
-    this.levelData.length = 0;
-    for (let i = 0; i < levels; ++i) {
-      const levelSize = Math.pow(2, levels - i - 1);
-      const size = Vec2.create(levelSize, levelSize);
-      const invSize = Vec2.create(1 / levelSize, 1 / levelSize);
-      const texture = this.graphics.resources.texture('image-float32', 'r', 'float', 'nearest');
-      texture.define(levelSize, levelSize);
-      const target = createRenderPassAttachments(this.graphics.resources, [texture]);
-      this.levelData.push({ texture, target, size, invSize, offset: 0 });
-    }
-
-    let offset = 0;
-    for (let i = 0, il = levels; i < il; ++i) {
-      const td = this.levelData[i];
-      if (i >= minLevel) {
-        this.levelData[i].offset = offset;
-        offset += td.size[0];
-      }
-    }
-
+    const { texture } = this.levels;
+    this.buffer = new Float32Array(texture.getWidth() * texture.getHeight());
     this.clear();
   }
 
@@ -902,7 +623,7 @@ export class HiZPass {
 
   private showBuffer(lod: number) {
     if (!this.canDebug(this.debug)) return;
-    if (lod >= this.levelData.length || lod < this.props.minLevel) {
+    if (lod >= this.levels.all.length || lod < this.props.minLevel) {
       this.debug.container.style.display = 'none';
       return;
     }
@@ -910,8 +631,8 @@ export class HiZPass {
     const {
       offset,
       size: [tw, th],
-    } = this.levelData[lod];
-    const dw = this.tex.getWidth();
+    } = this.levels.all[lod];
+    const dw = this.levels.texture.getWidth();
 
     const data = new Uint8ClampedArray(tw * th * 4);
     data.fill(255);
@@ -967,13 +688,10 @@ export class HiZPass {
     this.clear();
 
     this.reader.dispose();
-    this.tex.destroy();
-    this.renderable.dispose();
-
-    for (const td of this.levelData) {
-      td.target.destroy();
-      td.texture.destroy();
-    }
+    this.levels.destroy();
+    this.backs?.destroy();
+    this.occluderRenderable?.dispose();
+    this.occluder?.dispose();
   }
 
   constructor(
@@ -1000,8 +718,7 @@ export class HiZPass {
 
     this.supported = true;
     this.reader = reader;
-    this.tex = graphics.resources.texture('image-float32', 'r', 'float', 'nearest');
-    this.renderable = createHiZRenderable(graphics, this.drawPass.depthTextureOpaque);
+    this.levels = new HiZLevels(graphics, this.drawPass.depthTextureOpaque);
 
     if (isDebugMode && canvas) {
       this.initDebug(canvas);

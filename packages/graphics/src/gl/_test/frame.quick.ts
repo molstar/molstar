@@ -39,6 +39,7 @@ async function createFrameCase(backend: 'webgl' | 'webgpu', drawLists = true) {
           width: Size,
           height: Size,
           // the device probes these by drawing and reading back, which a stub can't: as a GPU has them
+          drawsInBundles: true,
           fragDepthInBundles: true,
           viewportOutsideTarget: true,
         });

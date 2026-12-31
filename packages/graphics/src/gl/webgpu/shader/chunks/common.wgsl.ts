@@ -118,6 +118,13 @@ fn calcDepth(pos: vec3<f32>) -> f32 {
     return clipZW.x / clipZW.y;
 }
 
+// the depth an impostor's emissive render is tested with against the one its color render stored: before it by the
+// rounding two programs may differ in, or a thin one drops some of its own pixels; relative, as the depth is about
+// \`near / z\`. Not the inside's and the caps', ordered by less than that
+fn emissiveDepth(depth: f32, interior: bool) -> f32 {
+    return select(min(1.0, depth * (1.0 + 0.000002)), depth, interior);
+}
+
 /**
  * The direction of an octahedral encoding (\`oct-normals.ts\`), not normalized (the callers normalize): the lower
  * hemisphere folded back, branchless

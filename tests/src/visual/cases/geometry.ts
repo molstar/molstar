@@ -2,6 +2,7 @@
  * Copyright (c) 2026 mol* contributors, licensed under MIT, See LICENSE file for more info.
  *
  * @author Alexander Rose <alexander.rose@weirdbyte.de>
+ * @author David Sehnal <david.sehnal@gmail.com>
  */
 
 import { Text } from '@molstar/graphics/geo/geometry/text/text';
@@ -28,6 +29,7 @@ import {
   shapeRepr,
   sphereGrid,
   sphereSitesGrid,
+  splatHaze,
   splatSphere,
   splatSphereSog,
   textLabels,
@@ -43,6 +45,7 @@ import {
   volumeRepr,
 } from '../scenes/volume.js';
 import { SegmentRepresentationProvider } from '@molstar/graphics/repr/volume/segment';
+import { BallAndStickRepresentationProvider } from '@molstar/graphics/repr/structure/representation/ball-and-stick';
 import { exampleStructure, globuleStructure, helixStructure, structureRepr } from '../scenes/structure.js';
 import { GaussianSurfaceRepresentationProvider } from '@molstar/graphics/repr/structure/representation/gaussian-surface';
 import { BlobSurfaceRepresentationProvider } from '@molstar/graphics/repr/structure/representation/blob-surface';
@@ -535,6 +538,26 @@ export const GeometryCases: VisualTestCase[] = [
     scene: async () => [await shapeRepr('cylinders', cylinderStar(4), { size: 0.4 })],
   },
   {
+    id: 'geometry/cylinders/ball-and-stick-levels',
+    description:
+      '1cbs over three unit cells receding from the camera, ball & stick with levels: balls and sticks near, solid ' +
+      'spheres far, no gaps between.',
+    requires: Impostor,
+    camera: {
+      target: Vec3.create(70, 25, 40),
+      position: Vec3.create(-45, 40, 75),
+      up: Vec3.create(0, 1, 0),
+      radius: 100,
+      radiusMax: 200,
+    },
+    scene: async ({ graphics }) => {
+      const model = await exampleStructure('1cbs_updated.cif');
+      const cells = StructureSymmetry.buildSymmetryRange(model, Vec3.create(0, 0, 0), Vec3.create(2, 0, 0));
+      const props = { visuals: ['element-sphere', 'intra-bond'], lodPixelSize: 3, sticksUntil: 0.4 };
+      return [await structureRepr(graphics, BallAndStickRepresentationProvider, await cells.run(), props as {})];
+    },
+  },
+  {
     id: 'geometry/points/square',
     view: ObliqueView,
     scene: async () => [
@@ -641,6 +664,30 @@ export const GeometryCases: VisualTestCase[] = [
       'The splat sphere as SOG read in place (version 3): positions, scales, rotations, colors and opacities decoded by the shaders, a palette of view-dependent color of degree 2.',
     view: ObliqueView,
     scene: async (ctx) => [await shapeRepr('splats', splatSphereSog(ctx.graphics, 300, 4, 0.07, 2))],
+  },
+  {
+    id: 'geometry/gaussian-splats/light',
+    description:
+      'Splats that add light, three channels each through its window and color, a sphere in their middle hiding the light behind it.',
+    requires: Impostor,
+    view: ObliqueView,
+    scene: async () => [
+      await shapeRepr('splats', splatHaze(900, 4), {
+        props: {
+          light: {
+            name: 'on',
+            params: {
+              channels: [
+                { window: [0, 0.8], color: Color(0x30ff80) },
+                { window: [0.1, 1], color: Color(0x6070ff) },
+                { window: [0.2, 0.9], color: Color(0xff8020) },
+              ],
+            },
+          },
+        },
+      }),
+      await shapeRepr('sphere', sphereGrid(1, 1), { size: 1.6 }),
+    ],
   },
   {
     id: 'geometry/gaussian-splats/highlight-select',

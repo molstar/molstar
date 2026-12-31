@@ -1,5 +1,7 @@
 {
   "why": "The specs a design's In the specs rows name by key. pending: designs whose spec sections are written by the lanes that build them (only shrinks).",
-  "specs": {},
+  "specs": {
+    "plugin/security": "packages/struct/plugin/_spec/security.md"
+  },
   "pending": []
 }

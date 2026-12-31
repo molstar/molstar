@@ -1,0 +1,513 @@
+:root {
+  color-scheme: light;
+  --paper: #f6f7fb;
+  --ink: #17203a;
+  --dim: #5a6480;
+  --line: #d5daea;
+  --fold: #93a7cf;
+  --holds: #4a63a0;
+  --imatinib: #e8562a;
+  --imatinib-ink: #c03e14;
+  --ponatinib: #0c9384;
+  --ponatinib-ink: #0a7569;
+  --lost: #a0249b;
+  /* where the picture is on a slide that has one */
+  --from: 44%;
+}
+* {
+  box-sizing: border-box;
+}
+/* every size is of the screen, so the talk is the same on a laptop and on a wall */
+body {
+  margin: 0;
+  height: 100vh;
+  overflow: hidden;
+  background: var(--paper);
+  color: var(--ink);
+  font:
+    400 min(1.85vw, 3.3vh) / 1.4 "Avenir Next",
+    "Segoe UI",
+    system-ui,
+    sans-serif;
+}
+main {
+  position: absolute;
+  inset: 0;
+}
+h1,
+h2,
+p,
+ol,
+figure {
+  margin: 0;
+  padding: 0;
+}
+h1,
+h2 {
+  font-weight: 700;
+  letter-spacing: -0.02em;
+  line-height: 1.08;
+  text-wrap: balance;
+}
+h1 {
+  font-size: 3.5em;
+}
+h2 {
+  font-size: 2.1em;
+}
+p {
+  text-wrap: pretty;
+}
+a {
+  color: inherit;
+  text-underline-offset: 0.2em;
+}
+.imatinib {
+  color: var(--imatinib-ink);
+}
+.ponatinib {
+  color: var(--ponatinib-ink);
+}
+.lost {
+  color: var(--lost);
+}
+
+.slide {
+  position: absolute;
+  inset: 0;
+  padding: 3em 3.2em 3.6em;
+  visibility: hidden;
+}
+.slide.now {
+  visibility: visible;
+}
+.words {
+  position: relative;
+  z-index: 2;
+  width: calc(var(--from) - 2em);
+  height: 100%;
+  display: flex;
+  flex-direction: column;
+  justify-content: center;
+  gap: 1em;
+}
+.cover p {
+  font-size: 1.25em;
+  color: var(--dim);
+  max-width: 22em;
+}
+.wide {
+  display: flex;
+  flex-direction: column;
+  justify-content: center;
+  gap: 1.6em;
+}
+.wide > p {
+  max-width: 44em;
+}
+.slide footer {
+  position: absolute;
+  left: 4.6em;
+  right: 14em;
+  bottom: 1.8em;
+  font-size: 0.7em;
+  color: var(--dim);
+  z-index: 2;
+}
+
+/* the one picture lies over the still of the slide that has it */
+#picture,
+.still {
+  position: absolute;
+  inset: 0 0 0 var(--from);
+}
+.still {
+  width: calc(100% - var(--from));
+  height: 100%;
+  object-fit: contain;
+}
+/* what a picture cuts off fades into the slide beside the words */
+#picture,
+.still {
+  mask-image: linear-gradient(to right, transparent, #000 14%);
+}
+#picture {
+  opacity: 0;
+  pointer-events: none;
+}
+[data-live="yes"] #picture {
+  opacity: 1;
+  pointer-events: auto;
+  transition: opacity 0.3s;
+}
+[data-live="yes"] .still {
+  opacity: 0;
+  transition: opacity 0.3s;
+}
+
+nav {
+  position: absolute;
+  right: 2em;
+  bottom: 1em;
+  z-index: 3;
+  display: flex;
+  align-items: center;
+  gap: 0.4em;
+  color: var(--dim);
+  font-size: 0.8em;
+  font-variant-numeric: tabular-nums;
+}
+nav button {
+  font: inherit;
+  color: inherit;
+  background: none;
+  border: 0;
+  border-radius: 0.4em;
+  min-width: 2.2em;
+  min-height: 2.2em;
+  cursor: pointer;
+}
+nav button:hover:not(:disabled) {
+  background: var(--line);
+  color: var(--ink);
+}
+nav button:disabled {
+  opacity: 0.35;
+  cursor: default;
+}
+:focus-visible {
+  outline: 2px solid var(--holds);
+  outline-offset: 2px;
+}
+
+/* what the speaker says, on N */
+aside {
+  display: none;
+}
+.with-notes .now aside {
+  display: block;
+  position: absolute;
+  z-index: 4;
+  left: 3.6em;
+  right: 3.6em;
+  bottom: 3.6em;
+  padding: 0.8em 1.2em;
+  border-radius: 0.6em;
+  background: var(--ink);
+  color: #fff;
+  font-size: 0.9em;
+}
+.with-notes .now aside :is(b, span) {
+  color: inherit;
+}
+
+svg {
+  display: block;
+  width: 100%;
+  overflow: visible;
+}
+svg text {
+  fill: var(--dim);
+  font-size: 19px;
+}
+#swap svg {
+  max-height: 46vh;
+}
+#swap .nine {
+  fill: var(--fold);
+}
+#swap .other {
+  fill: #e3b35a;
+}
+#swap .becomes,
+#swap .lead {
+  fill: none;
+  stroke: var(--dim);
+  stroke-width: 2;
+}
+#swap .ph {
+  fill: var(--ink);
+  font-weight: 600;
+}
+#swap .gene {
+  text-anchor: middle;
+  font-size: 22px;
+}
+#survival svg {
+  max-height: 48vh;
+}
+#survival .axis {
+  stroke: var(--line);
+  stroke-width: 2;
+}
+#survival .bar {
+  fill: #c3cce3;
+}
+#survival .now .bar {
+  fill: var(--imatinib);
+}
+#survival .value {
+  fill: var(--ink);
+  font-size: 30px;
+  font-weight: 700;
+}
+#survival .now .value {
+  fill: #fff;
+}
+#survival .years {
+  text-anchor: middle;
+}
+
+.letters {
+  display: grid;
+  gap: 0.9em;
+}
+.letters div {
+  display: grid;
+  grid-template-columns: 7em max-content 3em max-content;
+  align-items: center;
+  gap: 1.4em;
+}
+.letters div:first-child {
+  grid-template-columns: 7em 11.5em 3em max-content;
+}
+.letters small {
+  font-size: 1em;
+  color: var(--dim);
+}
+.letters span {
+  font:
+    400 2.6em / 1.2 ui-monospace,
+    "SF Mono",
+    Menlo,
+    Consolas,
+    monospace;
+  letter-spacing: 0.06em;
+  color: #8a93ab;
+}
+.letters b {
+  color: var(--ink);
+}
+.letters b.lost {
+  color: var(--lost);
+}
+.letters i {
+  height: 2px;
+  background: var(--dim);
+  position: relative;
+}
+.letters i::after {
+  content: "";
+  position: absolute;
+  right: 0;
+  top: -4px;
+  width: 8px;
+  height: 8px;
+  border: solid var(--dim);
+  border-width: 2px 2px 0 0;
+  transform: rotate(45deg);
+}
+
+#potency {
+  font-size: 0.72em;
+  line-height: 1.2;
+  font-variant-numeric: tabular-nums;
+}
+#potency :is(button, .scale) {
+  display: grid;
+  grid-template-columns: 7.4em 1fr 3.4em;
+  gap: 0.8em;
+  align-items: center;
+  width: 100%;
+  font: inherit;
+  text-align: left;
+  color: inherit;
+  background: none;
+  border: 0;
+  border-radius: 0.3em;
+  padding: 0.24em 0.4em;
+}
+#potency :is(button:hover, .lit) {
+  background: #e3e8f5;
+}
+#potency b {
+  font-weight: 500;
+}
+#potency span {
+  text-align: right;
+}
+#potency i {
+  position: relative;
+  height: 1px;
+  background: var(--line);
+}
+#potency button i::after {
+  content: "";
+  position: absolute;
+  left: var(--at);
+  top: -0.42em;
+  width: 0.85em;
+  height: 0.85em;
+  margin-left: -0.42em;
+  border-radius: 50%;
+  background: var(--holds);
+}
+#potency .lost b {
+  font-weight: 700;
+}
+#potency .lost i::after {
+  background: var(--lost);
+}
+#potency .other i::after {
+  background: none;
+  border: 2px solid var(--dim);
+}
+#potency .other {
+  color: var(--dim);
+}
+#potency .scale {
+  color: var(--dim);
+}
+#potency .scale i {
+  height: 1em;
+  background: none;
+}
+#potency u {
+  position: absolute;
+  left: var(--at);
+  transform: translateX(-50%);
+  text-decoration: none;
+  font-style: normal;
+}
+
+ol {
+  list-style: none;
+  counter-reset: n;
+  display: grid;
+  gap: 1.2em;
+  max-width: 44em;
+}
+ol li {
+  font-size: 1.15em;
+  padding-left: 2em;
+  position: relative;
+  counter-increment: n;
+}
+ol li::before {
+  content: counter(n);
+  position: absolute;
+  left: 0;
+  color: var(--holds);
+  font-weight: 700;
+}
+ol b {
+  display: block;
+}
+
+/* a phone: the picture above, the words below */
+@media screen and (max-aspect-ratio: 1 / 1) {
+  body {
+    font-size: clamp(15px, 3.6vw, 26px);
+  }
+  .slide {
+    padding: 1.6em 1.4em 4.5em;
+    overflow: auto;
+  }
+  h1 {
+    font-size: 2.4em;
+  }
+  h2 {
+    font-size: 1.65em;
+  }
+  .words {
+    width: auto;
+    height: auto;
+    padding-top: 44vh;
+    justify-content: flex-start;
+    pointer-events: none;
+  }
+  .words :is(a, button) {
+    pointer-events: auto;
+  }
+  #picture,
+  .still {
+    mask-image: linear-gradient(#000 86%, transparent);
+    inset: 0 0 auto;
+    width: 100%;
+    height: 44vh;
+  }
+  #mutants .words {
+    padding-top: 30vh;
+  }
+  #mutants .still,
+  body:has(#mutants.now) #picture {
+    height: 30vh;
+  }
+  .slide footer {
+    position: static;
+    margin-top: 1.4em;
+  }
+  .letters div,
+  .letters div:first-child {
+    grid-template-columns: max-content 1.6em max-content;
+    gap: 0.5em;
+  }
+  .letters small {
+    grid-column: 1 / -1;
+  }
+  .letters span {
+    font-size: 1.6em;
+    letter-spacing: 0;
+  }
+  nav {
+    left: 0;
+    right: 0;
+    bottom: 0;
+    padding: 0.4em;
+    justify-content: center;
+    background: var(--paper);
+    font-size: 1em;
+  }
+}
+
+/* on paper, or as a PDF: every slide a page, with its still and what is said */
+@media print {
+  @page {
+    size: 13.333in 7.5in;
+    margin: 0;
+  }
+  body {
+    height: auto;
+    overflow: visible;
+    font-size: 17pt;
+    print-color-adjust: exact;
+    -webkit-print-color-adjust: exact;
+  }
+  main {
+    position: static;
+  }
+  .slide {
+    position: relative;
+    inset: auto;
+    height: 7.5in;
+    visibility: visible;
+    break-after: page;
+  }
+  .still {
+    opacity: 1 !important;
+  }
+  #picture,
+  nav {
+    display: none;
+  }
+  #swap svg,
+  #survival svg {
+    max-height: 3.4in;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  * {
+    transition: none !important;
+  }
+}

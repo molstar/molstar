@@ -1,7 +1,9 @@
 {
   "molstar-view.js": 1800,
+  "first picture": 2000,
   "molstar-seq.js": 800,
-  "molstar-view.global.js": 3200,
+  "molstar-view.global.js": 3400,
+  "molstar-view.light.global.js": 2250,
   "types": {
     "molstar-view.d.ts": 45,
     "molstar-mvs.d.ts": 100,

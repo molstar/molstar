@@ -9,8 +9,9 @@
   manager. Only names that exist.
 - **Its `mount` has the feature `Sequence`**, so `mountSequence('letters', view)` works on a view made the plain way. It
   is imported by its own entry (`@molstar/struct-plugin/features/sequence`): from `/default` every feature was in the
-  start (1,685 kB, not 1,181). The band and Seq\* load at the first `mountSequence`; in the script they are 185 kB. The
-  build refuses chunks that import each other: a class was there too late ("S is not a constructor").
+  start (1,685 kB, not 1,181). The band and Seq\* load at the first `mountSequence` (`config.sequence.onDemand`); in the
+  script they are 185 kB. The build refuses chunks that import each other: a class was there too late ("S is not a
+  constructor").
 - `seq.ts`: the module `build/view/molstar-seq.js`, a sequence alone (letters, a SeqViewSpec), no structure code. No
   script of it; the plain script has the fuller `mountSequence`.
 - `index.ts`: the module, and npm's entry: with `panels()` too.
@@ -43,7 +44,22 @@ probe `molstar?.Viewer`. The classic viewer's script makes a new global; it take
 
   About 15 merged files did not run (a cycle between them).
 
+- **`build/view/first-picture.json`**: the files that a scene's first picture loads, the module's own first, for a page
+  to name (`<link rel="modulepreload">`; `molstar-app pack --layout modules` does). Why: the late ones are else found in
+  waves; named, the picture is there 0.5 to 0.8 s sooner at 10 and 30 Mbit/s, 2 s at 1.6, with nothing more to load.
+  Made by each build from `first-picture.json` beside `budgets.json`, the late modules by their sources, which
+  `node scripts/first-picture.mjs` records in Chrome; the build fails where one of them is gone. **It has no graphics
+  backend, no particles and no `@molstar/struct-plugin/default`**: the build fails where one comes in (`NotFirst`,
+  `scripts/view-distribution.mjs`). Why: one import of `/default` in the parts' scene loaded every feature and both
+  backends for each picture. Of particles their list is there still: selections and themes name its type.
+- **`build/view/first-picture-backends.json`**: what it loads besides, `webgpu` and `webgl`, by what the browser has
+  (`navigator.gpu`), which only the page knows: `molstar-app` writes a line of script that names one. Measured in Chrome
+  (1cbs, gzipped, `mount('view', structure(…))`): 1,843 kB in 87 files with WebGPU, 1,795 in 86 with WebGL2, from 2,082
+  in 109 with either; at 10 Mbit/s, 40 ms, the picture some 70 ms sooner.
+
 - `build/view/molstar-view.global.js`: one file, since a second cannot be found from a zip or a disk.
+- `build/view/molstar-view.light.global.js`: the same names without the sequence viewer, particles and WebGPU (2,129 kB
+  gzipped, from 3,180): `scripts/esbuild/light.mjs`, why in the app builder's `_spec`, Size.
 - **`jsdelivr`, `unpkg`** in `package.json` name the plain script: an address with no path (`npm/molstar@6…` in a
   `<script src>`) would otherwise be npm's entry, whose imports no page can follow.
 - `budgets.json`: gzipped kB of what each starts with; the build fails over it. Loose, raised without asking.

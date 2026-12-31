@@ -230,7 +230,9 @@ async function setup(gizmos: GizmoBinding<number>, position: Vec3, options?: Giz
 describe.skipIf(!WebGPU.module)('gizmos in the overlay layer on WebGPU', () => {
   afterAll(async () => (await shared)?.dispose());
 
-  it('picks a handle inside the structure, at its size on screen, and not one faded edge-on', async () => {
+  it('picks a handle inside the structure, at its size on screen, and not one faded edge-on', {
+    tags: ['medium'],
+  }, async () => {
     // looking at the atom along the diagonal of x and z
     const { canvas, controller, pickAt, groupAt } = await setup(binding(), Vec3.create(30, 0, 30));
     try {

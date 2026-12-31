@@ -132,6 +132,13 @@ interface Scene extends Object3D {
    */
   updateChangedMembers: (keepBoundingSphere: boolean) => boolean;
   /**
+   * What is drawn, by a number: advances where that changes but by the view or a mark (objects shown, hidden, added,
+   * removed, updated, a member's geometry another), not by what culls and draws write into the objects drawn. What hid
+   * others may not any more, so what a view culled against the depth drawn before is kept for the same number only
+   * (`OcclusionPyramid.now`)
+   */
+  readonly contentVersion: number;
+  /**
    * A view about to be culled and drawn told the objects that go by it (`Renderable.tellView`), and what they changed
    * of their members updated (`updateChangedMembers`): drawn so in this view's frame, not from the next (`levels-of-detail.md §1`)
    */
@@ -142,8 +149,12 @@ interface Scene extends Object3D {
    * wait for (`levels-of-detail.md §5`)
    */
   whenViewMade: () => Promise<boolean> | undefined;
+  /** another number once more of what `whenViewMade` waits for is made (`Renderable.getViewMadeCount`) */
+  getViewMadeCount: () => number;
   /** what earlier views wanted made let go (`Renderable.letGoViewMade`); none: nothing to let go */
   letGoViewMade: () => Promise<void> | undefined;
+  /** the visible objects' finest levels made and kept until released (`Renderable.holdFinest`) */
+  holdFinest: () => { readonly made: Promise<void>; readonly release: () => void };
   add: (o: GraphicsRenderObject) => void; // GraphicsRenderable
   remove: (o: GraphicsRenderObject) => void;
   commit: (maxTimeMs?: number) => boolean;
@@ -175,8 +186,13 @@ interface Scene extends Object3D {
   readonly hasOpaque: boolean;
   /** Is `true` if any primitive renderable has animation enabled */
   readonly hasAnimation: boolean;
-  /** Is `true` if any visible primitive renderable is gaussian splats (drawn by a pass of their own) */
+  /**
+   * Is `true` if any visible primitive renderable is gaussian splats that cover (drawn by a pass of their own, back to
+   * front)
+   */
   readonly hasGaussianSplats: boolean;
+  /** Is `true` if any visible primitive renderable is gaussian splats that add light (`SplatLightPass`) */
+  readonly hasSplatLight: boolean;
 }
 
 namespace Scene {
@@ -227,6 +243,7 @@ namespace Scene {
     let hasOpaque = false;
     let hasAnimation = false;
     let hasGaussianSplats = false;
+    let hasSplatLight = false;
 
     const object3d = Object3D.create();
     const { view, position, direction, up } = object3d;
@@ -317,6 +334,7 @@ namespace Scene {
       }
       renderables.length = 0;
       viewTold.length = 0;
+      viewMade.length = 0;
       primitives.length = 0;
       volumes.length = 0;
       renderableMap.clear();
@@ -360,6 +378,8 @@ namespace Scene {
 
     /** the visibility of the renderables last synced (`DrawTable.visibleVersion` of all renderables) */
     let visibleVersion = -1;
+    /** the updates of objects but by their marks (`Scene.contentVersion`) */
+    let contentUpdates = 0;
 
     /**
      * `r` of `slot` updated: not again by the next `updateChanged` unless changed after it. What the update writes
@@ -484,10 +504,14 @@ namespace Scene {
     function calculateHasGaussianSplats() {
       const slots = visiblePrimitiveSlots();
       const { bits } = primitivesTable;
+      hasGaussianSplats = false;
+      hasSplatLight = false;
       for (let i = 0, il = slots.length; i < il; ++i) {
-        if (bits[slots[i] * DrawRow.Stride + DrawRow.Facts] & DrawFact.GaussianSplats) return true;
+        const facts = bits[slots[i] * DrawRow.Stride + DrawRow.Facts];
+        if (facts & DrawFact.SplatLight) hasSplatLight = true;
+        else if (facts & DrawFact.GaussianSplats) hasGaussianSplats = true;
       }
-      return false;
+      hasGaussianSplatsDirty = false;
     }
 
     function calculateHasAnimation() {
@@ -529,7 +553,8 @@ namespace Scene {
         if (
           globals.dColorMarker === values.dColorMarker &&
           globals.dLightCount === values.dLightCount &&
-          globals.dLinearColor === values.dLinearColor
+          globals.dLinearColor === values.dLinearColor &&
+          (globals.dEnvironment ?? 'off') === (values.dEnvironment ?? 'off')
         ) {
           return;
         }
@@ -538,6 +563,7 @@ namespace Scene {
           ValueCell.updateIfChanged(r.values.dColorMarker, values.dColorMarker);
           ValueCell.updateIfChanged(r.values.dLightCount, values.dLightCount);
           ValueCell.updateIfChanged(r.values.dLinearColor, values.dLinearColor);
+          ValueCell.updateIfChanged(r.values.dEnvironment, values.dEnvironment ?? 'off');
           r.update();
         }
       },
@@ -553,6 +579,7 @@ namespace Scene {
             updateSlot(renderablesTable.getSlot(renderables[i]), renderables[i]);
           }
         }
+        contentUpdates += 1;
         updated(keepBoundingSphere);
       },
       updateChanged(keepBoundingSphere) {
@@ -567,13 +594,21 @@ namespace Scene {
         const { objects } = renderablesTable;
         const slots = renderablesTable.takeChanged((slot) => !!objects[slot]?.memberCells);
         if (slots.length === 0) return false;
+        // not where culls and draws alone wrote the objects' own values (a buffer grown): what is drawn is the same
+        if (slots.some((slot) => renderablesTable.hasChangedMembers(slot))) contentUpdates += 1;
         for (let i = 0, il = slots.length; i < il; ++i) updateSlot(slots[i], objects[slots[i]], true);
         updated(keepBoundingSphere);
         return true;
       },
+      get contentVersion() {
+        renderablesTable.refresh();
+        return contentUpdates + renderablesTable.drawnVersion;
+      },
       tellView(cameraPlane, frustum, lod) {
         if (viewTold.length === 0) return;
+        const { valuesEpoch } = renderablesTable;
         for (let i = 0, il = viewTold.length; i < il; ++i) viewTold[i].tellView!(cameraPlane, frustum, lod);
+        if (renderablesTable.valuesEpoch !== valuesEpoch) contentUpdates += 1;
         if (!renderablesTable.hasChanged) return;
         const { objects } = renderablesTable;
         const slots = renderablesTable.takeChanged((slot) => !!objects[slot]?.memberCells);
@@ -589,6 +624,11 @@ namespace Scene {
         }
         return waits && Promise.all(waits).then((made) => made.includes(true));
       },
+      getViewMadeCount() {
+        let count = 0;
+        for (const r of viewMade) count += r.getViewMadeCount?.() ?? 0;
+        return count;
+      },
       letGoViewMade() {
         const waits: Promise<void>[] = [];
         for (const r of viewMade) {
@@ -596,6 +636,15 @@ namespace Scene {
           if (gone) waits.push(gone);
         }
         return waits.length > 0 ? Promise.all(waits).then(() => {}) : undefined;
+      },
+      holdFinest() {
+        const holds = viewMade.filter((r) => r.state.visible && r.holdFinest).map((r) => r.holdFinest!());
+        return {
+          made: Promise.all(holds.map((h) => h.made)).then(() => {}),
+          release: () => {
+            for (const h of holds) h.release();
+          },
+        };
       },
       add: (o: GraphicsRenderObject) => commitQueue.add(o),
       remove: (o: GraphicsRenderObject) => commitQueue.remove(o),
@@ -685,11 +734,12 @@ namespace Scene {
         return hasAnimation;
       },
       get hasGaussianSplats() {
-        if (hasGaussianSplatsDirty) {
-          hasGaussianSplats = calculateHasGaussianSplats();
-          hasGaussianSplatsDirty = false;
-        }
+        if (hasGaussianSplatsDirty) calculateHasGaussianSplats();
         return hasGaussianSplats;
+      },
+      get hasSplatLight() {
+        if (hasGaussianSplatsDirty) calculateHasGaussianSplats();
+        return hasSplatLight;
       },
     };
   }

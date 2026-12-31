@@ -83,7 +83,7 @@ describe('a lazy panel whose chunk fails', () => {
 
   it('the sequence alone on an element (`mountSequenceBand`): the same, gone with its dispose', async () => {
     const el = document.createElement('div');
-    const band = mountSequenceBand({} as never, el);
+    const band = mountSequenceBand({ models: {} } as never, el);
     await settle();
     await settle();
     expect(el.textContent).toContain('The sequence could not load');

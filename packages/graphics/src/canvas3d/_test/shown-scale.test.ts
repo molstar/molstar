@@ -2,6 +2,7 @@
  * Copyright (c) 2026 mol* contributors, licensed under MIT, See LICENSE file for more info.
  *
  * @author David Sehnal <david.sehnal@gmail.com>
+ * @author Alexander Rose <alexander.rose@weirdbyte.de>
  */
 
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
@@ -69,6 +70,7 @@ async function setup(count = 1) {
   const graphics = createWebGPUContext(device, {
     width: Size,
     height: Size,
+    drawsInBundles: true,
     fragDepthInBundles: true,
     viewportOutsideTarget: true,
   });
@@ -274,6 +276,7 @@ describe('an image of a view', () => {
       pixels: uniforms.uPixelRatio.ref.value,
       cssHeight: uniforms.uCssHeight.ref.value,
       drawnCssHeight: uniforms.uDrawnCssHeight?.ref.value,
+      layerScale: uniforms.uLayerScale.ref.value,
       overlay: overlay.mock.lastCall![2],
       canvasHeight: reach.mock.lastCall![2].canvasHeight,
     };
@@ -282,13 +285,31 @@ describe('an image of a view', () => {
     return read;
   }
 
+  /** the Å a CSS pixel covers per Å from the camera of a view `height` CSS pixels high */
+  const layerScale = (height: number) =>
+    expect.closeTo((2 * Math.tan(s.views[0].canvas.camera.state.fov / 2)) / height, 6);
+
   it('twice the canvas draws fixed-size labels and gizmos twice the pixels, their share of the canvas', async () => {
     const at1 = await image(Size);
-    expect(at1).toEqual({ pixels: 1, cssHeight: Size, drawnCssHeight: Size, overlay: 1, canvasHeight: Size });
+    expect(at1).toEqual({
+      pixels: 1,
+      cssHeight: Size,
+      drawnCssHeight: Size,
+      layerScale: layerScale(Size),
+      overlay: 1,
+      canvasHeight: Size,
+    });
     const at2 = await image(2 * Size);
     // a CSS pixel is `size / cssHeight` of the image's
     expect((2 * Size) / at2.cssHeight).toBe(2);
-    expect(at2).toEqual({ pixels: 2, cssHeight: Size, drawnCssHeight: 2 * Size, overlay: 2, canvasHeight: Size });
+    expect(at2).toEqual({
+      pixels: 2,
+      cssHeight: Size,
+      drawnCssHeight: 2 * Size,
+      layerScale: layerScale(Size),
+      overlay: 2,
+      canvasHeight: Size,
+    });
   });
 
   it('counts by the laid-out height of a scaled view, its tiles too', async () => {
@@ -299,6 +320,7 @@ describe('an image of a view', () => {
       pixels: 1,
       cssHeight: 2 * Size,
       drawnCssHeight: 2 * Size,
+      layerScale: layerScale(2 * Size),
       overlay: 1,
       canvasHeight: 2 * Size,
     });

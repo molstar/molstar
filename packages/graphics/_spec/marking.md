@@ -9,6 +9,16 @@ Hover and selection mark parts of what is drawn: a marker an element, an object'
 - **A marker an element** (`tMarker`, a byte an element or an instance); an object's `markerAverage` (the share of
   marked entries) and `markerStatus` (0 none, a bit pattern everywhere, -1 mixed) stand for the layer where they can
   (`uMarker`). Why: the scene reads only whether the average is above 0 (the pass) and whether it is 1 (dimming).
+- **No layer until something is marked**: `createMarkers` gives zeros shared by all layers (`getSharedZeros`, never
+  written, let go with the last that reads them); `Visual.mark` gives a layer an array of its own as it first writes to
+  it, kept until `createMarkers` is called again. A merged object is laid out with one element where no member has its
+  own, and with every member's part at the first that gets one; that layer stays until the object is laid out again, its
+  bytes on the GPU also after. An object not merged holds its zeros on the GPU (an expanded one reads them where a copy
+  is marked). On the page store the same ([particle-store.md](particle-store.md) §4). Why: a byte an instance a layer,
+  90 MB on the GPU and as much in the page for the yeast cell's three, for a scene nothing is marked in.
+- **Bindings as if it were made** (`DataArray.expected`): the merged object's layers go to the data pages they are in
+  with the markers made, and one that would not fit is refused at once. Why: another layout is another program, so an
+  object would be missing for some frames as something of it is first marked.
 - **A mark costs what it marks**: `Visual.mark` applies an action by ranges and reads the ranges alone; it counts the
   marked instances by range where the layer has `markerInstanceCounts`.
 - **The average from a count where kept**: a layer that carries `markedCount` (its marked entries) has it kept by
@@ -26,8 +36,8 @@ Hover and selection mark parts of what is drawn: a marker an element, an object'
 - **A gap narrower than the edge is closed** (`MarkingParams.closeGaps`, on by default): a sample is marked where marked
   coverage lies within two `uEdgeScale` steps on both sides of it, along either axis (half covered counts), before the
   edge is read; wider gaps keep an edge on each side, and the fill is not closed. It reads up to three `uEdgeScale`
-  steps out of the pixel: past the target's border the reads clamp, and in a target shared by views a neighbouring
-  view's mask may be read. Why: two edges across a narrower gap merge into one line, a lattice between marked parts.
+  steps out of the pixel, clamped to the view's sides ([effects.md](effects.md) §5). Why: two edges across a narrower
+  gap merge into one line, a lattice between marked parts.
 - **An edge where an unmarked occluder crosses a mark** (`MarkingParams.occluderEdges`, on by default): where two
   opposite samples are both marked and one is hidden (the mask's green) and the other not, an edge of the visible
   sample's kind, at full strength, its inner side the visible mark's (`innerEdgeFactor`). Why: the outline of what is
@@ -41,3 +51,21 @@ Hover and selection mark parts of what is drawn: a marker an element, an object'
   classic UI's settings panel, Marking). Why on: the outline of what is seen of a mark is closed and single; why
   switchable: a viewer may keep the plain edge (a thin unmarked part between marked ones, outlined only without the
   closing).
+
+## 3. What hides a mark
+
+- **The scene's depth is read, not drawn again** (`MarkingPass.getSceneDepth`): the base image's opaque depth and, where
+  unmarked transparent objects are less transparent than `transparentThreshold`, its front transparent layer. With
+  illumination these are the depths of the traced input, for all the iterations that add to it. Why: drawn again, the
+  scene costs a hover as much as one of the image's own passes over it; read, a quad.
+- **Drawn again only where that depth lacks something or holds too much**: no depth texture (packed), direct volumes,
+  transparent objects that hide marks or are dimmed and no transparent layer drawn, dimming over shifted samples (the
+  farthest of four texels erodes the silhouettes), and with illumination the debug or pointer helpers on (they draw into
+  the input's depth, and would hide marks).
+- **Shifted by the jitter it was drawn with** (`opaqueDepthJitter`): a sample of the layer reads the depth where its own
+  jitter puts the pixel, the farthest of the four texels around. A traced input has its sample's jitter. Why: edges of
+  what is in front would be up to a pixel off in every sample.
+- **An image's marks take each sample with the input of its jitter, a canvas's one an iteration.** Read unshifted, the
+  depth hides a mark to the pixel. Why not on a canvas: with 32 iterations and 4 samples its marks would stay jagged for
+  24 frames; edges of what is in front are up to a pixel off in 3 of the 4, as without illumination and as of marks made
+  at rest.

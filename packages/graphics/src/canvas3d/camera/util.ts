@@ -1,10 +1,10 @@
 /**
- * Copyright (c) 2018-2021 mol* contributors, licensed under MIT, See LICENSE file for more info.
+ * Copyright (c) 2018-2026 mol* contributors, licensed under MIT, See LICENSE file for more info.
  *
  * @author Alexander Rose <alexander.rose@weirdbyte.de>
  */
 
-import type { Mat4 } from '@molstar/core/math/linear-algebra/3d/mat4';
+import { Mat4 } from '@molstar/core/math/linear-algebra/3d/mat4';
 import { Vec3 } from '@molstar/core/math/linear-algebra/3d/vec3';
 import { Vec4 } from '@molstar/core/math/linear-algebra/3d/vec4';
 
@@ -57,4 +57,27 @@ export function cameraUnproject(out: Vec3, point: Vec3 | Vec4, viewport: Viewpor
   out[1] = 1 - (2 * py) / height;
   out[2] = 2 * pz - 1;
   return Vec3.transformMat4(out, out, inverseProjectionView);
+}
+
+const tmpViewToTarget = Mat4();
+
+/**
+ * `projection` onto the whole of a target of `width` × `height` pixels instead of onto `viewport`, the part of it a view
+ * draws in: what a full-screen pass turns the target's uv into positions of the view with, and back
+ */
+export function getTargetProjection(
+  out: Mat4,
+  projection: Mat4,
+  viewport: Viewport,
+  width: number,
+  height: number,
+): Mat4 {
+  const { x, y, width: w, height: h } = viewport;
+  const m = Mat4.setIdentity(tmpViewToTarget);
+  m[0] = w / width;
+  m[5] = h / height;
+  // the viewport's y goes down, clip space's up
+  m[12] = (2 * x + w) / width - 1;
+  m[13] = 1 - (2 * y + h) / height;
+  return Mat4.mul(out, m, projection);
 }

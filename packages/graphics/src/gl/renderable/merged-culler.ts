@@ -5,8 +5,15 @@
  */
 
 import type { ClassCount } from '../drawn-levels.js';
+import { getLodDistances } from '../lod-range.js';
 import { Clip } from '@molstar/core/util/clip';
-import { ClipStorageVec4s, getCullClipCount, getInstanceClipCount, packStorageClipObjects } from '../clip-storage.js';
+import {
+  ClipStorageVec4s,
+  createCullClipVersion,
+  getCullClipCount,
+  getInstanceClipCount,
+  packStorageClipObjects,
+} from '../clip-storage.js';
 import { ValueCell } from '@molstar/core/util';
 import { isDebugMode } from '@molstar/core/util/debug';
 import { Mat4 } from '@molstar/core/math/linear-algebra/3d/mat4';
@@ -32,27 +39,35 @@ import {
   IsoClasses,
   AutoItemClass,
   getItemClassSizes,
+  getWorkgroupSegments,
   createHiZValues,
   setHiZValues,
 } from '../compute/cell-cull.js';
+import { createInstanceGroups, InstanceGroupKernels } from '../compute/instance-groups.js';
 import { StoreClasses } from '../compute/paged-stages.js';
 import { getDispatchSize } from '../compute/prefix-sum.js';
 import {
   createSceneCellBuilder,
+  getCellClasses,
   getSceneGrid,
+  PlacedCells,
   type SceneCellBuilder,
   SceneCellKernels,
   type SceneGrid,
 } from '../compute/scene-cells.js';
 import { type CulledPoseExpander, CulledPosesKernels, createCulledPoseExpander } from '../compute/culled-poses.js';
 import { createU32RunWriter, type U32RunWriter, U32RunsKernels } from '../compute/u32-runs.js';
+import { createPoseHolder, type PoseHolder } from '../compute/pose-sets.js';
+import { createCulledAgainst } from '../compute/culled-against.js';
+import { createViewRest } from '../compute/view-rest.js';
+import { createCullReads, type CullKind, getCullKind, type ReadRange } from '../compute/latest-reads.js';
 import { IndirectRecordBytes, type MultiDrawBaseData } from '../render-item.js';
 import { getGhostLevel, getItemListPattern, getPatternDrawCount, type ItemIndexPattern } from '../quad-indices.js';
 import type { GraphicsResources } from '../context.js';
 import {
   type CullBatch,
-  LevelSpreadLeast,
-  LevelSpreadMost,
+  getLevelSpreadLeast,
+  getLevelSpreadMost,
   type LodLevelsValue,
   getGhostLevels,
   GhostFarLevel,
@@ -61,11 +76,14 @@ import {
   LodView,
   LodWholeCount,
   hasLevelBandByPart,
+  type InstanceCut,
 } from '../renderable.js';
-import { type CulledValues, type Merged, type MergeRecord, type MergedSegments } from './merged.js';
+import type { CulledValues } from './culled-schema.js';
+import { type Merged, type MergeRecord, type MergedSegments } from './merged.js';
 import { getObjectTransforms, getTransformParts, hasInstanceCells, type TransformValues } from '../transform-parts.js';
 import {
   CulledData,
+  type CulledDataLayout,
   CulledSegmentVec4s,
   getCulledSegmentData,
   getCulledSegmentViews,
@@ -75,6 +93,8 @@ import { getStageClassOf } from './paged-stage-rows.js';
 import { type DrawnBoundsValues, getDrawnBoundingSphere } from './util.js';
 import type { InstanceGrid } from '@molstar/core/math/geometry/instance-grid';
 import { InstanceTransforms } from '@molstar/core/math/geometry/instance-transforms';
+import { SerialInstances } from '../serial-instances.js';
+import { SortedArray } from '@molstar/core/data/int/sorted-array';
 
 /**
  * How often cullers split their cells (`layouts`), moved them as their grids moved (`moves`), built them again for
@@ -88,18 +108,24 @@ export const MergedCullerCounts = { layouts: 0, moves: 0, rows: 0, poses: 0, lev
  * guaranteed limit; the instances `writeCulledData` writes at a time; the instances a
  * scene cell holds on average (`getSceneGrid`: the cells cost a thread each, an instance in a culled cell skips its
  * own test; every instance of a drawn cell is tested again, its sphere and the pyramid, so the cells' size decides the
- * work skipped, not what is drawn); whether small surfaces and items are drawn by class (`IsoClasses`, `getItemClassSizes`); the slots of an object's
+ * work skipped, not what is drawn); the instances from which on they are tested by groups before each is
+ * (`instance-groups.ts`); the share of its list's copies, one in so many, an object has at least to hold its
+ * cells with the poses (`placeCells`); whether small surfaces and items are drawn by class (`IsoClasses`, `getItemClassSizes`); the slots of an object's
  * regions from which on those of its levels but the coarsest are smaller than their instances (`RegionRoom`), and the
- * least slots of those. Tests lower them to split small dispatches and writes, to make many cells and small regions, and
- * draw without classes to compare
+ * least slots of those; whether objects of the same poses hold them once (`pose-sets.ts`). Tests lower them to split
+ * small dispatches and writes, to make many cells and small regions, and draw without classes or with poses of their own
+ * to compare
  */
 export const MergedCullerLimits = {
   maxWorkgroupsPerDimension: 65535,
   dataBlockInstances: 1 << 18,
   sceneCellInstances: 32,
+  groupedInstances: 3 << 20,
+  sharedCellsShare: 4,
   isoClasses: true,
   regionSlots: 1 << 22,
   regionLeast: 256,
+  sharePoses: true,
 };
 
 /**
@@ -126,7 +152,7 @@ const moveScratch = Mat4();
  * GPU culling of a merged render object by the cells of its members' instance grids: per
  * frame (`dispatch`, before the passes) the cells tested and the indices of the drawn ones' instances
  * written into regions (`sCulledIndices`), a region per level and segment, drawn by an indirect record per level and
- * segment (`getLists`); the culled programs read each instance's data by its index (`CulledSchema`, `CulledData`).
+ * segment (`getLists`); the culled programs read each instance's data by what they hold (`CulledSchema`, `CulledData`).
  * Members without a grid are a cell of all their instances. The indices end with all instances in their own order
  * (`identityBase`): views not culled on the GPU (a scaled model, another view of the frame) draw the CPU culling's
  * lists shifted to it. A large object's regions have room for every instance at the coarsest level alone
@@ -145,6 +171,15 @@ export interface MergedCuller {
   /** the first instance of the identity region: past the regions' buffer's end (no memory), or an order's buffer's first */
   readonly identityBase: number;
   /**
+   * by segment what the slots of its instances are above their numbers (u32, wrapping: `CulledData`), what draws of the
+   * identity region add to them; none: the same, or an order's (its buffer holds slots)
+   */
+  readonly slotDeltas?: Uint32Array;
+  /** advances as `slotDeltas` changes: draws made by them no longer hold */
+  readonly slotsVersion?: number;
+  /** by the slot of an instance (what the regions hold) its segment, as they are now; none: the slots are the instances' numbers */
+  readonly getSegmentOfSlot?: () => ((slot: number) => number) | undefined;
+  /**
    * The identity region's instances in `order` (slot `k` instance `order[k]`, all instances once), in place of their
    * own: the CPU culling's lists then ranges of that order (members' grids built after the data, in its order); none:
    * their own order again. Kept through layouts of the same instance count, written where the layout is current
@@ -159,6 +194,8 @@ export interface MergedCuller {
   sync: (observedOnly?: boolean) => void;
   /** advanced by `sync` where the layout or the instances changed, and by a dispatch where the clip objects did */
   readonly dataVersion: number;
+  /** the groups of instances the last phase looked at (`instance-groups.ts`), none without: for tests */
+  readCulledGroups?: () => Promise<number | undefined>;
   /** whether the kernels are ready (compiled), their compile started where not (tracked as pending work) */
   areKernelsReady: () => boolean;
   /**
@@ -179,15 +216,24 @@ export interface MergedCuller {
     twoPhase?: boolean,
     /**
      * the view's whatever the object (the raster's split and the ghost before the object's own conditions): what a
-     * cull shared by several objects is of (a page store's)
+     * cull shared by several objects is of (a page store's); no `ghost`: as the last cull had it (another view of a
+     * frame, `Renderable.prepareCullView`)
      */
-    shared?: { readonly raster?: MergedRasterParams; readonly ghost: boolean },
+    shared?: { readonly raster?: MergedRasterParams; readonly ghost?: boolean },
+    /**
+     * the kind of the view, none: by `shared` and `lod` (`getCullKind`): what its cull counted taken in by it; one but a
+     * frame's is not told its owner (`paged.wants`) but by `whenTold`
+     */
+    kind?: CullKind,
   ) => boolean;
+  /** a page store's: `Renderable.cutsCopies` */
+  readonly cutsCopies?: (cut: InstanceCut) => boolean;
   /**
-   * its lists another view's than its last `dispatch`'s: a cull it shares with other objects (a page store's) ran
-   * for another view since; dispatched again before it is drawn
+   * The view its lists are of (`LodView.version`), 0: none. The last `dispatch`'s while what that read is the same: the
+   * object's data, its clip objects, its transient transform; of a page store's object also while the cull it shares
+   * with others is of that view. Drawn by in that view alone, dispatched again before another or none is
    */
-  readonly viewLost?: boolean;
+  readonly view: number;
   /**
    * a page store's: the records of its last cull (a primed view's, `Renderer.primeView`) read back and told its owner
    * (`paged.wants`), not by a cull after it as a frame's; settles once done: whether they were told (not where read of other segments); none: told already
@@ -196,11 +242,15 @@ export interface MergedCuller {
   /** the records of its last cull as not told (`whenTold` tells them again) */
   forgetTold?: () => void;
   /**
-   * the segments' nearest instances the last cull drew (`MergedWants.drawn`): `version` another with each cull, `read`
-   * their distances by segment (Infinity: none drawn; `InstanceCopySchema.nearest`), copied where it is called: before
-   * the next cull, after which both phases of the last are in
+   * the segments' nearest instances the last cull drew (`MergedWants.drawn`): `version` another with each cull; `range`
+   * what holds them, both its phases', until the next cull, `getDistances` of what is read there their distances by
+   * segment (Infinity: none drawn; `InstanceCopySchema.nearest`)
    */
-  readonly nearest?: { readonly version: number; read(): Promise<Float32Array> };
+  readonly nearest?: {
+    readonly version: number;
+    readonly range: ReadRange;
+    getDistances(data: ArrayBuffer): Float32Array;
+  };
   /** whether the last `dispatch` culled the ghost */
   readonly ghostDispatched: boolean;
   /**
@@ -223,7 +273,7 @@ export interface MergedCuller {
   getSecondLists: (levels: readonly MultiDrawBaseData[], withRaster?: boolean) => MultiDrawBaseData[];
   /** per level its indirect list, with the uniforms of the level lists of the CPU culling (`levels`) */
   getLists: (levels: readonly MultiDrawBaseData[], withRaster?: boolean) => MultiDrawBaseData[];
-  /** the instances (by their index, `CulledRegionAnyLevel`) the records of `list` draw, where it is one of classes */
+  /** the instances (as the regions hold them, `CulledRegionAnyLevel`) the records of `list` draw, where it is one of classes */
   getClassIndices?: (list: MultiDrawBaseData) => StorageBuffer | undefined;
   /** the first phase's instances the records of `list` draw, by segment, where it is one of classes counted so */
   getClassCounts?: (list: MultiDrawBaseData) => { counts: StorageBuffer; of: ClassCount[] } | undefined;
@@ -246,7 +296,7 @@ export interface MergedCuller {
 export interface MergedRasterInput {
   /** the regions' instance indices (`sCulledIndices`) */
   readonly indices: StorageBuffer;
-  /** the instances' data (`CulledData`): the transforms' affine rows first, three vec4s an instance */
+  /** the instances' data (`CulledData`), read by them */
   readonly data: StorageBuffer;
   readonly records: StorageBuffer;
   /** the second phase's records (`MergedCuller.dispatchSecond`, which may grow them: read after it), as `records` */
@@ -331,11 +381,11 @@ export interface MergedRasterParams {
 
 /**
  * Whether a sphere at distance `d` of radius `r` may hold instances at the level from `min` to `max`, over their
- * spread (`LevelSpread`: the kernels' level by an instance's distance times its factor): the CPU's predictions of the
+ * spread `spread` (`LodView.spread`: the kernels' level by an instance's distance times its factor): the CPU's predictions of the
  * records, a record left out where a kernel writes an instance a hole
  */
-export function mayReachLevel(d: number, r: number, min: number, max: number) {
-  return !((d + r) * LevelSpreadMost < min || (d - r) * LevelSpreadLeast > max);
+export function mayReachLevel(d: number, r: number, min: number, max: number, spread: number) {
+  return !((d + r) * getLevelSpreadMost(spread) < min || (d - r) * getLevelSpreadLeast(spread) > max);
 }
 
 /** Whether `v` (a plane's vec4) is `plane` */
@@ -364,47 +414,71 @@ export const MergedCullKernels: readonly KernelRequest[] = [
   { code: CellCullKernel, schema: CellCullSchema },
   { code: InstanceCopyKernel, schema: InstanceCopySchema },
   { code: CullArgsKernel, schema: CullArgsSchema },
+  ...InstanceGroupKernels,
   ...SceneCellKernels,
   ...CulledPosesKernels,
   ...U32RunsKernels,
 ];
 
 /**
- * The transforms of `values` (`n` instances) by their encoding (`getTransformParts`: rows of matrices, or poses read
- * by index), `aInstance`, each instance's segment and each segment's groups (`segments`, as `aSegment` holds them per
- * instance) as `CulledData`, into `data` (grown where it is too small): written a block at a time, not composed into
- * one array first (millions of instances); the poses' slots expanded on the GPU (`expander`), and the words that are
- * runs (`CulledDataLayout.runs`: slot words, `aInstance`, segment indices) written there (`runWriter`), submitted before
+ * `layout` (`getDataLayout`) into `data`, grown where it is too small: written a block at a time, not composed into one
+ * array first (millions of instances); the poses' slots expanded on the GPU (`expander`), and the words that are runs
+ * (`CulledDataLayout.runs`: slot words, `aInstance`, segment indices) written there (`runWriter`), submitted before
  */
 function writeCulledData(
+  layout: CulledDataLayout,
   data: ValueCell<StorageBuffer>,
   ensure: (cell: ValueCell<StorageBuffer>, bytes: number) => void,
-  values: TransformValues & { readonly aInstance: ValueCell<unknown> },
-  segments: MergedSegments,
-  n: number,
   expander: CulledPoseExpander,
   runWriter: U32RunWriter,
   /** the poses changed alone (`isPosesChange`): their slots written, the rest of the data as it is */
   posesOnly = false,
+  /** whether the data as it is holds no slot words nor `aInstance` (`CulledDataLayout.serial`) */
+  wasSerial = false,
 ) {
-  const tSegment = (values as { tSegment?: ValueCell<{ array: Float32Array }> }).tSegment?.ref.value;
-  const layout = CulledData.layout(
-    getTransformParts(values, n),
-    values.aInstance.ref.value as Uint32Array,
-    segments,
-    getCulledSegmentData(segments, tSegment),
-    n,
-    MergedCullerLimits.dataBlockInstances,
-  );
   ensure(data, layout.vec4s * 16);
   const buffer = data.ref.value;
-  if (!posesOnly) {
+  // laid out otherwise (a matrix that is no similarity): all of it
+  if (!posesOnly || layout.serial !== wasSerial) {
     layout.write((d, o) => buffer.write(d, o), { poses: false, runs: false });
     runWriter.write(buffer, layout.runs, dispatchItems);
   }
   expander.expand(layout, buffer, dispatchItems);
 }
 
+/**
+ * The transforms of `values` (`n` instances) by their encoding (`getTransformParts`: rows of matrices, or poses read
+ * by index), `aInstance`, each instance's segment and each segment's row (`rows`: `getCulledSegmentData`) as `CulledData`
+ */
+function getDataLayout(
+  values: TransformValues & { readonly aInstance: ValueCell<unknown> },
+  segments: MergedSegments,
+  rows: Float32Array,
+  n: number,
+) {
+  return CulledData.layout(
+    getTransformParts(values, n),
+    SerialInstances.getOrder(values.aInstance),
+    segments,
+    rows,
+    n,
+    MergedCullerLimits.dataBlockInstances,
+  );
+}
+
+/** Whether the poses of `layout` are each all instances of a segment, in the segments' order (those without left out) */
+function isBySegment({ poseSlots }: CulledDataLayout, { count, instanceBases, instanceCounts }: MergedSegments) {
+  let k = 0;
+  for (let s = 0; s < count; ++s) {
+    if (instanceCounts[s] === 0) continue;
+    const p = poseSlots[k++];
+    if (!p || p.base !== 2 * instanceBases[s] || p.ids !== instanceCounts[s]) return false;
+  }
+  return k === poseSlots.length;
+}
+
+/** the byte offset of the rows in a holder's data (`PoseHolder.data`): after the header */
+const HeldRowsOffset = 16;
 /** rows this near written by one write (`writeRows`): a write costs about as much as their bytes */
 const NearRows = 32;
 const EmptyInt = new Int32Array(0);
@@ -454,6 +528,8 @@ export function createMergedCuller(
   const createBuffer = (bytes: number, label: string) => compute.createBuffer(Math.max(16, bytes), label);
   const buffer = (label: string) => ValueCell.create(createBuffer(16, label));
   const instanceCells = buffer('culled instance cells');
+  /** whether `instanceCells` are those held with the poses (`PoseHolder.holdCells`), by slot, not its own by instance */
+  let hasSharedCells = false;
   const segmentData = buffer('culled segment data');
   const cellSpheres = buffer('culled cell spheres');
   const cellLevels = buffer('culled cell levels');
@@ -476,7 +552,7 @@ export function createMergedCuller(
   const isoIndices = (values as { isoIndices?: ValueCell<StorageBuffer> }).isoIndices;
   const hasIsoClasses = MergedCullerLimits.isoClasses && indexed && tellsNearest && !!isoIndices;
   /**
-   * items drawn by class too, quads (spheres, points) and tubes (their points), in an object of `AutoItemClass` members
+   * items drawn by class too, quads (spheres, cylinders, points) and tubes (their points), in an object of `AutoItemClass` members
    * on, as on the page store (`particle-store.md` §2): a class's items one indexed draw by the shared indices (a
    * level's pattern's) from item 0, a copy's member's items from its first (`segmentClassItems`), those past its count
    * not drawn
@@ -529,6 +605,7 @@ export function createMergedCuller(
     uLevels2: ValueCell.create(Mat4()),
     uLevelCount: levelCountCell,
     uLevelRanges: levelRangesCell,
+    uLevelSpread: ValueCell.create(0),
     uCellCount: ValueCell.create(0),
     ...createHiZValues(createEmptyHiZ(resources)),
     uClipObjectCount: ValueCell.create(0),
@@ -543,10 +620,14 @@ export function createMergedCuller(
   const emptyHiZ = cellValues.tHiZ.ref.value;
   // the sphere tests' uniforms shared with the cells' kernel (the same cells, set once per dispatch)
   const { uCellCount: _, cellSpheres: __, cellLevels: ___, ...sphereTestValues } = cellValues;
+  const uPhase = ValueCell.create(0);
+  const groups = createInstanceGroups(compute, { ...sphereTestValues, uPhase });
   const copyValues = {
     ...sphereTestValues,
+    ...groups.values,
     uInstanceCount: ValueCell.create(0),
     uSegmentCount: ValueCell.create(0),
+    uWorkgroupBase: ValueCell.create(0),
     uLodView: ValueCell.create(Vec4()),
     uRasterRadius: ValueCell.create(0),
     uRasterScale: ValueCell.create(0),
@@ -555,7 +636,9 @@ export function createMergedCuller(
     uRasterOrtho: ValueCell.create(0),
     uRasterLevels: ValueCell.create(0),
     uClipInstance: ValueCell.create(0),
-    uPhase: ValueCell.create(0),
+    uPhase,
+    uSharedCells: ValueCell.create(0),
+    uDrawnBit: ValueCell.create(31),
     instanceCells,
     cellLevels,
     counters,
@@ -573,7 +656,7 @@ export function createMergedCuller(
     uRecordWords: ValueCell.create(words),
     uClassBase: ValueCell.create(0),
     uClassWords: ValueCell.create(wordsOfClass),
-    uPhase: copyValues.uPhase,
+    uPhase,
     uCapacityBase: copyValues.uCapacityBase,
     segmentData,
     counters,
@@ -605,11 +688,12 @@ export function createMergedCuller(
     return true;
   };
 
-  /** replaces the buffer of `cell` by one of at least `bytes` where it is smaller */
+  /** replaces the buffer of `cell` by one of at least `bytes` where it is smaller, named as it */
   const ensure = (cell: ValueCell<StorageBuffer>, bytes: number) => {
     if (cell.ref.value.byteLength >= bytes) return;
+    const { label = 'merged culling' } = cell.ref.value;
     cell.ref.value.destroy();
-    ValueCell.update(cell, createBuffer(bytes, 'merged culling'));
+    ValueCell.update(cell, createBuffer(bytes, label));
   };
 
   let instanceCount = 0;
@@ -630,10 +714,10 @@ export function createMergedCuller(
   let levelRooms = new Uint32Array(0);
   /**
    * per level and segment, then per level and class, then per raster region and segment, the most instances a cull
-   * read back had (`readCounts`)
+   * read back had (`offerCounts`)
    */
   let needed = new Uint32Array(0);
-  /** regions to be laid out again at the next dispatch (`readCounts`) */
+  /** regions to be laid out again at the next dispatch (`offerCounts`) */
   let growPending = false;
   let chunkCapacity = 0;
   /** whether the layout has raster regions (from the first dispatch with raster parameters on) */
@@ -684,8 +768,7 @@ export function createMergedCuller(
   const splitPlacements: Mat4[] = [];
   const splitTransforms: number[] = [];
   const splitBounds: number[] = [];
-  /** the cells' grids (`layoutCells`); the cells built on the GPU at the next dispatch where pending */
-  let sceneGrid: SceneGrid | undefined;
+  /** the cells laid out and built on the GPU at the next dispatch (`placeCells`) */
   let cellsPending = false;
   /** `segmentScales` of the split's instances, what a move scales */
   let splitScales = new Float32Array(0);
@@ -743,6 +826,8 @@ export function createMergedCuller(
         segmentLevelCounts[s * MaxCullLevels + j] =
           count === LodWholeCount ? Math.max(0, segmentDraws[s] - first) : count;
         segmentLevelFirsts[s * MaxCullLevels + j] = first;
+        // drawn nowhere at a level of no triangles: not listed there, nor at the coarsest for want of room there
+        if (segmentLevelCounts[s * MaxCullLevels + j] === 0) segmentRows[o + 8 + j] = 0;
       }
     }
     segmentSpheres[s] = member.boundingSphere.ref.value;
@@ -803,9 +888,13 @@ export function createMergedCuller(
     // then the levels' targets and the regions' rooms (`layoutClasses`, `layoutRegions`)
     const levels = Math.max(1, levelCount);
     const roomVec4s = Math.ceil(((2 * levels + 1) * segmentCount + levels * levelClasses) / 4);
-    ensure(segmentData, (getCapacityBase() + (hasRooms() ? roomVec4s : 0)) * 16);
+    // last the segments the kernels' workgroups start in
+    workgroupBase = getCapacityBase() + (hasRooms() ? roomVec4s : 0);
+    const workgroups = Math.ceil(instanceCount / InstanceCopyKernel.workgroupSize[0]);
+    ensure(segmentData, (workgroupBase + Math.ceil((workgroups + 1) / 2)) * 16);
     segmentDataCopy = getSegmentData();
     segmentData.ref.value.write(segmentDataCopy);
+    writeWorkgroups();
     syncClip(true);
     layoutCells();
 
@@ -813,15 +902,34 @@ export function createMergedCuller(
     syncLevelRanges();
     ValueCell.updateIfChanged(copyValues.uInstanceCount, instanceCount);
     ValueCell.updateIfChanged(copyValues.uSegmentCount, segmentCount);
+    ValueCell.updateIfChanged(copyValues.uWorkgroupBase, workgroupBase);
     layoutRegions();
   }
+  /** the first vec4 in `segmentData` of the segments the kernels' workgroups start in (`getWorkgroupSegments`) */
+  let workgroupBase = 0;
+  function writeWorkgroups() {
+    const size = InstanceCopyKernel.workgroupSize[0];
+    segmentData.ref.value.write(getWorkgroupSegments(segments, instanceCount, size, slotDeltas), workgroupBase * 16);
+  }
 
+  /** The cells built again at the next dispatch: the data written by then (`syncInstances`) */
+  function layoutCells() {
+    cellsPending = true;
+  }
+  /** cells held with the poses let go, as those move or with them */
+  function dropSharedCells() {
+    if (!hasSharedCells) return;
+    hasSharedCells = false;
+    ValueCell.update(instanceCells, createBuffer(16, 'culled instance cells'));
+    cellsPending = true;
+  }
   /**
    * The cells: one grid over all instances, by position (`getSceneGrid`, from the members' bounds and spheres by their
-   * segments' largest scales), the cells built from the instances' data on the GPU at the next dispatch
-   * (`SceneCellBuilder`: the data written by then, `syncInstances`)
+   * segments' largest scales). Of an object with a good part of its list's copies those held once with the poses
+   * (`PoseHolder.holdCells`), a cell as many of the list's as else of its own; of fewer its own, as it would test
+   * thousands of cells for few copies
    */
-  function layoutCells() {
+  function placeCells(): SceneGrid {
     const radii = new Float32Array(segmentCount);
     for (let s = 0; s < segmentCount; ++s) {
       // read again: a move changes their bounds alone
@@ -830,19 +938,36 @@ export function createMergedCuller(
       segmentRadii[s] = member.invariantBoundingSphere.ref.value.radius;
       radii[s] = segmentRadii[s] * segmentScales[s];
     }
-    sceneGrid = getSceneGrid(
-      segmentSpheres,
-      radii,
-      segments.instanceCounts,
-      instanceCount,
-      MergedCullerLimits.sceneCellInstances,
-    );
-    cellCount = sceneGrid.cellCount;
-    ensure(instanceCells, instanceCount * 8);
+    const { sceneCellInstances, sharedCellsShare } = MergedCullerLimits;
+    const createGrid = (count: number) =>
+      getSceneGrid(segmentSpheres, radii, segments.instanceCounts, count, sceneCellInstances);
+    let grid: SceneGrid;
+    const isLarge = !!held && instanceCount * sharedCellsShare >= holder!.particles;
+    const of = isLarge ? holder!.holdCells(createGrid(Math.max(instanceCount, holder!.particles))) : undefined;
+    if (of) {
+      const classes = getCellClasses(of.grid, radii);
+      held!.parts.forEach((p, s) => {
+        if (p >= 0 && of.placed[p]) classes[s] = PlacedCells;
+      });
+      grid = { ...of.grid, classes };
+      if (!hasSharedCells) instanceCells.ref.value.destroy();
+      hasSharedCells = true;
+      ValueCell.updateIfChanged(instanceCells, holder!.cells!);
+    } else {
+      dropSharedCells();
+      holder?.releaseCells();
+      ensure(instanceCells, instanceCount * 4);
+      grid = createGrid(instanceCount);
+    }
+    ValueCell.updateIfChanged(copyValues.uSharedCells, of ? 1 : 0);
+    ValueCell.updateIfChanged(copyValues.uDrawnBit, of ? of.bit : 31);
+    cellCount = grid.cellCount;
     ensure(cellSpheres, cellCount * 16);
     ensure(cellLevels, cellCount * 4);
     ValueCell.updateIfChanged(cellValues.uCellCount, cellCount);
-    cellsPending = true;
+    groups.layout(instanceCount >= MergedCullerLimits.groupedInstances ? instanceCount : 0);
+    cellsPending = false;
+    return grid;
   }
 
   /** the first vec4 in `segmentData` after the segments and the clip objects (`layoutClasses`) */
@@ -853,14 +978,28 @@ export function createMergedCuller(
   const getCapacityBase = () =>
     getTargetBase() + (hasRooms() ? Math.ceil((2 * Math.max(1, levelCount) * segmentCount) / 2) : 0);
   /**
-   * Whether the levels' regions but the coarsest are smaller than their instances, in an object of many: of levels an
-   * instance is drawn at one of (a mesh's ranges) where its culls are read back, or of items sized by their level
-   * (spheres), an instance in one or two, the raster's regions as the levels' (`readCounts` grows them)
+   * Whether the levels' regions but the coarsest are smaller than their instances, in an object of many: an instance is
+   * drawn at one or two of its levels (a mesh's ranges, spheres), at each its extent reaches with a band by part; the
+   * raster's regions as the levels' (`offerCounts` grows them)
    */
   const isPacked = () =>
     levelCount > 1 &&
-    (levelRangesCell.ref.value === 1 ? tellsNearest && !rasterRegions : levelRangesCell.ref.value === 0) &&
-    levelCount * instanceCount > MergedCullerLimits.regionSlots;
+    (levelRangesCell.ref.value === 0 || !rasterRegions) &&
+    levelCount * instanceCount > MergedCullerLimits.regionSlots &&
+    drawsCoarsest();
+  /**
+   * Whether every segment drawn at some level draws at the coarsest, where its copies without room go: not a finer
+   * level's surfaces, whose coarser ones are another object's
+   */
+  function drawsCoarsest() {
+    for (let s = 0; s < segmentCount; ++s) {
+      if (!segmentLeveled[s]) continue;
+      const o = s * MaxCullLevels;
+      if (segmentLevelCounts[o + levelCount - 1] > 0) continue;
+      for (let j = 0; j < levelCount - 1; ++j) if (segmentLevelCounts[o + j] > 0) return false;
+    }
+    return true;
+  }
   /** the regions with targets: the levels', then the raster's */
   const getTargetRegions = () => (rasterRegions ? 2 : 1) * Math.max(1, levelCount);
   /** the slots of a region of `count` instances, `k` its place in `needed` */
@@ -1205,18 +1344,24 @@ export function createMergedCuller(
     segmentData.ref.value.write(capacities.subarray(ofClasses, ofClasses + levelClasses), base + ofClasses * 4);
   }
 
+  /** what the culls counted, read back (`offerCounts`) */
+  const countReads = createCullReads(compute, resources.pending, { label: 'culled counts' });
   /**
-   * The counters of the last cull, read back where the regions are smaller than their instances: those past a region's
-   * room (drawn coarser) have it laid out larger at the next dispatch, the read itself what a draw is requested for
+   * The counters of the cull just recorded, or to be with its batch, to be read back where the regions are smaller than
+   * their instances: those past a region's room (drawn coarser) have it laid out larger at the next dispatch, a frame
+   * asked for (a settled promise tracked as pending work). Not with the wants (`MergedCuller.nearest`): an image's culls
+   * tell none, nor any's once all wanted is made
    */
-  function readCounts(): Promise<void> | undefined {
-    if (!packed || growPending) return undefined;
+  function offerCounts(kind: CullKind) {
+    if (!packed) return;
     const layout = roomsVersion;
     const classBase = regionCount * segmentCount;
-    return counters.ref.value.readAsync(0, recordCount * 4).then((data) => {
+    countReads.offer(kind, [{ buffer: counters.ref.value, byteOffset: 0, byteLength: recordCount * 4 }], ([data]) => {
       // laid out again since: by other counters
       if (layout !== roomsVersion) return;
       const counts = new Uint32Array(data);
+      // by the counts of another cull read meanwhile
+      const isGrowing = growPending;
       const take = (counter: number, k: number) => {
         if (counts[counter] <= needed[k]) return;
         needed[k] = counts[counter];
@@ -1231,35 +1376,11 @@ export function createMergedCuller(
         const place = first + levelCount * levelClasses;
         for (let k = 0, kl = (levelCount - 1) * segmentCount; k < kl; ++k) take(first + k, place + k);
       }
-      if (!growPending) return;
+      if (!growPending || isGrowing) return;
       MergedCullerCounts.grown += 1;
       dataVersion += 1;
+      void resources.pending.track(Promise.resolve(), 'culled regions grown');
     });
-  }
-
-  let countsWanted = false;
-  let countsReading = false;
-  let destroyed = false;
-  /**
-   * `readCounts` after a cull where no one else reads it back (`MergedCuller.nearest`), one at a time, the last cull's
-   * always: once the frame's phases are dispatched, but pending work from now on (the canvas draws again, an image pass
-   * renders again)
-   */
-  function wantCounts() {
-    if (!packed || tellsNearest) return;
-    countsWanted = true;
-    if (countsReading) return;
-    countsReading = true;
-    const read = Promise.resolve()
-      .then(() => {
-        countsWanted = false;
-        return destroyed ? undefined : readCounts();
-      })
-      .finally(() => {
-        countsReading = false;
-        if (countsWanted && !destroyed) wantCounts();
-      });
-    resources.pending.track(read, 'culled counts');
   }
 
   /** `setIdentityOrder`'s order, for as many instances as the layout's */
@@ -1292,9 +1413,24 @@ export function createMergedCuller(
         orderBuffer?.destroy();
         orderBuffer = createBuffer(identityOrder.byteLength, 'culled instance order');
       }
-      orderBuffer.write(identityOrder);
+      writeOrder(orderBuffer, identityOrder);
     }
     bindIndices();
+  }
+  /** the slots of the instances of `order` (each segment's own among its instances) */
+  function writeOrder(buffer: StorageBuffer, order: Uint32Array) {
+    if (!slotDeltas) return buffer.write(order);
+    const { instanceBases } = segments;
+    const n = order.length;
+    const block = new Uint32Array(Math.min(n, MergedCullerLimits.dataBlockInstances));
+    for (let b = 0, s = 0; b < n; b += block.length) {
+      const m = Math.min(block.length, n - b);
+      for (let i = 0; i < m; ++i) {
+        while (s + 1 < segmentCount && b + i >= instanceBases[s + 1]) ++s;
+        block[i] = order[b + i] + slotDeltas[s];
+      }
+      buffer.write(block.subarray(0, m), b * 4);
+    }
   }
 
   /**
@@ -1406,20 +1542,26 @@ export function createMergedCuller(
       refreshSegment(s);
       const o = s * CullSegmentFloats;
       rows.set(segmentRows.subarray(o, o + CullSegmentFloats), o);
-      rowBases[o + 4] = regionBaseOf(s);
+      writeSegmentBases(rowBases, s);
     }
     writeRows(segmentData.ref.value, rows, changed, CullSegmentFloats, 0, 0);
     // the members' own level starts the raster reads in the culled data (`getCulledSegmentData`), as the vertex stage
     // reads them in `tSegment`: written again, the instances not
     if (instanceVersions !== '') {
-      const tSegment = (values as { tSegment?: ValueCell<{ array: Float32Array }> }).tSegment?.ref.value;
+      const tSegment = getSegmentTable();
       const size = CulledSegmentVec4s * 4;
       const row = new Float32Array(size);
       const views = getCulledSegmentViews(row);
-      const base = CulledData.segmentByteOffset(instanceCount);
+      const base = CulledData.segmentByteOffset(instanceCount, dataSerial);
       for (const s of changed) {
-        writeCulledSegmentRow(views, 0, segments, s, tSegment);
-        data.ref.value.write(row, base + s * size * 4);
+        if (held) {
+          const o = held.numbers[s] * size;
+          if (o < 0 || !writeCulledSegmentRow(held.views, o, segments, s, tSegment)) continue;
+          data.ref.value.write(held.rows.subarray(o, o + size), HeldRowsOffset + o * 4);
+        } else {
+          writeCulledSegmentRow(views, 0, segments, s, tSegment);
+          data.ref.value.write(row, base + s * size * 4);
+        }
       }
     }
     syncLevelRanges();
@@ -1467,6 +1609,7 @@ export function createMergedCuller(
     ValueCell.update(cell, m);
   }
   function setLevelRanges(lod: LodView) {
+    ValueCell.updateIfChanged(cellValues.uLevelSpread, lod.spread);
     levelRanges.fill(0);
     const lodLevels = merged.cullLevels()?.ref.value;
     for (let j = 0; j < levelCount; ++j) {
@@ -1483,15 +1626,22 @@ export function createMergedCuller(
     ValueCell.update(copyValues.uLodView, view);
   }
 
+  /** segment `s`'s first slot in a region and its instances (`InstanceCopySchema.segmentData`) into its row of `bases` */
+  function writeSegmentBases(bases: Uint32Array, s: number) {
+    const o = s * CullSegmentFloats;
+    bases[o + 4] = regionBaseOf(s);
+    bases[o + 6] = segments.instanceBases[s];
+    bases[o + 7] = slotDeltas?.[s] ?? 0;
+  }
   /**
-   * per segment its invariant sphere, its first instance and largest sphere's radius (`padding`: the largest size times
-   * the size factor), its level scales (as `tSegment`'s) (`segmentData`): the rows as read (`refreshSegments`), the
-   * first instances as laid out
+   * per segment its invariant sphere, its first slot in a region and largest sphere's radius (`padding`: the largest
+   * size times the size factor), its instances, its level scales (as `tSegment`'s) (`segmentData`): the rows as read
+   * (`refreshSegments`), the first slots and instances as laid out
    */
   function getSegmentData() {
     const out = segmentRows.slice(0, segmentCount * CullSegmentFloats);
     const bases = new Uint32Array(out.buffer);
-    for (let s = 0; s < segmentCount; ++s) bases[s * CullSegmentFloats + 4] = regionBaseOf(s);
+    for (let s = 0; s < segmentCount; ++s) writeSegmentBases(bases, s);
     return out;
   }
 
@@ -1500,18 +1650,13 @@ export function createMergedCuller(
    * clipped too with instance clipping (`getInstanceClipCount`, the vertex stage's), after the segments in
    * `segmentData`; where they changed (or `force`, the buffer written anew) written, true
    */
-  const clipVersions = [-1, -1, -1, -1];
+  const getClipVersion = createCullClipVersion(values);
+  let clipWritten = 0;
   function syncClip(force: boolean) {
+    const version = getClipVersion();
+    if (version === clipWritten && !force) return false;
+    clipWritten = version;
     const count = getCullClipCount(values);
-    const frame = values.uClipObjectFrame.ref.version;
-    const shape = values.uClipObjectShape.ref.version;
-    const instance = getInstanceClipCount(values) > 0 ? 1 : 0;
-    const v = clipVersions;
-    if (!force && v[0] === count && v[1] === frame && v[2] === shape && v[3] === instance) return false;
-    v[0] = count;
-    v[1] = frame;
-    v[2] = shape;
-    v[3] = instance;
     if (count > 0) {
       const data = new Float32Array(count * ClipStorageVec4s * 4);
       packStorageClipObjects(values, data);
@@ -1519,10 +1664,130 @@ export function createMergedCuller(
     }
     ValueCell.updateIfChanged(cellValues.uClipObjectCount, count);
     ValueCell.updateIfChanged(cellValues.uClipBase, (segmentCount * CullSegmentFloats) / 4);
-    ValueCell.updateIfChanged(copyValues.uClipInstance, instance);
+    ValueCell.updateIfChanged(copyValues.uClipInstance, getInstanceClipCount(values) > 0 ? 1 : 0);
     return true;
   }
 
+  const getSegmentTable = () => (values as { tSegment?: ValueCell<{ array: Float32Array }> }).tSegment?.ref.value;
+
+  /** holds the poses with the other objects of the same (`pose-sets.ts`), made with the first data read by slot */
+  let holder: PoseHolder | undefined;
+  /**
+   * What the object has there, none where its data is its own: its segments' rows by number (`views` into them) as
+   * written, and by segment its row's number, its part held (-1 without instances) and its first instance
+   */
+  let held:
+    | {
+        readonly rows: Float32Array;
+        readonly views: ReturnType<typeof getCulledSegmentViews>;
+        readonly numbers: Int32Array;
+        readonly parts: Int32Array;
+        readonly bases: Uint32Array;
+      }
+    | undefined;
+  /** `MergedCuller.slotDeltas`, `slotsVersion` */
+  let slotDeltas: Uint32Array | undefined;
+  let slotsVersion = 0;
+
+  /** `deltas` where they differ from those before: what is laid out by them written again */
+  function setSlotDeltas(deltas: Uint32Array | undefined) {
+    if (deltas === slotDeltas) return;
+    if (deltas && slotDeltas && deltas.length === slotDeltas.length && deltas.every((d, s) => d === slotDeltas![s])) {
+      return;
+    }
+    slotDeltas = deltas;
+    slotsVersion += 1;
+    const bases = new Uint32Array(segmentDataCopy!.buffer, segmentDataCopy!.byteOffset, segmentDataCopy!.length);
+    for (let s = 0; s < segmentCount; ++s) writeSegmentBases(bases, s);
+    segmentData.ref.value.write(segmentDataCopy!);
+    writeWorkgroups();
+    if (orderBuffer && identityOrder) writeOrder(orderBuffer, identityOrder);
+  }
+
+  /** the slots of what is held as the holder has them: in the rows, all written, and in what else is laid out by them */
+  function syncHeldSlots() {
+    const { rows, views, numbers, parts, bases } = held!;
+    segmentOfSlot = undefined;
+    const deltas = new Uint32Array(parts.length);
+    for (let s = 0; s < parts.length; ++s) {
+      if (parts[s] < 0) continue;
+      deltas[s] = holder!.firsts[parts[s]] - bases[s];
+      views.bits[numbers[s] * CulledSegmentVec4s * 4 + 11] = deltas[s];
+    }
+    holder!.data.write(rows, HeldRowsOffset);
+    const version = slotsVersion;
+    setSlotDeltas(deltas);
+    // for the draws recorded by the slots before too
+    if (data.ref.value !== holder!.data || version !== slotsVersion) ValueCell.update(data, holder!.data);
+  }
+
+  /** the poses of `layout` held with the other objects of the same, `rows` its segments' (`getCulledSegmentData`); whether they are */
+  function holdPoses(layout: CulledDataLayout, rows: Float32Array) {
+    if (!MergedCullerLimits.sharePoses || !layout.serial || !isBySegment(layout, segments)) return false;
+    holder ??= createPoseHolder(compute, {
+      expander: poseExpander!,
+      runWriter: runWriter!,
+      dispatchItems,
+      onMove: (moved) => {
+        if (moved) {
+          dropSharedCells();
+          syncHeldSlots();
+          dataVersion += 1;
+        } else {
+          holder!.data.write(held!.rows, HeldRowsOffset);
+          ValueCell.update(data, holder!.data);
+          if (hasSharedCells) ValueCell.update(instanceCells, holder!.cells!);
+        }
+      },
+    });
+    if (!holder.hold(layout.poseSlots)) return false;
+    // its set or parts others now
+    dropSharedCells();
+
+    const size = CulledSegmentVec4s * 4;
+    const out = new Float32Array(holder.rowCount * size);
+    const numbers = new Int32Array(segmentCount).fill(-1);
+    const parts = new Int32Array(segmentCount).fill(-1);
+    for (let s = 0, k = 0; s < segmentCount; ++s) {
+      if (segments.instanceCounts[s] === 0) continue;
+      parts[s] = k;
+      numbers[s] = holder.numbers[k++];
+      out.set(rows.subarray(s * size, (s + 1) * size), numbers[s] * size);
+    }
+    // its own let go
+    if (!held) data.ref.value.destroy();
+    const bases = Uint32Array.from(segments.instanceBases.slice(0, segmentCount));
+    held = { rows: out, views: getCulledSegmentViews(out), numbers, parts, bases };
+    syncHeldSlots();
+    return true;
+  }
+  /** its data its own again */
+  function releasePoses() {
+    dropSharedCells();
+    holder?.release();
+    if (!held) return;
+    held = undefined;
+    segmentOfSlot = undefined;
+    ValueCell.update(data, createBuffer(16, 'culled instance data'));
+    setSlotDeltas(undefined);
+  }
+  /** `getSegmentOfSlot`'s, made as asked for: none since what is held or its slots changed */
+  let segmentOfSlot: ((slot: number) => number) | undefined;
+  function getSegmentOfSlot() {
+    if (held && !segmentOfSlot) {
+      const { parts } = held;
+      const { firsts } = holder!;
+      // the segments with instances by their first slot
+      const of = Array.from(parts.keys()).filter((s) => parts[s] >= 0);
+      of.sort((a, b) => firsts[parts[a]] - firsts[parts[b]]);
+      const starts = of.map((s) => firsts[parts[s]]) as unknown as SortedArray;
+      segmentOfSlot = (slot) => of[SortedArray.findPredecessorIndex(starts, slot + 1) - 1];
+    }
+    return segmentOfSlot;
+  }
+
+  /** `CulledDataLayout.serial` of its own data as written */
+  let dataSerial = false;
   /**
    * the instances' data (`CulledData`), what the kernels and the culled programs read by index; `moved`: the segments'
    * scales were set by the move (`moveLayout`)
@@ -1535,7 +1800,13 @@ export function createMergedCuller(
     }
     poseExpander ??= createCulledPoseExpander(compute);
     runWriter ??= createU32RunWriter(compute);
-    writeCulledData(data, ensure, values, segments, instanceCount, poseExpander, runWriter, posesOnly);
+    const rows = getCulledSegmentData(segments, getSegmentTable());
+    const layout = getDataLayout(values, segments, rows, instanceCount);
+    if (holdPoses(layout, rows)) return;
+    const wasHeld = !!held;
+    releasePoses();
+    writeCulledData(layout, data, ensure, poseExpander, runWriter, posesOnly && !wasHeld, dataSerial);
+    dataSerial = layout.serial;
   }
 
   /** debug mode: what the raster split classifies by (`rasterized`), logged where it changed */
@@ -1672,19 +1943,7 @@ export function createMergedCuller(
         syncLayout();
       }
     }
-    // the object's transient transform (a drag's frame): two uniforms the kernels move each sphere by, not the layout
-    const transform = values.uObjectTransform;
-    if (transform.ref.version !== transformVersion) {
-      transformVersion = transform.ref.version;
-      ValueCell.update(
-        cellValues.uObjectTransform,
-        Mat4.copy(cellValues.uObjectTransform.ref.value, transform.ref.value),
-      );
-      ValueCell.update(cellValues.uObjectScale, Mat4.getMaxScaleOnAxis(transform.ref.value));
-      dataVersion += 1;
-      boundsVersion += 1;
-      spheresVersion += 1;
-    }
+    syncTransform();
     const versions = getInstanceVersions();
     if ((layoutChanged && !levelsOnly) || versions !== instanceVersions) {
       instanceVersions = versions;
@@ -1696,6 +1955,23 @@ export function createMergedCuller(
       dataVersion += 1;
       boundsVersion += 1;
     }
+  }
+  /**
+   * The object's transient transform (a drag's frame): two uniforms the kernels move each sphere by, not the layout.
+   * Taken by a dispatch too: written without an update of the object, its lists were of no view (`view`), so not drawn
+   */
+  function syncTransform() {
+    const transform = values.uObjectTransform;
+    if (transform.ref.version === transformVersion) return;
+    transformVersion = transform.ref.version;
+    ValueCell.update(
+      cellValues.uObjectTransform,
+      Mat4.copy(cellValues.uObjectTransform.ref.value, transform.ref.value),
+    );
+    ValueCell.update(cellValues.uObjectScale, Mat4.getMaxScaleOnAxis(transform.ref.value));
+    dataVersion += 1;
+    boundsVersion += 1;
+    spheresVersion += 1;
   }
   /**
    * A region turned on (`turnOn`: the raster's, the ghost's): the regions laid out again (`layoutRegions`) where the
@@ -1728,75 +2004,22 @@ export function createMergedCuller(
   };
 
   /**
-   * What the last dispatch culled with: the planes, the distance range, the levels' ranges, `dataVersion` and the
-   * pyramid's camera; while they are the same its regions' indices and records are current (a still camera culls
-   * nothing again, once tested twice against a pyramid of its own view: the first such pyramid is of a frame culled
-   * against another view's, which can lack occluders and occlude less; a round counts a new build only, a pyramid
-   * served again while the Hi-Z pass skips its builds is still of the frame it was built in)
+   * What the last dispatch culled: the view (`LodView.version`, 0 none), the object's own distance range (`uLod`'s
+   * version), its data (`dataVersion`, its levels' too) and the pyramid (`culledAgainst`); while they are the same its
+   * regions' indices and records are current (a still camera culls nothing again, once tested against settled levels: a
+   * second phase alone does not end it here, its first's leaving more to draw)
    */
-  const dispatched = new Float64Array(7 * 4 + 2).fill(NaN);
-  const dispatchedLevels = new Float32Array(MaxCullLevels * 4).fill(NaN);
-  let dispatchedVersion = -1;
-  /** the pyramid's camera: its view and projection, its second view's (`OcclusionPyramid.second`), the split */
-  const dispatchedPyramid = new Float64Array(65).fill(NaN);
-  const setPyramidCamera = (out: Float64Array, pyramid: OcclusionPyramid) => {
-    out.set(pyramid.view, 0);
-    out.set(pyramid.projection, 16);
-    const { second } = pyramid;
-    if (second) {
-      out.set(second.view, 32);
-      out.set(second.projection, 48);
-    } else out.fill(0, 32, 64);
-    out[64] = second ? second.split : 1;
-  };
-  const pyramidCamera = new Float64Array(65);
-  let dispatchedHiZ = false;
-  let dispatchedPyramidVersion = -1;
-  /** dispatches in a row against pyramids of the same camera, each a new build */
-  let pyramidRounds = 0;
-  function isPyramidCamera(pyramid: OcclusionPyramid) {
-    setPyramidCamera(pyramidCamera, pyramid);
-    for (let i = 0; i < 65; ++i) {
-      if (dispatchedPyramid[i] !== pyramidCamera[i]) return false;
-    }
-    return true;
-  }
-  function isPyramidDispatched(pyramid: OcclusionPyramid | undefined) {
-    if (!pyramid) return !dispatchedHiZ;
-    return dispatchedHiZ && pyramidRounds >= 2 && isPyramidCamera(pyramid);
-  }
-  const getPlane = (i: number, cameraPlane: Plane3D, frustum: Frustum3D) => (i < 6 ? frustum[i as 0] : cameraPlane);
-  function isDispatched(cameraPlane: Plane3D, frustum: Frustum3D, min: number, max: number) {
-    return dispatchedVersion === dataVersion && isDispatchedView(cameraPlane, frustum, min, max);
-  }
-  /** the last dispatch's planes, distance range and levels' ranges, whatever its data */
-  function isDispatchedView(cameraPlane: Plane3D, frustum: Frustum3D, min: number, max: number) {
-    if (dispatched[28] !== min || dispatched[29] !== max) return false;
-    for (let i = 0; i < levelRanges.length; ++i) if (dispatchedLevels[i] !== levelRanges[i]) return false;
-    for (let i = 0; i < 7; ++i) {
-      const { normal, constant } = getPlane(i, cameraPlane, frustum);
-      const o = i * 4;
-      if (
-        dispatched[o] !== normal[0] ||
-        dispatched[o + 1] !== normal[1] ||
-        dispatched[o + 2] !== normal[2] ||
-        dispatched[o + 3] !== constant
-      ) {
-        return false;
-      }
-    }
-    return true;
-  }
-  function setDispatched(cameraPlane: Plane3D, frustum: Frustum3D, min: number, max: number) {
-    for (let i = 0; i < 7; ++i) {
-      const { normal, constant } = getPlane(i, cameraPlane, frustum);
-      dispatched.set([normal[0], normal[1], normal[2], constant], i * 4);
-    }
-    dispatched[28] = min;
-    dispatched[29] = max;
-    dispatchedLevels.set(levelRanges);
-    dispatchedVersion = dataVersion;
-  }
+  let dispatchedView = 0;
+  let dispatchedRange = -1;
+  let dispatchedData = -1;
+  /** the last cull's kind of view */
+  let dispatchedKind: CullKind = 'frame';
+  const culledAgainst = createCulledAgainst();
+  /** whether the last dispatch was of the view of `lod`, whatever the data */
+  const isDispatchedView = (lod: LodView) =>
+    lod.version > 0 && lod.version === dispatchedView && values.uLod.ref.version === dispatchedRange;
+  /** the object's own range as distances, of a dispatch */
+  const ownRange: [number, number] = [0, 0];
 
   /** the levels' lists, then the raster regions' where there are; `levelLists` the levels' of them (the same lists) */
   let lists: MultiDrawBaseData[] = [];
@@ -1808,10 +2031,10 @@ export function createMergedCuller(
   let listsKey = '';
 
   /**
-   * A still camera culls nothing again (`isDispatched`), so its records stay: read back once, each list then draws only
-   * those with instances. A draw costs whether it draws or not, outside the GPU's timers: with thousands of units and
-   * levels, most of them empty (the raster's instances are in its regions), the larger part of a frame. Any dispatch
-   * or new lists restore all records
+   * A still camera culls nothing again (`isDispatched`), so its records stay: read back once, as its next frame is drawn
+   * or once it rested (`createViewRest`), each list then draws only those with instances. A draw costs whether it draws
+   * or not, outside the GPU's timers: with thousands of units and levels, most of them empty (the raster's instances are
+   * in its regions), the larger part of a frame. Any dispatch or new lists restore all records
    */
   let recordsGeneration = 0;
   let recordsRead = -1;
@@ -1900,6 +2123,7 @@ export function createMergedCuller(
     const next = predictedNext.fill(0);
     const segmentInfo = segmentDataCopy!;
     const objectScale = cellValues.uObjectScale.ref.value;
+    const spread = cellValues.uLevelSpread.ref.value;
     const c = [0, 0, 0];
     // as drawn: moved by the object's transient transform
     const spheres = getDrawnSpheres();
@@ -1920,7 +2144,7 @@ export function createMergedCuller(
         const min = levelCount ? levelRanges[j * 4] : -Infinity;
         const max = levelCount ? levelRanges[j * 4 + 1] : Infinity;
         // the coarsest level's takes those of the others' without room (`CulledRegionAnyLevel`)
-        if (!(packed && j === levels - 1) && !mayReachLevel(d, r, min, max)) continue;
+        if (!(packed && j === levels - 1) && !mayReachLevel(d, r, min, max, spread)) continue;
         let toRaster = false;
         if (raster) {
           next[(levels + j) * segmentCount + s] = 1;
@@ -1933,7 +2157,8 @@ export function createMergedCuller(
             1.001;
           // the level's least distance an instance of it is at (`rasterized`); the near test by the raster's plane
           // (those without room in their own level's region nearer than it)
-          const nearest = packed && j === levels - 1 ? Math.max(d - r, 0) : Math.max(d - r, min / LevelSpreadMost);
+          const nearest =
+            packed && j === levels - 1 ? Math.max(d - r, 0) : Math.max(d - r, min / getLevelSpreadMost(spread));
           const pl = raster.plane;
           const own = (pl ? pl.normal[0] * c[0] + pl.normal[1] * c[1] + pl.normal[2] * c[2] + pl.constant : d) - r;
           toRaster = segmentInfo[o + 3] > 0 && own - largest > raster.near && isRasterSize(raster, largest, nearest);
@@ -1963,7 +2188,7 @@ export function createMergedCuller(
     recordsRead = recordsGeneration;
     const generation = recordsGeneration;
     args.ref.value
-      .readAsync()
+      .readAsync(0, undefined, true)
       .then((data) => {
         if (generation !== recordsGeneration) return;
         const args = new Uint32Array(data);
@@ -1983,6 +2208,7 @@ export function createMergedCuller(
       // the full lists stay: the same image
       .catch(() => {});
   }
+  const rest = createViewRest(compactRecords);
 
   /** the level of a ghost's list of items, one for all its segments: the far region's the last (`getGhostLevel`) */
   const getGhostItemLevel = (far: boolean) =>
@@ -2019,6 +2245,14 @@ export function createMergedCuller(
       // its records its level's (`writeRecord`)
       itemList: j,
     };
+  }
+
+  /** a phase's kernels, in an open pass: the cells tested, the instances (of many by their groups), the records */
+  function dispatchCull(k: readonly ComputeKernel[], records: number) {
+    dispatchItems(k[0], cellCount);
+    if (groups.count > 0) groups.dispatch(k[1], MergedCullerLimits.maxWorkgroupsPerDimension, dispatchItems);
+    else dispatchItems(k[1], instanceCount);
+    dispatchItems(k[2], records);
   }
 
   const isoClass = ValueCell.create(1);
@@ -2066,6 +2300,13 @@ export function createMergedCuller(
     get identityBase() {
       return orderBuffer ? 0 : indices.ref.value.byteLength / 4;
     },
+    get slotDeltas() {
+      return orderBuffer ? undefined : slotDeltas;
+    },
+    get slotsVersion() {
+      return slotsVersion;
+    },
+    getSegmentOfSlot,
     setIdentityOrder,
     bindRegions: (regions) => {
       if (isOrderBound !== regions) return;
@@ -2076,53 +2317,69 @@ export function createMergedCuller(
     get dataVersion() {
       return dataVersion;
     },
+    get view() {
+      const isSame =
+        dispatchedData === dataVersion &&
+        dispatchedRange === values.uLod.ref.version &&
+        transformVersion === values.uObjectTransform.ref.version &&
+        clipWritten === getClipVersion();
+      return isSame ? dispatchedView : 0;
+    },
+    readCulledGroups: async () => (groups.count > 0 ? groups.readListed() : undefined),
     areKernelsReady: () => getKernels(),
     nearest: tellsNearest
       ? {
           get version() {
             return dispatchVersion;
           },
-          read: () => {
-            const counts = readCounts();
-            const distances = nearest.ref.value
-              .readAsync(0, segmentCount * 4)
-              .then((data) => getNearestDistances(new Uint32Array(data)));
-            return counts ? Promise.all([distances, counts]).then(([d]) => d) : distances;
+          get range() {
+            return { buffer: nearest.ref.value, byteOffset: 0, byteLength: segmentCount * 4 };
           },
+          getDistances: (data) => getNearestDistances(new Uint32Array(data)),
         }
       : undefined,
-    dispatch: (cameraPlane, frustum, lod, pyramid, raster, batch, ghost = false) => {
-      if (instanceCount === 0 || cellCount === 0) return false;
+    dispatch: (
+      cameraPlane,
+      frustum,
+      lod,
+      pyramid,
+      raster,
+      batch,
+      ghost = false,
+      _twoPhase = false,
+      shared?,
+      kind = getCullKind(lod, !!shared),
+    ) => {
+      if (instanceCount === 0) return false;
       if (raster && !rasterRegions) setRegions(() => (rasterRegions = true));
       if (ghost && !ghostRegion) setRegions(() => (ghostRegion = true));
       if (growPending) setRegions(() => {});
+      syncTransform();
       const ghostChanged = ghost !== ghostDispatched;
       // clipped instances culled: a change of the clip objects culls again
       if (syncClip(false)) dataVersion += 1;
       secondPending = false;
       secondDispatched = false;
-      const [min, max] = values.uLod.ref.value as Vec4;
-      setLevelRanges(lod);
       const rasterChanged =
         copyValues.uRasterRadius.ref.value !== (raster?.radius ?? 0) ||
         copyValues.uRasterScale.ref.value !== (raster?.scale ?? 0) ||
         copyValues.uRasterNear.ref.value !== (raster?.near ?? 0) ||
         !isSamePlane(copyValues.uRasterPlane.ref.value, raster?.plane ?? cameraPlane) ||
         copyValues.uRasterOrtho.ref.value !== (raster?.ortho ? 1 : 0);
-      const viewChanged = !isDispatched(cameraPlane, frustum, min, max);
-      if (!rasterChanged && !ghostChanged && !viewChanged && isPyramidDispatched(pyramid)) {
+      const isView = isDispatchedView(lod);
+      if (isView && dispatchedData === dataVersion && !rasterChanged && !ghostChanged && culledAgainst.holds(pyramid)) {
         compactRecords();
         return true;
       }
       if (!getKernels()) return false;
+      const [min, max] = getLodDistances(values.uLod.ref.value as Vec4, lod.layerScale, ownRange);
+      setLevelRanges(lod);
+      dispatchedKind = kind;
+      countReads.turn(kind);
       restoreRecords();
       // the prediction of the last dispatch kept where only the clip objects changed since (a cut moved: its
       // inputs are the view, the levels, the raster and the bounds), a pass over every segment and level skipped
-      const predictedCurrent =
-        !rasterChanged &&
-        !classesChanged &&
-        predictedBounds === boundsVersion &&
-        isDispatchedView(cameraPlane, frustum, min, max);
+      const predictedCurrent = isView && !rasterChanged && !classesChanged && predictedBounds === boundsVersion;
       if (!predictedCurrent && (predictRecords(cameraPlane, frustum, raster) || classesChanged)) setListRecords();
       predictedBounds = boundsVersion;
       dispatchVersion += 1;
@@ -2135,16 +2392,7 @@ export function createMergedCuller(
       ghostDispatched = ghost;
       ValueCell.updateIfChanged(cellValues.uGhostRegion, ghost ? ghostIndex : 0);
       if (isDebugMode && raster) logRasterInputs(raster);
-      if (!pyramid) pyramidRounds = 0;
-      // a view of its own: levels of an earlier one (a draw compiling, none of this view yet) left out what stays out
-      // until culled again
-      else if (viewChanged || !dispatchedHiZ || !isPyramidCamera(pyramid)) pyramidRounds = 1;
-      else if (pyramid.version !== dispatchedPyramidVersion) pyramidRounds += 1;
-      dispatchedHiZ = !!pyramid;
-      if (pyramid) {
-        dispatchedPyramidVersion = pyramid.version;
-        setPyramidCamera(dispatchedPyramid, pyramid);
-      }
+      culledAgainst.set(pyramid);
       setHiZValues(cellValues, pyramid, emptyHiZ);
       setPlane(cellValues.uPlane0, frustum[0]);
       setPlane(cellValues.uPlane1, frustum[1]);
@@ -2163,8 +2411,10 @@ export function createMergedCuller(
       // the cells built first where laid out since (`layoutCells`)
       const builder = cellsPending ? cellBuilder! : undefined;
       if (builder) {
-        builder.set(sceneGrid!, { instanceCount, segmentData, data, instanceCells, cellSpheres });
-        cellsPending = false;
+        const grid = placeCells();
+        const groupSpheres = groups.count > 0 ? groups.spheres : undefined;
+        const cells = { instanceCells, isShared: hasSharedCells, cellSpheres, groupSpheres };
+        builder.set(grid, { instanceCount, workgroupBase, segmentData, data, ...cells });
       }
       const clear = () => {
         builder?.clear();
@@ -2173,9 +2423,7 @@ export function createMergedCuller(
       };
       const dispatches = () => {
         builder?.dispatch(dispatchItems);
-        dispatchItems(k[0], cellCount);
-        dispatchItems(k[1], instanceCount);
-        dispatchItems(k[2], records);
+        dispatchCull(k, records);
       };
       if (batch) {
         batch.clears.push(clear);
@@ -2186,10 +2434,13 @@ export function createMergedCuller(
         dispatches();
         compute.endComputePass();
       }
-      setDispatched(cameraPlane, frustum, min, max);
+      dispatchedView = lod.version;
+      dispatchedRange = values.uLod.ref.version;
+      dispatchedData = dataVersion;
+      rest.note();
       // without a pyramid the first phase left out nothing occluded
       secondPending = !!pyramid;
-      wantCounts();
+      offerCounts(kind);
       return true;
     },
     get secondPending() {
@@ -2215,11 +2466,9 @@ export function createMergedCuller(
       const k = kernels;
       // the phase a uniform the kernels write when dispatched
       const dispatches = () => {
-        ValueCell.updateIfChanged(copyValues.uPhase, 1);
-        dispatchItems(k[0], cellCount);
-        dispatchItems(k[1], instanceCount);
-        dispatchItems(k[2], records);
-        ValueCell.updateIfChanged(copyValues.uPhase, 0);
+        ValueCell.updateIfChanged(uPhase, 1);
+        dispatchCull(k, records);
+        ValueCell.updateIfChanged(uPhase, 0);
       };
       if (batch) {
         batch.dispatches.push(dispatches);
@@ -2229,7 +2478,8 @@ export function createMergedCuller(
         compute.endComputePass();
       }
       secondDispatched = true;
-      wantCounts();
+      // both phases' now
+      offerCounts(dispatchedKind);
       return true;
     },
     get secondDispatched() {
@@ -2292,9 +2542,13 @@ export function createMergedCuller(
       return recordsVersion;
     },
     destroy: () => {
-      destroyed = true;
+      rest.destroy();
+      countReads.destroy();
       if (kernels) for (const k of kernels) k.destroy();
       cellBuilder?.destroy();
+      groups.destroy();
+      dropSharedCells();
+      holder?.release();
       poseExpander?.destroy();
       runWriter?.destroy();
       orderBuffer?.destroy();

@@ -109,7 +109,8 @@ describe.skipIf(!WebGPU.module)('releasing pass targets on WebGPU', () => {
   it('releases the targets of passes turned off, and of image passes after rendering', async () => {
     // the timeouts faked, advancing with real time too (what the GPU's work waits for runs on)
     vi.useFakeTimers({ toFake: ['setTimeout', 'clearTimeout'], shouldAdvanceTime: true });
-    const plugin = await createWebGPUPlugin(DefaultPluginSpec(), { width: 64, height: 64 });
+    // (an image of samples: their targets too)
+    const plugin = await createWebGPUPlugin(DefaultPluginSpec(), { width: 64, height: 64 }, { multiSample: true });
     try {
       await plugin.init();
       const data = await plugin.builders.data.rawData({ data: Pdb, label: 'test' });

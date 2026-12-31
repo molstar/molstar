@@ -10,7 +10,7 @@ import { ParamDefinition as PD } from '@molstar/core/util/param-definition';
 import { ValueCell } from '@molstar/core/util';
 import type { DataArray } from '@molstar/graphics/gl/renderable/util';
 import { createDataArray } from '@molstar/graphics/gl/renderable/util';
-import type { SiteColorValues } from '@molstar/graphics/gl/renderable/spheres';
+import { type SiteColorValues, setSiteColorOff } from '@molstar/graphics/gl/renderable/site-color';
 import { ElementSymbolColors, elementSymbolColor } from '@molstar/graphics/theme/color/element-symbol';
 import { type Structure, Unit } from '@molstar/model/model/structure';
 
@@ -52,6 +52,11 @@ export const SiteColorParams = {
 export type SiteColorProps = PD.Values<typeof SiteColorParams>;
 type SiteColorOn = Extract<SiteColorProps['siteColor'], { name: 'element' }>['params'];
 
+/** The array of `values`' table to write the second color into; none where the levels of color', their target's own */
+export function getSiteColorArray(values: SiteColorValues) {
+  return values.dSiteColorLevels.ref.value === 0 ? values.tSiteColor.ref.value.array : undefined;
+}
+
 /** The second color's values from its table: by the sites' types or by group, its range of radii on screen */
 export function setSiteColorTable(
   values: SiteColorValues,
@@ -61,6 +66,7 @@ export function setSiteColorTable(
 ) {
   ValueCell.update(values.tSiteColor, table);
   ValueCell.updateIfChanged(values.dSiteColor, type);
+  ValueCell.updateIfChanged(values.dSiteColorLevels, 0);
   const [start, end] = params.radius;
   const range = values.uSiteColorRange.ref.value;
   if (range[0] !== start || range[1] !== end) ValueCell.update(values.uSiteColorRange, Vec2.set(range, start, end));
@@ -74,11 +80,11 @@ export function setSiteColorTable(
 export function setStructureTargetSiteColor(structure: Structure, props: SiteColorProps, values: SiteColorValues) {
   const p = props.siteColor;
   if (!p || p.name === 'off') {
-    ValueCell.updateIfChanged(values.dSiteColor, 'off');
+    setSiteColorOff(values);
     return;
   }
   const keepCarbon = p.params.carbonColor === 'particle';
-  const table = createDataArray(Math.max(1, structure.elementCount), 4, Uint8Array, values.tSiteColor.ref.value.array);
+  const table = createDataArray(Math.max(1, structure.elementCount), 4, Uint8Array, getSiteColorArray(values));
   const { array } = table;
   // in the structure's serial order, unit by unit, as its spheres' groups (`createStructureTargetSizes`)
   let g = 0;

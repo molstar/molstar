@@ -22,6 +22,9 @@ import {
   TubeHidden,
   TubeLevels,
   TubeProfile,
+  TubeAxisAfter,
+  TubeAxisBefore,
+  TubeEndAfter,
   TubeRoundCaps,
   TubeShortSpan,
   TubeStraightEnd,
@@ -35,7 +38,8 @@ import {
 } from '@molstar/graphics/gl/render-object';
 import { Renderer } from '@molstar/graphics/gl/renderer';
 import { createFrame, LodView } from '@molstar/graphics/gl/renderable';
-import { MergedCullerCounts } from '@molstar/graphics/gl/renderable/merged-culler';
+import { MergedCullerCounts, MergedCullerLimits } from '@molstar/graphics/gl/renderable/merged-culler';
+import type { MergedWants } from '@molstar/graphics/gl/renderable/merged-wants';
 import { Scene } from '@molstar/graphics/gl/scene';
 import { Camera } from '@molstar/graphics/canvas3d/camera';
 import { Viewport } from '@molstar/graphics/canvas3d/camera/util';
@@ -165,7 +169,15 @@ const createMembers = (kind: Kind, boundary: number, octahedron = false) => [
 
 type Drawn = 'unmerged' | 'merged' | 'gpu';
 
-async function expectLevelsByDistance(drawn: readonly Drawn[], octahedron = false) {
+/**
+ * `packed`: culled on the GPU with less room a level than its instances (`MergedCullerLimits.regionSlots`), its members
+ * with wants an image's renders tell nothing of
+ */
+async function expectLevelsByDistance(drawn: readonly Drawn[], octahedron = false, packed = false) {
+  const { regionSlots, regionLeast } = MergedCullerLimits;
+  if (packed) MergedCullerLimits.regionSlots = 0;
+  if (packed) MergedCullerLimits.regionLeast = 1;
+  const { grown } = MergedCullerCounts;
   const plugin = await createWebGPUPlugin(DefaultPluginSpec(), { width: Size, height: Size });
   try {
     await plugin.init();
@@ -197,7 +209,12 @@ async function expectLevelsByDistance(drawn: readonly Drawn[], octahedron = fals
     const create: Record<Drawn, () => GraphicsRenderObject[]> = {
       unmerged: () => createMembers('levels', boundary, octahedron),
       merged: () => [createMergedRenderObject(createMembers('levels', boundary, octahedron))],
-      gpu: () => [createMergedRenderObject(createMembers('levels', boundary, octahedron), { gpuCulling: true })],
+      gpu: () => {
+        const wants: MergedWants | undefined = packed
+          ? { finest: new Uint8Array(2), count: 2, version: 0, drawn: true, made: false, want: () => {} }
+          : undefined;
+        return [createMergedRenderObject(createMembers('levels', boundary, octahedron), { gpuCulling: true, wants })];
+      },
     };
     const scenes: Record<string, Scene> = {
       fine: scene(createMembers('fine', boundary, octahedron)),
@@ -209,6 +226,7 @@ async function expectLevelsByDistance(drawn: readonly Drawn[], octahedron = fals
     if (drawn.includes('gpu')) expect(MergedCullerCounts.layouts).toBeGreaterThan(layouts);
 
     const renderer = Renderer.create(graphics);
+    renderer.setStillViews(packed);
     const target = graphics.createRenderTarget(Size, Size, 'depth-stencil');
     for (const s of Object.values(scenes)) {
       await graphics.resources.preparePipelines(
@@ -231,6 +249,8 @@ async function expectLevelsByDistance(drawn: readonly Drawn[], octahedron = fals
     const image = async (s: Scene) => {
       await frame(s);
       await frame(s);
+      // the regions a cull found too small grown
+      if (packed) for (let i = 0; i < 3; ++i) await frame(s);
       return frame(s);
     };
     /** an image as text (a letter a pixel by its color, a dot the background): a difference readable */
@@ -287,10 +307,13 @@ async function expectLevelsByDistance(drawn: readonly Drawn[], octahedron = fals
     // and back: the lists of the view, not of the first one drawn
     look(1);
     for (const name of drawn) expect(picture(await image(scenes[name])), `${name}, near again`).toBe(nearFine);
+    if (packed) expect(MergedCullerCounts.grown).toBeGreaterThan(grown);
 
     target.destroy();
     expect(graphics.takeErrors?.() ?? []).toEqual([]);
   } finally {
+    MergedCullerLimits.regionSlots = regionSlots;
+    MergedCullerLimits.regionLeast = regionLeast;
     plugin.dispose();
   }
 }
@@ -410,7 +433,7 @@ async function expectPiecesAsWhole(long = false) {
 
 /**
  * The mesh of a tube (`createTubeMesh`, an export's) drawn as the tube: the same surface at each grid, a flat ribbon
- * with an arrow, a round tube and one of round caps
+ * with an arrow, a round tube, one of round caps and points alone
  */
 async function expectMeshAsTube() {
   const plugin = await createWebGPUPlugin(DefaultPluginSpec(), { width: Size * 2, height: Size * 2 });
@@ -424,25 +447,68 @@ async function expectMeshAsTube() {
     camera.update();
 
     const n = 6;
+    const kinds = [
+      'round',
+      'ellipse',
+      'ribbon',
+      'domed',
+      'continued',
+      'cut',
+      'short',
+      'sizes',
+      'arrows',
+      'alone',
+    ] as const;
     /** an arc's points: round (of flat or round caps), or a ribbon of square profile ending in an arrow */
-    const data = (kind: 'round' | 'ribbon' | 'domed' | 'continued' | 'short') => {
+    const data = (kind: (typeof kinds)[number]) => {
       const d = createTubeData(n);
+      // a helix's flat profile, its edges' normals far off its faces at a coarse grid
+      if (kind === 'ellipse') for (let i = 0; i < n; ++i) d.set([0.9, 0.18], i * TubeStride + 7);
       if (kind === 'domed') for (let i = 0; i < n; ++i) d[i * TubeStride + 9] += TubeRoundCaps;
       // spans from nearer the point before
       if (kind === 'short') for (let i = 0; i < n; ++i) d[i * TubeStride + 9] += TubeShortSpan;
       if (kind === 'continued') {
         // a trace of its own from the second point to the last but one, straight beyond them
-        d[TubeStride + 9] += 16 + TubeStraightStart;
-        d[9] += 32;
-        d[(n - 2) * TubeStride + 9] += 32 + TubeStraightEnd;
-        d[(n - 1) * TubeStride + 9] += 16;
+        // (round caps on it), those next to it on to its axis
+        const ends = [1, n - 2];
+        d[TubeStride + 9] += 16 + TubeStraightStart + TubeRoundCaps;
+        d[9] += 32 + TubeAxisAfter;
+        d[(n - 3) * TubeStride + 9] += TubeEndAfter;
+        d[(n - 2) * TubeStride + 9] += 32 + TubeStraightEnd + TubeRoundCaps;
+        d[(n - 1) * TubeStride + 9] += 16 + TubeAxisBefore;
+        for (const i of ends) {
+          const from = (i === 1 ? 2 : n - 3) * TubeStride;
+          const o = i * TubeStride;
+          const away = Vec3.create(d[o] - d[from], d[o + 1] - d[from + 1], d[o + 2] - d[from + 2]);
+          Vec3.toArray(Vec3.setMagnitude(away, away, 0.6), d, o + 4);
+        }
       }
-      if (kind !== 'ribbon') return d;
+      if (kind === 'cut') {
+        // helices along their axis cut to a point, a chain's first and last: straight both ways, their neighbors on to
+        // their axis
+        for (const [i, inside] of [
+          [0, 1],
+          [n - 1, n - 2],
+        ]) {
+          const [o, from] = [i * TubeStride, inside * TubeStride];
+          d[o + 9] += TubeStraightStart + TubeStraightEnd;
+          d[from + 9] += i === 0 ? 16 + TubeAxisBefore : 32 + TubeAxisAfter;
+          const before = Vec3.create(d[o] - d[from], d[o + 1] - d[from + 1], d[o + 2] - d[from + 2]);
+          Vec3.toArray(Vec3.setMagnitude(before, before, i === 0 ? 1.4 : -1.4), d, o + 4);
+        }
+      }
+      if (kind === 'alone') {
+        // each a chain of its own: spheres, by the height or by the size given
+        for (let i = 0; i < n; ++i)
+          d.set([0.4, 0.2, 16 | 32 | (TubeProfile.elliptical << 6), i % 2 ? -0.3 : 0], i * TubeStride + 7);
+      }
+      if (kind !== 'ribbon' && kind !== 'sizes' && kind !== 'arrows') return d;
       for (let i = 0; i < n; ++i) {
         const o = i * TubeStride;
         d[o + 7] = 0.9;
         d[o + 8] = 0.2;
-        const arrow = i === n - 2;
+        // (of a chain's first and last point: half a span long)
+        const arrow = kind === 'arrows' ? i === 0 || i === n - 1 : i === n - 2;
         d[o + 9] =
           Math.min(2, i) |
           (Math.min(2, n - 1 - i) << 2) |
@@ -450,6 +516,15 @@ async function expectMeshAsTube() {
           (i >= n - 3 ? 32 : 0) |
           (TubeProfile.square << 6);
         d[o + 10] = arrow ? 1.5 : 0;
+      }
+      if (kind === 'sizes') {
+        // each point of another size, the third a round one wider than its size: up to a cap on to the neighbor's
+        for (let i = 0; i < n; ++i) for (const k of [7, 8]) d[i * TubeStride + k] *= i % 2 ? 0.5 : 1.2;
+        const o = 2 * TubeStride;
+        d.set([0.6, 0.6, 2 | (2 << 2) | 16 | 32 | (TubeProfile.elliptical << 6), -0.3], o + 7);
+        d[o - TubeStride + 9] += 32;
+        // (closed on both sides already: the span before the arrow)
+        d[o + TubeStride + 9] += 16;
       }
       return d;
     };
@@ -494,25 +569,31 @@ async function expectMeshAsTube() {
       }
       return pixels;
     };
-    for (const kind of ['round', 'ribbon', 'domed', 'continued', 'short'] as const) {
+    for (const kind of kinds) {
       for (const level of [0, 2, 3]) {
         const tube = await image(tubeObject(data(kind), level));
         const mesh = await image(meshObject(data(kind), level));
         let covered = 0;
         let apart = 0;
         let shade = 0;
+        let far = 0;
         for (let i = 0; i < tube.length; i += 4) {
           const a = tube[i] !== tube[0] || tube[i + 1] !== tube[1] || tube[i + 2] !== tube[2];
           const b = mesh[i] !== mesh[0] || mesh[i + 1] !== mesh[1] || mesh[i + 2] !== mesh[2];
           if (a) covered += 1;
           if (a !== b) apart += 1;
-          else if (a) shade += Math.abs(tube[i] - mesh[i]) + Math.abs(tube[i + 1] - mesh[i + 1]);
+          else if (a) {
+            const d = Math.abs(tube[i] - mesh[i]) + Math.abs(tube[i + 1] - mesh[i + 1]);
+            shade += d;
+            if (d > 30) far += 1;
+          }
         }
         const name = `${kind}, grid ${level}`;
         expect(covered, name).toBeGreaterThan(size * size * 0.03);
-        // the same triangles: an edge's pixel at most; the shade near (flat by the pixel there, by the triangle here)
+        // the same triangles: an edge's pixel at most; the same normals: no line of pixels shaded another way
         expect(apart / covered, name).toBeLessThan(0.01);
-        expect(shade / covered, name).toBeLessThan(8);
+        expect(shade / covered, name).toBeLessThan(0.5);
+        expect(far / covered, name).toBeLessThan(0.001);
       }
     }
     target.destroy();
@@ -700,6 +781,10 @@ describe.skipIf(!WebGPU.module)("a tube's levels of detail", () => {
     'draws the grid of its distance merged, on the CPU cull and on the GPU cull',
     { tags: ['medium'], timeout: 120_000 },
     () => expectLevelsByDistance(['merged', 'gpu']),
+  );
+
+  it('draws the grid of its distance with less room a level than its instances', { timeout: 120_000 }, () =>
+    expectLevelsByDistance(['gpu'], false, true),
   );
 
   it("draws a tube's octahedron from its start on, as the mesh of its axes", () => {

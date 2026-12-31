@@ -5,13 +5,14 @@
  */
 
 import { afterAll, beforeAll, describe, expect, it, vi } from 'vitest';
+import { until } from '@molstar/test-harness/wait';
 import { Vec3 } from '@molstar/core/math/linear-algebra';
 import { SyncRuntimeContext } from '@molstar/core/task/execution/synchronous';
 import { ParamDefinition as PD } from '@molstar/core/util/param-definition';
 import { BaseGeometry } from '@molstar/graphics/geo/geometry/base';
 import type { TextureMesh } from '@molstar/graphics/geo/geometry/texture-mesh/texture-mesh';
 import type { StorageBuffer } from '@molstar/graphics/gl/compute';
-import { releaseScratchBuffers } from '@molstar/graphics/gl/compute/scratch';
+import { releaseScratchBuffers, ScratchIdleMs } from '@molstar/graphics/gl/compute/scratch';
 import type { GraphicsContext } from '@molstar/graphics/gl/context';
 import {
   createTargetGeometry,
@@ -110,6 +111,35 @@ describe.skipIf(!WebGPU.module)("a particle target's surfaces of packed atoms on
     });
   }
 
+  // the texture a surface made alone reads its density from: shared, only grown, held for good before
+  it('let their density texture go once unused for a while, the next surface as the one before', async () => {
+    const target = createTargets(300, 3).packed;
+    const props = getProps({ type: 'gaussian-surface', lodTolerance: 0, resolution: 0.5 });
+    // the release armed as the surface is made: faked from before it, none armed by the tests before
+    releaseScratchBuffers(graphics.compute!);
+    vi.useFakeTimers({ toFake: ['setTimeout', 'clearTimeout', 'performance'] });
+    try {
+      const create = async () => {
+        const mesh = (await createTargetGeometry(ctx, target, theme, props, graphics)) as TextureMesh;
+        await mesh.arena.extracted;
+        await graphics.resources.pending.whenReady();
+        const count = mesh.arena.readCount!;
+        destroyTargetGeometry(mesh);
+        return count;
+      };
+      const count = await create();
+      expect(count).toBeGreaterThan(0);
+      const held = graphics.resources.getByteCounts().texture;
+      vi.advanceTimersByTime(ScratchIdleMs + 100);
+      // 8 bytes a cell of a grid of 21 Å at least a side, at half an Å
+      expect(held - graphics.resources.getByteCounts().texture).toBeGreaterThan(8 * 40 ** 3);
+      expect(await create()).toBe(count);
+      expect(graphics.resources.getByteCounts().texture).toBe(held);
+    } finally {
+      vi.useRealTimers();
+    }
+  });
+
   it("keep a list's atoms on the GPU till most are unused or it is gone, none of a surface made after", async () => {
     const compute = graphics.compute!;
     const live = new Set<StorageBuffer>();
@@ -191,11 +221,10 @@ describe.skipIf(!WebGPU.module)("a particle target's surfaces of packed atoms on
       const uploads = made.mock.calls.length;
       late.tell([0, 1], [0, 0]);
       await late.whenMade();
-      await new Promise((resolve) => setTimeout(resolve, 100));
-      expect(begun).toHaveBeenCalled();
       // uploaded for the surface alone
-      expect(made.mock.calls.slice(uploads).map(([, label]) => label)).toContain('gathered atoms');
-      expect(live.size).toBe(0);
+      const isUploaded = () => made.mock.calls.slice(uploads).some(([, label]) => label === 'gathered atoms');
+      await until(() => isUploaded() && live.size === 0, { message: 'atoms not uploaded, or kept' });
+      expect(begun).toHaveBeenCalled();
     } finally {
       for (const list of lists) list.dispose();
       for (const member of members) destroyTargetGeometry(member.geometry);

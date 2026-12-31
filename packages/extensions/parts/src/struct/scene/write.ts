@@ -306,7 +306,11 @@ export async function writeParts({ own, beside }: SaidOf, ctx: WriteContext): Pr
     } catch (e) {
       const { code = Code.place, message, detail } = e as { code?: string; message: string; detail?: string };
       const line = await meantBy(where, places);
-      if (item.kind === 'label' && typeof item.text === 'string' && typeof where === 'string') {
+      if (
+        (item.kind === 'label' || item.kind === 'tooltip') &&
+        typeof item.text === 'string' &&
+        typeof where === 'string'
+      ) {
         const isSwapped = await places.find(item.text).then(
           (f) => f.loci.elements.length > 0,
           () => false,
@@ -315,7 +319,7 @@ export async function writeParts({ own, beside }: SaidOf, ctx: WriteContext): Pr
           say(
             item,
             code,
-            `The text first, then where. Write: label('${where.slice(0, 40)}', '${item.text.slice(0, 40)}')`,
+            `The text first, then where. Write: ${item.kind}('${where.slice(0, 40)}', '${item.text.slice(0, 40)}')`,
           );
           return undefined;
         }
@@ -418,6 +422,16 @@ export async function writeParts({ own, beside }: SaidOf, ctx: WriteContext): Pr
         );
         break;
       }
+      case 'tooltip': {
+        const found = await find(p, item.where);
+        if (!found) break;
+        mark(item, {
+          kind: 'component',
+          params: { selector: found.selector },
+          children: [{ kind: 'tooltip', params: { text: item.text } }],
+        });
+        break;
+      }
       case 'distance':
       case 'angle':
       case 'dihedral': {
@@ -514,14 +528,36 @@ function nothingOf(type: string, found: Found): string | undefined {
     : 'there is no sugar there';
 }
 
+/**
+ * The colors of what is drawn after `s` in its own type, each of its place: the atoms both have are drawn twice in one
+ * place, where the renderer keeps the first; in one color it is the later's, whichever is seen. One seen through hides
+ * nothing.
+ */
+function laterOf(s: Shown, later: readonly Shown[]): DocNode[] {
+  const out: DocNode[] = [];
+  const own = JSON.stringify(s.color);
+  for (const { type, options, color, selector } of later) {
+    if (type !== s.type || (options.opacity !== undefined && options.opacity !== 1)) continue;
+    // (alike from the start: nothing to say)
+    if (!out.length && JSON.stringify(color) === own) continue;
+    out.push(selector === 'all' ? color : { ...color, params: { selector, ...color.params } });
+  }
+  return out;
+}
+
 /** What is drawn, a component a place: two of one place are its two representations. */
 function pictures(all: readonly Shown[], colors: readonly DocNode[], lines: Map<DocNode, string>): DocNode[] {
   const at = new Map<string, { selector: Selector; children: DocNode[] }>();
-  for (const s of all) {
+  for (const [i, s] of all.entries()) {
     const key = JSON.stringify(s.selector);
     const place = at.get(key) ?? { selector: s.selector, children: [] };
     at.set(key, place);
-    const node = representation(s.type, s.options, layered(s.color, colors), s.custom);
+    const node = representation(
+      s.type,
+      s.options,
+      layered(s.color, [...laterOf(s, all.slice(i + 1)), ...colors]),
+      s.custom,
+    );
     if (s.line) lines.set(node, s.line);
     place.children.push(node);
   }

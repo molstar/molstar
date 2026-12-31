@@ -69,7 +69,7 @@ import {
   getSitesSignatureDefines,
   setSitesTargetSiteColor,
 } from '../target/sites.js';
-import { createSiteColorValues } from '@molstar/graphics/gl/renderable/spheres';
+import { createSiteColorValues } from '@molstar/graphics/gl/renderable/site-color';
 import { getStructureSignatureDefines, setStructureTargetSiteColor } from '../target/site-color.js';
 import { ElementSymbolColors, elementSymbolColor } from '@molstar/graphics/theme/color/element-symbol';
 import { Color } from '@molstar/core/util/color';

@@ -19,7 +19,7 @@ import {
   getCopyReach,
   isSharedCopyOrder,
 } from '../instance-expansion.js';
-import { getLevelSpread } from '../renderable.js';
+import { getLevelSpread, LevelSpread } from '../renderable.js';
 import { getLodLevelsBase, getSpacingHalvings } from '../lod-pixels.js';
 
 /** a frustum holding everything within 1e6 of the origin */
@@ -100,10 +100,17 @@ describe('instance expansion', () => {
     Mat4.toArray(Mat4.fromTranslation(Mat4(), Vec3.create(below, 0, 2.1)), transforms, 0);
     Mat4.toArray(Mat4.fromTranslation(Mat4(), Vec3.create(above, 0, 3.7)), transforms, 16);
     const copies = createExpansionCopies(transforms, 2, Sphere3D.create(Vec3(), 0.5), 1, 8);
-    const spread = getCopyBuckets(copies, cameraPlane, openFrustum(), { ...lod, version: 3, spread: true });
+    const spread = getCopyBuckets(copies, cameraPlane, openFrustum(), { ...lod, version: 3, spread: LevelSpread });
     expect([...spread.levels]).toEqual([2, 4]);
-    const unspread = getCopyBuckets(copies, cameraPlane, openFrustum(), { ...lod, version: 4, spread: false });
+    const unspread = getCopyBuckets(copies, cameraPlane, openFrustum(), { ...lod, version: 4, spread: 0 });
     expect([...unspread.levels]).toEqual([3, 3]);
+    // by the view's share: a hundredth of the spread moves neither over a level's end
+    const little = getCopyBuckets(copies, cameraPlane, openFrustum(), {
+      ...lod,
+      version: 5,
+      spread: LevelSpread / 100,
+    });
+    expect([...little.levels]).toEqual([3, 3]);
   });
 
   it("draws a copy's coarse level from its own distance, where its spacing is 4 pixels", () => {
@@ -117,7 +124,7 @@ describe('instance expansion', () => {
       1,
       8,
     );
-    const buckets = getCopyBuckets(copies, cameraPlane, openFrustum(), { ...lod, version: 5, spread: false });
+    const buckets = getCopyBuckets(copies, cameraPlane, openFrustum(), { ...lod, version: 5, spread: 0 });
     const base = getLodLevelsBase(undefined);
     expect([...buckets.levels]).toEqual(zs.map((z) => getSpacingHalvings(1, z, ExpansionCoarsePixels, base, 8)));
     expect([...buckets.levels]).toEqual([0, 2, 3, 3, 4, 5, 7, 8]);

@@ -680,7 +680,7 @@ describe('a story and the page that tells it', () => {
     return JSON.stringify({ ...s, metadata: { ...Metadata, ...(title === undefined ? {} : { title }) } });
   };
 
-  it("has the document's name; steps added keep it, another story and no story take it away", async () => {
+  it("has the document's name; steps added keep it, another story takes it away, a session has its story's", async () => {
     const q = await make();
     const { snapshots } = q.models;
     expect(snapshots.title.value).toBeUndefined();
@@ -693,7 +693,7 @@ describe('a story and the page that tells it', () => {
     await value(q.api.data.loadMvs({ data: titled('Third') }));
     const saved = await value<{ bytes: Uint8Array }>(q.api.session.save({ form: 'archive' }));
     await value(q.api.session.open({ file: { name: 'a.molsx', bytes: saved.bytes } }));
-    expect(snapshots.title.value).toBeUndefined();
+    expect(snapshots.title.value).toBe('Third');
   });
 
   it('a text of the story that is coming names the files of its own archive, not of the one shown', async () => {

@@ -79,6 +79,16 @@ export function propsOfLook(look: CanvasLookPatch, now: Canvas3DProps): PartialC
     if (lighting.exposure !== undefined) renderer.exposure = lighting.exposure;
     if (lighting.colorSpace !== undefined) renderer.colorSpace = lighting.colorSpace;
     if (lighting.params) Object.assign(renderer, pick(lighting.params, RendererLookRest));
+    const light = renderer.environment as Partial<Mapped> | undefined;
+    if (light) {
+      const { environment: before } = now.renderer;
+      const { name = before.name, params } = light;
+      // (as a background's style)
+      const kinds = (Canvas3DParams.renderer as PD.Group<any>).params.environment as PD.Mapped<any>;
+      const base =
+        name === before.name ? before.params : PD.getDefaultValues((kinds.map(name) as PD.Group<any>).params);
+      renderer.environment = { name, params: { ...base, ...params } };
+    }
   }
   const effects = [
     ['occlusion', 'occlusion'],

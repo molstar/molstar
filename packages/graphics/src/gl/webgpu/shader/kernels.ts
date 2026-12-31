@@ -12,7 +12,13 @@ import {
 } from './color-smoothing.wgsl.js';
 import { layer_sample_arena_vertices_wgsl, layer_sample_vertices_wgsl } from './layer-sampling.wgsl.js';
 import { scan_add_wgsl, scan_block_wgsl } from './prefix-sum.wgsl.js';
-import { cell_cull_wgsl, cull_args_wgsl, instance_copy_wgsl } from './cell-cull.wgsl.js';
+import {
+  cell_cull_wgsl,
+  cull_args_wgsl,
+  instance_copy_wgsl,
+  instance_group_args_wgsl,
+  instance_groups_wgsl,
+} from './cell-cull.wgsl.js';
 import { scene_cell_bin_wgsl, scene_cell_spheres_wgsl } from './scene-cells.wgsl.js';
 import { culled_poses_wgsl } from './culled-poses.wgsl.js';
 import {
@@ -26,6 +32,7 @@ import {
   paged_cull_wgsl,
 } from './paged-cull.wgsl.js';
 import { paged_pick_wgsl } from './paged-pick.wgsl.js';
+import { packed_bonds_wgsl } from './packed-bonds.wgsl.js';
 import { u32_runs_wgsl } from './u32-runs.wgsl.js';
 import {
   sphere_raster_args_wgsl,
@@ -57,6 +64,8 @@ const BuiltInKernels: [name: string, source: string][] = [
   ['layer-sample-vertices', layer_sample_vertices_wgsl],
   ['layer-sample-arena-vertices', layer_sample_arena_vertices_wgsl],
   ['cell-cull', cell_cull_wgsl],
+  ['instance-groups', instance_groups_wgsl],
+  ['instance-group-args', instance_group_args_wgsl],
   ['instance-copy', instance_copy_wgsl],
   ['cull-args', cull_args_wgsl],
   ['scene-cell-bin', scene_cell_bin_wgsl],
@@ -72,6 +81,7 @@ const BuiltInKernels: [name: string, source: string][] = [
   ['paged-cull-relayout', paged_cull_relayout_wgsl],
   ['paged-pick', paged_pick_wgsl],
   ['u32-runs', u32_runs_wgsl],
+  ['packed-bonds', packed_bonds_wgsl],
   ['sphere-raster-cull', sphere_raster_cull_wgsl],
   ['sphere-raster-regions', sphere_raster_regions_wgsl],
   ['sphere-raster-blocks', sphere_raster_blocks_wgsl],

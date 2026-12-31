@@ -7,7 +7,7 @@
 
 import { ParamDefinition as PD } from '@molstar/core/util/param-definition';
 import { ValueCell } from '@molstar/core/util/value-cell';
-import { Particle, ParticleTarget, ParticleValues } from '@molstar/model/model/particles/particle-list';
+import { Particle, ParticleTarget } from '@molstar/model/model/particles/particle-list';
 import { Grid } from '@molstar/model/model/volume/grid';
 import { Sphere3D } from '@molstar/core/math/geometry/primitives/sphere3d';
 import { Vec3 } from '@molstar/core/math/linear-algebra/3d/vec3';
@@ -26,41 +26,25 @@ import { ColorTheme } from '@molstar/graphics/theme/color';
 import { Color } from '@molstar/core/util/color';
 import { createStructureTargetSizes } from './structure.js';
 import { createSitesTargetSizes, getSitesBoundary, setSitesTargetSiteColor } from './sites.js';
+import {
+  type ColorLevelsProps,
+  colorLevelPropsChanged,
+  getColorLevels,
+  getColorLevelsKind,
+  setTargetColorLevels,
+} from './color-levels.js';
 import { SiteColorParams, type SiteColorProps, setStructureTargetSiteColor } from './site-color.js';
-import type { SiteColorValues } from '@molstar/graphics/gl/renderable/spheres';
+import { isTargetColorConstant } from '@molstar/graphics/theme/color/particle-pages';
+import { type SiteColorValues, setSiteColorOff } from '@molstar/graphics/gl/renderable/site-color';
 
 import { type ParticleTargetProps } from './params.js';
-
-/**
- * Whether the theme's color is constant over the target's particles (`ColorTheme.particleRuns`: they lie in one run): a
- * color filled, not evaluated a particle (a pack's 31.5 M particles colored by entity)
- */
-export function isTargetColorConstant(theme: Theme, indices: OrderedSet<number>) {
-  const color = theme.color;
-  const runs = color.particleRuns;
-  const n = OrderedSet.size(indices);
-  if (!runs || color.granularity !== 'instance' || n === 0) return false;
-  const first = ParticleValues.runOf(runs, OrderedSet.getAt(indices, 0));
-  const last = ParticleValues.runOf(runs, OrderedSet.getAt(indices, n - 1));
-  if (last === first) return true;
-  // in several runs (a tile-ordered pack's target: a run a tile it is in): of one value where each run it is in is
-  // (not the runs between, of other targets)
-  const value = runs.values[first];
-  let constant = true;
-  ParticleValues.forEachRunOf(runs, indices, (r) => {
-    if (runs.values[r] === value) return true;
-    constant = false;
-    return false;
-  });
-  return constant;
-}
 
 /**
  * The theme for the values' first colors (`createValues`): uniform where its color is constant over the target's
  * particles (`isTargetColorConstant`), a color evaluated once, then the object's (`createTargetColors`), else as it is
  */
 export function getTargetTheme(theme: Theme, indices: OrderedSet<number>): Theme {
-  if (!isTargetColorConstant(theme, indices)) return theme;
+  if (!isTargetColorConstant(theme.color, indices)) return theme;
   return { ...theme, color: { ...(theme.color as ColorTheme<any>), granularity: 'uniform' } };
 }
 
@@ -76,7 +60,7 @@ export function createTargetColors(
   indices: OrderedSet<number>,
   values: ColorData,
 ) {
-  if (isTargetColorConstant(theme, indices)) {
+  if (isTargetColorConstant(theme.color, indices)) {
     locationIt.reset();
     const color = (theme.color as ColorTheme<any>).color(locationIt.getInstanceLocation(0), false);
     return createObjectColor(color, values);
@@ -84,7 +68,14 @@ export function createTargetColors(
   return createColors(locationIt, positionIt, theme.color, values);
 }
 
-/** The sizes of an element target's spheres, an element or site each */
+type SiteTypeValues = { readonly dSites?: ValueCell<boolean>; readonly siteTypes?: ValueCell<boolean> };
+
+/** Whether what is drawn tells its sites' types: spheres of quantized sites, the sticks between them */
+const isBySiteType = (v: SiteTypeValues) => !!v.dSites?.ref.value || !!v.siteTypes?.ref.value;
+
+/** Whether a geometry's sizes are its elements' (`createElementSizes`): impostors of balls and sticks */
+export const hasElementSizes = (geom: Geometry) => geom.kind === 'spheres' || geom.kind === 'cylinders';
+
 /** An element target's sizes as `createElementTargetSizes` makes them for impostors `geom` (by the sites' types where
  * drawn from them), on their own */
 export function createElementSizes(
@@ -93,8 +84,9 @@ export function createElementSizes(
   geom: Geometry,
 ): SizeData {
   if (target.kind === 'structure') return createStructureTargetSizes(target.structure, theme);
-  const dSites = (geom as Spheres).shaderData?.dSites?.ref.value;
-  return createSitesTargetSizes(target.sites, theme, undefined, !!dSites);
+  const byType =
+    geom.kind === 'cylinders' ? { siteTypes: geom.siteTypes } : { dSites: (geom as Spheres).shaderData?.dSites };
+  return createSitesTargetSizes(target.sites, theme, undefined, isBySiteType(byType));
 }
 
 export function createElementTargetSizes(
@@ -104,18 +96,13 @@ export function createElementTargetSizes(
 ) {
   if (target.kind === 'structure') createStructureTargetSizes(target.structure, theme, sizeData);
   // by the sites' types where the spheres are drawn from them
-  else
-    createSitesTargetSizes(
-      target.sites,
-      theme,
-      sizeData,
-      !!(sizeData as { dSites?: ValueCell<boolean> }).dSites?.ref.value,
-    );
+  else createSitesTargetSizes(target.sites, theme, sizeData, isBySiteType(sizeData as SiteTypeValues));
 }
 
 /**
- * The second color of a sites target's spheres (`setSitesTargetSiteColor`): by the sites' types where the spheres are
- * drawn from them (`dSites`); nothing for other targets or geometries. The shaders blend it into a texture's color
+ * The colors by group of a target of atoms: its levels of color (`setTargetColorLevels`), else its spheres' second
+ * color (`setSitesTargetSiteColor`); by the sites' types where the spheres are
+ * drawn from them (`dSites`); nothing for other targets. The shaders mix them into a texture's color
  * (`dColorType` texture): a uniform one the object's (`createObjectColor`) where it is on
  */
 export function setTargetSiteColor(
@@ -123,11 +110,26 @@ export function setTargetSiteColor(
   geom: Geometry,
   props: ParticleTargetProps,
   values: unknown,
+  /** the list's (`getListLevel`) */
+  theme: ColorTheme<any, any>,
+  /** the target's particles', for its levels by the list; none: their owner's (a page store) */
+  locationIt?: LocationIterator,
 ) {
-  if (geom.kind !== 'spheres' || (target.kind !== 'sites' && target.kind !== 'structure')) return;
-  const v = values as SiteColorValues & ColorData & { dSites?: ValueCell<boolean> };
+  const v = values as SiteColorValues & ColorData & SiteTypeValues & { uGroupCount: ValueCell<number> };
+  if (!v.dSiteColor) return;
   const siteProps = props as unknown as SiteColorProps;
-  if (target.kind === 'sites') setSitesTargetSiteColor(target.sites, siteProps, v, !!v.dSites?.ref.value);
+  const levelProps = props as unknown as Partial<ColorLevelsProps>;
+  const kind = getColorLevelsKind(props, isCartoonTargetGeometry(geom), geom.kind);
+  // given levels in place of the spheres' one color by radius
+  if (setTargetColorLevels(target, kind, levelProps, v, isBySiteType(v), v.uGroupCount.ref.value, theme, locationIt)) {
+    // set
+  } else if (
+    (geom.kind !== 'spheres' && geom.kind !== 'cylinders') ||
+    (target.kind !== 'sites' && target.kind !== 'structure') ||
+    getColorLevels(levelProps).length > 0
+  ) {
+    setSiteColorOff(v);
+  } else if (target.kind === 'sites') setSitesTargetSiteColor(target.sites, siteProps, v, isBySiteType(v));
   else setStructureTargetSiteColor(target.structure, siteProps, v);
   if (v.dSiteColor.ref.value !== 'off' && v.colorType.ref.value === 'uniform') {
     createObjectColor(Color.fromNormalizedArray(v.uColor.ref.value, 0), v);
@@ -143,11 +145,14 @@ export function getTargetDrawProps(geom: Geometry, props: ParticleTargetProps): 
   return { ...props, solidInterior: false } as ParticleTargetProps;
 }
 
-/** Whether the second color's props changed (`SiteColorParams`) */
+/** Whether the props of the colors by group changed (`SiteColorParams`, `ColorLevelsParams`) */
 export function siteColorPropsChanged(a: ParticleTargetProps, b: ParticleTargetProps) {
   const pa = (a as unknown as Partial<SiteColorProps>).siteColor;
   const pb = (b as unknown as Partial<SiteColorProps>).siteColor;
-  return !PD.areEqual(SiteColorParams, { siteColor: pa }, { siteColor: pb });
+  return (
+    !PD.areEqual(SiteColorParams, { siteColor: pa }, { siteColor: pb }) ||
+    colorLevelPropsChanged(a as unknown as Partial<ColorLevelsProps>, b as unknown as Partial<ColorLevelsProps>)
+  );
 }
 
 /**

@@ -59,7 +59,13 @@ export function createPagedMarks(
   coarse: StoreCoarseLevels,
   templateLists: ReadonlyMap<number, ParticleList>,
 ) {
-  const markers = ValueCell.create(createDataArray(StorePageSize, 1, Uint8Array));
+  /** the store's markers, a texel where none is made (`makeMarkers`) */
+  const markers = ValueCell.create(createDataArray(1, 1, Uint8Array));
+  /**
+   * the store's slots that have a marker, made or not. Why: an update adding pages gives them theirs after its members
+   * are made, a mark in between counted those not there as marked, for good
+   */
+  let markerCount = 0;
   const markerCells = {
     markerAverage: ValueCell.create(0),
     markerStatus: ValueCell.create(0),
@@ -264,6 +270,7 @@ export function createPagedMarks(
    * an action that takes away from a part of them (a copy's, one instance), not all of the template's
    */
   function spreadTemplateMarks(of: number) {
+    if (markedCount.ref.value === 0) return false;
     const array = markers.ref.value.array;
     let marked = false;
     for (const { pages } of templateBlocks.get(of) ?? []) {
@@ -325,7 +332,6 @@ export function createPagedMarks(
       if (!ks) byTemplate.set(of, (ks = []));
       ks.push(k);
     }
-    const array = markers.ref.value.array;
     for (const [of, ks] of byTemplate) {
       const blocks = templateBlocks.get(of) ?? [];
       const locals = partial.locals[ks[0]];
@@ -333,14 +339,18 @@ export function createPagedMarks(
         ks.length === blocks[0]?.tops &&
         ks.every((k) => partial.locals[k] === locals || OrderedSet.areEqual(partial.locals[k], locals));
       if (whole && action !== MarkerAction.Toggle) {
-        for (const { key, pages } of blocks) {
+        // nothing of the store's to take away
+        const stored = adds || markedCount.ref.value > 0;
+        if (stored) makeMarkers();
+        const array = markers.ref.value.array;
+        for (const { key, pages } of stored ? blocks : []) {
           const indices = storeIndicesOf(key, pages, locals);
           if (indices.length === 0) continue;
           addMarkedCount(-getMarkedCountAt(array, indices));
           applyMarkerAction(array, SortedArray.ofSortedArray(indices), action);
           addMarkedCount(getMarkedCountAt(array, indices));
         }
-        storeChanged = true;
+        if (stored) storeChanged = true;
         // taken away: from a copy's own marks of them too
         if (!adds) {
           for (const k of ks) {
@@ -379,9 +389,40 @@ export function createPagedMarks(
     return m;
   }
 
+  function getMarkerCount() {
+    return Math.min(host.store.pageCapacity * StorePageSize, markerCount);
+  }
+
+  const hasMarkers = () => markers.ref.value.count > 1;
+
+  /**
+   * the markers for the store's `count` slots; `kept`: its pages where they were, what is marked kept, else all cleared
+   * and let go
+   */
+  function layoutMarkers(count: number, kept: boolean) {
+    markerCount = kept ? Math.max(markerCount, count) : count;
+    if (!kept) {
+      ValueCell.updateIfChanged(markedCount, 0);
+      setStoreMarkers();
+      if (hasMarkers()) ValueCell.update(markers, createDataArray(1, 1, Uint8Array));
+    } else if (hasMarkers() && markers.ref.value.count < markerCount) {
+      // the added ones' zeros uploaded: no write of a page unless one is marked
+      TextureChanges.grow(markers, markerCount, 1, [markers.ref.value.count, markerCount]);
+    }
+  }
+
+  /**
+   * the markers made, before one is written or they are read (a status of -1, a copy's marks too): until then the
+   * status stands for them (`uMarker`). Why: a byte a slot, 45 MB a layer of the yeast cell, on the CPU and the GPU
+   */
+  function makeMarkers() {
+    if (hasMarkers()) return;
+    ValueCell.update(markers, { ...createDataArray(Math.max(2, markerCount), 1, Uint8Array), hasRoom: true });
+  }
+
   function mark(loci: ModelLoci, action: MarkerAction) {
     if (!host.list || !host.objects.some((o) => o.renderObject)) return false;
-    const capacity = host.store.pageCapacity * StorePageSize;
+    const capacity = getMarkerCount();
     ValueCell.updateIfChanged(markValues.instanceCount, capacity);
     const byCopies = markCopies(loci, action);
     const copiesChanged = byCopies.copies;
@@ -447,7 +488,7 @@ export function createPagedMarks(
 
   /** the store's markers' aggregates by their marked count (`storeCells`; a status of 0 or -1) */
   function setStoreMarkers() {
-    const capacity = host.store.pageCapacity * StorePageSize;
+    const capacity = getMarkerCount();
     const average = capacity === 0 ? 0 : markedCount.ref.value / capacity;
     const status = average === 0 ? 0 : -1;
     ValueCell.updateIfChanged(storeCells.markerAverage, average);
@@ -468,7 +509,10 @@ export function createPagedMarks(
     const status = anyCopy ? -1 : storeStatus;
     // the store's markers stood for by its status (their changes' upload deferred, `Visual.mark`): read per instance
     // now, what was deferred uploaded
-    if (status === -1 && storeStatus !== -1) TextureChanges.update(markers, []);
+    if (status === -1 && storeStatus !== -1) {
+      makeMarkers();
+      TextureChanges.update(markers, []);
+    }
     ValueCell.updateIfChanged(markerCells.markerAverage, average);
     ValueCell.updateIfChanged(markerCells.markerStatus, status);
     if (moved) ValueCell.update(markerCells.uMarker, status);
@@ -476,16 +520,21 @@ export function createPagedMarks(
   }
 
   function markStore(loci: ModelLoci, action: MarkerAction, capacity: number) {
-    const lociApply: Visual.LociApply = (loci, apply) => {
-      if (isEveryLoci(loci)) return apply(Interval.ofBounds(0, capacity));
+    // all clear: nothing to take away
+    if (MarkerActions.isRemoving(action) && storeCells.markerStatus.ref.value === 0) return false;
+    const indices: number[] = [];
+    if (!isEveryLoci(loci)) {
       if (!Particle.isLoci(loci) || Particle.isLociEmpty(loci)) return false;
-      const indices: number[] = [];
       OrderedSet.forEach(loci.indices, (slot) => {
         const i = indexOf(slot);
         if (i >= 0) indices.push(i);
       });
       if (indices.length === 0) return false;
       indices.sort((a, b) => a - b);
+    }
+    makeMarkers();
+    const lociApply: Visual.LociApply = (loci, apply) => {
+      if (isEveryLoci(loci)) return apply(Interval.ofBounds(0, capacity));
       let changed = false;
       let start = indices[0];
       let end = start + 1;
@@ -510,6 +559,7 @@ export function createPagedMarks(
     markers,
     /** the objects' marker aggregates (`setObjectMarkers`) */
     markerCells,
+    layoutMarkers,
     /** the store's markers' own aggregates (`setStoreMarkers`) */
     storeCells,
     markedCount,

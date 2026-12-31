@@ -1,0 +1,260 @@
+/* A wall chart: the tunnel stands in the middle of the page, the words around it. */
+:root {
+  color-scheme: light dark;
+  --ground: light-dark(#e4ece6, #0e1a16);
+  --ink: light-dark(#10261e, #e6f0ea);
+  --dim: light-dark(#486156, #9db5aa);
+  --line: light-dark(#bccdc3, #2a3f37);
+  --one: light-dark(#1f8a63, #2ea87b);
+  --other: light-dark(#dfa32a, #dfa32a);
+  --mirror: light-dark(#c9376e, #ea5d90);
+  font:
+    400 18px / 1.5 "Gill Sans",
+    "Gill Sans MT",
+    Candara,
+    Calibri,
+    "Segoe UI",
+    system-ui,
+    sans-serif;
+}
+* {
+  box-sizing: border-box;
+}
+body {
+  margin: 0;
+  height: 100vh;
+  height: 100dvh;
+  min-height: 660px;
+  display: grid;
+  grid-template: minmax(0, 1fr) auto auto / minmax(300px, 34%) minmax(0, 1fr);
+  background: var(--ground);
+  color: var(--ink);
+}
+h1,
+h2,
+p {
+  margin: 0;
+}
+button {
+  font: inherit;
+  color: inherit;
+  background: none;
+  border: 0;
+  padding: 0;
+  cursor: pointer;
+}
+a {
+  color: inherit;
+  text-underline-offset: 2px;
+}
+:focus-visible {
+  outline: 3px solid var(--ink);
+  outline-offset: 2px;
+}
+
+/* (the picture is large: a thin line around it says enough) */
+#picture :focus-visible {
+  outline: 1px solid var(--dim);
+  outline-offset: -1px;
+}
+
+main {
+  grid-area: 1 / 1;
+  z-index: 1;
+  padding: 44px 0 24px 44px;
+  display: flex;
+  flex-direction: column;
+  justify-content: space-between;
+  gap: 24px;
+  pointer-events: none;
+}
+h1 {
+  font-size: clamp(52px, 6.4vw, 96px);
+  font-weight: 600;
+  line-height: 0.94;
+  letter-spacing: -0.025em;
+  text-wrap: balance;
+}
+h2 {
+  margin-bottom: 8px;
+  font-size: 25px;
+  font-weight: 600;
+  line-height: 1.15;
+  text-wrap: balance;
+}
+main p {
+  max-width: 36ch;
+  text-wrap: pretty;
+}
+
+.stage {
+  grid-area: 1 / 2;
+  position: relative;
+}
+#picture {
+  position: absolute;
+  inset: 0 84px 0 0;
+}
+.stage:has(#picture:empty)::before {
+  content: "Loading the molecules";
+  position: absolute;
+  inset: 0;
+  display: grid;
+  place-items: center;
+  color: var(--dim);
+}
+#chain {
+  position: absolute;
+  inset: 24px 44px 12px auto;
+  width: 34px;
+  display: grid;
+  grid-auto-rows: minmax(0, 1fr);
+}
+#chain button {
+  display: grid;
+  place-items: center;
+  font-size: 14px;
+  font-weight: 600;
+  line-height: 1;
+  color: #fff;
+  background: #1f7d5b;
+}
+#chain .B {
+  color: #2b1d00;
+  background: var(--other);
+}
+#chain .mirror {
+  color: #fff;
+  background: #c9376e;
+}
+/* where the two meet */
+#chain .A + .B {
+  margin-top: 5px;
+}
+#chain button:is(:hover, :focus-visible) {
+  scale: 1.25 1.35;
+  z-index: 1;
+  outline: 2px solid var(--ink);
+  outline-offset: 0;
+}
+#back {
+  position: absolute;
+  right: 104px;
+  bottom: 16px;
+  padding: 9px 18px;
+  background: var(--ink);
+  color: var(--ground);
+}
+#back[hidden] {
+  display: none;
+}
+
+#steps {
+  grid-column: 1 / -1;
+  min-height: 74px;
+  margin: 0 44px;
+  display: grid;
+  grid-auto-columns: minmax(0, 1fr);
+  grid-auto-flow: column;
+  gap: 14px;
+}
+#steps button {
+  padding: 10px 0 14px;
+  border-top: 4px solid var(--line);
+  color: var(--dim);
+  line-height: 1.25;
+  text-align: left;
+  vertical-align: top;
+  display: block;
+}
+#steps button:hover {
+  color: var(--ink);
+}
+#steps [aria-current="step"] {
+  border-color: var(--ink);
+  color: var(--ink);
+  font-weight: 600;
+}
+footer {
+  grid-column: 1 / -1;
+  padding: 0 44px 16px;
+  font-size: 13px;
+  line-height: 1.45;
+  color: var(--dim);
+}
+[data-molstar-tooltip] {
+  background: var(--ink);
+  color: var(--ground);
+  border-radius: 0;
+  font: inherit;
+  font-size: 16px;
+}
+
+/* A phone: the picture, the chain lying under it, the words, the steps one under the other */
+@media (max-width: 760px) {
+  body {
+    height: auto;
+    display: block;
+  }
+  main {
+    display: contents;
+  }
+  body {
+    display: flex;
+    flex-direction: column;
+  }
+  h1 {
+    order: 0;
+    padding: 24px 20px 8px;
+    font-size: 46px;
+  }
+  .stage {
+    order: 1;
+    height: 400px;
+  }
+  #picture {
+    inset: 0 0 48px;
+  }
+  #chain {
+    inset: auto 12px 6px;
+    width: auto;
+    height: 34px;
+    grid-auto-flow: column;
+    grid-auto-columns: minmax(0, 1fr);
+    grid-auto-rows: auto;
+  }
+  #chain button {
+    font-size: 11px;
+  }
+  #chain .A + .B {
+    margin: 0 0 0 3px;
+  }
+  #back {
+    right: 20px;
+    bottom: 56px;
+  }
+  main section {
+    order: 2;
+    padding: 18px 20px 24px;
+  }
+  main p {
+    max-width: none;
+  }
+  #steps {
+    order: 3;
+    margin: 0 20px 24px;
+    grid-auto-flow: row;
+    gap: 0;
+  }
+  #steps button {
+    padding: 11px 0;
+    border-top-width: 1px;
+  }
+  #steps [aria-current="step"] {
+    border-top-width: 3px;
+  }
+  footer {
+    order: 4;
+    padding: 0 20px 24px;
+  }
+}

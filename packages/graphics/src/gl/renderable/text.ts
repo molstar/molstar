@@ -22,6 +22,7 @@ import {
   GlobalTextureSchema,
   type GlobalDefineValues,
   type GlobalDefines,
+  createGlobalDefineValues,
   GlobalDefineSchema,
 } from './schema.js';
 import { TextShaderCode } from '../shader-code.js';
@@ -75,9 +76,7 @@ export function TextRenderable(
   const renderValues: TextValues & InternalValues & GlobalDefineValues = {
     ...values,
     uObjectId: ValueCell.create(id),
-    dLightCount: ValueCell.create(globals.dLightCount),
-    dColorMarker: ValueCell.create(globals.dColorMarker),
-    dLinearColor: ValueCell.create(globals.dLinearColor),
+    ...createGlobalDefineValues(globals),
   };
   const shaderCode = TextShaderCode;
   const renderItem = ctx.createGraphicsRenderItem(

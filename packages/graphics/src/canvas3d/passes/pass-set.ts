@@ -2,6 +2,7 @@
  * Copyright (c) 2026 mol* contributors, licensed under MIT, See LICENSE file for more info.
  *
  * @author Alexander Rose <alexander.rose@weirdbyte.de>
+ * @author David Sehnal <david.sehnal@gmail.com>
  */
 
 import { Subject } from 'rxjs';
@@ -9,27 +10,37 @@ import type { ClipGhostPass } from './clip-ghost.js';
 import type { DpoitPass } from './dpoit.js';
 import type { IlluminationPass } from './illumination.js';
 import type { MultiSamplePass } from './multi-sample.js';
+import type { SplatLightPass } from './splat-light.js';
 import type { VolumePass } from './volume.js';
 import type { WboitPass } from './wboit.js';
 
 /**
  * The optional passes a context draws with, by kind: their classes, imported by the app that composes them (not by
  * the passes: a bundle without one has none of its code). Each absent one falls back as an unsupported one does: the
- * transparency modes to blended, volumes drawn at full resolution, no clip ghost, illumination unsupported,
- * multi-sampling not drawn (its props kept)
+ * transparency modes to blended, volumes drawn at full resolution, no clip ghost, no
+ * light of splats that add theirs, illumination unsupported, multi-sampling not drawn (its props kept)
  */
 export interface PassSet {
   readonly wboit?: typeof WboitPass;
   readonly dpoit?: typeof DpoitPass;
   readonly volume?: typeof VolumePass;
   readonly clipGhost?: typeof ClipGhostPass;
+  readonly splatLight?: typeof SplatLightPass;
   readonly illumination?: typeof IlluminationPass;
   readonly multiSample?: typeof MultiSamplePass;
 }
 
 export type PassKind = keyof PassSet;
 
-export const PassKinds: readonly PassKind[] = ['wboit', 'dpoit', 'volume', 'clipGhost', 'illumination', 'multiSample'];
+export const PassKinds: readonly PassKind[] = [
+  'wboit',
+  'dpoit',
+  'volume',
+  'clipGhost',
+  'splatLight',
+  'illumination',
+  'multiSample',
+];
 
 /**
  * The passes of a context (`Canvas3DContext.Attribs.passes`), read where drawn, so that a pass added later is drawn

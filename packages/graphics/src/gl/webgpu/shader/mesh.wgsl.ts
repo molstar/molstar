@@ -15,6 +15,7 @@ import {
 } from './chunks/solid-interior.wgsl.js';
 import { common_wgsl } from './chunks/common.wgsl.js';
 import { light_wgsl } from './chunks/light.wgsl.js';
+import { mesh_normal_change_wgsl } from './chunks/environment-light.wgsl.js';
 import {
   apply_interior_wgsl,
   apply_light_wgsl,
@@ -41,6 +42,7 @@ import {
 import { IsosurfaceTableTriangleBase } from '../../compute/marching-cubes/page-size.js';
 import { iso_local_index_wgsl, iso_vertex_wgsl } from './chunks/iso-vertex.wgsl.js';
 import { packing_wgsl } from './chunks/packing.wgsl.js';
+import { assign_level_color_wgsl } from './chunks/site-color.wgsl.js';
 import { read_from_texture_wgsl } from './chunks/read-from-texture.wgsl.js';
 import {
   assign_varyings_wgsl,
@@ -182,12 +184,19 @@ fn vertexMain(in: VertexInput) -> VertexOutput {
     // the camera's uniform scale, its scene group's view the identity); of the surface as made (its grids')
     let gridModelPosition = placed.xyz - (transform * vec4<f32>(levelMove, 0.0)).xyz;
     ${assign_varyings_wgsl}
+    #if defined(dGeometryType_textureMesh) && defined(dIsoArena)
+        // a far octahedron's 8 triangles (\`createTargetOctahedronTextureMesh\`) are of no group
+        let isWhole = isoDrawn() <= 24u;
+    #else
+        let isWhole = false;
+    #endif
+    ${assign_level_color_wgsl('segmentSiteColorBase(in)', 'isWhole', 'transform')}
 
     // the normal by each transform's cofactors in turn (those of a product are the product of theirs)
     let instanceNormal = adjoint(uObject.uObjectTransform) * (adjoint(transform) * normalize(baseNormal));
     var normal = normalize(adjoint(uGlobal.uModelView) * instanceNormal);
     #if defined(dFlipSided)
-        if (uMaterial.uDoubleSided == 0u) {
+        if (uObject.uDoubleSided == 0u) {
             normal = -normal;
         }
     #endif
@@ -208,9 +217,14 @@ fn vertexMain(in: VertexInput) -> VertexOutput {
 
 @fragment
 fn fragmentMain(in: VertexOutput, @builtin(front_facing) frontFacing: bool) -> FragmentOutput {
-    // a level of detail of flat pieces (a ribbon: two strips back to back, each side a front face): no back faces, else
+    // a level of detail of flat pieces (a ribbon: two strips back to back, each side a front face, flipped a back face): no other faces, else
     // where nothing is culled (a double sided mesh) a strip's back shows in the interior color (the two at one depth)
-    if (in.vLevelFade > 4.0 && !frontFacing) {
+    #if defined(dFlipSided)
+        let inward = frontFacing;
+    #else
+        let inward = !frontFacing;
+    #endif
+    if (in.vLevelFade > 4.0 && inward) {
         discard;
     }
     var levelFade = in.vLevelFade - select(0.0, 8.0, in.vLevelFade > 4.0);
@@ -220,6 +234,7 @@ fn fragmentMain(in: VertexOutput, @builtin(front_facing) frontFacing: bool) -> F
     // derivatives in uniform control flow; framebuffer y points down, so dpdy has the opposite sign of GL's dFdy
     let fdx = dpdx(in.vViewPosition);
     let fdy = dpdy(in.vViewPosition);
+    ${mesh_normal_change_wgsl('in.vNormal')}
 
     #if defined(dSolidInterior)
         ${solid_interior_cap_wgsl}
@@ -263,7 +278,7 @@ fn fragmentMain(in: VertexOutput, @builtin(front_facing) frontFacing: bool) -> F
         var normal = normalize(cross(fdx, fdy));
     #else
         var normal = -normalize(in.vNormal);
-        if (uMaterial.uDoubleSided != 0u) {
+        if (uObject.uDoubleSided != 0u) {
             normal *= select(-1.0, 1.0, frontFacing);
         }
     #endif
@@ -294,7 +309,7 @@ fn fragmentMain(in: VertexOutput, @builtin(front_facing) frontFacing: bool) -> F
         ${apply_light_wgsl}
         ${apply_marker_wgsl}
         #if defined(dRenderVariant_tracing)
-            ${tracing_output_wgsl('normal')}
+            ${tracing_output_wgsl('normal', 'ambientPart')}
         #else
             ${apply_fog_wgsl}
             ${wboit_output_wgsl}

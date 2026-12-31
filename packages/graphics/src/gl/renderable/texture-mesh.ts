@@ -29,10 +29,12 @@ import {
   ValueSpec,
   type GlobalDefineValues,
   type GlobalDefines,
+  createGlobalDefineValues,
   GlobalDefineSchema,
   InteriorSchema,
   AnimationSchema,
 } from './schema.js';
+import { SiteColorSchema } from './site-color.js';
 import { MeshShaderCode } from '../shader-code.js';
 import { StorageBufferSpec } from '../compute.js';
 import { ValueCell } from '@molstar/core/util';
@@ -59,7 +61,7 @@ export const TextureMeshSchema = {
   isoIndices: ValueSpec('unknown'),
   dVaryingGroup: DefineSpec('boolean'),
   dFlatShaded: DefineSpec('boolean'),
-  uDoubleSided: UniformSpec('b', 'material'),
+  uDoubleSided: UniformSpec('b'),
   dFlipSided: DefineSpec('boolean'),
   dIgnoreLight: DefineSpec('boolean'),
   dCelShaded: DefineSpec('boolean'),
@@ -74,6 +76,7 @@ export const TextureMeshSchema = {
 
   ...InteriorSchema,
   ...AnimationSchema,
+  ...SiteColorSchema,
 };
 export type TextureMeshSchema = typeof TextureMeshSchema;
 export type TextureMeshValues = Values<TextureMeshSchema>;
@@ -105,9 +108,7 @@ export function TextureMeshRenderable(
     dLevelBand:
       (values as Partial<LevelBandValues>).dLevelBand ??
       ValueCell.create(hasLevelBandByPart(values.lodLevels?.ref.value as LodLevelsValue | undefined)),
-    dLightCount: ValueCell.create(globals.dLightCount),
-    dColorMarker: ValueCell.create(globals.dColorMarker),
-    dLinearColor: ValueCell.create(globals.dLinearColor),
+    ...createGlobalDefineValues(globals),
   };
   const shaderCode = MeshShaderCode;
   const renderItem = ctx.createGraphicsRenderItem(

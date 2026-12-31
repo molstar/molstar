@@ -23,6 +23,9 @@ click events with the loci under the pointer, so a host reacts to what is pointe
 - **A pick reads at the ratio its targets were sized at**: `PickPass.pickRatio` is the pick pixels per drawing buffer
   pixel its targets were last sized at (`setSize`, `setPickScale`), not one from the live pixel ratio; the pick helper
   follows it in `prepare`. Why: a pixel ratio changes before the canvas resizes the pick targets, and a pick between
-  read a rectangle past them (510 × 425 from a 350 × 213 target; on WebGPU an invalid command buffer).
+  read a rectangle past them (510 × 425 from a 350 × 213 target; on WebGPU an invalid command buffer). The targets are
+  sized wherever the viewport is taken from the drawing buffer (`updateViewport`), props between a resize and its frame
+  included. A pick takes the viewport again where the drawing buffer's size is another (`syncPickSize`): another canvas
+  of the context may have sized the targets they share.
 - **A pick's lines, points and gizmos follow the scale the view is shown at**, its targets, its padding and the
   pointer's do not (`canvas.md` §4). Why: what is picked is what is drawn, and the pointer is as large at any scale.

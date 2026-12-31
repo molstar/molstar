@@ -32,9 +32,11 @@ import {
   GlobalDefineSchema,
   type GlobalDefineValues,
   type GlobalDefines,
+  createGlobalDefineValues,
   InteriorSchema,
   AnimationSchema,
 } from './schema.js';
+import { SiteColorSchema } from './site-color.js';
 import { MeshShaderCode } from '../shader-code.js';
 import { ValueCell } from '@molstar/core/util';
 
@@ -50,7 +52,7 @@ export const MeshSchema = {
   lodLevels: ValueSpec('unknown'),
   dVaryingGroup: DefineSpec('boolean'),
   dFlatShaded: DefineSpec('boolean'),
-  uDoubleSided: UniformSpec('b', 'material'),
+  uDoubleSided: UniformSpec('b'),
   dFlipSided: DefineSpec('boolean'),
   dIgnoreLight: DefineSpec('boolean'),
   dCelShaded: DefineSpec('boolean'),
@@ -72,6 +74,7 @@ export const MeshSchema = {
 
   ...InteriorSchema,
   ...AnimationSchema,
+  ...SiteColorSchema,
 } as const;
 export type MeshSchema = typeof MeshSchema;
 export type MeshValues = Values<MeshSchema>;
@@ -103,9 +106,7 @@ export function MeshRenderable(
     dLevelBand:
       (values as Partial<LevelBandValues>).dLevelBand ??
       ValueCell.create(hasLevelBandByPart(values.lodLevels?.ref.value as LodLevelsValue | undefined)),
-    dLightCount: ValueCell.create(globals.dLightCount),
-    dColorMarker: ValueCell.create(globals.dColorMarker),
-    dLinearColor: ValueCell.create(globals.dLinearColor),
+    ...createGlobalDefineValues(globals),
   };
   // poses read by index from storage where the context does (`instance-storage.ts`), not packed as rows
   const storage = usesInstanceStorage(ctx, values) ? createInstanceStorage(ctx.compute!, renderValues) : undefined;

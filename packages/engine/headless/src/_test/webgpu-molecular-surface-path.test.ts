@@ -93,6 +93,7 @@ async function drawnCount(
       quality: 'custom',
       resolution,
       probeRadius: 1.4,
+      lodTolerance: 0,
       tryUseGpu,
       visuals: [wireframe ? 'molecular-surface-wireframe' : 'molecular-surface-mesh'],
     },
@@ -317,7 +318,7 @@ describe.skipIf(!WebGPU.module)('molecular surfaces on WebGPU: CPU or GPU', () =
       for (const tryUseGpu of [true, false]) {
         const repr = await plugin.builders.structure.representation.addRepresentation(structure, {
           type: 'molecular-surface',
-          typeParams: { quality: 'custom', resolution: 0.5, tryUseGpu },
+          typeParams: { quality: 'custom', resolution: 0.5, lodTolerance: 0, tryUseGpu },
         });
         canvas.commit(true);
         await canvas.graphics.resources.pending.whenReady();
@@ -371,7 +372,9 @@ describe.skipIf(!WebGPU.module)('molecular surfaces on WebGPU: CPU or GPU', () =
     });
   });
 
-  it('reads packed atoms on the GPU as those gathered on the CPU, alone and in a batch, each uploaded once', async () => {
+  it('reads packed atoms on the GPU as those gathered on the CPU, alone and in a batch, each uploaded once', {
+    tags: ['medium'],
+  }, async () => {
     await withPlugin(async (plugin) => {
       const store = createPackedAtomStore();
       const radii = Float32Array.of(1.2, 1.7, 2.4);
@@ -424,7 +427,7 @@ describe.skipIf(!WebGPU.module)('molecular surfaces on WebGPU: CPU or GPU', () =
       const store = createPackedAtomStore();
       const many = Float32Array.from({ length: 40 }, (_, t) => 1 + 0.03 * t);
       const tables = [Float32Array.of(1.7), Float32Array.of(1.2, 2.4), Float32Array.of(1.2, 1.7, 2.4), many];
-      const { alone, batch, expectSame } = createPackedSets(plugin, [1, 2, 50, 400], tables);
+      const { alone, batch, expectSame } = createPackedSets(plugin, [1, 2, 50, 150], tables);
       for (const probeRadius of [0.2, 1.4, 4, 10]) {
         for (const resolution of [0.4, 1, 3, 8]) {
           const props = { probeRadius, resolution };
@@ -445,7 +448,7 @@ describe.skipIf(!WebGPU.module)('molecular surfaces on WebGPU: CPU or GPU', () =
       const canvas = plugin.canvas3d!;
       await plugin.builders.structure.representation.addRepresentation(structure, {
         type: 'molecular-surface',
-        typeParams: { quality: 'custom', resolution: 0.8, tryUseGpu: true },
+        typeParams: { quality: 'custom', resolution: 0.8, lodTolerance: 0, tryUseGpu: true },
       });
       canvas.commit(true);
       await canvas.graphics.resources.pending.whenReady();

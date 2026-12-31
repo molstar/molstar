@@ -115,7 +115,7 @@ describe('a section with track groups', () => {
     const h = f.layout.sections[0].header!;
     expect(h.fold?.chevron).toBe(true);
     const y = h.line.y + h.line.height / 2;
-    const hits = [hitView(f.layout, h.line.x + 4, y), hitView(f.layout, h.fold!.x + 2, y)];
+    const hits = [hitView(f.layout, h.fold!.cx + 4, y), hitView(f.layout, h.fold!.x + 2, y)];
     expect(hits.map((x) => x?.target)).toEqual(['section-fold', 'section-header']);
     const warm = quickCase(
       task,

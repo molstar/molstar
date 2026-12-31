@@ -98,7 +98,7 @@ function prepareRows(layer: ResolvedLayer, model: StaticModel): RowsPrep {
     params: layer.params,
     rowsSystem: a?.rows ?? rowsSystemOf(owner),
     alphabet: system?.alphabet ?? 'protein',
-    channels: channelForms(layer.theme),
+    channels: channelForms(layer.theme, owner),
     channelsForms: layer.theme,
     ...(treeAt !== undefined && typeof newick === 'string'
       ? { tree: { address: treeAt, read: readNewick(newick) } }

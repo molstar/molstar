@@ -18,7 +18,7 @@ import type { Texture } from '@molstar/graphics/gl/texture';
 import { ValueCell } from '@molstar/core/util';
 import { createComputeRenderable, type ComputeRenderable } from '@molstar/graphics/gl/renderable';
 import { Mat4, Vec2, Vec4 } from '@molstar/core/math/linear-algebra';
-import { Viewport } from '../camera/util.js';
+import { getTargetProjection, Viewport } from '../camera/util.js';
 import type { RenderTarget } from '@molstar/graphics/gl/render-target';
 import { Camera, type ICamera } from '../camera.js';
 import type { PostprocessingProps } from './postprocessing.js';
@@ -33,6 +33,8 @@ export { OutlineParams, type OutlineProps };
 
 /** scratch for `Camera.getFrame` */
 const tmpFrame = Viewport.zero();
+/** scratch for `getTargetProjection` */
+const tmpProjection = Mat4();
 
 export class OutlinePass {
   static isEnabled(props: PostprocessingProps) {
@@ -80,8 +82,10 @@ export class OutlinePass {
 
     const orthographic = camera.state.mode === 'orthographic' ? 1 : 0;
 
-    const invProjection = this.renderable.values.uInvProjection.ref.value;
-    Mat4.invert(invProjection, camera.projection);
+    const [w, h] = this.renderable.values.uTexSize.ref.value;
+    // onto the target, not onto the view's part of it: the shaders go by the target's uv (graphics spec, effects.md §5)
+    const projection = getTargetProjection(tmpProjection, camera.projection, camera.viewport, w, h);
+    const invProjection = Mat4.invert(this.renderable.values.uInvProjection.ref.value, projection);
 
     const transparentOutline = props.includeTransparent ?? true;
     // by the frame's height (`Camera.getFrame`: a tile's whole frame), not the target's (graphics spec, effects.md §2)
@@ -94,7 +98,6 @@ export class OutlinePass {
     ValueCell.updateIfChanged(this.renderable.values.uFar, camera.far);
     ValueCell.update(this.renderable.values.uInvProjection, invProjection);
     // the depth read within the view (stereo's eyes share the targets)
-    const [w, h] = this.renderable.values.uTexSize.ref.value;
     updateBounds(this.renderable.values.uBounds, camera.viewport, w, h);
     if (this.renderable.values.dTransparentOutline.ref.value !== transparentOutline) {
       needsUpdate = true;

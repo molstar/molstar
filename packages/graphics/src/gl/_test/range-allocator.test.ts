@@ -32,6 +32,45 @@ describe('range allocator', () => {
     expect(aligned.fits(9)).toBe(false);
   });
 
+  it('merges what is freed with the free ranges beside it, in any order', () => {
+    const size = 997;
+    const ranges = createRangeAllocator(size, 1);
+    // the units in use, by their range's number
+    const units = new Int32Array(size).fill(-1);
+    const held = new Map<number, [offset: number, count: number]>();
+    let state = 5;
+    const random = (n: number) => {
+      state = (Math.imul(state, 1664525) + 1013904223) >>> 0;
+      return Math.floor((state / 2 ** 32) * n);
+    };
+    for (let step = 0; step < 4000; ++step) {
+      const keys = [...held.keys()];
+      // fuller and emptier in turns
+      if (random(10) < (step % 1000 < 500 ? 7 : 3)) {
+        const count = 1 + random(12);
+        const offset = ranges.allocate(count);
+        const run = `0`.repeat(count);
+        const at = Array.from(units, (u) => (u < 0 ? '0' : '1'))
+          .join('')
+          .indexOf(run);
+        // the first run of free units it fits in
+        expect(offset).toBe(at);
+        if (offset < 0) continue;
+        units.fill(step, offset, offset + count);
+        held.set(step, [offset, count]);
+      } else if (keys.length > 0) {
+        const key = keys[random(keys.length)];
+        const [offset, count] = held.get(key)!;
+        held.delete(key);
+        units.fill(-1, offset, offset + count);
+        ranges.free(offset, count);
+      }
+      expect(ranges.used).toBe(units.reduce((n, u) => n + (u < 0 ? 0 : 1), 0));
+    }
+    for (const [offset, count] of held.values()) ranges.free(offset, count);
+    expect([ranges.used, ranges.end, ranges.allocate(size)]).toEqual([0, 0, 0]);
+  });
+
   it('shrinks to where its last range in use ends, not under it', () => {
     const ranges = createRangeAllocator(100, 1);
     const bases = Array.from({ length: 10 }, () => ranges.allocate(10));

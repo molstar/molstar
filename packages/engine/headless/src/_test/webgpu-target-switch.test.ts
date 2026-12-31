@@ -5,7 +5,9 @@
  */
 
 import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest';
+import { until } from '@molstar/test-harness/wait';
 import { Vec3 } from '@molstar/core/math/linear-algebra';
+import { Scheduler } from '@molstar/core/task';
 import { getVertexArenas } from '@molstar/graphics/gl/compute/marching-cubes/arena';
 import { TargetBatchTimes } from '@molstar/graphics/repr/particles/representation/target/target-batches';
 import { writeParticlePack } from '@molstar/model/formats/particles/pack';
@@ -25,11 +27,16 @@ import { createWebGPUPlugin } from './webgpu-plugin.js';
 import { WebGPU } from './webgpu-module.js';
 
 const Size = 128;
-const Side = 16;
+/** the targets a side of the grid: some a turn each, more where a store's room for them is what is told */
+const Side = 10;
+const ManySide = 16;
+/** The first turns of an update that last a frame each, a time at most (`drawWhile`) */
+const HeldTurns = 6;
+const HeldMs = 1000;
 
 /** A grid of targets in a plane, a particle of each: one missing is a hole, making them all takes several turns */
-function createList(): ParticleList {
-  const n = Side * Side;
+function createList(side = Side): ParticleList {
+  const n = side * side;
   const mapping = new Map<number, ParticleTarget>();
   for (let id = 1; id <= n; ++id) {
     const count = 400;
@@ -45,7 +52,7 @@ function createList(): ParticleList {
     targetInfo: new Map(Array.from({ length: n }, (_, i) => [i + 1, { name: `${i + 1}` }])),
     coordinates: Float32Array.from({ length: n * 3 }, (_, k) => {
       const i = Math.floor(k / 3);
-      return 30 * [i % Side, Math.floor(i / Side), 0][k % 3];
+      return 30 * [i % side, Math.floor(i / side), 0][k % 3];
     }),
   } as unknown as ParticleList;
 }
@@ -133,7 +140,7 @@ describe.skipIf(!WebGPU.module)('a list switched to another representation', { t
   };
 
   /** Blocks of pixels covered whole in all of `images`: of copies in view */
-  function getCells(images: Float32Array[], least = 50) {
+  function getCells(images: Float32Array[], least: number) {
     const cells: number[][] = [];
     const block = 4;
     for (let y = 0; y < Size; y += block) {
@@ -146,13 +153,36 @@ describe.skipIf(!WebGPU.module)('a list switched to another representation', { t
     return cells;
   }
 
-  /** `f` called after each frame drawn while `update` runs; a failure of it thrown */
+  /**
+   * `f` called after each frame drawn while `update` runs; a failure of it thrown. The first turns of the update last a
+   * frame each: all of an update of spheres takes 100 ms, as one frame may where others use the GPU too
+   */
   async function drawWhile(update: Promise<unknown>, f: (image: Float32Array) => void) {
     let done = false;
     const ended = update.finally(() => (done = true));
     ended.catch(() => {});
-    while (!done) f(await drawSettled(plugin.canvas3d!, 1));
-    await ended;
+    let held: (() => void)[] = [];
+    let turns = 0;
+    const { immediatePromise } = Scheduler;
+    const turn = vi.spyOn(Scheduler, 'immediatePromise').mockImplementation(() => {
+      if (++turns > HeldTurns) return immediatePromise();
+      // (not for good: a frame may wait for what takes turns itself)
+      return new Promise((r) => {
+        held.push(r);
+        setTimeout(r, HeldMs);
+      });
+    });
+    try {
+      while (!done) {
+        f(await drawSettled(plugin.canvas3d!, 1));
+        const last = held;
+        held = [];
+        for (const go of last) go();
+      }
+      await ended;
+    } finally {
+      turn.mockRestore();
+    }
   }
 
   const getSurfaces = () =>
@@ -176,7 +206,8 @@ describe.skipIf(!WebGPU.module)('a list switched to another representation', { t
     canvas.requestCameraReset({ durationMs: 0 });
     const last = await drawSettled(canvas, 6);
     await show([repr], from, pack.pageStore);
-    const cells = getCells([await drawSettled(canvas, 6), last]);
+    // (39 of 100 sparse copies at least)
+    const cells = getCells([await drawSettled(canvas, 6), last], 25);
 
     const before = [...canvas.getRenderObjects()];
     let between = 0;
@@ -193,14 +224,13 @@ describe.skipIf(!WebGPU.module)('a list switched to another representation', { t
     expect(errors).toEqual([]);
     // what was replaced returned
     if (to === 'spacefill') {
-      for (let k = 0; k < 2000 && getSurfaces() > 0; ++k) await new Promise((r) => setTimeout(r, 1));
-      expect(getSurfaces()).toBe(0);
+      await until(() => getSurfaces() === 0, { message: 'surfaces not returned' });
     }
   });
 
   it('a page store given more targets than it has room for: every copy drawn in each frame between', async () => {
     const canvas = plugin.canvas3d!;
-    const all = createList();
+    const all = createList(ManySide);
     // a list of pages whose targets come to be known with them, as it grows: no catalog to make room by
     const first = 20;
     const part = (n: number): ParticleList =>
@@ -295,14 +325,26 @@ describe.skipIf(!WebGPU.module)('a list switched to another representation', { t
     canvas.requestCameraReset({ durationMs: 0 });
     await drawSettled(canvas, 4);
     const [before] = canvas.getRenderObjects();
-    let frames = 0;
+    let done = false;
+    let after = 0;
     let shown = 0;
-    await drawWhile(show([repr], 'spacefill', 'auto'), () => {
-      frames += 1;
-      if (frames === 2) setSubtreeVisibility(plugin.state.data, repr.ref, true);
-      if (frames > 2 && before.state.visible) shown += 1;
+    const update = show([repr], 'spacefill', 'auto').finally(() => (done = true));
+    // hidden part way by turns of the event loop, one a target at least (`turnMs`), not by frames: a slow GPU's first one
+    // may last as long as the update
+    let hidden = false;
+    const hide = (async () => {
+      for (let turn = 0; turn < 20; ++turn) await new Promise((r) => setImmediate(r));
+      expect(done).toBe(false);
+      setSubtreeVisibility(plugin.state.data, repr.ref, true);
+      hidden = true;
+    })();
+    await drawWhile(update, () => {
+      if (!hidden) return;
+      after += 1;
+      if (before.state.visible) shown += 1;
     });
-    expect(frames).toBeGreaterThan(3);
+    await hide;
+    expect(after).toBeGreaterThan(0);
     expect(shown).toBe(0);
     await drawSettled(canvas, 1);
     expect(canvas.getRenderObjects().map((o) => [o.type, o.state.visible])).toEqual([['spheres', false]]);

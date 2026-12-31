@@ -12,31 +12,45 @@ const MaxPrimes = 8;
  * waited for, again till nothing is left to make, within `maxMs` and `MaxPrimes` primes: whether it is
  * (`levels-of-detail.md §5`). `prime` gives what to wait for (`Scene.whenViewMade`), none: settled; so where it comes
  * to that nothing was left to make (false), a view's records read back to tell (each prime's: a scene drawn meanwhile
- * has its cull another each time). `onWait` called before each wait
+ * has its cull another each time). `onWait` called before each wait. With `getMadeCount` (another number once more is
+ * made, `Scene.getViewMadeCount`) `maxMs` is the time without anything made, the primes as many as at most
  */
 export async function settleLevels(
   prime: () => Promise<{ made: Promise<boolean> | undefined }>,
   maxMs: number,
   onWait?: () => Promise<void> | void,
+  getMadeCount?: () => number,
 ): Promise<boolean> {
-  const until = performance.now() + maxMs;
+  let until = performance.now() + maxMs;
+  let count = getMadeCount?.();
+  /** whether time is left: more of it where some were made since last asked */
+  const hasTime = () => {
+    if (performance.now() < until) return true;
+    const now = getMadeCount?.();
+    if (now === count) return false;
+    count = now;
+    until = performance.now() + maxMs;
+    return true;
+  };
   for (let i = 0; i < MaxPrimes; ++i) {
     const { made } = await prime();
     if (!made) return true;
-    const left = until - performance.now();
-    if (left <= 0) return false;
+    if (!hasTime()) return false;
     await onWait?.();
-    let timer: ReturnType<typeof setTimeout> | undefined;
-    const timeout = new Promise<'late'>((resolve) => {
-      timer = setTimeout(() => resolve('late'), left);
-    });
-    try {
-      const result = await Promise.race([made, timeout]);
-      if (result === 'late') return false;
-      if (!result) return true;
-    } finally {
-      clearTimeout(timer);
-    }
+    let result: boolean | 'late';
+    do {
+      let timer: ReturnType<typeof setTimeout> | undefined;
+      const timeout = new Promise<'late'>((resolve) => {
+        timer = setTimeout(() => resolve('late'), Math.max(until - performance.now(), 0));
+      });
+      try {
+        result = await Promise.race([made, timeout]);
+      } finally {
+        clearTimeout(timer);
+      }
+      if (result === 'late' && !hasTime()) return false;
+    } while (result === 'late');
+    if (!result) return true;
   }
   return false;
 }

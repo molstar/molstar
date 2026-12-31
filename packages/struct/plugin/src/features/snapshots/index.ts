@@ -2,6 +2,7 @@
  * Copyright (c) 2026 mol* contributors, licensed under MIT, See LICENSE file for more info.
  *
  * @author David Sehnal <david.sehnal@gmail.com>
+ * @author Alexander Rose <alexander.rose@weirdbyte.de>
  */
 
 // The `snapshots` feature (plugin › Session › Snapshots): `plugin.models.snapshots` and the `snapshot.*` commands. The
@@ -22,7 +23,8 @@ import { isSceneEdit } from '../../models/overlay.js';
 import { optional, Unchanged } from '../../models/scene-edit.js';
 import { SessionLevels, type SessionLevel } from '../../session/types.js';
 import type { StructFeature, StructFeatureContext } from '../../spec.js';
-import { backgroundsOf } from '../../security/canvas-owner.js';
+import { stepImages } from '../../security/canvas-owner.js';
+import { cameraMoves } from '../camera/moves.js';
 import { securityPartOf } from '../security/index.js';
 import type { LinkCommand } from './links.js';
 import { GivenUp, SnapshotsModel } from './model.js';
@@ -145,6 +147,8 @@ export function snapshotCommands(ctx: StructFeatureContext, model: SnapshotsMode
   const view = { category: 'Snapshots', effect: 'view' as const };
   // a step's camera, taken or shown, is the canvas's: one being made is waited for
   const shows = { ...view, usesCanvas: () => true };
+  /** A step takes the camera where the last command put it, its frame drawn or not. */
+  const settleCamera = () => cameraMoves(ctx).settle(ctx.config.views.defaultId);
   const steps = () => model.steps.value;
   const some = () => (steps().length ? true : { message: 'No steps in the story', code: 'struct.snapshot.none' });
 
@@ -170,6 +174,7 @@ export function snapshotCommands(ctx: StructFeatureContext, model: SnapshotsMode
         : { message: `No level "${bad}"`, code: 'struct.session.unknown-level', field: 'include' };
     },
     async run(args) {
+      settleCamera();
       const k = model.add(args);
       return { data: { key: k }, message: `Added "${k}"` };
     },
@@ -196,6 +201,7 @@ export function snapshotCommands(ctx: StructFeatureContext, model: SnapshotsMode
     'Retake step',
     () => ({}),
     ({ key }) => {
+      settleCamera();
       model.retake(key);
       return { message: `Retook "${key}"` };
     },
@@ -343,6 +349,7 @@ export function snapshotCommands(ctx: StructFeatureContext, model: SnapshotsMode
     'Add a transition frame',
     () => ({ durationMs: optional(PD.Numeric(1000, { min: 1, max: 600_000, step: 100 })) }),
     (a) => {
+      settleCamera();
       model.addFrame(a.key, a.durationMs ?? 1000);
       return { message: `A frame added to the transition of "${a.key}"` };
     },
@@ -604,7 +611,7 @@ export const Snapshots: StructFeature = {
       listed: (snapshot) => {
         const { data, transition } = snapshot;
         const { grants, canvas } = securityPartOf(ctx.config) ?? {};
-        for (const b of backgroundsOf(snapshot)) canvas?.keep(b, canvas.brought);
+        for (const images of stepImages(snapshot)) canvas?.keep(images, canvas.brought);
         for (const d of [data, ...(transition?.frames.map((f) => f.data) ?? [])])
           for (const t of d?.tree.transforms ?? []) if (t.params && t.version) grants?.keep(t.version, t.params);
       },

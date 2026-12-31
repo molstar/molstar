@@ -2,6 +2,7 @@
  * Copyright (c) 2026 mol* contributors, licensed under MIT, See LICENSE file for more info.
  *
  * @author David Sehnal <david.sehnal@gmail.com>
+ * @author Alexander Rose <alexander.rose@weirdbyte.de>
  */
 
 import { describe, expect, it } from 'vitest';
@@ -51,6 +52,7 @@ async function createCase(object: GraphicsRenderObject, name: string, options: C
     width: Size,
     height: Size,
     // the device probes these by drawing and reading back, which a stub can't: as a GPU has them
+    drawsInBundles: true,
     fragDepthInBundles: true,
     viewportOutsideTarget: true,
   });

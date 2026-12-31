@@ -23,5 +23,6 @@ pnpm native:install                # gl
 pnpm native:install -- --canvas    # gl and canvas, for mvs-render
 pnpm native:install -- --webgpu    # gl and webgpu
 pnpm test:native                   # the quick and medium lanes with the native backend
+pnpm test:native -- webgpu         # the headless WebGPU tests; with --software without a GPU, as on CI (Windows)
 pnpm native:run -- node cli/mvs-render/lib/mvs-render.js --help
 ```

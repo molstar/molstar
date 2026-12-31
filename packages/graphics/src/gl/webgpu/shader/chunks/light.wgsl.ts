@@ -4,6 +4,8 @@
  * @author Alexander Rose <alexander.rose@weirdbyte.de>
  */
 
+import { environment_light_wgsl, mirrored_light_wgsl, mirrors_environment } from './environment-light.wgsl.js';
+
 /**
  * Physically based lighting of the color variants (direct lights, ambient, multi-scattering
  * approximation for indirect specular), cel shading with \`dCelShaded\`; loops over the lights
@@ -11,6 +13,12 @@
  */
 export const light_wgsl = /* wgsl */ `
 override oLightCount: i32 = 1;
+
+#if defined(dRenderVariant_tracing)
+    // the ambient light's part of the lit color, by luminance: the rest is the lights', which illumination traces by
+    // rays of their own; all of a color that is not lit
+    var<private> ambientPart: f32 = 1.0;
+#endif
 
 struct PhysicalMaterial {
     diffuseColor: vec3<f32>,
@@ -81,6 +89,9 @@ fn perturbNormal(modelPosition: vec3<f32>, viewPosition: vec3<f32>, normal: vec3
     return normalize(normal - scale * ((h1 - h0) * t1 + (h2 - h0) * t2) / e);
 }
 
+${environment_light_wgsl('uGlobal')}
+${mirrored_light_wgsl}
+
 /** Lit color of \`material\`, before the exposure */
 fn applyLight(material: vec4<f32>, normal: vec3<f32>, viewPosition: vec3<f32>, metalnessIn: f32, roughnessIn: f32, emissive: f32) -> vec4<f32> {
     var metalness = metalnessIn;
@@ -99,6 +110,14 @@ fn applyLight(material: vec4<f32>, normal: vec3<f32>, viewPosition: vec3<f32>, m
     pm.specularF90 = 1.0;
 
     var outgoingLight = vec3<f32>(0.0);
+    var fromLights = vec3<f32>(0.0);
+
+    // by the room around the scene where there is one, else the same from everywhere
+    #if defined(dEnvironment_diffuse) || defined(dEnvironment_mirrored)
+        let ambient = uGlobal.uAmbientColor * environmentLight(-normal);
+    #else
+        let ambient = uGlobal.uAmbientColor;
+    #endif
 
     #if defined(dCelShaded)
         for (var i = 0; i < oLightCount; i++) {
@@ -108,9 +127,9 @@ fn applyLight(material: vec4<f32>, normal: vec3<f32>, viewPosition: vec3<f32>, m
             let celDiffuse = RECIPROCAL_PI * max(dot(normal, direction), 0.0) * (1.0 - metalness);
             let celSpecular = luminance(saturate(dot(normal, direction)) * BRDF_GGX(direction, viewDir, normal, pm.specularColor, pm.specularF90, roughness));
             let celIntensity = ceil((celDiffuse + celSpecular) * uGlobal.uCelSteps) / uGlobal.uCelSteps;
-            outgoingLight += material.rgb * color * celIntensity;
+            fromLights += material.rgb * color * celIntensity;
         }
-        outgoingLight += pm.diffuseColor * uGlobal.uAmbientColor;
+        outgoingLight = fromLights + pm.diffuseColor * ambient;
     #else
         var directDiffuse = vec3<f32>(0.0);
         var directSpecular = vec3<f32>(0.0);
@@ -122,12 +141,23 @@ fn applyLight(material: vec4<f32>, normal: vec3<f32>, viewPosition: vec3<f32>, m
             directDiffuse += irradiance * BRDF_Lambert(pm.diffuseColor);
         }
 
-        let irradiance = uGlobal.uAmbientColor * PI; // * PI for punctual light
-        var indirectDiffuse = irradiance * BRDF_Lambert(pm.diffuseColor);
-
-        // indirect specular only for metals, multi-scattering (Fdez-Aguera) to preserve energy
-        let radiance = uGlobal.uAmbientColor * metalness;
-        let iblIrradiance = uGlobal.uAmbientColor * metalness;
+        // indirect specular with multi-scattering (Fdez-Aguera) to preserve energy
+        #if defined(dEnvironment_diffuse) || defined(dEnvironment_mirrored)
+            // of the room for all materials, what they do not mirror is diffuse
+            var indirectDiffuse = vec3<f32>(0.0);
+            #if ${mirrors_environment}
+                let radiance = uGlobal.uAmbientColor * mirroredLight(-reflect(-viewDir, normal), pm.roughness);
+            #else
+                let radiance = ambient;
+            #endif
+            let iblIrradiance = ambient * PI;
+        #else
+            let irradiance = ambient * PI; // * PI for punctual light
+            var indirectDiffuse = irradiance * BRDF_Lambert(pm.diffuseColor);
+            // only for metals
+            let radiance = ambient * metalness;
+            let iblIrradiance = ambient * metalness;
+        #endif
         let fab = DFGApprox(normal, viewDir, pm.roughness);
         let singleScattering = pm.specularColor * fab.x + pm.specularF90 * fab.y;
         let Ess = fab.x + fab.y;
@@ -141,6 +171,10 @@ fn applyLight(material: vec4<f32>, normal: vec3<f32>, viewPosition: vec3<f32>, m
         indirectDiffuse += diffuse * cosineWeightedIrradiance;
 
         outgoingLight = directDiffuse + indirectDiffuse + directSpecular + indirectSpecular;
+        fromLights = directDiffuse + directSpecular;
+    #endif
+    #if defined(dRenderVariant_tracing)
+        ambientPart = 1.0 - luminance(fromLights) / max(luminance(outgoingLight), 0.0001);
     #endif
     // prevents black artifacts on specular highlight with transparent background; the bounds the display values 0.01
     // and 0.99 are, in linear light their decoded values (0.01 there would encode to about 0.1, lifting the blacks)

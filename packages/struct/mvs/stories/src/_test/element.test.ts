@@ -78,6 +78,22 @@ describe('<mvs-story>', () => {
     expect(told['story-error']).toEqual([]);
   });
 
+  it('from a disk, a page that has its files with it reads the story by the address in its table', async () => {
+    vi.stubGlobal('molstarPacked', {});
+    net = web({ 'https://packed.invalid/data/s.mvsj': Two });
+    const base = document.createElement('base');
+    base.href = 'file:///Users/me/page/index.html';
+    document.head.append(base);
+    try {
+      const { told } = put('src="data/s.mvsj"');
+      await until(() => told['story-step'].length > 0 || told['story-error'].length > 0);
+      expect(told['story-error']).toEqual([]);
+      expect(told['story-load']).toEqual([{ title: 'How it binds', count: 2 }]);
+    } finally {
+      base.remove();
+    }
+  });
+
   it('takes a story made in the page, as an object, set before the element is there too', async () => {
     // (an own property, as one set before the script has come leaves it)
     const el = document.createElement('mvs-story') as MvsStoryElement;

@@ -13,7 +13,7 @@ import { Bond, Structure, StructureElement } from '@molstar/model/model/structur
 import { Geometry, type GeometryUtils } from '@molstar/graphics/geo/geometry/geometry';
 import type { LocationIterator } from '@molstar/graphics/geo/util/location-iterator';
 import { Theme } from '@molstar/graphics/theme/theme';
-import { createIdentityTransform } from '@molstar/graphics/geo/geometry/transform-data';
+import { createIdentityTransform, updateTransformData } from '@molstar/graphics/geo/geometry/transform-data';
 import {
   createRenderObject,
   type GraphicsRenderObject,
@@ -324,9 +324,27 @@ export function ComplexVisual<G extends Geometry, P extends StructureParams & Ge
         updateState.createGeometry ||
         updateState.updateTransform ||
         updateState.updateMatrix ||
+        updateState.updateGrid ||
         updateState.updateSize
       ) {
         updateValues(renderObject.values, newProps);
+        // the bounds' padding by the size factor and the sizes, both written after the bounds of a geometry made again
+        if (
+          (newProps as { sizeFactor?: number }).sizeFactor !== (currentProps as { sizeFactor?: number }).sizeFactor ||
+          (updateState.updateSize && 'uSize' in renderObject.values)
+        ) {
+          updateBoundingSphere(renderObject.values, newGeometry || geometry);
+        }
+        // by the bounds as padded, as when made
+        if (updateState.updateGrid) {
+          const { values } = renderObject;
+          updateTransformData(
+            values,
+            values.invariantBoundingSphere.ref.value,
+            values.instanceCellSize.ref.value,
+            values.instanceBatchSize.ref.value,
+          );
+        }
         updateRenderableState(renderObject.state, newProps);
       }
     }

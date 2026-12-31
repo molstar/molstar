@@ -10,6 +10,7 @@ import { ParamDefinition as PD } from '@molstar/core/util/param-definition';
 import { getLodPixelLevelCount } from '@molstar/graphics/geo/geometry/lod-levels';
 import type { Mesh } from '@molstar/graphics/geo/geometry/mesh/mesh';
 import type { ObjectSignature } from '@molstar/graphics/gl/precompile';
+import { InstanceStorageLimits } from '@molstar/graphics/gl/instance-storage';
 import { canCullOnGpu } from '@molstar/graphics/gl/renderable/merged';
 import type { Theme } from '@molstar/graphics/theme/theme';
 import {
@@ -36,8 +37,10 @@ import {
   type ParticleTargetRepresentationProps,
 } from './common.js';
 import { getTargetGeometryChoice, getTargetGeometryUtils } from './geometry.js';
-import { isPosesGeometry } from './particle-transform.js';
+import { getTargetGpuCulling, isPosesGeometry } from './particle-transform.js';
 import { getTemplates } from './expanded.js';
+import { type ColorLevelsProps, getColorLevels, getColorLevelsDefines } from './color-levels.js';
+import { createListLevel, type ListColoring, type ListLevel, setColorThemeList } from './list-levels.js';
 import { getStructureSignatureDefines, type SiteColorProps } from './site-color.js';
 import { getSitesSignatureDefines } from './sites.js';
 
@@ -67,7 +70,7 @@ export function getParticleTargetSignatures(
   if (cached && cached.groups === groups && cached.graphics === ctx.graphics && cached.key === key) {
     return cached.signatures.slice();
   }
-  const signatures = computeParticleTargetSignatures(props, ctx, particles.targetMapping, groups);
+  const signatures = computeParticleTargetSignatures(props, ctx, particles, groups);
   signaturesCache.set(particles.targetMapping, { groups, graphics: ctx.graphics, key, signatures });
   return signatures.slice();
 }
@@ -81,9 +84,15 @@ const signaturesCache = new WeakMap<
 function computeParticleTargetSignatures(
   props: ParticleTargetRepresentationProps,
   ctx: SignatureContext,
-  targetMapping: ReadonlyMap<number, ParticleTarget>,
+  particles: ParticleList,
   groups: ReturnType<typeof getParticleTargetGroups>,
 ): ObjectSignature[] {
+  const targetMapping = particles.targetMapping!;
+  const listLevels = new Map<ListColoring, ListLevel | undefined>();
+  const listLevel = (c: ListColoring) => {
+    if (!listLevels.has(c)) listLevels.set(c, createListLevel(particles, c));
+    return listLevels.get(c);
+  };
   const targetProps = createParticleTargetPropsProvider(props);
   const uniformSize = ctx.size.types.length === 1 && ctx.size.types[0] === 'uniform';
   // per geometry type: the signatures, the objects (a target each) and their particles
@@ -107,7 +116,7 @@ function computeParticleTargetSignatures(
           ? { types: [uniformSize ? 'uniform' : 'group'] }
           : ctx.size;
     // surfaces keep varying groups where flat interpolation is supported, a shape's mesh as it is
-    const visualDefines: SignatureDefines | undefined =
+    const geometryDefines: SignatureDefines | undefined =
       choice === 'volume-isosurface' ||
       choice === 'blob-surface' ||
       choice === 'blob-surface-gpu' ||
@@ -124,6 +133,26 @@ function computeParticleTargetSignatures(
             : target.kind === 'structure' && choice === 'structure-spheres'
               ? getStructureSignatureDefines(tProps as unknown as SiteColorProps)
               : undefined;
+    const levelProps = tProps as unknown as Partial<ColorLevelsProps>;
+    const colorLevels = getColorLevelsDefines(
+      choice === 'cartoon' || choice === 'cartoon-mesh'
+        ? 'cartoon'
+        : choice === 'structure-spheres'
+          ? 'spheres'
+          : choice === 'structure-mesh' ||
+              (target.kind === 'shape' && target.shape.geometry.kind === 'mesh') ||
+              /^(gaussian|molecular)-surface/.test(choice)
+            ? 'surface'
+            : undefined,
+      levelProps,
+      !!geometryDefines?.dSites?.[0],
+      listLevel,
+    );
+    const visualDefines = colorLevels
+      ? { ...geometryDefines, ...colorLevels }
+      : geometryDefines?.dSiteColor && getColorLevels(levelProps).length > 0
+        ? { ...geometryDefines, dSiteColor: ['off'] }
+        : geometryDefines;
     const utils = getTargetGeometryUtils(target, choice);
     const shapeKind = target.kind === 'shape' ? target.shape.geometry.kind : '';
     const memoKey = `${choice}|${shapeKind}|${size.types.join()}|${visualDefines ? JSON.stringify(visualDefines) : ''}`;
@@ -153,8 +182,14 @@ function computeParticleTargetSignatures(
   }
   const out: ObjectSignature[] = [];
   const levels = getLodPixelLevelCount(props.lodPixelSize);
-  for (const { signatures, objects, instances } of byType.values()) {
-    out.push(...withMergedSignatures(signatures, props, { objects, instances, levels, graphics: ctx.graphics }));
+  for (const [type, { signatures, objects, instances }] of byType) {
+    // few instances are packed as rows, not read from storage (`InstanceStorageLimits`)
+    const drawn =
+      instances >= InstanceStorageLimits.minInstances
+        ? signatures
+        : signatures.map((s) => ({ ...s, instancePoses: false }));
+    const gpuCulling = getTargetGpuCulling(type, props.gpuCulling);
+    out.push(...withMergedSignatures(drawn, { gpuCulling }, { objects, instances, levels, graphics: ctx.graphics }));
   }
   return uniqueSignatures(out);
 }
@@ -201,6 +236,7 @@ export function getSlotsTheme(theme: Theme, list: ParticleList): Theme {
     color: theme.color.factory(ctx, theme.color.props),
     size: theme.size.factory(ctx, theme.size.props),
   };
+  setColorThemeList(next.color, list);
   slotsThemes.set(theme, { list, theme: next });
   return next;
 }

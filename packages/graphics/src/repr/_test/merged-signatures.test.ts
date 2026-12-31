@@ -49,8 +49,10 @@ describe('merged signatures', () => {
         true,
       ).map((s) => [!!s.gpuCulled, !!s.itemClasses]);
     expect(canCullOnGpu(graphics)).toBe(true);
-    for (const type of ['tubes', 'spheres']) {
-      expect(of(type, AutoItemClass.members)).toEqual([[true, true]]);
+    for (const type of ['tubes', 'spheres', 'cylinders']) {
+      // tubes of another finest grid an object of their own, of too few members for classes
+      const few = type === 'tubes' ? [[true, false]] : [];
+      expect(of(type, AutoItemClass.members)).toEqual([...few, [true, true]]);
       expect(of(type, AutoItemClass.members - 1)).toEqual([[true, false]]);
     }
     expect(of('texture-mesh', AutoItemClass.members)).toEqual([[true, false]]);

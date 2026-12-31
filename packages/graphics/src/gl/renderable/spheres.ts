@@ -22,6 +22,7 @@ import {
   DataSpec,
   type GlobalDefineValues,
   type GlobalDefines,
+  createGlobalDefineValues,
   GlobalDefineSchema,
   InteriorSchema,
   AnimationSchema,
@@ -29,54 +30,27 @@ import {
 import { SpheresShaderCode } from '../shader-code.js';
 import { ValueCell } from '@molstar/core/util';
 import { Mat4 } from '@molstar/core/math/linear-algebra/3d/mat4';
-import { Vec2 } from '@molstar/core/math/linear-algebra/3d/vec2';
 import { type StorageBuffer, StorageBufferSpec } from '../compute.js';
-import { createDataArray } from './util.js';
+import { SiteColorSchema } from './site-color.js';
 
 /**
- * The spheres' second color, blended in near the camera (a particle target's sites by element):
- * by a sphere's radius on screen, from the primary color at `uSiteColorRange.x` pixels to
- * the second at `uSiteColorRange.y`
- */
-export const SiteColorSchema = {
-  /**
-   * off; by the site's type (`dSites`: a texel a type, a merged object's the members' tables packed, a segment's first
-   * entry in its data); by group (a texel a site)
-   */
-  dSiteColor: DefineSpec('string', ['off', 'siteType', 'group']),
-  /** rgb the second color, alpha 0 where it is the primary color (a carbon the particle's) */
-  tSiteColor: DataSpec('rgba8', ['dSiteColor_siteType', 'dSiteColor_group']),
-  /** the radius on screen in pixels from which the second color blends in (x) and from which it is whole (y) */
-  uSiteColorRange: UniformSpec('v2', 'material'),
-};
-export type SiteColorValues = Values<typeof SiteColorSchema>;
-
-/** Values of spheres without a second color */
-export function createSiteColorValues(): SiteColorValues {
-  return {
-    dSiteColor: ValueCell.create('off'),
-    tSiteColor: ValueCell.create(createDataArray(1, 4, Uint8Array)),
-    uSiteColorRange: ValueCell.create(Vec2()),
-  };
-}
-
-/**
- * The sphere raster's values (WebGPU, `compute/sphere-raster.ts`), set by the renderer per view: in the opaque color
- * pass the impostors leave out the spheres the raster draws (`uRasterMaxRadius` above 0, `rasterizesSphere`); the
- * resolve (the color program with `dSphereResolve`, `RenderItem.renderResolve`) shades the pixels of the object's
- * chunks from the visibility buffer
+ * The sphere raster's values (WebGPU, `compute/sphere-raster.ts`), set by the renderer per view: in the passes that
+ * resolve it (`PassDraws.rasterState`) the impostors leave out the spheres the raster draws (`uRasterMaxRadius` above 0,
+ * `rasterizesSphere`); the resolve (the variant's program with `dSphereResolve`, `RenderItem.renderFullscreen`) shades
+ * the pixels of the object's chunks from the visibility buffer
  */
 export const SphereResolveSchema = {
   /** the raster's largest half size in pixels, 0 where it draws none of the object's spheres */
   uRasterMaxRadius: UniformSpec('f'),
   dSphereResolve: DefineSpec('boolean'),
-  /** the object's region of the frame's chunks (`SphereRasterTable`) */
+  /**
+   * the object's region of the frame's chunks (`SphereRasterTable`); a count above 0 after the pass too, for what glows,
+   * of an object that the raster draws
+   */
   uRasterChunkBase: UniformSpec('i'),
   uRasterChunkCount: UniformSpec('i'),
   /** the visibility buffer's width in pixels */
   uRasterWidth: UniformSpec('i'),
-  /** the view's origin in its target in pixels: the visibility buffer's pixel of a fragment its coordinates less it */
-  uRasterOrigin: UniformSpec('v2'),
   /** per level (column) its range, fade and scale (`SphereRasterParams.uLevels`) */
   uRasterLevels: UniformSpec('m4'),
   sRasterVisibility: StorageBufferSpec('vec2<u32>', 'read', ['dSphereResolve']),
@@ -93,7 +67,6 @@ export function createSphereResolveValues(): SphereResolveValues {
     uRasterChunkBase: ValueCell.create(0),
     uRasterChunkCount: ValueCell.create(0),
     uRasterWidth: ValueCell.create(0),
-    uRasterOrigin: ValueCell.create(Vec2()),
     uRasterLevels: ValueCell.create(Mat4()),
     sRasterVisibility: ValueCell.create(undefined as unknown as StorageBuffer),
     sRasterChunks: ValueCell.create(undefined as unknown as StorageBuffer),
@@ -113,7 +86,7 @@ export const SpheresSchema = {
   dSites: DefineSpec('boolean'),
 
   padding: ValueSpec('number'),
-  uDoubleSided: UniformSpec('b', 'material'),
+  uDoubleSided: UniformSpec('b'),
   dIgnoreLight: DefineSpec('boolean'),
   dCelShaded: DefineSpec('boolean'),
   dXrayShaded: DefineSpec('string', ['off', 'on', 'inverted']),
@@ -159,9 +132,7 @@ export function SpheresRenderable(
   const renderValues: SpheresValues & InternalValues & GlobalDefineValues = {
     ...values,
     uObjectId: ValueCell.create(id),
-    dLightCount: ValueCell.create(globals.dLightCount),
-    dColorMarker: ValueCell.create(globals.dColorMarker),
-    dLinearColor: ValueCell.create(globals.dLinearColor),
+    ...createGlobalDefineValues(globals),
   };
   // poses read by index from storage where the context does (`instance-storage.ts`), not packed as rows
   const storage = usesInstanceStorage(ctx, values) ? createInstanceStorage(ctx.compute!, renderValues) : undefined;

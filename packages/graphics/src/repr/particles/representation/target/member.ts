@@ -5,6 +5,7 @@
  * @author Gianluca Tomasello <giagitom@gmail.com>
  */
 
+import { attachColorLevels, type ColorLevelsProps } from './color-levels.js';
 import { ValueCell } from '@molstar/core/util/value-cell';
 import { ParticleTarget } from '@molstar/model/model/particles/particle-list';
 import type { Theme } from '@molstar/graphics/theme/theme';
@@ -24,11 +25,12 @@ import { ColorTheme } from '@molstar/graphics/theme/color';
 import { Color } from '@molstar/core/util/color';
 import { UniformSizeTheme } from '@molstar/graphics/theme/size/uniform';
 
-import { type ParticleTargetProps } from './params.js';
+import { getTargetMaterialId, type ParticleTargetProps } from './params.js';
 import { createTargetGeometry, isElementTarget } from './geometry.js';
 import {
   fitTargetInvariantSphere,
   createElementSizes,
+  hasElementSizes,
   createElementTargetSizes,
   getTargetDrawProps,
   setTargetSiteColor,
@@ -61,6 +63,9 @@ export async function createTargetMember(
 ): Promise<TargetMember> {
   // made on the GPU (a surface in the vertex arena) where the owner has it so (`tryUseGpu`)
   const props = { ...inputProps, instanceGranularity: true };
+  // nothing awaited where nothing is to be: a surface made in the turn asked joins the open batch (`joinComputeBatch`)
+  const attached = attachColorLevels(ctx.runtime, target, props as unknown as Partial<ColorLevelsProps>);
+  if (attached) await attached;
   const built = createTargetGeometry(ctx, target, theme, props, graphics);
   const geometry = isPromiseLike(built) ? await built : built;
   if (turn) await turn();
@@ -74,7 +79,7 @@ export async function createTargetMember(
     palette: theme.color.palette,
   } as ColorTheme<any>;
   const elementSizes =
-    isElementTarget(target) && geometry.kind === 'spheres' ? createElementSizes(target, theme, geometry) : undefined;
+    isElementTarget(target) && hasElementSizes(geometry) ? createElementSizes(target, theme, geometry) : undefined;
   const size = elementSizes ? UniformSizeTheme({} as any, { value: getMaxSize(elementSizes) }) : theme.size;
   const values = createValues(
     geometry,
@@ -94,7 +99,7 @@ export async function createTargetMember(
   }
   // one center for every kind of a copy: its fade by the copy's distance at one point (the store's reach by it too)
   fitTargetInvariantSphere(values as any, target);
-  setTargetSiteColor(target, geometry, props, values);
+  setTargetSiteColor(target, geometry, props, values, theme.color);
   setCartoonTargetLevel(geometry, props as unknown as CartoonTargetProps, values);
   // its grid pending: built from the source's poses where a CPU cull needs its cells (`MergedInstanceSource.getMember`)
   ValueCell.update(
@@ -103,6 +108,11 @@ export async function createTargetMember(
   );
   // a grid of cells for what culls by it (`hasInstanceCells`: a CPU cull by its cells and levels, not whole)
   ValueCell.updateIfChanged(values.instanceCellSize, props.cellSize);
-  const renderObject = createRenderObject(geometry.kind, values, createRenderableState(props as any), materialId);
+  const renderObject = createRenderObject(
+    geometry.kind,
+    values,
+    createRenderableState(props as any),
+    getTargetMaterialId(props, materialId),
+  );
   return { renderObject, geometry };
 }

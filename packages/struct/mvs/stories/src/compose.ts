@@ -9,6 +9,7 @@
 import { createStructCanvas, type StructCanvas } from '@molstar/struct-viewer/canvas';
 import type { StructPluginSpec } from '@molstar/struct-plugin';
 import { Audio } from '@molstar/struct-plugin/features/audio';
+import { sessionFeatures } from '@molstar/struct-plugin/session-scene';
 import { StoryPluginSpec } from '@molstar/struct-plugin/story';
 import { GeometryExport } from '@molstar/geo-export-extension/struct';
 import { VideoExport } from '@molstar/video-export-extension/struct-plugin';
@@ -17,6 +18,8 @@ import { VideoExport } from '@molstar/video-export-extension/struct-plugin';
 export interface StoryPlace {
   readonly host?: 'app' | 'embedded';
   readonly folders?: readonly string[];
+  /** The story is a saved session's, which may hold what no MolViewSpec document does. */
+  readonly isSession?: boolean;
 }
 
 /**
@@ -41,11 +44,18 @@ export function storyPluginSpec({ host = 'app', folders = [] }: StoryPlace = {})
   };
 }
 
+const withFeatures = (spec: StructPluginSpec, more: StructPluginSpec['features']): StructPluginSpec => ({
+  ...spec,
+  features: [...spec.features, ...more.filter((f) => !spec.features.some((own) => own.id === f.id))],
+});
+
 /** The scene in `element`: the page's color behind it until a story says its own. */
-export const createStoryCanvas = (element: HTMLElement, place?: StoryPlace): Promise<StructCanvas> =>
+export const createStoryCanvas = async (element: HTMLElement, place?: StoryPlace): Promise<StructCanvas> =>
   createStructCanvas(element, {
-    spec: storyPluginSpec(place),
+    spec: withFeatures(storyPluginSpec(place), place?.isSession ? await sessionFeatures() : []),
     keys: true,
+    // (the story's own: `Hover` in `view.tsx`)
+    tooltip: false,
     // (in a page: what the page paints there)
     ...(place?.host === 'embedded' ? { scroll: 'page' as const } : { background: 'var(--msui-bg)' }),
     name: 'The scene of this step, in 3D',

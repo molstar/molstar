@@ -9,6 +9,7 @@ import { common } from './chunks/common.glsl.js';
 import { common_frag_params } from './chunks/common-frag-params.glsl.js';
 import { color_frag_params } from './chunks/color-frag-params.glsl.js';
 import { light_frag_params } from './chunks/light-frag-params.glsl.js';
+import { mesh_normal_change } from './chunks/environment-light.glsl.js';
 import { normal_frag_params } from './chunks/normal-frag-params.glsl.js';
 import { common_clip } from './chunks/common-clip.glsl.js';
 import { fade_level, fade_lod_instance, lod_instance_varying } from './chunks/fade-lod.glsl.js';
@@ -53,6 +54,15 @@ ${lod_instance_varying('in')}
 #endif
 
 void main() {
+    // a level of detail of flat pieces (a ribbon: two strips back to back, each side a front face, flipped a back face):
+    // no other faces, as WebGPU's
+    #if defined(dFlipSided)
+        bool inward = gl_FrontFacing;
+    #else
+        bool inward = !gl_FrontFacing;
+    #endif
+    if (vLevelFade > 4.0 && inward) discard;
+
     #ifdef dSolidInterior
         float fragmentDepth = gl_FragCoord.z;
         bool capPass = uSolidInteriorPass != 0;
@@ -120,6 +130,7 @@ void main() {
             vec3 normal = -normalize(vNormal);
             if (uDoubleSided) normal *= float(gl_FrontFacing) * 2.0 - 1.0;
         #endif
+        ${mesh_normal_change}
 
         #if defined(dFlipSided)
             normal *= -1.0;
@@ -128,6 +139,9 @@ void main() {
         #ifdef dSolidInterior
             if (capPass) {
                 normal = vec3(0.0, 0.0, -1.0);
+                #if defined(mirrorsEnvironment)
+                    normalChange = 0.0; // flat, whatever is behind it
+                #endif
                 #if defined(dClipObjects)
                     if (uSolidInteriorClip >= 0) normal = normalize(clipCapNormal(vModelPosition / uModelScale) * mat3(uInvView));
                 #endif
@@ -174,8 +188,8 @@ void main() {
             ${wboit_write}
             ${dpoit_write}
         #elif defined(dRenderVariant_tracing)
-            // the lit colour at most 1, as an 8-bit input stores it (the emission is the normal's alpha)
-            gl_FragColor = clamp(gl_FragColor, 0.0, 1.0);
+            // the lit color at most 1, as an 8-bit input stores it, and what it emits (its strength the normal's alpha)
+            gl_FragColor = vec4(clamp(gl_FragColor.rgb, 0.0, 1.0 + emissive), ambientPart);
             gl_FragData[1] = packNormalToRGBA(normal, emissive);
             gl_FragData[2] = vec4(material.rgb, uDensity);
         #endif

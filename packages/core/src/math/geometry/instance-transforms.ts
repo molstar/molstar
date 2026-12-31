@@ -52,6 +52,11 @@ export interface InstancePoses {
   readonly first?: number;
   readonly center: Vec3;
   readonly matrix?: Mat4;
+  /**
+   * what the arrays' values are of (a particle list): of another they are others, though the arrays are the same (an app
+   * writing its own in place for each frame); none: the same arrays are the same values
+   */
+  readonly source?: object;
 }
 
 /** Instance `i`'s element (`InstancePoses`) */
@@ -146,6 +151,7 @@ export namespace InstanceTransforms {
       first: p.first,
       center: p.center,
       matrix: p.matrix,
+      source: p.source,
     };
   }
 

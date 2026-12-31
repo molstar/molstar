@@ -18,7 +18,9 @@ The defaults are Node-safe: nothing of `src/engine/` imports the DOM.
 
 - **The clock drives the engine's loop** (`EngineLoop`): a frame asked for runs the loop's `tick` at the clock's frame
   time, synchronously, and asks again while the canvas has work or a state animation runs. The engine's own loop (the
-  global animation frames) is never started. Why: tests and exports step frames deterministically.
+  global animation frames) is never started. Why: tests and exports step frames deterministically. A tick may leave its
+  frame out (`mayWait`): with illumination while the GPU is behind (graphics › `canvas.md §1`), the canvas not idle; not
+  on a manual clock, whose frames are the same on every run.
 - **An idle canvas given work asks for a frame**: the attached canvas's `wake` (a state update's representations, a
   camera move, a resize) and a state animation's start (the bridge's `canvas` events) ask the clock for one. Why: no
   other frame comes; without it a snapshot step's scene waits for the next settle.
@@ -809,6 +811,18 @@ A place as plain data (`src/selection/place.ts`): `event.place()` gives a pick a
   refused by its field.
 - The two kinds mixed, an unknown name, none at all, a structure that is not there: `struct.target.invalid-place`, which
   says what may be written.
+
+### Rows
+
+What is loaded as plain data (`src/selection/rows.ts`, of `/extension`), for a page that has no `@molstar/model`:
+`residueRows(plugin, where?)` and `atomRows(plugin, where?)`, a row each in the files' order, of every structure shown,
+or of those a place names; none given, everything.
+
+- A row's `at` is a place (above), so it goes back in wherever one is taken; a copy's row names its copy.
+- A residue has `name`, `kind` (`polymer`, `ligand`, `carbohydrate`, `water`), `code` where it is of a polymer, and how
+  many of its `atoms` were asked for; an atom `element`, `b`, `occupancy` and `position`, **where it lies in the
+  picture**: a move of the structure is in it. Why: a page measures between two structures as it shows them.
+- Coarse units have no atoms, and no rows.
 
 ### Resolution
 

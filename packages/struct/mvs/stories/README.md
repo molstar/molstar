@@ -35,12 +35,12 @@ From npm: `npm install @molstar/mvs-stories`, then `import '@molstar/mvs-stories
 
 ## All there is
 
-| Attribute |                                                                                                    |
-| --------- | -------------------------------------------------------------------------------------------------- |
-| `src`     | the story's address, `.mvsj` or `.mvsx`; a relative one is the page's                              |
-| `step`    | the key of the step it starts at; set later, it goes there                                         |
-| `theme`   | `light` or `dark`. Without it: by the color of the text around it, so a dark page has a dark story |
-| `tools`   | `none`: without View and Export                                                                    |
+| Attribute |                                                                                                                                     |
+| --------- | ----------------------------------------------------------------------------------------------------------------------------------- |
+| `src`     | the story's address, `.mvsj`, `.mvsx`, or a session of the viewer with snapshots (`.molsx`, `.molsj`); a relative one is the page's |
+| `step`    | the key of the step it starts at; set later, it goes there                                                                          |
+| `theme`   | `light` or `dark`. Without it: by the color of the text around it, so a dark page has a dark story                                  |
+| `tools`   | `none`: without View and Export                                                                                                     |
 
 | Property |                                                                                                                                                       |
 | -------- | ----------------------------------------------------------------------------------------------------------------------------------------------------- |
@@ -85,8 +85,11 @@ page's own font.
 from the page's own address** (`?story=…`): then anybody's link chooses it; use the `iframe`. What a story names is its
 author's word: public `https:` addresses, and the files in the folder of `src` or of the page.
 
-- **`src` on another server** needs CORS there. **A page opened from the disk** (`file://`) cannot read files: serve its
-  folder, or set `story`.
+- **`src` on another server** needs CORS there. **A page opened from the disk** (`file://`) cannot read files, nor load
+  a module: `npx @molstar/app-cli pack my.mvsj -o my-story` makes a page that opens from it, with the story's files in
+  it. Or serve its folder.
+- **`build/mvs-story.global.js`** is the element as one plain script, for a page that has to be such a file;
+  `build/mvs-story.light.global.js` the same without particles and WebGPU, 0.4 MB less.
 - **A strict Content-Security-Policy** needs: `script-src https://cdn.jsdelivr.net`; `connect-src` the hosts of the
   story and of its structures; `img-src` and `media-src` `blob:` `data:` and the hosts of its pictures and sounds.
 

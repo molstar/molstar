@@ -25,14 +25,15 @@ and the theme. For app authors embedding Struct*.
 
 ## You need this, use that
 
-| You need                                                                | Use                                                                                                             |
-| ----------------------------------------------------------------------- | --------------------------------------------------------------------------------------------------------------- |
-| a scene you describe (structures, colors, labels), updated, with clicks | `mount` of `@molstar/struct-viewer/mount`                                                                       |
-| a structure shown as Mol\* shows it, or loaded by commands              | `createStructCanvas` of `@molstar/struct-viewer/canvas`                                                         |
-| a story told by a page of your own: the steps' bar, the narration's     | `StoryPlaybackBar`, `NarrationBar` of `@molstar/struct-viewer/story`, with `createMarkdownHost` of `…/markdown` |
-| one panel of the viewer, its menus or its sequence, over either         | `createStructUi` and others of `@molstar/struct-viewer/ui`                                                      |
-| one slider, one color                                                   | `plugin.value`, and `ui.control` of `@molstar/struct-viewer/ui`                                                 |
-| the whole viewer                                                        | `createStructViewerHost` of `@molstar/struct-viewer/host`                                                       |
+| You need                                                                | Use                                                                                                                         |
+| ----------------------------------------------------------------------- | --------------------------------------------------------------------------------------------------------------------------- |
+| a scene you describe (structures, colors, labels), updated, with clicks | `mount` of `@molstar/struct-viewer/mount`                                                                                   |
+| a structure shown as Mol\* shows it, or loaded by commands              | `createStructCanvas` of `@molstar/struct-viewer/canvas`                                                                     |
+| a story told by a page of your own: the steps' bar, the narration's     | `StoryPlaybackBar`, `NarrationBar` of `@molstar/struct-viewer/story`, with `createMarkdownHost` of `…/markdown`             |
+| one panel of the viewer, its menus or its sequence, over either         | `createStructUi` and others of `@molstar/struct-viewer/ui`                                                                  |
+| one slider, one color                                                   | `plugin.value`, and `ui.control` of `@molstar/struct-viewer/ui`                                                             |
+| the whole viewer                                                        | `createStructViewerHost` of `@molstar/struct-viewer/host`                                                                   |
+| a smaller one, with only the features you name                          | `createStructViewer` over a `createStructPlugin` of yours ([Viewer size](https://molstar.org/docs/v6/viewers/viewer-size/)) |
 
 ## A scene in a page
 
@@ -48,6 +49,11 @@ only what changed is drawn again.
   what is shown, measured (`distance 2.6 Å: A TYR 134 OH to A REA 200 O1`) and selected, what is hidden and what a
   person moved. `await view.describe({ can: true })` says what there is: the commands, the words of a place, the
   formats; `{ can: 'representation' }` those commands with their arguments. `element.molstar.describe` is the same.
+- **The tooltip** says what is under the pointer; your own words:
+  `{ tooltip: (e) => (e.at?.residue === 175 ? 'R175H' : e.label) }`, or an element; none: `{ tooltip: false }`. Its look
+  is `[data-molstar-tooltip]` in your CSS.
+- **What was loaded** as rows for your own table or plot: `await view.residues('A:45-60')`,
+  `await view.atoms({ name: 'REA' })`. A row's `at` is a place, for `plugin.commands.run('focus.set', { target: at })`.
 - **A person's undo** takes back what they did; what your page said last stands.
 - **Commands of another feature** on `view.plugin`: `createMount([MolViewSpec], { features: [Tools, Measurement] })`,
   the features of `@molstar/struct-plugin/default`.
@@ -120,7 +126,9 @@ const canvas = await createStructCanvas(element, { spec, loads });
 (`A:10-20, HEM`). Ctrl+Z in a panel takes back what your reader did, never what your page loaded first.
 
 The canvas's right-click menus over it, their code loaded apart: `mountCanvasMenus(canvas.plugin, element)`, and the
-sequence of what is shown: `mountSequenceBand(canvas.plugin, element)`, both of `@molstar/struct-viewer/ui`.
+sequence of what is shown: `mountSequenceBand(canvas.plugin, element)`, both of `@molstar/struct-viewer/ui`. A genome
+ring in an element whose height is the page's: `mountSequenceBand(canvas.plugin, element, { fit: true })`, as large as
+the element ([`examples/p53-genome`](https://github.com/molstar/molstar/tree/master/examples/p53-genome)).
 
 The whole viewer: `createStructViewerHost` of `@molstar/struct-viewer/host`, with the same `loads`. Fewer tabs, a panel
 of your own, your own colors: [Embedding Struct\*](https://molstar.org/docs/v6/viewers/embedding-struct/), each with an

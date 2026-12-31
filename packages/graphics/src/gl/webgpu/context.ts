@@ -6,6 +6,7 @@
  */
 
 import { createWebGPUComputeContext } from './compute.js';
+import { testBundleDraws } from './bundle-draws.js';
 import { testBundleFragDepth } from './bundle-frag-depth.js';
 import { testViewportOutsideTarget } from './viewport-outside-target.js';
 import { Subject } from 'rxjs';
@@ -86,7 +87,6 @@ import { createRenderTargetFromResources, FixedTargetType, type RenderTarget } f
 import { type CubeFaces, createNullTexture, decodeImage, type Texture, type TextureAttachment } from '../texture.js';
 import { createSharedTextures, type SharedTextures } from '../shared-texture.js';
 import {
-  BoxItems,
   createQuadIndices,
   LineItems,
   getMaxQuadItemCount,
@@ -222,10 +222,8 @@ export interface WebGPUDrawContext extends WebGPUBindingContext, WebGPUResourceE
   readonly uniformPages: BufferPages;
   /** Textures shared by render items, gone with the device */
   readonly sharedTextures: SharedTextures;
-  /** The index buffer of quad items (spheres, points), shared by all (`quad-indices.ts`), a buffer of its own */
+  /** The index buffer of quad items (spheres, cylinders, points), shared by all (`quad-indices.ts`), a buffer of its own */
   readonly quadIndices: QuadIndices<GPUBuffer>;
-  /** The index buffer of box items (cylinders), shared by all */
-  readonly boxIndices: QuadIndices<GPUBuffer>;
   /** The index buffer of line items, shared by all */
   readonly lineIndices: QuadIndices<GPUBuffer>;
   /** The index buffer of the items of another pattern (a tube grid's), shared by all */
@@ -265,8 +263,6 @@ export interface WebGPUContext extends GraphicsContext {
   readonly viewportOutsideTarget: boolean | undefined;
   /** The index buffer of quad items, shared by all (`quad-indices.ts`) */
   readonly quadIndices: QuadIndices<GPUBuffer>;
-  /** The index buffer of box items (cylinders), shared by all */
-  readonly boxIndices: QuadIndices<GPUBuffer>;
   /** The index buffer of line items, shared by all */
   readonly lineIndices: QuadIndices<GPUBuffer>;
   /** The index buffer of the items of another pattern (a tube grid's), shared by all */
@@ -434,6 +430,8 @@ export interface WebGPUContextOptions {
   ownsDevice?: boolean;
   /** The bytes a data page binding may span, at most the device's `maxStorageBufferBindingSize` (lower in tests) */
   maxDataBindingSize?: number;
+  /** Whether draws may be recorded into render bundles, instead of probing the device (`testBundleDraws`); for tests */
+  drawsInBundles?: boolean;
   /**
    * Whether draws writing `frag_depth` may be recorded into render bundles, instead of probing the device
    * (`testBundleFragDepth`); for tests
@@ -568,6 +566,20 @@ export function createWebGPUContext(device: GPUDevice, options: WebGPUContextOpt
   const stats = createGraphicsStats();
   const pending = createPendingWork();
 
+  /**
+   * Whether passes are recorded into render bundles at all: not where a bundle loses draws (`testBundleDraws`, Safari);
+   * unknown, and so not recorded, until the probe answers
+   */
+  let drawsInBundles = options.drawsInBundles;
+  if (drawsInBundles === undefined) {
+    pending.track(
+      testBundleDraws(device).then((kept) => {
+        drawsInBundles = kept;
+        if (!kept && isDebugMode) console.log('WebGPU: passes are not recorded into render bundles');
+      }),
+      'render bundle draws probe',
+    );
+  }
   /**
    * Whether draws writing `frag_depth` may be recorded into render bundles: not where they lose their depth there
    * (`testBundleFragDepth`, Safari); unknown, and so not recorded, until the probe answers
@@ -1147,6 +1159,14 @@ export function createWebGPUContext(device: GPUDevice, options: WebGPUContextOpt
     }
   }
 
+  async function waitForGpuCommandsComplete() {
+    checkNotCallerFrame('waitForGpuCommandsComplete');
+    // as a read: the caller's encoder submitted, its frame's reads mapped, so that waiting for them resolves
+    callerSubmitted();
+    submit();
+    await device.queue.onSubmittedWorkDone();
+  }
+
   function getCommandEncoder() {
     if (frameScope?.encoder) return frameScope.encoder;
     if (!commandEncoder) {
@@ -1510,7 +1530,7 @@ export function createWebGPUContext(device: GPUDevice, options: WebGPUContextOpt
 
   /** Advances when one of the shared index buffers is replaced (grown): their ids only increase */
   function getSharedIndicesVersion() {
-    let version = drawContext.quadIndices.id + drawContext.boxIndices.id + drawContext.lineIndices.id;
+    let version = drawContext.quadIndices.id + drawContext.lineIndices.id;
     // and the other patterns' (a tube grid's: replaced whenever a longer tube is drawn)
     for (const indices of otherIndices.values()) version += indices.id;
     return version;
@@ -1546,7 +1566,7 @@ export function createWebGPUContext(device: GPUDevice, options: WebGPUContextOpt
     // a block changed after a draw of the submission read it binds its ring snapshot, gone with the submission: drawn
     // directly, recorded again next frame with the block in its slot
     if (ring.arenaRingReads !== arenaRingReads) current.failed ??= 'a uniform block changing mid-submission';
-    // likewise the shared quad or box indices grown by a later draw (`quad-indices.ts`): drawn directly, recorded again
+    // likewise the shared indices grown by a later draw (`quad-indices.ts`): drawn directly, recorded again
     // next frame with the grown buffer
     if (getSharedIndicesVersion() !== sharedIndices) {
       current.failed ??= 'the shared indices growing';
@@ -1880,7 +1900,6 @@ export function createWebGPUContext(device: GPUDevice, options: WebGPUContextOpt
       (texture) => asWebGPUTexture(texture).version,
     ),
     quadIndices: createItemIndices(QuadItems),
-    boxIndices: createItemIndices(BoxItems),
     lineIndices: createItemIndices(LineItems),
     patternIndices,
   };
@@ -1960,7 +1979,6 @@ export function createWebGPUContext(device: GPUDevice, options: WebGPUContextOpt
       maxDrawBuffers: device.limits.maxColorAttachments,
       maxTextureImageUnits: device.limits.maxSampledTexturesPerShaderStage,
       maxQuadItemCount: getMaxQuadItemCount(device.limits.maxBufferSize),
-      maxBoxItemCount: getMaxQuadItemCount(device.limits.maxBufferSize, BoxItems),
       maxLineItemCount: getMaxQuadItemCount(device.limits.maxBufferSize, LineItems),
     },
     texture: (kind, format, type, filter) => {
@@ -1990,6 +2008,12 @@ export function createWebGPUContext(device: GPUDevice, options: WebGPUContextOpt
         destroyed = true;
         destroy();
       };
+      return texture;
+    },
+    cubeLevelsTexture: (levels) => {
+      const isBytes = levels[0] instanceof Uint8Array;
+      const texture = createWebGPUCubeTexture(env, isBytes, isBytes ? 'rgba8unorm' : 'rgba16float');
+      texture.loadLevels(levels);
       return texture;
     },
     renderPassAttachments: (color, depth) => createBackendRenderPassAttachments(attachmentsBackend, color, depth),
@@ -2037,6 +2061,9 @@ export function createWebGPUContext(device: GPUDevice, options: WebGPUContextOpt
     recordRenderBundle,
     executeRenderBundles,
     drawLists: {
+      get isEnabled() {
+        return drawsInBundles === true;
+      },
       create: createDrawList,
       capture: captureDraws,
       get submitCount() {
@@ -2051,7 +2078,6 @@ export function createWebGPUContext(device: GPUDevice, options: WebGPUContextOpt
       return viewportOutsideTarget;
     },
     quadIndices: drawContext.quadIndices,
-    boxIndices: drawContext.boxIndices,
     lineIndices: drawContext.lineIndices,
     patternIndices,
     sharedTextures: drawContext.sharedTextures,
@@ -2361,13 +2387,8 @@ export function createWebGPUContext(device: GPUDevice, options: WebGPUContextOpt
       }
       return { array, width, height };
     },
-    waitForGpuCommandsComplete: async () => {
-      checkNotCallerFrame('waitForGpuCommandsComplete');
-      // as a read: the caller's encoder submitted, its frame's reads mapped, so that waiting for them resolves
-      callerSubmitted();
-      submit();
-      await device.queue.onSubmittedWorkDone();
-    },
+    waitForGpuCommandsComplete,
+    watchGpuCommands: waitForGpuCommandsComplete,
     readRenderTarget: async (target: RenderTarget, x: number, y: number, width: number, height: number) => {
       const texture = drawTargets.has(target)
         ? getDrawingBuffer().color

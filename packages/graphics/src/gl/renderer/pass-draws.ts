@@ -219,24 +219,30 @@ const checkTransparent: FactTest = (f) =>
 export const isColorDrawn: FactTest = (f, s) =>
   (s & DrawState.PickOnly) === 0 && (checkOpaque(f, s) || checkTransparent(f, s));
 
-/** gaussian splats, not alpha 0: always blended, back to front */
+/** gaussian splats, not alpha 0: always blended, back to front; not those that add light */
 const checkGaussianSplats: FactTest = (f) =>
-  (f & (DrawFact.AlphaZero | DrawFact.GaussianSplats)) === DrawFact.GaussianSplats;
+  (f & (DrawFact.AlphaZero | DrawFact.GaussianSplats | DrawFact.SplatLight)) === DrawFact.GaussianSplats;
+
+/** gaussian splats that add light, not alpha 0 */
+const checkSplatLight: FactTest = (f) => (f & (DrawFact.AlphaZero | DrawFact.SplatLight)) === DrawFact.SplatLight;
 
 const checkPickable: FactTest = (_, s) => (s & DrawState.ColorOnly) === 0;
 
+/** light hides nothing: it has no depth of its own */
 const checkMarkingDepth: FactTest = (f) =>
-  (f & (DrawFact.AlphaZero | DrawFact.TransparencyFull | DrawFact.MarkerFull)) === 0;
+  (f & (DrawFact.AlphaZero | DrawFact.TransparencyFull | DrawFact.MarkerFull | DrawFact.SplatLight)) === 0;
 
 const checkMarkingMask: FactTest = (f) => (f & DrawFact.MarkerAny) !== 0;
 
-const checkClipGhost: FactTest = (f) => (f & DrawFact.ClipGhost) !== 0;
+const checkClipGhost: FactTest = (f) => (f & (DrawFact.ClipGhost | DrawFact.SplatLight)) === DrawFact.ClipGhost;
 
 const checkEmissive: FactTest = (f) => (f & DrawFact.Emissive) !== 0;
 
 const isDirectVolume: FactTest = (f) => (f & DrawFact.DirectVolume) !== 0;
 
 const isGaussianSplats: FactTest = (f) => (f & DrawFact.GaussianSplats) !== 0;
+
+const isSplatLight: FactTest = (f) => (f & DrawFact.SplatLight) !== 0;
 
 /** caps are drawn from back faces, which transparent passes discard when `transparentBackfaces` is 'off' */
 const checkTransparentCap: FactTest = (f, s) => checkTransparent(f, s) && (f & DrawFact.BackfacesOff) === 0;
@@ -277,6 +283,11 @@ export interface PassDraws {
     readonly passState: RenderState;
     readonly inline?: boolean;
   };
+  /**
+   * the state the resolves of the sphere raster draw with, of the pass's variant, before its objects
+   * (`GpuCulling.resolveRaster`); none: the raster draws none of the pass
+   */
+  readonly rasterState?: RenderState;
 }
 
 function singleDraw(passState: RenderState, flag = Flag.None): (facts: number) => readonly ObjectDraw[] {
@@ -296,6 +307,17 @@ function simplePassDraws(
     check,
     draws: singleDraw(passState),
     caps: { check: caps.check ?? check, mode: caps.mode, passState },
+  };
+}
+
+/** the farthest back faces of what is opaque: of each part (`tracingSecond`) its own */
+function createDepthOpaqueBackPassDraws(): PassDraws {
+  return {
+    variant: 'depth',
+    check: checkOpaque,
+    draws: singleDraw(OpaqueBackState, Flag.DepthBack),
+    caps: { check: checkOpaque, mode: 'back', passState: OpaqueBackState },
+    rasterState: OpaqueBackState,
   };
 }
 
@@ -328,15 +350,15 @@ function createBlendedTransparentPassDraws(transparentBackground: boolean): Pass
 
 export const PassDraws = {
   pick: { ...simplePassDraws('pick', checkPickable, OpaqueState, { mode: 'opaque' }), pick: true },
-  pickDepth: { ...simplePassDraws('depth', checkPickable, OpaqueState, { mode: 'opaque' }), pick: true },
-  depth: simplePassDraws('depth', checkAll, OpaqueState, { mode: 'opaque' }),
-  depthOpaque: simplePassDraws('depth', checkOpaque, OpaqueState, { mode: 'opaque' }),
-  depthOpaqueBack: {
-    variant: 'depth',
-    check: checkOpaque,
-    draws: singleDraw(OpaqueBackState, Flag.DepthBack),
-    caps: { check: checkOpaque, mode: 'back', passState: OpaqueBackState },
+  // light writes no depth, but a rank under any (the pick variant)
+  pickDepth: {
+    ...simplePassDraws('depth', (f, s) => checkPickable(f, s) && !isSplatLight(f, s), OpaqueState, { mode: 'opaque' }),
+    pick: true,
   },
+  depth: simplePassDraws('depth', (f, s) => !isSplatLight(f, s), OpaqueState, { mode: 'opaque' }),
+  depthOpaque: simplePassDraws('depth', checkOpaque, OpaqueState, { mode: 'opaque' }),
+  depthOpaqueBack: createDepthOpaqueBackPassDraws(),
+  depthOpaqueBackSecond: createDepthOpaqueBackPassDraws(),
   depthTransparent: simplePassDraws('depth', checkTransparent, OpaqueState, {
     check: checkTransparentCap,
     mode: 'opaque',
@@ -354,11 +376,14 @@ export const PassDraws = {
     }),
     select: (f, s) => !isDirectVolume(f, s),
   },
-  tracing: simplePassDraws('tracing', checkOpaque, OpaqueState, { mode: 'opaque' }),
-  // the second part's caps: of the objects whose first part's are of the copies drawn so far (a page store's)
-  tracingSecond: simplePassDraws('tracing', checkOpaque, OpaqueState, { mode: 'opaque' }),
-  opaque: simplePassDraws('color', checkOpaque, OpaqueState, { mode: 'opaque' }),
-  opaqueSecond: simplePassDraws('color', checkOpaque, OpaqueState, { mode: 'opaque' }),
+  tracing: { ...simplePassDraws('tracing', checkOpaque, OpaqueState, { mode: 'opaque' }), rasterState: OpaqueState },
+  // the second part's caps: of the objects whose first part's are of the copies drawn so far (the GPU culls them)
+  tracingSecond: {
+    ...simplePassDraws('tracing', checkOpaque, OpaqueState, { mode: 'opaque' }),
+    rasterState: OpaqueState,
+  },
+  opaque: { ...simplePassDraws('color', checkOpaque, OpaqueState, { mode: 'opaque' }), rasterState: OpaqueState },
+  opaqueSecond: { ...simplePassDraws('color', checkOpaque, OpaqueState, { mode: 'opaque' }), rasterState: OpaqueState },
   blendedTransparent: createBlendedTransparentPassDraws(false),
   blendedTransparentBackground: createBlendedTransparentPassDraws(true),
   volume: { variant: 'color', select: isDirectVolume, check: checkAll, draws: singleDraw(VolumeState) },
@@ -374,6 +399,13 @@ export const PassDraws = {
     select: isGaussianSplats,
     check: checkGaussianSplats,
     draws: singleDraw(BlendedTransparentBackgroundState),
+  } as PassDraws,
+  // summed, in any order; the opaque depth read in the shader
+  splatLight: {
+    variant: 'color',
+    select: isSplatLight,
+    check: checkSplatLight,
+    draws: singleDraw(RenderState.Additive),
   } as PassDraws,
   wboitTransparent: simplePassDraws('color', checkTransparent, WboitState, {
     check: checkTransparentCap,
@@ -404,6 +436,7 @@ export type Pass =
         | 'blendedTransparent'
         | 'volume'
         | 'gaussianSplats'
+        | 'splatLight'
         | 'wboitTransparent'
         | 'dpoitTransparent';
     };

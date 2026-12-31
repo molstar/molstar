@@ -6,20 +6,30 @@
  */
 
 import { isTimingMode } from '@molstar/core/util/debug';
-import { getSceneOccluder, type OccluderObject } from '@molstar/graphics/gl/occluder-grid';
 import { Mat4 } from '@molstar/core/math/linear-algebra/3d/mat4';
 import type { Renderer } from '@molstar/graphics/gl/renderer';
-import type { Camera, ICamera } from './camera.js';
+import { Camera, type ICamera } from './camera.js';
 import { StereoCamera } from './camera/stereo.js';
 import type { Canvas3DParts } from './parts.js';
+import { getVisibleOccluder } from './passes/frame-occluder.js';
 import { getJitterOffsets, getTemporalSamplesPerFrame } from './passes/jitter.js';
 import { isMaterialColorMarker, SingleSample } from './passes/marking.js';
 import { createRenderBuilder, type PassBuilder } from './passes/pass-builder.js';
-import { isStereoPyramidOf } from './passes/hi-z.js';
 import type { FrameProducts } from './passes/products.js';
 import type { Canvas3DFrameEvents } from './frame-events.js';
+import type { FrameRequests } from './frame-requests.js';
 import type { ViewPlan } from './passes/draw.js';
 import type { EffectPointer, EffectView } from './effects/effect.js';
+import type { BackOcclusion } from './util.js';
+
+/** What the visible objects of a canvas's view hide by their content (`OccluderGrid`), set for its frame */
+export function setVisibleOccluder({ graphics, renderer, hiZ, scene, camera }: Canvas3DParts, isXR: boolean) {
+  // the distances drawn by the camera they were frozen at (`freezeLevels`) are not this view's; an XR view's
+  // projection is its device's: ranges by size on screen hide nothing there
+  const layerScale = isXR ? undefined : Camera.getLayerScale(camera, graphics.pixelRatio);
+  const occluder = getVisibleOccluder(scene, renderer.props.freezeLevels, layerScale);
+  hiZ.setOccluder(occluder?.grid, occluder?.clip, occluder?.range);
+}
 
 /** What the frame render reads besides the canvas's parts */
 export interface Canvas3DFrameRenderHost {
@@ -32,8 +42,10 @@ export interface Canvas3DFrameRenderHost {
   isControlsAnimating(): boolean;
   /** the marks changed a helper's (no marking-only redraw over the last image) */
   isMarkingHelperUpdated(): boolean;
-  /** another frame drawn at the next tick, also where nothing changed */
-  requestFrame(): void;
+  /** what the next tick draws: another frame, also where nothing changed */
+  readonly requests: FrameRequests;
+  /** the camera was moved as a frame began (`frameStarted`): what follows is culled for the new view */
+  didMove(): void;
   /** a frame of the output-phase effects at the next tick (`EffectView.requestOutputFrame`), waking an idle canvas */
   requestOutputFrame(): void;
   /** a frame of the scene was drawn (not a marking-only redraw over the last one), what it drew `products` */
@@ -68,16 +80,15 @@ export function createCanvas3DFrameRender(host: Canvas3DFrameRenderHost) {
     const pyramid = getOcclusionPyramid();
     return pyramid?.second ? pyramid : undefined;
   };
-  /**
-   * whether stereo's frame is culled against levels of other views (the eyes moved): without a second phase what came
-   * into view is missing until a frame against levels of these views draws it (`requestFrame`)
-   */
-  const isStereoPyramidStale = (stereo: StereoCamera) => {
-    const pyramid = getStereoPyramid();
-    return !!pyramid && !isStereoPyramidOf(pyramid, stereo);
-  };
   /** the GPU culling's second phase within the frame (`hiZ.twoPhase`), made once: frames draw every tick */
   const planOcclusion = (b: PassBuilder, c: ICamera, complete: boolean) => parts.hiZ.planFrame(b, c, complete);
+  /** as `planOcclusion`, of illumination's thickness */
+  const backOcclusion: BackOcclusion = {
+    get pyramid() {
+      return parts.hiZ.backPyramid;
+    },
+    plan: (b, c, packedDepth, complete) => parts.hiZ.planBacks(b, c, packedDepth, complete),
+  };
   /** the frames of the scene drawn (`RenderContext.frameId`) */
   let frameId = 0;
   /** what the effects read of the view's frames (`EffectIO.view`): one object, set per frame (`viewOf`) */
@@ -86,7 +97,7 @@ export function createCanvas3DFrameRender(host: Canvas3DFrameRenderHost) {
     viewProjection: Mat4(),
     previous: undefined,
     pointer: host.pointer,
-    requestFrame: () => host.requestFrame(),
+    requestFrame: () => host.requests.request(),
     requestOutputFrame: () => host.requestOutputFrame(),
   };
   /**
@@ -99,6 +110,25 @@ export function createCanvas3DFrameRender(host: Canvas3DFrameRenderHost) {
     Mat4.copy(view.viewProjection as Mat4, camera.projectionView);
     view.previous = mono && history.hasPrevious ? history.previous : undefined;
     return view;
+  };
+  /**
+   * A frame of the scene begins, told to the hosts (`frameStarted`): the number of the view it is of
+   * (`Camera.viewVersion`). Where one moved the camera in that, and updated it, the frame is of the new view: culled for
+   * it, the eyes made again. A further sample or iteration (`isFresh` false) is over ones of the view before: its number
+   * is that one's, so the next tick begins them again
+   */
+  const beginScene = (cam: Camera | StereoCamera, isFresh: boolean, isXR: boolean) => {
+    const { camera } = parts;
+    const before = camera.viewVersion;
+    host.events.started('scene', frameId, host.time(), cam, parts.helper.screen.pixelRatio, parts.output, isFresh);
+    const isMoved = !isXR && camera.viewVersion !== before;
+    if (isMoved) {
+      host.didMove();
+      if (StereoCamera.is(cam)) cam.update();
+      host.events.moved(cam);
+    }
+    setVisibleOccluder(parts, isXR);
+    return isMoved && !isFresh ? before : camera.viewVersion;
   };
   /** what the last scene frame drew: what a marking redraw is over */
   let lastProducts: FrameProducts | undefined;
@@ -254,20 +284,8 @@ export function createCanvas3DFrameRender(host: Canvas3DFrameRenderHost) {
      */
     outputOnly = false,
   ): boolean {
-    const {
-      graphics,
-      renderer,
-      passes,
-      hiZ,
-      multiSampleHelper,
-      pickHelper,
-      scene,
-      helper,
-      camera,
-      frame,
-      history,
-      effects,
-    } = parts;
+    const { graphics, renderer, passes, hiZ, multiSampleHelper, pickHelper, scene, helper, camera, history, effects } =
+      parts;
     // the light above 1 kept to the output where the drawing buffer shows it now and frames go there: not into a host's
     // target (`setOutput`, 8-bit), nor a canvas whose first configure did not confirm the extended range
     passes.draw.setExtended(parts.output === 'drawing-buffer' && graphics.getDisplayRange?.() === 'extended');
@@ -281,19 +299,6 @@ export function createCanvas3DFrameRender(host: Canvas3DFrameRenderHost) {
     // what this view's frame leaves to finish before another view draws (`Passes.claim`): its marking's samples, where
     // marking is redrawn at all (not a host's frame, XR or stereo)
     const finish = !plan && !xrFrame && parts.props.camera.stereo.name !== 'on' ? finishMarking : undefined;
-    // what a visible object's content hides (`OccluderGrid`): the depth pyramid primed from it; only from an object
-    // wholly opaque (no alpha, x-ray or transparent parts): what transparent content covers is seen, not hidden
-    const hiding: OccluderObject[] = [];
-    for (const r of scene.renderables) {
-      if (!r.state.visible || !r.state.opaque) continue;
-      if (r.values.uAlpha.ref.value < 1 || r.values.transparencyAverage.ref.value > 0) continue;
-      // being moved (a drag's preview transform): its grid at rest is not where it is drawn
-      if (!Mat4.isIdentity(r.values.uObjectTransform.ref.value)) continue;
-      hiding.push(r as unknown as OccluderObject);
-    }
-    // the distances drawn by the camera they were frozen at (`freezeLevels`) are not this view's
-    const occluder = getSceneOccluder(hiding, renderer.props.freezeLevels);
-    hiZ.setOccluder(occluder?.grid, occluder?.clip, occluder?.range);
     const { stereoCamera, props: p } = parts;
     let didRender = false;
     /** the scene drawn again: asked for, or an output-only frame that keeps no image to draw over */
@@ -352,7 +357,8 @@ export function createCanvas3DFrameRender(host: Canvas3DFrameRenderHost) {
     const canRedrawMarking = markingRedrawable && !shouldRender;
 
     if (canRedrawMarking && markingUpdated) {
-      // illumination multi-samples are expensive (full depth pass each), so add them over frames
+      // the mark shows with its first sample, the others added over frames (a depth pass each where the scene's depth
+      // cannot be read)
       const progressive = illuminationEnabled || p.multiSample.mode === 'temporal';
       if (redrawMarking(illuminationEnabled, markingOffsets, true, progressive ? 1 : markingOffsets.length)) {
         // the output effects' request not met by the marking alone: asked again for the next tick
@@ -362,7 +368,7 @@ export function createCanvas3DFrameRender(host: Canvas3DFrameRenderHost) {
     }
 
     if (illuminationEnabled) {
-      if (shouldRender || markingUpdated) illumination.restart(false, history);
+      if (shouldRender || markingUpdated) illumination.restart(history);
 
       if (illuminationIterates()) {
         // the inputs (tracing, back depth) culled by occlusion only on the GPU with its second phase: the image
@@ -374,28 +380,22 @@ export function createCanvas3DFrameRender(host: Canvas3DFrameRenderHost) {
         const occlusion = gpuOcclusion ? planOcclusion : undefined;
         if (isTimingMode) graphics.timer.group('Canvas3D.render', { captureStats: true });
         frameId += 1;
+        const viewVersion = beginScene(camera, shouldRender, false);
         const ctx = {
           renderer,
           camera,
           scene,
           helper,
-          frame,
+          frame: parts.frame,
           occlusion,
+          backOcclusion: gpuOcclusion ? backOcclusion : undefined,
+          occluder: hiZ.frameOccluder,
           output: parts.output,
           frameId,
           history,
           effects,
           view: viewOf(true, camera),
         };
-        host.events.started(
-          'scene',
-          frameId,
-          host.time(),
-          camera,
-          helper.screen.pixelRatio,
-          parts.output,
-          shouldRender,
-        );
         // the first iteration draws the inputs: the tracing input's depth is the opaque depth the levels are built from
         const inputDrawn = illumination.getIteration(history) === 0;
         const skippedDraws = graphics.stats.skippedDraws;
@@ -414,7 +414,7 @@ export function createCanvas3DFrameRender(host: Canvas3DFrameRenderHost) {
         didRender = true;
         lastProducts = products;
         lastFramePlanned = !!plan;
-        history.setDrawn(camera, host.time());
+        history.setDrawn(camera, viewVersion, host.time());
         host.didDrawFrame(products);
         drawAfterFrame(camera);
         host.events.drawn(products);
@@ -425,8 +425,11 @@ export function createCanvas3DFrameRender(host: Canvas3DFrameRenderHost) {
         !plan && !!multiSampleHelper?.update(markingUpdated || shouldRender, p.multiSample) && !xrFrame;
 
       if (shouldRender || multiSampleChanged || markingUpdated) {
-        renderer.setOcclusionTest(hiZ.occlusionTest);
-        renderer.setOcclusionPyramid(getMonoPyramid);
+        // none hidden by what was drawn before in the last of the frames that only follow others: whole, though a host
+        // changes that in each
+        const isTested = !host.requests.isLastFollowUp;
+        renderer.setOcclusionTest(isTested ? hiZ.occlusionTest : null);
+        renderer.setOcclusionPyramid(isTested ? getMonoPyramid : null);
 
         let cam: Camera | StereoCamera = camera;
         if (p.camera.stereo.name === 'on' || xrChanged) {
@@ -436,21 +439,20 @@ export function createCanvas3DFrameRender(host: Canvas3DFrameRenderHost) {
           // instance occluded only where occluded in both, against the last frame's (no second phase: what comes into
           // view shows a frame late)
           renderer.setOcclusionTest(null);
-          renderer.setOcclusionPyramid(getStereoPyramid);
-          // before the frame: its levels built after it reuse the pyramid's matrices
-          if (isStereoPyramidStale(stereoCamera)) host.requestFrame();
+          renderer.setOcclusionPyramid(isTested ? getStereoPyramid : null);
         }
 
         if (isTimingMode) graphics.timer.group('Canvas3D.render', { captureStats: true });
-        // GPU culling catching up within the frame (`hiZ.twoPhase`)
+        // GPU culling catching up within the frame (`hiZ.twoPhase`), else by the next one (below)
         const occlusion = cam === camera && !xrFrame && hiZ.props.gpu && hiZ.props.twoPhase ? planOcclusion : undefined;
         frameId += 1;
+        const viewVersion = beginScene(cam, shouldRender, !!xrFrame);
         const ctx = {
           renderer,
           camera: cam,
           scene,
           helper,
-          frame,
+          frame: parts.frame,
           occlusion,
           output: parts.output,
           frameId,
@@ -458,7 +460,12 @@ export function createCanvas3DFrameRender(host: Canvas3DFrameRenderHost) {
           effects,
           view: viewOf(cam === camera && !xrFrame, camera),
         };
-        host.events.started('scene', frameId, host.time(), cam, helper.screen.pixelRatio, parts.output, shouldRender);
+        if (!occlusion && isTested) {
+          // the next frame asked for where this one's levels are of something else than it shows, which may miss what
+          // came into view: after a host changed that (`frameStarted`)
+          const pyramid = cam === stereoCamera ? getStereoPyramid() : getMonoPyramid();
+          if (pyramid && scene.hasOpaque && pyramid.of !== pyramid.now) host.requests.requestFollowUp();
+        }
         // the levels need the frame's depth complete, not every pending work done (a pick's readback would skip them)
         const skippedDraws = graphics.stats.skippedDraws;
         let products: FrameProducts;
@@ -479,7 +486,7 @@ export function createCanvas3DFrameRender(host: Canvas3DFrameRenderHost) {
           products = passes.draw.render(ctx, p);
         }
         // culled by the CPU test against levels of another view: drawn again once these levels are read back
-        if (cam === camera && !xrFrame) hiZ.noteCulled(camera);
+        if (cam === camera && !xrFrame && isTested) hiZ.noteCulled();
         // the GPU's occlusion test of the objects culled there needs the levels (also with Hi-Z off)
         hiZ.setGpuCulling(renderer.gpuCulledCount > 0);
         // stereo's eyes: the levels of both (side by side; XR's views where laid out so); none of a frame drawn straight
@@ -497,7 +504,7 @@ export function createCanvas3DFrameRender(host: Canvas3DFrameRenderHost) {
         didRender = true;
         lastProducts = products;
         lastFramePlanned = !!plan;
-        history.setDrawn(camera, host.time());
+        history.setDrawn(camera, viewVersion, host.time());
         host.didDrawFrame(products);
         drawAfterFrame(cam);
         host.events.drawn(products);

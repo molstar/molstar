@@ -5,33 +5,29 @@
  * @author David Sehnal <david.sehnal@gmail.com>
  */
 
-import { describe, it } from 'vitest';
+import { afterAll, beforeAll, describe, it } from 'vitest';
 import { WebGPU } from './webgpu-module.js';
-import { drawOverOptions, shortenWaits } from './particle-target-scene.js';
+import { createOptionsScene, type OptionsCase } from './particle-target-scene.js';
 
-shortenWaits();
+const type = 'texture-mesh';
+const Cases: OptionsCase[] = [
+  { name: 'no probe', structure: { probeRadius: 0 }, type },
+  { name: 'a large probe', structure: { probeRadius: 10 }, type },
+  { name: 'a fine grid', structure: { resolution: 0.5 }, type },
+  { name: 'a coarse grid', structure: { resolution: 4 }, type, coarse: true },
+  { name: 'the lowest quality', structure: { quality: 'lowest' }, type, coarse: true },
+  // the CPU's at 0.1 Å takes a software renderer minutes to draw
+  { name: 'the highest quality', structure: { quality: 'highest' }, type, reference: { resolution: 0.5 } },
+  { name: 'no levels of detail', structure: { lodTolerance: 0 }, type },
+  { name: 'a large tolerance', structure: { lodTolerance: 8 }, type },
+];
 
-describe.skipIf(!WebGPU.module)("a particle target's molecular surface over its options on WebGPU", () => {
-  // in parts, as the blob surface's (`webgpu-particle-target-blob-options.test.ts`)
-  it.each([0, 1, 2])(
-    'draws every copy of molecular surface targets over the range of their options, on the GPU (part %i of 3)',
-    { tags: ['medium'] },
-    async (part) => {
-      const type = 'texture-mesh';
-      const getCases = () =>
-        [
-          { structure: { probeRadius: 0 }, type },
-          { structure: { probeRadius: 10 }, type },
-          { structure: { resolution: 0.5 }, type },
-          { structure: { resolution: 4 }, type, coarse: true },
-          { structure: { quality: 'lowest' }, type, coarse: true },
-          // the CPU's at 0.1 Å takes a software renderer minutes to draw
-          { structure: { quality: 'highest' }, type, reference: { resolution: 0.5 } },
-          { structure: { lodTolerance: 0 }, type },
-          { structure: { lodTolerance: 8 }, type },
-        ].filter((_, i) => i % 3 === part);
-      await drawOverOptions('molecular-surface', {}, getCases, true);
-    },
-    240_000,
-  );
+describe.skipIf(!WebGPU.module)('every copy of molecular surface targets drawn, on the GPU, on WebGPU', () => {
+  let scene: Awaited<ReturnType<typeof createOptionsScene>>;
+  beforeAll(async () => {
+    scene = await createOptionsScene('molecular-surface', {}, true);
+  }, 240_000);
+  afterAll(() => scene?.close());
+
+  it.each(Cases)('with $name', { tags: ['medium'], timeout: 240_000 }, (c) => scene.expectDrawn(c));
 });

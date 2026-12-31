@@ -10,6 +10,7 @@
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 import { load1cbs, type SceneTestPlugin, sceneTestPlugin } from '../../../models/_test/scene-fixture.js';
 import { standInCanvasHost } from '../../canvas/_test/stand-in.js';
+import type { SavedFile } from '../../../session/types.js';
 import type { SavedView } from '../model.js';
 
 let p: SceneTestPlugin;
@@ -63,6 +64,16 @@ describe('camera.save-view', () => {
     expect(views()).toEqual([]);
     await p.run('history.redo');
     expect(views()).toEqual([first]);
+  });
+
+  it('a saved session keeps them by any name', async () => {
+    for (const name of ['From the front', 'r_1', 'α (2)']) await p.run('camera.save-view', { name });
+    const saved = views();
+    const file = (await p.run<SavedFile>('session.save', { form: 'archive' })).data!;
+    await p.run('camera.save-view', { name: 'Later' });
+    await p.run('session.open', { data: file.bytes, confirm: true });
+    expect(views().map((v) => v.name)).toEqual(saved.map((v) => v.name));
+    expect(views()[0].camera.position).toEqual(saved[0].camera.position);
   });
 
   it('a name is required; another view is not found', async () => {

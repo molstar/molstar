@@ -133,6 +133,16 @@ export class CameraMoves {
   }
 
   /**
+   * The move of `view` that waits for a frame's commit, made now: what comes next (a move, a read) starts from where it
+   * put the camera (`camera.set`, then `camera.frame` in the same frame), not from the view before it.
+   */
+  settle(view: string) {
+    const waiting = this.#unresolved.get(view);
+    const c = this.ctx.engine.canvas3d;
+    if (waiting && c && waiting.canvas === c) c.commit(true);
+  }
+
+  /**
    * Runs a move, remembered for `camera.back` when the camera moved. Canvas3D resolves a move at its next frame's commit
    * (`requestCameraReset`, where the scene's bounds are known): one not settled yet is remembered then, if the camera
    * it settles to is not the one before (plugin › Canvas › Camera, History).
@@ -141,6 +151,7 @@ export class CameraMoves {
     // a move somebody else asks for is not the load's
     if (this.#load && !this.#load.isAwaited) this.endLoad();
     else if (this.#load) this.#load.isAwaited = false;
+    this.settle(id);
     const before = c.camera.getSettledSnapshot();
     const { near, far } = c.camera;
     const moved = () => {
@@ -299,6 +310,7 @@ export class CameraWayBack {
   move(f: () => void) {
     const c = this.ctx.engine.canvas3d;
     if (!c) return;
+    cameraMoves(this.ctx).settle(this.view);
     const row = this.#ours(c) ? this.#home : undefined;
     const now = c.camera.getSettledSnapshot();
     // a way back asked and not made yet (a double click on what is focused): the row begins where it goes
@@ -323,6 +335,7 @@ export class CameraWayBack {
 
   /** Back to the view before the row, its moves off the history; not when it was put elsewhere since. */
   back(): boolean {
+    cameraMoves(this.ctx).settle(this.view);
     const c = this.ctx.engine.canvas3d;
     const h = this.#home;
     const go = !!c && this.#ours(c);

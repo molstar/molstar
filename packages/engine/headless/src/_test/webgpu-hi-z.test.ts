@@ -175,7 +175,7 @@ describe.skipIf(!WebGPU.module)('Hi-Z on WebGPU', () => {
     const density = new Float32Array(n * n * n).fill(1);
     const base = { ...grid, density, version: 1 };
     expect(await primed(base)).toEqual(whole);
-    const texture = (hiZ as unknown as { occluderTexture: { loadRows: (...a: unknown[]) => void } }).occluderTexture;
+    const texture = hiZ.frameOccluder!.values.tGrid.ref.value as { loadRows: (...a: unknown[]) => void };
     const rows = vi.spyOn(texture, 'loadRows');
     for (let z = 0; z < n; ++z) {
       for (let y = 0; y < n; ++y) density.fill(0, (z * n + y) * n, (z * n + y) * n + n / 2);
@@ -212,15 +212,21 @@ describe.skipIf(!WebGPU.module)('Hi-Z on WebGPU', () => {
       spy.mockClear();
       canvas.requestDraw();
       canvas.tick((time += 1000) as now.Timestamp, { isSynchronous: true });
-      const pass = spy.mock.contexts.at(-1) as unknown as { occluder: unknown; occluderRange: number[] };
-      return pass.occluder === grid ? [...pass.occluderRange] : undefined;
+      const occluder = (spy.mock.contexts.at(-1) as HiZPass).frameOccluder?.current;
+      return occluder?.grid === grid ? [...occluder.range] : undefined;
     };
     try {
       setOccluderGrid(object.state, grid);
       expect(held(Vec4.create(0, 0, 0, 0), true)).toEqual([0, Infinity]);
       expect(held(Vec4.create(850, 1150, 50, 0), false)).toEqual([900, 1100]);
       expect(held(Vec4.create(850, 1150, 50, 0), true)).toBeUndefined();
+      // the grid not used, by the prop
+      canvas.setProps({ hiZ: { ...canvas.props.hiZ, occluderGrid: false } });
+      expect(held(Vec4.create(0, 0, 0, 0), true)).toBeUndefined();
+      canvas.setProps({ hiZ: { ...canvas.props.hiZ, occluderGrid: true } });
+      expect(held(Vec4.create(0, 0, 0, 0), true)).toEqual([0, Infinity]);
     } finally {
+      canvas.setProps({ hiZ: { ...canvas.props.hiZ, occluderGrid: true } });
       spy.mockRestore();
       setOccluderGrid(object.state, undefined);
       ValueCell.update(uLodRange, range);
@@ -343,7 +349,7 @@ describe.skipIf(!WebGPU.module)('Hi-Z on WebGPU', () => {
     }
   }, 60_000);
 
-  it("asks for a frame again once the levels of a stopped camera's view arrive, once a camera pose", async () => {
+  it("asks for a frame again once the levels of a stopped camera's view arrive, till one is culled by its own", async () => {
     const plugin = await sharedPlugin();
     const canvas = plugin.canvas3d!;
     const { graphics, camera } = canvas;
@@ -357,19 +363,17 @@ describe.skipIf(!WebGPU.module)('Hi-Z on WebGPU', () => {
     const at = (z: number) => {
       camera.setState({ target, position: Vec3.create(target[0], target[1], target[2] + z) }, 0);
       camera.update();
+      hiZ.setShown(camera.viewVersion);
     };
-    /** a frame: culled with the levels so far (noted), its levels built from a camera at `levelsZ` (the frame's) */
-    const frame = async (levelsZ?: number) => {
+    /** a frame: culled with the levels so far (noted), its own built, read unless others are */
+    const frame = async () => {
       canvas.commit(true);
       canvas.requestDraw();
       canvas.tick((time += 1000) as now.Timestamp, { isSynchronous: true });
       await graphics.resources.pending.whenReady();
-      hiZ.noteCulled(camera);
-      const z = camera.state.position[2] - target[2];
-      if (levelsZ !== undefined) at(levelsZ);
+      hiZ.noteCulled();
       hiZ.plan(prepare, camera);
       hiZ.render(camera);
-      if (levelsZ !== undefined) at(z);
     };
     /** the levels read back (`tick` polled, as the canvas's ticks do) */
     const arrive = async () => {
@@ -397,20 +401,30 @@ describe.skipIf(!WebGPU.module)('Hi-Z on WebGPU', () => {
     await frame();
     await arrive();
     expect(hiZ.takeCatchUp()).toBe(false);
-    // levels never of the frame's view (built of another): drawn again once, not again until the camera moves
+    // levels of a view before arriving (their read under way as the camera stopped): drawn again with those of its own
+    at(28);
+    hiZ.render(camera);
     at(30);
-    await frame(31);
-    await arrive();
-    expect(hiZ.takeCatchUp()).toBe(true);
-    await frame(31);
-    await arrive();
-    expect(hiZ.takeCatchUp()).toBe(false);
-    await frame(31);
-    await arrive();
-    expect(hiZ.takeCatchUp()).toBe(false);
-    at(35);
     await frame();
     await arrive();
     expect(hiZ.takeCatchUp()).toBe(true);
+    await frame();
+    await arrive();
+    expect(hiZ.takeCatchUp()).toBe(true);
+    await frame();
+    await arrive();
+    expect(hiZ.takeCatchUp()).toBe(false);
+    // none arriving (waited for too long): drawn again as well, by none
+    at(35);
+    await frame();
+    const { maxFrameLag } = hiZ.props;
+    hiZ.setProps({ maxFrameLag: 0 });
+    hiZ.tick();
+    expect(hiZ.isPending).toBe(false);
+    expect(hiZ.takeCatchUp()).toBe(true);
+    hiZ.setProps({ maxFrameLag });
+    await frame();
+    await arrive();
+    expect(hiZ.takeCatchUp()).toBe(false);
   }, 60_000);
 });

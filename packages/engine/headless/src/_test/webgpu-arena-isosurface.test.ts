@@ -371,7 +371,7 @@ describe.skipIf(!WebGPU.module)('chunked isosurfaces on WebGPU', () => {
     });
   });
 
-  it('reports pages a surface did not get, and gets them after the arena grew', async () => {
+  it('reports pages a surface did not get, and gets them after the arena grew', { tags: ['medium'] }, async () => {
     await withCompute(async (graphics) => {
       const { compute } = graphics;
       const n = 128;
@@ -555,7 +555,9 @@ describe.skipIf(!WebGPU.module)('chunked isosurfaces on WebGPU', () => {
     });
   });
 
-  it('extracts a surface its estimate fell short of again, with a table sized to its count', async () => {
+  it('extracts a surface its estimate fell short of again, with a table sized to its count', {
+    tags: ['medium'],
+  }, async () => {
     await withCompute(async (graphics) => {
       const { compute } = graphics;
       const n = 128;
@@ -599,7 +601,9 @@ describe.skipIf(!WebGPU.module)('chunked isosurfaces on WebGPU', () => {
     return Object.create(graphics, { compute: { value: compute } }) as typeof graphics;
   }
 
-  it('moves a surface its arena lacks the room for into a new arena, without copying', async () => {
+  it('moves a surface its arena lacks the room for into a new arena, without copying', {
+    tags: ['medium'],
+  }, async () => {
     await withCompute(async (graphics) => {
       const limited = limitArenas(graphics, false);
       const n = 128;
@@ -635,7 +639,9 @@ describe.skipIf(!WebGPU.module)('chunked isosurfaces on WebGPU', () => {
     });
   });
 
-  it('keeps its arenas while a surface is created again every frame (a trajectory played back)', async () => {
+  it('keeps its arenas while a surface is created again every frame (a trajectory played back)', {
+    tags: ['medium'],
+  }, async () => {
     await withCompute(async (graphics) => {
       const limited = limitArenas(graphics, false);
       const n = 128;
@@ -664,7 +670,9 @@ describe.skipIf(!WebGPU.module)('chunked isosurfaces on WebGPU', () => {
     });
   });
 
-  it('reports surfaces drawn incomplete when the device has no memory for another arena', async () => {
+  it('reports surfaces drawn incomplete when the device has no memory for another arena', {
+    tags: ['medium'],
+  }, async () => {
     await withCompute(async (graphics) => {
       const limited = limitArenas(graphics, true);
       const n = 128;

@@ -27,6 +27,7 @@
     "clean": "node scripts/clean.js --all",
     "clean:build": "node scripts/clean.js --build",
     "clean:lib": "node scripts/clean.js --lib",
+    "clean:stale": "node scripts/clean.js --stale",
     "rebuild": "pnpm clean && pnpm build",
     "deploy:local": "pnpm build && node scripts/deploy.js --local",
     "deploy:remote": "pnpm build && node scripts/deploy.js",
@@ -118,6 +119,8 @@
     "Mikhail Nezhinsky <103121580+Nezhinskiy@users.noreply.github.com>",
     "Terry <186405119+tlq5l@users.noreply.github.com>",
     "Arpit Agarwal <79632012+Aarpit688@users.noreply.github.com>",
+    "SuhrudhC <152193534+SuhrudhC@users.noreply.github.com>",
+    "dayfarer <256912981+dayfarer@users.noreply.github.com>",
     "Andrej Lisal <211375156+andrejlisal@users.noreply.github.com>"
   ],
   "license": "MIT",

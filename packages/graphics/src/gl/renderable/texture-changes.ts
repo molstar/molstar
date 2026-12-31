@@ -5,13 +5,13 @@
  */
 
 import { ValueCell } from '@molstar/core/util/value-cell';
-import type { DataArray, TextureImage } from './util.js';
+import { createDataArray, type DataArray, type TextureImage } from './util.js';
 
 /**
  * The element ranges the updates of a data array (`DataSpec`) changed, so that consumers upload those instead of the whole image:
  * a short log on the image, an entry per update by the cell version it produced, its
- * ranges as `[start, end)` element pairs. Only `TextureChanges.update` writes entries, together with the update; any
- * other update of the cell has none, and consumers upload all then. Changes of the image that do not update the cell
+ * ranges as `[start, end)` element pairs. Only `TextureChanges.update` and `grow` write entries, together with the update;
+ * any other update of the cell has none, and consumers upload all then. Changes of the image that do not update the cell
  * (`defer`) are pending, part of the next update's entry
  */
 type ChangeLog = {
@@ -49,7 +49,11 @@ export namespace TextureChanges {
    * for the version the update produces; `ranges` undefined: the whole image changed
    */
   export function update(cell: ValueCell<DataArray<any>>, ranges: readonly number[] | undefined) {
-    const image = cell.ref.value;
+    write(cell, cell.ref.value, ranges);
+  }
+
+  /** `cell` updated with `image` (its own, or a longer one with its log), `ranges` logged for the version it produces */
+  function write<T extends DataArray<any>>(cell: ValueCell<T>, image: T, ranges: readonly number[] | undefined) {
     let log = logs.get(image);
     if (!log) logs.set(image, (log = { versions: [], ranges: [] }));
     const { pending } = log;
@@ -63,6 +67,28 @@ export namespace TextureChanges {
       log.ranges.shift();
     }
     ValueCell.update(cell, image);
+  }
+
+  /**
+   * Gives `cell` an array of `count` elements, more than it has (`DataArray.hasRoom`), what it holds at the same places
+   * and zeros after: a change of `ranges` alone (`[start, end)` pairs), so consumers keep what they uploaded, moved by
+   * them where it has no room. The elements added are in `ranges` where they are read before they are written
+   */
+  export function grow<T extends Uint8Array | Float32Array | Int16Array>(
+    cell: ValueCell<DataArray<T>>,
+    count: number,
+    itemSize: number,
+    ranges: readonly number[],
+  ) {
+    const last = cell.ref.value;
+    const image = {
+      ...createDataArray(count, itemSize, last.array.constructor as new (length: number) => T),
+      hasRoom: true,
+    };
+    image.array.set(last.array.subarray(0, last.count * itemSize));
+    const log = logs.get(last);
+    if (log) logs.set(image, log);
+    write(cell, image, ranges);
   }
 
   /**

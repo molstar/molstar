@@ -27,6 +27,7 @@ import {
 } from './layer-type.js';
 import type { SectionLayoutType } from './layout/types.js';
 import type { TextMetrics } from './text.js';
+import { themeLocations } from './theme-locations.js';
 import type { SeqTokens } from './tokens.js';
 import { drawView, type HeldDomains, type LayoutInput, LayoutState, layoutView, type ViewLayout } from './tracks.js';
 
@@ -94,6 +95,13 @@ export interface FrameInput {
    * scroll inside past it. Absent: such a text is capped by `section.maxPx`. Part of the key.
    */
   readonly fillHeight?: number;
+  /**
+   * The most the view may take of its host, px (a band that grows with its content up to a cap): a ring fits what is
+   * left of it below its top, its written `height` too, for a circle cut off is no picture and nothing says it scrolls.
+   * Absent: a ring goes by its width alone. Not `fillHeight`, the room as it is now: a ring fitted to that would never
+   * grow again. Part of the key.
+   */
+  readonly mostHeight?: number;
   /** A text section's density: `compact` shorter lines (its bands and gaps tighter); `regular` when absent. In the key. */
   readonly textDensity?: 'regular' | 'compact';
   /**
@@ -174,6 +182,7 @@ class KeyParts {
   cvdSafe = false;
   figure = false;
   fillHeight = Number.NaN;
+  mostHeight = Number.NaN;
   compact = false;
   rulerNumbering: string | undefined = undefined;
   windows = false;
@@ -209,6 +218,7 @@ class KeyParts {
       this.figure === (input.figure ?? false) &&
       // undefined asked first: a number field compared with undefined is boxed
       (input.fillHeight === undefined ? Number.isNaN(this.fillHeight) : this.fillHeight === input.fillHeight) &&
+      (input.mostHeight === undefined ? Number.isNaN(this.mostHeight) : this.mostHeight === input.mostHeight) &&
       this.compact === (input.textDensity === 'compact') &&
       this.rulerNumbering === input.rulerNumbering &&
       this.windows === (input.windows ?? false) &&
@@ -242,6 +252,7 @@ class KeyParts {
     this.lit = input.lit;
     this.figure = input.figure ?? false;
     this.fillHeight = input.fillHeight ?? Number.NaN;
+    this.mostHeight = input.mostHeight ?? Number.NaN;
     this.compact = input.textDensity === 'compact';
     this.rulerNumbering = input.rulerNumbering;
     this.windows = input.windows ?? false;
@@ -272,6 +283,7 @@ class KeyParts {
       this.cvdSafe ? 'cvd' : '',
       this.figure ? 'figure' : '',
       Number.isNaN(this.fillHeight) ? '' : `fill:${this.fillHeight}`,
+      Number.isNaN(this.mostHeight) ? '' : `most:${this.mostHeight}`,
       this.compact ? 'compact' : '',
       this.rulerNumbering ? `ruler:${this.rulerNumbering}` : '',
       this.windows ? 'windows' : '',
@@ -386,9 +398,13 @@ export class Renderer {
         this.options.view,
         { ...this.options.theme, cvdSafe: this.parts.cvdSafe },
         d ? (key) => d.state.domains.get(d.map(key)) : (key) => this.state.domains.get(key),
+        undefined,
+        themeLocations(this.options.model, this.overlay),
       ),
     );
   }
+  /** What the sources had brought by its last frame. */
+  private overlay: Overlay = EmptyOverlay;
   private readonly config: RenderConfig;
   /** The shared image cache of its frames (every layer's image tiles, one budget). */
   readonly images: ImageCache;
@@ -468,6 +484,7 @@ export class Renderer {
     const { model, view } = this.options;
     const dpr = input.dpr ?? 1;
     const overlay = input.overlay ?? EmptyOverlay;
+    this.overlay = overlay;
     const parts = this.parts;
     if (this.layout && parts.equals(this, input) && this.readsHold()) {
       // the tints under the data are in the background pass: a changed selection or highlight draws the base again
@@ -517,6 +534,7 @@ export class Renderer {
         theme: this.themeOf(input.cvdSafe ?? false),
         figure: input.figure ? true : undefined,
         fillHeight: input.fillHeight,
+        mostHeight: input.mostHeight,
         textDensity: input.textDensity === 'compact' ? 'compact' : undefined,
         rulerNumbering: input.rulerNumbering,
         windows: input.windows ? true : undefined,

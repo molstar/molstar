@@ -15,6 +15,7 @@ import {
   PagedMemberRowWords,
   type PagedStageRows,
   PagedStageRowWords,
+  setMemberOffset,
   setMemberRow,
   setStageRow,
   getStageFadeBits,
@@ -36,6 +37,8 @@ import {
 export interface StageRowsPart {
   /** by member its reach, below 0 where the member is not this object's (a member may be of several: its stages') */
   readonly reaches: ArrayLike<number>;
+  /** by member its bounding sphere's center from its particle, three each (`MemberOffset`); none: at it */
+  readonly offsets?: ArrayLike<number>;
   /** member `m`'s levels as its object draws them */
   readonly levelsOf: (m: number) => LodLevelsValue | undefined;
   /**
@@ -43,7 +46,7 @@ export interface StageRowsPart {
    * reach, `getStageReach`); 0 none
    */
   readonly largestOf: (m: number) => number;
-  /** its last dispatch asked for the raster's split */
+  /** its last dispatch of a view with the raster asked for its split */
   readonly raster: boolean;
   /** its geometry of stage `j` of member `m` made (`StageMaking`): whether it is made now; none: always */
   readonly make?: (m: number, j: number) => boolean;
@@ -103,7 +106,7 @@ export interface StoreStageRows extends PagedStageRows {
  * A stage's corrected reach (`levels-of-detail.md` §8): the member's `reach` (to its largest sphere's far side, the
  * sphere `padding` at scale 1) with that sphere at the stage's `scale`, never less than the reach. Why: a coarse stage's
  * larger spheres reach past the member's own; the frustum and the clips by the member's reach cut them off at a view's
- * edge. The level is picked by the reach itself (the stage follows from the level)
+ * edge. The level is picked by the member's bounding sphere (`MemberOffset`; the stage follows from the level)
  */
 export function getStageReach(reach: number, padding: number, scale: number) {
   return reach + padding * Math.max(0, Math.abs(scale) - 1);
@@ -155,6 +158,10 @@ export function getStoreStageRows(
     const levels = part.levelsOf(m);
     const count = Math.min(levels?.length ?? 0, s);
     setMemberRow(members, m, m * s, count, levels?.ranges ? MemberNearest : 0);
+    const { offsets } = part;
+    if (offsets) {
+      setMemberOffset(members, m, offsets[m * 3], offsets[m * 3 + 1], offsets[m * 3 + 2], part.reaches[m]);
+    }
     reaches[m] = part.reaches[m];
     // a member of no levels its stage 0's row all the same (its reach, its largest sphere: the raster's test)
     for (let j = 0; j < Math.max(1, count); ++j) {
@@ -254,7 +261,7 @@ export function setStageRowsMade(rows: StoreStageRows, made: (m: number, j: numb
 }
 
 /** a page store's stages' times (ms), a module value: a stage not wanted for `letGoCooldownMs` let go */
-export const PagedStageTimes = { letGoCooldownMs: 1000 };
+export const PagedStageTimes = { letGoCooldownMs: 1000 } as const;
 
 /**
  * A page store's stages made by wants (`levels-of-detail.md` §1): a stage made where its instances may be at it (the
@@ -285,7 +292,7 @@ const stageKey = (m: number, j: number) => m * 16 + j;
 
 export function createStageMaking(): StageMaking {
   const made = new Set<number>();
-  /** `made` by key, asked by every member and stage a prediction */
+  /** `made` by key: asked as the rows are written, and by a prediction's wants */
   let madeFlags = new Uint8Array(1024);
   const wantedAt = new Map<number, number>();
   /** the wants since the last update: by key the nearest distance */

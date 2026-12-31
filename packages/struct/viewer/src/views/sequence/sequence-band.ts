@@ -87,6 +87,8 @@ export function bandLensShows(plugin: StructPlugin): State<boolean> {
 export function sequenceBandShown(plugin: StructPlugin): ReadonlyState<boolean> {
   const seq = sequenceOf(plugin);
   if (!seq) return Never;
+  // who asks has a place for it (plugin › Sequence, On demand)
+  void seq.want();
   // the shown structure's chains as a state: a structure whose data arrives or is rebuilt is read again
   return derive(
     [seq.style, seq.source, seq.structure, seq.bands, seq.shownChains],
@@ -122,26 +124,44 @@ export function shownLeftOut(plugin: StructPlugin): ReadonlyState<readonly Track
 }
 
 /** The band's view, its code loaded at the first mount: one that does not load says so, with a Retry. */
-const LazyBand: ViewRenderer<{ readonly plugin: StructPlugin; readonly viewer?: StructViewContext['viewer'] }> =
-  lazyView(
-    () =>
-      loadSequenceBand().then((m) => ({
-        mount: (host, { plugin, viewer }) => m.mountBand(plugin, host, viewer?.stage, viewer && viewerMenuHost(viewer)),
-      })),
-    { what: 'The sequence' },
-  );
+interface BandContext extends Partial<Pick<StructViewContext, 'viewer' | 'around'>> {
+  readonly plugin: StructPlugin;
+  /** Alone on a page's element (`SequenceBandOptions.fit`). */
+  readonly fit?: boolean;
+}
+const LazyBand: ViewRenderer<BandContext> = lazyView(
+  () =>
+    loadSequenceBand().then((m) => ({
+      mount: (host, { plugin, viewer, around, fit }) =>
+        m.mountBand(plugin, host, viewer?.stage, viewer && viewerMenuHost(viewer), fit ? 'host' : around?.mostHeight),
+    })),
+  { what: 'The sequence' },
+);
 
 /** The band as a part (`core.top.sequence`). */
 export const SequenceBandView: ViewRenderer<StructViewContext> = LazyBand;
+
+export interface SequenceBandOptions {
+  /**
+   * A genome ring is as large as the element, seen whole in it, and follows its size: for an element whose height is the
+   * page's, not its content's. Default off: as large as the element is wide.
+   */
+  readonly fit?: boolean;
+}
 
 /**
  * The band alone on any element (viewer › Sequence): the followed structure's sequences,
  * linked to the plugin's hover, selection and focus; `dispose()` takes it away. Escape on it is the plugin's
  * (`focus.escape`), as in the viewer, whose root it has none of.
  */
-export function mountSequenceBand(plugin: StructPlugin, element: HTMLElement): { dispose(): void } {
+export function mountSequenceBand(
+  plugin: StructPlugin,
+  element: HTMLElement,
+  { fit }: SequenceBandOptions = {},
+): { dispose(): void } {
   const scope = new ViewScope();
-  const unmount = LazyBand.mount(element, { plugin }, scope);
+  void sequenceOf(plugin)?.want();
+  const unmount = LazyBand.mount(element, { plugin, fit }, scope);
   const escape = (e: KeyboardEvent) => {
     if (escapeClears(plugin, e) && plugin.commands.handleKey(e)) e.preventDefault();
   };

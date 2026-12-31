@@ -6,7 +6,7 @@
 
 import { depth_wgsl } from './chunks/depth.wgsl.js';
 import { packing_wgsl } from './chunks/packing.wgsl.js';
-import { quad_vert_wgsl, texture_read_bounded_wgsl, texture_read_wgsl } from './chunks/quad.wgsl.js';
+import { quad_vert_wgsl, texture_read_wgsl } from './chunks/quad.wgsl.js';
 import type { DefineLookup } from '../../renderable/schema.js';
 
 /** The blended transparency of the luminosity seed, read with `dBlendTransparency` only */
@@ -72,10 +72,13 @@ fn fragmentMain(in: VertexOutput) -> @location(0) vec4<f32> {
     let coords = fragmentUv(in.position, 1.0 / uObject.uTexSizeInv);
     var opaqueTexel = read_tColorOpaque(coords);
     let transparentTexel = getColorTransparent(coords);
-    // fog illumination's un-fogged opaque seed by the opaque depth, matching standard's per-layer fog
+    // fog illumination's un-fogged opaque seed by the opaque depth, matching standard's per-layer fog; it is opaque, its
+    // alpha says how it is lit (\`tracing_output_wgsl\`)
     if (uObject.uOpaqueFogged == 0u) {
-        let viewZ = depthToViewZ(uObject.uIsOrtho, getDepthOpaque(coords), uObject.uNear, uObject.uFar);
-        opaqueTexel = vec4<f32>(opaqueTexel.rgb * (1.0 - smoothstep(uObject.uFogNear, uObject.uFogFar, abs(viewZ))), opaqueTexel.a);
+        let opaqueDepth = getDepthOpaque(coords);
+        let viewZ = depthToViewZ(uObject.uIsOrtho, opaqueDepth, uObject.uNear, uObject.uFar);
+        let fogFactor = smoothstep(uObject.uFogNear, uObject.uFogFar, abs(viewZ));
+        opaqueTexel = vec4<f32>(opaqueTexel.rgb * (1.0 - fogFactor), select(1.0, opaqueTexel.a, isBackground(opaqueDepth)));
     }
     // PMA OVER composite, matches postprocessing's final transparency blend
     let texel = bloomToDisplay(transparentTexel + opaqueTexel * (1.0 - transparentTexel.a));
@@ -101,10 +104,22 @@ fn fragmentMain(in: VertexOutput) -> @location(0) vec4<f32> {
 }
 `;
 
+/** the coarser or finer level (`InputSchema`), within the view in it: `inputUv` the output's uv to its */
+const input_wgsl = /* wgsl */ `
+fn inputUv(uv: vec2<f32>) -> vec2<f32> {
+    return uv * uObject.uInputRect.zw + uObject.uInputRect.xy;
+}
+
+fn read_tInput(uv: vec2<f32>) -> vec4<f32> {
+    let h = 0.5 * uObject.uInputTexSizeInv;
+    return textureSampleLevel(tInput, sLinear, clamp(uv, uObject.uInputBounds.xy + h, uObject.uInputBounds.zw - h), 0.0);
+}
+`;
+
 /** `down.frag.ts`'s: a level at half its input's size, the first Karis-weighted */
 export const bloom_down_wgsl = /* wgsl */ `
 ${quad_vert_wgsl}
-${texture_read_bounded_wgsl('tInput')}
+${input_wgsl}
 
 fn karis(c: vec4<f32>) -> f32 {
     return 1.0 / (1.0 + dot(c.rgb, vec3<f32>(0.2126, 0.7152, 0.0722)));
@@ -112,7 +127,7 @@ fn karis(c: vec4<f32>) -> f32 {
 
 @fragment
 fn fragmentMain(in: VertexOutput) -> @location(0) vec4<f32> {
-    let uv = fragmentUv(in.position, 1.0 / uObject.uTexSizeInv);
+    let uv = inputUv(fragmentUv(in.position, 1.0 / uObject.uTexSizeInv));
     let d = uObject.uInputTexSizeInv;
     let c = read_tInput(uv);
     let a = read_tInput(uv + vec2<f32>(-d.x, -d.y));
@@ -134,23 +149,8 @@ fn fragmentMain(in: VertexOutput) -> @location(0) vec4<f32> {
 /** `up.frag.ts`'s: a tent of the coarser level and the down chain's at this size, weighted */
 export const bloom_up_wgsl = /* wgsl */ `
 ${quad_vert_wgsl}
-${texture_read_bounded_wgsl('tLevel')}
-
-#if defined(dContextInput)
-    /** the coarser level from a tiled frame's context: the tile's uv mapped to it (\`uInputUv\`), within the frame */
-    fn inputUv(uv: vec2<f32>) -> vec2<f32> {
-        return uv * uObject.uInputUv.xy + uObject.uInputUv.zw;
-    }
-    fn read_tInput(coords: vec2<f32>) -> vec4<f32> {
-        let h = 0.5 * uObject.uInputTexSizeInv;
-        return textureSampleLevel(tInput, sLinear, clamp(coords, uObject.uInputBounds.xy + h, uObject.uInputBounds.zw - h), 0.0);
-    }
-#else
-    fn inputUv(uv: vec2<f32>) -> vec2<f32> {
-        return uv;
-    }
-    ${texture_read_bounded_wgsl('tInput')}
-#endif
+${input_wgsl}
+${texture_read_wgsl('tLevel')}
 
 @fragment
 fn fragmentMain(in: VertexOutput) -> @location(0) vec4<f32> {
@@ -162,6 +162,11 @@ fn fragmentMain(in: VertexOutput) -> @location(0) vec4<f32> {
         + read_tInput(p + vec2<f32>(0.0, -d.y)) + read_tInput(p + vec2<f32>(0.0, d.y))
         + 2.0 * (read_tInput(p + vec2<f32>(-h.x, -h.y)) + read_tInput(p + vec2<f32>(h.x, -h.y))
             + read_tInput(p + vec2<f32>(-h.x, h.y)) + read_tInput(p + vec2<f32>(h.x, h.y)));
-    return uObject.uInputWeight * sum / 12.0 + uObject.uLevelWeight * read_tLevel(uv);
+    let color = uObject.uInputWeight * sum / 12.0;
+    // none in the last pass, whose view is elsewhere than the levels'
+    if (uObject.uLevelWeight > 0.0) {
+        return color + uObject.uLevelWeight * read_tLevel(uv);
+    }
+    return color;
 }
 `;

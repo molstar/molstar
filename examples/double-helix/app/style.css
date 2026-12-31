@@ -1,0 +1,189 @@
+/* An article: the text is what one came for, the picture stands beside it. */
+:root {
+  color-scheme: light dark;
+  --page: light-dark(#ffffff, #14171c);
+  --ink: light-dark(#1c2027, #e6e8ec);
+  --dim: light-dark(#5b6370, #a2abb8);
+  --line: light-dark(#dfe3e9, #2e343d);
+  --stage: light-dark(#f0f3f7, #1c2129);
+  --one: light-dark(#2a5fb0, #7fabf0);
+  --other: light-dark(#a8560e, #f0a45c);
+  font:
+    400 19px / 1.6 "Source Serif 4",
+    Charter,
+    "Bitstream Charter",
+    "Iowan Old Style",
+    Georgia,
+    serif;
+}
+* {
+  box-sizing: border-box;
+}
+body {
+  margin: 0;
+  background: var(--page);
+  color: var(--ink);
+}
+article {
+  max-width: 1080px;
+  margin: 0 auto;
+  padding: 64px 40px 40px;
+  display: grid;
+  grid-template: auto auto 1fr auto / minmax(0, 1fr) 380px;
+  gap: 0 72px;
+}
+h1 {
+  margin: 0 0 16px;
+  font-size: 58px;
+  font-weight: 600;
+  line-height: 1.02;
+  letter-spacing: -0.025em;
+}
+p {
+  margin: 0 0 1em;
+  text-wrap: pretty;
+}
+.lead {
+  margin-bottom: 32px;
+  font-size: 1.22em;
+  line-height: 1.42;
+  color: var(--dim);
+}
+button {
+  font: inherit;
+  color: inherit;
+  background: none;
+  border: 0;
+  padding: 0;
+  cursor: pointer;
+}
+a {
+  color: inherit;
+  text-underline-offset: 3px;
+}
+:focus-visible {
+  outline: 2px solid var(--one);
+  outline-offset: 3px;
+}
+
+figure {
+  grid-area: 1 / 2 / 4 / 3;
+  margin: 8px 0 0;
+}
+.stage {
+  position: relative;
+  height: 594px;
+  border-radius: 6px;
+  background: var(--stage);
+  overflow: hidden;
+}
+#picture,
+#still {
+  position: absolute;
+  inset: 0;
+}
+#still img {
+  display: block;
+  width: 100%;
+  height: 100%;
+  object-fit: contain;
+}
+#still span,
+#back {
+  position: absolute;
+  left: 16px;
+  bottom: 16px;
+  padding: 7px 18px;
+  border-radius: 5px;
+  background: var(--ink);
+  color: var(--page);
+  font-size: 16px;
+  white-space: nowrap;
+}
+#still[aria-busy] span::before {
+  content: "Loading… ";
+}
+#back[hidden] {
+  display: none;
+}
+figcaption {
+  margin-top: 12px;
+  font-size: 16px;
+  line-height: 1.45;
+  color: var(--dim);
+}
+.one {
+  color: var(--one);
+}
+.other {
+  color: var(--other);
+}
+
+#ladder {
+  display: grid;
+  grid-template-columns: repeat(12, minmax(0, 1fr));
+  margin: 8px 0 26px;
+  font:
+    600 20px / 1 ui-monospace,
+    "SF Mono",
+    Menlo,
+    Consolas,
+    monospace;
+}
+#ladder button {
+  display: grid;
+  justify-items: center;
+  gap: 5px;
+  padding: 10px 0;
+  border-radius: 5px;
+}
+#ladder button:hover,
+#ladder button:focus-visible {
+  background: var(--stage);
+}
+#ladder b:first-child {
+  color: var(--one);
+}
+#ladder b:last-child {
+  color: var(--other);
+}
+#ladder i {
+  width: 2px;
+  height: 22px;
+  background: linear-gradient(var(--one) 50%, var(--other) 50%);
+}
+
+footer {
+  grid-column: 1 / -1;
+  margin-top: 28px;
+  padding-top: 14px;
+  border-top: 1px solid var(--line);
+  font-size: 15px;
+  line-height: 1.5;
+  color: var(--dim);
+}
+[data-molstar-tooltip] {
+  background: var(--ink);
+  color: var(--page);
+  font: inherit;
+  font-size: 15px;
+}
+[data-molstar-tooltip]::first-letter {
+  text-transform: uppercase;
+}
+
+@media (max-width: 860px) {
+  article {
+    display: block;
+    padding: 32px 20px;
+  }
+  h1 {
+    font-size: 42px;
+  }
+  figure {
+    margin: 0 0 28px;
+  }
+  .stage {
+    height: 440px;
+  }
+}

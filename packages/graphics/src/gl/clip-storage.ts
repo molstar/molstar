@@ -49,6 +49,30 @@ export function getCullClipCount(values: ClipStorageValues) {
   return values.dClipping.ref.value ? 0 : getStorageClipCount(values);
 }
 
+/**
+ * A number, above 0, that advances where what a cull reads of the clip objects changed since it was last asked: the
+ * objects, how many cull (`getCullClipCount`), whether by instances' centers too (`getInstanceClipCount`)
+ */
+export function createCullClipVersion(values: ClipStorageValues) {
+  let version = 0;
+  let count = -1;
+  let instance = false;
+  let frame = -1;
+  let shape = -1;
+  return () => {
+    const c = getCullClipCount(values);
+    const i = getInstanceClipCount(values) > 0;
+    const f = values.uClipObjectFrame.ref.version;
+    const s = values.uClipObjectShape.ref.version;
+    if (c !== count || i !== instance || f !== frame || s !== shape) version += 1;
+    count = c;
+    instance = i;
+    frame = f;
+    shape = s;
+    return version;
+  };
+}
+
 /** Whether the kernels clip `values` as the programs do: not instance clipping with a clipping layer */
 export function isStorageClipSupported(values: ClipStorageValues) {
   return !values.dClipObjects.ref.value || values.dClipVariant.ref.value !== 'instance' || !values.dClipping.ref.value;

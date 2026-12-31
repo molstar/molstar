@@ -18,7 +18,9 @@ import type { PointsValues } from '@molstar/graphics/gl/renderable/points';
 import type { SpheresValues } from '@molstar/graphics/gl/renderable/spheres';
 import { Spheres } from '@molstar/graphics/geo/geometry/spheres/spheres';
 import type { CylindersValues } from '@molstar/graphics/gl/renderable/cylinders';
-import { CylinderStride } from '@molstar/graphics/geo/geometry/cylinders/cylinders';
+import { Cylinders, CylinderStride } from '@molstar/graphics/geo/geometry/cylinders/cylinders';
+import type { LodBare } from '@molstar/graphics/geo/geometry/lod-levels';
+import { MaxSiteTypes } from '@molstar/graphics/gl/renderable/site-color';
 import { floatBitsToInt32, getDataWords } from '@molstar/graphics/geo/geometry/center-group';
 import { LineStride } from '@molstar/graphics/geo/geometry/lines/lines';
 import { TubeStride } from '@molstar/graphics/geo/geometry/tubes/tubes';
@@ -83,7 +85,7 @@ export interface AddMeshInput {
         groups: Float32Array | Uint32Array | Uint8Array;
         vertexCount: number;
         drawCount: number;
-        vertexMapping?: number[];
+        vertexMapping?: ArrayLike<number>;
         /** where data by vertex is not by drawn vertex (`MeshGeoData.dataIndices`) */
         dataIndices?: ArrayLike<number>;
         /** the vertices of data by vertex per instance where not `vertexCount` (`MeshGeoData.dataVertexCount`) */
@@ -103,7 +105,7 @@ export interface AddMeshInput {
   mode: MeshMode;
   graphics: GraphicsContext | undefined;
   ctx: RuntimeContext;
-  vertexMapping?: number[];
+  vertexMapping?: ArrayLike<number>;
 }
 
 export type MeshGeoData = {
@@ -119,7 +121,7 @@ export type MeshGeoData = {
   instanceIndex: number;
   isGeoTexture: boolean;
   mode: MeshMode;
-  vertexMapping?: number[];
+  vertexMapping?: ArrayLike<number>;
   /**
    * per drawn vertex the index of its data by vertex (`vertex`, `vertexInstance` colors and layers), where not the drawn
    * index: a surface's in the vertex arena, its index in the surface (`readArenaVertices`' `localIndices`)
@@ -227,7 +229,7 @@ function capture(object: GraphicsRenderObject, graphics: GraphicsContext, copies
   const read = readGpuDataArrays(values);
   return {
     object,
-    values: Promise.all([read, ...reads]).then(([v]) => v as GraphicsRenderObject['values']),
+    values: Promise.all([read, ...reads]).then(([v]) => Cylinders.expandSites(v) as GraphicsRenderObject['values']),
     arena,
     generation: arena?.extraction,
     release: arena?.hold(),
@@ -298,6 +300,13 @@ export abstract class MeshExporter<D extends RenderObjectExportData> implements 
         size = MeshExporter.getSizeFromTexture(tSize, instanceIndex * vertexCount + vertexIndex);
         break;
       case 'siteType': {
+        // a stick's by its start's type (`Cylinders.siteTypes`)
+        if (values.dGeometryType.ref.value === 'cylinders') {
+          const { array } = (values as unknown as CylindersValues).tCylinder.ref.value;
+          const types = array[(vertexIndex >> 1) * CylinderStride + 11];
+          size = MeshExporter.getSizeFromTexture(tSize, types % MaxSiteTypes);
+          break;
+        }
         // quantized sphere centers: the size table by the site's type (the uint16 of its `tSite` element)
         const site = (values as unknown as SpheresValues).tSite.ref.value.array;
         size = MeshExporter.getSizeFromTexture(tSize, site[vertexIndex * 4 + 3] & 0xffff);
@@ -1071,6 +1080,9 @@ export abstract class MeshExporter<D extends RenderObjectExportData> implements 
     const instanceCount = values.instanceCount.ref.value;
     const vertexCount = values.uVertexCount.ref.value;
     const meshes: Mesh[] = [];
+    // a ball & stick's balls without bonds: of the size they are drawn at, their level's (`LodBare`)
+    const levels = values.lodLevels.ref.value as (LodLevelsValue & { readonly bare?: LodBare }) | undefined;
+    const scale = levels?.bare === 'whole' ? levels[0][3] : 1;
 
     const count = vertexCount;
     const sphereCount = count * instanceCount;
@@ -1104,7 +1116,7 @@ export abstract class MeshExporter<D extends RenderObjectExportData> implements 
         v3fromArray(center, positionGroup, i * 4);
 
         const group = sphereWords[i * 4 + 3];
-        const radius = MeshExporter.getSize(values, instanceIndex, group, i);
+        const radius = MeshExporter.getSize(values, instanceIndex, group, i) * scale;
         const vertexOffset = state.vertices.elementCount;
         addSphere(state, center, radius, detail);
 
@@ -1210,7 +1222,8 @@ export abstract class MeshExporter<D extends RenderObjectExportData> implements 
 
   /**
    * Tubes drawn from control points (a cartoon's trace, `tryUseGpu`): the surface their vertex stage makes, built here
-   * at a grid by the quality (the finest at `high`, and at `auto` for few points)
+   * at a grid by the quality (the finest at `high`; at `auto` the more points in all that is exported, the coarser: a
+   * large structure's chains are objects of their own, each of few)
    */
   private async addTubes(values: TubesValues, graphics: GraphicsContext, ctx: RuntimeContext) {
     const data = values.tTube.ref.value.array;
@@ -1218,7 +1231,7 @@ export abstract class MeshExporter<D extends RenderObjectExportData> implements 
     let level: number;
     switch (this.options.primitivesQuality) {
       case 'auto':
-        level = pointCount * values.instanceCount.ref.value < 20000 ? 0 : 1;
+        level = this.tubePoints < 20000 ? 0 : this.tubePoints < 100000 ? 1 : this.tubePoints < 400000 ? 2 : 3;
         break;
       case 'high':
         level = 0;
@@ -1328,6 +1341,12 @@ export abstract class MeshExporter<D extends RenderObjectExportData> implements 
     const copies: ArrayCopies = new Map();
     const captures: (Capture | undefined)[] = [];
     try {
+      this.tubePoints = 0;
+      for (const o of objects) {
+        if (o.type !== 'tubes') continue;
+        const { uVertexCount, instanceCount } = o.values as TubesValues;
+        this.tubePoints += uVertexCount.ref.value * instanceCount.ref.value;
+      }
       for (const o of objects) captures.push(capture(o, graphics, copies));
       copies.clear();
       await Promise.all(captures.map((c) => c!.values));
@@ -1354,6 +1373,9 @@ export abstract class MeshExporter<D extends RenderObjectExportData> implements 
       for (const c of captures) c?.release?.();
     }
   }
+
+  /** the control points of the tubes being added, over all objects and instances (`addTubes`) */
+  private tubePoints = 0;
 
   /** the objects written of `renderObject` into `out` */
   private collect(renderObject: GraphicsRenderObject, out: GraphicsRenderObject[]) {

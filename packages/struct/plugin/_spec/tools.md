@@ -300,9 +300,10 @@ One hover target for every surface (`src/models/hover.ts`, the `hover` feature: 
 `plugin.models.highlight`, the label registry, the `hover.*` and `highlight.*` commands, all `transient`, `safe`, never
 a step). The canvas's hover reaches it through the pointer input (plugin › Events › Pointer); a surface without a canvas
 pointer (a scene row, the sequence band, a plot's crosshair) or a host sets it with
-`hover.set { target | null, surface? }` (`surface` default `command`); `hover.clear { surface? }` leaves one or all.
-Headless the pipeline is the same below the pick, so it is tested in Node. The minimal spec has no `hover` feature: no
-hover model, no hover events. Why: every surface reads one state; a surface never lights another directly.
+`hover.set { target | null, surface? }` (`surface` default `command`); `hover.clear { surface? }` leaves one or all. A
+given target is lit in every structure it reads in, as a channel's (its label and place are the first's). Headless the
+pipeline is the same below the pick, so it is tested in Node. The minimal spec has no `hover` feature: no hover model,
+no hover events. Why: every surface reads one state; a surface never lights another directly.
 
 - **Per surface and view, written in place**: `on(surface, viewId?)` is that surface's state, `current` the last
   surface's (none once it leaves). A hover is one object per surface, its `target`, `lines` and `label` made when read

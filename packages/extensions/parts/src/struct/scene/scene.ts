@@ -24,7 +24,10 @@ import { ModelSymmetry } from '@molstar/model/formats/structure/property/symmetr
 import { SpacegroupCell } from '@molstar/core/math/geometry';
 import type { Structure } from '@molstar/model/model/structure/structure/structure';
 import { Vec3 } from '@molstar/core/math/linear-algebra/3d/vec3';
-import { StateTree, Superposition } from '@molstar/struct-plugin/default';
+// (its types alone: the module has every feature and both graphics backends, which a first picture would load)
+import type {} from '@molstar/struct-plugin/default';
+import { StateTree } from '@molstar/struct-plugin/features/state-tree';
+import { Superposition } from '@molstar/struct-plugin/features/superposition';
 import {
   MvsFeatures,
   type Scene,
@@ -75,6 +78,11 @@ export class PartsScene implements Scene<Part> {
   #readAs: ShowWhen['readAs'];
   /** The page's last; `target`: what it focused, none where the camera alone went there. */
   #focus: { readonly key: string; readonly target?: string } | undefined;
+  /** The structures of the last picture that was shown whole; `isPut`: the page laid one somewhere. */
+  #shown: { readonly names: readonly string[]; readonly isPut: boolean } | undefined;
+  /** Somebody else said where the camera is (`camera.set`), and `#isMoving`: this scene does. */
+  #isPlaced = false;
+  #isMoving = false;
   #words: { readonly list: readonly AddedWord[]; readonly remove: () => void } | undefined;
   /** The files found of entries, by the structure's key. */
   readonly #files = new Map<string, { url: string; format: string }>();
@@ -106,6 +114,11 @@ export class PartsScene implements Scene<Part> {
     this.#readAs = readAs;
     // (a file read again may be another)
     if (retry || isOthers) this.#fits.clear();
+    if (!this.#own)
+      plugin.on('command', ({ id }) => {
+        if (id === 'camera.set' && !this.#isMoving) this.#isPlaced = true;
+        else if (id === 'camera.reset') this.#isPlaced = false;
+      });
     const own = (this.#own ??= new OwnParts(plugin, this.host.origin));
 
     // the structures, those that are new on the page before anything is said of them
@@ -181,9 +194,22 @@ export class PartsScene implements Scene<Part> {
       own: looked.own,
       ...(focus ? { focus } : {}),
       ...(looked.spin ? { spin: looked.spin } : {}),
+      ...(looked.tooltips ? { tooltips: looked.tooltips } : {}),
     });
     this.#about = looked.about;
-    const problem = await this.#focusOn(plugin, focus);
+    this.host.tooltip?.(looked.tooltips?.say);
+    const now = { names: [...roots.keys()].filter((n) => structureOfNode(plugin, n)), isPut: looked.isPut };
+    const before = this.#shown;
+    this.#shown = now;
+    // (one that is put somewhere is compared with what was there: seen from one place)
+    const isOther =
+      !restored &&
+      !!before?.names.length &&
+      !!now.names.length &&
+      !now.names.some((n) => before.names.includes(n)) &&
+      !now.isPut &&
+      !before.isPut;
+    const problem = await this.#focusOn(plugin, focus, isOther);
     if (problem) issues.push(problem);
     if (isOver()) return Overtaken;
     await this.#spinAt(plugin, looked.spin?.speed);
@@ -308,6 +334,10 @@ export class PartsScene implements Scene<Part> {
       | Extract<PartNode, { kind: 'spin' }>
       | undefined;
 
+    const tooltips = said.filter((i) => typeof i !== 'function' && i.kind === 'tooltips').pop() as
+      | Extract<PartNode, { kind: 'tooltips' }>
+      | undefined;
+
     const nodes: DocNode[] = color?.color ? [{ kind: 'canvas', params: { background_color: color.color } }] : [];
     const missing = new Map<string, ViewIssue>();
     const there = new Set<string>();
@@ -382,7 +412,7 @@ export class PartsScene implements Scene<Part> {
     for (const name of at.keys()) entries.delete(name);
     const over = overlapping(entries);
     if (over) issues.push(over);
-    return { nodes, focus, lines, own, about, spin };
+    return { nodes, focus, lines, own, about, spin, tooltips, isPut: at.size > 0 };
   }
 
   async #addWords(plugin: StructPlugin, list: readonly AddedWord[]): Promise<ViewIssue | undefined> {
@@ -436,13 +466,15 @@ export class PartsScene implements Scene<Part> {
   // --- The focus --------------------------------------------------------------------------------------------------
 
   /** The page's focus compared with the page's last, not with what a person looks at since. */
-  async #focusOn(plugin: StructPlugin, focus: Focus | undefined): Promise<ViewIssue | undefined> {
+  async #focusOn(plugin: StructPlugin, focus: Focus | undefined, isOther: boolean): Promise<ViewIssue | undefined> {
     const { origin } = this.host;
     const targets = plugin.targets as StructTargetReader;
     const last = this.#focus;
     const target: Target | undefined = focus && { structures: [focus.ref], select: focus.found.address };
     const key = focus && JSON.stringify([target, focus.options]);
-    if (key === last?.key) return undefined;
+    // (other structures lie elsewhere: all of them in view, seen from the same side, unless the page put the camera)
+    const isAnew = isOther && !target && !this.#isPlaced;
+    if (key === last?.key && !isAnew) return undefined;
     this.#focus = undefined;
     // what a person focused since is theirs
     const now = plugin.models.focus.current.value;
@@ -451,7 +483,7 @@ export class PartsScene implements Scene<Part> {
     if (isPages && (!target || isCamera)) await plugin.commands.run('focus.clear', {}, { origin });
     if (!target) {
       // (all of it framed: `camera.reset` needs a canvas)
-      if (last && !last.target) await plugin.commands.run('camera.frame', {}, { origin });
+      if (isAnew || (last && !last.target)) await plugin.commands.run('camera.frame', {}, { origin });
       return undefined;
     }
     if (isCamera) {
@@ -463,7 +495,12 @@ export class PartsScene implements Scene<Part> {
         now.ok && now.value && fitted(focus!.found.loci, now.value, aspect, from, placeOfStructure(plugin, focus!.ref));
       if (camera) {
         const { durationMs } = plugin.config.camera.transition;
-        await plugin.commands.run('camera.set', { camera, durationMs }, { origin });
+        this.#isMoving = true;
+        try {
+          await plugin.commands.run('camera.set', { camera, durationMs }, { origin });
+        } finally {
+          this.#isMoving = false;
+        }
       }
       this.#focus = { key: key! };
       return undefined;
@@ -584,7 +621,8 @@ const hostOf = (url = '') => /^https?:\/\/([^/]+)/.exec(url)?.[1] ?? url;
 const NodeFailed = 'struct.mvs.node-failed';
 
 /** Whether an item is said of a structure: a background and words are the page's. */
-const isOfStructure = (i: Item) => typeof i === 'function' || !['background', 'words', 'spin'].includes(i.kind);
+const isOfStructure = (i: Item) =>
+  typeof i === 'function' || !['background', 'words', 'spin', 'tooltips'].includes(i.kind);
 const wordsOf = (i: Item) => (typeof i !== 'function' && i.kind === 'words' ? i.words : []);
 
 /** The line of the part a failed cell is of; none: a file's, or Mol*'s own look's. */

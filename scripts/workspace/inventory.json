@@ -43,6 +43,12 @@
       "private": true
     },
     {
+      "name": "@molstar/app-cli",
+      "path": "cli/app",
+      "kind": "cli",
+      "private": false
+    },
+    {
       "name": "@molstar/chem-comp-dict-cli",
       "path": "cli/chem-comp-dict",
       "kind": "cli",
@@ -229,8 +235,20 @@
       "private": true
     },
     {
+      "name": "@molstar/struct-own-build-example",
+      "path": "examples/struct-own-build",
+      "kind": "example",
+      "private": true
+    },
+    {
       "name": "@molstar/struct-parts-example",
       "path": "examples/struct-parts",
+      "kind": "example",
+      "private": true
+    },
+    {
+      "name": "@molstar/struct-practical-example",
+      "path": "examples/struct-practical",
       "kind": "example",
       "private": true
     },
@@ -289,6 +307,54 @@
       "private": true
     },
     {
+      "name": "@molstar/hemoglobin-exhibit-example",
+      "path": "examples/hemoglobin-exhibit",
+      "kind": "example",
+      "private": true
+    },
+    {
+      "name": "@molstar/double-helix-example",
+      "path": "examples/double-helix",
+      "kind": "example",
+      "private": true
+    },
+    {
+      "name": "@molstar/gramicidin-tour-example",
+      "path": "examples/gramicidin-tour",
+      "kind": "example",
+      "private": true
+    },
+    {
+      "name": "@molstar/antibody-formats-example",
+      "path": "examples/antibody-formats",
+      "kind": "example",
+      "private": true
+    },
+    {
+      "name": "@molstar/p53-genome-example",
+      "path": "examples/p53-genome",
+      "kind": "example",
+      "private": true
+    },
+    {
+      "name": "@molstar/imatinib-talk-example",
+      "path": "examples/imatinib-talk",
+      "kind": "example",
+      "private": true
+    },
+    {
+      "name": "@molstar/p53-variants-example",
+      "path": "examples/p53-variants",
+      "kind": "example",
+      "private": true
+    },
+    {
+      "name": "@molstar/vitamin-a-lesson-example",
+      "path": "examples/vitamin-a-lesson",
+      "kind": "example",
+      "private": true
+    },
+    {
       "name": "@molstar/script-in-page-example",
       "path": "examples/script-in-page",
       "kind": "example",
@@ -315,6 +381,12 @@
     {
       "name": "@molstar/anvil-extension",
       "path": "packages/extensions/anvil",
+      "kind": "extension",
+      "private": false
+    },
+    {
+      "name": "@molstar/app-builder-extension",
+      "path": "packages/extensions/app-builder",
       "kind": "extension",
       "private": false
     },

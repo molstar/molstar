@@ -232,7 +232,7 @@ export function writeParticleListMmcif(
         .index('id')
         .str('type_symbol', (i) => symbols[i])
         .str('label_atom_id', (i) => symbols[i])
-        .str('label_comp_id', () => 'UNK')
+        .str('label_comp_id', (i, d) => ParticleSites.getResidueName(targets[d[i].target].sites!, d[i].site) ?? 'UNK')
         .str('label_asym_id', (i, d) => targets[d[i].target].chains[d[i].chain])
         .str('label_entity_id', (i, d) => entityRows[d[i].target].id)
         .int('label_seq_id', () => 1)

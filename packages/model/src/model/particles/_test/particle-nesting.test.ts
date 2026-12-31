@@ -45,7 +45,7 @@ function createTemplate() {
     targets: Int32Array.of(0, 0, 1),
     targetInfo: new Map([
       [0, { name: 'a' }],
-      [1, { name: 'b' }],
+      [1, { name: 'b', entity: 1 }],
     ]),
     targetMapping: new Map([
       [0, leaf('a')],
@@ -152,7 +152,7 @@ describe('particle nesting', () => {
     expect([...flat.targetInfo.entries()]).toEqual([
       [0, { name: 'leaf' }],
       [3, { name: 'a' }],
-      [4, { name: 'b' }],
+      [4, { name: 'b', entity: 2 }],
     ]);
     // the template's entities past the top's (0): 1, 2; its particle without one takes its top particle's (0)
     const entities = Array.from({ length: 10 }, (_, i) => ParticleValues.get(flat.entities!, i));
@@ -435,6 +435,13 @@ describe('particle nesting', () => {
         if (e >= 0) expect(e).toBe(ParticleValues.get(flat.entities!, i));
         else expect(ParticleValues.get(flat.entities!, i)).toBe(ParticleValues.get(top.entities!, t));
       }
+    }
+    // the entity a target's info names, moved with them
+    for (let j = 0; j < template.count; ++j) {
+      const e = ParticleValues.get(leaves.entities!, j);
+      if (e < 0) continue;
+      const { entity } = ids.targetInfo.get(ParticleValues.get(leaves.targets, j))!;
+      if (entity !== undefined) expect(entity).toBe(e);
     }
     expect(leaves.targetMapping!.get(ParticleValues.get(leaves.targets, 2))).toBe(template.targetMapping!.get(1));
     expect(() => ParticleNesting.getLeafList(top, createTemplate())).toThrow(/not a template/);

@@ -20,6 +20,7 @@ import {
   TubeItemIds,
   TubeRadial,
   TubeRing,
+  TubeSideEnds,
   getTubeListLevels,
   getTubeWidthScale,
 } from '../quad-indices.js';
@@ -46,8 +47,12 @@ describe('tube items', () => {
         const ring = Math.floor(id / TubeRing);
         if (ring > 0 && ring < TubeLinear + 2) expect((ring - 1) % step).toBe(0);
         if (radial === 4) expect(id % TubeRing).toBeGreaterThanOrEqual(TubeRadial);
-        else expect((id % TubeRing) % around).toBe(0);
-        if (radial !== 4) expect(id % TubeRing).toBeLessThan(TubeRadial);
+        else if (id % TubeRing < TubeRadial) expect((id % TubeRing) % around).toBe(0);
+        // a rectangle's side ended by its own vertex at a grid without the corner twice
+        else {
+          expect([16, 8]).toContain(radial);
+          expect(id % TubeRing).toBeGreaterThanOrEqual(TubeSideEnds);
+        }
         rings.add(Math.floor(id / TubeRing));
       }
       // from the span's first ring to its last: the rings two spans share, at every level
@@ -91,7 +96,6 @@ describe('tube items', () => {
     const quads = (bytes: number) => getMaxQuadItemCount(bytes);
     const limits = (bytes: number) => ({
       maxQuadItemCount: quads(bytes),
-      maxBoxItemCount: quads(bytes),
       maxLineItemCount: quads(bytes),
     });
     const large = limits(2 ** 31);

@@ -2,6 +2,7 @@
  * Copyright (c) 2026 mol* contributors, licensed under MIT, See LICENSE file for more info.
  *
  * @author Alexander Rose <alexander.rose@weirdbyte.de>
+ * @author David Sehnal <david.sehnal@gmail.com>
  */
 
 import { Cylinders } from '@molstar/graphics/geo/geometry/cylinders/cylinders';
@@ -248,6 +249,29 @@ export function cylinderGrid(n: number, spacing: number, length: number): Cylind
   return builder.getCylinders();
 }
 
+/** Cylinders on an n x n x n grid along the axes and the diagonals in turn, with no cap, either or both in turn */
+export function cylinderThicket(n: number, spacing: number, length: number): Cylinders {
+  const directions = [
+    [0, 0, 1],
+    [1, 0, 0],
+    [0.6, 0.64, 0.48],
+    [0, 1, 0],
+    [-0.36, 0.48, 0.8],
+  ];
+  const builder = CylindersBuilder.create(n * n * n, 1);
+  const offset = ((n - 1) * spacing) / 2;
+  for (let g = 0; g < n * n * n; ++g) {
+    const x = (g % n) * spacing - offset;
+    const y = (Math.floor(g / n) % n) * spacing - offset;
+    const z = Math.floor(g / (n * n)) * spacing - offset;
+    const [dx, dy, dz] = directions[(g + 2 * Math.floor(g / n) + Math.floor(g / (n * n))) % 5].map(
+      (v) => (v * length) / 2,
+    );
+    builder.add(x - dx, y - dy, z - dz, x + dx, y + dy, z + dz, 1, g % 2 === 0, g % 4 < 2, 2, g);
+  }
+  return builder.getCylinders();
+}
+
 /** Points on a Fibonacci sphere */
 export function pointSphere(count: number, radius: number): Points {
   const builder = PointsBuilder.create(count, 1);
@@ -304,6 +328,28 @@ function linearCodebook(min: number, max: number) {
   const values = Array.from({ length: 256 }, (_, i) => min + (range * i) / 255);
   const code = (v: number) => Math.max(0, Math.min(255, Math.round(((v - min) / range) * 255)));
   return { values, code };
+}
+
+/**
+ * `count` faint Gaussian splats of three channels in a ball, for splats that add light: the first long along z, the
+ * others round, their amplitudes a density
+ */
+export function splatHaze(count: number, radius: number): GaussianSplats {
+  const { positionGroup, splatData } = GaussianSplats.createArrays(count);
+  const density = new Float32Array(count * 4);
+  const golden = Math.PI * (3 - Math.sqrt(5));
+  for (let i = 0; i < count; ++i) {
+    const z = 1 - (2 * i + 1) / count;
+    const r = radius * Math.cbrt(((i * 0.7548776662) % 1) + 0.02);
+    const angle = golden * i;
+    const across = Math.sqrt(1 - z * z);
+    const channel = i % 3;
+    positionGroup.set([r * across * Math.cos(angle), r * across * Math.sin(angle), r * z, int32ToFloatBits(i)], i * 4);
+    const size = Math.log(radius * 0.12);
+    setSplat(splatData, i, size, size, size + (channel === 0 ? 1.4 : 0), 0.3 * channel, 0.2, 0, 1, 1);
+    density[i * 4 + channel] = 0.02;
+  }
+  return GaussianSplats.create(positionGroup, splatData, count, undefined, undefined, { density });
 }
 
 /** Version 3's exponential map of a unit rotation `x, y, z, w` (w made positive), as splat-transform writes it */

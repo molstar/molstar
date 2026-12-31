@@ -2,6 +2,7 @@
  * Copyright (c) 2026 mol* contributors, licensed under MIT, See LICENSE file for more info.
  *
  * @author David Sehnal <david.sehnal@gmail.com>
+ * @author Alexander Rose <alexander.rose@weirdbyte.de>
  */
 
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
@@ -22,6 +23,7 @@ import type { HeadlessPluginContext } from '@molstar/engine-headless/context';
 import { DefaultPluginSpec } from '@molstar/engine/default-spec';
 import { createWebGPUPlugin } from './webgpu-plugin.js';
 import { WebGPU } from './webgpu-module.js';
+import { identifyRead } from './settled-view.js';
 
 const Size = 128;
 const N = 12;
@@ -284,14 +286,10 @@ describe.skipIf(!WebGPU.module)('a volume slice on WebGPU', () => {
         const { width, height } = canvas.camera.viewport;
         const middle = Vec2.create(Math.floor(width / 2) + 5, Math.floor(height / 2) + 5);
         canvas.requestDraw();
-        let hit = canvas.identify(middle);
-        for (let i = 0; i < 50 && hit === 'pending'; ++i) {
-          await new Promise((resolve) => setTimeout(resolve, 10));
-          hit = canvas.identify(middle);
-        }
+        const hit = await identifyRead(canvas, middle);
         canvas.remove(repr);
         canvas.commit(true);
-        if (!hit || hit === 'pending') throw new Error(`${props.mode}: nothing picked`);
+        if (!hit) throw new Error(`${props.mode}: nothing picked`);
         const loci = repr.getLoci(hit.id);
         expect(Volume.Cell.isLoci(loci), props.mode).toBe(true);
         const { indices } = (loci as Volume.Cell.Loci).elements[0];
@@ -475,12 +473,8 @@ describe.skipIf(!WebGPU.module)('a volume slice on WebGPU', () => {
         const cells: number[] = [];
         canvas.requestDraw();
         for (const { pixel, at } of points) {
-          let hit = canvas.identify(pixel);
-          for (let i = 0; i < 50 && hit === 'pending'; ++i) {
-            await new Promise((resolve) => setTimeout(resolve, 10));
-            hit = canvas.identify(pixel);
-          }
-          const loci = hit && hit !== 'pending' ? slice.getLoci(hit.id) : undefined;
+          const hit = await identifyRead(canvas, pixel);
+          const loci = hit ? slice.getLoci(hit.id) : undefined;
           cells.push(loci && Volume.Cell.isLoci(loci) ? OrderedSet.getAt(loci.elements[0].indices, 0) : -1);
         }
         drawn.push({ pixels: points.map(({ pixel }) => image[4 * (pixel[1] * Size + pixel[0])]), cells });
@@ -564,12 +558,8 @@ describe.skipIf(!WebGPU.module)('a volume slice on WebGPU', () => {
         canvas.requestDraw();
         for (let x = 2; x < Size - 2; x += 4) {
           const pixel = Vec2.create(x, Size / 2);
-          let hit = canvas.identify(pixel);
-          for (let i = 0; i < 50 && hit === 'pending'; ++i) {
-            await new Promise((resolve) => setTimeout(resolve, 10));
-            hit = canvas.identify(pixel);
-          }
-          const loci = hit && hit !== 'pending' ? slice.getLoci(hit.id) : undefined;
+          const hit = await identifyRead(canvas, pixel);
+          const loci = hit ? slice.getLoci(hit.id) : undefined;
           cells.push(loci && Volume.Cell.isLoci(loci) ? OrderedSet.getAt(loci.elements[0].indices, 0) : -1);
         }
         drawn.push({ image, cells });

@@ -17,6 +17,7 @@ import { DofParams } from '@molstar/graphics/canvas3d/passes/dof';
 import type { SceneContext, VisualTestCase } from '../framework/test-case.js';
 import { meshBox, shapeRepr, sphereGrid } from '../scenes/primitives.js';
 import { createRawHost, facingSquare } from '../scenes/raw-host.js';
+import { Impostor } from './geometry.js';
 
 const Green = [0, 1, 0, 1];
 const Red = [1, 0, 0, 1];
@@ -151,6 +152,7 @@ export const CompositionCases: VisualTestCase[] = [
       isolate: true,
       capture: 'canvas',
       contextProps: { transparency },
+      requires: Impostor,
       scene: transparentSphere,
       interact: async (ctx) => opaqueLayer(ctx),
       checkImage: planeInCorners,
@@ -164,6 +166,7 @@ export const CompositionCases: VisualTestCase[] = [
     isolate: true,
     capture: 'canvas',
     canvasProps: { multiSample: { mode: 'on', sampleLevel: 2 } },
+    requires: Impostor,
     scene: transparentSphere,
     interact: async (ctx) => opaqueLayer(ctx),
     checkImage: planeInCorners,
@@ -176,6 +179,7 @@ export const CompositionCases: VisualTestCase[] = [
     isolate: true,
     capture: 'canvas',
     canvasProps: { illumination: { enabled: true, maxIterations: 3 } },
+    requires: Impostor,
     scene: transparentSphere,
     interact: async (ctx) => opaqueLayer(ctx),
     checkImage: planeInCorners,

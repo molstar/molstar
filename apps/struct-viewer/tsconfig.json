@@ -23,6 +23,9 @@
       "path": "../../packages/ui/core"
     },
     {
+      "path": "../../packages/extensions/app-builder"
+    },
+    {
       "path": "../../packages/extensions/geo-export"
     },
     {

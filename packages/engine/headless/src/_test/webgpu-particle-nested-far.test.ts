@@ -11,7 +11,6 @@ import { OrderedSet } from '@molstar/core/data/int';
 import { now } from '@molstar/core/util/now';
 import { ParamDefinition as PD } from '@molstar/core/util/param-definition';
 import { MarkerAction } from '@molstar/core/util/marker-action';
-import { CustomProperties } from '@molstar/model/model/custom-property';
 import {
   Particle,
   type ParticleList,
@@ -26,72 +25,15 @@ import { DefaultPluginSpec } from '@molstar/engine/default-spec';
 import { ParticlesRegistry } from '@molstar/engine/particles-registry';
 import { PluginStateTransform, PluginStateObject as SO } from '@molstar/engine/state/objects';
 import { ParticlesRepresentation3D } from '@molstar/engine/state/transforms/particles/representation';
+import { createList, createNestedGrid, GridSite } from './target-sheet.js';
 import { createWebGPUPlugin } from './webgpu-plugin.js';
 import { WebGPU } from './webgpu-module.js';
+import { identifyRead } from './settled-view.js';
 
 // A list with templates' far copies (`ParticleNesting.getTemplateLevels`): a copy whose template's particles are a few
 // pixels apart drawn at a coarse level (a sample, larger), chosen on the GPU by its distance; near, its template whole.
 
 const Size = 96;
-
-/** one site, overlapping its neighbors (a dense packing: a cover, not a lattice of dots) */
-const site: ParticleTarget = {
-  kind: 'sites',
-  sites: { count: 1, positions: Float32Array.of(0, 0, 0), radii: Float32Array.of(3) },
-};
-
-function createList(fields: Partial<ParticleList> & Pick<ParticleList, 'count' | 'coordinates' | 'targets'>) {
-  return {
-    targetInfo: new Map(),
-    getParticleLabel: (i: number) => `particle ${i}`,
-    sourceData: { kind: 'test', name: 'test', data: {} },
-    customProperties: new CustomProperties(),
-    _propertyData: Object.create(null),
-    ...fields,
-  } as ParticleList;
-}
-
-/** an 8³ grid of 4 Å, two targets (alternating slabs along z), an entity a target: coarse levels of its own */
-function createTemplate(of = site) {
-  const n = 512;
-  const coordinates = new Float32Array(n * 3);
-  for (let i = 0; i < n; ++i)
-    coordinates.set([(i % 8) * 4, (Math.floor(i / 8) % 8) * 4, Math.floor(i / 64) * 4], i * 3);
-  const targets = Int32Array.from({ length: n }, (_, i) => Math.floor(i / 64) % 2);
-  return createList({
-    label: 'template',
-    count: n,
-    coordinates,
-    targets,
-    targetInfo: new Map([
-      [0, { name: 'a' }],
-      [1, { name: 'b' }],
-    ]),
-    targetMapping: new Map([
-      [0, of],
-      [1, of],
-    ]),
-    entities: Int32Array.from(targets),
-    entityInfo: new Map([
-      [0, { name: 'A' }],
-      [1, { name: 'B' }],
-    ]),
-  });
-}
-
-/** four copies of the template on a line 100 Å apart */
-function createNested(of = site) {
-  return createList({
-    label: 'nested',
-    count: 4,
-    coordinates: Float32Array.of(0, 0, 0, 100, 0, 0, 200, 0, 0, 300, 0, 0),
-    targets: new Int32Array(4),
-    targetInfo: new Map([[0, { name: 'copy' }]]),
-    targetMapping: new Map<number, ParticleTarget>([
-      [0, { kind: 'particles', particles: createTemplate(of), center: Vec3.create(14, 14, 14) }],
-    ]),
-  });
-}
 
 const ListOf = PluginStateTransform.BuiltIn({
   name: 'test-particle-nested-far-list-of',
@@ -190,12 +132,12 @@ describe.skipIf(!WebGPU.module)("a list with templates' far copies on WebGPU", (
       // copies' coarse level, whatever their spread
       const far: [Vec3, number] = [Vec3.create(150, 0, 0), 420];
 
-      const flat = await draw(ParticleNesting.flatten(createNested()));
+      const flat = await draw(ParticleNesting.flatten(createNestedGrid()));
       const flatNear = await frame(...near);
       const flatFar = await frame(...far);
       await plugin.build().delete(flat.ref).commit();
 
-      const nested = await draw(createNested());
+      const nested = await draw(createNestedGrid());
       // near: its template whole, as the flattened list; far: a sample drawn larger, about its cover
       expect(differing(await frame(...near), flatNear)).toBeLessThanOrEqual(8);
       const nestedFar = await frame(...far);
@@ -301,12 +243,12 @@ describe.skipIf(!WebGPU.module)("a list with templates' far copies on WebGPU", (
         // copies' coarse level, whatever their spread
         const far: [Vec3, number] = [Vec3.create(150, 0, 0), 420];
 
-        const flat = await draw(ParticleNesting.flatten(createNested()));
+        const flat = await draw(ParticleNesting.flatten(createNestedGrid()));
         const flatNear = await frame(...near);
         const flatFar = await frame(...far);
         await plugin.build().delete(flat.data.ref).commit();
 
-        const nested = createNested();
+        const nested = createNestedGrid();
         const template = (nested.targetMapping!.get(0) as { particles: ParticleList }).particles;
         const levels = ParticleNesting.getTemplateLevels(nested, template);
         expect(levels.length).toBeGreaterThan(0);
@@ -326,16 +268,12 @@ describe.skipIf(!WebGPU.module)("a list with templates' far copies on WebGPU", (
         // a far copy's pick: its path's particle one of a level's sample (its template particle's index), near the hit
         const sampled = new Set<number>();
         for (const l of levels) for (const i of l.indices) sampled.add(i);
-        const reference = ParticleNesting.flatten(createNested());
+        const reference = ParticleNesting.flatten(createNestedGrid());
         let picked: { top: number; local: number } | undefined;
         for (let y = 2; y < Size && !picked; y += 3) {
           for (let x = 2; x < Size && !picked; x += 3) {
-            let hit = canvas.identify(Vec2.create(x, y));
-            for (let i = 0; i < 50 && hit === 'pending'; ++i) {
-              await new Promise((resolve) => setTimeout(resolve, 10));
-              hit = canvas.identify(Vec2.create(x, y));
-            }
-            if (!hit || hit === 'pending') continue;
+            const hit = await identifyRead(canvas, Vec2.create(x, y));
+            if (!hit) continue;
             const loci = r.getLoci(hit.id) as Particle.Loci;
             if (!Particle.isLoci(loci) || !loci.partial) continue;
             const top = loci.partial.tops[0];
@@ -403,14 +341,14 @@ describe.skipIf(!WebGPU.module)("a list with templates' far copies on WebGPU", (
         // the sites oxygens: their second color red
         const oxygen: ParticleTarget = {
           kind: 'sites',
-          sites: { ...(site as { sites: ParticleSites }).sites, elements: Uint8Array.of(8) },
+          sites: { ...(GridSite as { sites: ParticleSites }).sites, elements: Uint8Array.of(8) },
         };
         /** the red pixels (an oxygen's color blended in) of the four copies far, the second color from `radius` px */
         const red = async (radius: [number, number]) => {
           const data = await plugin
             .build()
             .toRoot()
-            .apply(ListOf, { list: createNested(oxygen) })
+            .apply(ListOf, { list: createNestedGrid(oxygen) })
             .commit();
           const structure = {
             ...PD.getDefaultValues(ParticleTargetRepresentationParams).structure,

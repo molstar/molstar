@@ -2,6 +2,7 @@
  * Copyright (c) 2026 mol* contributors, licensed under MIT, See LICENSE file for more info.
  *
  * @author Alexander Rose <alexander.rose@weirdbyte.de>
+ * @author David Sehnal <david.sehnal@gmail.com>
  */
 
 import { describe, expect, it } from 'vitest';
@@ -57,7 +58,43 @@ function order(values: GaussianSplatsValues) {
   return Array.from(getSplatOrderWords(values.tSplatOrder.ref.value));
 }
 
+/** `count` splats along z, made into `splats` where given */
+function splatRow(count: number, splats?: GaussianSplats) {
+  const { positionGroup, splatData } = GaussianSplats.createArrays(count);
+  for (let i = 0; i < count; ++i) {
+    positionGroup.set([0, 0, (i * 7) % count, int32ToFloatBits(i)], i * 4);
+    setSplat(splatData, i, 0, 0, 0, 0, 0, 0, 1, 1);
+  }
+  return GaussianSplats.create(positionGroup, splatData, count, splats);
+}
+
 describe('gaussian splats order', () => {
+  it('follows the count of the splats, and light turned on and off', () => {
+    const props = PD.getDefaultValues(GaussianSplats.Params);
+    const splats = splatRow(3);
+    const values = GaussianSplats.Utils.createValuesSimple(splats, props, ColorNames.white, 1);
+    const view = lookAt(Vec3.create(0, 0, 100));
+    const light = { ...props, light: { name: 'on' as const, params: { channels: [] } } };
+    for (const [count, p] of [
+      [3, props],
+      [10, props],
+      [4, light],
+      [12, light],
+      [12, props],
+      [1, props],
+      [5, props],
+    ] as const) {
+      splatRow(count, splats);
+      ValueCell.updateIfChanged(values.uVertexCount, count);
+      GaussianSplats.Utils.updateValues(values, p);
+      if (values.dSplatLight.ref.value) continue;
+      updateSplatOrder(values, view);
+      // back to front
+      const z = order(values).map((i) => values.splatCenters.ref.value.array[i * 4 + 2]);
+      expect(z).toEqual(Array.from({ length: count }, (_, i) => i));
+    }
+  });
+
   it('starts as the splats are stored, per instance a block', () => {
     expect(Array.from(getSplatOrderWords(createSplatOrder(3, 2)))).toEqual([0, 1, 2, 0, 1, 2]);
   });

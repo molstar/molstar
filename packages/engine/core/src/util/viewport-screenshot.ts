@@ -200,7 +200,7 @@ export class ViewportScreenshotHelper extends PluginComponent {
   private getIlluminationProps(isPreview: boolean) {
     const c = this.plugin.canvas3d!;
     const giProps = c.props.illumination;
-    // an image traces at the quality its iteration sets, never adapted to the frame time (`ImagePass`)
+    // an image traces at full quality, never adapted to the frame time (`ImagePass`)
     const { extraIterations } = this.values.illumination;
     return {
       ...giProps,
@@ -208,7 +208,6 @@ export class ViewportScreenshotHelper extends PluginComponent {
       maxIterations: Math.ceil(
         Math.log2(Math.pow(2, giProps.maxIterations + extraIterations) * giProps.rendersPerFrame[1]),
       ),
-      denoiseThreshold: [giProps.denoiseThreshold[0], giProps.denoiseThreshold[0]],
       rendersPerFrame: [1, 1],
     } as IlluminationProps;
   }

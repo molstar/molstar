@@ -3119,6 +3119,62 @@ export const IlluminationMesoscaleCases: BenchmarkCase<RenderInput>[] = (
   ),
 );
 
+/** Of `IlluminationCloseCases`: what is drawn besides the turning view traced with a ray a pixel */
+const IlluminationCloseVariants: { [name: string]: { rays?: number; is?: 'untraced' | 'hovered' | 'impostors' } } = {
+  untraced: { is: 'untraced' },
+  traced: {},
+  hovered: { is: 'hovered' },
+  impostors: { is: 'impostors' },
+  rays2: { rays: 2 },
+  rays4: { rays: 4 },
+  rays8: { rays: 8 },
+};
+
+/**
+ * Illumination close to the spheres of a mesoscale model (PetWorld's postsynapse; Hi-Z on), rotating at 2560×1440, at
+ * 0.3, 0.1 and 0.03 of the whole view's distance: without illumination, traced with a ray a pixel, another particle
+ * highlighted every frame, its inputs drawn as impostors (the sphere raster off), and with 2, 4 and 8 rays a pixel (a
+ * first iteration takes half of `rendersPerFrame`); on demand (`--gpu-timing`: the inputs, the trace and marking apart)
+ */
+export const IlluminationCloseCases: BenchmarkCase<RenderInput>[] = [0.3, 0.1, 0.03].flatMap((zoom) =>
+  Object.entries(IlluminationCloseVariants).map(([name, { rays = 1, is }]) =>
+    renderCase(
+      `illumination-close/zoom${zoom}-${name}`,
+      `postsynstubby_2 at ${zoom} of the distance, rotating, 2560×1440: ${name}`,
+      async () => {
+        const l = await getPostsyn();
+        const particle = (i: number) => Particle.Loci(l, OrderedSet.ofSingleton((i * 7919) % l.count));
+        return {
+          size: LargeSize,
+          rotate: true,
+          zoom,
+          yieldFrames: true,
+          scene: (g) => Promise.all([postsynViewerRepr(g, l)]),
+          update:
+            is === 'hovered'
+              ? (canvas3d, _, i) => {
+                  canvas3d.mark({ loci: EveryLoci }, MarkerAction.RemoveHighlight);
+                  canvas3d.mark({ loci: particle(i + 1) }, MarkerAction.Highlight);
+                }
+              : undefined,
+          props: {
+            hiZ: { ...PD.getDefaultValues(HiZParams), enabled: true },
+            renderer: {
+              ...PD.getDefaultValues(Canvas3DParams).renderer,
+              sphereRaster: is === 'impostors' ? 'off' : 'auto',
+            },
+            illumination: {
+              ...PD.getDefaultValues(IlluminationParams),
+              enabled: is !== 'untraced',
+              ...(rays > 1 ? { rendersPerFrame: [2 * rays, 2 * rays] as [number, number] } : {}),
+            },
+          },
+        };
+      },
+    ),
+  ),
+);
+
 /**
  * The sphere raster's prop on scenes other than PetWorld (what `auto` decides from):
  * spacefill with the default props, Hi-Z on, of a crambin (327 atoms), a globule of 6k and one of 300k atoms (an

@@ -216,6 +216,8 @@ export class ViewerFrame {
     // the host's text options (`setFillHeight`, `setTextDensity`)
     if (viewer.fillHeight === undefined) delete input.fillHeight;
     else input.fillHeight = viewer.fillHeight;
+    if (viewer.mostHeight === undefined) delete input.mostHeight;
+    else input.mostHeight = viewer.mostHeight;
     if (viewer.textDensity === 'compact') input.textDensity = 'compact';
     else delete input.textDensity;
     // the host's ruler numbering, its first viewer's for a lens (`setRulerNumbering`)

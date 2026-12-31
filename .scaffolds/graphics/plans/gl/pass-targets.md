@@ -105,8 +105,8 @@ render pass attachment, a bind group entry or a copy in three frames):
   draws: WBOIT and depth peeling (caps' stencil, impostors' depth), marking's depth and mask, illumination's thickness.
   Each clears depth when it begins and the caps clear stencil per cap; none is read after its pass, and the
   transparent depth pass that reads it within a frame clears it first.
-- Accumulation in place: tracing blends each frame into its running average (color by the blend constant
-  `1 / (iteration + 1)`, alpha replaced with that weight for the denoiser); the multi-sample compose targets
+- Accumulation in place: tracing blends each frame into its running average (by the blend constant, the frame's share of
+  the rays so far); the multi-sample compose targets
   (temporal multi-sampling's, illumination's) are the running average of their samples the same way (`1 / (k + 1)`,
   no hold target: settled as the hold's sum, at most 1 level apart, an 8 bit compose without its banding; intermediate
   images the average so far). On screen, the drawing buffer gets a copy of the compose target; an image pass blends

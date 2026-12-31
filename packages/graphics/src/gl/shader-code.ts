@@ -7,7 +7,7 @@
 
 import type { ValueCell } from '@molstar/core/util';
 import { idFactory } from '@molstar/core/util/id-factory';
-import { BoxItems, type ItemIndexPattern, LineItems, QuadItems, TubeCountItems } from './quad-indices.js';
+import { type ItemIndexPattern, LineItems, QuadItems, TubeCountItems } from './quad-indices.js';
 
 export type DefineKind = 'boolean' | 'string' | 'number';
 export type DefineType = boolean | string;
@@ -46,7 +46,7 @@ export interface ShaderCode {
   readonly extensions: ShaderExtensions;
   readonly ignoreDefine?: IgnoreDefine;
   /**
-   * The pattern of items of six vertex ids without elements (quads, boxes): drawn indexed by the context's shared
+   * The pattern of items of six vertex ids without elements (quads, lines): drawn indexed by the context's shared
    * indices of the pattern (`quad-indices.ts`)
    */
   readonly itemIndices?: ItemIndexPattern;
@@ -67,11 +67,11 @@ function ignoreDefine(name: string, variant: string, defines: ShaderDefines): bo
   // WebGL bounds the clip loops by the uniform `uClipObjectCount` (a define on WebGL1): one program for all counts
   if (name === 'dClipObjectCount') return true;
   if (variant.startsWith('color') || variant === 'tracing') {
-    if (name === 'dLightCount') {
+    if (name === 'dLightCount' || name === 'dEnvironment') {
       return !!defines.dIgnoreLight?.ref.value;
     }
   } else {
-    const ignore = ['dSubstanceType', 'dSubstance', 'dColorMarker', 'dCelShaded', 'dLightCount'];
+    const ignore = ['dSubstanceType', 'dSubstance', 'dColorMarker', 'dCelShaded', 'dLightCount', 'dEnvironment'];
     if (variant !== 'depth' && variant !== 'marking' && !variant.startsWith('pick')) {
       ignore.push('dXrayShaded');
     }
@@ -93,7 +93,7 @@ function ignoreDefine(name: string, variant: string, defines: ShaderDefines): bo
 }
 
 function ignoreDefineUnlit(name: string, variant: string, defines: ShaderDefines): boolean {
-  if (name === 'dLightCount') return true;
+  if (name === 'dLightCount' || name === 'dEnvironment') return true;
   return ignoreDefine(name, variant, defines);
 }
 
@@ -106,15 +106,15 @@ export const GaussianSplatsShaderCode = ShaderCode(
 );
 export const SpheresShaderCode = ShaderCode(
   'spheres',
-  { fragDepth: 'required', drawBuffers: 'optional' },
+  { fragDepth: 'required', drawBuffers: 'optional', shaderTextureLod: 'optional' },
   ignoreDefine,
   QuadItems,
 );
 export const CylindersShaderCode = ShaderCode(
   'cylinders',
-  { fragDepth: 'required', drawBuffers: 'optional' },
+  { fragDepth: 'required', drawBuffers: 'optional', shaderTextureLod: 'optional' },
   ignoreDefine,
-  BoxItems,
+  QuadItems,
 );
 /** tubes: counted by their coarsest grid's pattern, drawn by a level's (`ItemLevelsSchema`); WGSL's alone */
 export const TubesShaderCode = ShaderCode(
@@ -130,7 +130,11 @@ export const TextShaderCode = ShaderCode(
   LineItems,
 );
 export const LinesShaderCode = ShaderCode('lines', { drawBuffers: 'optional' }, ignoreDefineUnlit, LineItems);
-export const MeshShaderCode = ShaderCode('mesh', { fragDepth: 'optional', drawBuffers: 'optional' }, ignoreDefine);
+export const MeshShaderCode = ShaderCode(
+  'mesh',
+  { fragDepth: 'optional', drawBuffers: 'optional', shaderTextureLod: 'optional' },
+  ignoreDefine,
+);
 export const DirectVolumeShaderCode = ShaderCode(
   'direct-volume',
   { fragDepth: 'optional', drawBuffers: 'optional' },

@@ -9,13 +9,14 @@ import { Mat4 } from '@molstar/core/math/linear-algebra/3d/mat4';
 import { Vec2 } from '@molstar/core/math/linear-algebra/3d/vec2';
 import { ValueCell } from '@molstar/core/util/value-cell';
 import type { GraphicsResources } from '../context.js';
+import type { CulledSegments } from '../culled-data.js';
 import { TextureSpec, UniformSpec } from '../renderable/schema.js';
 import type { Texture } from '../texture.js';
 
 /**
  * GPU culling of merged render objects by the cells of their instance grids:
  * `cell-cull` tests each cell (a thread per cell) and writes the levels it is drawn at; `instance-copy` tests each
- * instance of a drawn cell (a thread per instance) the same way and copies it at the levels of both into the
+ * instance of a drawn cell (a thread per instance, of many by groups: `instance-groups.ts`) the same way and copies it at the levels of both into the
  * compacted instance buffers, a slot per level in its
  * segment's region (an atomic counter per level and segment); `cull-args` writes the instance counts into the
  * indirect records (their other words written once per layout, `merged-culler.ts`). Counters and records are
@@ -58,6 +59,25 @@ export interface OcclusionPyramid {
    * version, of the frame it was built in
    */
   readonly version: number;
+  /**
+   * what is shown now, by a number (`HiZPass.setShown`: the view, the objects, the props): with another, instances the
+   * levels hid may be in view (the camera moved, an object before them hidden, moved, cut), so a cull against them holds
+   * no more
+   */
+  readonly now: number;
+  /** the number as the levels were built: another where anything changed since */
+  readonly of: number;
+  /**
+   * of what is shown now, and built after others of that, so of a frame that lacks nothing (culled against those, or
+   * completed by them: a second phase's): no later ones hide more, what is culled against them holds
+   * (`createCulledAgainst`)
+   */
+  readonly isSettled: boolean;
+  /**
+   * levels of the farthest back faces, seen from behind (`HiZPass.planBacks`): a texel the nearest of the backs it
+   * covers, negated (so the smallest of a level's texels is the next's too); hidden is what lies wholly before them
+   */
+  readonly isBack?: boolean;
 }
 
 /** The second view of a pyramid (`OcclusionPyramid.second`) */
@@ -71,6 +91,8 @@ export interface OcclusionSecondView {
 /** Occlusion against a pyramid (`OcclusionPyramid`, `hiz_occlusion_wgsl`): its camera and layout */
 export const HiZSchema = {
   uHiZ: UniformSpec('b'),
+  /** the levels are of the farthest backs (`OcclusionPyramid.isBack`) */
+  uHiZBack: UniformSpec('b'),
   uHiZView: UniformSpec('m4'),
   uHiZProjection: UniformSpec('m4'),
   /** the second view's (`OcclusionPyramid.second`); `uHiZSplit` 1 without it */
@@ -99,6 +121,7 @@ export function createEmptyHiZ(resources: GraphicsResources): Texture {
 export function setHiZValues(values: HiZValues, pyramid: OcclusionPyramid | undefined, empty: Texture) {
   ValueCell.updateIfChanged(values.uHiZ, !!pyramid);
   if (pyramid) {
+    ValueCell.updateIfChanged(values.uHiZBack, !!pyramid.isBack);
     ValueCell.update(values.uHiZView, Mat4.copy(values.uHiZView.ref.value, pyramid.view));
     ValueCell.update(values.uHiZProjection, Mat4.copy(values.uHiZProjection.ref.value, pyramid.projection));
     const { second } = pyramid;
@@ -122,6 +145,7 @@ export function setHiZValues(values: HiZValues, pyramid: OcclusionPyramid | unde
 export function createHiZValues(empty: Texture): HiZValues {
   return {
     uHiZ: ValueCell.create(false),
+    uHiZBack: ValueCell.create(false),
     uHiZView: ValueCell.create(Mat4()),
     uHiZProjection: ValueCell.create(Mat4()),
     uHiZSecondView: ValueCell.create(Mat4()),
@@ -135,8 +159,8 @@ export function createHiZValues(empty: Texture): HiZValues {
   };
 }
 
-/** What both kernels test a sphere against: the frustum, the object's and the levels' distance ranges, the pyramid */
-const SphereTestSchema = {
+/** What the kernels test a sphere against: the frustum, the object's and the levels' distance ranges, the pyramid */
+export const SphereTestSchema = {
   /** the frustum's planes (`[nx, ny, nz, constant]`) */
   uPlane0: UniformSpec('v4'),
   uPlane1: UniformSpec('v4'),
@@ -145,6 +169,8 @@ const SphereTestSchema = {
   uPlane4: UniformSpec('v4'),
   uPlane5: UniformSpec('v4'),
   uCameraPlane: UniformSpec('v4'),
+  /** the share of the instances' distances they are spread over (`LodView.spread`) */
+  uLevelSpread: UniformSpec('f'),
   /** the object's distance range (`uLod` min and max) in x and y, z > 0 where it has one */
   uLodRange: UniformSpec('v4'),
   /** per level (column) its distance range in x and y: levels 0 to 3 */
@@ -179,9 +205,10 @@ const SphereTestSchema = {
   uGhostRegion: UniformSpec('i'),
   /**
    * per segment four vec4s (`CullSegmentFloats`): its invariant sphere (an instance's sphere by its transform: tested as
-   * its cell's, drawn at the levels of both); its first instance (the bits of a u32 in x) and its largest sphere's
-   * radius (y); its level scales of levels 0 to 3 and 4 to 7 (`tSegment`'s); after the segments the clip objects
-   * (`uClipBase`)
+   * its cell's, drawn at the levels of both); its first slot in a region (the bits of a u32 in x), its largest sphere's
+   * radius (y), its first instance (the bits of a u32 in z) and what its slots' numbers are above its instances' (in w;
+   * `CulledData`); its level scales of levels 0 to 3 and 4 to 7 (`tSegment`'s, 0 where it has no triangles); after the
+   * segments the clip objects (`uClipBase`), last its instances' segments (`uWorkgroupBase`)
    */
   segmentData: StorageBufferSpec('vec4<f32>', 'read'),
 };
@@ -199,6 +226,8 @@ export const InstanceCopySchema = {
   ...SphereTestSchema,
   uInstanceCount: UniformSpec('i'),
   uSegmentCount: UniformSpec('i'),
+  /** the first vec4 in `segmentData` of the segments the workgroups start in (`getWorkgroupSegments`) */
+  uWorkgroupBase: UniformSpec('i'),
   /**
    * the view's conversion of a member's own level starts (`CulledData`'s) into distances: x the distance per Å a pixel
    * covers (0 orthographic), y the view's pixel size, z the levels' band (as a level's draw: `uLodView`, `uLod.z`)
@@ -220,18 +249,24 @@ export const InstanceCopySchema = {
   /** instance clipping (`getInstanceClipCount`): the instances' centers tested against the clip objects too */
   uClipInstance: UniformSpec('i'),
   /**
-   * 1 in the second phase: the instances the first left out (the top bit of their cell, written by the first), appended
-   * after its (the counters go on)
+   * 1 in the second phase: the instances the first left out (`uDrawnBit`), appended after its (the counters go on)
    */
   uPhase: UniformSpec('i'),
-  /** per instance its cell, the top bit whether the first phase drew it, and segment */
-  instanceCells: StorageBufferSpec('vec2<u32>', 'read-write'),
+  /** the groups of the instances (`instance-groups.ts`) where it is dispatched over those listed in `groupWork`, else 0 */
+  uGroupCount: UniformSpec('i'),
+  groupWork: StorageBufferSpec('u32', 'read'),
+  /** 1: `instanceCells` by slot (`PoseHolder.holdCells`), 0: by instance */
+  uSharedCells: UniformSpec('i'),
+  /** the bit of a word of `instanceCells` that tells whether the first phase drew the object's instance, written by it */
+  uDrawnBit: UniformSpec('i'),
+  /** per instance its cell, the bits above it (`SharedCellBits`) one an object */
+  instanceCells: StorageBufferSpec('u32', 'read-write'),
   cellLevels: StorageBufferSpec('u32', 'read'),
   /** per (level, segment) the instances drawn, zeroed before */
   counters: StorageBufferSpec('atomic<u32>', 'read-write'),
   /** the regions' instance indices, written (`sCulledIndices`; its identity region written once per layout) */
   indices: StorageBufferSpec('u32', 'read-write'),
-  /** the instances' data, read by index (`CulledData`: the transforms' rows first) */
+  /** the instances' data (`CulledData`), read by their slots (`segmentData`) */
   data: StorageBufferSpec('vec4<f32>', 'read'),
   /**
    * where a level's draws are not one a segment (`IsoClasses`): the first vec4 in `segmentData` of two words a level and
@@ -255,6 +290,35 @@ export const InstanceCopySchema = {
    */
   nearest: StorageBufferSpec('atomic<u32>', 'read-write'),
 };
+
+/** the bits of a cell in a word shared by a list's objects, theirs from there on: eight at most (`PoseHolder.holdCells`) */
+export const SharedCellBits = 24;
+
+/** in a row of `getWorkgroupSegments`: all the workgroup's instances are of its segment */
+export const WorkgroupSegmentAlone = 0x80000000;
+
+/**
+ * Per workgroup of `size` of the first `n` instances the segment of its first (`WorkgroupSegmentAlone`: of all of
+ * them) and that segment's `deltas` (an instance's slot less its number, 0 without), then those of the last instance:
+ * where the kernels of a thread an instance look for its segment (`instance_segment_wgsl`). Why not a segment index an
+ * instance: 4 B each of millions, what the draws read by the poses' slots (`CulledData`), shared by objects of other
+ * segments; four words more in a vec4
+ */
+export function getWorkgroupSegments(segments: CulledSegments, n: number, size: number, deltas?: Uint32Array) {
+  const workgroups = Math.ceil(n / size);
+  const out = new Uint32Array(Math.ceil((workgroups + 1) / 2) * 4);
+  const { count, instanceBases } = segments;
+  let s = 0;
+  for (let w = 0; w <= workgroups; ++w) {
+    const first = Math.min(w * size, n - 1);
+    // the last to start there (one of no instances starts where the next does)
+    while (s + 1 < count && instanceBases[s + 1] <= first) ++s;
+    const isAlone = s + 1 >= count || instanceBases[s + 1] >= Math.min((w + 1) * size, n);
+    out[w * 2] = isAlone ? s | WorkgroupSegmentAlone : s;
+    out[w * 2 + 1] = deltas?.[s] ?? 0;
+  }
+  return out;
+}
 
 /**
  * The distance a word of `InstanceCopySchema.nearest` holds, Infinity where none was drawn: an f32's bits (of a distance
@@ -304,7 +368,10 @@ export function getItemClassSizes(most: number, perItem: number): number[] {
 export const AutoItemClass = { members: 500 };
 /** Whether the items of an object of `type` merged of so many `members` are drawn by class where the GPU culls it */
 export function hasItemClasses(type: string, members: number) {
-  return (type === 'spheres' || type === 'points' || type === 'tubes') && members >= AutoItemClass.members;
+  return (
+    (type === 'spheres' || type === 'points' || type === 'cylinders' || type === 'tubes') &&
+    members >= AutoItemClass.members
+  );
 }
 
 /** The largest class used where a member's levels tell none (`LodLevelsValue.classTriangles`) */

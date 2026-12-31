@@ -1,5 +1,5 @@
 /**
- * Copyright (c) 2019-2023 mol* contributors, licensed under MIT, See LICENSE file for more info.
+ * Copyright (c) 2019-2026 mol* contributors, licensed under MIT, See LICENSE file for more info.
  *
  * @author Alexander Rose <alexander.rose@weirdbyte.de>
  */
@@ -46,7 +46,7 @@ export type PolymerTubeMeshProps = typeof DefaultPolymerTubeMeshProps;
 
 const tmpV1 = Vec3();
 
-function createPolymerTubeMesh(
+export function createPolymerTubeMesh(
   ctx: VisualContext,
   unit: Unit,
   structure: Structure,
@@ -66,6 +66,14 @@ function createPolymerTubeMesh(
   const state = createCurveSegmentState(linearSegments);
   const { curvePoints, normalVectors, binormalVectors, widthValues, heightValues } = state;
 
+  // the unit's sphere, or farther to where the trace is drawn: its points, their spans' ends (beyond the unit's own
+  // where it cuts a chain) and past a chain's end
+  const sphere = Sphere3D.expand(Sphere3D(), unit.boundary.sphere, sizeFactor);
+  const corner = radialSegments === 4 ? Math.SQRT2 : 1;
+  const include = (point: Vec3, extent: number) => {
+    sphere.radius = Math.max(sphere.radius, Vec3.distance(sphere.center, point) + extent);
+  };
+
   let i = 0;
   const polymerTraceIt = PolymerTraceIterator(unit, structure, { ignoreSecondaryStructure: true });
   while (polymerTraceIt.hasNext) {
@@ -77,14 +85,21 @@ function createPolymerTubeMesh(
 
     interpolateCurveSegment(state, v, StandardTension, shift);
 
-    const startCap = v.coarseBackboneFirst || v.first;
-    const endCap = v.coarseBackboneLast || v.last;
+    // (not where a cyclic polymer closes)
+    const startCap = v.initial || (v.first && !v.closedStart);
+    const endCap = v.final || (v.last && !v.closedEnd);
 
     const s0 = theme.size.size(v.centerPrev) * sizeFactor;
     const s1 = theme.size.size(v.center) * sizeFactor;
     const s2 = theme.size.size(v.centerNext) * sizeFactor;
 
     interpolateSizes(state, s0, s1, s2, s0, s1, s2, shift);
+
+    include(v.p2, s1 * (v.initial || v.final ? corner + OverhangFactor : corner));
+    if (!v.initial) include(Vec3.fromArray(tmpV1, curvePoints, 0), widthValues[0] * corner);
+    if (!v.final) {
+      include(Vec3.fromArray(tmpV1, curvePoints, linearSegments * 3), widthValues[linearSegments] * corner);
+    }
 
     let segmentCount = linearSegments;
     if (v.initial) {
@@ -93,8 +108,8 @@ function createPolymerTubeMesh(
       curvePoints.copyWithin(0, offset * 3);
       binormalVectors.copyWithin(0, offset * 3);
       normalVectors.copyWithin(0, offset * 3);
-      widthValues.copyWithin(0, offset * 3);
-      heightValues.copyWithin(0, offset * 3);
+      widthValues.copyWithin(0, offset);
+      heightValues.copyWithin(0, offset);
       Vec3.fromArray(tmpV1, curvePoints, 3);
       Vec3.normalize(tmpV1, Vec3.sub(tmpV1, v.p2, tmpV1));
       Vec3.scaleAndAdd(tmpV1, v.p2, tmpV1, s1 * OverhangFactor);
@@ -145,7 +160,6 @@ function createPolymerTubeMesh(
 
   const m = MeshBuilder.getMesh(builderState);
 
-  const sphere = Sphere3D.expand(Sphere3D(), unit.boundary.sphere, 1 * props.sizeFactor);
   m.setBoundingSphere(sphere);
 
   return m;

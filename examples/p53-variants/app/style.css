@@ -1,0 +1,413 @@
+:root {
+  color-scheme: light dark;
+  --page: #f7f8f9;
+  --stage: #eceff1;
+  --ink: #161d23;
+  --dim: #56636d;
+  --line: #d8dee2;
+  --lift: #ffffff;
+  --families: #c8431f;
+  --others: #3f74b5;
+  --rest: #c3ccd2;
+  --dna: #8a949b;
+  --zinc: #161d23;
+  font:
+    400 16px / 1.5 "Avenir Next",
+    Avenir,
+    "Segoe UI",
+    system-ui,
+    sans-serif;
+}
+@media (prefers-color-scheme: dark) {
+  :root {
+    --page: #12181e;
+    --stage: #1a222a;
+    --ink: #e8edf0;
+    --dim: #a0adb6;
+    --line: #2c3841;
+    --lift: #1f2931;
+    --families: #ee6a45;
+    --others: #5b93d8;
+    --rest: #55626c;
+    --dna: #7d8a93;
+    --zinc: #e8edf0;
+  }
+}
+* {
+  box-sizing: border-box;
+}
+body {
+  margin: 0;
+  min-height: 100vh;
+  display: flex;
+  flex-direction: column;
+  background: var(--page);
+  color: var(--ink);
+}
+h1,
+h2,
+p,
+dl,
+dd,
+figure {
+  margin: 0;
+}
+button {
+  font: inherit;
+  color: inherit;
+  background: none;
+  border: 0;
+  padding: 0;
+  cursor: pointer;
+}
+a {
+  color: inherit;
+  text-underline-offset: 3px;
+}
+:focus-visible {
+  outline: 2px solid var(--others);
+  outline-offset: 2px;
+  border-radius: 4px;
+}
+
+header {
+  padding: 28px 32px 20px;
+  display: grid;
+  grid-template-columns: minmax(0, 5fr) minmax(0, 7fr);
+  gap: 8px 32px;
+  align-items: end;
+}
+h1 {
+  font-size: clamp(30px, 3.4vw, 46px);
+  line-height: 1.05;
+  font-weight: 700;
+  letter-spacing: -0.025em;
+}
+#lead {
+  max-width: 62ch;
+  color: var(--dim);
+  text-wrap: pretty;
+}
+
+main {
+  flex: 1;
+  min-height: 560px;
+  display: grid;
+  grid-template-columns: minmax(0, 5fr) minmax(0, 7fr);
+  gap: 32px;
+  padding: 0 32px 4px;
+}
+.data {
+  display: flex;
+  flex-direction: column;
+  gap: 18px;
+  min-height: 0;
+}
+#filters {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+}
+#filters button {
+  padding: 6px 12px;
+  min-height: 36px;
+  border: 1px solid var(--line);
+  border-radius: 18px;
+  background: var(--lift);
+  font-size: 14px;
+  font-weight: 600;
+}
+#filters button span {
+  color: var(--dim);
+  font-weight: 400;
+  font-variant-numeric: tabular-nums;
+  margin-left: 2px;
+}
+#filters button:hover {
+  border-color: var(--dim);
+}
+#filters [aria-pressed="true"] {
+  background: var(--ink);
+  border-color: var(--ink);
+  color: var(--page);
+}
+#filters [aria-pressed="true"] span {
+  color: inherit;
+  opacity: 0.75;
+}
+
+figcaption {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 2px 16px;
+  font-size: 13px;
+  color: var(--dim);
+  margin-bottom: 6px;
+}
+figcaption b {
+  flex-basis: 100%;
+  font-size: 14px;
+  font-weight: 600;
+  color: var(--ink);
+}
+i {
+  display: inline-block;
+  width: 9px;
+  height: 9px;
+  border-radius: 50%;
+  margin-right: 5px;
+}
+i.families {
+  background: var(--families);
+}
+i.others {
+  background: var(--others);
+}
+#plot {
+  position: relative;
+}
+#plot svg {
+  display: block;
+  width: 100%;
+  height: 220px;
+  cursor: pointer;
+}
+#plot text {
+  font-size: 12px;
+  fill: var(--dim);
+  font-variant-numeric: tabular-nums;
+}
+#plot text.name {
+  font-size: 13px;
+  font-weight: 600;
+  fill: var(--ink);
+  paint-order: stroke;
+  stroke: var(--page);
+  stroke-width: 4px;
+}
+#plot .grid {
+  stroke: var(--line);
+}
+#plot circle {
+  stroke: var(--page);
+  stroke-width: 1.5;
+}
+#plot .families {
+  fill: var(--families);
+}
+#plot .others {
+  fill: var(--others);
+}
+#plot .out {
+  fill: var(--line);
+}
+#plot .selected {
+  stroke: var(--ink);
+  stroke-width: 2;
+}
+.tip {
+  position: absolute;
+  transform: translate(-50%, calc(-100% - 10px));
+  padding: 3px 9px;
+  border-radius: 6px;
+  background: var(--ink);
+  color: var(--page);
+  font-size: 13px;
+  white-space: nowrap;
+  pointer-events: none;
+}
+
+.list {
+  flex: 1 1 0;
+  min-height: 200px;
+  overflow: auto;
+  position: relative;
+  border-top: 1px solid var(--line);
+}
+table {
+  width: 100%;
+  border-collapse: collapse;
+  font-size: 14px;
+}
+thead th {
+  position: sticky;
+  top: 0;
+  z-index: 1;
+  background: var(--page);
+  text-align: left;
+  padding: 8px 10px;
+  font-size: 13px;
+}
+thead button {
+  font-weight: 600;
+  color: var(--dim);
+}
+thead button:hover {
+  color: var(--ink);
+}
+th[aria-sort="ascending"] button::after {
+  content: " ↑";
+}
+th[aria-sort="descending"] button::after {
+  content: " ↓";
+}
+th[aria-sort$="ending"] button {
+  color: var(--ink);
+}
+tbody tr {
+  cursor: pointer;
+  border-top: 1px solid var(--line);
+}
+tbody th,
+tbody td {
+  text-align: left;
+  padding: 6px 10px;
+  white-space: nowrap;
+  font-variant-numeric: tabular-nums;
+}
+tbody th {
+  font-weight: 600;
+}
+tbody tr:hover {
+  background: var(--lift);
+}
+tbody .selected,
+tbody .selected:hover {
+  background: color-mix(in srgb, var(--others) 16%, var(--page));
+}
+.letters {
+  letter-spacing: 0.22em;
+  color: var(--dim);
+}
+.letters .families {
+  color: var(--families);
+  font-weight: 700;
+}
+.letters small {
+  letter-spacing: 0;
+}
+
+.structure {
+  position: relative;
+  min-height: 0;
+  border-radius: 12px;
+  overflow: hidden;
+  background: var(--stage);
+}
+/* until its data and Mol* are there: the title and a quiet stage, no empty table */
+body:has(#rows:empty) :is(.data, footer) {
+  visibility: hidden;
+}
+.structure:has(#picture:empty)::before {
+  content: "Loading the structure";
+  position: absolute;
+  inset: 0;
+  display: grid;
+  place-items: center;
+  color: var(--dim);
+}
+#picture {
+  position: absolute;
+  inset: 0;
+}
+#all {
+  position: absolute;
+  top: 14px;
+  left: 14px;
+  min-height: 36px;
+  padding: 6px 14px;
+  border: 1px solid var(--line);
+  border-radius: 18px;
+  background: var(--lift);
+  font-size: 14px;
+  font-weight: 600;
+}
+#all:hover {
+  border-color: var(--dim);
+}
+.structure:has(#picture:empty) #all {
+  visibility: hidden;
+}
+#card {
+  position: absolute;
+  left: 16px;
+  bottom: 16px;
+  width: 290px;
+  max-width: calc(100% - 32px);
+}
+#card:has(h2) {
+  padding: 14px 16px 16px;
+  border-radius: 10px;
+  background: var(--lift);
+  box-shadow: 0 6px 24px rgb(0 0 0 / 0.14);
+}
+#card h2 {
+  font-size: 22px;
+  line-height: 1.2;
+  letter-spacing: -0.01em;
+}
+#card p {
+  color: var(--dim);
+  font-size: 14px;
+}
+#card dl {
+  margin-top: 8px;
+  font-size: 14px;
+}
+#card dt {
+  font-weight: 600;
+  margin-top: 6px;
+}
+#card .close {
+  position: absolute;
+  top: 6px;
+  right: 6px;
+  width: 36px;
+  height: 36px;
+  font-size: 20px;
+  color: var(--dim);
+}
+
+footer {
+  padding: 14px 32px 18px;
+  font-size: 13px;
+  color: var(--dim);
+}
+footer p {
+  max-width: 130ch;
+}
+
+@media (min-width: 861px) {
+  body {
+    height: 100vh;
+    min-height: 720px;
+  }
+  main {
+    min-height: 0;
+  }
+}
+@media (max-width: 860px) {
+  header {
+    grid-template-columns: minmax(0, 1fr);
+    padding: 20px 16px 14px;
+  }
+  main {
+    display: flex;
+    flex-direction: column;
+    gap: 20px;
+    padding: 0 16px;
+  }
+  .structure {
+    order: -1;
+    height: 56vh;
+    min-height: 380px;
+    flex: none;
+  }
+  .list {
+    flex: none;
+    height: 420px;
+  }
+  footer {
+    padding: 16px;
+  }
+}

@@ -303,7 +303,12 @@ describe.skipIf(!WebGPU.module)('blob surfaces on WebGPU', () => {
     ['clustering', { blobMethod: { name: 'clustering', params: { iterations: 2 } } }, 0.98, { tags: ['medium'] }],
     ['emeans', { blobMethod: { name: 'emeans', params: { epochs: 2 } } }, 0.98, { tags: ['medium'] }],
     ['grid, trace only', { blobMethod: { name: 'grid', params: {} }, traceOnly: true }, 0.9, { tags: ['medium'] }],
-    ['grid, spherical harmonics of degree 6', { blobMethod: { name: 'grid', params: {} }, blobShape: Sh6 }, 0.95, {}],
+    [
+      'grid, spherical harmonics of degree 6',
+      { blobMethod: { name: 'grid', params: {} }, blobShape: Sh6 },
+      0.95,
+      { tags: ['medium'] },
+    ],
     [
       'clustering, spherical harmonics of degree 4',
       { blobMethod: { name: 'clustering', params: { iterations: 2 } }, blobShape: Sh4 },
@@ -323,7 +328,9 @@ describe.skipIf(!WebGPU.module)('blob surfaces on WebGPU', () => {
 
   // past the registered kernels' degree 6, kernels generated for it where the device's workgroup memory holds its
   // normal equations (degree 8 in 32 KiB)
-  it("extracts a structure's surface as the CPU's marching cubes: 1cbs, spherical harmonics of degree 8", async (ctx) => {
+  it("extracts a structure's surface as the CPU's marching cubes: 1cbs, spherical harmonics of degree 8", {
+    tags: ['medium'],
+  }, async (ctx) => {
     const { plugin, graphics, structure } = await load1cbs();
     try {
       if (getBlobShMaxDegree(graphics.compute!) < 8) ctx.skip();
@@ -624,7 +631,7 @@ describe.skipIf(!WebGPU.module)('blob surfaces on WebGPU', () => {
 
   // a change of `blobSize` from the grid its last field reached (grown by the blobs' reach), not the first, padded one:
   // in one pass; its props' own needs kept for a change back
-  it('derives its grid from its last field across changes of the blobs', async () => {
+  it('derives its grid from its last field across changes of the blobs', { tags: ['medium'] }, async () => {
     const { plugin, graphics, structure } = await load1cbs();
     try {
       const props = defaults({ blobMethod: { name: 'grid', params: {} } });

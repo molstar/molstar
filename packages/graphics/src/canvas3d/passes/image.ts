@@ -31,6 +31,8 @@ import { StatsDisplay } from '../helper/stats-display.js';
 import { ScreenHelper } from '../helper/screen-helper.js';
 import { getMarkingEdgeOffset, MarkingParams } from './marking.js';
 import type { AssetManager } from '@molstar/core/util/assets';
+import { FrameOccluder } from './frame-occluder.js';
+import type { SceneOccluder } from '@molstar/graphics/gl/occluder-grid';
 import type { IlluminationPass } from './illumination.js';
 import type { RuntimeContext } from '@molstar/core/task';
 import { isDebugMode, isTimingMode } from '@molstar/core/util/debug';
@@ -93,7 +95,9 @@ export type ImageProps = PD.Values<typeof ImageParams>;
 const MaxRerenders = 3;
 /**
  * The times an image waits (ms): `levelsMs`, for the finer levels of detail its view wants (`Scene.whenViewMade`), at
- * most, before it is rendered (`primeLevels`). Shorter in a test that waits for it (and set back after)
+ * most, before it is rendered (`primeLevels`): since one was last made, where that is told
+ * (`Scene.getViewMadeCount`); `Canvas3D.whenLevelsMade`'s by default too. Shorter in a test that waits for it (and set
+ * back after)
  */
 export const ImageWaitTimes = { levelsMs: 10_000 };
 /** context changes (`setContext`) a render or read starts over for, before it gives up */
@@ -237,6 +241,8 @@ export class ImagePass {
      * back)
      */
     private commitScene?: () => boolean,
+    /** what the visible objects hide by their content, as in a frame of the canvas (`RenderContext.occluder`) */
+    private readonly getOccluder?: () => SceneOccluder | undefined,
   ) {
     this.props = { ...PD.getDefaultValues(ImageParams), ...props };
     this.init(helper);
@@ -263,6 +269,9 @@ export class ImagePass {
     this.canvasOutput = this.canvasCopy = undefined;
     this.frameContext?.destroy();
     this.frameContext = undefined;
+    this.occluder?.dispose();
+    this.occluder = undefined;
+    this.isOccluderSet = false;
     this.drawPass = new DrawPass(this.targets, this.assetManager, 128, 128, this.scene.transparency, this.passes);
     // the accumulating passes made again on the new draw pass where used
     this._illumination = this._multiSample = this._multiSampleHelper = undefined;
@@ -378,8 +387,17 @@ export class ImagePass {
       async () => {
         if (runtime.shouldUpdate) await runtime.update({ message: 'Making levels of detail...' });
       },
+      () => this.scene.getViewMadeCount(),
     );
     if (!settled && isDebugMode) console.warn('ImagePass: the levels of detail its view wants not made in time');
+  }
+
+  /**
+   * layers handed over by size on screen as on the canvas as laid out, whatever the image's size and the scale the view is
+   * shown at: it shows what the canvas does, shown whole
+   */
+  private setLayerScale() {
+    this._camera.layerScale = Camera.getLayerScale(this.camera, this.canvasScreen.pixelRatio);
   }
 
   /** the camera of the whole `width` × `height` frame (no tile's crop): the view an image primes */
@@ -387,6 +405,7 @@ export class ImagePass {
     Camera.copySnapshot(this._camera.state, this.camera.state);
     Viewport.set(this._camera.viewport, 0, 0, width, height);
     this._camera.crop.enabled = false;
+    this.setLayerScale();
     this._camera.update();
     return this._camera;
   }
@@ -401,16 +420,19 @@ export class ImagePass {
     // release scheduled here must not free
     const targets = this.targets;
     targets.cancelRelease();
+    this.isOccluderSet = false;
     try {
       return await work();
     } finally {
       targets.scheduleRelease(() => {
         targets.releaseAll();
-        // the canvas video frames are copied into (`getVideoFrame`, at the export's size): made again by the next one
-        // (an export's frames come within the delay); not one of a context made since (`init`)
+        // the canvas video frames are copied into (`getVideoFrame`, at the export's size) and the grid's texture: made
+        // again by the next one (an export's frames come within the delay); not one of a context made since (`init`)
         if (this.targets !== targets) return;
         this.canvasOutput?.destroy();
         this.canvasOutput = undefined;
+        this.occluder?.dispose();
+        this.occluder = undefined;
       });
     }
   }
@@ -436,6 +458,8 @@ export class ImagePass {
         } finally {
           this.renderer.setStillViews(false);
         }
+        // what its culls counted read back: tracked work where a room was too small for it, rendered again then
+        await pending.whenQuietSettled();
       }
       if (version !== this.contextVersion) {
         if (++changes > MaxContextChanges) {
@@ -509,10 +533,26 @@ export class ImagePass {
     }
   }
 
+  /**
+   * What the scene hides by its content as the image began, for all its iterations and tiles: the canvas draws between
+   * them, by another grid where what it shows changed. A copy of the image's own, asked for once (`holdingTargets`)
+   */
+  private occluder?: FrameOccluder;
+  private isOccluderSet = false;
+
+  private setOccluder() {
+    if (this.isOccluderSet) return;
+    this.isOccluderSet = true;
+    const occluder = this.getOccluder?.();
+    if (occluder) this.occluder ??= new FrameOccluder(this.graphics);
+    this.occluder?.set(occluder);
+  }
+
   private getRenderContext(): RenderContext<Camera> {
     Camera.copySnapshot(this._camera.state, this.camera.state);
     // not in the snapshot: the image cut where the canvas is, cleared as its camera's is (`canvas.md §3`)
     this._camera.setFixedClip(this.camera.fixedClip);
+    this.setLayerScale();
     Viewport.set(this._camera.viewport, 0, 0, this._width, this._height);
     // a tile: the sub-frustum of the frame's camera its part of the frame sees
     Camera.copyCrop(this._camera.crop, this._crop);
@@ -527,10 +567,7 @@ export class ImagePass {
     this.drawPass.postprocessing.screenScale = this.helper.screen.pixelScale;
     // the scale line at this camera (the image's size, not the canvas's)
     this.helper.scaleLine.update(this._camera, this.helper.screen.pixelRatio);
-    // culled against no pyramid: the canvas's is of its last frame's view, and an image has no second phase to bring
-    // back what that hides here
-    this.renderer.setOcclusionTest(null);
-    this.renderer.setOcclusionPyramid(null);
+    this.clearOcclusion();
     this._frame = createFrame();
     this.sync();
 
@@ -541,26 +578,38 @@ export class ImagePass {
       helper: this.helper,
       frame: this._frame,
       effects: this.effects,
+      occluder: this.occluder?.current && this.occluder,
       time: this.time,
     };
   }
 
   /**
-   * The props an image traces with: its quality not adapted to the frame times (`targetFps` 0: the steps raised by one
-   * an iteration, the same in every render and tile), one iteration for the frame's context (`renderContext`: its
-   * tracing input is what it keeps) and for a tile's gathering pass (`FrameContext.gathering`: bloom reads the
-   * tracing input's shading, the same in every iteration, not the traced light)
+   * culled against no levels: the canvas's are of its last frame's view, and an image has no second phase to bring back
+   * what those hide here
+   */
+  private clearOcclusion() {
+    this.renderer.setOcclusionTest(null);
+    this.renderer.setOcclusionPyramid(null);
+  }
+
+  /**
+   * The props an image traces with: full quality in every iteration, whatever the frame times (`targetFps` 0: the same
+   * in every render and tile); a single ray for the frame's context (`renderContext`: its tracing input is what it
+   * keeps) and for a tile's gathering pass (`FrameContext.gathering`: bloom reads the tracing input's shading, not the
+   * traced light)
    */
   private illuminationProps(): ImageProps {
-    const i = this.props.illumination;
-    const once = this.contextRender || !!this.drawPass.frameContext?.gathering;
-    const maxIterations = once ? 0 : i.maxIterations;
-    if (i.targetFps === 0 && i.maxIterations === maxIterations) return this.props;
-    return { ...this.props, illumination: { ...i, targetFps: 0, maxIterations } };
+    const illumination = { ...this.props.illumination, targetFps: 0 };
+    if (this.contextRender || this.drawPass.frameContext?.gathering) {
+      illumination.maxIterations = 0;
+      illumination.rendersPerFrame = [1, 1];
+    }
+    return { ...this.props, illumination };
   }
 
   /** Renders on the context of `version`, returning early when it changed (`setContext`) */
   private async renderOnce(runtime: RuntimeContext, version: number) {
+    this.setOccluder();
     const ctx = this.getRenderContext();
     const { illuminationPass, multiSamplePass, multiSampleHelper } = this;
     if (illuminationPass?.supported && this.props.illumination.enabled) {
@@ -570,9 +619,11 @@ export class ImagePass {
         current: 1,
         max: illuminationPass.getMaxIterations(props.illumination),
       });
-      illuminationPass.restart(true);
+      illuminationPass.restart();
       while (illuminationPass.shouldRender(props.illumination)) {
         if (isTimingMode) this.graphics.timer.group('ImagePass.render', { captureStats: true });
+        // the canvas draws between the iterations, by its own levels
+        this.clearOcclusion();
         illuminationPass.render(ctx, props);
         if (isTimingMode) this.graphics.timer.groupEnd('ImagePass.render');
         if (runtime.shouldUpdate) {

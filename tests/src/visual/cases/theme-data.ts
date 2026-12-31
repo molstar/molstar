@@ -15,7 +15,11 @@ import { Volume } from '@molstar/model/model/volume';
 import { type VisualTestCase } from '../framework/test-case.js';
 import { getThemeRegistries, helixStructure, structureRepr } from '../scenes/structure.js';
 import { Tensor } from '@molstar/core/math/linear-algebra';
-import { Theme } from '@molstar/graphics/theme/theme';
+import { type ColorTheme } from '@molstar/graphics/theme/color';
+import { Theme, type ThemeDataContext } from '@molstar/graphics/theme/theme';
+import { Color } from '@molstar/core/util/color';
+import type { Location } from '@molstar/model/model/location';
+import { isPositionLocation } from '@molstar/graphics/geo/util/location-iterator';
 import { blobVolume, createVolume } from '../scenes/volume.js';
 
 import { Impostor, ObliqueView } from './geometry.js';
@@ -196,7 +200,65 @@ function lodFadeCase(
 const LodFadeMax = 50;
 const LodFadeOverlap = 20;
 
+const PositionColorName = 'visual-test-position';
+/** A color by the position of the data vertex (a cylinder's start or end), as a volume's: red to blue along x */
+function PositionColorTheme(_: ThemeDataContext, props: {}): ColorTheme<{}> {
+  return {
+    factory: PositionColorTheme as unknown as ColorTheme<{}>['factory'],
+    granularity: 'vertex',
+    color: (location: Location) => {
+      const x = isPositionLocation(location) ? Math.min(1, Math.max(0, location.position[0] / 8 + 0.5)) : 0;
+      return Color.fromNormalizedRgb(1 - x, 0.2, x);
+    },
+    props,
+  } as unknown as ColorTheme<{}>;
+}
+
+/** one provider for every case and backend of the page: the registry takes no other of its name */
+const PositionColorThemeProvider = {
+  name: PositionColorName,
+  label: 'Position',
+  category: 'Misc',
+  factory: PositionColorTheme,
+  getParams: () => ({}),
+  defaultValues: {},
+  isApplicable: () => true,
+} as unknown as ColorTheme.Provider;
+
+/** Bonds as cylinder impostors colored by group or by data vertex, their color mixed along the axis or not */
+function cylinderColorCase(name: string, theme: string, colorMode: 'default' | 'interpolate'): VisualTestCase {
+  return {
+    id: `renderer/cylinder-colors/${name}`,
+    description: `Bonds as cylinder impostors colored by ${theme}, \`colorMode\` ${colorMode}.`,
+    requires: Impostor,
+    view: ObliqueView,
+    // colors read past their data are black
+    checkImage: ({ data }) => {
+      let black = 0;
+      for (let i = 0; i < data.length; i += 4) if (data[i] + data[i + 1] + data[i + 2] < 15) black += 1;
+      return black < 50 ? [] : [`${black} black pixels`];
+    },
+    scene: async ({ graphics }) => {
+      const { colorThemeRegistry } = getThemeRegistries();
+      if (!colorThemeRegistry.has(PositionColorThemeProvider)) colorThemeRegistry.add(PositionColorThemeProvider);
+      return [
+        await structureRepr(
+          graphics,
+          BallAndStickRepresentationProvider,
+          await helixStructure(6),
+          { colorMode, sizeFactor: 0.4, sizeAspectRatio: 1 } as any,
+          { name: theme },
+        ),
+      ];
+    },
+  };
+}
+
 export const ThemeDataCases: VisualTestCase[] = [
+  cylinderColorCase('default', 'element-index', 'default'),
+  cylinderColorCase('interpolate', 'element-index', 'interpolate'),
+  cylinderColorCase('by-position', PositionColorName, 'default'),
+  cylinderColorCase('by-position-interpolate', PositionColorName, 'interpolate'),
   lodFadeCase('impostor', {}, Impostor),
   lodFadeCase('mesh', { tryUseImpostor: false }),
   bumpCase('spacefill-impostor', SpacefillRepresentationProvider, {}, Impostor),

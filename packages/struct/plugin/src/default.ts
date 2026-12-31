@@ -110,6 +110,10 @@ export {
   type SequenceStyle,
   type StructSequenceModel,
   type TrackLeftOut,
+  type AnySequencePart,
+  type LazySequencePart,
+  type SequenceOptions,
+  type SequencePart,
 } from './features/sequence/index.js';
 export type { SnapshotEvent, SnapshotStep } from './features/snapshots/index.js';
 export { type LinkContext, type LinkReading, readLink } from './features/snapshots/links.js';

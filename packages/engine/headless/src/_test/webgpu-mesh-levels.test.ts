@@ -23,7 +23,7 @@ import {
   type GraphicsRenderObject,
 } from '@molstar/graphics/gl/render-object';
 import { Renderer } from '@molstar/graphics/gl/renderer';
-import { createFrame, getLevelSpread, LodView } from '@molstar/graphics/gl/renderable';
+import { createFrame, getLevelSpread, LevelSpread, LodView } from '@molstar/graphics/gl/renderable';
 import { Scene } from '@molstar/graphics/gl/scene';
 import { Camera } from '@molstar/graphics/canvas3d/camera';
 import { Viewport } from '@molstar/graphics/canvas3d/camera/util';
@@ -473,7 +473,8 @@ async function expectLevelOffset(drawn: readonly Drawn[]) {
 
 /**
  * Copies side by side at one distance, where their levels' boundary is: each drawn as `drawn` is at the level of that
- * distance times its own factor (`LevelSpread`), so they change level over a range of distances, not all at once
+ * distance times its own factor (`LevelSpread`), so they change level over a range of distances, not all at once; the
+ * camera still and the spread off (`RendererProps.levelSpread`), all at the finer level, and as before with it on again
  * (WebGPU's alone: the native WebGL is WebGL1, its shaders without integers, not spread)
  */
 async function expectSpreadLevels(drawn: readonly Drawn[]) {
@@ -492,8 +493,9 @@ async function expectSpreadLevels(drawn: readonly Drawn[]) {
     camera.setState(camera.getFocus(center, 12), 0);
     camera.update();
     const view = LodView.set(LodView(), camera.projection, Size / graphics.pixelRatio, false);
-    // all the copies' nearest points at the boundary: the finer level before it by a factor below 1
-    const boundary = (Vec3.distance(camera.position, center) - MemberRadius) * view.depthScale;
+    // all the copies' nearest points 2 % before the boundary: the finer level by a factor below `End`
+    const End = 1.02;
+    const boundary = (Vec3.distance(camera.position, center) - MemberRadius) * view.depthScale * End;
     const member = (kind: Kind, at: readonly Vec3[]) => {
       const mesh = kind === 'coarse' ? coarse() : fine();
       // no band: a copy at one level
@@ -536,17 +538,28 @@ async function expectSpreadLevels(drawn: readonly Drawn[]) {
       }
       return pixels.join();
     };
-    const before = copies.filter((p) => getLevelSpread(p[0], p[1], p[2]) < 1);
-    const after = copies.filter((p) => getLevelSpread(p[0], p[1], p[2]) >= 1);
+    const before = copies.filter((p) => getLevelSpread(p[0], p[1], p[2]) < End);
+    const after = copies.filter((p) => getLevelSpread(p[0], p[1], p[2]) >= End);
     expect(before.length).toBeGreaterThan(5);
     expect(after.length).toBeGreaterThan(5);
     const alike = await image(scene([member('fine', before), member('coarse', after)]));
+    const allFine = await image(scene([member('fine', copies)]));
+    expect(allFine === alike).toBe(false);
     for (const name of drawn) {
       const objects =
         name === 'unmerged'
           ? members()
           : [createMergedRenderObject(members(), name === 'gpu' ? { gpuCulling: true } : undefined)];
-      expect((await image(scene(objects))) === alike, name).toBe(true);
+      const s = scene(objects);
+      expect((await image(s)) === alike, name).toBe(true);
+      renderer.setProps({ levelSpread: 0 });
+      expect((await image(s)) === allFine, `${name}, no spread`).toBe(true);
+      renderer.setProps({ levelSpread: LevelSpread });
+      expect((await image(s)) === alike, `${name}, spread again`).toBe(true);
+      // out of its range: the nearest in it
+      renderer.setProps({ levelSpread: -3 });
+      expect((await image(s)) === allFine, `${name}, below the range`).toBe(true);
+      renderer.setProps({ levelSpread: LevelSpread });
     }
     target.destroy();
     expect(graphics.takeErrors?.() ?? []).toEqual([]);
@@ -656,7 +669,97 @@ async function expectManyLevels(drawn: readonly Drawn[], backend: Backend = 'web
   }
 }
 
+/**
+ * A level of flat pieces (`MeshLodLevel.flat`: a sheet of two back to back, either first) is drawn as its sheet towards
+ * the eye alone, whatever is culled and flipped: the other lies in its place, else drawn over it in the interior color
+ */
+async function expectFlatLevel(drawn: readonly Drawn[], backend: Backend = 'webgpu') {
+  const plugin = await createPlugin(backend);
+  try {
+    await plugin.init();
+    const graphics = plugin.canvas3d!.graphics;
+    const camera = new Camera();
+    Viewport.set(camera.viewport, 0, 0, Size, Size);
+    camera.setState(camera.getFocus(Vec3(), 4), 0);
+    camera.update();
+    /** the sheet towards +z (the eye's) alone, or with the one towards -z before or after it, a flat level */
+    const sheet = (kind: 'one' | 'before' | 'after') => {
+      const front = tiles(2, 2);
+      if (kind === 'one') return front;
+      const n = front.vertexCount;
+      const at = front.vertexBuffer.ref.value.slice(0, n * 3);
+      const normals = front.normalBuffer.ref.value.slice(0, n * 3);
+      const towards = front.indexBuffer.ref.value.slice(0, front.triangleCount * 3);
+      const away = towards.map((v, i) => towards[i - (i % 3) + 2 - (i % 3)] + n);
+      const mesh = Mesh.create(
+        Float32Array.of(...at, ...at),
+        Uint32Array.of(...(kind === 'before' ? [...away, ...towards] : [...towards, ...away])),
+        Float32Array.of(...normals, ...normals.map((v) => -v)),
+        new Uint32Array(n * 2),
+        n * 2,
+        front.triangleCount * 2,
+      );
+      return setMeshLodLevels(mesh, [], MeshLodTolerance, 0, [1], true);
+    };
+    const member = (kind: 'one' | 'before' | 'after', x: number, params: Partial<PD.Values<Mesh.Params>>) => {
+      const mesh = sheet(kind);
+      const props = { ...PD.getDefaultValues(Mesh.Params), ...params };
+      const sphere = Sphere3D.create(Vec3(), MemberRadius);
+      const transforms = Mat4.toArray(Mat4.fromTranslation(Mat4(), Vec3.create(x, 0, 0)), new Float32Array(16), 0);
+      const transform = createTransform(transforms, 1, sphere, props.cellSize, props.batchSize);
+      mesh.setBoundingSphere(sphere);
+      const values = Mesh.Utils.createValuesSimple(mesh, props, Color(0xff8800), 1, transform);
+      return createRenderObject('mesh', values, Mesh.Utils.createRenderableState(props), -1);
+    };
+    const renderer = Renderer.create(graphics);
+    const target = graphics.createRenderTarget(Size, Size, 'depth-stencil');
+    const image = async (objects: GraphicsRenderObject[]) => {
+      const s = Scene.create(graphics);
+      for (const o of objects) s.add(o);
+      s.commit();
+      await graphics.resources.preparePipelines(
+        renderer.collect({ name: 'opaque' }, s, graphics.describeTarget(target)),
+      );
+      let pixels: number[] = [];
+      for (let k = 0; k < 3; ++k) {
+        graphics.resources.finalizePrograms(undefined, true);
+        renderer.update(camera, s, createFrame());
+        renderer.prepareCull(s);
+        graphics.beginRenderPass(target);
+        renderer.setViewport(0, 0, Size, Size);
+        renderer.clear(true);
+        renderer.renderOpaque(s, camera);
+        graphics.flush();
+        pixels = Array.from(await graphics.readRenderTarget(target, 0, 0, Size, Size));
+        await graphics.resources.pending.whenReady();
+      }
+      return pixels.join();
+    };
+    const empty = await image([]);
+    for (const doubleSided of [false, true]) {
+      for (const flipSided of [false, true]) {
+        const params = { doubleSided, flipSided };
+        const expected = await image([member('one', -1.2, params), member('one', 1.2, params)]);
+        expect(expected === empty).toBe(false);
+        for (const name of drawn) {
+          const members = [member('before', -1.2, params), member('after', 1.2, params)];
+          const objects = name === 'unmerged' ? members : [createMergedRenderObject(members)];
+          expect((await image(objects)) === expected, `${name} ${JSON.stringify(params)}`).toBe(true);
+        }
+      }
+    }
+    target.destroy();
+    expect(graphics.takeErrors?.() ?? []).toEqual([]);
+  } finally {
+    plugin.dispose();
+  }
+}
+
 describe.skipIf(!WebGPU.module)("a mesh's levels of detail", () => {
+  it('draws a level of flat pieces by its sides towards the eye', { tags: ['medium'], timeout: 60_000 }, () =>
+    expectFlatLevel(['unmerged', 'merged']),
+  );
+
   it('draws the level of its distance', () => expectLevelsByDistance(['unmerged']), 60_000);
 
   it(
@@ -691,6 +794,12 @@ describe.skipIf(!WebGPU.module)("a mesh's levels of detail", () => {
 });
 
 describe("a mesh's levels of detail on WebGL", () => {
+  (glModule ? it : it.skip)(
+    'draws a level of flat pieces by its sides towards the eye',
+    { tags: ['medium'], timeout: 60_000 },
+    () => expectFlatLevel(['unmerged', 'merged'], 'webgl'),
+  );
+
   (glModule ? it : it.skip)(
     'draws the level of its distance, an instance in a band by both levels, each pixel by one',
     { tags: ['medium'], timeout: 60_000 },

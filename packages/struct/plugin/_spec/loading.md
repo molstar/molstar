@@ -363,6 +363,11 @@ it.
 
 - **MolViewSpec's** (`mvs.ts`, `@molstar/struct-plugin/mvs`) is `data.load-mvs` with a `document` of its own name, the
   origin the page's: an update is that of A document of an app. Its runtime and schemas load with the first scene.
+- **A session's** (`session-scene.ts`, `@molstar/struct-plugin/session-scene`): `{ session }`, its bytes, text or
+  address, or an address ending in `.molsx` or `.molsj`. It is `session.open`, unasked, so it replaces the scene; the
+  same one again is no work. Its features (`sessionFeatures`) load with it: what the viewer saves, a page can draw. Its
+  steps are a story's, by `snapshot.*`. Nothing is laid over it: a page goes on by commands. Why: the cells of a session
+  are nobody's to compare with a document's.
 - What it says is no step (`unrecorded`: plugin › History, Outside it); the mount says it again after an undo and a
   redo, the frames held until it is whole (`holdFrames`: else the picture of the page's old scene shows for one). A
   flavor's every commit of the page's is one: a step of the page's between a person's takes their Redo away.
@@ -407,11 +412,32 @@ and SeqViewSpec loading work with no UI (a host, a test).
 
 - **Viewer**: the plugin imports `@molstar/seq-viewer/headless` only (Seq\*'s headless entry: the viewer made with no
   target, the ports' types, the structure link, the core's entries a headless spec lists), never its views or its
-  default spec (which lists the UI's parts). The composition is the plugin's: the seq runtime and the core's layer
-  types; the hover, navigate, select, addressing and editing behaviors; no story; its assets read as Loading says. Its
-  jumps (a focus, the way back at its end, Fit) ease over the camera's `transition.durationMs`, a cut under reduced
-  motion (the platform's or the device setting's). Why: a focus is one act, and a band that jumped while the camera
-  eased read as two.
+  default spec (which lists the UI's parts). The composition is the plugin's: the seq runtime, what the band draws with
+  (`LettersRegistry`) and the composition's parts (Parts); the hover, navigate, select, addressing, editing and groups
+  behaviors (a group's header is drawn for any spec with one, so a press folds it); no story; its assets read as Loading
+  says. Its jumps (a focus, the way back at its end, Fit) ease over the camera's `transition.durationMs`, a cut under
+  reduced motion (the platform's or the device setting's). Why: a focus is one act, and a band that jumped while the
+  camera eased read as two.
+- **Parts** (`Sequence.with({ parts })`, by the canvas's rule: plugin › Canvas › Parts): the layer types and layouts of
+  Seq\*'s past the band's own, for a SeqViewSpec that asks for them, named as the part (`features/sequence/parts/`
+  `rings`, `pairs` with the bridges, `grid` with matrices, `rows` with logos, `regions`: its code in the start; `all`),
+  as its lazy loader (`lazy`, `AllLazySequenceParts`) or not at all. A part is a `SeqExtension`, so another package's is
+  one too; a loader has the extension's id, its title and the names it `draws`. The default spec has every one lazy (a
+  few SeqViewSpecs need one, and all are 75 kB gzipped); the feature as it is has none, so a bundle that names none has
+  none.
+  - **Files** (`parts/files`, `FilesPart`): the readers of what a spec's `source` points to (records, BED, GFF, FASTA,
+    VCF, bigWig, …), always named as the part: the names of its formats are in the start and each reader is fetched at
+    the first source of its format. Why: a context's formats are set as it is made, so no format can come late. A page's
+    own format is a part beside it (`examples/p53-genome`).
+  - **A source not read** (refused, not found) is the load's issue once Seq\* says it before the load ends, and Seq\*'s
+    own (`viewer.store.issues`) after.
+  - **When**: a spec asks by a layer's type, a view's or section's layout, a bridge, a name in the extension's namespace
+    or its id in the spec's `extensions`. `data.load-svs` waits for its parts before it sets the root (never drawn
+    without them for a moment); any other change of the spec (an edit, an extension's track) loads them as it is made
+    and is drawn again when they are there (`viewer.extend`), `settle()` waiting.
+  - **A failure** (`struct.sequence.part-failed`) is the load's issue, or in the log, and the rest is drawn; the next
+    load fetches the part again. **One left out** (`struct.sequence.part-missing`) names what cannot be drawn and
+    `Sequence.with`: Seq\* says it only as it lays out, which no headless load does.
 - **The band's structure** (F-SEQ-2): `sequence.show { structure | null }` (`view`, safe) describes a structure to
   Seq\*: each polymer entity a sequence (position `p` is `label_seq_id` `p + 1`; an id the entity lacks an `X`), each
   polymer chain a unit of the complex `/data/structure` (its `label_asym_id`, author chain, operator when the chain has
@@ -427,6 +453,13 @@ and SeqViewSpec loading work with no UI (a host, a test).
   its first structure with polymers, its ref (`band(ref)` is the band it will have); none again once it is shown, not to
   be shown, or taken back. The sequence's code is asked for with it. Why a state of its own: `structure` is what is
   shown, and says so only after the load.
+- **On demand** (`config.sequence.onDemand`, off; a page's `mount` has it on): nothing is shown and none of Seq\*'s code
+  asked for until `models.sequence.want()`, which whoever has a place for the band calls (`sequenceBandShown`,
+  `mountSequenceBand`, `mountSequence`); it shows then what the follow would have shown last, and follows from there on.
+  A command that shows one, or a reader of the viewer, makes it wanted too. Why: every page with a picture loaded 0.5 MB
+  for a band that few of them show.
+- **Track names** (`config.sequence.trackNames`, off): Seq\*'s label column beside the band. Why off: the band is the
+  structure's chains, named on the ruler's line; on, for a page's own view, whose rows are told apart by their names.
 - **Link** (`describe.ts`, the side `structure-side.ts`): a `StructureSide` per linked structure over Seq\*'s
   `linkStructure`. A table from Seq\*'s units and positions to the engine's units and elements is joined once per
   structure (by `label_asym_id`, and the operator when the unit names one; a unit's position `i` is `label_seq_id`
@@ -756,7 +789,8 @@ and wireframe) and their eyes. A view switched to starts from the engine's own d
   region, none before the first). A region is read for a new view, box, radius or detail only: a level, color or eye
   edit updates the behavior cell, whose query is answered by the engine's cache (25 entries) for the same box and
   detail, the visuals made again locally. It returns `plugin.models.density`'s value (committed ⊕ pending, Models ›
-  Overlay).
+  Overlay). A structure gone while the command's code loaded reads as off, no error (a page that clears the scene right
+  after a load).
 - **`volume.boxify-streaming { structure }`** (a commit; v5's Boxify): the box the around-the-focus view holds now
   (`selection`), grown by its radius, becomes the view `box` (`get-streaming`'s `view`): the density stays where it is
   while the focus moves. Refused, `struct.volume.not-boxable`, when the density is not streamed, is not around the focus

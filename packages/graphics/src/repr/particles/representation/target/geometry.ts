@@ -28,6 +28,7 @@ import {
   type CartoonTargetProps,
   cartoonTargetGeometryPropsChanged,
   createCartoonTarget,
+  getCartoonMeshStarts,
   getCartoonTargetChoice,
   getCartoonTargetFinest,
   isCartoonTargetGeometry,
@@ -87,7 +88,9 @@ import {
 } from './volume.js';
 import type { GeometryUtils } from '@molstar/graphics/geo/geometry/geometry';
 
-import { type ParticleTargetProps } from './params.js';
+import { getTargetStandIn, type ParticleTargetProps } from './params.js';
+import { Cylinders } from '@molstar/graphics/geo/geometry/cylinders/cylinders';
+import { createTargetSticks, getSticksEnd, isTargetSticks } from './sticks.js';
 
 // ---- Per-target geometry dispatch ------------------------------------------
 
@@ -106,6 +109,7 @@ export function isElementTarget(
 export type TargetGeometryChoice =
   | 'structure-spheres'
   | 'structure-mesh'
+  | 'sticks'
   | 'blob-surface'
   | 'blob-surface-gpu'
   | 'gaussian-surface'
@@ -136,6 +140,7 @@ export function getTargetGeometryChoice(
     case 'structure':
     case 'sites': {
       const { type } = props as StructureTargetProps;
+      if (isTargetSticks(props)) return 'sticks';
       if (type === 'gaussian-surface') {
         return gaussianSurfaceTargetUseGpu(props as GaussianSurfaceTargetProps, graphics)
           ? 'gaussian-surface-gpu'
@@ -173,11 +178,14 @@ export function getTargetGeometryChoice(
 
 /**
  * A target's props of its far level alone: a surface made on the CPU made as its far octahedron
- * (`createTargetOctahedron`): `true` standing in before its far level, `false` not (its surface made, drawn of
- * `'near'`: its levels without the octahedron); the representation's, which makes a surface once a view draws a copy
- * of it nearer
+ * (`createTargetOctahedron`), a cartoon's mesh at its coarsest grid (`CartoonMeshPart`): `true` standing in before its
+ * far level, `false` not (its surface made, drawn of `'near'`: its levels without the far one); the representation's,
+ * which makes a surface once a view draws a copy of it nearer
  */
 export const TargetFarOnly = 'lodFarOnly';
+
+/** With `TargetFarOnly` `'near'`, of a cartoon's mesh: the first of its levels made (`CartoonMeshPart`) */
+export const TargetNearLevel = 'lodNearLevel';
 
 /**
  * A surface made on the GPU made as its far octahedron in the vertex arena (`createTargetOctahedronTextureMesh`): a
@@ -189,9 +197,26 @@ export function getTargetFarOnly(props: ParticleTargetProps) {
   return (props as { [TargetFarOnly]?: boolean | 'near' })[TargetFarOnly];
 }
 
-/** Whether `choice` is a surface made on the CPU (of levels in one mesh), one a far level alone is of */
-export function isFarOnlyChoice(choice: TargetGeometryChoice) {
+/** Whether `choice` is a surface made on the CPU (of levels in one mesh), its far level an octahedron */
+function isMeshSurfaceChoice(choice: TargetGeometryChoice) {
   return choice === 'blob-surface' || choice === 'gaussian-surface' || choice === 'molecular-surface';
+}
+
+/**
+ * Whether a target of `props` drawn as `choice` is made as its far level alone till a view is near (`TargetFarOnly`):
+ * with levels, a surface made on the CPU, and a cartoon's mesh of more grids than one. That mesh with a backend alone:
+ * without one no view asks for a finer one
+ */
+export function isFarOnlyTarget(
+  choice: TargetGeometryChoice,
+  props: ParticleTargetProps,
+  graphics: GraphicsContext | undefined,
+) {
+  if (!(((props as { lodTolerance?: number }).lodTolerance ?? 0) > 0)) return false;
+  if (isMeshSurfaceChoice(choice)) return true;
+  return (
+    choice === 'cartoon-mesh' && !!graphics && getCartoonMeshStarts(props as unknown as CartoonTargetProps).length > 1
+  );
 }
 
 /** Whether `choice` is a surface made on the GPU (a level a geometry of its own), its far level an octahedron */
@@ -213,6 +238,8 @@ export function getTargetGeometryUtils(target: ParticleTarget, choice: TargetGeo
       return TextureMesh.Utils;
     case 'cartoon':
       return Tubes.Utils;
+    case 'sticks':
+      return Cylinders.Utils;
     default:
       return Mesh.Utils;
   }
@@ -228,6 +255,14 @@ export function createTargetGeometry(
 ): Geometry | Promise<Geometry> {
   // the choice the precompile signatures take too (`getTargetGeometryChoice`)
   const choice = getTargetGeometryChoice(target, props, graphics);
+  if (choice === 'sticks' && isElementTarget(target)) {
+    return createTargetSticks(
+      target,
+      props,
+      graphics,
+      existing?.kind === 'cylinders' ? (existing as Cylinders) : undefined,
+    );
+  }
   // a surface made on the CPU of its far level alone (`TargetFarOnly`): its octahedron, no grid, standing in before
   // its far level till its surface is made (`setTargetFarStandIn`); its surface then without it (`TargetNearOnly`).
   // One made on the GPU the same: its coarsest level the octahedron, a grid's level ended at its far start
@@ -254,7 +289,7 @@ export function createTargetGeometry(
   }
   if (
     far !== undefined &&
-    (isFarOnlyChoice(choice) || gpu) &&
+    (isMeshSurfaceChoice(choice) || gpu) &&
     (target.kind === 'structure' || target.kind === 'sites')
   ) {
     if (far === 'near' && gpu) {
@@ -290,7 +325,9 @@ export function createTargetGeometry(
     return setTargetFarLevels(createTargetOctahedron(points), points, tolerance, far === true, props as never);
   }
   if (choice === 'cartoon' || choice === 'cartoon-mesh') {
-    return createCartoonTarget(ctx, target, props as unknown as CartoonTargetProps, choice, existing);
+    const { [TargetNearLevel]: level = 0 } = props as { [TargetNearLevel]?: number };
+    const part = far === undefined ? undefined : far === 'near' ? level : 'far';
+    return createCartoonTarget(ctx, target, props as unknown as CartoonTargetProps, choice, existing, part);
   }
   // a cartoon's mesh (a backend without tubes) not another type's: what reads it as a cartoon's would still (its solid
   // interior, `isCartoonTargetGeometry`)
@@ -484,6 +521,20 @@ export function targetGeometryPropsChanged(
       // the props hold every type's params side by side: another type is another geometry whatever they hold
       if ((oldProps as StructureTargetProps).type !== (newProps as StructureTargetProps).type) return true;
       const choice = getTargetGeometryChoice(target, newProps, graphics);
+      // their thickness a uniform; their level by their end, the pixel size and the least width (`setSticksLevels`)
+      if (choice === 'sticks') {
+        const [a, b] = [oldProps, newProps] as unknown as {
+          stickSize: number;
+          stickMinPixels: number;
+          lodPixelSize?: number;
+        }[];
+        return (
+          getSticksEnd(a as never) !== getSticksEnd(b as never) ||
+          a.stickSize !== b.stickSize ||
+          a.stickMinPixels !== b.stickMinPixels ||
+          a.lodPixelSize !== b.lodPixelSize
+        );
+      }
       if (choice === 'cartoon' || choice === 'cartoon-mesh') {
         const before = oldProps as unknown as CartoonTargetProps;
         const now = newProps as unknown as CartoonTargetProps;
@@ -491,7 +542,10 @@ export function targetGeometryPropsChanged(
         // is of that grid
         return (
           cartoonTargetGeometryPropsChanged(before, now) ||
-          (choice === 'cartoon-mesh' && getCartoonTargetFinest(before) !== getCartoonTargetFinest(now))
+          (choice === 'cartoon-mesh' &&
+            (getCartoonTargetFinest(before) !== getCartoonTargetFinest(now) ||
+              (oldProps as { [TargetNearLevel]?: number })[TargetNearLevel] !==
+                (newProps as { [TargetNearLevel]?: number })[TargetNearLevel]))
         );
       }
       if (choice === 'gaussian-surface' || choice === 'gaussian-surface-gpu') {
@@ -538,6 +592,8 @@ export function targetMustRecreate(
     case 'sites':
       return (
         structureTargetMustRecreate(oldProps as StructureTargetProps, newProps as StructureTargetProps) ||
+        // another material
+        getTargetStandIn(oldProps) !== getTargetStandIn(newProps) ||
         // another kind of geometry: a mesh or a surface in the vertex arena
         !!(oldProps as GaussianSurfaceTargetProps).tryUseGpu !== !!(newProps as GaussianSurfaceTargetProps).tryUseGpu ||
         // its far level alone or its surface (`TargetFarOnly`)

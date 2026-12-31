@@ -5,13 +5,14 @@
  * Copyright (c) 2026 mol* contributors, licensed under MIT, See LICENSE file for more info.
  *
  * @author David Sehnal <david.sehnal@gmail.com>
+ * @author Alexander Rose <alexander.rose@weirdbyte.de>
  */
 
 // The record of a panel and the one resolver, read by the viewer and by panels alone (viewer › Hosts › Panels alone, A
 // record).
 
 import { existsSync, readFileSync } from 'node:fs';
-import { dirname, join, relative } from 'node:path';
+import { dirname, join, relative, sep } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { MinimalStructPluginSpec, type StructPlugin } from '@molstar/struct-plugin';
 import {
@@ -551,7 +552,7 @@ describe('the entry', () => {
         }
       };
       visit(join(src, entry));
-      return [...seen].map((f) => relative(src, f));
+      return [...seen].map((f) => relative(src, f).split(sep).join('/'));
     };
     // it finds them where they are
     expect(loads('host.ts')).toEqual(expect.arrayContaining(['views.tsx', 'spec.ts', 'views/scene/scene-view.tsx']));

@@ -5,7 +5,7 @@
  */
 
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
-import { Vec3 } from '@molstar/core/math/linear-algebra';
+import { Mat4, Vec3 } from '@molstar/core/math/linear-algebra';
 import { Camera } from '@molstar/graphics/canvas3d/camera';
 import { load1cbs, type SceneTestPlugin, sceneFeatures, sceneTestPlugin } from '../../../models/_test/scene-fixture.js';
 import { Snapshots } from '../../snapshots/index.js';
@@ -178,11 +178,78 @@ describe('the camera commands', () => {
     try {
       await p.run('camera.frame', { target: 'ligand' });
       near(away(), canvas.camera.getTargetDistance(headless));
+      // a command's own is used instead of it, 0 too
+      await p.run('camera.frame', { target: 'ligand', padding: 0 });
+      near(away(), canvas.camera.getTargetDistance(sphere.radius + 4));
       // the scene: the visible sphere the canvas resolves its reset on, padded
       expect((await p.run('camera.frame')).changed).toBe(true);
       const visible = (canvas.canvas3d as unknown as { boundingSphereVisible: { radius: number } })
         .boundingSphereVisible;
       near(away(), canvas.camera.getTargetDistance(visible.radius * (1 + padding)));
+    } finally {
+      detach();
+    }
+  });
+
+  it('`padding` of one frame: more room, or closer with nothing more cut away; on the canvas and headless alike', async () => {
+    const camera = async () => (await p.run<CameraState>('camera.snapshot')).data!;
+    const away = ({ position, target }: CameraState) => Math.hypot(...position.map((x, i) => x - target[i]));
+    const frames = async (target?: string) => {
+      const seen: CameraState[] = [];
+      for (const padding of [undefined, 0.5, -0.5]) {
+        await p.run('camera.frame', {
+          durationMs: 0,
+          ...(target === undefined ? {} : { target }),
+          ...(padding === undefined ? {} : { padding }),
+        });
+        seen.push(await camera());
+      }
+      return seen;
+    };
+    const check = async () => {
+      // an atom's frame is nearly all margin: closer is closer for it too
+      for (const target of ['A:12.CA', 'ligand', undefined]) {
+        const [plain, wide, close] = await frames(target);
+        expect(away(wide)).toBeGreaterThan(away(plain));
+        // (the stand-in's own reset of the whole scene goes to a place of its own: its padded frames are compared)
+        const [to, ratio] = target ? [plain, 0.5] : [wide, 0.5 / 1.5];
+        expect(away(close) / away(to)).toBeCloseTo(ratio, 2);
+        expect(close.target).toEqual(plain.target);
+        expect(close.radius).toBeCloseTo(plain.radius, 4);
+      }
+    };
+    await check();
+    attach();
+    try {
+      await check();
+      // in the middle of what it frames there is nothing to see
+      await expect(p.run('camera.frame', { padding: -1 })).rejects.toThrow();
+    } finally {
+      detach();
+    }
+  });
+
+  it('a moved structure is framed where it is: a target in it, padded or not, with a view and headless', async () => {
+    const camera = async () => (await p.run<CameraState>('camera.snapshot')).data!;
+    const frame = async (args: object) => {
+      await p.run('camera.frame', { durationMs: 0, ...args });
+      return Vec3.create(...(await camera()).target);
+    };
+    const target = 'ligand';
+    const before = await frame({ target });
+    const all = await frame({});
+    const by = Vec3.create(200, -40, 15);
+    await p.run('structure.transform', { structure: one.structure, matrix: Mat4.fromTranslation(Mat4(), by) });
+    const moved = (from: Vec3) => Vec3.add(Vec3(), from, by);
+    const check = async () => {
+      for (const padding of [undefined, 0.5, -0.5])
+        expect(Vec3.distance(await frame({ target, padding }), moved(before))).toBeLessThan(0.01);
+    };
+    await check();
+    expect(Vec3.distance(await frame({}), moved(all))).toBeLessThan(0.01);
+    attach();
+    try {
+      await check();
     } finally {
       detach();
     }
@@ -370,6 +437,48 @@ describe('the camera on a view the loop draws (a reset resolved at the next fram
     await drain();
     expect(history()).toBe(m);
     expect(Vec3.distance(at(), away)).toBeLessThan(1e-6);
+  });
+
+  it('a command right after `camera.set`, before the frame that makes it, starts from what was set', async () => {
+    const { at, drain, cam } = await onLoop();
+    const history = () => p.models.camera.history().value.map((c) => c.position.map(Math.round));
+    await p.run('camera.set', { camera: { position: [80, 0, 0], target: [0, 0, 0] } });
+    await drain();
+    const side = (id: string, args: Record<string, unknown>) => async () => {
+      const n = history().length;
+      await p.run('camera.set', { camera: { position: [0, 80, 0], target: [0, 0, 0], up: [0, 0, 1] }, durationMs: 0 });
+      expect((await p.run(id, args)).changed).toBe(true);
+      await drain();
+      // seen from the side that was set, both moves remembered
+      const dir = Vec3.normalize(Vec3(), Vec3.sub(Vec3(), at(), cam.state.target));
+      expect([...dir].map((x) => Math.round(x)).map(Math.abs)).toEqual([0, 1, 0]);
+      expect(history().length).toBe(n + 2);
+      expect(history().at(-1)).toEqual([0, 80, 0]);
+      await p.run('camera.set', { camera: { position: [80, 0, 0], target: [0, 0, 0], up: [0, 1, 0] } });
+      await drain();
+    };
+    await side('camera.reset', {})();
+    await side('camera.frame', {})();
+    await side('camera.frame', { target: 'ligand' })();
+    // read before its frame too
+    await p.run('camera.set', { camera: { position: [0, 0, 70], target: [0, 0, 0] } });
+    const read = await p.run<CameraState>('camera.snapshot');
+    expect((read.data as CameraState).position).toEqual([0, 0, 70]);
+  });
+
+  it('a step added right after `camera.set` holds what was set', async () => {
+    await p.dispose();
+    p = await sceneTestPlugin({ features: [...sceneFeatures(), Snapshots] });
+    one = await load1cbs(p.engine);
+    const { at, drain } = await onLoop();
+    await p.run('camera.set', { camera: { position: [0, 80, 0], target: [0, 0, 0] } });
+    await p.run('snapshot.add', { title: 'Side', include: ['scene', 'camera'] });
+    const [{ key }] = p.models.snapshots.steps.value;
+    await p.run('camera.set', { camera: { position: [80, 0, 0], target: [0, 0, 0] } });
+    await drain();
+    await p.run('snapshot.apply', { key });
+    await drain();
+    expect(at()[1]).toBeCloseTo(80, 3);
   });
 
   it('a view detached before its move resolved: a move on the next view attached is remembered', async () => {

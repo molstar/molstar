@@ -10,6 +10,7 @@
 
 import { State } from '@molstar/core/reactive';
 import { PLUGIN_VERSION } from '@molstar/engine/version';
+import { PackedBase, pagePackedFiles } from '@molstar/struct-plugin/packed-base';
 import type { InlineOptions, mountInline } from './mount-inline.js';
 import type { StoryReader, StorySource } from './reader.js';
 
@@ -37,7 +38,7 @@ export type MvsStoryHandlers = {
 
 /** What may be written in the tag. */
 export interface MvsStoryAttributes {
-  /** The story's address, `.mvsj` or `.mvsx`. */
+  /** The story's address: a MolViewSpec document (`.mvsj`, `.mvsx`), or a session with steps (`.molsx`, `.molsj`). */
   src?: string;
   /** The key of the step it starts at; set later: goes there. */
   step?: string;
@@ -99,7 +100,8 @@ const Tall = 760;
 const sheetOf = (isTall: boolean) =>
   `:host { display: block; position: relative; height: ${isTall ? 640 : 480}px; }
 :host([hidden]) { display: none !important; }
-.story { height: 100%; }
+/* (not a height of 100%: of a box that the page stretches, by flex: 1 or a min-height, that is none) */
+.story { position: absolute; inset: 0; }
 .story[hidden] { display: none; }
 .coming { position: absolute; inset: 0; display: grid; place-content: center; opacity: 0.7; pointer-events: none; }
 .why { margin-top: 0.5em; }
@@ -234,7 +236,10 @@ export function createMvsStoryClass(options: MvsStoryOptions = {}): new () => Mv
       const src = this.getAttribute('src')?.trim();
       if (!src) return undefined;
       try {
-        const { href } = new URL(src, this.ownerDocument.baseURI);
+        const { baseURI } = this.ownerDocument;
+        // (a page from a disk that has its files with it: a folder stands for its own)
+        const isPacked = !/^https?:/.test(baseURI) && !!pagePackedFiles();
+        const { href } = new URL(src, isPacked ? PackedBase : baseURI);
         return { source: { url: href }, folders: /^https?:/.test(href) ? [href] : [] };
       } catch {
         return `"${src}" is not an address.`;

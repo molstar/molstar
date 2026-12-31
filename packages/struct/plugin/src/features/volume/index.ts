@@ -556,19 +556,27 @@ export function volumeCommands(ctx: StructFeatureContext): StructCommand[] {
       },
       (m) => m.transform,
     ),
-    lazily<{ structure: Ref }, StreamingState>(
-      ctx,
-      {
-        id: 'volume.get-streaming',
-        title: 'Density streaming state',
-        category: 'Volume',
-        effect: 'read',
-        safe: true,
-        record: false,
-        params: () => ({ structure: PD.Text('') }),
+    {
+      id: 'volume.get-streaming',
+      title: 'Density streaming state',
+      category: 'Volume',
+      effect: 'read',
+      safe: true,
+      record: false,
+      params: () => ({ structure: PD.Text('') }),
+      async run(args) {
+        const { scene } = ctx.models;
+        const there = scene.get(args.structure) !== undefined;
+        const { getStreaming } = await runs();
+        // gone while the code loaded (a scene cleared as its row asked): nothing of it streams, and nothing failed
+        if (there && !scene.get(args.structure)) {
+          const { structure } = args;
+          const gone = { structure, offered: false, on: false, state: 'off', details: [], channels: [] } as const;
+          return { changed: false, data: gone };
+        }
+        return getStreaming(ctx, args);
       },
-      (m) => m.getStreaming,
-    ),
+    } satisfies StructCommand<{ structure: Ref }, StreamingState>,
     {
       id: 'volume.list',
       title: 'Volumes',

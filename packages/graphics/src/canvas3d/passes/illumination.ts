@@ -3,6 +3,7 @@
  *
  * @author Alexander Rose <alexander.rose@weirdbyte.de>
  * @author Gianluca Tomasello <giagitom@gmail.com>
+ * @author David Sehnal <david.sehnal@gmail.com>
  */
 
 import { type PassBuilder } from './pass-builder.js';
@@ -24,16 +25,15 @@ import { Vec3 } from '@molstar/core/math/linear-algebra/3d/vec3';
 import { Vec4 } from '@molstar/core/math/linear-algebra/3d/vec4';
 import { PostprocessingPass, type PostprocessingProps } from './postprocessing.js';
 import type { DrawPass } from './draw.js';
-import { type MarkingProps, type MarkingShading, SingleSample } from './marking.js';
+import { type MarkingPresentOptions, type MarkingProps, type MarkingShading, SingleSample } from './marking.js';
 import { TraceShaderCode, TracingHistory, TracingPass } from './tracing.js';
 import type { TraceInput } from './frame-context.js';
 import { ViewHistory, type ViewHistoryEntry } from '../view-history.js';
 import type { PassTargets } from './pass-targets.js';
-import { getJitterOffsets, setJitter, clearJitter } from './jitter.js';
+import { getIterationSample, getJitterOffsets, setJitter, clearJitter } from './jitter.js';
 import type { MultiSampleProps } from './multi-sample.js';
-import { clamp, lerp } from '@molstar/core/math/interpolate';
 import type { RenderContext } from '../util.js';
-import { DenoiseKernels, Denoiser, isComputeDenoiseSupported } from '@molstar/graphics/gl/compute/denoise';
+import { DenoisePass, getDenoiseTolerance } from './denoise.js';
 import type { ClipGhostOption } from './clip-ghost.js';
 import { createRenderPassAttachments, type RenderPassAttachments } from '@molstar/graphics/gl/render-pass-attachments';
 import { colorEncoding, FrameProductTable, type FrameProducts } from './products.js';
@@ -93,9 +93,15 @@ class IlluminationHistory implements ViewHistoryEntry {
   inputFrameId = 0;
   /** whether the input drew the transparent depth (cleared: also without transparent objects), for its readers */
   transparentDepthDrawn = false;
+  /** the camera jitter the input was drawn with, in pixels */
+  readonly inputJitter = Vec2();
+  /** whether the helpers drew into the input's opaque depth (`IlluminationPass.renderHelpers`) */
+  helpersInDepth = false;
   readonly tracing: TracingHistory;
   /** the average of the samples so far, see `IlluminationPass.renderMultiSample` */
   readonly multiSampleComposeTarget: RenderTarget;
+  /** whether that average is in linear light, as the chain of its samples left them (`DrawPass.chainLinear`) */
+  multiSampleLinear = false;
 
   constructor(targets: PassTargets, width: number, height: number) {
     this.tracing = new TracingHistory(targets, width, height);
@@ -121,6 +127,7 @@ class IlluminationHistory implements ViewHistoryEntry {
 export class IlluminationPass {
   // made on first use (`init`): the trace's and the composes' programs linked only where illumination draws
   private tracing!: TracingPass;
+  private denoise!: DenoisePass;
 
   private transparentTarget!: RenderTarget;
   /** the transparent target with the draw pass's opaque depth (blended transparency, helpers) */
@@ -173,8 +180,6 @@ export class IlluminationPass {
   private composeIO!: { -readonly [K in keyof ComposeIO]: ComposeIO[K] };
   /** the same of the input being prepared (`plan` without drawing: the props may be other than the drawn ones) */
   private transparentDepthPrepared = false;
-  /** the denoiser as a kernel (compute shaders), created on first use; else the compose program denoises */
-  private denoiser: Denoiser | undefined;
 
   private _supported = false;
   get supported() {
@@ -186,6 +191,7 @@ export class IlluminationPass {
     if (!this.initialized) return 0;
     return (
       this.tracing.getByteCount() +
+      this.denoise.getByteCount() +
       this.transparentTarget.getByteCount() +
       this.outputTarget.getByteCount() +
       this.own.getByteCount()
@@ -268,6 +274,7 @@ export class IlluminationPass {
     this.composeIO = {
       path: 'illumination',
       phase: 'compose',
+      input: 0,
       ignoreOutline: false,
       reuseOcclusion: false,
       renderer: undefined as unknown as Renderer,
@@ -281,13 +288,23 @@ export class IlluminationPass {
       clearTransparentDepth: false,
     };
 
+    // a view's running average, bound per plan; made with one of its format (the pass's own view's, its storage
+    // allocated where drawn)
+    const light = this.stateOf().tracing.accumulateTarget.texture;
+    this.denoise = new DenoisePass(
+      graphics,
+      drawPass.targets,
+      light,
+      this.tracing.normalTextureOpaque,
+      drawPass.depthTextureOpaque,
+      this.tracing.quarterTarget.texture,
+    );
     this.composeRenderable = getComposeRenderable(
       graphics,
-      // a view's running average (or its denoised image), bound per compose; made with one of its format (the
-      // pass's own view's, its storage allocated where drawn)
-      this.stateOf().tracing.accumulateTarget.texture,
-      this.tracing.normalTextureOpaque,
+      light,
       this.tracing.colorTextureOpaque,
+      this.tracing.normalTextureOpaque,
+      this.tracing.shadedTextureOpaque,
       this.drawPass.depthTextureOpaque,
       this.drawPass.depthTargetTransparent.texture,
       createNullTexture(),
@@ -410,6 +427,7 @@ export class IlluminationPass {
           renderer.renderGaussianSplats(scene.primitives, camera),
         );
       }
+      this.drawPass.renderSplatLight(b, renderer, camera, scene, this.transparentTarget, false);
 
       if (outlineEnabled || effectReads || ssaoEnabled || bloomEnabled || overlayOcclusion) {
         b.begin(this.drawPass.depthTargetTransparent, { label: 'transparent depth' });
@@ -447,8 +465,10 @@ export class IlluminationPass {
 
   private renderHelpers(b: PassBuilder, ctx: RenderContext<Camera>) {
     const { renderer, camera, helper, frame } = ctx;
+    const hasHelpers = this.hasHelpers(helper);
+    if (b.drawing) this.current.helpersInDepth = hasHelpers;
     b.begin(this.transparentTarget, { label: 'helpers' });
-    if (helper.debug.isEnabled || helper.pointer.isEnabled) {
+    if (hasHelpers) {
       b.begin(this.transparentWithDepth, { label: 'helpers' });
       // into the composite, before the output step: their colours in its space (decoded where linear)
       const linear = renderer.props.colorSpace === 'linear';
@@ -491,7 +511,7 @@ export class IlluminationPass {
 
       this.transparentTarget.setSize(width, height);
       this.outputTarget.setSize(width, height);
-      this.denoiser?.output.define(width, height);
+      this.denoise.setSize(width, height);
 
       ValueCell.update(
         this.copyRenderable.values.uTexSize,
@@ -520,23 +540,28 @@ export class IlluminationPass {
     h.prevSampleIndex = -1;
   }
 
-  /** Every view's quality adapted to the frame times starts over */
-  resetQuality() {
-    if (this.initialized) this.tracing.resetQuality();
+  /** The quality adapted to the times of its frames starts over: `history`'s view's, or every view's */
+  resetQuality(history?: ViewHistory) {
+    if (!this.initialized) return;
+    if (history) this.stateOf(history).tracing.quality.reset();
+    else this.tracing.resetQuality();
+  }
+
+  /**
+   * What takes the time (ms) of the frame of `history`'s view drawn last, which adapts its quality
+   * (`TraceQuality.takeTimer`)
+   */
+  takeTimer(history?: ViewHistory) {
+    return this.initialized ? this.stateOf(history).tracing.quality.takeTimer() : undefined;
   }
 
   /** `history`'s view (the pass's own where undefined) iterates again from the first */
-  restart(clearAdjustedProps = false, history?: ViewHistory) {
+  restart(history?: ViewHistory) {
     if (!this._supported) return;
     const h = this.use(history);
     h.iteration = 0;
     h.prevSampleIndex = -1;
-    if (!this.initialized) {
-      // its quality: from the start where the tracing is made
-      if (clearAdjustedProps) h.tracing.clearAdjustedProps = true;
-      return;
-    }
-    this.tracing.restart(clearAdjustedProps);
+    if (this.initialized) this.tracing.restart();
   }
 
   private renderInternal(
@@ -545,6 +570,14 @@ export class IlluminationPass {
     props: Props,
     forceRenderInput: boolean,
     iteration: number,
+    /** the trace's average starts over */
+    startAverage = iteration === 0,
+    /** no iteration goes on with it */
+    endAverage = iteration + 1 >= this.getMaxIterations(props.illumination),
+    /** the image is composed of the trace's average (`compose`), else the iteration traces only */
+    composed = true,
+    /** as `compose`'s */
+    samples = 1,
   ) {
     if (
       b.drawing &&
@@ -568,9 +601,24 @@ export class IlluminationPass {
       props.illumination,
       iteration,
       forceRenderInput,
+      startAverage,
+      endAverage,
       clipGhost,
     );
-    this.compose(b, ctx, props, iteration === 0 || forceRenderInput, clipGhost);
+    // (prepared in any case: a view that moves comes to need it at once)
+    if (!b.drawing || this.tracing.isQuarter) {
+      const { x, y, width, height } = ctx.camera.viewport;
+      if (b.drawing) {
+        this.graphics.setViewport(x, y, width, height);
+        this.graphics.setScissor(x, y, width, height);
+      }
+      this.denoise.fill(b, ctx.camera, this.tracing.accumulateTarget);
+    }
+    const inputDrawn = iteration === 0 || forceRenderInput;
+    // (its time would be the trace's without the denoise that a composed one has)
+    if (b.drawing && !composed) this.current.tracing.quality.takeTimer();
+    if (inputDrawn) this.renderComposeInput(b, ctx, props, clipGhost);
+    if (composed) this.compose(b, ctx, props, inputDrawn, clipGhost, samples);
 
     if (!b.drawing) return;
     this.current.iteration += 1;
@@ -589,42 +637,66 @@ export class IlluminationPass {
     renderer.update(camera, scene, frame);
   }
 
-  private getDenoiser() {
-    if (!this.denoiser) {
-      const { graphics, tracing } = this;
-      const { accumulateTarget } = tracing;
-      const output = this.drawPass.targets.texture('image-float16', 'rgba', 'fp16', 'nearest');
-      output.define(accumulateTarget.getWidth(), accumulateTarget.getHeight());
-      this.denoiser = new Denoiser(graphics.compute!, accumulateTarget.texture, tracing.normalTextureOpaque, output);
+  /** Draws what the image is composed of besides the trace, with the tracing's input: `compose` may follow later */
+  private renderComposeInput(
+    b: PassBuilder,
+    ctx: RenderContext<Camera>,
+    props: Props,
+    /** `DrawPass.isClipGhostEnabled`, as `render` found it (a scan of the scene's objects) */
+    clipGhostEnabled: boolean,
+  ) {
+    const { renderer, camera, scene } = ctx;
+    if (b.drawing) {
+      this.current.inputFrameId = ctx.frameId ?? 0;
+      const { viewOffset } = camera;
+      Vec2.set(
+        this.current.inputJitter,
+        viewOffset.enabled ? viewOffset.offsetX : 0,
+        viewOffset.enabled ? viewOffset.offsetY : 0,
+      );
+      this.composeIO.input += 1;
     }
-    return this.denoiser;
+    // render color & depth
+    if (b.drawing) this.setupRenderer(ctx, props);
+    else renderer.setTransparentBackground(this.drawPass.isSceneTransparent(scene, props));
+    this.renderInput(b, renderer, camera, scene, props, ctx.helper.overlay.isEnabled, clipGhostEnabled, ctx);
+    // before the helpers, which leave the renderer to the pointer's camera
+    if (clipGhostEnabled && props.clipGhost.name === 'on') {
+      this.drawPass.clipGhost.render(b, renderer, camera, scene, props.clipGhost.params);
+    }
+    this.renderHelpers(b, ctx);
   }
 
   private compose(
     b: PassBuilder,
     ctx: RenderContext<Camera>,
     props: Props,
-    forceRenderInput: boolean,
-    /** `DrawPass.isClipGhostEnabled`, as `render` found it (a scan of the scene's objects) */
+    /** the iteration drew the input */
+    inputDrawn: boolean,
+    /** as `renderComposeInput`'s */
     clipGhostEnabled: boolean,
+    /** how many such images the one shown is the average of */
+    samples: number,
   ) {
     const { renderer, camera, scene, frame } = ctx;
     const { x, y, width, height } = camera.viewport;
-
-    if (forceRenderInput) {
-      if (b.drawing) this.current.inputFrameId = ctx.frameId ?? 0;
-      // render color & depth
-      if (b.drawing) this.setupRenderer(ctx, props);
-      else renderer.setTransparentBackground(this.drawPass.isSceneTransparent(scene, props));
-      this.renderInput(b, renderer, camera, scene, props, ctx.helper.overlay.isEnabled, clipGhostEnabled, ctx);
-      this.renderHelpers(b, ctx);
-    }
 
     if (b.drawing) {
       this.graphics.setRenderState(RenderState.Default);
       this.graphics.setViewport(x, y, width, height);
       this.graphics.setScissor(x, y, width, height);
     }
+
+    // denoise
+
+    const { denoise, denoiseTolerance } = props.illumination;
+    const { rays, accumulateTarget } = this.tracing;
+    let light = accumulateTarget.texture;
+    // preparing: whatever the rays, a view's may be none yet
+    const tolerance = getDenoiseTolerance(denoiseTolerance, b.drawing ? rays : 1, samples);
+    if (denoise && tolerance > 0) light = this.denoise.render(b, camera, light, tolerance);
+
+    //
 
     const orthographic = camera.state.mode === 'orthographic' ? 1 : 0;
     if (b.drawing) {
@@ -635,6 +707,10 @@ export class IlluminationPass {
     const hasTransparent = scene.opacityAverage < 1 || scene.volumes.renderables.length > 0;
 
     let needsUpdateCompose = false;
+    if (this.composeRenderable.values.tLight.ref.value !== light) {
+      ValueCell.update(this.composeRenderable.values.tLight, light);
+      needsUpdateCompose = true;
+    }
 
     // helpers (and the host's opaque content, `afterOpaque`) are drawn into the transparent target, so it must be
     // blended even without transparent geometry
@@ -646,6 +722,7 @@ export class IlluminationPass {
 
     ValueCell.updateIfChanged(this.composeRenderable.values.uNear, camera.near);
     ValueCell.updateIfChanged(this.composeRenderable.values.uFar, camera.far);
+    ValueCell.updateIfChanged(this.composeRenderable.values.uExposure, renderer.props.exposure);
     ValueCell.updateIfChanged(this.composeRenderable.values.uFogFar, camera.fogFar);
     ValueCell.updateIfChanged(this.composeRenderable.values.uFogNear, camera.fogNear);
     ValueCell.update(
@@ -668,9 +745,11 @@ export class IlluminationPass {
       renderer.setPixelRatio(ctx.helper.screen.pixelRatio);
       renderer.setViewport(x, y, width, height);
       renderer.update(camera, scene, frame);
+      // what was culled for the input may hold no longer in an iteration after it (a ray's pick culled since)
+      renderer.prepareCullView(scene.primitives);
     }
 
-    // the producers (outline, bloom; SSAO drawn with the input), bound into the compose program
+    // the producers (outline, bloom; SSAO drawn with the input), drawn once per input, bound into the compose program
     const { producers } = this.drawPass.postprocessing;
     const io = this.composeIO;
     io.phase = 'compose';
@@ -682,33 +761,6 @@ export class IlluminationPass {
     io.clearTransparentDepth = scene.opacityAverage >= 1;
     producers.plan(b, io, props.postprocessing);
     if (producers.bind(this.composeRenderable.values)) needsUpdateCompose = true;
-
-    // denoise
-
-    const denoiseThreshold =
-      props.multiSample.mode === 'on'
-        ? props.illumination.denoiseThreshold[0]
-        : lerp(
-            props.illumination.denoiseThreshold[1],
-            props.illumination.denoiseThreshold[0],
-            clamp(this.current.iteration / (this.getMaxIterations(props.illumination) / 2), 0, 1),
-          );
-    // a kernel where compute shaders run, a texel read and its normal decoded once per tile instead of by each of its
-    // 169 neighbours; the compose program reads its output
-    const computeDenoise = props.illumination.denoise && isComputeDenoiseSupported(this.graphics);
-    if (computeDenoise) {
-      b.compute(DenoiseKernels, () => {
-        const denoiser = this.getDenoiser();
-        // the view's running average
-        denoiser.setColor(this.tracing.accumulateTarget.texture);
-        denoiser.run(denoiseThreshold);
-      });
-    }
-    const composeColor = computeDenoise && this.denoiser ? this.denoiser.output : this.tracing.accumulateTarget.texture;
-    if (this.composeRenderable.values.tColor.ref.value !== composeColor) {
-      ValueCell.update(this.composeRenderable.values.tColor, composeColor);
-      needsUpdateCompose = true;
-    }
 
     // background
 
@@ -740,12 +792,6 @@ export class IlluminationPass {
       this.composeRenderable.values.uTransparentBackground,
       sceneTransparent || compositeBackground,
     );
-    const programDenoise = props.illumination.denoise && !computeDenoise;
-    if (this.composeRenderable.values.dDenoise.ref.value !== programDenoise) {
-      ValueCell.update(this.composeRenderable.values.dDenoise, programDenoise);
-      needsUpdateCompose = true;
-    }
-    ValueCell.updateIfChanged(this.composeRenderable.values.uDenoiseThreshold, denoiseThreshold);
     if (needsUpdateCompose) this.composeRenderable.update();
     b.quad(this.composeRenderable, compositeBackground ? RenderState.Premultiplied : RenderState.Default);
 
@@ -753,9 +799,7 @@ export class IlluminationPass {
     // overlay and marking); its depth drawn with the input, which it changes with
     if (clipGhostEnabled && props.clipGhost.name === 'on') {
       const ghost = props.clipGhost.params;
-      const { clipGhost } = this.drawPass;
-      if (forceRenderInput) clipGhost.render(b, renderer, camera, scene, ghost);
-      clipGhost.composite(
+      this.drawPass.clipGhost.composite(
         b,
         this._colorTarget,
         camera,
@@ -802,10 +846,10 @@ export class IlluminationPass {
       base: this._colorTarget,
       output: ctx.output,
       offsets: SingleSample,
-      restart: forceRenderInput,
+      restart: inputDrawn,
       samples: 1,
       shading: this.markingShading,
-      transparentDepth: null,
+      ...this.getMarkingDepths(ctx, b.drawing),
       sceneTransparent: this.drawPass.isSceneTransparent(ctx.scene, props),
     });
   }
@@ -826,7 +870,11 @@ export class IlluminationPass {
     const maxIterations = this.getMaxIterations(props.illumination);
     const iteration = Math.min(currentIteration, maxIterations);
 
-    const sampleIndex = Math.floor((iteration / maxIterations) * offsetList.length);
+    const sample = getIterationSample(iteration, maxIterations, offsetList.length);
+    const sampleIndex = sample.index;
+    // a sample's image is composed once, of all it traced, so that all weigh the same (`effects.md §4`). Meanwhile the
+    // samples before it show; the first where there is an output to show on, else as its first iteration left it
+    const composed = !b.drawing || iteration === 0 || sample.last || (sampleIndex === 0 && !!ctx.output);
 
     const timing = isTimingMode && b.drawing;
     if (timing) {
@@ -837,43 +885,51 @@ export class IlluminationPass {
 
     const { x, y, width, height } = camera.viewport;
 
-    // the compose target holds the average of the samples so far, `(s_0 + ... + s_k) / (k + 1)` after iteration `k`:
-    // the first sample written, each following one blended in with `1 / (k + 1)` (as tracing's own average)
-    if (iteration === 0) {
-      this.renderInternal(b, sampleCtx, props, true, iteration);
-      ValueCell.update(multiSampleCompose.values.uWeight, 1.0);
-      ValueCell.update(multiSampleCompose.values.tColor, this._colorTarget.texture);
-      multiSampleCompose.update();
+    // render the scene multiple times, each slightly jitter offset
+    // from the last and accumulate the results.
+    if (b.drawing && iteration > 0) setJitter(camera, offsetList[sampleIndex]);
 
+    // render scene
+    const forceRenderInput = !b.drawing || iteration === 0 || this.current.prevSampleIndex !== sampleIndex;
+    // a canvas shows the samples so far, an image all of them
+    const averaged = ctx.output ? sample.before + 1 : Math.min(offsetList.length, maxIterations);
+    this.renderInternal(
+      b,
+      sampleCtx,
+      props,
+      forceRenderInput,
+      iteration,
+      sample.first,
+      sample.last,
+      composed,
+      averaged,
+    );
+    if (b.drawing) this.current.prevSampleIndex = sampleIndex;
+
+    if (b.drawing) {
+      graphics.setViewport(x, y, width, height);
+      graphics.setScissor(x, y, width, height);
+    }
+    if (composed) {
+      // the compose target holds the average of the samples so far, `(s_0 + ... + s_k) / (k + 1)` after sample `k`: the
+      // first sample written (again as it refines), each following one blended in with `1 / (k + 1)`
       b.begin(multiSampleComposeTarget, { label: 'multi-sample compose' });
       if (b.drawing) {
-        graphics.setRenderState(RenderState.Default);
-        graphics.setViewport(x, y, width, height);
-        graphics.setScissor(x, y, width, height);
-      }
-      b.quad(multiSampleCompose, RenderState.Default);
-    } else {
-      // render the scene multiple times, each slightly jitter offset
-      // from the last and accumulate the results.
-      if (b.drawing) setJitter(camera, offsetList[sampleIndex]);
-
-      // render scene
-      this.renderInternal(b, sampleCtx, props, !b.drawing || this.current.prevSampleIndex !== sampleIndex, iteration);
-
-      const weight = 1 / (iteration + 1);
-      b.begin(multiSampleComposeTarget, { label: 'multi-sample compose' });
-      if (b.drawing) {
-        graphics.setViewport(x, y, width, height);
-        graphics.setScissor(x, y, width, height);
+        this.current.multiSampleLinear = this.drawPass.chainLinear;
+        const weight = 1 / (sample.before + 1);
         graphics.setBlendConstant(weight, weight, weight, weight);
       }
       ValueCell.update(multiSampleCompose.values.tColor, this._colorTarget.texture);
       ValueCell.update(multiSampleCompose.values.uWeight, 1.0);
       multiSampleCompose.update();
-      b.quad(multiSampleCompose, RenderState.Constant);
+      // preparing: the first iteration as the first sample, the next as one following
+      const first = b.drawing ? sample.before === 0 : iteration === 0;
+      b.quad(multiSampleCompose, first ? RenderState.Default : RenderState.Constant);
+    } else {
+      // what the chain below reads as `compose` leaves it: the renderer (the helpers' overlay), the products
+      this.setupRenderer(ctx, props);
+      this.setSceneProducts(ctx, true);
     }
-
-    if (b.drawing) this.current.prevSampleIndex = sampleIndex;
 
     // the chain's `output` effects (`ScreenEffect.phase`) on the average, into the output target; the host's layer
     // over it (`afterChain`) goes into a copy, never into the compose target
@@ -909,9 +965,12 @@ export class IlluminationPass {
     this.setSceneProducts(ctx, b.drawing);
     // as the last chain left it: the output effects', else the samples' (encoded where the output step ran per sample,
     // the helpers' overlay drawn), not only by the colour space
-    this.setColorProduct(base, b.drawing, this.drawPass.chainLinear);
-    // a single sample on the first iteration, which is also the one rendered while the camera moves
-    const samples = iteration === 0 ? 1 : Math.ceil(offsetList.length / maxIterations);
+    const linear = effects || !b.drawing ? this.drawPass.chainLinear : this.current.multiSampleLinear;
+    this.setColorProduct(base, b.drawing, linear);
+    // a single sample on the first iteration, which is also the one rendered while the camera moves; an image's with
+    // the input of the same jitter, a canvas's one an iteration (`marking.md §3`)
+    const following = ctx.output || sample.first ? Math.ceil(offsetList.length / maxIterations) : 0;
+    const samples = iteration === 0 ? 1 : following;
     this.drawPass.drawLayer(b, ctx, 'afterChain', base, 'read-only', this.planned, true);
     this.drawPass.marking.present(b, ctx, props, {
       base,
@@ -920,7 +979,7 @@ export class IlluminationPass {
       restart: iteration === 0,
       samples,
       shading: this.markingShading,
-      transparentDepth: null,
+      ...this.getMarkingDepths(ctx, b.drawing),
       sceneTransparent: this.drawPass.isSceneTransparent(ctx.scene, props),
     });
     if (timing) graphics.timer.groupEnd('IlluminationPass.renderMultiSample');
@@ -963,11 +1022,30 @@ export class IlluminationPass {
       restart: false,
       samples: 0,
       shading: this.markingShading,
-      transparentDepth: null,
+      ...this.getMarkingDepths(ctx, true),
       sceneTransparent: this.drawPass.isSceneTransparent(ctx.scene, props),
     });
     this._products.copyFrom(this.planned);
     return true;
+  }
+
+  /**
+   * The input's depths marking reads in place of its depth pass (`MarkingPass.getSceneDepth`), those of the iterations
+   * after it too. No opaque depth where the helpers drew into it: marking would take theirs for the scene's. Preparing:
+   * of an input without a jitter (several samples read it shifted anyway)
+   */
+  private getMarkingDepths(
+    ctx: RenderContext<Camera>,
+    drawing: boolean,
+  ): Pick<MarkingPresentOptions, 'transparentDepth' | 'opaqueDepth' | 'opaqueDepthJitter'> {
+    const { current, drawPass } = this;
+    const helpersInDepth = drawing ? current.helpersInDepth : this.hasHelpers(ctx.helper);
+    const transparentDepth = drawing ? current.transparentDepthDrawn : this.transparentDepthPrepared;
+    return {
+      transparentDepth: transparentDepth ? drawPass.depthTextureTransparent : null,
+      opaqueDepth: helpersInDepth || drawPass.packedDepth ? null : drawPass.depthTextureOpaque,
+      opaqueDepthJitter: drawing ? current.inputJitter : undefined,
+    };
   }
 
   /** The products of the iteration's scene: the depths of its input (`inputFrameId`), not the image yet */
@@ -1025,8 +1103,9 @@ export class IlluminationPass {
     b.setType(this.tracing.composeTarget, type);
     b.setType(this.outputTarget, type);
     b.setType(this.transparentTarget, type);
-    // the input at most 1 (its lit colour clamped): half-float only against banding in linear light
-    this.tracing.setInputType(b, linear ? type : 'uint8');
+    // the input's color at most 1: half-float only against banding in linear light. Its shading as the image it is
+    // composed into: what a surface emits is in it, above 1
+    this.tracing.setInputType(b, linear ? type : 'uint8', type);
   }
 
   plan(b: PassBuilder, ctx: RenderContext<Camera>, props: Props): FrameProducts {
@@ -1072,6 +1151,7 @@ export class IlluminationPass {
   destroy() {
     if (!this.initialized) return;
     this.tracing.destroy();
+    this.denoise.destroy();
     this.copyRenderable.dispose();
     this.composeRenderable.dispose();
     this.multiSampleCompose.dispose();
@@ -1082,6 +1162,9 @@ export class IlluminationPass {
 
 export const ComposeSchema = {
   ...QuadSchema,
+  /** the light traced (`TracingHistory.accumulateTarget`), denoised */
+  tLight: TextureSpec('texture', 'rgba', 'float', 'nearest'),
+  /** what it lights: the tracing's input */
   tColor: TextureSpec('texture', 'rgba', 'ubyte', 'nearest'),
   tNormal: TextureSpec('texture', 'rgba', 'ubyte', 'nearest'),
   tShaded: TextureSpec('texture', 'rgba', 'ubyte', 'nearest'),
@@ -1110,9 +1193,6 @@ export const ComposeSchema = {
   /** the view's rectangle in uv (`updateBounds`): the outlines' gather stays within it */
   uBounds: { ...UniformSpec('v4'), windowRect: 'bounds' as const },
 
-  dDenoise: DefineSpec('boolean'),
-  uDenoiseThreshold: UniformSpec('f'),
-
   dOrthographic: DefineSpec('number'),
   uNear: UniformSpec('f'),
   uFar: UniformSpec('f'),
@@ -1124,6 +1204,8 @@ export const ComposeSchema = {
   uOutlineRadius: UniformSpec('i'),
   uOcclusionColor: UniformSpec('v3'),
   uTransparentBackground: UniformSpec('b'),
+  /** the renderer's, of what a surface emits (its shading has it) */
+  uExposure: UniformSpec('f'),
 
   dOcclusionEnable: DefineSpec('boolean'),
   dOutlineEnable: DefineSpec('boolean'),
@@ -1134,6 +1216,7 @@ type ComposeRenderable = ComputeRenderable<Values<typeof ComposeSchema>>;
 
 function getComposeRenderable(
   ctx: GraphicsContext,
+  lightTexture: Texture,
   colorTexture: Texture,
   normalTexture: Texture,
   shadedTexture: Texture,
@@ -1148,6 +1231,7 @@ function getComposeRenderable(
 ): ComposeRenderable {
   const values: Values<typeof ComposeSchema> = {
     ...QuadValues,
+    tLight: ValueCell.create(lightTexture),
     tColor: ValueCell.create(colorTexture),
     tNormal: ValueCell.create(normalTexture),
     tShaded: ValueCell.create(shadedTexture),
@@ -1168,9 +1252,6 @@ function getComposeRenderable(
     uTexSize: ValueCell.create(Vec2.create(colorTexture.getWidth(), colorTexture.getHeight())),
     uBounds: ValueCell.create(Vec4.create(0, 0, 1, 1)),
 
-    dDenoise: ValueCell.create(true),
-    uDenoiseThreshold: ValueCell.create(0.1),
-
     dOrthographic: ValueCell.create(0),
     uNear: ValueCell.create(1),
     uFar: ValueCell.create(10000),
@@ -1180,6 +1261,7 @@ function getComposeRenderable(
     uOutlineColor: ValueCell.create(Vec3.create(0, 0, 0)),
     uOcclusionColor: ValueCell.create(Vec3.create(0, 0, 0)),
     uTransparentBackground: ValueCell.create(false),
+    uExposure: ValueCell.create(1),
 
     dOcclusionEnable: ValueCell.create(false),
     dOutlineEnable: ValueCell.create(false),

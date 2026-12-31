@@ -7,18 +7,18 @@
 
 import { createRenderBuilder, type PassBuilder } from '../passes/pass-builder.js';
 import type { Renderer } from '@molstar/graphics/gl/renderer';
-import { createFrame } from '@molstar/graphics/gl/renderable';
+import { createFrame, LodView } from '@molstar/graphics/gl/renderable';
 import type { Scene } from '@molstar/graphics/gl/scene';
 import type { GraphicsContext } from '@molstar/graphics/gl/context';
 import { Ray3D } from '@molstar/core/math/geometry/primitives/ray3d';
 import { Mat4, Quat, Vec3 } from '@molstar/core/math/linear-algebra';
 import { degToRad, spiral2d } from '@molstar/core/math/misc';
 import { isTimingMode } from '@molstar/core/util/debug';
-import { Camera } from '../camera.js';
+import { Camera, type ICamera } from '../camera.js';
 import { cameraUnproject } from '../camera/util.js';
 import { Viewport } from '../camera/util.js';
 import type { Helper } from './helper.js';
-import { prepareLayerCulls } from '../passes/overlay.js';
+import { preparePickCull } from '../passes/overlay.js';
 import {
   type AsyncPickData,
   createAsyncPickData,
@@ -31,6 +31,7 @@ import {
   checkAsyncPickingSupport,
   AsyncPickStatus,
 } from '../passes/pick.js';
+import { Plane3D } from '@molstar/core/math/geometry/primitives/plane3d';
 import { Sphere3D } from '@molstar/core/math/geometry/primitives/sphere3d';
 
 export class RayHelper {
@@ -75,15 +76,13 @@ export class RayHelper {
     // never-reused frame token, so it can never share/collide with the main draw's frame
     // the overlay is not tested against the scene depth of the last draw: this camera is not the drawn one
     const frame = createFrame();
+    // the CPU's test is by the levels of the view drawn
+    const { occlusionTest } = renderer;
+    renderer.setOcclusionTest(null);
     // no pass open yet: GPU culling for this camera of the objects culled on the GPU
-    if (this.renderBuilder.drawing) {
-      // a ray's view asks for nothing: the objects that go by a view keep the drawn one's
-      renderer.update(camera, scene, frame, false, false);
-      renderer.prepareCullView(scene.primitives);
-      // and the overlay's and the screen layer's for their cameras of it
-      prepareLayerCulls(renderer, camera, helper, frame, true);
-    }
+    if (this.renderBuilder.drawing) preparePickCull(renderer, camera, scene, helper, frame);
     this.pickPass.render(this.renderBuilder, renderer, camera, scene, helper, frame, false);
+    renderer.setOcclusionTest(occlusionTest);
     // a page store's picks resolved before they are read (`PickPass.resolvePaged`); its kernel compiling, none picked
     this.unresolved = this.renderBuilder.drawing && !this.pickPass.resolvePaged(scene);
 
@@ -110,13 +109,14 @@ export class RayHelper {
     return { id: pickingId, position };
   }
 
-  private prepare(ray: Ray3D, cam: Camera) {
+  private prepare(ray: Ray3D, cam: Camera, eye: ICamera | undefined) {
     this.camera.far = cam.far;
     this.camera.near = cam.near;
     this.camera.fogFar = cam.fogFar;
     this.camera.fogNear = cam.fogNear;
     this.camera.forceFull = cam.forceFull;
     this.camera.scale = cam.scale;
+    setShownLevels(this.camera, cam, this.graphics.pixelRatio, eye);
     Viewport.copy(this.camera.viewport, this.viewport);
     Camera.copySnapshot(this.camera.state, { ...cam.state, mode: 'orthographic' });
 
@@ -154,15 +154,15 @@ export class RayHelper {
 
   /**
    * The pick data along `ray`; `'pending'` without synchronous reads (every call renders and reads anew, so the data is
-   * only available through `asyncIdentify`)
+   * only available through `asyncIdentify`). `eye`: an XR view's, drawn instead of `cam`'s
    */
-  identify(ray: Ray3D, cam: Camera): PickResult {
+  identify(ray: Ray3D, cam: Camera, eye?: ICamera): PickResult {
     // the backend can't read the pick targets (and render the pick variant) yet
     if (!this.buffers.supported) return;
     if (!this.intersectsScene(ray, cam.scale)) return;
     if (!this.buffers.synchronous) return 'pending';
 
-    this.prepare(ray, cam);
+    this.prepare(ray, cam, eye);
 
     if (isTimingMode) this.graphics.timer.group('RayHelper.identify');
     this.render(this.camera);
@@ -172,11 +172,11 @@ export class RayHelper {
     return this.getPickData();
   }
 
-  asyncIdentify(ray: Ray3D, cam: Camera): AsyncPickData | undefined {
+  asyncIdentify(ray: Ray3D, cam: Camera, eye?: ICamera): AsyncPickData | undefined {
     if (!this.buffers.supported) return;
     if (!this.intersectsScene(ray, cam.scale)) return;
 
-    this.prepare(ray, cam);
+    this.prepare(ray, cam, eye);
 
     if (isTimingMode) this.graphics.timer.group('RayHelper.asyncIdentify');
     this.render(this.camera);
@@ -223,9 +223,27 @@ export class RayHelper {
     this.update();
 
     if (!checkAsyncPickingSupport(this.buffers)) {
-      this.asyncIdentify = (ray, cam) =>
-        createAsyncPickData(() => (this.disposed ? undefined : this.identify(ray, cam)));
+      this.asyncIdentify = (ray, cam, eye) =>
+        createAsyncPickData(() => (this.disposed ? undefined : this.identify(ray, cam, eye)));
     }
+  }
+}
+
+/**
+ * What a ray's camera (`out`) reads ranges and levels by: the scale and the camera plane of what is shown, that is picked,
+ * not its own (of a view this narrow, along the ray). `cam`'s, or in XR a drawn `eye`'s: it follows the head, `cam` does not
+ */
+export function setShownLevels(out: Camera, cam: Camera, pixelRatio: number, eye?: ICamera) {
+  const plane = (out.levelPlane ??= Plane3D());
+  if (eye?.cullView) {
+    out.layerScale = LodView.getLayerScale(eye.cullView.projection, eye.viewport.height / pixelRatio, 0);
+    Plane3D.copy(plane, eye.cullView.cameraPlane);
+  } else {
+    out.layerScale = Camera.getLayerScale(cam, pixelRatio);
+    // the view's depth, negated
+    const v = cam.view;
+    Vec3.set(plane.normal, -v[2], -v[6], -v[10]);
+    plane.constant = -v[14];
   }
 }
 

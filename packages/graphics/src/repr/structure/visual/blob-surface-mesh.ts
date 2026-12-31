@@ -289,7 +289,7 @@ export const BlobSurfaceLevels: UnitsLevels<any> = {
 type BlobSurfaceShapeProps = Pick<
   BlobDensityProps,
   'blobSize' | 'blobMethod' | 'blobShape' | 'radiusOffset' | 'smoothness'
->;
+> & { readonly lodCoarsest?: number };
 
 /** What the GPU computes of the props: the CPU's passes, at `resolution` */
 function getGpuProps(props: BlobSurfaceShapeProps, resolution: number): BlobSurfaceGpuProps {

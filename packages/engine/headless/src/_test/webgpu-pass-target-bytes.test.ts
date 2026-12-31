@@ -9,6 +9,7 @@ import { describe, expect, it, vi } from 'vitest';
 import { now } from '@molstar/core/util/now';
 import { MarkerAction } from '@molstar/core/util/marker-action';
 import { PassTargets } from '@molstar/graphics/canvas3d/passes/pass-targets';
+import { TraceQuality } from '@molstar/graphics/canvas3d/passes/trace-quality';
 import { HeadlessPluginContext } from '@molstar/engine-headless/context';
 import { DefaultPluginSpec } from '@molstar/engine/default-spec';
 import { createWebGPUPlugin } from './webgpu-plugin.js';
@@ -38,10 +39,13 @@ async function createScene() {
     releases.set(this, release);
     scheduleRelease.call(this, release, 600_000);
   });
+  // no times of the GPU's told: one kept busy by others traces one pixel in four, into a target of its own (4 B/px)
+  const timer = vi.spyOn(TraceQuality.prototype, 'takeTimer').mockReturnValue(undefined);
   const plugin = await createWebGPUPlugin(DefaultPluginSpec(), { width: Size, height: Size });
   const dispose = () => {
     plugin.dispose();
     spy.mockRestore();
+    timer.mockRestore();
   };
   try {
     await plugin.init();
@@ -131,10 +135,11 @@ describe.skipIf(!WebGPU.module)('pass target bytes on WebGPU', () => {
           dpoit: 72,
           // + marking layer (fp16) 8, depth, mask and antialiased mask 4 each
           highlighted: 64,
-          // the tracing and illumination targets in place of the multi-sampled draw (marking kept)
-          illumination: 100,
+          // the tracing, denoise (fp16, 2 × 8) and illumination targets in place of the multi-sampled draw (marking kept),
+          // and the cells its rays are looked at by (fp32, `TraceRanges`): 9, at 1920×1080 7.4
+          illumination: 116 + 9,
           // + illumination's multi-sample compose (fp32, the running average) 16
-          illuminationMultiSample: 116,
+          illuminationMultiSample: 132 + 9,
         });
       } finally {
         dispose();

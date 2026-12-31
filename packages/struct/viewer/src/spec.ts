@@ -74,6 +74,11 @@ export interface ViewSurroundings {
   inFront(): boolean;
   /** The command menu's button, where it is in; none where there is no menu. */
   readonly commands: ReadonlyState<ShellModel['railItems']['value'][number] | undefined>;
+  /**
+   * The most a band's view may be tall, px: the size the person keeps, else the band's cap; undefined where it is in no
+   * band. Not its height now, which follows what it draws.
+   */
+  readonly mostHeight: ReadonlyState<number | undefined>;
   /** A control's name when what it opens changed out of sight. */
   changedLabel(label: string): string;
 }

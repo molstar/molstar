@@ -207,17 +207,17 @@ describe.skipIf(!WebGPU.module)('object signatures on WebGPU', () => {
         new Set([...keysOf()].filter(([k]) => !keys.has(k)).map(([, type]) => type));
       const before = keysOf();
 
-      // a signature value changed on the objects of both (meshes, spheres), an update of the cartoon only
+      // a signature value changed on the objects of both (tubes, spheres), an update of the cartoon only
       for (const repr of [cartoon, spacefill]) {
         for (const ro of repr.renderObjects)
           ValueCell.update(ro.values.uDoubleSided!, !ro.values.uDoubleSided!.ref.value);
       }
       canvas.update(cartoon);
-      expect(newTypes(before)).toEqual(new Set(['mesh']));
+      expect(newTypes(before)).toEqual(new Set(['tubes']));
 
       // the spheres' change is recorded with their own update
       canvas.update(spacefill);
-      expect(newTypes(before)).toEqual(new Set(['mesh', 'spheres']));
+      expect(newTypes(before)).toEqual(new Set(['tubes', 'spheres']));
     } finally {
       plugin.dispose();
     }

@@ -9,15 +9,18 @@ import type { Renderer } from '@molstar/graphics/gl/renderer';
 import type { Frame } from '@molstar/graphics/gl/renderable';
 import type { Scene } from '@molstar/graphics/gl/scene';
 import type { RenderTarget } from '@molstar/graphics/gl/render-target';
-import type { Camera, ICamera } from './camera.js';
+import { Camera, type ICamera } from './camera.js';
 import type { StereoCamera } from './camera/stereo.js';
 import { Viewport } from './camera/util.js';
 import type { Helper } from './helper/helper.js';
+import type { FrameOccluder } from './passes/frame-occluder.js';
 import type { PassBuilder } from './passes/pass-builder.js';
 import type { OcclusionPyramid } from '@molstar/graphics/gl/compute/cell-cull';
+import type { Texture } from '@molstar/graphics/gl/texture';
 import type { EffectPhase, EffectView } from './effects/effect.js';
 import type { ViewHistory } from './view-history.js';
 import type { EffectList } from './effects/effect-list.js';
+import type { Canvas3DProps } from './canvas3d-params.js';
 
 export type RenderContext<C extends ICamera | StereoCamera = Camera | StereoCamera> = {
   renderer: Renderer;
@@ -57,7 +60,22 @@ export type RenderContext<C extends ICamera | StereoCamera = Camera | StereoCame
    * `complete`: no draw of the depth skipped (else none is built)
    */
   occlusion?: (b: PassBuilder, camera: ICamera, complete: boolean) => OcclusionPyramid | undefined;
+  /** As `occlusion`, of the farthest back faces: illumination's thickness is culled against them */
+  backOcclusion?: BackOcclusion;
+  /**
+   * What the visible objects hide by their content (WebGPU, `HiZParams.occluderGrid`): illumination dims by its density
+   * the rays that run hidden, in place of drawing how far back everything reaches
+   */
+  occluder?: FrameOccluder;
 };
+
+/** The levels of the farthest back faces (`OcclusionPyramid.isBack`, `HiZPass.planBacks`) */
+export interface BackOcclusion {
+  /** those last built: the first phase's */
+  readonly pyramid: OcclusionPyramid | undefined;
+  /** builds those of the backs drawn so far into `packedDepth`: the second phase's, and the next frame's first's */
+  plan: (b: PassBuilder, camera: ICamera, packedDepth: Texture, complete: boolean) => OcclusionPyramid | undefined;
+}
 
 /**
  * Set canvas size taking `devicePixelRatio` into account; the drawing buffer is at least 1×1 (e.g. while the container
@@ -148,4 +166,84 @@ export function setViewFrame(
     );
   }
   return Viewport.set(out, 0, 0, width, height);
+}
+
+/**
+ * What is drawn of the view's `frame` and where, into `out` and `crop`: its part inside the drawing buffer, the camera
+ * projecting that part of the frame's frustum (`Camera.Crop`): implementations may reject a viewport outside the target
+ * (Safari's WebGPU). Not in stereo (the eyes' projections are of `camera.viewport`) or where nothing is inside: the
+ * frame as given
+ */
+export function setDrawnViewport(
+  out: Viewport,
+  crop: Camera.Crop,
+  frame: Readonly<Viewport>,
+  drawingBuffer: { readonly width: number; readonly height: number },
+  stereo: boolean,
+) {
+  const x = Math.max(frame.x, 0);
+  const y = Math.max(frame.y, 0);
+  const width = Math.min(frame.x + frame.width, drawingBuffer.width) - x;
+  const height = Math.min(frame.y + frame.height, drawingBuffer.height) - y;
+  Viewport.set(out, x, y, width, height);
+  if (width > 0 && height > 0 && !stereo && !Viewport.equals(out, frame)) {
+    Camera.setCrop(crop, frame.width, frame.height, x - frame.x, y - frame.y);
+  } else {
+    Viewport.copy(out, frame);
+    crop.enabled = false;
+  }
+  return out;
+}
+
+/** What `poll` gives once no longer `'pending'`, asked a frame apart */
+export function untilPolled<T>(poll: () => T | 'pending'): Promise<T> {
+  return new Promise((resolve) => {
+    const check = () => {
+      const result = poll();
+      if (result !== 'pending') return resolve(result as T);
+      requestAnimationFrame(check);
+    };
+    check();
+  });
+}
+
+/** The window's frames; without one (Node) a turn of the event loop each */
+export const requestAnimationFrame =
+  typeof window !== 'undefined'
+    ? window.requestAnimationFrame
+    : (f: (time: number) => void) => setImmediate(() => f(Date.now())) as unknown as number;
+export const cancelAnimationFrame =
+  typeof window !== 'undefined'
+    ? window.cancelAnimationFrame
+    : (handle: number) => clearImmediate(handle as unknown as NodeJS.Immediate);
+
+/** The page's background behind a transparent canvas: a checkerboard where the props ask for one */
+export function syncCanvasBackground(canvas: HTMLCanvasElement | undefined, canvasProps: Canvas3DProps) {
+  // A HeadlessPluginContext has no HTML canvas to style.
+  if (!canvas) return;
+  if (canvasProps.transparentBackground && canvasProps.checkeredTransparentBackground) {
+    Object.assign(canvas.style, {
+      'background-image':
+        'linear-gradient(45deg, lightgrey 25%, transparent 25%, transparent 75%, lightgrey 75%, lightgrey), linear-gradient(45deg, lightgrey 25%, transparent 25%, transparent 75%, lightgrey 75%, lightgrey)',
+      'background-size': '60px 60px',
+      'background-position': '0 0, 30px 30px',
+    });
+  } else {
+    Object.assign(canvas.style, {
+      'background-image': '',
+      'background-size': '',
+      'background-position': '',
+    });
+  }
+}
+
+/** `promise`, rejecting with the reason of `signal` where that aborts before */
+export function untilAborted<T>(promise: Promise<T>, signal?: AbortSignal): Promise<T> {
+  if (!signal) return promise;
+  return new Promise<T>((resolve, reject) => {
+    const abort = () => reject(signal.reason);
+    if (signal.aborted) return abort();
+    signal.addEventListener('abort', abort, { once: true });
+    promise.then(resolve, reject).finally(() => signal.removeEventListener('abort', abort));
+  });
 }

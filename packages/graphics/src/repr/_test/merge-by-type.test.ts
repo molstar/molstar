@@ -210,7 +210,7 @@ describe('mergeRenderObjectsByType', () => {
       'clippingType',
       'wiggleType',
     ];
-    const notRead = ['markerType', 'uColorIndexType', 'uSizeIndexType'];
+    const notRead = ['markerType', 'tSiteType', 'uColorIndexType', 'uSizeIndexType'];
     expect(
       Object.keys(values)
         .filter((k) => k.endsWith('Type') && !/^d[A-Z]/.test(k))

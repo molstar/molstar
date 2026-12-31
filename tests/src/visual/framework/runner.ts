@@ -236,6 +236,15 @@ export class VisualTestRunner {
       }
       result.status = 'error';
       result.errors.push(e instanceof Error ? `${e.message}\n${e.stack}` : String(e));
+      // the cases after get new canvases: the shared ones may stay broken (in debug mode a program that failed to
+      // compile throws in every frame)
+      if (!test.isolate) {
+        try {
+          this.dispose();
+        } catch (e) {
+          result.errors.push(`canvases not disposed: ${e}`);
+        }
+      }
     } finally {
       instances.dispose();
     }
@@ -261,9 +270,13 @@ export class VisualTestRunner {
   }
 
   dispose() {
-    if (this.reference && this.reference !== this.target) this.reference.dispose();
-    this.target?.dispose();
+    const { target, reference } = this;
     this.target = this.reference = undefined;
+    try {
+      if (reference !== target) reference?.dispose();
+    } finally {
+      target?.dispose();
+    }
   }
 
   constructor(private readonly options: RunOptions) {

@@ -23,6 +23,7 @@ import {
   ValueSpec,
   type GlobalDefineValues,
   type GlobalDefines,
+  createGlobalDefineValues,
   GlobalDefineSchema,
 } from './schema.js';
 import { DirectVolumeShaderCode } from '../shader-code.js';
@@ -103,9 +104,7 @@ export function DirectVolumeRenderable(
   const renderValues: DirectVolumeValues & InternalValues & GlobalDefineValues = {
     ...values,
     uObjectId: ValueCell.create(id),
-    dLightCount: ValueCell.create(globals.dLightCount),
-    dColorMarker: ValueCell.create(globals.dColorMarker),
-    dLinearColor: ValueCell.create(globals.dLinearColor),
+    ...createGlobalDefineValues(globals),
   };
   const shaderCode = DirectVolumeShaderCode;
   const renderItem = ctx.createGraphicsRenderItem(

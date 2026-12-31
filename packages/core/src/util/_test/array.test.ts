@@ -15,7 +15,6 @@ import {
   arrayStats,
   filterInPlace,
   getSharedSerial,
-  isSharedSerial,
   range,
 } from '../array.js';
 
@@ -67,16 +66,5 @@ describe('getSharedSerial', () => {
     expect(Array.from(a)).toEqual([0, 1, 2, 3, 4]);
     // a view of the same array where it is long enough
     expect(getSharedSerial(10).buffer).toBe(b.buffer);
-  });
-
-  it('tells its views from other arrays', () => {
-    const a = getSharedSerial(8);
-    expect(isSharedSerial(a)).toBe(true);
-    expect(isSharedSerial(getSharedSerial(0))).toBe(true);
-    // not from the start, a copy, another type
-    expect(isSharedSerial(a.subarray(2))).toBe(false);
-    expect(isSharedSerial(a.slice())).toBe(false);
-    expect(isSharedSerial(Uint32Array.from([0, 1, 2]))).toBe(false);
-    expect(isSharedSerial([0, 1, 2])).toBe(false);
   });
 });

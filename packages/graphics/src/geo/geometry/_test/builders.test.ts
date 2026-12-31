@@ -12,7 +12,7 @@ import { CylindersBuilder } from '../cylinders/cylinders-builder.js';
 import { CylinderStride } from '../cylinders/cylinders.js';
 import { perVertexCylinders, perVertexLines } from './item-vertices.js';
 import { LineStride } from '../lines/lines.js';
-import { BoxItems, createItemIndexArray, LineItems } from '../../../gl/quad-indices.js';
+import { createItemIndexArray, LineItems, QuadItems } from '../../../gl/quad-indices.js';
 import { LinesBuilder } from '../lines/lines-builder.js';
 import { MeshBuilder } from '../mesh/mesh-builder.js';
 import { addSphere } from '../mesh/builder/sphere.js';
@@ -61,8 +61,8 @@ function cylinders(n: number, initialCount: number, chunkSize: number) {
       hash(v.scale, vertexCount),
       hash(v.cap, vertexCount),
       hash(v.mapping, vertexCount * 3),
-      // the shared box indices are the indices cylinders had
-      hash(createItemIndexArray(c.cylinderCount, BoxItems), c.cylinderCount * 12),
+      // the shared quad indices
+      hash(createItemIndexArray(c.cylinderCount, QuadItems), c.cylinderCount * 6),
     ],
     capacity: c.cylinderData.ref.value.array.length / CylinderStride,
   };
@@ -146,7 +146,7 @@ describe('geometry builders', () => {
   it.each(sizes)('cylinders, %s estimate', (_, initialCount, chunkSize) => {
     const { counts, buffers } = cylinders(1000, initialCount, chunkSize);
     expect(counts).toEqual([1000]);
-    expect(buffers).toEqual(['d2d2e5d', 'c0c0e6e9', 'c95dcf05', '90fbc9d9', 'c8acd315', '792a8d45', '5251c38d']);
+    expect(buffers).toEqual(['d2d2e5d', 'c0c0e6e9', 'c95dcf05', '90fbc9d9', 'c8acd315', '792a8d45', 'e2285895']);
   });
 
   it.each(sizes)('lines, %s estimate', (_, initialCount, chunkSize) => {

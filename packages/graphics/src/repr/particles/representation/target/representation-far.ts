@@ -9,14 +9,14 @@ import { OrderedSet } from '@molstar/core/data/int';
 import type { Frustum3D } from '@molstar/core/math/geometry/primitives/frustum3d';
 import type { Plane3D } from '@molstar/core/math/geometry/primitives/plane3d';
 import { Mat4 } from '@molstar/core/math/linear-algebra/3d/mat4';
-import { type RuntimeContext, Task } from '@molstar/core/task';
+import { type RuntimeContext, Scheduler, Task } from '@molstar/core/task';
 import { now } from '@molstar/core/util/now';
 import { ValueCell } from '@molstar/core/util/value-cell';
+import type { Clip } from '@molstar/core/util/clip';
+import { BaseGeometry } from '@molstar/graphics/geo/geometry/base';
 import type { GraphicsContext } from '@molstar/graphics/gl/context';
 import type { LodView } from '@molstar/graphics/gl/renderable';
-import { MergedWantsTimes } from '@molstar/graphics/gl/renderable/merged-wants';
 import type { LodLevelsValue } from '@molstar/graphics/geo/geometry/lod-levels';
-import { DefaultMeshLodLevels } from '@molstar/graphics/geo/geometry/mesh/mesh-levels';
 import type { Theme } from '@molstar/graphics/theme/theme';
 import type { ParticleList, ParticleTarget } from '@molstar/model/model/particles/particle-list';
 import type { Loci as ModelLoci } from '@molstar/model/model/loci';
@@ -24,19 +24,16 @@ import { LevelsOnDemandTimes } from '../../../levels-on-demand.js';
 import type { MarkHistory } from '../../../mark-history.js';
 import type { MergeableEntry, MergedEntry } from '../../../merged.js';
 import type { Representation } from '../../../representation.js';
-import { adjustBlobSurfaceResolution } from '../../../structure/visual/util/blob-surface.js';
-import { getSurfaceBytes, SurfaceLevelError } from '../../../structure/visual/util/surface-levels.js';
-import { BlobSurfaceTargetLevelGrids } from './blob-surface.js';
 import {
   createTargetVisual,
   type ParticleTargetProps,
   type ParticleTargetRepresentationProps,
   type TargetVisual,
 } from './common.js';
-import { TargetFarOnly } from './geometry.js';
+import { createWantedLevels, getNearProps, isCartoon } from './far-levels.js';
+import { createLateTell } from './late-tell.js';
 import type { TargetLayers } from './layers.js';
-import { GaussianSurfaceTargetLevelGrids } from './gaussian-surface.js';
-import { MolecularSurfaceTargetLevelGrids } from './molecular-surface.js';
+import { createNearChunks, getNearBytes, isNearGroup } from './near-chunks.js';
 import {
   getNearIndices,
   getNearRegion,
@@ -55,25 +52,22 @@ import {
   type TargetUpdateQueue,
 } from './representation-entries.js';
 import { setTargetFarStandIn } from './surface-levels.js';
+import { TargetBatchTimes } from './target-batches.js';
 
-/** the merged group of targets drawn as their far octahedron alone (`farOnly`) */
+/** the merged group of targets drawn as their far level alone (`farOnly`) */
 export const FarGroup = 'far';
-/** the merged group of far-only targets' surfaces once made (`farOnly`) */
-const NearGroup = 'near';
-/**
- * the far-only targets' surfaces merged by this many a group (`NearGroup` and a chunk): a target made, or let go,
- * merges its chunk again alone, not every surface made (a cell's thousands, their copies millions)
- */
-const NearChunkTargets = 64;
 /** a far-only bucket's region made again where its radius is past the view's by this much (`tellFarView`) */
 const NearShrink = 2;
-/** a near copy's bytes counted against `lodNearMemory` with its surface's (its transform and its instance's data) */
-const NearCopyBytes = 80;
-export const isNearGroup = (group: string | undefined) => group !== undefined && group.startsWith(NearGroup);
-/** how far before its far level's start a far-only target's surface is made: times that start */
-export const FarMakeAhead = 2;
-/** how long a batch of far-only targets' surfaces is made before what is made is drawn (ms) */
-const FarCommitMs = 250;
+/**
+ * How long far-only targets' surfaces are made before what is made is drawn (ms), with octahedra to replace and with
+ * coarser surfaces alone: their groups are merged again for it, a quarter of a second for a cell's near targets, longer
+ * than most are made
+ */
+const FarDrawMs = 250;
+const FarRefineMs = 1000;
+
+/** the values of what is drawn by another object (`MergedWants.finestValues`) */
+const NotDrawn = { drawCount: ValueCell.create(0) };
 
 /** what the far stage reads of the representation's state, and what it calls back into */
 export interface TargetFarStageHost {
@@ -107,6 +101,13 @@ export interface TargetFarStageHost {
 
 export type TargetFarStage = ReturnType<typeof createTargetFarStage>;
 
+interface FarTarget {
+  readonly target: ParticleTarget;
+  readonly indices: OrderedSet<number>;
+  readonly props: ParticleTargetProps;
+}
+type FarTargets = Map<number, FarTarget>;
+
 export function createTargetFarStage(host: TargetFarStageHost) {
   const { materialId, targetVisuals, levelWants, levelMarks } = host;
   const { commitLevels, told, serialize, withClip, nearPad, toVisualLayers } = host;
@@ -119,12 +120,16 @@ export function createTargetFarStage(host: TargetFarStageHost) {
    * `NearGroup`) without the octahedron. Kept within the memory of `lodNearMemory`; over it the ones no view drew near
    * for `LevelsOnDemandTimes.letGoCooldownMs` let go, the longest ago first, their octahedra standing in again
    * (`letGoFar`). Why: a list of many targets far away (a cell) makes no surface it does not draw, nor keeps all it
-   * drew on the way
+   * drew on the way. A cartoon drawn as a mesh (a backend without tubes) the same, its coarsest grid the octahedron's
+   * place (`CartoonMeshPart`; below, a target's octahedron is that too): what stands in is a cartoon, the finer grids
+   * most of what it costs to make
    */
-  const farOnly = new Map<
-    number,
-    { target: ParticleTarget; indices: OrderedSet<number>; props: ParticleTargetProps }
-  >();
+  let farOnly: FarTargets = new Map();
+  /**
+   * the far-only targets of an update under way, `farOnly` once it ends well (`endUpdate`). Why apart: what draws
+   * meanwhile, or on where it fails, is of the ones before
+   */
+  let farNext: FarTargets | undefined;
   /** the targets of `farOnly` a view drew near, their surfaces made (kept over updates of the same mapping) */
   const farMade = new Set<number>();
   /** when a view last drew a copy of a made target near (`farMade`), by the time it told (`farTold`) */
@@ -132,60 +137,30 @@ export function createTargetFarStage(host: TargetFarStageHost) {
   let farTold = 0;
   let farLetGoTimer: ReturnType<typeof setTimeout> | undefined;
   let farLetGoSoon: ReturnType<typeof setTimeout> | undefined;
-  const farPending = new Set<number>();
+  /** the targets views want made: how far the nearest copy was as told last (exact past the finest level), and when */
+  const farPending = new Map<number, { distance: number; told: number }>();
+  /** `farPending`'s targets, the next one last; none: more told since (`takeFar`) */
+  let farOrder: number[] | undefined;
+  /** the targets whose surface failed, not wanted again till the list's next update */
+  const farFailed = new Set<number>();
+  /** how many wait for what is wanted (`whenFarMade`), and till when what one waited for is kept: nothing is let go then */
+  let farWaiting = 0;
+  let farWaitedTill = -Infinity;
+  /**
+   * made, not drawn yet (`drawFar`): their octahedra stand in till then. No update of the list leaves any
+   * (`endUpdate`, `updateClip`)
+   */
+  const farUndrawn = new Set<number>();
+  /** whether some were made, new or finer, since what is made was last drawn; when that was */
+  let farChanged = false;
+  let farDrawnAt = -Infinity;
+  /** the surfaces made so far (`MergedWants.madeCount`) */
+  let farMadeCount = 0;
   let farMapping: unknown;
   let farMaking: Promise<void> | undefined;
   const nearKey = (id: number) => -1 - id;
-  const farProps = new WeakMap<ParticleTargetProps, ParticleTargetProps>();
-  function getFarProps(props: ParticleTargetProps) {
-    let p = farProps.get(props);
-    if (!p) farProps.set(props, (p = { ...props, [TargetFarOnly]: true } as ParticleTargetProps));
-    return p;
-  }
-  /**
-   * A far-only target's surface from its level `level` on (0 its finest, `j` its grid `j - 1`'s: `getNearGrids`), the
-   * finer ones not made
-   */
-  const nearPropsByLevel = new WeakMap<ParticleTargetProps, ParticleTargetProps[]>();
-  function getNearProps(props: ParticleTargetProps, level: number) {
-    let byLevel = nearPropsByLevel.get(props);
-    if (!byLevel) nearPropsByLevel.set(props, (byLevel = []));
-    let p = byLevel[level];
-    if (!p) {
-      const grid = level > 0 ? getNearGrids(props)[level - 1] : undefined;
-      p = {
-        ...props,
-        [TargetFarOnly]: 'near',
-        ...(grid !== undefined ? { resolution: grid, adjustResolution: false } : {}),
-      } as ParticleTargetProps;
-      byLevel[level] = p;
-    }
-    return p;
-  }
-  /** a far-only target's grids coarser than its finest (`setTargetSurfaceLevels`: of at least twice its spacing) */
-  function getNearGrids(props: ParticleTargetProps) {
-    const p = props as unknown as {
-      type: string;
-      resolution: number;
-      adjustResolution?: boolean;
-      blobSize: number;
-      blobMethod: never;
-      blobShape: never;
-    };
-    const grids =
-      p.type === 'blob-surface'
-        ? BlobSurfaceTargetLevelGrids
-        : p.type === 'molecular-surface'
-          ? MolecularSurfaceTargetLevelGrids
-          : GaussianSurfaceTargetLevelGrids;
-    const finest =
-      p.type === 'blob-surface' && p.adjustResolution ? adjustBlobSurfaceResolution(p.resolution, p) : p.resolution;
-    return grids.filter((g) => g >= 2 * finest).slice(0, DefaultMeshLodLevels - 2);
-  }
-  /**
-   * A far-only target's levels it is told by, each `FarMakeAhead` times its own start: its finest, its grids' starting
-   * before its far level (`getNearGrids`), its far level (the last). The level a view draws a copy at the one made
-   */
+  const nearChunks = createNearChunks();
+  /** the far-only targets' levels they are told by (`createWantedLevels`) */
   const farLevelsOf = new Map<number, LodLevelsValue>();
   function getFarLevels(id: number) {
     let levels = farLevelsOf.get(id);
@@ -194,27 +169,7 @@ export function createTargetFarStage(host: TargetFarStageHost) {
     const own = values?.lodLevels?.ref.value;
     const info = farOnly.get(id);
     if (!own || own.length !== 2 || !info) return undefined;
-    const far = own[1][0];
-    const tolerance = (info.props as { lodTolerance?: number }).lodTolerance ?? 0;
-    const starts = [0];
-    if (tolerance > 0) {
-      for (const g of getNearGrids(info.props)) {
-        const start = (SurfaceLevelError * g) / tolerance;
-        if (start < far) starts.push(start);
-      }
-    }
-    // as many levels for every target (a merged object's members' own ranges of one count): none before the far one
-    while (starts.length < DefaultMeshLodLevels - 1) starts.push(far);
-    starts.push(far);
-    const value = starts.map((start, j) => [
-      start * FarMakeAhead,
-      j + 1 < starts.length ? starts[j + 1] * FarMakeAhead : Infinity,
-      0,
-      1,
-      1,
-      0,
-    ]) as unknown as LodLevelsValue[0][];
-    levels = Object.assign(value, { pixelSize: own.pixelSize, ranges: true, fade: 0 }) as LodLevelsValue;
+    levels = createWantedLevels(own, info.props);
     farLevelsOf.set(id, levels);
     return levels;
   }
@@ -224,13 +179,16 @@ export function createTargetFarStage(host: TargetFarStageHost) {
   const farBuilt = new Map<number, number>();
   const farWanted = new Map<number, number>();
   /**
-   * a far-only target's octahedron standing in before its far level while its surface is not made; not while its
+   * a far-only target's octahedron standing in before its far level while its surface is not drawn; not while its
    * surface is of another region than the view's (made again for it): drawn over that surface, all its copies'
    */
   function setFarStandIn(id: number) {
+    // one made before the list was given another type
+    if (!(farNext ?? farOnly).has(id)) return false;
     const values = targetVisuals.get(id)?.renderObject?.values as { lodLevels?: ValueCell<LodLevelsValue> } | undefined;
     if (!values?.lodLevels) return false;
-    return setTargetFarStandIn(values as { lodLevels: ValueCell<LodLevelsValue> }, !farMade.has(id));
+    const isDrawn = farMade.has(id) && !farUndrawn.has(id);
+    return setTargetFarStandIn(values as { lodLevels: ValueCell<LodLevelsValue> }, !isDrawn);
   }
   function farWritten() {
     const suffix = `|${FarGroup}`;
@@ -240,28 +198,71 @@ export function createTargetFarStage(host: TargetFarStageHost) {
       if (drawCount) ValueCell.update(drawCount, drawCount.ref.value);
     }
   }
-  function wantFar(ids: readonly number[], levels?: readonly number[]) {
+  function wantFar(ids: readonly number[], levels: readonly number[], distances: readonly number[]) {
     for (let i = 0, il = ids.length; i < il; ++i) {
       const id = ids[i];
-      if (!farOnly.has(id)) continue;
-      const level = levels ? levels[i] : (farWanted.get(id) ?? 0);
+      if (!farOnly.has(id) || farFailed.has(id)) continue;
+      const level = levels[i];
       const wanted = farWanted.get(id);
       if (wanted === undefined || level < wanted) farWanted.set(id, level);
       const built = farBuilt.get(id);
-      if (built === undefined || level < built) farPending.add(id);
+      if (built !== undefined && level >= built) continue;
+      farPending.set(id, { distance: distances[i], told: farTold });
+      farOrder = undefined;
     }
-    if (farPending.size > 0 && !farMaking && !host.isDestroyed()) {
-      farMaking = serialize(Task.create('ParticleTargetRepresentation far', makeFar))
-        .run()
-        .finally(() => {
-          farMaking = undefined;
-          if (farPending.size > 0) wantFar([]);
-        });
+    startFar();
+  }
+  function startFar() {
+    if (farPending.size === 0 || farMaking || host.isDestroyed()) return;
+    farMaking = makeFar().finally(() => {
+      farMaking = undefined;
+      // told as it ended
+      startFar();
+      letGoFar();
+    });
+  }
+  /**
+   * What the views want made, a turn at a time (`makeFarTurn`), each a task of its own in the list's queue
+   * (`serialize`). Why not one that pauses: an update of the list, its theme or its clip, and the copies come near
+   * meanwhile (`remakeFar`) wait for it, frames drawn without them
+   */
+  async function makeFar() {
+    farDrawnAt = -Infinity;
+    while ((farPending.size > 0 || farChanged) && !host.isDestroyed()) {
+      await serialize(Task.create('ParticleTargetRepresentation far', makeFarTurn)).run();
+      // the event loop let go on: frames, input
+      await Scheduler.immediatePromise();
+    }
+  }
+  /**
+   * the next target to be made, not pending any more: those drawn by their octahedra alone before those made again
+   * finer, the nearest first; one no view told for a while dropped
+   */
+  function takeFar() {
+    farOrder ??= [...farPending.keys()].sort(
+      (a, b) =>
+        Number(farMade.has(b)) - Number(farMade.has(a)) || farPending.get(b)!.distance - farPending.get(a)!.distance,
+    );
+    for (;;) {
+      const id = farOrder.pop();
+      if (id === undefined) return undefined;
+      const pending = farPending.get(id);
+      if (!pending) continue;
+      farPending.delete(id);
+      // (told by no view, for one that held it: not once let go, whoever waits)
+      const isWanted =
+        pending.told === -Infinity
+          ? farHeld > 0
+          : isFarKept() || farTold - pending.told <= LevelsOnDemandTimes.letGoCooldownMs;
+      if (isWanted) return id;
+      const built = farBuilt.get(id);
+      if (built === undefined) farWanted.delete(id);
+      else farWanted.set(id, built);
     }
   }
   /** a far-only target's surface from `level` on (`getNearProps`) as its near visual, entered with the others' */
   async function makeNear(runtime: RuntimeContext, list: ParticleList, id: number, level: number) {
-    const info = farOnly.get(id);
+    const info = (farNext ?? farOnly).get(id);
     if (!info) return undefined;
     const key = nearKey(id);
     let visual = targetVisuals.get(key);
@@ -269,9 +270,10 @@ export function createTargetFarStage(host: TargetFarStageHost) {
       visual = createTargetVisual(id, materialId, host.getGraphics());
       targetVisuals.set(key, visual);
     }
-    // the copies within the region of its bucket's others, else the view's
+    // the copies within the region of its bucket's others, else the view's; a cartoon's all (`FarBucket`), an update's
+    // too (`endUpdate`)
     getFarBuckets();
-    const bucket = getFarBucket(id);
+    const bucket = farNext ? undefined : getFarBucket(id);
     let region: NearRegion = 'all';
     if (bucket) {
       if (bucket.region === undefined) {
@@ -294,48 +296,74 @@ export function createTargetFarStage(host: TargetFarStageHost) {
     if (!ro) return undefined;
     applyState(ro, host.getState());
     visual.setTransform(host.getState().transform);
-    return { visual, renderObject: ro, group: getNearGroup(id), id, level: host.getLevelCount() - 1 } as TargetEntry;
+    return {
+      visual,
+      renderObject: ro,
+      group: nearChunks.getGroup(id, ro.values),
+      id,
+      level: host.getLevelCount() - 1,
+    } as TargetEntry;
   }
-  /** the surfaces of the far-only targets a view wants, drawn a batch at a time (`FarCommitMs`) */
-  async function makeFar(runtime: RuntimeContext) {
+  /** a turn (`TargetBatchTimes.turnMs`, a target at least) of `makeFar`: what is made drawn once in a while (`FarDrawMs`) */
+  async function makeFarTurn(runtime: RuntimeContext) {
     const list = host.getDrawn();
-    let last = now();
-    let changed = false;
+    if (!list) {
+      farPending.clear();
+      farChanged = false;
+      return;
+    }
     const layers = getStateLayers(host.getState());
-    const commit = () => {
-      commitLevels();
-      farWritten();
-      told();
-      changed = false;
-      last = now();
-    };
-    for (const id of [...farPending]) {
-      farPending.delete(id);
-      if (host.isDestroyed() || !list || host.getDrawn() !== list) return;
+    const start = now();
+    do {
+      const id = takeFar();
+      if (id === undefined) break;
       if (!farOnly.has(id)) continue;
       // from the finest level a view wants on; made again finer (its coarser levels again too: cheaper than its finest)
       const level = farWanted.get(id) ?? 0;
       const built = farBuilt.get(id);
       if (built !== undefined && built <= level) continue;
-      const entry = await makeNear(runtime, list, id, level);
+      let entry: TargetEntry | undefined;
+      try {
+        entry = await makeNear(runtime, list, id, level);
+      } catch (e) {
+        // the others made; its octahedron, or its coarser surface, drawn on
+        console.error(e);
+        farFailed.add(id);
+        continue;
+      }
       if (host.isDestroyed() || host.getDrawn() !== list) return;
       if (!entry) continue;
+      farMadeCount += 1;
       farBuilt.set(id, level);
       levelMarks.replay((l, a) => entry.visual.mark(l as ModelLoci, a));
       if (layers) entry.visual.setLayers(toVisualLayers(layers));
-      if (farMade.has(id)) {
-        const i = host.getBaseEntries().findIndex((e) => e.id === id && isNearGroup(e.group));
-        if (i >= 0) host.getBaseEntries()[i] = entry;
-        else host.getBaseEntries().push(entry);
-      } else {
-        farMade.add(id);
-        host.getBaseEntries().push(entry);
-      }
-      setFarStandIn(id);
-      changed = true;
-      if (now() - last > FarCommitMs) commit();
+      const entries = host.getBaseEntries();
+      const i = farMade.has(id) ? entries.findIndex((e) => e.id === id && isNearGroup(e.group)) : -1;
+      if (i >= 0) entries[i] = entry;
+      else entries.push(entry);
+      if (!farMade.has(id)) farUndrawn.add(id);
+      farMade.add(id);
+      farChanged = true;
+    } while (now() - start < TargetBatchTimes.turnMs);
+    const drawMs = farUndrawn.size > 0 ? FarDrawMs : FarRefineMs;
+    if (farChanged && (farPending.size === 0 || now() - farDrawnAt > drawMs)) {
+      drawFar(isFarOverMemory() ? dropUnseen() : undefined);
+      farDrawnAt = now();
     }
-    if (changed) commit();
+  }
+  /** what is made, and without what was let go (`dropped`, its objects' ids), drawn: its octahedra stand in no more */
+  function drawFar(dropped?: ReadonlySet<number>) {
+    if (dropped && dropped.size > 0) {
+      host.setBaseEntries(
+        host.getBaseEntries().filter((e) => !(isNearGroup(e.group) && dropped.has(e.renderObject.id))),
+      );
+    }
+    farChanged = false;
+    farUndrawn.clear();
+    commitLevels();
+    for (const id of farMade) setFarStandIn(id);
+    farWritten();
+    told();
   }
   /**
    * The far-only targets' surfaces are of their copies near the view alone (`near-copies.ts`), as a finer level's
@@ -343,7 +371,8 @@ export function createTargetFarStage(host: TargetFarStageHost) {
    * every small one's): a bucket's region its visuals are of (none: none made), the latest view's, whether that view is
    * within the region (`valid`: else their surfaces made again of the view's region's copies at once, the old ones
    * drawn meanwhile: copies only now near without one till then) and well within (`fresh`: else made again, not
-   * urgently)
+   * urgently). Not the cartoons: a near one is of all its copies, as a mesh of every grid is. Why: a molecule's copies
+   * with a trace are few, and a view that jumps finds each drawn
    */
   type FarBucket = {
     ids: number[];
@@ -355,13 +384,16 @@ export function createTargetFarStage(host: TargetFarStageHost) {
   };
   const farBuckets = new Map<number, FarBucket>();
   const farBucketOf = new Map<number, number>();
-  let farRemaking = false;
+  let farRemaking: Promise<void> | undefined;
+  /** how many hold every cartoon at its finest (`holdFinest`) */
+  let farHeld = 0;
   let farRemakeTimer: ReturnType<typeof setTimeout> | undefined;
   const farTransform = Mat4.identity();
   /** the buckets of the far-only targets (`FarBucket`), made once a view is told of them */
   function getFarBuckets() {
     if (farBuckets.size > 0 || farOnly.size === 0) return farBuckets;
-    for (const id of farOnly.keys()) {
+    for (const [id, info] of farOnly) {
+      if (isCartoon(info.props)) continue;
       const levels = getFarLevels(id);
       const start = levels?.[levels.length - 1][0];
       if (!(start! > 0)) continue;
@@ -408,7 +440,7 @@ export function createTargetFarStage(host: TargetFarStageHost) {
       // made again too where the view's region is much smaller than the one held (a view zoomed out: its copies far)
       bucket.fresh =
         bucket.region === 'all'
-          ? !bounded
+          ? bucket.view === 'all'
           : within(bucket.region, NearFresh) &&
             !(bounded && bucket.view !== 'all' && bucket.region.radius > bucket.view.radius * NearShrink);
       // not as the frame is culled: after it (`scheduleFarRemake`)
@@ -417,10 +449,6 @@ export function createTargetFarStage(host: TargetFarStageHost) {
       if (!bucket.fresh) stale = true;
     }
     if (urgent || stale) scheduleFarRemake(urgent);
-  }
-  function setFarStandIns() {
-    for (const id of farMade) setFarStandIn(id);
-    farWritten();
   }
   function scheduleFarRemake(urgent: boolean) {
     if (host.isDestroyed() || farRemakeTimer !== undefined) return;
@@ -435,22 +463,17 @@ export function createTargetFarStage(host: TargetFarStageHost) {
   }
   /** the made far-only targets' surfaces of the copies about the view now, by bucket; one with none there let go */
   function remakeFar() {
-    if (farRemaking || host.isDestroyed()) return;
-    const buckets: FarBucket[] = [];
-    for (const bucket of farBuckets.values()) {
-      if (bucket.region !== undefined && bucket.view !== undefined && (!bucket.valid || !bucket.fresh)) {
-        buckets.push(bucket);
-      }
-    }
-    if (buckets.length === 0) return;
-    farRemaking = true;
+    const isStale = ({ region, view, valid, fresh }: FarBucket) =>
+      region !== undefined && view !== undefined && (!valid || !fresh);
+    if (farRemaking || host.isDestroyed() || ![...farBuckets.values()].some(isStale)) return;
     const task = Task.create('ParticleTargetRepresentation far copies', async (runtime) => {
       const list = host.getDrawn();
       if (!list || host.isDestroyed()) return;
       Mat4.copy(farTransform, host.getState().transform);
       const layers = getStateLayers(host.getState());
       const dropped = new Set<number>();
-      for (const bucket of buckets) {
+      // (the buckets of now: an update before this has others)
+      for (const bucket of [...farBuckets.values()].filter(isStale)) {
         const region = bucket.view!;
         for (const id of bucket.ids) {
           if (!farMade.has(id)) continue;
@@ -481,54 +504,29 @@ export function createTargetFarStage(host: TargetFarStageHost) {
         bucket.valid = true;
         bucket.fresh = true;
       }
-      if (dropped.size > 0) {
-        host.setBaseEntries(
-          host.getBaseEntries().filter((e) => !(isNearGroup(e.group) && dropped.has(e.renderObject.id))),
-        );
-      }
-      commitLevels();
-      setFarStandIns();
-      told();
+      drawFar(dropped);
     });
-    serialize(task)
+    farRemaking = serialize(task)
       .run()
       .catch(() => {})
       .finally(() => {
-        farRemaking = false;
+        farRemaking = undefined;
         let left = false;
         for (const bucket of farBuckets.values())
           if (bucket.region !== undefined && (!bucket.valid || !bucket.fresh)) left = true;
         if (!host.isDestroyed() && left) scheduleFarRemake(false);
       });
   }
-  /** a far-only target's chunk of `NearChunkTargets` (`getNearGroup`), filled in the order made */
-  const nearChunkOf = new Map<number, number>();
-  const nearChunkSizes: number[] = [];
-  function getNearGroup(id: number) {
-    let chunk = nearChunkOf.get(id);
-    if (chunk === undefined) {
-      chunk = 0;
-      while ((nearChunkSizes[chunk] ?? 0) >= NearChunkTargets) ++chunk;
-      nearChunkSizes[chunk] = (nearChunkSizes[chunk] ?? 0) + 1;
-      nearChunkOf.set(id, chunk);
-    }
-    return `${NearGroup}${chunk}`;
-  }
-  function freeNearChunk(id: number) {
-    const chunk = nearChunkOf.get(id);
-    if (chunk === undefined) return;
-    nearChunkOf.delete(id);
-    nearChunkSizes[chunk] -= 1;
-  }
   /** a made far-only target's surface let go, its octahedron standing in again */
   function dropFar(id: number) {
-    freeNearChunk(id);
+    nearChunks.free(id);
     farBuilt.delete(id);
     farWanted.delete(id);
     const key = nearKey(id);
     targetVisuals.get(key)?.destroy();
     targetVisuals.delete(key);
     farMade.delete(id);
+    farUndrawn.delete(id);
     farSeen.delete(id);
     setFarStandIn(id);
   }
@@ -541,42 +539,44 @@ export function createTargetFarStage(host: TargetFarStageHost) {
     }
     return bytes;
   }
-  /** a made far-only target's surface and its near copies (`NearCopyBytes`), against `lodNearMemory` */
-  function getNearBytes(values: object) {
-    const copies = (values as { instanceCount?: ValueCell<number> }).instanceCount?.ref.value ?? 0;
-    return getSurfaceBytes(values as never) + copies * NearCopyBytes;
-  }
   function getFarMemory() {
     const memory = (host.getProps().structure as { lodNearMemory?: number }).lodNearMemory ?? 0;
     return memory * 1024 * 1024;
   }
-  function isFarOverMemory() {
+  /** whether nothing wanted or made is dropped, whatever the memory: held, waited for, or just now */
+  const isFarKept = () => farHeld > 0 || farWaiting > 0 || now() < farWaitedTill;
+  function hasFarOverMemory() {
     const memory = getFarMemory();
     return memory > 0 && farMade.size > 0 && farBytes() > memory;
   }
+  const isFarOverMemory = () => !isFarKept() && hasFarOverMemory();
   /** the view told again once what it last did not draw near is a while ago (a still view tells none by itself) */
   function retellFarLater(ms: number) {
     farLetGoTimer ??= setTimeout(() => {
       farLetGoTimer = undefined;
-      if (!host.isDestroyed()) retellFar();
+      if (host.isDestroyed()) return;
+      // another waited meanwhile: nothing is let go yet
+      if (now() < farWaitedTill) retellFarLater(farWaitedTill - now());
+      else retellFar();
     }, Math.max(ms, 0) + 50);
   }
   /**
    * Over the memory to keep: the far-only targets' surfaces no view drew near for a while (before it last told, not
-   * now: a still view tells once) let go, the longest ago first, till under it; their octahedra standing in again
+   * now: a still view tells once) let go, the longest ago first, till under it; their octahedra standing in again. Their
+   * objects' ids, to be drawn no more (`drawFar`)
    */
-  function letGoFar() {
+  function dropUnseen() {
+    const dropped = new Set<number>();
     const memory = getFarMemory();
-    if (memory <= 0 || farMaking || farRemaking) return;
+    if (memory <= 0) return dropped;
     let bytes = farBytes();
-    if (bytes <= memory) return;
+    if (bytes <= memory) return dropped;
     const items: { id: number; seen: number }[] = [];
     for (const id of farMade) {
       const seen = farSeen.get(id) ?? 0;
       if (farTold - seen > LevelsOnDemandTimes.letGoCooldownMs) items.push({ id, seen });
     }
     items.sort((a, b) => a.seen - b.seen);
-    const dropped = new Set<number>();
     for (const { id } of items) {
       if (bytes <= memory) break;
       const visual = targetVisuals.get(nearKey(id));
@@ -585,41 +585,20 @@ export function createTargetFarStage(host: TargetFarStageHost) {
       dropped.add(visual?.renderObject?.id ?? -1);
       dropFar(id);
     }
-    if (dropped.size === 0) {
-      // none not drawn near for a while: told again once the longest ago of those it did not draw then is
-      let oldest = Infinity;
-      for (const id of farMade) {
-        const seen = farSeen.get(id) ?? 0;
-        if (seen < farTold && seen < oldest) oldest = seen;
-      }
-      if (oldest < Infinity) retellFarLater(LevelsOnDemandTimes.letGoCooldownMs - (farTold - oldest));
-      return;
-    }
-    commitFarDropped(dropped);
-  }
-  function commitFarDropped(dropped: ReadonlySet<number>) {
-    host.setBaseEntries(host.getBaseEntries().filter((e) => !(isNearGroup(e.group) && dropped.has(e.renderObject.id))));
-    commitLevels();
-    farWritten();
-    told();
+    return dropped;
   }
   let farLettingGo: Promise<void> | undefined;
-  /**
-   * Every far-only target's surface let go, after those being made: made anew from the level the views told from then
-   * on want (`MergedWants.letGoAll`). Why: one made from a finer level on has its coarser ones to that one's volume
-   */
-  function letGoAllFar() {
-    farPending.clear();
-    farWanted.clear();
+  /** whether what lets go next lets all go (`letGoAllFar`) */
+  let farLetGoAll = false;
+  /** lets go in the list's queue, not amid an update: its visuals are the list's (`whenFarMade` waits for it) */
+  function letGoQueued() {
     farLettingGo ??= serialize(
       Task.create('ParticleTargetRepresentation far let go', async () => {
-        if (host.isDestroyed() || farMade.size === 0) return;
-        const dropped = new Set<number>();
-        for (const id of [...farMade]) {
-          dropped.add(targetVisuals.get(nearKey(id))?.renderObject?.id ?? -1);
-          dropFar(id);
-        }
-        commitFarDropped(dropped);
+        const isAll = farLetGoAll && farHeld === 0;
+        farLetGoAll = false;
+        if (host.isDestroyed() || !host.getDrawn()) return;
+        if (isAll) letGoMade();
+        else letGoUnseen();
       }),
     )
       .run()
@@ -627,14 +606,101 @@ export function createTargetFarStage(host: TargetFarStageHost) {
         farLettingGo = undefined;
       });
   }
-  let farLateTimer: ReturnType<typeof setTimeout> | undefined;
-  /** a view not looked at for the far-only targets' wants (a moving one's once a while) told again */
-  function retellFarSoon() {
-    farLateTimer ??= setTimeout(() => {
-      farLateTimer = undefined;
-      if (!host.isDestroyed()) retellFar();
-    }, MergedWantsTimes.retellMs);
+  /** `dropUnseen` while nothing is made (`makeFarTurn` does it itself) */
+  function letGoFar() {
+    if (farMaking || farRemaking || farLettingGo || !isFarOverMemory()) return;
+    letGoQueued();
   }
+  function letGoUnseen() {
+    if (!isFarOverMemory()) return;
+    const dropped = dropUnseen();
+    if (dropped.size > 0) {
+      drawFar(dropped);
+      return;
+    }
+    // none not drawn near for a while: told again once the longest ago of those it did not draw then is
+    let oldest = Infinity;
+    for (const id of farMade) {
+      const seen = farSeen.get(id) ?? 0;
+      if (seen < farTold && seen < oldest) oldest = seen;
+    }
+    if (oldest < Infinity) retellFarLater(LevelsOnDemandTimes.letGoCooldownMs - (farTold - oldest));
+  }
+  /**
+   * Every far-only target's surface let go, after those being made: made anew from the level the views told from then
+   * on want (`MergedWants.letGoAll`). Why: one made from a finer level on has its coarser ones to that one's volume
+   */
+  function letGoAllFar() {
+    if (farHeld > 0) return;
+    farPending.clear();
+    farWanted.clear();
+    farLetGoAll = true;
+    letGoQueued();
+  }
+  function letGoMade() {
+    if (farMade.size === 0) return;
+    const dropped = new Set<number>();
+    for (const id of [...farMade]) {
+      dropped.add(targetVisuals.get(nearKey(id))?.renderObject?.id ?? -1);
+      dropFar(id);
+    }
+    drawFar(dropped);
+  }
+  /** a cartoon's near mesh drawn: of all its copies (`FarBucket`) */
+  function isFarWhole(id: number) {
+    const info = farOnly.get(id);
+    return !!info && isCartoon(info.props) && farMade.has(id) && !farUndrawn.has(id);
+  }
+  /**
+   * Every cartoon at its finest grid, in a view or not and whatever the memory, till released
+   * (`MergedWants.holdFinest`), those an update brings meanwhile too: what an export writes, as from a mesh of all its
+   * grids. Surfaces not: what is made of them as views want it, their octahedra else
+   */
+  function holdFinest() {
+    farHeld += 1;
+    wantHeld();
+    let held = true;
+    return () => {
+      if (!held) return;
+      held = false;
+      farHeld -= 1;
+      // within the memory again
+      if (farHeld === 0 && !host.isDestroyed()) retellFar();
+    };
+  }
+  /** the cartoons not at their finest wanted so (`holdFinest`): told by no view, not made once released (`takeFar`) */
+  function wantHeld() {
+    for (const [id, info] of farOnly) {
+      if (!isCartoon(info.props) || farBuilt.get(id) === 0 || farFailed.has(id)) continue;
+      farWanted.set(id, 0);
+      if (!farPending.has(id)) farPending.set(id, { distance: 0, told: -Infinity });
+    }
+    farOrder = undefined;
+    startFar();
+  }
+  /**
+   * Settles once nothing is being made or let go; held (`holdFinest`), an update under way ended too, what it brings
+   * made. Meanwhile, and a while after, nothing is dropped as not wanted: an image waits for a view of its own as the
+   * canvas's tells its own, and draws it after
+   */
+  function whenFarMade() {
+    const updating = farHeld > 0 && !!farNext;
+    if (!farMaking && !farLettingGo && !updating) return undefined;
+    farWaiting += 1;
+    return (async () => {
+      try {
+        if (updating) await serialize(Task.create('ParticleTargetRepresentation far held', async () => {})).run();
+        while ((farMaking || farLettingGo) && !host.isDestroyed()) await Promise.all([farMaking, farLettingGo]);
+      } finally {
+        farWaiting -= 1;
+        farWaitedTill = now() + LevelsOnDemandTimes.letGoCooldownMs;
+        if (!host.isDestroyed() && hasFarOverMemory()) retellFarLater(farWaitedTill - now());
+      }
+    })();
+  }
+  const farLate = createLateTell(host.getGraphics, () => {
+    if (!host.isDestroyed()) retellFar();
+  });
   function retellFar() {
     for (const [key, wants] of levelWants) if (key.endsWith(`|${FarGroup}`)) wants.version += 1;
     farWritten();
@@ -646,6 +712,7 @@ export function createTargetFarStage(host: TargetFarStageHost) {
       const ids: number[] = [];
       const wanted: number[] = [];
       const wantedLevels: number[] = [];
+      const wantedDistances: number[] = [];
       wants = {
         finest: new Uint8Array(0),
         count: 0,
@@ -655,11 +722,12 @@ export function createTargetFarStage(host: TargetFarStageHost) {
         ids,
         used: true,
         memberLevels: (i) => getFarLevels(ids[i]),
-        late: retellFarSoon,
+        late: farLate.soon,
         view: tellFarView,
-        want(members, levels) {
+        want(members, levels, distances) {
           wanted.length = 0;
           wantedLevels.length = 0;
+          wantedDistances.length = 0;
           const time = now();
           farTold = time;
           for (let i = 0, il = members.length; i < il; ++i) {
@@ -667,10 +735,11 @@ export function createTargetFarStage(host: TargetFarStageHost) {
             if (levels[i] >= getFarLevel(id)) continue;
             wanted.push(id);
             wantedLevels.push(levels[i]);
+            wantedDistances.push(distances[i]);
             // made or not yet: one made after this tell is not let go as never seen
             farSeen.set(id, time);
           }
-          if (wanted.length > 0) wantFar(wanted, wantedLevels);
+          if (wanted.length > 0) wantFar(wanted, wantedLevels, wantedDistances);
           // after the frame: told by its cull, whose draws a merge now would end (`commitLevels` updates the scene)
           if (isFarOverMemory())
             farLetGoSoon ??= setTimeout(() => {
@@ -678,8 +747,12 @@ export function createTargetFarStage(host: TargetFarStageHost) {
               if (!host.isDestroyed()) letGoFar();
             }, 0);
         },
-        whenMade: () => farMaking ?? farLettingGo,
+        whenMade: whenFarMade,
+        madeCount: () => farMadeCount,
         letGoAll: letGoAllFar,
+        holdFinest,
+        // written by its near object, of all its copies: its coarsest grid not
+        finestValues: (i) => (isFarWhole(ids[i]) ? NotDrawn : undefined),
       };
       levelWants.set(key, wants);
     }
@@ -698,41 +771,88 @@ export function createTargetFarStage(host: TargetFarStageHost) {
     wants.used = true;
     return wants.levels ? wants : undefined;
   }
-  /** an update's start: the made surfaces forgotten for another mapping, the far-only targets found again */
+  /**
+   * An update's start, its far-only targets found again (`enterFar`), the made surfaces forgotten for another mapping;
+   * without one the list is not drawn by its targets
+   */
   function beginUpdate(mapping: unknown) {
     if (mapping !== farMapping) {
       farMade.clear();
       farSeen.clear();
       farBuilt.clear();
       farWanted.clear();
-      nearChunkOf.clear();
-      nearChunkSizes.length = 0;
-      clearFarBuckets();
+      nearChunks.clear();
       farPending.clear();
+      farUndrawn.clear();
+      farChanged = false;
+      farOnly.clear();
+      farLevelsOf.clear();
+      clearFarBuckets();
       farMapping = mapping;
     }
-    farOnly.clear();
+    farNext = mapping !== undefined ? new Map() : undefined;
+  }
+  const enterFar = (id: number, info: FarTarget) => void farNext?.set(id, info);
+  /** whether `id` is far-only; `hasFar` whether any is: of the update under way where one is */
+  const isFar = (id: number) => (farNext ?? farOnly).has(id);
+  const hasFar = () => (farNext ?? farOnly).size > 0;
+  /** an update's end, before what it made is drawn: all that is made with it (`farUndrawn`) */
+  function endUpdate() {
+    if (!farNext) return;
+    farOnly = farNext;
+    farNext = undefined;
+    farFailed.clear();
     farLevelsOf.clear();
+    farUndrawn.clear();
+    farChanged = false;
+    // made of all their copies: of those near the view again as one tells (`tellFarView`)
     clearFarBuckets();
+    getFarBuckets();
+    Mat4.copy(farTransform, host.getState().transform);
+    for (const id of farMade) {
+      const bucket = getFarBucket(id);
+      if (bucket) bucket.region = 'all';
+      setFarStandIn(id);
+    }
+    if (farHeld > 0) wantHeld();
+  }
+  /** an update left, ended or failed: failed, the targets before drawn on */
+  function leaveUpdate() {
+    farNext = undefined;
+  }
+  /**
+   * The clip of an update of it alone on the made surfaces, what is drawn has it already. Why: merged again, an object's
+   * is its first member's: one made before the clip and drawn after, or first since another was let go
+   */
+  function updateClip(clip: Clip.Props) {
+    for (const id of farMade) {
+      const values = targetVisuals.get(nearKey(id))?.renderObject?.values;
+      if (values) BaseGeometry.updateClip(values as never, clip);
+    }
   }
 
   function clearTimers() {
+    farLate.clear();
     if (farLetGoSoon !== undefined) clearTimeout(farLetGoSoon);
     if (farLetGoTimer !== undefined) clearTimeout(farLetGoTimer);
   }
 
   return {
-    farOnly,
+    enterFar,
+    isFar,
+    hasFar,
     farMade,
     farBuilt,
     farWanted,
     nearKey,
-    getFarProps,
     setFarStandIn,
     makeNear,
-    freeNearChunk,
+    freeNearChunk: nearChunks.free,
     getFarWants,
     beginUpdate,
+    endUpdate,
+    leaveUpdate,
+    updateClip,
     clearTimers,
   };
 }

@@ -191,6 +191,7 @@ export class SectionCache {
       get cvdSafe() {
         return self.sinks.theme.cvdSafe;
       },
+      locate: (a, s) => self.sinks.theme.locate?.(a, s),
       scale: (a) => self.sinks.theme.scale(a),
       domain: (k) => self.sinks.theme.domain(k),
       extent: (k, lo, hi) => {
@@ -232,6 +233,7 @@ interface ViewStamp {
   readonly domains: number;
   readonly figure: boolean;
   readonly fillHeight: number | undefined;
+  readonly mostHeight: number | undefined;
   readonly compact: boolean;
   readonly rulerNumbering: string | undefined;
   readonly windows: boolean;
@@ -266,6 +268,7 @@ export function viewStamp(
     domains: input.domains ? input.domains.state.domainsVersion : state.domainsVersion,
     figure: input.figure ?? false,
     fillHeight: input.fillHeight,
+    mostHeight: input.mostHeight,
     compact: input.textDensity === 'compact',
     rulerNumbering: input.rulerNumbering,
     windows: input.windows ?? false,
@@ -294,6 +297,7 @@ function sameStamp(a: ViewStamp, b: ViewStamp): boolean {
     a.domains === b.domains &&
     a.figure === b.figure &&
     a.fillHeight === b.fillHeight &&
+    a.mostHeight === b.mostHeight &&
     a.compact === b.compact &&
     a.rulerNumbering === b.rulerNumbering &&
     a.windows === b.windows &&

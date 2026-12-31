@@ -1,0 +1,176 @@
+<!DOCTYPE html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>The bond that went missing</title>
+    <link rel="icon" type="image/svg+xml" href="icon.svg" />
+    <link rel="stylesheet" href="style.css" />
+  </head>
+  <body data-live="no">
+    <main>
+      <section class="slide cover" id="title" data-still="whole">
+        <div class="words">
+          <h1>The bond that went missing</h1>
+          <p>A drug that turned a leukemia around, and what one changed letter did to it</p>
+        </div>
+        <img class="still" src="stills/whole.webp" alt="A kinase as a ribbon, a drug deep between its two halves" />
+        <aside>
+          <b class="imatinib">Imatinib</b> in the kinase ABL. The whole talk is about the few atoms where the two meet.
+        </aside>
+      </section>
+
+      <section class="slide wide" id="swap-slide">
+        <h2>It starts with two chromosomes that swap ends</h2>
+        <figure id="swap"></figure>
+        <p>
+          The end of 9 lands in the middle of a gene on 22. The two halves are read as one, and the cell makes
+          <b>BCR-ABL</b>: a kinase that is never off. Blood cells multiply, and do not stop.
+        </p>
+        <aside>
+          Chronic myeloid leukemia. The short chromosome was seen in Philadelphia in 1960, long before anybody could read
+          what is on it. The lengths are to scale.
+        </aside>
+        <footer>
+          Chromosome lengths and gene positions: GRCh38 ·
+          <a href="https://doi.org/10.1038/243290a0">Rowley 1973</a>
+        </footer>
+      </section>
+
+      <section class="slide wide" id="survival-slide">
+        <h2>One in five was alive after five years. Then it was four in five.</h2>
+        <figure id="survival"></figure>
+        <p>
+          <b class="imatinib">Imatinib</b> was the first drug of 40% of new patients in 2002, and of 84% in 2006.
+        </p>
+        <aside>
+          Relative survival: against people of the same age and sex. It rose before 2001 too, with transplants and
+          interferon, so the drug is not all of it.
+        </aside>
+        <footer>
+          Five-year relative survival of chronic myeloid leukemia in Sweden, by year of diagnosis, 3,173 patients:
+          <a href="https://pmc.ncbi.nlm.nih.gov/articles/PMC3138632/">Björkholm et al. 2011</a>
+        </footer>
+      </section>
+
+      <section class="slide" id="kinase" data-still="whole">
+        <div class="words">
+          <h2>It sits where the kinase keeps its fuel</h2>
+          <p>ABL takes phosphate from ATP and puts it on other proteins. That is how it says: divide.</p>
+          <p><b class="imatinib">Imatinib</b> takes the place of ATP, and holds the kinase in its resting shape.</p>
+        </div>
+        <img class="still" src="stills/whole.webp" alt="A kinase as a ribbon, a drug deep between its two halves" />
+        <aside>Turn it here. The small lobe is on one side of the drug, the large one on the other.</aside>
+        <footer><a href="https://www.rcsb.org/structure/2HYY">PDB 2HYY</a>, human ABL with imatinib</footer>
+      </section>
+
+      <section class="slide" id="pocket" data-still="pocket">
+        <div class="words">
+          <h2>Six residues hold it</h2>
+          <p>Each dashed line is a hydrogen bond, with its length in ångström.</p>
+          <p>Look at <b class="lost">threonine 315</b>: one oxygen, 3 Å from the drug.</p>
+        </div>
+        <img class="still" src="stills/pocket.webp" alt="Imatinib as sticks, with dashed lines to six residues" />
+        <aside>
+          Met 318, Thr 315, Glu 286, Asp 381, Ile 360 and His 361. Point at one for its name.
+        </aside>
+        <footer>
+          Lengths measured in <a href="https://www.rcsb.org/structure/2HYY">PDB 2HYY</a>
+        </footer>
+      </section>
+
+      <section class="slide wide" id="letter">
+        <h2>Then one letter changes</h2>
+        <figure class="letters" aria-label="In the gene ACT becomes ATT, in the protein threonine 315 becomes isoleucine">
+          <div><small>in the gene</small><span>A<b>C</b>T</span><i></i><span>A<b class="lost">T</b>T</span></div>
+          <div><small>in the kinase</small><span>FYII<b>T</b>EFM</span><i></i><span>FYII<b class="lost">I</b>EFM</span></div>
+        </figure>
+        <p>
+          In some patients the leukemia comes back while they take the drug. Threonine 315 is now
+          <b class="lost">isoleucine</b>: the mutation T315I.
+        </p>
+        <aside>
+          The drug did not cause the change. The few cells that had it were the ones that went on growing.
+        </aside>
+        <footer>
+          Found in patients who relapsed: <a href="https://doi.org/10.1126/science.1062538">Gorre et al. 2001</a>
+        </footer>
+      </section>
+
+      <section class="slide" id="clash" data-still="clash">
+        <div class="words">
+          <h2>No bond, and no room</h2>
+          <p><b class="lost">Isoleucine</b> has no oxygen to offer.</p>
+          <p>And its side chain is larger. It is where <b class="imatinib">imatinib</b> would have to be.</p>
+        </div>
+        <img class="still" src="stills/clash.webp" alt="The side chain of isoleucine 315 overlaps the drug" />
+        <aside>
+          Two structures laid on each other: the drug is from the kinase without the mutation, the isoleucine from the one
+          with it. Nobody has seen the two together, because they do not go together.
+        </aside>
+        <footer>
+          <a href="https://www.rcsb.org/structure/3IK3">PDB 3IK3</a> (mouse ABL with T315I) laid on
+          <a href="https://www.rcsb.org/structure/2HYY">2HYY</a>
+        </footer>
+      </section>
+
+      <section class="slide" id="past" data-still="past">
+        <div class="words">
+          <h2>The next drug goes past it</h2>
+          <p>
+            <b class="ponatinib">Ponatinib</b> has a triple bond right there: thin and straight, it passes the
+            <b class="lost">isoleucine</b>.
+          </p>
+          <p>It does without the lost bond. The other five residues still hold.</p>
+        </div>
+        <img class="still" src="stills/past.webp" alt="Ponatinib passes isoleucine 315 with a straight, thin part" />
+        <aside>The triple bond was put there for this. It is the same pocket, and the same resting shape.</aside>
+        <footer>
+          <a href="https://www.rcsb.org/structure/3IK3">PDB 3IK3</a> ·
+          <a href="https://pmc.ncbi.nlm.nih.gov/articles/PMC2804470/">O’Hare et al. 2009</a>
+        </footer>
+      </section>
+
+      <section class="slide" id="mutants" data-still="mutants">
+        <div class="words">
+          <h2>Fourteen mutants, and none escapes</h2>
+          <div id="potency" aria-label="The dose of ponatinib that halves the growth of cells, by mutant"></div>
+        </div>
+        <img class="still" src="stills/mutants.webp" alt="The ten places of the mutations in the kinase" />
+        <aside>
+          The dose that halves the growth of cells in a dish: the further left, the less it takes. Cells without BCR-ABL
+          need over a hundred times what the <span class="lost">T315I</span> cells do. Point at a row, or at the molecule.
+        </aside>
+        <footer>
+          Ba/F3 cells, <a href="https://pmc.ncbi.nlm.nih.gov/articles/PMC2804470/">O’Hare et al. 2009</a>, table 2
+        </footer>
+      </section>
+
+      <section class="slide wide" id="end">
+        <h2>What to take along</h2>
+        <ol>
+          <li><b>A drug can be made for one mistake.</b> It took the mistake to be known, atom by atom.</li>
+          <li><b>One bond can decide.</b> A single letter took away one hydrogen bond and the room beside it.</li>
+          <li>
+            <b>It is not over.</b> Two mutations in one kinase stop ponatinib as well, and it can block arteries. The
+            search goes on, in other pockets.
+          </li>
+        </ol>
+        <aside>
+          E255V with T315I takes 660 nM of ponatinib, twenty times what T315I alone does in the same test. Asciminib,
+          approved in 2021, binds somewhere else on ABL.
+        </aside>
+        <footer>
+          Two mutations: <a href="https://pmc.ncbi.nlm.nih.gov/articles/PMC4160372/">Zabriskie et al. 2014</a>
+        </footer>
+      </section>
+      <div id="picture"></div>
+    </main>
+    <nav aria-label="Slides">
+      <button type="button" id="back" aria-label="Back">←</button>
+      <span id="at"></span>
+      <button type="button" id="next" aria-label="Next">→</button>
+    </nav>
+    <script type="module" src="talk.js"></script>
+  </body>
+</html>

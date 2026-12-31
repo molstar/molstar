@@ -10,6 +10,8 @@ import { createRangeAllocator, type RangeAllocator } from '../range-allocator.js
 /** A range of a page: bound with its offset and size (`setVertexBuffer`, `setIndexBuffer`) */
 export interface BufferRange {
   readonly buffer: GPUBuffer;
+  /** the page as a storage binding: one object a page (a key of bind groups) */
+  readonly binding: GPUBufferBinding;
   readonly offset: number;
   /** the bytes reserved (aligned), at least the bytes written */
   readonly size: number;
@@ -73,7 +75,12 @@ export function createBufferPages(
     readonly onFree?: () => void;
   },
 ): BufferPages {
-  type Page = { readonly buffer: GPUBuffer; readonly allocator: RangeAllocator; readonly dedicated: boolean };
+  type Page = {
+    readonly buffer: GPUBuffer;
+    readonly binding: GPUBufferBinding;
+    readonly allocator: RangeAllocator;
+    readonly dedicated: boolean;
+  };
   type Range = BufferRange & { readonly page: Page };
   const pages: Page[] = [];
   /** ranges freed, reusable once a submission followed (`submit`: the count when freed) */
@@ -87,7 +94,7 @@ export function createBufferPages(
       usage: options.usage | BufferUsage.COPY_DST | BufferUsage.COPY_SRC,
       label: `${options.label} ${pages.length}`,
     });
-    const page = { buffer, allocator: createRangeAllocator(size, alignment), dedicated };
+    const page = { buffer, binding: { buffer }, allocator: createRangeAllocator(size, alignment), dedicated };
     pages.push(page);
     pageBytes += size;
     return page;
@@ -146,7 +153,7 @@ export function createBufferPages(
           offset = page.allocator.allocate(n);
         }
       }
-      const range: Range = { buffer: page.buffer, offset, size: n, page };
+      const range: Range = { buffer: page.buffer, binding: page.binding, offset, size: n, page };
       return range;
     },
     free(range) {

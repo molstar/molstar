@@ -152,8 +152,9 @@ export const operators: OperatorList = [
     type: h.binaryLeft,
     rule: h.ofOp('WITHIN', 'w.'),
     map: (radius: number, selection: Expression, target: Expression) => {
+      // each atom by itself: a word (`water`) is one group, kept whole by any atom of it that is near
       return B.struct.filter.within({
-        0: selection,
+        0: h.asAtoms(selection),
         target,
         'max-radius': radius,
       });
@@ -170,7 +171,7 @@ export const operators: OperatorList = [
     map: (radius: number, selection: Expression, target: Expression) => {
       return B.struct.modifier.exceptBy({
         '0': B.struct.filter.within({
-          '0': selection,
+          '0': h.asAtoms(selection),
           target,
           'max-radius': radius,
         }),
@@ -189,7 +190,7 @@ export const operators: OperatorList = [
     map: (radius: number, selection: Expression, target: Expression) => {
       return B.struct.modifier.exceptBy({
         '0': B.struct.filter.within({
-          '0': selection,
+          '0': h.asAtoms(selection),
           target,
           'max-radius': radius,
           invert: true,

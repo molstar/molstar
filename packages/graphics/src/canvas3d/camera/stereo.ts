@@ -34,7 +34,7 @@ class StereoCamera {
   readonly left = new EyeCamera();
   readonly right = new EyeCamera();
   /** the eyes' culling, shared (`RenderCamera.cullView`) */
-  private readonly cullView: CullView = { frustum: Frustum3D(), cameraPlane: Plane3D() };
+  private readonly cullView: CullView = { frustum: Frustum3D(), cameraPlane: Plane3D(), projection: Mat4() };
 
   get viewport() {
     return this.parent.viewport;
@@ -59,18 +59,21 @@ class StereoCamera {
     Object.assign(this.props, props);
   }
 
-  /**
-   * the eyes from the stereo props, or from the views of an XR pose (rendered by `graphics`); `silent`: the parent's
-   * `changed` not told (`Camera.update`)
-   */
-  update(xr?: { pose: XRViewerPose; graphics: GraphicsXR }, silent = false) {
-    this.parent.update(silent);
+  /** the eyes from the stereo props, or from the views of an XR pose (rendered by `graphics`) */
+  update(xr?: { pose: XRViewerPose; graphics: GraphicsXR }) {
+    this.parent.update();
     if (xr) {
       xrUpdate(this.parent, this.left, this.right, xr);
     } else {
       update(this.parent, this.props, this.left, this.right);
     }
     updateCullView(this.cullView, this.left, this.right);
+  }
+
+  /** As `Camera.updateOffset`: a frame's jittered samples, culled as its eyes (`setJitterCullView`) */
+  updateOffset() {
+    this.parent.updateOffset();
+    update(this.parent, this.props, this.left, this.right);
   }
 }
 
@@ -101,6 +104,8 @@ class EyeCamera implements ICamera {
   scale: number = 0;
   minTargetDistance: number = 0;
 
+  /** its parent's (`RenderCamera.layerScale`) */
+  layerScale: number | undefined = undefined;
   disabled = false;
   /** the eyes' culling, shared (`RenderCamera.cullView`) */
   cullView?: CullView;
@@ -131,6 +136,7 @@ function copyStates(parent: Camera, eye: EyeCamera) {
 
   eye.forceFull = parent.forceFull;
   eye.scale = parent.scale;
+  eye.layerScale = parent.layerScale;
   eye.minTargetDistance = parent.minTargetDistance;
 }
 
@@ -145,11 +151,12 @@ const tmpInverse = Mat4();
  * The culling of the enabled eyes as one view: the first eye's frustum, each plane moved out over every eye's corners
  * (conservative: a little more drawn at the sides), so that both draw the same culling's lists (the GPU's one a frame);
  * the camera plane the first eye's near plane through the eyes' midpoint, both eyes' levels by
- * it
+ * it and the first's projection
  */
 function updateCullView(out: CullView, left: EyeCamera, right: EyeCamera) {
   const eyes = left.disabled ? [right] : right.disabled ? [left] : [left, right];
   const { frustum, cameraPlane } = out;
+  Mat4.copy(out.projection, eyes[0].projection);
   Frustum3D.fromProjectionMatrix(frustum, eyes[0].projectionView);
   Vec3.set(tmpMid, 0, 0, 0);
   for (const eye of eyes) {
@@ -189,7 +196,7 @@ function update(camera: Camera, props: StereoCameraProps, left: EyeCamera, right
 
   const eyeSepHalf = props.eyeSeparation / 2;
   const eyeSepOnProjection = (eyeSepHalf * camera.near) / props.focus;
-  const ymax = camera.near * Math.tan(camera.state.fov * 0.5);
+  const ymax = camera.near * Math.tan(camera.lens.fov * 0.5);
   let xmin, xmax;
 
   // translate xOffset

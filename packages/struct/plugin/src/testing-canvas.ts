@@ -14,6 +14,7 @@ import { Sphere3D } from '@molstar/core/math/geometry';
 import { Vec3 } from '@molstar/core/math/linear-algebra';
 import { Asset, type AssetManager } from '@molstar/core/util/assets';
 import { InputObserver } from '@molstar/core/util/input/input-observer';
+import { deepEqual } from '@molstar/core/util/object';
 import { ParamDefinition as PD } from '@molstar/core/util/param-definition';
 import { Camera } from '@molstar/graphics/canvas3d/camera';
 import {
@@ -137,15 +138,21 @@ export function standInCanvasHost(
   // as Canvas3D's: an image named by an address is read as soon as the props name another, by the host's manager
   const images: { url: string; read: Promise<boolean> }[] = [];
   let manager: AssetManager | undefined;
-  let background = '';
-  const readBackground = () => {
+  const last: Record<string, string | undefined> = {};
+  type Source = { readonly name: string; readonly params: unknown } | undefined;
+  const readImages = () => {
     const { name, params } = props.postprocessing.background.variant;
-    const from = name === 'image' ? params.source : name === 'skybox' ? params.faces : undefined;
+    const isOne = name === 'image' || name === 'panorama';
+    readFrom('background', isOne ? params.source : name === 'skybox' ? params.faces : undefined);
+    const light = props.renderer.environment;
+    readFrom('light', light.name === 'image' ? light.params.source : undefined);
+  };
+  const readFrom = (what: string, from: Source) => {
     const named = JSON.stringify(from);
-    if (background === named) return;
-    background = named;
+    if (last[what] === named) return;
+    last[what] = named;
     if (!from || !manager || (from.name !== 'url' && from.name !== 'urls')) return;
-    for (const url of typeof from.params === 'string' ? [from.params] : Object.values(from.params)) {
+    for (const url of typeof from.params === 'string' ? [from.params] : Object.values(from.params as object)) {
       if (!url) continue;
       const read = manager.resolve(Asset.getUrlAsset(manager, url as string), 'binary').run();
       images.push({ url: url as string, read: read.then(() => true).catch(() => false) });
@@ -178,8 +185,12 @@ export function standInCanvasHost(
       return effects ? { ...props, postprocessing: { ...props.postprocessing, ...kept } } : props;
     },
     setProps(p: Partial<Canvas3DProps>) {
+      const { environment } = props.renderer;
       props = limit(applyProps(props, p));
-      readBackground();
+      // as the renderer, which keeps its object where it is given an equal one
+      if (deepEqual(props.renderer.environment, environment))
+        props = { ...props, renderer: { ...props.renderer, environment } };
+      readImages();
       if (p.camera) camera.setState({ mode: props.camera.mode, fov: (props.camera.fov * Math.PI) / 180 });
     },
     requestCameraReset(o: Reset = {}) {
@@ -252,7 +263,7 @@ export function standInCanvasHost(
       return canvas3d.props;
     },
     contextProps,
-    /** The addresses of a background the canvas read, and whether it was let. */
+    /** The addresses of a background and of an environment light the canvas read, and whether it was let. */
     images,
     moves,
     input,
@@ -348,7 +359,15 @@ export function withImagePass(
 ) {
   Object.assign(standIn.canvas3d, {
     getImagePass: () => fake.pass,
-    graphics: { resources: { limits: { maxRenderbufferSize: maxTarget, maxTextureSize: maxTarget } } },
+    graphics: {
+      capabilities: {},
+      isProgramSupported: () => false,
+      resources: {
+        ownsTexture: () => true,
+        limits: { maxRenderbufferSize: maxTarget, maxTextureSize: maxTarget },
+        pending: { track: () => {} },
+      },
+    },
   });
   fake.drawnOn.background = () => standIn.canvas3d.props.renderer.backgroundColor as number;
   return standIn;

@@ -43,12 +43,13 @@ const bloom = PD.getDefaultValues(BloomParams);
 /**
  * 1cbs as a cartoon in its molecular surface, half transparent; the surface on the CPU with either backend: WebGPU's
  * compute surface is framed a fraction of a pixel apart from the CPU one (its bounding sphere the atoms' grown by the
- * largest radius, `geometry/texture-mesh/molecular-surface-gpu`), the backends compared here by their tiles
+ * largest radius, `geometry/texture-mesh/molecular-surface-gpu`), and the cartoon the built mesh (WebGPU's tubes differ
+ * at its edges), the backends compared here by their tiles
  */
 async function proteinScene({ graphics }: SceneContext) {
   const structure = await exampleStructure('1cbs_updated.cif');
   return [
-    await structureRepr(graphics, CartoonRepresentationProvider, structure, {}),
+    await structureRepr(graphics, CartoonRepresentationProvider, structure, { tryUseGpu: false }),
     await structureRepr(
       graphics,
       MolecularSurfaceRepresentationProvider,

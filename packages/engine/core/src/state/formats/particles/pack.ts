@@ -32,7 +32,9 @@ import {
 import { canCullOnGpu } from '@molstar/graphics/gl/renderable/merged';
 import { ParticleTileSetFromPack, ParticleTilesView } from '@molstar/engine/state/transforms/particles/tiles';
 import { ParticlesRepresentation3D } from '@molstar/engine/state/transforms/particles/representation';
+import { showParticleDetail } from '@molstar/engine/state/helpers/particle-detail';
 import { ParticlePackDeclaration } from './declarations.js';
+import { detailVisuals, ShowParticleDetail } from './detail.js';
 import { type ParticleFormatData, complexVisuals, ComplexParticleVisuals } from './provider.js';
 
 export { ParticleListFromPack, ParticleListFromPackStream };
@@ -165,7 +167,7 @@ export const ParticlePackProvider = DataFormatProvider({
     await list.commit({ revertOnError: true });
     return { format: data, list: list.selector };
   },
-  visuals: (plugin: PluginContext, data: ParticleFormatData) => complexVisuals(plugin, data),
+  visuals: (plugin: PluginContext, data: ParticleFormatData) => detailVisuals(plugin, data),
   stream: (plugin: PluginContext, asset: Asset, options: { readonly visuals: boolean }) =>
     openParticlePackStreamed(plugin, asset, options),
 });
@@ -217,21 +219,25 @@ async function openParticlePackStreamed(plugin: PluginContext, asset: Asset, opt
         : catalog.compartmentInfo
           ? 'particle-compartment'
           : 'particle-index';
-  await plugin
-    .build()
-    .to(tiles.ref)
-    .apply(ParticleTilesView, {})
-    .apply(ParticlesRepresentation3D, {
-      type: { name: 'target', params: {} },
-      colorTheme: { name: colorTheme, params: {} },
-    })
-    .commit();
+  const view = await plugin.build().to(tiles.ref).apply(ParticleTilesView, {}).commit();
+  // beads alone (no elements): spheres at every distance, as of a pack read whole
+  const hasAtoms = [...catalog.targets.values()].some((t) => t.sites?.elements);
+  if (hasAtoms) await showParticleDetail(plugin, view.ref, { name: colorTheme, params: {} });
+  else
+    await plugin
+      .build()
+      .to(view)
+      .apply(ParticlesRepresentation3D, {
+        type: { name: 'target', params: {} },
+        colorTheme: { name: colorTheme, params: {} },
+      })
+      .commit();
   return true;
 }
 
 /** The particle pack data format with its action and the representations its visuals use. */
 export const ParticlePack: PluginRegistryEntry = {
   formats: [ParticlePackProvider],
-  actions: [ParticleListFromPack],
+  actions: [ParticleListFromPack, ShowParticleDetail],
   ...ComplexParticleVisuals,
 };

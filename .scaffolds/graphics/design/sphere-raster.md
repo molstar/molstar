@@ -10,12 +10,16 @@ cost of its pixels.
 ## Precedents
 
 - Software rasterization of small primitives in compute (visibility-buffer renderers, compute rasterizers for points):
-  taken, a visibility buffer resolved by a fullscreen pass; not taken, transparency (the pass is opaque only).
+  taken, a visibility buffer resolved by a fullscreen pass; not taken, transparency (it draws opaque spheres only).
 
 ## Decision
 
 - **Eligible objects**: visible, opaque, not disposed, with `dSphereResolve` and a fullscreen resolve
   (`isSphereRasterEligible`); others drawn by their impostors alone.
+- **The passes it is resolved in**: the opaque pass, illumination's input and its back depth, one resolve by the
+  variant of the pass; prepared after the cull, finished before the next one. The kernels are the same, a uniform keeps
+  the farthest far hit for the back depth, culled without occlusion. No setting of its own: what `sphereRaster` says
+  holds for all three, and an object the frame leaves to the CPU is drawn by the raster in none of them.
 - **Kernels by object**: per object a set of buffers and kernels (`ObjectKernels`: chunk, args, the raster kernels,
   transforms and instances where not culled, clip objects, the region blocks, block firsts and dispatch), keyed by the
   render item's id, made when the object is first drawn, grown in place.
@@ -52,4 +56,5 @@ the buffers left after a page store drops its object without marking it.
 | Decision | Where |
 |---|---|
 | Eligible objects | sphere-raster › 1. Eligible objects |
+| The passes it is resolved in | sphere-raster › 4. The passes it is resolved in |
 | Kernels by object; bound objects; released by the owner's flag; held objects | sphere-raster › 2. Kernels |

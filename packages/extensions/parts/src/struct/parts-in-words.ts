@@ -19,6 +19,10 @@ export const PartExamples: Readonly<Record<string, readonly [code: readonly stri
   show: [["show('sticks', 'ligand', { color: 'orange', opacity: 0.5 })"]],
   color: [["color('red', { chain: 'A', residue: 45 })", "color({ theme: 'chain-id' })"]],
   label: [["label('Holds it', { chain: 'A', residue: 111 })", "label({ each: 'residue' }, 'resi 111+132')"]],
+  tooltip: [
+    ["tooltip('Holds it', { chain: 'A', residue: 111 })", 'tooltip((e) => e.label)', 'tooltip(false)'],
+    'what the pointer finds',
+  ],
   distance: [["distance({ residue: 1, atom: 'N' }, { residue: 1, atom: 'CA' })"]],
   angle: [["angle({ residue: 1, atom: 'N' }, { residue: 1, atom: 'CA' }, { residue: 1, atom: 'C' })"]],
   dihedral: [

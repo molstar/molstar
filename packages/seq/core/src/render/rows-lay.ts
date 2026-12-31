@@ -523,7 +523,7 @@ export class RowsLay {
       const ref = prep.reference === undefined ? -1 : held.labels.indexOf(prep.reference);
       this.measures = columnMeasures(held, ref);
       // a new channel set: its measures are this data's
-      this.channels = channelForms(prep.channelsForms);
+      this.channels = channelForms(prep.channelsForms, prep.owner);
     }
   }
 
@@ -531,7 +531,7 @@ export class RowsLay {
   prepareColors(prep: RowsPrep, ctx: LayoutContext): Channel {
     const held = this.held;
     this.prepareMeasures(prep);
-    const channels = this.channels ?? (this.channels = channelForms(prep.channelsForms));
+    const channels = this.channels ?? (this.channels = channelForms(prep.channelsForms, prep.owner));
     // the column measures registered over the theme's own (merged, never replacing them), kept while both are
     const theme = ctx.theme.measures;
     const of = this.measureEnvOf;

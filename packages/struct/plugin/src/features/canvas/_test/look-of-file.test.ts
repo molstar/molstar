@@ -2,6 +2,7 @@
  * Copyright (c) 2026 mol* contributors, licensed under MIT, See LICENSE file for more info.
  *
  * @author David Sehnal <david.sehnal@gmail.com>
+ * @author Alexander Rose <alexander.rose@weirdbyte.de>
  */
 
 import { describe, expect, it } from 'vitest';
@@ -41,13 +42,34 @@ describe('what a file says of the canvas', () => {
   it('a whole look is as it was, effects off with their params and an own background too', () => {
     const look = patchLook(engineLook(), {
       background: { color: 0x123456, own: true, style: { name: 'image', params: { opacity: 0.5 } } },
-      illumination: { params: { denoiseThreshold: [0.2, 0.9] } },
+      illumination: { params: { denoiseTolerance: [0.2, 0.9] } },
       effectOrder: { bloom: 3, 'my-effect': 7 },
       marking: { adaptive: true },
       shadow: { on: false, params: { steps: 7 } },
       ...Object.fromEntries(ShownEffects.slice(2).map((id) => [id, { on: true }])),
     });
     expect(patchLook(engineLook(), fittedLook(JSON.parse(JSON.stringify(look))))).toEqual(look);
+  });
+
+  it('the light of a room, of the skybox, of an image, each with its own items', () => {
+    const lit = (name: string, params = {}) => fittedLook({ lighting: { params: { environment: { name, params } } } });
+    expect(lit('sky', { saturation: 0.5 }).lighting?.params).toMatchObject({
+      environment: { name: 'sky', params: { saturation: 0.5 } },
+    });
+    expect(lit('skybox').lighting?.params).toMatchObject({ environment: { name: 'skybox' } });
+    const source = { name: 'url', params: 'https://example.org/a.hdr' };
+    expect(lit('image', { source, fixedTo: 'wall' }).lighting?.params).toEqual({
+      environment: { name: 'image', params: { source } },
+    });
+    expect(lit('room').lighting?.params).toEqual({});
+  });
+
+  it('a panorama behind the scene, its address and turn', () => {
+    const source = { name: 'url', params: 'https://example.org/a.hdr' };
+    const style = { name: 'panorama', params: { source, rotation: { y: 400 }, faces: {} } };
+    expect(fittedLook({ background: { style } })).toEqual({
+      background: { style: { name: 'panorama', params: { source, rotation: { y: 360 } } } },
+    });
   });
 
   it('what is unknown, of another kind or out of range is not: the defaults’, or the nearest', () => {

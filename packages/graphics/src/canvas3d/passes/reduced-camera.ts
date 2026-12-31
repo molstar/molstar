@@ -69,6 +69,12 @@ export class ReducedCamera implements RenderCamera {
   get cullView() {
     return this.camera.cullView;
   }
+  get fullProjection() {
+    return this.camera.projection;
+  }
+  get layerScale() {
+    return this.camera.layerScale;
+  }
   get crop() {
     return this.camera.crop;
   }

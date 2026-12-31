@@ -1,5 +1,5 @@
 /**
- * Copyright (c) 2021 mol* contributors, licensed under MIT, See LICENSE file for more info.
+ * Copyright (c) 2021-2026 mol* contributors, licensed under MIT, See LICENSE file for more info.
  *
  * @author Alexander Rose <alexander.rose@weirdbyte.de>
  */
@@ -104,6 +104,15 @@ export function calcHelixOrientation(model: Model): HelixOrientation {
       Vec3.toArray(v2, centers, j3 + 3);
 
       Vec3.copy(prevAxis, axis);
+    }
+
+    // too few residues for a center (four trace atoms each): around their trace atoms themselves
+    if (i < 3) {
+      for (let r = s; r <= s + i; ++r) {
+        const tI = traceElementIndex[r];
+        Vec3.toArray(Vec3.set(a1, x[tI], y[tI], z[tI]), centers, r * 3);
+      }
+      continue;
     }
 
     // calc axis as dir of second and third center pos

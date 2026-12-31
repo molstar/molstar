@@ -2,6 +2,7 @@
  * Copyright (c) 2026 mol* contributors, licensed under MIT, See LICENSE file for more info.
  *
  * @author David Sehnal <david.sehnal@gmail.com>
+ * @author Alexander Rose <alexander.rose@weirdbyte.de>
  */
 
 import { afterEach, describe, expect, it } from 'vitest';
@@ -49,6 +50,10 @@ const skybox = (url: string) => {
   const faces = Object.fromEntries(['nx', 'ny', 'nz', 'px', 'py', 'pz'].map((f) => [f, `${url}-${f}`]));
   return { name: 'skybox', params: { faces: { name: 'urls', params: faces } } };
 };
+const panorama = (url: string) => ({
+  name: 'panorama',
+  params: { source: { name: 'url', params: url }, rotation: { x: 0, y: 90, z: 0 } },
+});
 const look = (value: object) => ({ look: { background: { style: value } } });
 const off = look({ name: 'off' });
 /** What is asked for once `work` is done, and whether it was read. */
@@ -163,6 +168,7 @@ describe("a stranger's session", () => {
   it.each([
     ['an image', variant(Theirs)],
     ['a skybox', skybox(Theirs)],
+    ['a panorama', panorama(Theirs)],
   ])('its look is read as the file: %s, after a gesture and in a new canvas too', async (_, image) => {
     await make();
     await d.run('canvas.set', style(Own));

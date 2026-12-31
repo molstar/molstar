@@ -30,7 +30,7 @@ import type { GlobalUniformValues } from '../renderable/schema.js';
 import type { SpheresValues } from '../renderable/spheres.js';
 import { getDrawnBoundingSphere } from '../renderable/util.js';
 import type { Scene } from '../scene.js';
-import { OpaqueState } from './pass-draws.js';
+import type { PassDraws } from './pass-draws.js';
 
 /** The renderer's props the culling reads (`RendererParams`), read when used */
 export interface GpuCullingProps {
@@ -54,12 +54,15 @@ export interface GpuCullingHost {
   readonly frame: Frame;
 }
 
+/** What the sphere raster draws for (`Renderer.prepareSphereRaster`) */
+export type SphereRasterOf = 'view' | 'input' | 'back';
+
 export interface GpuCulling {
-  /** The objects the last `prepare` culled on the GPU */
+  /** The objects the last `prepare` (or `prepareView` with `isWhole`) culled on the GPU */
   readonly culledCount: number;
   /** the sum of the `recordsVersion`s of the objects of the last `prepare`: the draws a recording holds */
   readonly records: number;
-  /** The objects whose second phase is to run after the last `prepare` with `twoPhase` */
+  /** The objects whose second phase is to run after the last `prepare` or `prepareView` with `twoPhase` */
   readonly secondPending: number;
   /**
    * The view of `camera` (an `update`): the raster's split for the next `prepare`, the scale culled on the GPU at;
@@ -70,28 +73,43 @@ export interface GpuCulling {
   /** Culls on the GPU with the planes of the last `update`, outside of passes (`Renderer.prepareCull`) */
   prepare: (scene: Scene.Group, twoPhase?: boolean, clipGhost?: boolean) => void;
   /**
-   * Culls on the GPU for a view of its own with the planes of the last `update`, outside of passes, the objects that
-   * draw nothing without (`Renderable.prepareCullView`, `Renderer.prepareCullView`)
+   * Culls on the GPU for the view of the last `update`, outside of passes, the objects not culled for it
+   * (`Renderable.prepareCullView`, `Renderer.prepareCullView`); `isPrimed`: `Renderer.primeView`'s; `isRastered`: split
+   * for the raster (`prepareRaster` for the same view after), as `prepare` does; `twoPhase`: against `backs`, what the
+   * view hides from behind left out (`prepareSecond` after), as `prepare`'s
    */
-  prepareView: (scene: Scene.Group) => void;
+  prepareView: (
+    scene: Scene.Group,
+    isWhole?: boolean,
+    isPrimed?: boolean,
+    isRastered?: boolean,
+    twoPhase?: boolean,
+    backs?: OcclusionPyramid,
+  ) => void;
   /** The second phase against `pyramid`, of the depth so far, and the raster's; none: left out */
   prepareSecond: (scene: Scene.Group, pyramid: OcclusionPyramid | undefined) => void;
   /** The second part drawn: no second phase pending */
   secondDone: () => void;
-  /** The raster's spheres of `group` drawn for the next opaque pass, which resolves them (`Renderer.prepareSphereRaster`) */
-  prepareRaster: (group: Scene.Group, camera: RenderCamera) => void;
+  /**
+   * The raster's spheres of `group` drawn for the next pass that resolves them (`Renderer.prepareSphereRaster`);
+   * `'back'`: their farthest backs, nothing left out as hidden from the front
+   */
+  prepareRaster: (group: Scene.Group, camera: RenderCamera, of?: SphereRasterOf) => void;
   /** whether the raster is on and the device has it */
   isRasterAvailable: () => boolean;
   /** whether the raster may draw `r`, a precompile list's stand-in too */
   isRasterCandidate: (r: GraphicsRenderable) => boolean;
-  /** whether the raster draws `r` instead of the opaque pass in progress (`sphereRaster` 'only') */
+  /** whether the raster draws `r` instead of the pass in progress (`sphereRaster` 'only', from `beginRasterPass`) */
   isRasterDrawn: (r: GraphicsRenderable) => boolean;
-  /** The raster's spheres resolved into the open pass, before the impostors; the viewport's scissor after */
-  resolveRaster: () => void;
-  /** An opaque pass drawn after `resolveRaster`: with 'only' the raster's objects not drawn as impostors */
-  beginOpaque: () => void;
-  endOpaque: () => void;
-  /** The raster's values of the objects reset, after the last part of the opaque pass that resolves it */
+  /**
+   * The raster's spheres resolved into the open pass, before the impostors: in `pass`'s variant and state
+   * (`PassDraws.rasterState`); the viewport's scissor after
+   */
+  resolveRaster: (pass: PassDraws) => void;
+  /** A pass drawn after `resolveRaster`: with 'only' the raster's objects not drawn as impostors */
+  beginRasterPass: () => void;
+  endRasterPass: () => void;
+  /** The raster's values of the objects reset, after the last part of the pass that resolves it */
   finishRaster: () => void;
   /** The raster turned off: its pass released */
   rasterOff: () => void;
@@ -112,9 +130,11 @@ export function createGpuCulling(host: GpuCullingHost): GpuCulling {
   let records = 0;
   let secondPending = 0;
   /** the objects' culling recorded and run together (`CullBatch`), reused */
-  const cullBatch: CullBatch = { clears: [], dispatches: [] };
+  const cullBatch: CullBatch = { clears: [], dispatches: [], hasOwnPasses: false };
+  /** whether anything was culled, not each object's last cull taken again */
   const runCullBatch = (label: string) => {
     const { clears, dispatches } = cullBatch;
+    const isCulled = dispatches.length > 0 || cullBatch.hasOwnPasses;
     for (let i = 0, il = clears.length; i < il; ++i) clears[i]();
     if (dispatches.length > 0) {
       ctx.compute!.beginComputePass({ label });
@@ -123,6 +143,8 @@ export function createGpuCulling(host: GpuCullingHost): GpuCulling {
     }
     clears.length = 0;
     dispatches.length = 0;
+    cullBatch.hasOwnPasses = false;
+    return isCulled;
   };
   /** the visible objects' `rasterSpheres`, reused */
   const rasterSpheresOf: number[] = [];
@@ -166,28 +188,52 @@ export function createGpuCulling(host: GpuCullingHost): GpuCulling {
       // hidden: not culled (shown, by the frame that draws it)
       if (!r.state.visible) continue;
       // left to the CPU culling: drawn by its lists, as where the kernels are not ready
-      if (spheres !== undefined && spheres < rasterSpheresMin) continue;
+      if (spheres !== undefined && spheres < rasterSpheresMin) {
+        r.leaveCull?.();
+        continue;
+      }
       if (r.prepareCull?.(cameraPlane, frustum, frame, lodView, pyramid, cullRaster, cullBatch, clipGhost, twoPhase)) {
         culledCount += 1;
       }
       records += r.recordsVersion ?? 0;
-      if (twoPhase && r.needsCullSecond?.(frame)) secondPending += 1;
+      if (twoPhase && r.needsCullSecond?.()) secondPending += 1;
     }
-    runCullBatch('merged cell culling');
+    // submitted: the GPU culls while the CPU records the frame's passes (a frame of a full cell alone 2 ms of 25 shorter)
+    if (runCullBatch('merged cell culling')) ctx.flush();
   };
-  const prepareView = (scene: Scene.Group) => {
+  const prepareView = (
+    scene: Scene.Group,
+    isWhole = false,
+    isPrimed = false,
+    isRastered = false,
+    twoPhase = false,
+    backs?: OcclusionPyramid,
+  ) => {
     const { renderables } = scene;
-    const frame = host.frame;
+    // (as `getPyramid`)
+    const pyramid = updateScale === 1 ? backs : undefined;
+    const raster = isRastered ? cullRaster : undefined;
+    if (isWhole) culledCount = secondPending = 0;
+    const rasterSpheresMin = isWhole ? getRasterSpheresMin(renderables) : 0;
     for (let i = 0, il = renderables.length; i < il; ++i) {
       const r = renderables[i];
-      if (r.state.visible) r.prepareCullView?.(cameraPlane, frustum, frame, lodView);
+      if (!r.state.visible) continue;
+      // left to the CPU culling by the frame (`prepare`, which may come after): culled here all the same, not split for
+      // the raster nor counted, so that no levels are built for it alone
+      if ((r.rasterSpheres ?? Infinity) < rasterSpheresMin) {
+        r.prepareCullView?.(cameraPlane, frustum, lodView, isWhole, isPrimed);
+        continue;
+      }
+      const isCulled = r.prepareCullView?.(cameraPlane, frustum, lodView, isWhole, isPrimed, raster, twoPhase, pyramid);
+      if (!isWhole) continue;
+      if (isCulled) culledCount += 1;
+      if (r.needsCullSecond?.()) secondPending += 1;
     }
   };
   const prepareSecond = (scene: Scene.Group, pyramid: OcclusionPyramid | undefined) => {
     const { renderables } = scene;
-    const frame = host.frame;
     for (let i = 0, il = renderables.length; i < il; ++i) {
-      if (renderables[i].state.visible) renderables[i].prepareCullSecond?.(frame, pyramid, cullBatch);
+      if (renderables[i].state.visible) renderables[i].prepareCullSecond?.(pyramid, cullBatch);
     }
     runCullBatch('merged cell culling, second phase');
     if (pyramid) sphereRasterPass?.second();
@@ -202,7 +248,8 @@ export function createGpuCulling(host: GpuCullingHost): GpuCulling {
   let cullRaster: MergedRasterParams | undefined;
   const getCullRaster = (camera: RenderCamera): MergedRasterParams | undefined => {
     if (!isSphereRasterView(camera)) return undefined;
-    const P = camera.projection;
+    // of views culled as one the same split
+    const P = (camera.cullView ?? camera).projection;
     const ortho = camera.state.mode === 'orthographic';
     // the culler's sizes unscaled: perspective over the distance (a ratio), orthographic in view units (`camera.scale`)
     const focal = Math.max(P[0] * viewport.width, P[5] * viewport.height) / 2;
@@ -250,7 +297,7 @@ export function createGpuCulling(host: GpuCullingHost): GpuCulling {
   /** the largest half size in pixels of the target the raster draws */
   const getSphereRasterRadius = () =>
     p.sphereRaster === 'only' ? 1e9 : p.sphereRasterRadius * globalUniforms.uPixelRatio.ref.value;
-  /** in the opaque pass with `sphereRaster` 'only': the raster's objects not drawn as impostors */
+  /** in a pass resolving the raster, with `sphereRaster` 'only': the raster's objects not drawn as impostors */
   let sphereRasterOnly = false;
   const sphereRasterModel = Mat4();
   const sphereRasterModelView = Mat4();
@@ -280,7 +327,8 @@ export function createGpuCulling(host: GpuCullingHost): GpuCulling {
     ctx.setScissor(x + x0, y + y0, x1 - x0, y1 - y0);
     return true;
   };
-  const prepareRaster = (group: Scene.Group, camera: RenderCamera) => {
+  const prepareRaster = (group: Scene.Group, camera: RenderCamera, of: SphereRasterOf = 'view') => {
+    const isBack = of === 'back';
     sphereRasterPass?.finish();
     if (!isSphereRasterView(camera)) return;
     sphereRasterPass ??= createSphereRasterPass(ctx.compute!, ctx.resources);
@@ -297,7 +345,6 @@ export function createGpuCulling(host: GpuCullingHost): GpuCulling {
       near: camera.near,
       width: viewport.width,
       height: viewport.height,
-      origin: [viewport.x, viewport.y],
       dither: {
         origin: [viewport.x, viewport.y],
         height: globalUniforms.uDrawingBufferSize.ref.value[1],
@@ -306,9 +353,10 @@ export function createGpuCulling(host: GpuCullingHost): GpuCulling {
       },
       maxRadius: getSphereRasterRadius(),
       lod: lodView,
-      pyramid: getPyramid(),
+      // (unmerged objects' alone, which have no second phase: what it hides and the view reveals shows a frame late)
+      pyramid: of === 'view' ? getPyramid() : undefined,
       twoPhase: secondPending > 0,
-      cull: { frame: host.frame, cameraPlane, frustum },
+      isBack,
       culledOnly: p.sphereRaster === 'auto',
     });
   };
@@ -351,16 +399,16 @@ export function createGpuCulling(host: GpuCullingHost): GpuCulling {
     // a merged object split by its culler: its impostors draw the instances the raster does not (their lists without
     // the raster's region)
     isRasterDrawn: (r) => sphereRasterOnly && !!sphereRasterPass?.isDrawnWhole(r),
-    resolveRaster: () => {
-      if (!sphereRasterPass?.active) return;
-      ctx.setRenderState(OpaqueState);
-      ctx.stats.sphereRasterResolves += sphereRasterPass.resolve(globals, scissorSphereResolve);
+    resolveRaster: ({ variant, rasterState }) => {
+      if (!sphereRasterPass?.active || !rasterState) return;
+      ctx.setRenderState(rasterState);
+      ctx.stats.sphereRasterResolves += sphereRasterPass.resolve(variant, globals, scissorSphereResolve);
       ctx.setScissor(viewport.x, viewport.y, viewport.width, viewport.height);
     },
-    beginOpaque: () => {
+    beginRasterPass: () => {
       sphereRasterOnly = p.sphereRaster === 'only';
     },
-    endOpaque: () => {
+    endRasterPass: () => {
       sphereRasterOnly = false;
     },
     finishRaster: () => {

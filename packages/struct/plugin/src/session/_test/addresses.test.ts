@@ -2,6 +2,7 @@
  * Copyright (c) 2026 mol* contributors, licensed under MIT, See LICENSE file for more info.
  *
  * @author David Sehnal <david.sehnal@gmail.com>
+ * @author Alexander Rose <alexander.rose@weirdbyte.de>
  */
 // @vitest-environment node
 
@@ -112,14 +113,15 @@ describe('an address in a session', () => {
     await p.dispose();
   });
 
-  it("a density stream's server and a skybox's faces are told too", () => {
+  it("a density stream's server, a skybox's faces and the panorama of a light are told too", () => {
     const at = (n: string) => `https://evil.example/${n}`;
     const faces = Object.fromEntries(['nx', 'ny', 'nz', 'px', 'py', 'pz'].map((f) => [f, at(f)]));
     const params = {
       serverUrl: at('ds'),
       props: { variant: { name: 'skybox', params: { faces: { name: 'urls', params: faces } } } },
+      environment: { name: 'image', params: { source: { name: 'url', params: at('room') } } },
     };
-    expect(plainUrls({ kind: 'session', params } as never)).toEqual([at('ds'), ...Object.values(faces)]);
+    expect(plainUrls({ kind: 'session', params } as never)).toEqual([at('ds'), ...Object.values(faces), at('room')]);
   });
 
   it('a pack at an allowed host is asked for with what the policy grants', async () => {

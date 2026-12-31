@@ -40,6 +40,7 @@ npm install @molstar/struct-viewer@dev
 | the whole viewer                                   | [The viewer in a page](#the-viewer-in-a-page)                   |
 | to say what the sidebar shows                      | [The sidebar](#the-sidebar)                                     |
 | the viewer, less of it                             | [Fewer tabs, one of your own](#fewer-tabs-one-of-your-own)      |
+| a viewer with only what you use                    | [Viewer size](/docs/v6/viewers/viewer-size/)                    |
 | a menu row, a panel's block, the empty mark yours  | [Parts of your own](#parts-of-your-own)                         |
 | one panel of the viewer in your page               | [A panel of the viewer](#a-panel-of-the-viewer)                 |
 | what is in the picture, for your readers to change | [What is in the picture](#what-is-in-the-picture)               |
@@ -96,6 +97,12 @@ lesson, a list a step:
 - **Side by side**: `translate([50, 0, 0])` after it, in Å; `rotate('y', 90)` turns a structure about its own middle.
   `transform({ matrix })` takes a matrix of yours. What a reader drags stays theirs.
 - **What was loaded** is a function's argument: `structure(entry, (s) => s.ligands.map((l) => label(l.name, l)))`.
+  Outside of the picture it is rows, for a table or a plot of yours: `await view.residues('chain A')`,
+  `await view.atoms('ligand')`. A row's `at` is a place:
+  `(await view.residues('ligand')).map((r) => color('red', r.at))`, as what a click gives.
+- **The tooltip** says what is under the pointer. More in it at a place: `tooltip('Holds the acid', 'resi 111+132')`;
+  your own words: `tooltip((e) => (e.at?.residue === 111 ? 'Holds the acid' : e.label))`; none: `tooltip(false)`. Its
+  look is `[data-molstar-tooltip]` in your page's CSS.
 - **An update** says the whole picture again. What is the same keeps what it drew, what is no longer said goes.
 - **What a person did stays theirs.** A part they removed or a background they set is left as they have it, until your
   page says something else there. To start afresh: `await view.update(null)`, then your parts again. Their undo and redo
@@ -173,10 +180,17 @@ changes: what is the same is neither read nor drawn again.
   `s.component({ selector: e.component })`. On nothing `at` is undefined: `if (!at)` is the way to clear.
   `view.on('hover', ({ at }) => …)` is the same, its last without `at` as the pointer leaves. While your page listens,
   Mol\* itself does nothing on a click.
+- **The tooltip** beside the pointer is Mol\*'s.
+  `{ tooltip: (e) => (e.at?.residue === 111 ? 'Holds the acid' : e.label) }` is your page's, `{ tooltip: false }` none.
+- **What was loaded** as rows, for a table or a plot of yours: `await view.residues({ chain: 'A' })`,
+  `await view.atoms({ name: 'REA' })`.
 - **Scrolling** over the picture scrolls your page until the reader clicks in it; a pinch, and the wheel with ⌘ or Ctrl,
   zoom it always. `{ scroll: 'picture' }` gives the picture all of it, for a page that is nothing else.
 - **The background** is your page's, and changes with its dark theme; `{ background: '#fff' }` sets another.
 - `await view.plugin` is the whole of Mol\*, for what a scene does not say.
+- **To frame a place later**: `(await view.plugin).commands.run('camera.frame', { target: 'ligand', padding: 0.5 })`.
+  `padding` is a part of the size of what is framed: above 0 more room, below 0 (to -0.9) closer. With no `target` it is
+  the whole scene. `config.camera.framePadding` is what a frame without one has, 0 to start with.
 
 ## The canvas alone
 

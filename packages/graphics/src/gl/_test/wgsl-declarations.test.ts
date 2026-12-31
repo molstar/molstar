@@ -35,8 +35,10 @@ import { blend_back_dpoit_wgsl, evaluate_dpoit_wgsl } from '../webgpu/shader/dpo
 import { lines_wgsl } from '../webgpu/shader/lines.wgsl.js';
 import { text_wgsl } from '../webgpu/shader/text.wgsl.js';
 import { multi_sample_compose_wgsl } from '../webgpu/shader/multi-sample.wgsl.js';
+import { denoise_wgsl } from '../webgpu/shader/denoise.wgsl.js';
 import { illumination_compose_wgsl, trace_wgsl } from '../webgpu/shader/illumination.wgsl.js';
 import { smaa_blend_wgsl, smaa_edges_wgsl, smaa_weights_wgsl } from '../webgpu/shader/smaa.wgsl.js';
+import { trace_ranges_wgsl } from '../webgpu/shader/trace-ranges.wgsl.js';
 import { dim_wgsl, overlay_wgsl } from '../webgpu/shader/marking.wgsl.js';
 import { bloom_down_wgsl, bloom_luminosity_wgsl, bloom_up_wgsl } from '../webgpu/shader/bloom.wgsl.js';
 import {
@@ -84,6 +86,17 @@ function defineValues(values: { [k: string]: string | number | boolean }): Defin
   const out: DefineValues = {};
   for (const k of Object.keys(values)) out[k] = ValueCell.create(values[k] as any);
   return out;
+}
+
+/**
+ * That the functions of `source` that `code`, preprocessed of it, calls are in it: one that is not makes the whole
+ * module invalid, also where nothing calls the caller, and every pipeline of it draws nothing
+ */
+function expectCallsDeclared(source: string, code: string) {
+  const declared = (s: string) => new Set(Array.from(s.matchAll(/\bfn\s+(\w+)\s*\(/g), (m) => m[1]));
+  const here = declared(code);
+  const called = new Set(Array.from(code.matchAll(/\b(\w+)\s*\(/g), (m) => m[1]));
+  expect(Array.from(declared(source)).filter((name) => called.has(name) && !here.has(name))).toEqual([]);
 }
 
 describe('wgsl declarations', () => {
@@ -190,6 +203,12 @@ describe('mesh wgsl', () => {
     { ...base, dColorType: 'uniform', dFlatShaded: true, dIgnoreLight: true },
     { ...base, dColorType: 'texture', dCelShaded: true, dXrayShaded: 'inverted' },
     { ...base, dColorType: 'grid' },
+    { ...base, dEnvironment: 'mirrored' },
+    { ...base, dEnvironment: 'mirrored', dFlatShaded: true },
+    { ...base, dEnvironment: 'mirrored', dIgnoreLight: true },
+    { ...base, dEnvironment: 'mirrored', dCelShaded: true },
+    { ...base, dEnvironment: 'mirrored', dSolidInterior: true },
+    { ...base, dEnvironment: 'diffuse', dRenderVariant: 'tracing' },
     {
       ...base,
       dColorType: 'grid',
@@ -280,6 +299,7 @@ describe('mesh wgsl', () => {
       const dv = defineValues(values);
       expect(getWgslProgram('mesh')!.getUnsupported!(dv)).toBeUndefined();
       const code = preprocessShader(mesh_wgsl, getWgslDefines(dv), { expandMacros: true });
+      expectCallsDeclared(mesh_wgsl, code);
       expect(code).toContain('fn vertexMain(');
       expect(code).toContain('fn fragmentMain(');
       expect(code).not.toMatch(/^\s*#/m);
@@ -331,6 +351,10 @@ describe('quad wgsl', () => {
       points_wgsl,
       { ...base, dGeometryType: 'points', dPointStyle: 'fuzzy', dPointSizeUnit: 'angstrom', dSizeType: 'texture' },
     ],
+    ['spheres', spheres_wgsl, { ...base, dGeometryType: 'spheres', dEnvironment: 'mirrored' }],
+    ['cylinders', cylinders_wgsl, { ...base, dGeometryType: 'cylinders', dEnvironment: 'mirrored' }],
+    ['spheres', spheres_wgsl, { ...base, dGeometryType: 'spheres', dEnvironment: 'mirrored', dIgnoreLight: true }],
+    ['cylinders', cylinders_wgsl, { ...base, dGeometryType: 'cylinders', dEnvironment: 'mirrored', dCelShaded: true }],
     ['spheres', spheres_wgsl, { ...base, dGeometryType: 'spheres', dRenderVariant: 'pick' }],
     ['points', points_wgsl, { ...base, dGeometryType: 'points', dRenderVariant: 'pick', dPointStyle: 'circle' }],
     ['cylinders', cylinders_wgsl, { ...base, dGeometryType: 'cylinders', dDualColor: true }],
@@ -492,13 +516,19 @@ describe('compute wgsl', () => {
     [
       'trace',
       trace_wgsl,
-      { dOrthographic: 0, dLightCount: 2, dShadowEnable: true, dThicknessMode: 'auto', dSteps: 32, dBounces: 4 },
+      { dOrthographic: 0, dLightCount: 2, dShadowEnable: true, dThicknessMode: 'auto', dBounces: 4 },
     ],
-    ['trace', trace_wgsl, { dOrthographic: 1, dLightCount: 0, dThicknessMode: 'fixed', dRefineSteps: 0 }],
+    ['trace', trace_wgsl, { dOrthographic: 1, dLightCount: 0, dThicknessMode: 'fixed', dFrameContext: true }],
+    ['trace-ranges', trace_ranges_wgsl, { dOrthographic: 0, dThicknessMode: 'auto' }],
+    ['trace-ranges', trace_ranges_wgsl, { dOrthographic: 1, dThicknessMode: 'fixed', dPackedDepth: true }],
+    ['illumination-denoise', denoise_wgsl, { dOrthographic: 0 }],
+    ['illumination-denoise', denoise_wgsl, { dOrthographic: 1 }],
+    ['illumination-denoise', denoise_wgsl, { dOrthographic: 0, dFill: true }],
+    ['illumination-denoise', denoise_wgsl, { dOrthographic: 1, dFill: true }],
     [
       'illumination-compose',
       illumination_compose_wgsl,
-      { dOrthographic: 0, dDenoise: true, dBlendTransparency: true, dOcclusionEnable: true, dBloomEnable: true },
+      { dOrthographic: 0, dBlendTransparency: true, dOcclusionEnable: true, dBloomEnable: true },
     ],
     [
       'illumination-compose',

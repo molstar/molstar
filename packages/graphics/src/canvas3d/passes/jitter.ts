@@ -104,6 +104,22 @@ export function getTemporalSamplesPerFrame(sampleLevel: number) {
   return Math.pow(2, Math.max(0, sampleLevel - 2));
 }
 
+/**
+ * The jitter sample (of `samples`) that illumination's iteration `iteration` (of `iterations`) traces: its index,
+ * whether the iteration is its first and its last, the samples complete before it. As many iterations a sample; with
+ * fewer iterations than samples a sample each, those between left out
+ */
+export function getIterationSample(iteration: number, iterations: number, samples: number) {
+  const indexOf = (i: number) => Math.floor((i / iterations) * samples);
+  const index = indexOf(iteration);
+  return {
+    index,
+    first: iteration === 0 || indexOf(iteration - 1) !== index,
+    last: indexOf(iteration + 1) !== index,
+    before: Math.min(index, iteration),
+  };
+}
+
 const cullViews = new WeakMap<Camera, CullView>();
 const tmpInverse = Mat4();
 const tmpPosition = Vec3();
@@ -118,10 +134,11 @@ const tmpPosition = Vec3();
 function setJitterCullView(camera: Camera) {
   let view = cullViews.get(camera);
   if (!view) {
-    view = { frustum: Frustum3D(), cameraPlane: Plane3D() };
+    view = { frustum: Frustum3D(), cameraPlane: Plane3D(), projection: Mat4() };
     cullViews.set(camera, view);
   }
   const { frustum, cameraPlane } = view;
+  Mat4.copy(view.projection, camera.projection);
   Frustum3D.fromProjectionMatrix(frustum, camera.projectionView);
   Plane3D.copy(cameraPlane, frustum[Frustum3D.PlaneIndex.Near]);
   const position = Mat4.getTranslation(tmpPosition, Mat4.invert(tmpInverse, camera.view));
@@ -131,21 +148,15 @@ function setJitterCullView(camera: Camera) {
 
 export function setJitter(camera: Camera | StereoCamera, offset: number[]) {
   const { width, height } = camera.viewport;
-  // the samples culled as one, from the camera unjittered (stereo's eyes cull as one of their own)
+  // the samples culled as one, from the camera unjittered (stereo's eyes as one of their own: `StereoCamera.update`)
   if (camera instanceof Camera && !camera.viewOffset.enabled) setJitterCullView(camera);
   camera.viewOffset.enabled = true;
   Camera.setViewOffset(camera.viewOffset, width, height, offset[0], offset[1], width, height);
-  updateSilently(camera);
-}
-
-/** a sample's jitter no move of the camera: its `changed` not told (a scene changed: a frame's samples, two each) */
-function updateSilently(camera: Camera | StereoCamera) {
-  if (camera instanceof Camera) camera.update(true);
-  else camera.update(undefined, true);
+  camera.updateOffset();
 }
 
 export function clearJitter(camera: Camera | StereoCamera) {
   camera.viewOffset.enabled = false;
   if (camera instanceof Camera) camera.cullView = undefined;
-  updateSilently(camera);
+  camera.updateOffset();
 }

@@ -38,7 +38,7 @@ export const PropName = MembraneOrientationProvider.descriptor.name;
 const Tag = 'membrane-orientation-3d';
 const PropertiesTransformer = 'ms-plugin.custom-structure-properties';
 
-/** What the hook keeps per plugin (by its models): the engine, a revision moved by each engine update. */
+/** What the hook keeps per plugin (by its models): the engine, a revision moved by each engine update and computation. */
 export interface EnginePart {
   readonly engine: Engine;
   readonly revision: Reactive<number>;
@@ -147,11 +147,12 @@ export function readRow(engine: Engine, ref: string): MembraneRow {
 
 /** Computes the membrane with the structure's settings (local, once a structure and settings), stopped by the signal. */
 export async function compute(
-  engine: Engine,
+  part: EnginePart,
   s: Structure,
   signal: AbortSignal,
 ): Promise<MembraneOrientation | undefined> {
   signal.throwIfAborted();
+  const { engine } = part;
   const task = Task.create('Membrane orientation', (runtime) =>
     MembraneOrientationProvider.attach(
       { runtime, assetManager: engine.managers.asset, errorContext: engine.errorContext },
@@ -164,6 +165,8 @@ export async function compute(
     await engine.runTask(task);
   } finally {
     signal.removeEventListener('abort', stop);
+    // the membrane is the structure's property, no engine update: the rows read it again
+    bump(part);
   }
   // a small structure is done before the task looks at its abort: nothing goes on from it
   signal.throwIfAborted();

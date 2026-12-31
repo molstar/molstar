@@ -2,6 +2,7 @@
  * Copyright (c) 2026 mol* contributors, licensed under MIT, See LICENSE file for more info.
  *
  * @author Alexander Rose <alexander.rose@weirdbyte.de>
+ * @author David Sehnal <david.sehnal@gmail.com>
  */
 
 import { StorageBufferSpec } from '../compute.js';
@@ -15,11 +16,13 @@ import { type RenderableSchema, UniformSpec } from '../renderable/schema.js';
  * element per item), the cylinders' data (`tCylinder`, three per cylinder), the lines' (`tLine`, two per line) and the
  * text's (`tText`, four per item) are layers too (`rgb32f-i32`: the groups integers, `readGroup_<layer>`), and so is
  * merged items' segment data (`tSegment`, `SegmentTexels` per segment). Spheres'
- * quantized centers (`tSite`, `rgba16i`: int16 x, y, z and a uint16, two `u32` an element) are one too, and their second
- * color (`tSiteColor`, a table by site type or an element a site). Gaussian splats' rotation, scales and opacity
+ * quantized centers (`tSite`, `rgba16i`: int16 x, y, z and a uint16, two `u32` an element) are one too, of cylinders
+ * between them the two (`tCylinderSites`, a `u32` each), and the
+ * colors by group (`tSiteColor`, a table by type or an entry a group, with `tSiteType` a group's type), a target's and a copy's
+ * by levels (`tTargetColor`, `tCopyColor`). Gaussian splats' rotation, scales and opacity
  * (`tSplat`, `rgba16i`, two elements a splat) too, and their draw order (`tSplatOrder`, a `u32` index an `rgba8`
- * element). A schema has at most `MaxSchemaDataLayers` of them (the page define's
- * 32 bits, two a layer of the schema), the list any number
+ * element) and, where they add light, their amplitudes (`tSplatDensity`, a float a channel). A schema has at most `MaxSchemaDataLayers` of them (the page define's
+ * bits, two a layer of the schema), the list any number
  */
 export const DataLayers = {
   tColor: 'rgba8',
@@ -38,9 +41,14 @@ export const DataLayers = {
   tLine: 'rgb32f-i32',
   tText: 'rgb32f-i32',
   tSite: 'rgba16i',
+  tCylinderSites: 'rgba16i',
   tSiteColor: 'rgba8',
+  tSiteType: 'r8',
+  tTargetColor: 'rgba8',
+  tCopyColor: 'rgba8',
   tSplat: 'rgba16i',
   tSplatOrder: 'rgba8',
+  tSplatDensity: 'rgba32f',
   tSplatSh: 'rgba8',
 } as const;
 export type DataLayer = keyof typeof DataLayers;
@@ -64,17 +72,17 @@ export const MaxDataPages = DataPageNames.length;
 
 /**
  * The define of the page each layer is in (`DataPageNames`), two bits per layer in the order of the schema's layers
- * (`getSchemaDataLayers`), not of all layers: the list may grow past 16, a schema has fewer; 0 (all in the first) for
+ * (`getSchemaDataLayers`), not of all layers: the list may grow past `MaxSchemaDataLayers`, a schema has fewer; 0 (all in the first) for
  * items within the limit, whose programs are those of before; not in the schema: in an item's defines only where not 0
  */
 export const DataLayerPagesName = 'dDataLayerPages';
 
-/** The most layers a schema may have: two bits each in the 32 of `DataLayerPagesName` */
-export const MaxSchemaDataLayers = 16;
+/** The most layers a schema may have: two bits each of `DataLayerPagesName`, more than 32 (a number's 53, no shifts) */
+export const MaxSchemaDataLayers = 20;
 
 /** The page of the `index`-th layer of a schema (`getSchemaDataLayers`) in the layout `pages` (`DataLayerPagesName`) */
 export function getDataLayerPage(pages: number, index: number) {
-  return (pages >>> (2 * index)) & 3;
+  return Math.floor(pages / 4 ** index) % 4;
 }
 
 /**
@@ -87,7 +95,7 @@ export function getDataLayerPages(
   pageOf: readonly number[],
 ) {
   let pages = 0;
-  for (let i = 0; i < layers.length; ++i) pages |= pageOf[i] << (2 * schemaLayers.indexOf(layers[i]));
+  for (let i = 0; i < layers.length; ++i) pages += pageOf[i] * 4 ** schemaLayers.indexOf(layers[i]);
   return pages;
 }
 

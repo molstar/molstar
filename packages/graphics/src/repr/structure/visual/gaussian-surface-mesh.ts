@@ -7,7 +7,8 @@
 
 import {
   applySurfaceLevel,
-  getSurfaceLevelPropsOffset,
+  getSurfaceLevelsOutwards,
+  getUnitLevelProps,
   isSurfaceLevelChanged,
   SurfaceLevelsParams,
   type SurfaceLevelsProps,
@@ -23,17 +24,14 @@ import {
 import {
   GaussianDensityParams,
   computeUnitGaussianDensity,
-  computeUnitGaussianDensityTexture,
   computeUnitGaussianDensityTexture2d,
   type GaussianDensityProps,
   computeStructureGaussianDensity,
-  computePositionGaussianDensityTexture,
-  computeStructureGaussianDensityTexture,
   computeStructureGaussianDensityTexture2d,
   getComputeDensityMaxCells,
-  computePackedGaussianDensityTexture,
   preparePackedGaussianDensity,
   preparePositionGaussianDensity,
+  prepareStructureGaussianDensity,
   prepareUnitGaussianDensity,
 } from './util/gaussian.js';
 import type { VisualContext } from '../../visual.js';
@@ -76,13 +74,16 @@ import {
   type IsosurfacePrimitive,
   isComputeIsosurfaceSupported,
 } from '@molstar/graphics/gl/compute/marching-cubes/compute';
-import { isGaussianDensityTextureSupported } from '@molstar/graphics/geo/gaussian-density/gpu';
-import type { GaussianDensityTextureData } from '@molstar/graphics/geo/gaussian-density';
+import {
+  computeGaussianDensityGrid,
+  isGaussianDensityTextureSupported,
+} from '@molstar/graphics/geo/gaussian-density/gpu';
 import { GaussianDensityBrickKernels, GaussianDensityKernels } from '@molstar/graphics/gl/compute/gaussian-density';
 import type { GaussianDensityGridData } from '@molstar/graphics/geo/gaussian-density/gpu';
 import { type ComputeBatchTicket, joinComputeBatch } from '@molstar/graphics/gl/compute/batch';
+import { noteScratchTexture } from '@molstar/graphics/gl/compute/scratch';
 import type { Mat4 } from '@molstar/core/math/linear-algebra';
-import { computeBatchedGaussianSurface } from './util/gaussian-surface-batch.js';
+import { computeBatchedGaussianSurface, isLargeGaussianSurface } from './util/gaussian-surface-batch.js';
 import { isBatchedSurfaceScale } from './util/batch-requests.js';
 import { ColorSmoothingKernels } from '@molstar/graphics/gl/compute/color-smoothing';
 import type { GraphicsContext } from '@molstar/graphics/gl/context';
@@ -294,14 +295,17 @@ export function useGaussianSurfaceGpu(
 
 /**
  * The 3d density texture of the compute path, shared by the surfaces and only grown: the isosurface reads it by grid
- * coordinates, and defining it to each unit's grid recreated it per unit
+ * coordinates, and defining it to each unit's grid recreated it per unit. Asked for at each use: let go once unused for
+ * a few seconds (`noteScratchTexture`)
  */
-export function getComputeDensityTexture(graphics: GraphicsContext) {
-  return ScratchTextures.getOrCreate(
+export function getComputeDensityTexture(graphics: GraphicsContext & { compute: ComputeContext }) {
+  const texture = ScratchTextures.getOrCreate(
     graphics,
     () => graphics.resources.texture('volume-float16', 'rgba', 'fp16', 'linear'),
     'gaussian-surface-3d',
   );
+  noteScratchTexture(graphics.compute, texture);
+  return texture;
 }
 
 /** The 2d density texture of the fragment-shader path, shared by the surfaces */
@@ -359,43 +363,41 @@ type DensityLayout = { maxRadius: number; resolution: number; gridDim: Vec3; tra
 
 /**
  * The isosurface (`primitive`: triangles, or the wireframe's lines) of a 3d gaussian density with compute kernels, the
- * group packed in the density's rgb, extracted into `geometry` by `isosurface`; drawn indirectly. `computeDensity` is
- * called by each extraction (the density texture is shared). With `layout` (a unit's atoms and grid, not computed) a
- * member of the open batch (`openComputeBatch`): its density in bricks with the batch's others, extracted together
- * (`computeBatchedGaussianSurface`), the dense texture where not batched. `kernels`, compiled with the density's and
- * the marching cubes' (in the background), are what the visual's synchronous update dispatches; `estimate` the drawn
- * vertex count. Returns the geometry and the grid of its last density
+ * group packed in the density's rgb, extracted into `geometry` by `isosurface`; drawn indirectly. `layout` gives the
+ * atoms and grid, called by each extraction. A member of the open batch (`openComputeBatch`) is computed in bricks with
+ * the batch's others, extracted together (`computeBatchedGaussianSurface`); a large one in bricks by itself; another
+ * over its whole grid, into a texture all share. `kernels`, compiled with the density's and the marching cubes' (in the
+ * background), are what the visual's synchronous update dispatches; `estimate` the drawn vertex count. Returns the
+ * geometry and the grid of its last density
  */
 export async function computeArenaGaussianSurface<G extends { readonly meta: { [k: string]: unknown } }>(
   graphics: GraphicsContext & { compute: ComputeContext },
   primitive: IsosurfacePrimitive,
   isosurface: ArenaIsosurface<G>,
-  computeDensity: () => GaussianDensityTextureData,
+  layout: () => GaussianDensityGridData,
   props: GaussianDensityProps,
   sphere: Sphere3D,
   groupCount: number,
   kernels: readonly KernelRequest[],
   estimate: number,
   geometry?: G,
-  layout?: () => GaussianDensityGridData,
 ) {
   // the open batch's member, joined before the first await: its density queued once the window's are; an extraction
   // again alone
-  const batch = { ticket: layout ? joinComputeBatch(graphics.compute) : undefined };
+  const batch = { ticket: joinComputeBatch(graphics.compute) };
   try {
     return await computeArenaDensitySurface(
       batch,
       graphics,
       primitive,
       isosurface,
-      computeDensity,
+      layout,
       props,
       sphere,
       groupCount,
       kernels,
       estimate,
       geometry,
-      layout,
     );
   } finally {
     batch.ticket?.leave();
@@ -407,14 +409,13 @@ async function computeArenaDensitySurface<G extends { readonly meta: { [k: strin
   graphics: GraphicsContext & { compute: ComputeContext },
   primitive: IsosurfacePrimitive,
   isosurface: ArenaIsosurface<G>,
-  computeDensity: () => GaussianDensityTextureData,
+  layout: () => GaussianDensityGridData,
   props: GaussianDensityProps,
   sphere: Sphere3D,
   groupCount: number,
   kernels: readonly KernelRequest[],
   estimate: number,
   geometry: G | undefined,
-  layout: (() => GaussianDensityGridData) | undefined,
 ) {
   // compiled in the background, not blocking the queue (and frames) at the first dispatch: all before the density is
   // computed, into a texture shared by the surfaces, which another surface could write while the isosurface waited for
@@ -432,34 +433,28 @@ async function computeArenaDensitySurface<G extends { readonly meta: { [k: strin
     async (target) => {
       const { ticket } = batch;
       batch.ticket = undefined;
-      if (ticket && layout) {
-        let density: GaussianDensityGridData;
-        try {
-          density = layout();
-        } catch (e) {
-          ticket.leave();
-          throw e;
-        }
-        const run = await ticket.wait();
-        const outcome = await computeBatchedGaussianSurface(run, {
-          graphics,
-          density,
-          smoothness: props.smoothness,
-          key,
-          target,
-        });
-        if ('skipped' in outcome) return undefined;
-        if ('result' in outcome) {
-          const { maxRadius, resolution, dim, transform } = density;
-          last.density = { maxRadius, resolution, gridDim: dim, transform };
-          return outcome.result;
-        }
+      let density: GaussianDensityGridData;
+      try {
+        density = layout();
+      } catch (e) {
+        ticket?.leave();
+        throw e;
       }
-      const d = computeDensity();
-      last.density = d;
-      const isoLevel = Math.exp(-props.smoothness) / d.radiusFactor;
-      const input = { ...DensityInput, texture: d.texture };
-      return extractIsosurface(graphics, input, d.gridDim, isoLevel, d.transform, false, target);
+      const { smoothness } = props;
+      const { maxRadius, resolution, dim, radiusFactor, transform } = density;
+      last.density = { maxRadius, resolution, gridDim: dim, transform };
+      const isLarge = !ticket && isLargeGaussianSurface({ density, smoothness });
+      if (isLarge) await graphics.compute.prepareKernels(getDensitySurfaceKernels(primitive, true, kernels));
+      if (ticket || isLarge) {
+        const run = await ticket?.wait();
+        const outcome = await computeBatchedGaussianSurface(run, { graphics, density, smoothness, key, target });
+        if ('skipped' in outcome) return undefined;
+        if ('result' in outcome) return outcome.result;
+      }
+      const texture = getComputeDensityTexture(graphics);
+      computeGaussianDensityGrid(graphics, density, smoothness, texture);
+      const isoLevel = Math.exp(-smoothness) / radiusFactor;
+      return extractIsosurface(graphics, { ...DensityInput, texture }, dim, isoLevel, transform, false, target);
     },
     groupCount,
     () => Sphere3D.expand(Sphere3D(), sphere, (last.density?.maxRadius ?? 0) + extraRadius),
@@ -496,11 +491,14 @@ function getDensitySurfaceKernels(primitive: IsosurfacePrimitive, batched: boole
 }
 
 /**
- * `sphere` out by the offset a coarser level of `props` is drawn at (`getSurfaceLevelPropsOffset`, the vertex stage's:
- * the surface as made), outwards
+ * `sphere` out by the offset the levels of `props` are drawn at at most (the vertex stage's: the surface as made), for
+ * each level the same (`getSurfaceLevelsOutwards`)
  */
-function getLevelSphere(sphere: Sphere3D, props: { readonly resolution: number; readonly lodFinest?: number }) {
-  const offset = getSurfaceLevelPropsOffset('gaussian', props);
+function getLevelSphere(
+  sphere: Sphere3D,
+  props: { readonly resolution: number; readonly lodFinest?: number; readonly lodCoarsest?: number },
+) {
+  const offset = getSurfaceLevelsOutwards('gaussian', props);
   return offset > 0 ? Sphere3D.expand(Sphere3D(), sphere, offset) : sphere;
 }
 
@@ -508,12 +506,11 @@ const PackedSmoothingKernels: readonly KernelRequest[] = [...ColorSmoothingKerne
 
 async function createComputeGaussianSurface(
   graphics: GraphicsContext & { compute: ComputeContext },
-  computeDensity: () => GaussianDensityTextureData,
+  layout: () => GaussianDensityGridData,
   props: GaussianSurfaceProps,
   sphere: Sphere3D,
   groupCount: number,
   textureMesh?: TextureMesh,
-  layout?: () => GaussianDensityGridData,
   beside?: () => VertexArena | undefined,
   isPacked = false,
 ) {
@@ -531,7 +528,7 @@ async function createComputeGaussianSurface(
     graphics,
     'triangles',
     textureMeshIsosurfaceBeside(beside),
-    computeDensity,
+    layout,
     props,
     getLevelSphere(sphere, props),
     groupCount,
@@ -539,7 +536,6 @@ async function createComputeGaussianSurface(
     // by the resolution asked for (the density's may be coarser for large grids: fewer vertices)
     estimateGaussianSurfaceVertexCount(graphics.compute, groupCount, props.resolution),
     textureMesh,
-    layout,
   );
   (surface.meta as GaussianSurfaceMeta).resolution = density.resolution;
   // a re-extraction computes the same grid
@@ -560,7 +556,13 @@ export const GaussianSurfaceVisual = selectVisual(
   { gpu: GaussianSurfaceTextureMeshVisual, cpu: GaussianSurfaceMeshVisual },
   // by the unit the geometry is created of (`createGaussianSurfaceMesh`), each unit having its own density
   ({ group, structure }: StructureGroup, props, graphics) =>
-    useGaussianSurfaceGpu(group.units[0], props, graphics, 'triangles', structure.unitSymmetryGroups.length)
+    useGaussianSurfaceGpu(
+      group.units[0],
+      getUnitLevelProps(group.units[0], props),
+      graphics,
+      'triangles',
+      structure.unitSymmetryGroups.length,
+    )
       ? 'gpu'
       : 'cpu',
   (props, graphics) => getGaussianSurfaceCandidates(props, graphics),
@@ -620,7 +622,7 @@ async function createGaussianSurfaceMesh(
   }
 
   const extraRadius = radiusOffset * (1 + Math.exp(-smoothness));
-  const sphere = Sphere3D.expand(Sphere3D(), unit.boundary.sphere, maxRadius + extraRadius);
+  const sphere = Sphere3D.expand(Sphere3D(), getLevelSphere(unit.boundary.sphere, props), maxRadius + extraRadius);
   surface.setBoundingSphere(sphere);
 
   return surface;
@@ -638,11 +640,8 @@ async function createLeveledGaussianSurfaceMesh(
   props: PD.Values<GaussianSurfaceMeshParams>,
   mesh?: Mesh,
 ) {
-  return applySurfaceLevel(
-    await createGaussianSurfaceMesh(ctx, unit, structure, theme, props, mesh),
-    props,
-    'gaussian',
-  );
+  const own = getUnitLevelProps(unit, props);
+  return applySurfaceLevel(await createGaussianSurfaceMesh(ctx, unit, structure, theme, own, mesh), own, 'gaussian');
 }
 
 export function GaussianSurfaceMeshVisual(materialId: number): UnitsVisual<GaussianSurfaceMeshParams> {
@@ -819,24 +818,13 @@ function createGaussianSurfaceTextureMesh(
 ): TextureMesh | Promise<TextureMesh> {
   const graphics = ctx.graphics;
   if (graphics && computeSupport(graphics)) {
-    const computeDensity = () =>
-      computeUnitGaussianDensityTexture(
-        structure,
-        unit,
-        theme.size,
-        props,
-        graphics,
-        getComputeDensityTexture(graphics),
-        true,
-      );
     return createComputeGaussianSurface(
       graphics,
-      computeDensity,
+      () => prepareUnitGaussianDensity(structure, unit, theme.size, props, graphics.compute),
       props,
       unit.boundary.sphere,
       unit.elements.length,
       textureMesh,
-      () => prepareUnitGaussianDensity(structure, unit, theme.size, props, graphics.compute),
     );
   }
   const atlas = graphics && getAtlasIsosurfaceExtraction(graphics);
@@ -915,10 +903,11 @@ function createLeveledGaussianSurfaceTextureMesh(
   props: PD.Values<GaussianSurfaceMeshParams>,
   textureMesh?: TextureMesh,
 ) {
-  const surface = createGaussianSurfaceTextureMesh(ctx, unit, structure, theme, props, textureMesh);
+  const own = getUnitLevelProps(unit, props);
+  const surface = createGaussianSurfaceTextureMesh(ctx, unit, structure, theme, own, textureMesh);
   return surface instanceof Promise
-    ? surface.then((s) => applySurfaceLevel(s, props, 'gaussian'))
-    : applySurfaceLevel(surface, props, 'gaussian');
+    ? surface.then((s) => applySurfaceLevel(s, own, 'gaussian'))
+    : applySurfaceLevel(surface, own, 'gaussian');
 }
 
 export function GaussianSurfaceTextureMeshVisual(materialId: number): UnitsVisual<GaussianSurfaceMeshParams> {
@@ -1009,25 +998,16 @@ export function createPositionGaussianSurfaceTextureMesh(
   packed?: { readonly atoms: PackedAtoms; readonly maxRadius: number; readonly store: PackedAtomStore | undefined },
 ): Promise<TextureMesh> | undefined {
   if (!graphics || !computeSupport(graphics)) return undefined;
-  const computeDensity = () => {
-    const texture = getComputeDensityTexture(graphics);
-    if (packed) {
-      const { atoms, maxRadius, store } = packed;
-      return computePackedGaussianDensityTexture(atoms, box, maxRadius, props, graphics, store, texture, true);
-    }
-    return computePositionGaussianDensityTexture(getPosition(), box, radius, props, graphics, texture, true);
-  };
   return createComputeGaussianSurface(
     graphics,
-    computeDensity,
-    props as GaussianSurfaceProps,
-    sphere,
-    groupCount,
-    textureMesh,
     () =>
       packed
         ? preparePackedGaussianDensity(packed.atoms, box, packed.maxRadius, props, graphics.compute, packed.store)
         : preparePositionGaussianDensity(getPosition(), box, radius, props, graphics.compute),
+    props as GaussianSurfaceProps,
+    sphere,
+    groupCount,
+    textureMesh,
     beside,
     !!packed,
   );
@@ -1042,18 +1022,9 @@ function createStructureGaussianSurfaceTextureMesh(
 ): TextureMesh | Promise<TextureMesh> {
   const graphics = ctx.graphics;
   if (graphics && computeSupport(graphics)) {
-    const computeDensity = () =>
-      computeStructureGaussianDensityTexture(
-        structure,
-        theme.size,
-        props,
-        graphics,
-        getComputeDensityTexture(graphics),
-        true,
-      );
     return createComputeGaussianSurface(
       graphics,
-      computeDensity,
+      () => prepareStructureGaussianDensity(structure, theme.size, props, graphics.compute),
       props,
       structure.boundary.sphere,
       structure.elementCount,

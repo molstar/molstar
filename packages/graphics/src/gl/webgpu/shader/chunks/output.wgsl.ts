@@ -44,13 +44,14 @@ ${extra}
 }
 
 /**
- * Inputs of the path tracer: the shaded `color` (at most 1), the view space `normal` with `emissive` (8-bit, `packNormalToRGBA`),
- * and the unlit material color with the density (to estimate thickness); expects `color`, `material` and `emissive`
+ * Inputs of the path tracer: the shaded `color` (at most 1, and its emission) with the ambient light's part of it (`light_wgsl`'s
+ * `ambientPart`; 1: unlit), the view space `normal` with `emissive` (8-bit, `packNormalToRGBA`), and the unlit material
+ * color with the density (to estimate thickness); expects `color`, `material` and `emissive`
  */
-export function tracing_output_wgsl(normal: string) {
+export function tracing_output_wgsl(normal: string, ambientPart = '1.0') {
   return /* wgsl */ `
-    // the lit colour at most 1, as an 8-bit input stores it (the emission is the normal's alpha)
-    out.color = clamp(color, vec4<f32>(0.0), vec4<f32>(1.0));
+    // the lit color at most 1, as an 8-bit input stores it, and what it emits (its strength the normal's alpha)
+    out.color = vec4<f32>(clamp(color.rgb, vec3<f32>(0.0), vec3<f32>(1.0 + emissive)), ${ambientPart});
     out.normal = packNormalToRGBA(${normal}, emissive);
     out.material = vec4<f32>(material.rgb, uMaterial.uDensity);
 `;

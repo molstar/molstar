@@ -6,6 +6,7 @@
  */
 
 import fs from 'node:fs/promises';
+import { availableParallelism } from 'node:os';
 import path from 'node:path';
 import { delimiter } from 'node:path';
 import { createRequire } from 'node:module';
@@ -14,6 +15,8 @@ import { spawn } from 'node:child_process';
 
 const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
 const nativeDir = path.join(root, '.cache/native');
+// a `webgpu` module on Windows' software renderer, found before the installed one (`test webgpu --software`)
+const softwareDir = path.join(root, 'scripts/native-software');
 const manifestPath = path.join(nativeDir, 'package.json');
 const require = createRequire(manifestPath);
 const [action, ...rawArgs] = process.argv.slice(2);
@@ -54,6 +57,18 @@ async function requireSetup() {
   );
 }
 
+/** Vitest's arguments for a run without a GPU: CI's timeouts, and fewer workers, as each renders on several cores */
+function getSoftwareArgs(vitestArgs) {
+  const defaults = {
+    '--testTimeout': 180_000,
+    '--hookTimeout': 180_000,
+    '--maxWorkers': Math.max(2, Math.floor(availableParallelism() / 4)),
+  };
+  return Object.entries(defaults)
+    .filter(([name]) => !vitestArgs.some((arg) => arg === name || arg.startsWith(`${name}=`)))
+    .map(([name, value]) => `${name}=${value}`);
+}
+
 async function main() {
   const help = args[0] === '--help';
   if (help || !['install', 'test', 'run'].includes(action)) {
@@ -61,7 +76,10 @@ async function main() {
       'pnpm native:install [-- --canvas] [--webgpu]  Install gl (and optionally canvas, webgpu) in .cache/native',
     );
     console.log(
-      'pnpm test:native [-- <lane> [<vitest arguments>]]  Run a test lane (default pr: quick and medium; webgpu: the headless WebGPU tests) with the installed native backends',
+      'pnpm test:native [-- <lane> [<vitest arguments>]]  Run a test lane (default pr: quick and medium; webgpu: the headless WebGPU tests, webgpu-heavy: their heavy lane) with the installed native backends',
+    );
+    console.log(
+      "pnpm test:native -- webgpu --software [<vitest arguments>]  The headless WebGPU tests without a GPU, on Windows' software renderer",
     );
     console.log('pnpm native:run -- <command>      Run a command with the native modules available');
     if (!help) process.exitCode = 2;
@@ -102,16 +120,29 @@ async function main() {
   await requireSetup();
   if (action === 'test') {
     // the lanes of vitest.config.ts (AGENTS.md, Tests); the native GL suite is medium
-    // `webgpu`: the files that can hold headless WebGPU tests, Dawn required. What follows the lane is Vitest's (a
-    // folder or file filter, `--shard=1/4`: CI's jobs run a lane in shards)
-    const lanes = ['quick', 'medium', 'heavy', 'pr', 'webgpu', 'all'];
-    const [lane = 'pr', ...vitestArgs] = args;
+    // `webgpu`, `webgpu-heavy`: the files that can hold headless WebGPU tests, Dawn required. What follows the lane is
+    // Vitest's (a folder or file filter, `--shard=1/4`: CI's jobs run a lane in shards)
+    const lanes = ['quick', 'medium', 'heavy', 'pr', 'webgpu', 'webgpu-heavy', 'all'];
+    const software = args.includes('--software');
+    const [lane = 'pr', ...vitestArgs] = args.filter((arg) => arg !== '--software');
     if (!lanes.includes(lane))
       throw new Error(
         `pnpm test:native takes a lane first (${lanes.join(', ')}), then Vitest's arguments (a filter, --shard=1/4).`,
       );
-    if (lane === 'webgpu' && !(await isInstalled('webgpu')))
+    if (lane.startsWith('webgpu') && !(await isInstalled('webgpu')))
       throw new Error("Dawn's Node.js bindings are not installed. Run pnpm native:install -- --webgpu first.");
+    if (software) {
+      if (!lane.startsWith('webgpu')) throw new Error('--software is for the lanes webgpu and webgpu-heavy.');
+      if (process.platform !== 'win32')
+        throw new Error(
+          "--software chooses Windows' software renderer. On Linux install a software Vulkan (Mesa's lavapipe) and have the Vulkan loader use it alone (VK_DRIVER_FILES).",
+        );
+      env.NODE_PATH = [softwareDir, env.NODE_PATH].join(delimiter);
+      vitestArgs.push(...getSoftwareArgs(vitestArgs));
+      console.log(
+        "WebGPU on Windows' software renderer. It has no sphere raster: what tests it returns early, unchecked.",
+      );
+    }
     if (await isInstalled('gl')) {
       const gl = require('gl');
       const context = gl(1, 1);

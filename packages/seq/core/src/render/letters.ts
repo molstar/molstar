@@ -242,7 +242,7 @@ export const LettersType: LayerType<LettersPrep, LettersLay> = {
     return {
       ...(src ? { src } : {}),
       alphabet: system?.alphabet ?? 'protein',
-      channels: channelForms(layer.theme),
+      channels: channelForms(layer.theme, src?.dataSystem),
       through,
       complement: complement === 'always' || complement === 'never' ? complement : 'auto',
       code: code === 'one' || code === 'three' ? code : 'auto',

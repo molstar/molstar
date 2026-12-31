@@ -17,9 +17,10 @@ import type { LodLevelsValue } from '@molstar/graphics/geo/geometry/lod-levels';
 import { getMergedMembers, isMergedRenderObject } from '@molstar/graphics/gl/render-object';
 import { getTubeListLevels, getTubeWidthScale } from '@molstar/graphics/gl/quad-indices';
 import type { Representation } from '@molstar/graphics/repr/representation';
+import { DefaultQualityThresholds } from '@molstar/graphics/repr/util';
 import { type Structure, StructureElement, StructureProperties } from '@molstar/model/model/structure';
 import { DefaultPluginSpec } from '@molstar/engine/default-spec';
-import { createWebGPUPlugin, warmImagePass } from './webgpu-plugin.js';
+import { createWebGPUPlugin } from './webgpu-plugin.js';
 import { WebGPU } from './webgpu-module.js';
 
 const Size = 128;
@@ -49,9 +50,6 @@ async function expectTube(levels: readonly number[], marks: boolean) {
     };
     const image = async () => {
       await frame();
-      // pipelines compile in the background: frames drawn before they are ready skip draws
-      await warmImagePass(plugin, { width: Size, height: Size });
-      await canvas.graphics.resources.pending.whenReady();
       return Array.from((await plugin.getImageRaw({ width: Size, height: Size })).data);
     };
     /** the pixels that are not the background's (the first pixel's) */
@@ -73,7 +71,13 @@ async function expectTube(levels: readonly number[], marks: boolean) {
 
     const cartoon = await plugin.builders.structure.representation.addRepresentation(structure, {
       type: 'cartoon',
-      typeParams: { visuals: ['polymer-trace'], tryUseGpu: true, quality: 'custom', tubeLevel: levels[0] },
+      typeParams: {
+        visuals: ['polymer-trace'],
+        tryUseGpu: true,
+        quality: 'custom',
+        tubeLevel: levels[0],
+        lodTolerance: 0,
+      },
     } as never);
     const repr = cartoon.cell!.obj!.data.repr as Representation<Structure>;
     await image();
@@ -198,8 +202,6 @@ async function expectLevelsByDistance(
       canvas.requestDraw();
       canvas.tick((time += 1000) as now.Timestamp, { isSynchronous: true });
       await canvas.graphics.resources.pending.whenReady();
-      await warmImagePass(plugin, { width: Size, height: Size });
-      await canvas.graphics.resources.pending.whenReady();
       return Array.from((await plugin.getImageRaw({ width: Size, height: Size })).data);
     };
     const add = async (typeParams: object) => {
@@ -210,6 +212,7 @@ async function expectLevelsByDistance(
           tryUseGpu: true,
           quality: 'custom',
           tubeLevel: finest,
+          lodTolerance: 0,
           ...typeParams,
         },
       } as never);
@@ -343,13 +346,11 @@ async function expectSwitched() {
     const model = await plugin.builders.structure.createModel(trajectory);
     const structure = await plugin.builders.structure.createStructure(model);
     let time = now();
-    /** a frame of the canvas and one of the image pass, for what they make (the camera's reset, the pipelines) */
+    /** a frame of the canvas: the camera's reset */
     const settle = async () => {
       canvas.commit(true);
       canvas.requestDraw();
       canvas.tick((time += 1000) as now.Timestamp, { isSynchronous: true });
-      await canvas.graphics.resources.pending.whenReady();
-      await warmImagePass(plugin, { width: Size, height: Size });
       await canvas.graphics.resources.pending.whenReady();
     };
     const image = async () => {
@@ -358,6 +359,7 @@ async function expectSwitched() {
     };
     const cartoon = await plugin.builders.structure.representation.addRepresentation(structure, {
       type: 'cartoon',
+      typeParams: { lodTolerance: 0 },
     } as never);
     const repr = cartoon.cell!.obj!.data.repr as Representation<Structure>;
     const kinds = () =>
@@ -405,7 +407,9 @@ async function expectSwitched() {
       return image();
     };
 
-    // off by default: meshes alone
+    // by default from its control points; off: meshes alone
+    expect(kinds().has('tubes')).toBe(true);
+    await set(false);
     const mesh = await look();
     expect(kinds().has('tubes')).toBe(false);
     expect(kinds().has('mesh')).toBe(true);
@@ -436,6 +440,33 @@ async function expectSwitched() {
     expect(apart(tube, wiggled)).toBeLessThan(0.6);
     await wiggle(0);
     expect(apart(tube, await look())).toBe(0);
+
+    // a structure of the lowest quality by its size: with levels by the distance as fine as a medium one up close
+    const update = (params: object) =>
+      plugin
+        .build()
+        .to(cartoon.ref)
+        .update((old: { type: { params: object } }) => ({
+          ...old,
+          type: { ...old.type, params: { ...old.type.params, ...params } },
+        }))
+        .commit();
+    const finest = () => {
+      const tubes = repr.renderObjects.find((o) => (o.type as string) === 'tubes')!;
+      return (tubes.values as unknown as { itemLevel: ValueCell<number> }).itemLevel.ref.value;
+    };
+    expect(finest()).toBe(0);
+    const thresholds = { ...DefaultQualityThresholds };
+    try {
+      DefaultQualityThresholds.lowestElementCount = 0;
+      await update({ lodTolerance: 0, sizeFactor: 0.21 });
+      expect(finest()).toBe(3);
+      await update({ lodTolerance: 4, sizeFactor: 0.2 });
+      expect(finest()).toBe(0);
+    } finally {
+      Object.assign(DefaultQualityThresholds, thresholds);
+    }
+    await update({ lodTolerance: 0 });
     await set(false);
     expect(kinds().has('tubes')).toBe(false);
     expect(await look()).toEqual(mesh);

@@ -36,6 +36,8 @@ decided or fixed. Spec: [\_spec](_spec/README.md).
 
 ## Particle lists
 
+- **Keys that count.** Lists from mmCIF and Simularium fill `keys` with 0, 1, 2, ..., 4 bytes a particle: without them a
+  particle's key is its index already (`Particle.getKey`).
 - **A retargeted page written again on any newly mapped id.** The page store rewrites every `retargeted` page where the
   new mapping holds an id it did not, not only pages holding that id (no pass over their particles). Narrow it (ids per
   page, known from the tile) if a view whose mapping grows every step shows it in its cost ([model.md](_spec/model.md)

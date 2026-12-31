@@ -16,7 +16,7 @@ import { ValueCell } from '@molstar/core/util';
 import { DefineSpec, UniformSpec } from '../renderable/schema.js';
 import { PackedAtomBytes, type PackedAtoms, type PackedAtomStore } from './packed-atoms.js';
 // the kernel's WGSL, registered there: bundled only with what gathers packed atoms
-import '../extend/packed-atoms-wgsl.js';
+import '../extend/packed-atoms.wgsl-programs.js';
 
 export const GatherAtomsKernel = KernelCode('atoms-gather', [64]);
 

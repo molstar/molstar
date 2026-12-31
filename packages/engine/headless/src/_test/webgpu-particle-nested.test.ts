@@ -5,7 +5,7 @@
  * @author David Sehnal <david.sehnal@gmail.com>
  */
 
-import { describe, expect, it, vi } from 'vitest';
+import { describe, expect, it, onTestFinished, vi } from 'vitest';
 import { Quat, Vec2, Vec3 } from '@molstar/core/math/linear-algebra';
 import { OrderedSet } from '@molstar/core/data/int';
 import { now } from '@molstar/core/util/now';
@@ -23,8 +23,10 @@ import { ParticlesRegistry } from '@molstar/engine/particles-registry';
 import { PluginStateTransform, PluginStateObject as SO } from '@molstar/engine/state/objects';
 import { ParticlesRepresentation3D } from '@molstar/engine/state/transforms/particles/representation';
 import { RendererParams } from '@molstar/graphics/gl/renderer';
+import { watchRasterPixels } from './raster-pixels.js';
 import { createWebGPUPlugin } from './webgpu-plugin.js';
 import { WebGPU } from './webgpu-module.js';
+import { identifyRead } from './settled-view.js';
 
 // A list with templates drawn by a page store's object (`paged.ts`, `addNested`): a template's particles stored once,
 // each copy's instances culled and their poses composed on the GPU (`paged-cull.wgsl.ts`); its frames its flattened
@@ -252,6 +254,8 @@ describe.skipIf(!WebGPU.module)('a list with templates as a page store on WebGPU
           postprocessing: { occlusion: { name: 'off', params: {} }, outline: { name: 'off', params: {} } },
         });
         const graphics = canvas.graphics as WebGPUContext;
+        const pixels = watchRasterPixels(graphics);
+        onTestFinished(() => pixels.stop());
         let time = now();
         /**
          * the canvas' frame at `focus` once its work settled (the culling's kernels compiled: frames before draw none;
@@ -333,12 +337,8 @@ describe.skipIf(!WebGPU.module)('a list with templates as a page store on WebGPU
           const tops: number[] = [];
           for (let y = 1; y < Size; y += step) {
             for (let x = 1; x < Size; x += step) {
-              let hit = canvas.identify(Vec2.create(x, y));
-              for (let i = 0; i < 50 && hit === 'pending'; ++i) {
-                await new Promise((resolve) => setTimeout(resolve, 10));
-                hit = canvas.identify(Vec2.create(x, y));
-              }
-              if (!hit || hit === 'pending' || hit.id.objectId !== object.id) continue;
+              const hit = await identifyRead(canvas, Vec2.create(x, y));
+              if (!hit || hit.id.objectId !== object.id) continue;
               const loci = r.getLoci(hit.id) as Particle.Loci;
               expect(Particle.isLoci(loci)).toBe(true);
               expect(loci.particles).toBe(nested);
@@ -458,9 +458,13 @@ describe.skipIf(!WebGPU.module)('a list with templates as a page store on WebGPU
         canvas.setProps({ marking: { enabled: false } as never });
         const farRepr = nestedFar.repr.data!.repr;
         const farWhole: [Vec3, number] = [Vec3.create(1030, 30, 0), 60];
+        // by the raster, where the GPU has it
+        const leastRastered = graphics.capabilities.atomicMinMax64 ? 100 : -1;
         const farUnmarked = await frame(...farWhole);
+        expect(await pixels.count()).toBeGreaterThan(leastRastered);
         canvas.mark({ loci: ParticleNesting.ofCopy(nestedFarList, 0), repr: farRepr }, MarkerAction.Highlight);
         expect(differing(await frame(...farWhole), farUnmarked)).toBeGreaterThan(20);
+        expect(await pixels.count()).toBeGreaterThan(leastRastered);
         canvas.setProps({ marking: { enabled: true } as never });
         await plugin.build().delete(nestedFar.data.ref).commit();
         canvas.setProps({
@@ -561,9 +565,12 @@ describe.skipIf(!WebGPU.module)('a list with templates as a page store on WebGPU
           .commit();
         const r = repr.data!.repr;
         let time = now();
+        canvas.commit(true);
+        // one view, at rest (made anew each frame it would differ by a rounding): its draws without instances left out
+        const focus = canvas.camera.getFocus(Vec3.create(30, 0, 0), 60);
         for (let i = 0; i < 12; ++i) {
           canvas.commit(true);
-          canvas.camera.setState(canvas.camera.getFocus(Vec3.create(30, 0, 0), 60), 0);
+          canvas.camera.setState(focus, 0);
           canvas.requestDraw();
           canvas.tick((time += 100) as now.Timestamp, { isSynchronous: true });
           await graphics.resources.pending.whenReady();

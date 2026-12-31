@@ -7,10 +7,14 @@
 import fs from 'node:fs';
 import path from 'node:path';
 import { describe, expect, it } from 'vitest';
+import { Sphere3D } from '@molstar/core/math/geometry';
+import { PrincipalAxes } from '@molstar/core/math/linear-algebra/matrix/principal-axes';
+import { Vec3 } from '@molstar/core/math/linear-algebra';
+import { SortedArray } from '@molstar/core/data/int';
 import { ValueCell } from '@molstar/core/util';
 import { CIF } from '@molstar/io/reader/cif';
 import { trajectoryFromMmCIF } from '@molstar/model/formats/structure/mmcif';
-import { Structure } from '@molstar/model/model/structure';
+import { Structure, type Unit } from '@molstar/model/model/structure';
 import { MolecularSurfaceCalculationParams } from '@molstar/core/math/geometry/molecular-surface';
 import { computeMarchingCubesMesh } from '../../../geo/util/marching-cubes/algorithm.js';
 import { Mesh } from '../../../geo/geometry/mesh/mesh.js';
@@ -21,6 +25,7 @@ import type { LodLevelsValue } from '@molstar/graphics/geo/geometry/lod-levels';
 import { LodWholeCount } from '@molstar/graphics/gl/renderable';
 import { ParamDefinition as PD } from '@molstar/core/util/param-definition';
 import { BlobSurfaceLevels, BlobSurfaceMeshParams } from '../visual/blob-surface-mesh.js';
+import { getBlobSurfaceBoundingSphere } from '../visual/util/blob-surface.js';
 import { getBlobSurfaceLevelResolutions } from '../visual/util/blob-surface-levels.js';
 import {
   applySurfaceLevel,
@@ -29,13 +34,17 @@ import {
   getMovedPositions,
   getSurfaceLevelOffset,
   getSurfaceLevelPropsOffset,
+  getSurfaceLevelsOutwards,
   getSurfaceLevelResolutions,
   getSurfaceLevels,
   getSurfaceLevelToken,
   getSurfaceViewLevels,
+  getUnitLevelProps,
+  getUnitThickness,
   isSurfaceLevelChanged,
   setSurfaceLevelDrawn,
   SurfaceLevelError,
+  SurfaceLevelsParams,
 } from '../visual/util/surface-levels.js';
 
 describe("a surface's levels of detail", () => {
@@ -80,6 +89,61 @@ describe("a surface's levels of detail", () => {
     // a quality given: from its grid to the coarsest a surface holds at
     expect(getSurfaceLevelResolutions(0.8, false)).toEqual([0.8, 1.724, 3.713, 8]);
     expect(getSurfaceLevelResolutions(8, false)).toEqual([8]);
+  });
+
+  /** a unit of atoms at `positions`, as far as its thickness reads it */
+  const unitAt = (positions: number[]) => ({ principalAxes: PrincipalAxes.ofPositions(positions) }) as unknown as Unit;
+  /** atoms 1.5 Å apart along a line in direction `d` */
+  const line = (d: readonly [number, number, number]) => {
+    const l = Math.hypot(...d);
+    return unitAt(Array.from({ length: 90 }, (_, i) => (Math.floor(i / 3) * 1.5 * d[i % 3]) / l));
+  };
+
+  it('are of a grid the unit holds, whatever way it is turned, in order', async () => {
+    const props = { resolution: 1, lodTolerance: 2, lodMemory: 0, lodRange: undefined };
+    const grids = (unit: Unit, p: Parameters<typeof getSurfaceLevels>[0] = props) =>
+      getSurfaceLevels(p).map((l) => getUnitLevelProps(unit, l).resolution);
+    const crambin = (await loadCrambin()).units[0];
+    expect(getUnitThickness(crambin)).toBeCloseTo(20.6, 0);
+    expect(grids(crambin)).toEqual([1, 2, 4, 8]);
+    // a line of atoms, an atom: a grid that holds it
+    for (const d of [
+      [0, 0, 1],
+      [1, 1, 1],
+      [3, -1, 2],
+    ] as const) {
+      expect(getUnitThickness(line(d))).toBeCloseTo(3.4, 1);
+      expect(grids(line(d))).toEqual([1, 1, 1, 1]);
+    }
+    expect(grids(unitAt([5, 5, 5]))).toEqual([1, 2, 2, 2]);
+    // the ranges as given: every level's alike
+    const coarsest = getSurfaceLevels(props)[3];
+    expect(getUnitLevelProps(line([1, 1, 1]), coarsest)).toEqual({ ...coarsest, resolution: 1 });
+    // grids not of twice the spacing: none finer than the one before
+    const half = grids(line([1, 1, 1]), { ...props, resolution: 0.5 });
+    expect(half).toEqual([...half].sort((a, b) => a - b));
+    // no level: its grid as asked for
+    const whole = { ...coarsest, lodFinest: undefined };
+    expect(getUnitLevelProps(line([1, 1, 1]), whole)).toBe(whole);
+    // the grid a whole structure affords: every unit's
+    const affords = { ...coarsest, lodAffords: true };
+    expect(getUnitLevelProps(line([1, 1, 1]), affords)).toBe(affords);
+  });
+
+  it("of a short helix' molecular surface: none empty", async () => {
+    const crambin = await loadCrambin();
+    const elements = crambin.units[0].elements.filter((e) => {
+      const seq = crambin.model.atomicHierarchy.residues.label_seq_id.value(
+        crambin.model.atomicHierarchy.residueAtomSegments.index[e],
+      );
+      return seq >= 7 && seq <= 19;
+    });
+    const helix = Structure.create([crambin.units[0].getChild(SortedArray.ofSortedArray(elements))]);
+    const levels = getSurfaceLevels({ resolution: 1, lodTolerance: 2, lodMemory: 0, lodRange: undefined });
+    for (const level of levels) {
+      const { resolution } = getUnitLevelProps(helix.units[0], level);
+      expect((await createSurface(helix, 'molecular', resolution)).triangleCount).toBeGreaterThan(20);
+    }
   });
 
   it("of a blob surface are grids by the blobs' size, each made as it is", () => {
@@ -162,6 +226,7 @@ describe("a surface's levels of detail", () => {
     expect(isSurfaceLevelChanged(a, { ...a, lodRange: [0, 2] })).toBe(true);
     expect(isSurfaceLevelChanged(a, { ...a, lodTolerance: 4 })).toBe(true);
     expect(isSurfaceLevelChanged(a, { ...a, lodRange: undefined })).toBe(true);
+    expect(isSurfaceLevelChanged(a, { ...a, lodCoarsest: 4 })).toBe(true);
   });
 });
 
@@ -262,6 +327,24 @@ describe("a surface's coarser levels", () => {
     }
   });
 
+  it('have the same bounds, out by the farthest any is drawn: an instance is of one level at any distance', () => {
+    const levels = getSurfaceLevels({ resolution: 1, lodTolerance: 2, lodMemory: 0, lodRange: undefined });
+    expect(levels.length).toBe(4);
+    const outwards = levels.map((l) => getSurfaceLevelsOutwards('molecular', l));
+    expect(outwards[0]).toBe(getSurfaceLevelPropsOffset('molecular', levels[3]));
+    expect(outwards[0]).toBeGreaterThan(0);
+    expect(new Set(outwards).size).toBe(1);
+    const atoms = Sphere3D.create(Vec3.create(1, 2, 3), 20);
+    const blob = { blobSize: 4, radiusOffset: 0, smoothness: 1.5 };
+    const radii = levels.map((l) => {
+      const props = { ...blob, lodCoarsest: l.lodCoarsest };
+      return getBlobSurfaceBoundingSphere(Sphere3D(), atoms, 1.7, props, l.resolution).radius;
+    });
+    expect(new Set(radii).size).toBe(1);
+    // without levels each surface's own
+    expect(getSurfaceLevelsOutwards('molecular', { resolution: 8 })).toBe(0);
+  });
+
   it("cover about the finest's area drawn at a coarse grid, a molecular surface's", async () => {
     const structure = await loadCrambin();
     const finest = getProjectedArea(await createSurface(structure, 'molecular', 1));
@@ -279,8 +362,13 @@ describe("a surface's coarser levels", () => {
     const level = await createSurface(structure, 'molecular', 4);
     const made = Float32Array.from(level.vertexBuffer.ref.value);
     const radius = level.boundingSphere.radius;
-    const [, , props] = getSurfaceLevels({ resolution: 1, lodTolerance: 2, lodMemory: 0, lodRange: undefined });
-    expect(props.resolution).toBe(4);
+    const [, , own] = getSurfaceLevels({ resolution: 1, lodTolerance: 2, lodMemory: 0, lodRange: undefined });
+    expect(own.resolution).toBe(4);
+    // levels that are objects of their own: their maker's bounds, the same for each
+    applySurfaceLevel(level, own, 'molecular');
+    expect(level.boundingSphere.radius).toBe(radius);
+    // a target's, of one object
+    const props = { ...own, lodCoarsest: undefined };
     const outwards = getSurfaceLevelPropsOffset('molecular', props);
     applySurfaceLevel(level, props, 'molecular');
     const levels = level.lodLevels.ref.value;

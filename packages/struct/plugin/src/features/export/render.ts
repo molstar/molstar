@@ -57,15 +57,18 @@ function passProps(c: Canvas3D, req: FrameRequest, env: RenderEnv, off: readonly
   // what reaches past a tile's overlap and reads no context (`gridOf`'s `off`), by its post-processing id
   for (const id of off)
     if (id !== 'enabled' && id in postprocessing) (postprocessing as any)[id] = { name: 'off', params: {} };
-  // the person's choice (v5's extra iterations over the canvas's) else the config's count; an image traces at the
-  // quality its iteration sets, never adapted to the frame time (the engine's image pass)
-  const ill = req.illumination;
-  const iterations =
-    ill?.extraIterations !== undefined
-      ? Math.ceil(
-          Math.log2(2 ** (p.illumination.maxIterations + ill.extraIterations) * p.illumination.rendersPerFrame[1]),
-        )
-      : Math.ceil(Math.log2(Math.max(1, env.config.illumination.exportIterations)));
+  // the person's choice (v5's: the canvas's rays, doubled by each extra iteration, one ray an iteration) else the
+  // config's count of the canvas's iterations; an image traces at full quality, never adapted to the frame time (the
+  // engine's image pass)
+  const extra = req.illumination?.extraIterations;
+  const { maxIterations, rendersPerFrame } = p.illumination;
+  const tracing: Partial<ImageProps['illumination']> =
+    extra !== undefined
+      ? {
+          maxIterations: Math.ceil(Math.log2(2 ** (maxIterations + extra) * rendersPerFrame[1])),
+          rendersPerFrame: [1, 1],
+        }
+      : { maxIterations: Math.ceil(Math.log2(Math.max(1, env.config.illumination.exportIterations))) };
   return {
     transparentBackground: req.transparent ?? env.look.background.transparent,
     cameraHelper: {
@@ -83,8 +86,8 @@ function passProps(c: Canvas3D, req: FrameRequest, env: RenderEnv, off: readonly
     guardBand: { name: guardBandOf(req, env), params: {} },
     illumination: {
       ...p.illumination,
+      ...tracing,
       enabled: p.illumination.enabled && !req.draft,
-      maxIterations: iterations,
     },
     // the look's background asked for; the engine's image pass draws with the canvas's own renderer, so the picture's
     // background is the canvas's (`drawnBackground`), what Auto-crop compares against
