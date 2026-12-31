@@ -164,8 +164,7 @@ the size of modules said as a visitor loads them; the README's Vite example (the
 **Of Mol\* itself, fixed since** (2026-12-31): the first picture's modules held both backends and particles, by one import of
 `@molstar/struct-plugin/default` in the parts' scene (2,082 kB → 1,843 with WebGPU, 1,795 with WebGL2; the build refuses it now);
 `Canvas3D.create` with a part of a settings group threw; a camera command right after `camera.set` started from the view before it
-(the canvas makes a move at its next commit: what comes next has it made first). **Open**: `camera.frame` has no margin (public API:
-asked). **Of the command**: an exported folder packed again has Mol\* in `source/` too (13.7 MB for 7; `--no-source`):
+(the canvas makes a move at its next commit: what comes next has it made first). `camera.frame` has its `padding` now. **Of the command**: an exported folder packed again has Mol\* in `source/` too (13.7 MB for 7; `--no-source`):
 left, for without it that source would not open.
 
 ## Found in passing

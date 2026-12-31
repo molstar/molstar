@@ -178,11 +178,52 @@ describe('the camera commands', () => {
     try {
       await p.run('camera.frame', { target: 'ligand' });
       near(away(), canvas.camera.getTargetDistance(headless));
+      // a command's own is used instead of it, 0 too
+      await p.run('camera.frame', { target: 'ligand', padding: 0 });
+      near(away(), canvas.camera.getTargetDistance(sphere.radius + 4));
       // the scene: the visible sphere the canvas resolves its reset on, padded
       expect((await p.run('camera.frame')).changed).toBe(true);
       const visible = (canvas.canvas3d as unknown as { boundingSphereVisible: { radius: number } })
         .boundingSphereVisible;
       near(away(), canvas.camera.getTargetDistance(visible.radius * (1 + padding)));
+    } finally {
+      detach();
+    }
+  });
+
+  it('`padding` of one frame: more room, or closer with nothing more cut away; on the canvas and headless alike', async () => {
+    const camera = async () => (await p.run<CameraState>('camera.snapshot')).data!;
+    const away = ({ position, target }: CameraState) => Math.hypot(...position.map((x, i) => x - target[i]));
+    const frames = async (target?: string) => {
+      const seen: CameraState[] = [];
+      for (const padding of [undefined, 0.5, -0.5]) {
+        await p.run('camera.frame', {
+          durationMs: 0,
+          ...(target === undefined ? {} : { target }),
+          ...(padding === undefined ? {} : { padding }),
+        });
+        seen.push(await camera());
+      }
+      return seen;
+    };
+    const check = async () => {
+      // an atom's frame is nearly all margin: closer is closer for it too
+      for (const target of ['A:12.CA', 'ligand', undefined]) {
+        const [plain, wide, close] = await frames(target);
+        expect(away(wide)).toBeGreaterThan(away(plain));
+        // (the stand-in's own reset of the whole scene goes to a place of its own: its padded frames are compared)
+        const [to, ratio] = target ? [plain, 0.5] : [wide, 0.5 / 1.5];
+        expect(away(close) / away(to)).toBeCloseTo(ratio, 2);
+        expect(close.target).toEqual(plain.target);
+        expect(close.radius).toBeCloseTo(plain.radius, 4);
+      }
+    };
+    await check();
+    attach();
+    try {
+      await check();
+      // in the middle of what it frames there is nothing to see
+      await expect(p.run('camera.frame', { padding: -1 })).rejects.toThrow();
     } finally {
       detach();
     }

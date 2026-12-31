@@ -71,11 +71,33 @@ export function frameSphere(spheres: readonly Sphere3D[]): Sphere3D | undefined 
 /**
  * The radius a frame of a sphere of radius `r` takes (plugin › Canvas › Camera, Framing): a target's v5's focus
  * (`r` + 4 Å, at least 1: the engine's `extraRadius` and `minRadius`), the whole scene's v5's reset (`r`); `padding`
- * (`config.camera.framePadding`, 0 by default) adds `r × padding` on top of either.
+ * (the command's, else `config.camera.framePadding`, 0 by default) adds `r × padding` on top of either. A negative one
+ * takes that part of the framed radius away: an atom, nearly all of whose frame is margin, comes closer too.
  */
 export function framedRadius(r: number, padding: number, target: boolean): number {
   const { extraRadius, minRadius } = DefaultCameraFocusOptions;
+  const framed = target ? Math.max(r + extraRadius, minRadius) : r;
+  if (padding < 0) return framed * (1 + padding);
   return target ? Math.max(r + extraRadius + r * padding, minRadius) : r * (1 + padding);
+}
+
+/**
+ * `camera`'s focus on a sphere, padded (`framedRadius`). Closer than v5's, the camera moves and its `radius` stays: that
+ * is what is cut away before and behind the target.
+ */
+export function paddedFocus(
+  camera: Camera,
+  { center, radius }: Sphere3D,
+  padding: number,
+  target: boolean,
+): Partial<Camera.Snapshot> {
+  const focus = camera.getFocus(center, framedRadius(radius, padding, target));
+  return padding < 0 ? { ...focus, radius: Math.max(framedRadius(radius, 0, target), 0.01) } : focus;
+}
+
+/** A camera at `from` on a `size` frame, with no canvas. */
+export function headlessCamera(from: Partial<Camera.Snapshot>, size: readonly [number, number]): Camera {
+  return new Camera({ ...Camera.createDefaultSnapshot(), ...from }, Viewport.create(0, 0, size[0], size[1]));
 }
 
 /**
@@ -88,7 +110,5 @@ export function headlessFrame(
   size: readonly [number, number],
   radius: (r: number) => number,
 ): Partial<Camera.Snapshot> | undefined {
-  if (!sphere) return;
-  const camera = new Camera({ ...Camera.createDefaultSnapshot(), ...from }, Viewport.create(0, 0, size[0], size[1]));
-  return camera.getFocus(sphere.center, radius(sphere.radius));
+  return sphere && headlessCamera(from, size).getFocus(sphere.center, radius(sphere.radius));
 }

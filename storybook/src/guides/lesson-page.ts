@@ -30,26 +30,15 @@ html[data-made='${step}'] #steps button:nth-child(n + ${i + 2}) { display: none;
 html[data-made='${step}']:has(#steps button:nth-child(${i + 1})[aria-current]) #next { display: none; }`,
 ).join('');
 
-type Triple = readonly [number, number, number];
-type Camera = { readonly position: Triple; readonly target: Triple };
 type Mounted = Element & {
-  molstar?: {
-    app?: { plugin: Promise<{ commands: { run(id: string, args: object): Promise<unknown> } } | undefined> };
-  };
+  molstar?: { app?: { plugin: Promise<{ commands: { run(id: 'camera.frame', args: object): unknown } } | undefined> } };
 };
-/** Closer than the reset, whose sphere has room to spare around this protein. */
-const Closer = 0.78;
 function frameAgain(page: Document) {
   // (once the slide has given the window its size)
   setTimeout(async () => {
-    const commands = (await page.querySelector<Mounted>('#picture')?.molstar?.app?.plugin)?.commands;
-    if (!commands || !page.querySelector('[data-step="carrier"][aria-current]')) return;
-    await commands.run('camera.reset', { durationMs: 0 });
-    const seen = (await commands.run('camera.snapshot', {})) as { readonly ok: boolean; readonly value: Camera };
-    if (!seen.ok) return;
-    const { position, target } = seen.value;
-    const nearer = target.map((t, i) => t + (position[i] - t) * Closer);
-    await commands.run('camera.set', { camera: { position: nearer }, durationMs: 0 });
+    const plugin = await page.querySelector<Mounted>('#picture')?.molstar?.app?.plugin;
+    if (page.querySelector('[data-step="carrier"][aria-current]'))
+      plugin?.commands.run('camera.frame', { padding: -0.2, durationMs: 0 });
   }, 100);
 }
 

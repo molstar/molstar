@@ -396,10 +396,12 @@ The graphics APIs a page's canvas may draw with (`features/canvas/backend.ts`), 
   session and a canvas attached later (or tried again) all have the document's picture, and no second path applies it.
 - **Framing (v5's)**: `camera.frame` frames a target at v5's focus (its sphere's `r` + 4 Å, at least 1: the engine's
   `extraRadius` and `minRadius`) and the whole scene as v5's reset (`r`), with a view and headless alike
-  (`framedRadius`, `features/camera/headless.ts`). `config.camera.framePadding` (0) adds `r × padding` on top of either:
-  a target's given to the engine's focus in `extraRadius`, the scene's by a snapshot provider the canvas resolves at its
-  reset. `camera.reset` stays the engine's. Why: v5 fidelity, a small target (an atom, a ligand) framed as v5 frames it;
-  a padding as a fraction alone framed an atom at 0.01 Å.
+  (`framedRadius`, `features/camera/headless.ts`). The command's `padding`, else `config.camera.framePadding` (0), adds
+  `r × padding` on top of either; the scene's by a snapshot provider the canvas resolves at its reset. A negative one
+  (-0.9 at most) takes that part of the whole framed radius away, margin included, so that an atom comes closer too, and
+  moves the camera alone (`paddedFocus`): the snapshot's `radius` is what is cut away before and behind the target, and
+  stays. `camera.reset` stays the engine's and takes no padding. Why: v5 fidelity, a small target (an atom, a ligand)
+  framed as v5 frames it; a padding as a fraction alone framed an atom at 0.01 Å.
 - **Saved views** (the camera feature's: the model and the `camera-views` level in `index.ts`, `model.ts`; the command a
   lazy one, its code `saved-views.ts`): `camera.save-view { name, view? }` (a `commit`, one step labelled by the name)
   keeps the view's camera (the drawn one, else the pending one) under a trimmed name in `plugin.models.savedViews`, in
