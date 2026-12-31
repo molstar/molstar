@@ -2,18 +2,20 @@
  * Copyright (c) 2026 mol* contributors, licensed under MIT, See LICENSE file for more info.
  *
  * @author David Sehnal <david.sehnal@gmail.com>
+ * @author Alexander Rose <alexander.rose@weirdbyte.de>
  */
 
 import type { Observable } from '@molstar/core/reactive';
 import type { PluginContext } from '@molstar/engine/context';
 import type { EngineCanvasEvent } from './bridge.js';
-import type { StructClock } from './ports.js';
+import { isManualClock, type StructClock } from './ports.js';
 
 /**
  * The clock port driving the engine's animation loop (plugin › Ports): a frame asked for runs the loop's `tick` at the
  * clock's frame time, synchronously (commits drawn in the frame), and asks again while the canvas has work or a state
  * animation runs; an idle canvas given work (its `wake`, a state animation started: the bridge's `canvas` events) asks
- * for one. The engine's own loop (`animationLoop.start`, the global animation frames) is never started.
+ * for one. With illumination a tick may draw nothing while the GPU is behind, but on a manual clock, whose frames are the
+ * same on every run. The engine's own loop (`animationLoop.start`, the global animation frames) is never started.
  */
 export class EngineLoop {
   private cancel: (() => void) | undefined = undefined;
@@ -65,8 +67,10 @@ export class EngineLoop {
   private frame = (time: number) => {
     this.cancel = undefined;
     if (this.disposed) return;
-    this.ticking = this.engine.animationLoop.tick(time, { isSynchronous: true }).then(() => {
-      if (this.hasWork) this.requestFrame();
-    });
+    this.ticking = this.engine.animationLoop
+      .tick(time, { isSynchronous: true, mayWait: !isManualClock(this.clock) })
+      .then(() => {
+        if (this.hasWork) this.requestFrame();
+      });
   };
 }

@@ -216,11 +216,14 @@ export interface MergedCuller {
     twoPhase?: boolean,
     /**
      * the view's whatever the object (the raster's split and the ghost before the object's own conditions): what a
-     * cull shared by several objects is of (a page store's); given for a frame's view alone, another view's
-     * (`Renderable.prepareCullView`) is not told its owner (`paged.wants`) but by `whenTold`
+     * cull shared by several objects is of (a page store's); no `ghost`: as the last cull had it (another view of a
+     * frame, `Renderable.prepareCullView`)
      */
-    shared?: { readonly raster?: MergedRasterParams; readonly ghost: boolean },
-    /** the kind of the view, none: by `shared` and `lod` (`getCullKind`): what its cull counted taken in by it */
+    shared?: { readonly raster?: MergedRasterParams; readonly ghost?: boolean },
+    /**
+     * the kind of the view, none: by `shared` and `lod` (`getCullKind`): what its cull counted taken in by it; one but a
+     * frame's is not told its owner (`paged.wants`) but by `whenTold`
+     */
     kind?: CullKind,
   ) => boolean;
   /** a page store's: `Renderable.cutsCopies` */

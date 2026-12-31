@@ -6,6 +6,7 @@
  */
 
 import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest';
+import { Asset } from '@molstar/core/util/assets';
 import { ParamDefinition as PD } from '@molstar/core/util/param-definition';
 import { Canvas3DParams } from '@molstar/graphics/canvas3d/canvas3d';
 import type { Node } from '@molstar/core/repr/tree';
@@ -253,6 +254,37 @@ describe('a background style', () => {
       name: 'horizontalGradient',
       params: { topColor: 0x112233, bottomColor: 0xeeeeee, ratio: 0.5 },
     });
+  });
+});
+
+describe('an image picked as a file', () => {
+  it('is drawn once an image was chosen, and is in a session saved: of the background, of the light', async () => {
+    const standIn = standInCanvasHost();
+    await p.plugin.attachCanvas(standIn.host);
+    const image = (source: object) => ({ name: 'image', params: { source } });
+    const both = (source: object) => ({
+      look: { background: { style: image(source) }, lighting: { params: { environment: image(source) } } },
+    });
+    const drawn = () =>
+      [standIn.props.postprocessing.background.variant, standIn.props.renderer.environment].map(
+        (v) => (v.params as { source: { name: string; params: Asset.File } }).source.params,
+      );
+    // (as its form has it: an image of no address first)
+    await p.run('canvas.set', both({ name: 'url', params: '' }));
+    const file = Asset.File(new File([new Uint8Array([1, 2, 3])], 'room.hdr'));
+    await p.run('canvas.set', both({ name: 'file', params: file }));
+    await p.settle();
+    expect(drawn().map((a) => a.file === file.file)).toEqual([true, true]);
+    const { bytes } = (await p.run<SavedFile>('session.save')).data!;
+    await p.run('canvas.set', {
+      look: { background: { style: { name: 'off' } }, lighting: { params: { environment: { name: 'off' } } } },
+    });
+    await p.run('session.open', { data: bytes });
+    await p.settle();
+    for (const a of drawn()) {
+      expect(a.name).toBe('room.hdr');
+      expect([...new Uint8Array(await a.file!.arrayBuffer())]).toEqual([1, 2, 3]);
+    }
   });
 });
 

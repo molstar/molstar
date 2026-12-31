@@ -54,6 +54,7 @@ import {
   SegmentTexels,
   type SegmentValues,
   type GlobalDefines,
+  createGlobalDefineValues,
   type GlobalDefineValues,
   type RenderableSchema,
   GlobalUniformSchema,
@@ -1934,9 +1935,7 @@ export function MergedRenderable(
   const renderValues: MergeableValues & SegmentValues & InternalValues & GlobalDefineValues = {
     ...merged.values,
     uObjectId: ValueCell.create(id),
-    dLightCount: ValueCell.create(globals.dLightCount),
-    dColorMarker: ValueCell.create(globals.dColorMarker),
-    dLinearColor: ValueCell.create(globals.dLinearColor),
+    ...createGlobalDefineValues(globals),
   };
   /**
    * Whether the culler's records are indexed: with elements, or items drawn by the shared indices of their pattern
@@ -2268,8 +2267,8 @@ export function MergedRenderable(
       segmentLod = lod;
       setMarkedView(cameraPlane, frustum, lod);
     }
-    // by the GPU's lists where they are of this view, whichever culled it last (`prepareCull`; `prepareCullView`, the
-    // thickness': without the occlusion a superset)
+    // by the GPU's lists where they are of this view, whichever culled it last (`prepareCull`; `prepareCullView`: the
+    // thickness', from behind, its own passes', which come before the frame's `prepareCull`)
     const isGpu = clipGhost
       ? lod.version > 0 && lod.version === LodView.getGhostVersion(getGpuView()) && culler!.ghostDispatched
       : isGpuView(lod);
@@ -2464,6 +2463,10 @@ export function MergedRenderable(
     for (let k = 0; k < segments.length; ++k) cutKey.segments.push(segments[k]);
   }
 
+  /** the sphere raster's split per instance, for an object it can draw */
+  const getRasterSplit = (raster: MergedRasterParams | undefined) =>
+    raster && 'dSphereResolve' in renderValues && isSphereRasterEligible(renderValues as never) ? raster : undefined;
+
   const hasWants = !!(merged.wants || merged.source?.paged?.wants);
   const whenWantsMade = () => merged.wants?.whenMade?.() ?? merged.source?.paged?.wants?.whenMade?.();
   /** the last cull's records (the GPU's, a page store's) read back and told: whether they were; none: told already */
@@ -2517,6 +2520,7 @@ export function MergedRenderable(
       ? (cameraPlane: Plane3D, frustum: Frustum3D, lod: LodView) => merged.wants?.view?.(cameraPlane, frustum, lod)
       : undefined,
     whenViewMade: hasWants ? whenViewMade : undefined,
+    getViewMadeCount: () => merged.wants?.madeCount?.() ?? 0,
     letGoViewMade: hasWants
       ? async () => {
           const told = whenRecordsTold();
@@ -2563,8 +2567,6 @@ export function MergedRenderable(
           const ghost = clipGhost && hasClipGhost();
           // once per view of a frame, whatever hides since (a further sample's pyramid)
           if (frame === gpuFrame && isGpuView(lod) && (!ghost || culler.ghostDispatched)) return true;
-          // the sphere raster's split per instance for objects it can draw
-          const split = raster && 'dSphereResolve' in renderValues && isSphereRasterEligible(renderValues as never);
           const kind = getCullKind(lod, true);
           const shared = { raster, ghost: clipGhost };
           const isCulled = cullOnGpu(kind, lod, () =>
@@ -2573,7 +2575,7 @@ export function MergedRenderable(
               frustum,
               lod,
               pyramid,
-              split ? raster : undefined,
+              getRasterSplit(raster),
               batch,
               ghost,
               twoPhase,
@@ -2586,15 +2588,35 @@ export function MergedRenderable(
         }
       : undefined,
     prepareCullView: culler
-      ? (cameraPlane: Plane3D, frustum: Frustum3D, lod: LodView, isWhole = false, isPrimed = false) => {
+      ? (
+          cameraPlane: Plane3D,
+          frustum: Frustum3D,
+          lod: LodView,
+          isWhole = false,
+          isPrimed = false,
+          raster?: MergedRasterParams,
+          twoPhase = false,
+          pyramid?: OcclusionPyramid,
+        ) => {
           if (!isWhole && (isLeft || isGpuView(lod))) return true;
-          // a still view of its own culls nothing again (`MergedCuller.dispatch`'s key); the ghost kept (drawn after, the
-          // illumination's; not tested against the pyramid: the same)
+          // a still view of its own culls nothing again (`MergedCuller.dispatch`'s key); the ghost kept (not tested against
+          // a pyramid: the same), for the frame's cull where this one stands for it
           const ghost = culler.ghostDispatched;
           const kind = isPrimed ? 'image' : getCullKind(lod, false);
           gpuFrame = undefined;
           return cullOnGpu(kind, lod, () =>
-            culler.dispatch(cameraPlane, frustum, lod, undefined, undefined, undefined, ghost, false, undefined, kind),
+            culler.dispatch(
+              cameraPlane,
+              frustum,
+              lod,
+              pyramid,
+              getRasterSplit(raster),
+              undefined,
+              ghost,
+              twoPhase,
+              raster && { raster },
+              kind,
+            ),
           );
         }
       : undefined,

@@ -22,6 +22,7 @@ import {
   DataSpec,
   type GlobalDefineValues,
   type GlobalDefines,
+  createGlobalDefineValues,
   GlobalDefineSchema,
   InteriorSchema,
   AnimationSchema,
@@ -33,16 +34,19 @@ import { type StorageBuffer, StorageBufferSpec } from '../compute.js';
 import { SiteColorSchema } from './site-color.js';
 
 /**
- * The sphere raster's values (WebGPU, `compute/sphere-raster.ts`), set by the renderer per view: in the opaque color
- * pass the impostors leave out the spheres the raster draws (`uRasterMaxRadius` above 0, `rasterizesSphere`); the
- * resolve (the color program with `dSphereResolve`, `RenderItem.renderResolve`) shades the pixels of the object's
- * chunks from the visibility buffer
+ * The sphere raster's values (WebGPU, `compute/sphere-raster.ts`), set by the renderer per view: in the passes that
+ * resolve it (`PassDraws.rasterState`) the impostors leave out the spheres the raster draws (`uRasterMaxRadius` above 0,
+ * `rasterizesSphere`); the resolve (the variant's program with `dSphereResolve`, `RenderItem.renderFullscreen`) shades
+ * the pixels of the object's chunks from the visibility buffer
  */
 export const SphereResolveSchema = {
   /** the raster's largest half size in pixels, 0 where it draws none of the object's spheres */
   uRasterMaxRadius: UniformSpec('f'),
   dSphereResolve: DefineSpec('boolean'),
-  /** the object's region of the frame's chunks (`SphereRasterTable`) */
+  /**
+   * the object's region of the frame's chunks (`SphereRasterTable`); a count above 0 after the pass too, for what glows,
+   * of an object that the raster draws
+   */
   uRasterChunkBase: UniformSpec('i'),
   uRasterChunkCount: UniformSpec('i'),
   /** the visibility buffer's width in pixels */
@@ -82,7 +86,7 @@ export const SpheresSchema = {
   dSites: DefineSpec('boolean'),
 
   padding: ValueSpec('number'),
-  uDoubleSided: UniformSpec('b', 'material'),
+  uDoubleSided: UniformSpec('b'),
   dIgnoreLight: DefineSpec('boolean'),
   dCelShaded: DefineSpec('boolean'),
   dXrayShaded: DefineSpec('string', ['off', 'on', 'inverted']),
@@ -128,9 +132,7 @@ export function SpheresRenderable(
   const renderValues: SpheresValues & InternalValues & GlobalDefineValues = {
     ...values,
     uObjectId: ValueCell.create(id),
-    dLightCount: ValueCell.create(globals.dLightCount),
-    dColorMarker: ValueCell.create(globals.dColorMarker),
-    dLinearColor: ValueCell.create(globals.dLinearColor),
+    ...createGlobalDefineValues(globals),
   };
   // poses read by index from storage where the context does (`instance-storage.ts`), not packed as rows
   const storage = usesInstanceStorage(ctx, values) ? createInstanceStorage(ctx.compute!, renderValues) : undefined;

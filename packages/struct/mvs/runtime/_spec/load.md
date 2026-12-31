@@ -232,9 +232,10 @@ mount of `b` is a mount of `a` and an update to `b`; the same document again cha
   them, and who says what, in the order said; the last shows. What nobody names any more gets the value before, unless
   somebody changed it meanwhile. A record not written in this page (a session's) is as none: what the canvas shows then
   is the value before. Its background may name an image, which no cell reads: whose it is (`MVSDocumentOptions.owners`,
-  the caller's) is kept with a document's node and with the value before, and given back as either is written again, by
-  another document's update or outside any. Why: else the one who writes it back reads it. An app that shows a
-  background over its own (a page's color) says its own (`MVSDocumentOptions.background`): that is what comes back.
+  the caller's) is kept with a document's node and with the value before, and given back, with the background, as either
+  is written again, by another document's update or outside any. Why: else the one who writes it back reads it. An app
+  that shows a background over its own (a page's color) says its own (`MVSDocumentOptions.background`): that is what
+  comes back.
 - **A primitive's drawing** (`MVSShapeRepresentation3D`) takes the defaults of the node as it is now: params filled with
   the last ones' are not somebody's. Why: a text kept the edge and the place of the document before.
 - **The camera** (`document/camera.ts`) moves when the document says it differently from its last load, or with

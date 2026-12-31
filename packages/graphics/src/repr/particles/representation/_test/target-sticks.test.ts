@@ -9,7 +9,11 @@ import { ParamDefinition as PD } from '@molstar/core/util/param-definition';
 import type { ParticleSites, ParticleTarget } from '@molstar/model/model/particles/particle-list';
 import { describe, expect, it } from 'vitest';
 import { targetGeometryPropsChanged } from '../target/geometry.js';
-import { createParticleTargetPropsProvider, ParticleTargetRepresentationParams } from '../target/params.js';
+import {
+  createParticleTargetPropsProvider,
+  getTargetMaterialId,
+  ParticleTargetRepresentationParams,
+} from '../target/params.js';
 import { createTargetSticks, getSticksEnd, getTargetSticksProps, withPreparedSticks } from '../target/sticks.js';
 import { CylinderStride } from '@molstar/graphics/geo/geometry/cylinders/cylinders';
 import { MaxSiteTypes } from '@molstar/graphics/gl/renderable/site-color';
@@ -78,6 +82,28 @@ describe('the props of what stands in for a cartoon or a ball & stick', () => {
     expect(get(createTarget(6))).toEqual({ type: 'spacefill', sizeFactor: 0.7, lod: range });
     expect(get(createTarget(0))).toEqual({ type: 'spacefill', sizeFactor: 1, lod: range });
     expect(get(shape).lod).toEqual(range);
+  });
+
+  it('are as solid as spacefill, a cartoon and a ball & stick a fifth of it, meshes of one material alike', () => {
+    const densities = (type: string, density?: number) => {
+      const props = getProps({ type });
+      const get = createParticleTargetPropsProvider(density === undefined ? props : { ...props, density });
+      return [traced, createTarget(6), createTarget(0), shape].map((t) => get(t).density);
+    };
+    expect(densities('spacefill')).toEqual([0.5, 0.5, 0.5, 0.5]);
+    expect(densities('gaussian-surface')).toEqual([0.5, 0.5, 0.5, 0.5]);
+    expect(densities('cartoon')).toEqual([0.1, 0.5, 0.5, 0.1]);
+    expect(densities('ball-and-stick')).toEqual([0.1, 0.1, 0.5, 0.1]);
+    expect(densities('cartoon', 1)).toEqual([0.2, 1, 1, 0.2]);
+  });
+
+  it('are of a material each, whichever the representation: their sizes and densities are its uniforms', () => {
+    const ids = [0, 1, 2].flatMap((id) => {
+      const get = createParticleTargetPropsProvider(getProps({ type: 'cartoon' }));
+      return [traced, createTarget(6), createTarget(0)].map((t) => getTargetMaterialId(get(t), id));
+    });
+    expect(new Set(ids).size).toBe(9);
+    expect(ids).not.toContain(-1);
   });
 
   it("are of a ball & stick its beads and shapes, not its atoms; the layer's range where none is given", () => {

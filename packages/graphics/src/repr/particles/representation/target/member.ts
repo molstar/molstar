@@ -25,7 +25,7 @@ import { ColorTheme } from '@molstar/graphics/theme/color';
 import { Color } from '@molstar/core/util/color';
 import { UniformSizeTheme } from '@molstar/graphics/theme/size/uniform';
 
-import { type ParticleTargetProps } from './params.js';
+import { getTargetMaterialId, type ParticleTargetProps } from './params.js';
 import { createTargetGeometry, isElementTarget } from './geometry.js';
 import {
   fitTargetInvariantSphere,
@@ -108,6 +108,11 @@ export async function createTargetMember(
   );
   // a grid of cells for what culls by it (`hasInstanceCells`: a CPU cull by its cells and levels, not whole)
   ValueCell.updateIfChanged(values.instanceCellSize, props.cellSize);
-  const renderObject = createRenderObject(geometry.kind, values, createRenderableState(props as any), materialId);
+  const renderObject = createRenderObject(
+    geometry.kind,
+    values,
+    createRenderableState(props as any),
+    getTargetMaterialId(props, materialId),
+  );
   return { renderObject, geometry };
 }

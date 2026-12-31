@@ -88,24 +88,33 @@ Part of the specification indexed in [README.md](README.md).
   never as who shows it (`ReadGrants.keep`, by the transform's version, for as long as steps are listed). A file being
   opened reads its first step as itself.
 - **The canvas's images** (`security/canvas-owner.ts`): **every read has an owner**, one no cell makes too. A canvas
-  reads the images its background names (an image, a skybox's six) at its next draw, and again long after (a canvas
-  attached later, a lost context, an image exported), so whose run happens to go on says nothing. It has its own view of
-  the manager (`PolicyAssetManager.forCanvas`, given to the canvas host), which asks who named the address
-  (`CanvasOwner`): never the running command, and `file` where nobody is known.
+  reads the images its look names (the background's image, panorama or a skybox's six, the panorama that lights the
+  scene) at its next draw, and again long after (a canvas attached later, a lost context, an image exported), so whose
+  run happens to go on says nothing. It has its own view of the manager (`PolicyAssetManager.forCanvas`, given to the
+  canvas host), which asks who named the address (`CanvasOwner`): never the running command, and `file` where nobody is
+  known.
   - An owner **per address**, not per background: the other five faces of a stranger's skybox stay the file's when a
     person changes one. Kept by the background's own object, as the look, its history, a step and a document's record
     hold it: what an undo gives back is that object, what a file says is another.
+  - **The background's and the light's are kept apart** (`CanvasImages`): each names its own, and a change of one says
+    nothing of the other. An address both name, shown or being written, is read for the one that is trusted: it is one
+    image, and a person may read it anyway.
+  - **A background being written says only whose its own addresses are** (`as` takes it with the write). Why: while an
+    app's is written the canvas may read a file's light too, which must not become the app's.
+  - The canvas's own light object keeps the look's owner too (`drawn`): a story's step says nothing of the light, so it
+    is made with the object the canvas has, and a person's light would else be the story's file's. Whose that object was
+    before does not count: the canvas keeps its own where it is given an equal one, a file's in place of a person's.
   - **A command names what its patch says** (`canvas.set`), a control what its gesture changed (it sends the style
     whole; compared with the style the gesture, or its group, began with, so what a cancel puts back nobody named). An
     address shown already keeps its owner; named by a person or the host it becomes theirs and is read again at once, a
     step of its own when nothing else changes.
-  - **A step, a frame of a transition** is owned from when it is listed (`backgroundsOf`), by the file being opened with
+  - **A step, a frame of a transition** is owned from when it is listed (`stepImages`), by the file being opened with
     the hosts it was allowed, or by who had named the image. The engine tells each such write where it is made
     (`state.snapshotCanvas`), whoever asked for it and when: a seek, a play, the engine's own animation, a video.
   - A look a file opens is the file's, the same address too; the defaults' images are the host's.
   - Why: judged by the run that is there, a person's undo, seek or next update would read what a stranger's file names,
-    and the app's own image would be refused outside a run. No other thing of a canvas or a representation reads by an
-    address (a font is the page's, a texture's bytes a cell's).
+    and the app's own image would be refused outside a run. The background as light is the background's images. No other
+    thing of a canvas or a representation reads by an address (a font is the page's, a texture's bytes a cell's).
 - **A particle pack by address** is read by single requests through the manager (`openRequests`, core's assets spec
   §10): its address judged once, as it is opened, then each request under the grant's credentials, redirects and time.
   The size bound is a range's, not the pack's: a pack of many GB is read a part at a time. The run that opened it ends

@@ -112,6 +112,7 @@ const FeatureDefines: { [k: string]: string | boolean | number } = {
   dLightCount: 1,
   dColorMarker: true,
   dLinearColor: true,
+  dEnvironment: 'mirrored',
   dClipObjects: true,
   dClipVariant: 'pixel',
   dColorType: 'texture',

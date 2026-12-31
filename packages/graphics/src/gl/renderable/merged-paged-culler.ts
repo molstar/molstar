@@ -225,13 +225,18 @@ interface PagedShare {
   kind: CullKind;
   /** whether the last cull holds for `pyramid`, of the same view and data (`createCulledAgainst`) */
   isCulledFor: (pyramid: OcclusionPyramid | undefined) => boolean;
+  /**
+   * whether the last cull stands for one of a view of `kind`: a frame's own alone for a frame. Why: another view's asks
+   * for none of the leaf pages it finds wanted and counts for no budget (`createPagedCuller`), missing at rest
+   */
+  standsFor: (kind: CullKind) => boolean;
   /** culls `view` (the part's: the share's shape and ranges where it is of several) unless it stands */
   cull: (
     part: SharePart,
     view: PagedCullView,
     pyramid: OcclusionPyramid | undefined,
     lod: LodView,
-    shared: { readonly raster?: MergedRasterParams; readonly ghost: boolean } | undefined,
+    shared: { readonly raster?: MergedRasterParams; readonly ghost?: boolean } | undefined,
   ) => void;
   cullSecond: (pyramid: OcclusionPyramid | undefined) => boolean;
   detach: (part: SharePart) => void;
@@ -442,6 +447,7 @@ function createPagedShare(
     kind: 'frame',
     // of a frame's several objects the first culled for all, its second phase still to come (`firstEnded`)
     isCulledFor: (pyramid) => culledAgainst.holds(pyramid) || (!firstEnded && culledAgainst.isLast(pyramid)),
+    standsFor: (kind) => kind !== 'frame' || share.kind === 'frame',
     sync(source, changes, reaches) {
       // the store's changes once, whichever of its objects syncs first
       const taken = token ? token.takeChanges() : changes;
@@ -499,7 +505,7 @@ function createPagedShare(
             levelCount: share.levels,
             rasterRegions: share.raster,
             raster: share.raster ? shared?.raster : undefined,
-            ghost: shared ? shared.ghost && share.ghost : lastGhost,
+            ghost: shared?.ghost === undefined ? lastGhost : shared.ghost && share.ghost,
             classObjects,
           }
         : { ...own, coarse, levelCount: share.levels, classObjects };
@@ -522,7 +528,7 @@ function createPagedShare(
       // of one object every dispatch that gets here culls (its own key decided); of several a view once
       const transform = view.objectTransform ?? Mat4.id;
       const same = lod.version > 0 && arrayEqual(of, culledOf) && share.isMovedBy(transform);
-      if (several && same && share.isCulledFor(pyramid)) return;
+      if (several && same && share.isCulledFor(pyramid) && share.standsFor(view.kind!)) return;
       culledOf = of;
       Mat4.copy(culledTransform, transform);
       culledAgainst.set(pyramid);
@@ -1974,6 +1980,8 @@ function makePagedMergedCuller(
     // records of another cull (with occlusion, other copies): lists compacted by the last read would leave out what
     // this cull draws, so the predicted lists until a read of these records
     recordsGeneration += 1;
+    // and the raster's counts of them are others (`MergedRasterInput.dispatchVersion`)
+    dispatchVersion += 1;
     if (recordsCompact) {
       recordsCompact = false;
       setAllRecords();
@@ -2079,12 +2087,12 @@ function makePagedMergedCuller(
       if (sharedView && shared.parts.length + shared.companions.length > 1) {
         if ((sharedView.raster && !shared.raster) || (sharedView.ghost && !shared.ghost)) {
           shared.raster = shared.raster || !!sharedView.raster;
-          shared.ghost = shared.ghost || sharedView.ghost;
+          shared.ghost = shared.ghost || !!sharedView.ghost;
           shared.shapeVersion += 1;
         }
       }
-      // a view without the raster (illumination's thickness) tests nothing by the rows' split: left as it is, or two views
-      // a frame would have every row written again for each
+      // a view without the raster (a ray's pick) tests nothing by the rows' split: left as it is, or two views a frame
+      // would have every row written again for each
       if (raster || sharedView?.raster) shared.setRaster(part, !!raster);
       if (ghost && !shared.ghost) {
         shared.ghost = true;
@@ -2130,7 +2138,8 @@ function makePagedMergedCuller(
         arrayEqual(of, dispatchedOf) &&
         shared.isMovedBy(objectTransform) &&
         seenGeneration === shared.generation &&
-        shared.isCulledFor(pyramid)
+        shared.isCulledFor(pyramid) &&
+        shared.standsFor(kind)
       ) {
         compactRecords();
         // another view's of the same key: what this frame draws now

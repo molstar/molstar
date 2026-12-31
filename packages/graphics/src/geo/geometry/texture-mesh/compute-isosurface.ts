@@ -36,7 +36,7 @@ import type { ArenaSurface } from '../arena-surface.js';
 import { isTimingMode } from '@molstar/core/util/debug';
 // the compute marching cubes' WGSL, registered there: bundled with what extracts isosurfaces on the GPU, every vertex
 // arena made by an extraction (`gl/compute/marching-cubes/arena.ts`, in every bundle, creates its kernels too)
-import '@molstar/graphics/gl/extend/marching-cubes-wgsl';
+import '@molstar/graphics/gl/extend/marching-cubes.wgsl-programs';
 
 /**
  * Where an extraction writes: pages of a vertex arena, `surface` reused; `estimate`, the expected size, sizes

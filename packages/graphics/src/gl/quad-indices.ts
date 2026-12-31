@@ -155,14 +155,16 @@ export const TubeProfileTurned = 4;
  */
 export const TubeHidden = 512;
 /**
- * A point's code more: its span's caps are round (a half sphere beyond the span's end, of the rings of the half span
- * next to it: half of them the tube's, half the sphere's), not flat. Not at four around (the corners' ids: a plank)
+ * A point's code more: its span's caps are round, not flat: the whole span closes to a pole at its end, as half an
+ * ellipsoid (of caps at both ends each half of it). Not at four around (the corners' ids: a plank)
  */
 export const TubeRoundCaps = 1024;
 /**
  * In a tube point's code: the trace before the point (`TubeStraightStart`) or after it (`TubeStraightEnd`) continued
- * straight, by points `TubeStraightStep` apart away from its neighbor on the other side (a helix drawn along its
- * axis: its ends, whatever the chain goes on with)
+ * straight, whatever the chain goes on with (a helix drawn along its axis: its ends). Such a point holds, in place of
+ * its direction across (it is round), the offset to the trace's point beyond it, from which on the points are
+ * `TubeStraightStep` apart; of both, the one before it, the one after it as far the other way. The axis' own end is
+ * that step back from the point beyond (the point itself is smoothed): what a chain next to it goes on to
  */
 export const TubeStraightStart = 2048;
 export const TubeStraightEnd = 4096;
@@ -182,6 +184,15 @@ export const TubeShortSpan = 8192;
 export const TubeShortShift = 0.3;
 /** In a tube point's code: the tube's octahedron, not a point of a chain (`tube-octahedron.ts`) */
 export const TubeOctahedron = 1 << 19;
+/**
+ * In a tube point's code: the point before it (`TubeAxisBefore`) or after it (`TubeAxisAfter`) is the end of a helix
+ * drawn along its axis, and it is not: the trace goes on to the axis' end, not halfway to it. By a point's own code,
+ * so that a tube without such helices reads no more points
+ */
+export const TubeAxisBefore = 1 << 20;
+export const TubeAxisAfter = 1 << 21;
+/** In a tube point's code: the point after it is the last of its own helix along its axis (`TubeStraightEnd`) */
+export const TubeEndAfter = 1 << 22;
 
 /** The patterns of a tube item's levels, the finest first; `octahedron`: of a tube with one (its first point) */
 export function getTubePatterns(octahedron = false): readonly ItemIndexPattern[] {

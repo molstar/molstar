@@ -46,7 +46,7 @@ import {
   McTextureInput,
 } from '../compute/marching-cubes/compute.js';
 // registered by what extracts isosurfaces, which this test does not import
-import '../extend/marching-cubes-wgsl.js';
+import '../extend/marching-cubes.wgsl-programs.js';
 import {
   SphereRasterArgsKernel,
   SphereRasterArgsSchema,

@@ -49,9 +49,12 @@ void main(void) {
     #else
         vec4 transparentTexel = vec4(0.0);
     #endif
-    // fog illumination's un-fogged opaque seed by the opaque depth, matching standard's per-layer fog
+    // fog illumination's un-fogged opaque seed by the opaque depth, matching standard's per-layer fog; it is opaque, its
+    // alpha says how it is lit (\`ambientPart\`)
     if (!uOpaqueFogged) {
-        opaqueTexel.rgb *= 1.0 - smoothstep(uFogNear, uFogFar, abs(depthToViewZ(uIsOrtho, getDepthOpaque(coords), uNear, uFar)));
+        float opaqueDepth = getDepthOpaque(coords);
+        opaqueTexel.rgb *= 1.0 - smoothstep(uFogNear, uFogFar, abs(depthToViewZ(uIsOrtho, opaqueDepth, uNear, uFar)));
+        if (!isBackground(opaqueDepth)) opaqueTexel.a = 1.0;
     }
     // PMA OVER composite, matches postprocessing's final transparency blend.
     vec4 texel = toDisplay(transparentTexel + opaqueTexel * (1.0 - transparentTexel.a));

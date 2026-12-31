@@ -309,8 +309,18 @@ async function emissiveScene() {
   ];
 }
 
+/** Of six colors */
+export const SkyboxFaceUrls = () => ({
+  nx: colorImageUrl('#cc4444'),
+  ny: colorImageUrl('#44cc44'),
+  nz: colorImageUrl('#4444cc'),
+  px: colorImageUrl('#cccc44'),
+  py: colorImageUrl('#cc44cc'),
+  pz: colorImageUrl('#44cccc'),
+});
+
 /** 8x8 PNG, split diagonally into two colors if `color2` is given */
-function colorImageUrl(color: string, color2?: string) {
+export function colorImageUrl(color: string, color2?: string) {
   const canvas = document.createElement('canvas');
   canvas.width = canvas.height = 8;
   const ctx = canvas.getContext('2d')!;
@@ -590,14 +600,7 @@ export const PostprocessingCases: VisualTestCase[] = [
         params: {
           faces: {
             name: 'urls',
-            params: {
-              nx: colorImageUrl('#cc4444'),
-              ny: colorImageUrl('#44cc44'),
-              nz: colorImageUrl('#4444cc'),
-              px: colorImageUrl('#cccc44'),
-              py: colorImageUrl('#cc44cc'),
-              pz: colorImageUrl('#44cccc'),
-            },
+            params: SkyboxFaceUrls(),
           },
           blur: 0,
           rotation: { x: 0, y: 0, z: 0 },

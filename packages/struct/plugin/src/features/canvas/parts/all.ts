@@ -19,6 +19,7 @@ import { OcclusionPart } from './occlusion.js';
 import { OutlinePart } from './outline.js';
 import { ShadowPart } from './shadow.js';
 import { SharpeningPart } from './sharpening.js';
+import { SplatLightPart } from './splat-light.js';
 import { ToneMappingPart } from './tone-mapping.js';
 import { VolumePart } from './volume.js';
 import { WboitPart } from './wboit.js';
@@ -39,6 +40,7 @@ export const AllCanvasParts: readonly CanvasPart[] = [
   DpoitPart,
   VolumePart,
   ClipGhostPart,
+  SplatLightPart,
   IlluminationPart,
   MultiSamplePart,
 ];

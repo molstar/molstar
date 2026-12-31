@@ -314,7 +314,7 @@ export function createTargetPagedObject(
         o.shared as never,
         o.pool,
         RenderableState.create(o.state),
-        materialId,
+        o.materialId,
         {
           gpuCulling: true,
           source: createSource(o),
@@ -875,6 +875,7 @@ export function createTargetPagedObject(
       pool,
       shared,
       fillKeys,
+      materialId: like.renderObject.materialId,
       state,
       reaches: new Float32Array(pool.length).fill(-1),
       offsets: new Float32Array(pool.length * 3),

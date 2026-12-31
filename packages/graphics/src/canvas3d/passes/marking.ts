@@ -21,7 +21,7 @@ import type { GraphicsContext } from '@molstar/graphics/gl/context';
 import { RenderState } from '@molstar/graphics/gl/render-state';
 import type { Texture } from '@molstar/graphics/gl/texture';
 import type { Renderbuffer } from '@molstar/graphics/gl/renderbuffer';
-import { Vec2, Vec3 } from '@molstar/core/math/linear-algebra';
+import { Vec2, Vec3, Vec4 } from '@molstar/core/math/linear-algebra';
 import { ValueCell } from '@molstar/core/util';
 import { ParamDefinition as PD } from '@molstar/core/util/param-definition';
 import { Viewport } from '../camera/util.js';
@@ -30,7 +30,7 @@ import { Color } from '@molstar/core/util/color';
 import { isTimingMode } from '@molstar/core/util/debug';
 import type { PostprocessingProps } from './postprocessing.js';
 import { EffectChain } from '../effects/chain.js';
-import type { EffectStage, ScreenEffect } from '../effects/effect.js';
+import { type EffectStage, type ScreenEffect, updateBounds } from '../effects/effect.js';
 import { FrameProductTable } from './products.js';
 import { Camera, type ICamera } from '../camera.js';
 import { StereoCamera } from '../camera/stereo.js';
@@ -142,8 +142,9 @@ export type MarkingPresentOptions = {
   /** depth and alpha of the front transparent layer of the base image, null if it was not rendered */
   transparentDepth: Texture | null;
   /**
-   * the opaque depth of the base image (a depth texture), null where it is not in one (packed, path traced): what hides
-   * marked fragments is read from it and `transparentDepth` instead of drawn again, see `getSceneDepth`
+   * the opaque depth of the base image (a depth texture), null where it is not in one (packed) or holds more than the
+   * scene (helpers): what hides marked fragments is read from it and `transparentDepth` instead of drawn again, see
+   * `getSceneDepth`
    */
   opaqueDepth?: Texture | null;
   /** the camera jitter `opaqueDepth` was drawn with, in pixels (none if left out) */
@@ -671,7 +672,7 @@ export class MarkingPass {
   }
 
   /** The marking depth from `sceneDepth` (a quad), see `getSceneDepth` */
-  private planSceneDepth(b: PassBuilder, props: Props, sceneDepth: SceneDepth) {
+  private planSceneDepth(b: PassBuilder, props: Props, sceneDepth: SceneDepth, viewport: Viewport) {
     if (!this.sceneDepth) {
       this.sceneDepth = getMarkingDepthRenderable(this.graphics, this.depthTarget.texture, sceneDepth.opaque);
     }
@@ -692,6 +693,7 @@ export class MarkingPass {
     if (!Vec2.areEqual(values.uShift.ref.value, this.sceneDepthShift)) {
       ValueCell.update(values.uShift, Vec2.copy(values.uShift.ref.value, this.sceneDepthShift));
     }
+    if (b.drawing) updateBounds(values.uBounds, viewport, this.depthTarget.getWidth(), this.depthTarget.getHeight());
     b.quad(renderable, RenderState.Default);
   }
 
@@ -716,7 +718,7 @@ export class MarkingPass {
       if (b.drawing) renderer.clearDepth(true);
       if (sceneDepth) {
         if (b.drawing) this.setViewport(camera.viewport);
-        this.planSceneDepth(b, props, sceneDepth);
+        this.planSceneDepth(b, props, sceneDepth, camera.viewport);
       } else if (asIfMarked || scene.markerAverage !== 1) {
         // when everything is marked there is nothing to occlude with, but the cleared depth is still needed
         b.renderer(
@@ -871,6 +873,7 @@ export class MarkingPass {
     b.begin(this.layerTarget, { label: 'marking overlay' });
     if (b.drawing) {
       this.setViewport(viewport);
+      updateBounds(this.overlay.values.uBounds, viewport, this.layerTarget.getWidth(), this.layerTarget.getHeight());
       // running average: the first sample (weight 1) replaces the previous content
       this.graphics.setBlendConstant(weight, weight, weight, weight);
     }
@@ -909,6 +912,7 @@ export const MarkingDepthSchema = {
   tDepth: TextureSpec('texture', 'rgba', 'ubyte', 'nearest'),
   tTransparentDepth: TextureSpec('texture', 'rgba', 'ubyte', 'nearest'),
   uTexSizeInv: UniformSpec('v2'),
+  uBounds: { ...UniformSpec('v4'), windowRect: 'bounds' as const },
   uHasTransparentDepth: UniformSpec('b'),
   uTransparentThreshold: UniformSpec('f'),
   /** pixels, a top-left origin */
@@ -924,6 +928,7 @@ function getMarkingDepthRenderable(ctx: GraphicsContext, target: Texture, depth:
     // placeholder until a transparent layer is read
     tTransparentDepth: ValueCell.create(depth),
     uTexSizeInv: ValueCell.create(Vec2.create(1 / target.getWidth(), 1 / target.getHeight())),
+    uBounds: ValueCell.create(Vec4.create(0, 0, 1, 1)),
     uHasTransparentDepth: ValueCell.create(false),
     uTransparentThreshold: ValueCell.create(0.4),
     uShift: ValueCell.create(Vec2()),
@@ -978,6 +983,8 @@ export const OverlaySchema = {
   tMaskTexture: TextureSpec('texture', 'rgba', 'ubyte', 'linear'),
   tDimTexture: TextureSpec('texture', 'rgba', 'ubyte', 'linear'),
   uTexSizeInv: UniformSpec('v2'),
+  /** the mask is read within the view's rectangle: past it, it is not the view's (graphics spec, effects.md §5) */
+  uBounds: { ...UniformSpec('v4'), windowRect: 'bounds' as const },
   uHighlightEdgeColor: UniformSpec('v3'),
   /** a mark's tones' edges: their fill colors darkened as the highlight's default edge */
   uMarkPrimaryEdgeColor: UniformSpec('v3'),
@@ -1039,6 +1046,7 @@ function getOverlayRenderable(ctx: GraphicsContext, maskTexture: Texture): Overl
     // placeholder until dimming is used
     tDimTexture: ValueCell.create(maskTexture),
     uTexSizeInv: ValueCell.create(Vec2.create(1 / width, 1 / height)),
+    uBounds: ValueCell.create(Vec4.create(0, 0, 1, 1)),
     uHighlightEdgeColor: ValueCell.create(Vec3()),
     uMarkPrimaryEdgeColor: ValueCell.create(Vec3()),
     uMarkSecondaryEdgeColor: ValueCell.create(Vec3()),

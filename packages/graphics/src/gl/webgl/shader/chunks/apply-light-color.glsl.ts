@@ -26,11 +26,11 @@ export const apply_light_color = `
         }
     #endif
 
-    #if defined(dRenderVariant_color) || defined(dRenderVariant_tracing)
-        material.rgb += material.rgb * emissive;
-    #endif
-
     gl_FragColor = material;
+    // (not into the material: the tracing's input takes its color)
+    #if defined(dRenderVariant_color) || defined(dRenderVariant_tracing)
+        gl_FragColor.rgb += material.rgb * emissive;
+    #endif
 #else
     #if (defined(dBump) || defined(dSubstance)) && !defined(dGeometryType_directVolume)
         if (uBumpFrequency > 0.0 && uBumpAmplitude > 0.0 && bumpiness > 0.0) {
@@ -66,6 +66,14 @@ export const apply_light_color = `
     IncidentLight directLight;
 
     vec3 outgoingLight = vec3(0.0);
+    vec3 fromLights = vec3(0.0);
+
+    // by the room around the scene where there is one, else the same from everywhere
+    #if defined(dEnvironment_diffuse) || defined(dEnvironment_mirrored)
+        vec3 ambient = uAmbientColor * environmentLight(-normal);
+    #else
+        vec3 ambient = uAmbientColor;
+    #endif
 
     #if defined(dCelShaded)
         float celDiffuse;
@@ -83,11 +91,11 @@ export const apply_light_color = `
             celIntensity = celDiffuse + celSpecular;
             celIntensity = ceil(celIntensity * uCelSteps) / uCelSteps;
 
-            outgoingLight += color.rgb * directLight.color * celIntensity;
+            fromLights += color.rgb * directLight.color * celIntensity;
         }
         #pragma unroll_loop_end
 
-        outgoingLight += physicalMaterial.diffuseColor * uAmbientColor;
+        outgoingLight = fromLights + physicalMaterial.diffuseColor * ambient;
     #else
         ReflectedLight reflectedLight = ReflectedLight(vec3(0.0), vec3(0.0), vec3(0.0), vec3(0.0));
 
@@ -99,16 +107,30 @@ export const apply_light_color = `
         }
         #pragma unroll_loop_end
 
-        vec3 irradiance = uAmbientColor * PI; // * PI for punctual light
-        RE_IndirectDiffuse_Physical(irradiance, geometry, physicalMaterial, reflectedLight);
+        #if defined(dEnvironment_diffuse) || defined(dEnvironment_mirrored)
+            // of the room for all materials, what they do not mirror is diffuse
+            #if defined(mirrorsEnvironment)
+                vec3 radiance = uAmbientColor * mirroredLight(-reflect(-geometry.viewDir, geometry.normal), physicalMaterial.roughness);
+            #else
+                vec3 radiance = ambient;
+            #endif
+            vec3 iblIrradiance = ambient * PI;
+        #else
+            vec3 irradiance = ambient * PI; // * PI for punctual light
+            RE_IndirectDiffuse_Physical(irradiance, geometry, physicalMaterial, reflectedLight);
 
-        // indirect specular only metals
-        vec3 radiance = uAmbientColor * metalness;
-        vec3 iblIrradiance = uAmbientColor * metalness;
+            // indirect specular only metals
+            vec3 radiance = ambient * metalness;
+            vec3 iblIrradiance = ambient * metalness;
+        #endif
         vec3 clearcoatRadiance = vec3(0.0);
         RE_IndirectSpecular_Physical(radiance, iblIrradiance, clearcoatRadiance, geometry, physicalMaterial, reflectedLight);
 
         outgoingLight = reflectedLight.directDiffuse + reflectedLight.indirectDiffuse + reflectedLight.directSpecular + reflectedLight.indirectSpecular;
+        fromLights = reflectedLight.directDiffuse + reflectedLight.directSpecular;
+    #endif
+    #if defined(dRenderVariant_tracing)
+        ambientPart = 1.0 - luminance(fromLights) / max(luminance(outgoingLight), 0.0001);
     #endif
     // prevents black artifacts on specular highlight with transparent background; the bounds the display values 0.01
     // and 0.99 are, in linear light their decoded values (0.01 there would encode to about 0.1, lifting the blacks)

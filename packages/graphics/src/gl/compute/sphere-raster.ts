@@ -5,7 +5,7 @@
  */
 
 import { createEmptyHiZ, createHiZValues, HiZSchema, type OcclusionPyramid, setHiZValues } from './cell-cull.js';
-import { createCullReads, type CullKind } from './latest-reads.js';
+import { createCullReads, type CullKind, getCullKind } from './latest-reads.js';
 import type { GraphicsResources } from '../context.js';
 import { Clip } from '@molstar/core/util/clip';
 import {
@@ -213,6 +213,8 @@ export const SphereRasterSchema = {
   uClipPrimitive: UniformSpec('i'),
   uSolidInterior: UniformSpec('i'),
   uDoubleSided: UniformSpec('i'),
+  /** 1: the farthest back of the spheres at a pixel kept, not the nearest front (`SphereRasterView.isBack`) */
+  uDepthBack: UniformSpec('i'),
   uInvModelView: UniformSpec('m4'),
   /**
    * a clipping layer (`dClipping`, `tClipping` from the data pages): its offset (-1 without), whether by instance
@@ -302,6 +304,11 @@ export interface SphereRasterView {
    * `Renderer.setOcclusionPyramid`); merged objects' raster regions are of their culler's test
    */
   readonly pyramid?: OcclusionPyramid;
+  /**
+   * the farthest backs drawn, not the nearest fronts (the fragments' `uDepthBack`: illumination's thickness), of a view
+   * culled without a pyramid: what the front hides counts too
+   */
+  readonly isBack?: boolean;
 }
 
 export interface SphereRasterObject {
@@ -632,6 +639,7 @@ export function createSphereRaster(compute: ComputeContext, resources: GraphicsR
       uClipPrimitive: ValueCell.create(0),
       uSolidInterior: ValueCell.create(0),
       uDoubleSided: ValueCell.create(0),
+      uDepthBack: ValueCell.create(0),
       uInvModelView: ValueCell.create(Mat4()),
       uClippingOffset: ValueCell.create(-1),
       uClippingInstance: ValueCell.create(0),
@@ -1001,6 +1009,7 @@ export function createSphereRaster(compute: ComputeContext, resources: GraphicsR
         ValueCell.updateIfChanged(c.uClipPrimitive, values.dClipPrimitive.ref.value ? 1 : 0);
         ValueCell.updateIfChanged(c.uSolidInterior, values.dSolidInterior.ref.value ? 1 : 0);
         ValueCell.updateIfChanged(c.uDoubleSided, values.uDoubleSided.ref.value ? 1 : 0);
+        ValueCell.updateIfChanged(c.uDepthBack, view.isBack ? 1 : 0);
         ValueCell.update(c.uInvModelView, Mat4.invert(c.uInvModelView.ref.value, view.modelView));
         ValueCell.updateIfChanged(c.uClippingOffset, clipping ? clipping.offset : -1);
         ValueCell.updateIfChanged(c.uClippingInstance, values.uInstanceGranularity.ref.value ? 1 : 0);
@@ -1027,7 +1036,8 @@ export function createSphereRaster(compute: ComputeContext, resources: GraphicsR
       }
       compute.endComputePass();
       const drawnObjects = objects.slice();
-      const kind = view.lod.still ? 'image' : 'frame';
+      // a frame's backs take turns with its fronts: a kind of their own, or neither's counts were ever read
+      const kind = getCullKind(view.lod, !view.isBack);
       offerCounts = () => offerChunkCounts(kind, drawnObjects, wanted, capacities);
       if (!twoPhase) {
         // a view culled before (not again): its second phase's records still the culler's, drawn by its impostors

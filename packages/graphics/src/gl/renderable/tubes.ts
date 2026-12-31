@@ -28,6 +28,7 @@ import {
   UniformSpec,
   type GlobalDefineValues,
   type GlobalDefines,
+  createGlobalDefineValues,
   GlobalDefineSchema,
   InteriorSchema,
   AnimationSchema,
@@ -47,7 +48,7 @@ export const TubesSchema = {
   // three elements per point, the first's fourth the group (an integer)
   tTube: DataSpec('rgb32f-i32', undefined, 3),
 
-  uDoubleSided: UniformSpec('b', 'material'),
+  uDoubleSided: UniformSpec('b'),
   dIgnoreLight: DefineSpec('boolean'),
   dCelShaded: DefineSpec('boolean'),
   dFlatShaded: DefineSpec('boolean'),
@@ -95,9 +96,7 @@ export function TubesRenderable(
     dLevelBand:
       (values as Partial<LevelBandValues>).dLevelBand ??
       ValueCell.create(hasLevelBandByPart(values.lodLevels?.ref.value as LodLevelsValue | undefined)),
-    dLightCount: ValueCell.create(globals.dLightCount),
-    dColorMarker: ValueCell.create(globals.dColorMarker),
-    dLinearColor: ValueCell.create(globals.dLinearColor),
+    ...createGlobalDefineValues(globals),
   };
   // poses read by index from storage where the context does (`instance-storage.ts`), not packed as rows
   const storage = usesInstanceStorage(ctx, values) ? createInstanceStorage(ctx.compute!, renderValues) : undefined;

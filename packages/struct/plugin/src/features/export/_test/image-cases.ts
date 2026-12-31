@@ -10,6 +10,7 @@
 // zoomed in), a clamped crop, a PNG through the view; heavy: an 8K PNG of 4V6X and a tiled 8,192² under its estimate.
 
 import { existsSync, readFileSync } from 'node:fs';
+import { cpus } from 'node:os';
 import { setFlagsFromString } from 'node:v8';
 import { runInNewContext } from 'node:vm';
 import type { ExternalModules } from '@molstar/engine-headless/screenshot';
@@ -52,12 +53,45 @@ export function compare(a: Uint8Array, b: Uint8Array, width: number) {
 export type Difference = ReturnType<typeof compare>;
 
 /**
- * No seam: at most `share` of the pixels off by more than one level (0.1%), at most 16 of them on any row or column (a
- * seam runs along a tile edge: tens to hundreds).
+ * Where two RGBA images of one width differ by more than one level, as text: the pixels by cell of an 8 × 8 grid (a seam
+ * is a line of cells, a silhouette its outline), the rows and columns with the most and how far they reach
  */
-function expectNoSeam(d: Difference, tiled: { width: number; height: number }, share = 0.001) {
-  expect(d.pixels).toBeLessThanOrEqual(tiled.width * tiled.height * share);
-  expect(d.line).toBeLessThanOrEqual(16);
+function where(a: Uint8Array, b: Uint8Array, width: number) {
+  const height = a.length / 4 / width;
+  const cells = Array.from({ length: 8 }, () => new Array<number>(8).fill(0));
+  const lines = new Map<string, number[]>();
+  for (let i = 0; i < width * height; ++i) {
+    if (![0, 1, 2, 3].some((c) => Math.abs(a[i * 4 + c] - b[i * 4 + c]) > 1)) continue;
+    const x = i % width;
+    const y = Math.floor(i / width);
+    cells[Math.floor((y * 8) / height)][Math.floor((x * 8) / width)] += 1;
+    for (const [line, at] of [
+      [`row ${y}`, x],
+      [`column ${x}`, y],
+    ] as const) {
+      const l = lines.get(line);
+      if (l) l.push(at);
+      else lines.set(line, [at]);
+    }
+  }
+  const most = [...lines].sort((p, q) => q[1].length - p[1].length).slice(0, 6);
+  return [
+    ...cells.map((r) => r.map((n) => `${n}`.padStart(5)).join('')),
+    ...most.map(([line, at]) => `${line}: ${at.length}, from ${at[0]} to ${at[at.length - 1]}`),
+  ].join('\n');
+}
+
+type Compared = { tiled: { width: number; height: number }; diff: Difference; explain: () => Promise<string> };
+
+/**
+ * No seam: at most `share` of the pixels off by more than one level (0.1%), at most 16 of them on any row or column (a
+ * seam runs along a tile edge: tens to hundreds). Where there is one, the failure says what it can of it (`explain`)
+ */
+async function expectNoSeam({ tiled, diff, explain }: Compared, share = 0.001) {
+  const pixels = tiled.width * tiled.height * share;
+  const why = diff.pixels > pixels || diff.line > 16 ? await explain() : '';
+  expect(diff.pixels, why).toBeLessThanOrEqual(pixels);
+  expect(diff.line, why).toBeLessThanOrEqual(16);
 }
 
 /**
@@ -158,72 +192,96 @@ export function imageCases(
       const signal = new AbortController().signal;
       // what the tiles cannot draw at this zoom (an effect reaching past the overlap) is off in the untiled one too
       let off: readonly string[] = [];
-      const tiled = await timed(`${name}, tiled`, () =>
-        renderImage(req, plan, { ...env, warn: (o: readonly string[]) => (off = o) }, signal),
-      );
-      // the canvas's look draws the image (the pass's props): the effects the tiles dropped go off there for the
-      // untiled one, then back
-      const restore = Object.fromEntries(off.map((k) => [k, { on: true }]));
-      if (off.length) await p.run('canvas.set', { look: Object.fromEntries(off.map((k) => [k, { on: false }])) });
-      const whole = { ...env.config.export.tile, maxTargetPx: 0 };
-      const config = { ...env.config, export: { ...env.config.export, tile: whole } };
-      const untiled = await timed(`${name}, untiled`, () =>
-        renderImage(req, plan, { ...env, look: p.models.canvas.look().value, config }, signal),
-      );
-      if (off.length) await p.run('canvas.set', { look: restore });
-      const diff = compare(tiled.image as Uint8Array, untiled.image as Uint8Array, tiled.width);
+      const drawTiled = () => renderImage(req, plan, { ...env, warn: (o: readonly string[]) => (off = o) }, signal);
+      const drawUntiled = async () => {
+        // the canvas's look draws the image (the pass's props): the effects the tiles dropped go off there for the
+        // untiled one, then back
+        const restore = Object.fromEntries(off.map((k) => [k, { on: true }]));
+        if (off.length) await p.run('canvas.set', { look: Object.fromEntries(off.map((k) => [k, { on: false }])) });
+        const whole = { ...env.config.export.tile, maxTargetPx: 0 };
+        const config = { ...env.config, export: { ...env.config.export, tile: whole } };
+        const untiled = await timed(`${name}, untiled`, () =>
+          renderImage(req, plan, { ...env, look: p.models.canvas.look().value, config }, signal),
+        );
+        if (off.length) await p.run('canvas.set', { look: restore });
+        return untiled;
+      };
+      const view = () => JSON.stringify(canvas3d.camera.getSnapshot());
+      const views = [view()];
+      const tiled = await timed(`${name}, tiled`, drawTiled);
+      views.push(view());
+      const untiled = await drawUntiled();
+      views.push(view());
+      const width = tiled.width;
+      const [a, b] = [tiled.image as Uint8Array, untiled.image as Uint8Array];
+      const diff = compare(a, b, width);
       seams.push([off.length ? `${name} (tiled without ${off.join(', ')})` : name, diff]);
-      return { tiled, untiled, diff };
+      /** both drawn again: a difference gone then comes of when they were drawn, one that stays of how */
+      const explain = async () => {
+        const [a2, b2] = [(await drawTiled()).image as Uint8Array, (await drawUntiled()).image as Uint8Array];
+        const say = (what: string, p: Uint8Array, q: Uint8Array) => `${what}: ${JSON.stringify(compare(p, q, width))}`;
+        return [
+          `${name}, ${label}, ${cpus().length} × ${cpus()[0]?.model}`,
+          say('tiled against untiled', a, b),
+          say('both drawn again', a2, b2),
+          say('tiled against tiled again', a, a2),
+          say('untiled against untiled again', b, b2),
+          `the camera ${new Set(views).size === 1 ? 'stood still' : `moved: ${views.join(' ')}`}`,
+          where(a, b, width),
+        ].join('\n');
+      };
+      return { tiled, untiled, diff, explain };
     }
 
     it('a headless image of 1CBS: tiled equals untiled within one level a channel', async () => {
-      const { tiled, untiled, diff } = await both('1CBS');
+      const image = await both('1CBS');
+      const { tiled, untiled } = image;
       expect(tiled.tiles).toBeGreaterThan(1);
       expect(untiled.tiles).toBe(1);
-      expectNoSeam(diff, tiled, ContextShare);
+      await expectNoSeam(image, ContextShare);
     });
 
     it('with occlusion, outline and fog on: tiled equals untiled within one level', async () => {
-      const { tiled, diff } = await both('effects', {
+      const image = await both('effects', {
         occlusion: { on: true },
         outline: { on: true },
         fog: { on: true },
       });
-      expectNoSeam(diff, tiled, ContextShare);
+      await expectNoSeam(image, ContextShare);
     });
 
     for (const name of ['horizontalGradient', 'radialGradient']) {
       it(`a ${name} background spans the frame, not each tile: tiled equals untiled`, async () => {
-        const { tiled, diff } = await both(name, {
+        const image = await both(name, {
           occlusion: { on: false },
           outline: { on: false },
           background: { style: { name, params: { coverage: 'viewport' } } },
         });
-        expectNoSeam(diff, tiled);
+        await expectNoSeam(image);
       });
     }
 
     it('a crop box (clamped to the frame) tiled equals untiled', async () => {
       await p.run('canvas.set', { look: { background: { style: { name: 'off' } } } });
-      const { tiled, diff } = await both('crop', undefined, {
+      const image = await both('crop', undefined, {
         size: { width: 501, height: 384 },
         crop: { x: 0.5, y: 0.25, width: 0.5, height: 0.5 },
       });
-      expect([tiled.width, tiled.height]).toEqual([250, 192]);
-      expectNoSeam(diff, tiled);
+      expect([image.tiled.width, image.tiled.height]).toEqual([250, 192]);
+      await expectNoSeam(image);
     });
 
     it('zoomed in, occlusion and shadow on: the overlap covers their screen reach', async () => {
       await p.run('canvas.set', { look: { background: { style: { name: 'off' } } } });
       const snap = p.models.camera.view().value;
       await p.run('camera.set', { camera: { radius: snap.radius / 4 } });
-      const { tiled, diff } = await both('zoomed', {
+      const image = await both('zoomed', {
         occlusion: { on: true },
         shadow: { on: true },
         outline: { on: true },
       });
-      expect(tiled.tiles).toBeGreaterThan(1);
-      expectNoSeam(diff, tiled);
+      expect(image.tiled.tiles).toBeGreaterThan(1);
+      await expectNoSeam(image);
       await p.run('camera.set', { camera: { radius: snap.radius } });
     });
 

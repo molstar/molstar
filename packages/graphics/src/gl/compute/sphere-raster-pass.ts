@@ -12,7 +12,7 @@ import { Mat4 } from '@molstar/core/math/linear-algebra/3d/mat4';
 import { Vec4 } from '@molstar/core/math/linear-algebra/3d/vec4';
 import type { ComputeContext, StorageBuffer } from '../compute.js';
 import type { GraphicsResources } from '../context.js';
-import type { GlobalBindings } from '../render-item.js';
+import type { GlobalBindings, GraphicsRenderVariant } from '../render-item.js';
 import type { Renderable } from '../renderable.js';
 import type { SpheresValues } from '../renderable/spheres.js';
 import { isStorageClipSupported } from '../clip-storage.js';
@@ -26,7 +26,7 @@ import {
 } from './sphere-raster.js';
 
 /**
- * Whether the raster can draw the spheres of `values` in the opaque color pass as the impostors draw them: opaque (alpha
+ * Whether the raster can draw the spheres of `values` in the passes of opaque objects as the impostors draw them: opaque (alpha
  * 1, no transparency layer, not x-ray), clip objects but by instance with a clipping layer (the kernels clip instances,
  * spheres and pixels as the vertex and fragment stages, `isStorageClipSupported`), the exact impostors, no animation,
  * no fade by the object's distance (`fadeLod`'s dither), levels within the kernels'
@@ -106,10 +106,10 @@ export interface SphereRasterPassView extends Omit<SphereRasterView, 'cameraPlan
 }
 
 /**
- * The sphere raster in the renderer's opaque pass: `prepare` before the pass (no pass
- * open) dispatches the raster of the eligible spheres of a view and sets the drawn objects' `uRaster*` values, so their
- * impostors leave out its spheres in the color pass; `resolve` in the opaque pass draws their resolves; `finish`
- * after it, the impostors draw all spheres again (other views and passes of the frame). Merged objects culled on the
+ * The sphere raster in a pass of the renderer's opaque objects (the opaque pass, the tracing input, its back depth):
+ * `prepare` before the pass (no pass open) dispatches the raster of the eligible spheres of a view and sets the drawn objects' `uRaster*`
+ * values, so their impostors leave out its spheres in the pass's variant; `resolve` in the pass draws their resolves;
+ * `finish` after it, the impostors draw all spheres again (other views and passes of the frame). Merged objects culled on the
  * GPU leave out the raster regions by `Renderable.rasterDrawn` (`resolve` to `finish`) and keep their values until a
  * view no longer draws them: their impostors don't read them, and the opaque pass's recordings replay unchanged
  */
@@ -123,10 +123,14 @@ export interface SphereRasterPass {
   /** No second phase after a `prepare` announcing it */
   skipSecond: () => void;
   /**
-   * draws the resolves of the drawn objects, each after `scissor` (its screen rectangle: false where it is off screen,
-   * not drawn); the caller restores the scissor after. Returns the count drawn
+   * draws the resolves of the drawn objects in `variant` (the pass's), each after `scissor` (its screen rectangle: false
+   * where it is off screen, not drawn); the caller restores the scissor after. Returns the count drawn
    */
-  resolve: (globals: GlobalBindings, scissor?: (r: Renderable<any>) => boolean) => number;
+  resolve: (
+    variant: GraphicsRenderVariant,
+    globals: GlobalBindings,
+    scissor?: (r: Renderable<any>) => boolean,
+  ) => number;
   finish: () => void;
   /** whether the raster draws `r` (its resolve drawn) until `finish` */
   isDrawn: (r: Renderable<any>) => boolean;
@@ -147,8 +151,11 @@ export function createSphereRasterPass(compute: ComputeContext, resources: Graph
   const drawn: Renderable<any>[] = [];
   /** of `drawn`, those drawn whole (`isDrawnWhole`) */
   const drawnWhole: Renderable<any>[] = [];
-  /** the merged objects (culled on the GPU) of the last views drawn, their values kept (`release` when no longer) */
-  const held: Renderable<any>[] = [];
+  /**
+   * the objects of the last views drawn, released when no longer drawn: the values of merged ones (culled on the GPU)
+   * kept, of the others the count of their chunks, for what glows (`SphereResolveSchema`)
+   */
+  const held = new Set<Renderable<any>>();
   /** the merged objects whose impostors leave out the raster regions until `finish` (`Renderable.rasterDrawn`) */
   const regionsDrawn: Renderable<any>[] = [];
   /**
@@ -172,16 +179,17 @@ export function createSphereRasterPass(compute: ComputeContext, resources: Graph
     for (const r of regionsDrawn) r.rasterDrawn = false;
     regionsDrawn.length = 0;
     for (const r of drawn) {
-      if (r.rasterDrawn !== undefined) held.push(r);
-      else release(r);
+      if (r.rasterDrawn === undefined) ValueCell.updateIfChanged((r.values as SpheresValues).uRasterMaxRadius, 0);
+      held.add(r);
     }
     drawn.length = 0;
     drawnWhole.length = 0;
   }
   /** the held objects not drawn by the raster now released */
   function releaseHeld() {
-    for (const r of held) if (!drawn.includes(r)) release(r);
-    held.length = 0;
+    for (const r of drawn) held.delete(r);
+    for (const r of held) release(r);
+    held.clear();
   }
 
   // debug mode: why the spheres objects are drawn by the raster or not, logged where it changed; for merged objects
@@ -323,13 +331,13 @@ export function createSphereRasterPass(compute: ComputeContext, resources: Graph
         logReport(view);
       }
     },
-    resolve: (globals, scissor) => {
+    resolve: (variant, globals, scissor) => {
       let resolved = 0;
       // where the resolve's pipeline is not ready yet (compiling in the background) the impostors draw all spheres
       for (let i = drawn.length - 1; i >= 0; --i) {
         const r = drawn[i];
         if (scissor && !scissor(r)) continue;
-        if (!r.renderItem.renderFullscreen!('color', 'dSphereResolve', globals)) {
+        if (!r.renderItem.renderFullscreen!(variant, 'dSphereResolve', globals)) {
           release(r);
           drawn.splice(i, 1);
           // nor drawn whole by it: its impostors draw it (`isDrawnWhole`, 'only' skips them for what is)
@@ -365,7 +373,7 @@ export function createSphereRasterPass(compute: ComputeContext, resources: Graph
     destroy: () => {
       finish();
       for (const r of held) release(r);
-      held.length = 0;
+      held.clear();
       for (const r of bound) {
         const values = r.values as SpheresValues;
         const none = undefined as unknown as StorageBuffer;

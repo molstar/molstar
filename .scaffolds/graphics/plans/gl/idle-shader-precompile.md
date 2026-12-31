@@ -18,7 +18,7 @@
   `prepare({ interaction: true })` (pick, marking), everything requested at once; (2) `prepareObjects`: a
   representation's signatures with its data while it builds (not where `parallelCompile` is false); (3)
   `Canvas3D.precompile(list, props[])`: a state's or story's derived list for every snapshot's props, when loaded;
-  (4) kernels: the plans' (culling, sphere raster, splat sort, denoiser) through `PassBuilder.compute`, the GPU
+  (4) kernels: the plans' (culling, sphere raster, splat sort) through `PassBuilder.compute`, the GPU
   surfaces' (`MolecularSurfaceKernels`, `BlobSurfaceGpuKernels`, the Gaussian density's, `getIsosurfaceKernels`)
   awaited by the compute before its first dispatch: the first surface appears later, frames go on.
 - **Frames while compiling**: `holdFramesUntilPrepared` (props, at most `MaxFrameHoldMs` 1 s) and

@@ -112,6 +112,8 @@ export function getParticleDetailSpec(
         }
       : {}),
     pageStore,
+    // the surface: what a list opened is seen as, from afar
+    first: 1,
   };
 }
 

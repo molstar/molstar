@@ -23,7 +23,7 @@ several targets can't use it.
 - **Marking overlay, path tracing accumulation, multi-sample compose**: a running average with the frame's weight as
   the blend constant (`setBlendConstant`, between passes; it flushes the pending render bundles) or additive with
   weighted colors. With `src1` the weight comes from the shader: no blend constant, and a weight per pixel. Tracing
-  writes the denoiser's weight into alpha, so the alpha can't carry the factor there.
+  keeps a share of the light in alpha, so the alpha can't carry the factor there.
 
 ## Candidates
 

@@ -13,7 +13,7 @@ import { BehaviorSubject, type Observable, Subject, debounceTime, merge } from '
 import type { PickingId } from '@molstar/graphics/geo/geometry/picking';
 import type { GraphicsRenderObject } from '@molstar/graphics/gl/render-object';
 import { type Frame, createFrame } from '@molstar/graphics/gl/renderable';
-import { RendererParams, type RendererStats } from '@molstar/graphics/gl/renderer';
+import { getEnvironmentMode, RendererParams, type RendererStats } from '@molstar/graphics/gl/renderer';
 import { MaxLightCount } from '@molstar/graphics/gl/renderable/schema';
 import { Scene } from '@molstar/graphics/gl/scene';
 import { type PrecompileList, PrecompileRecorder } from '@molstar/graphics/gl/precompile';
@@ -104,15 +104,17 @@ import { Passes } from './passes/passes.js';
 import { FrameProductTable, type FrameProducts } from './passes/products.js';
 import { createCanvas3DCameraReset } from './camera-reset.js';
 import { createCanvas3DContextParts, disposeCanvas3DContextParts } from './context-parts.js';
-import { createCanvas3DFrameRender } from './frame-render.js';
+import { createCanvas3DFrameRender, setVisibleOccluder } from './frame-render.js';
 import { FrameRequests } from './frame-requests.js';
 import type { PickQueryHit } from './helper/pick-helper.js';
 import { getJitterOffsets } from './passes/jitter.js';
 import { OverlayPass } from './passes/overlay.js';
 import type { Canvas3DLayers } from './layers.js';
 import { type Canvas3DFrame, createCanvas3DFrameEvents } from './frame-events.js';
+import { EnvironmentImages } from './environment-images.js';
 import type { Canvas3DParts } from './parts.js';
-import { createCanvas3DPreparer, LevelsWaitMs, MaxCommitHoldMs, MaxFrameHoldMs } from './prepare.js';
+import { createCanvas3DPreparer, getSceneGlobals, LevelsWaitMs, MaxCommitHoldMs, MaxFrameHoldMs } from './prepare.js';
+import { UnfinishedFrames } from './unfinished-frames.js';
 import { logCanvas3DStats } from './console-stats.js';
 import { createCanvas3DRepresentations } from './representations.js';
 import { createCanvas3DMarks } from './marks.js';
@@ -163,11 +165,19 @@ interface Canvas3D {
   commit(isSynchronous?: boolean): void;
   /**
    * Function for external "animation" control
-   * Calls commit. `manualDraw`: no frame drawn, a changed scene's neither; the caller draws (`renderView`)
+   * Calls commit. `manualDraw`: no frame drawn, a changed scene's neither; the caller draws (`renderView`). `mayWait`:
+   * with illumination no frame is drawn while the GPU is behind, the canvas not idle till then (default: unless
+   * `isSynchronous`, whose caller may take each frame; a loop says so itself)
    */
   tick(
     t: now.Timestamp,
-    options?: { isSynchronous?: boolean; manualDraw?: boolean; updateControls?: boolean; xrFrame?: XRFrame },
+    options?: {
+      isSynchronous?: boolean;
+      mayWait?: boolean;
+      manualDraw?: boolean;
+      updateControls?: boolean;
+      xrFrame?: XRFrame;
+    },
   ): void;
   /** in a fresh scene frame's `frameStarted` with `keepBoundingSphere`: drawn by that frame, no frame forced after */
   update(repr?: Representation.Any, keepBoundingSphere?: boolean): void;
@@ -355,9 +365,9 @@ interface Canvas3D {
   getRenderObjects(): GraphicsRenderObject[];
   /**
    * Settles once the finer levels of detail the current view wants are made, the frames from then on drawing them:
-   * whether they were within `maxMs` (default `LevelsWaitMs`), as an image waits by itself (`getImagePass`). The view
-   * is the camera's as it is now: a transition running goes on, what it comes to wanted later. Needs no frames drawn
-   * (`tick`) meanwhile (`levels-of-detail.md §5`).
+   * whether they were, as an image waits by itself (`getImagePass`): given up once none is made for `maxMs` (default
+   * `LevelsWaitMs`). The view is the camera's as it is now: a transition running goes on, what it comes to wanted later.
+   * Needs no frames drawn (`tick`) meanwhile (`levels-of-detail.md §5`).
    * `anew`: what earlier views had made let go first (coarser levels drawn meanwhile), so that the view is drawn the
    * same however the camera came to it: for images compared, not for a view turned to
    */
@@ -505,6 +515,7 @@ namespace Canvas3D {
       // `props.renderer` may be partial (shallow merge above); the renderer fills in its defaults
       dLightCount: Math.min(p.renderer.light?.length ?? RendererParams.light.defaultValue.length, MaxLightCount),
       dLinearColor: p.renderer.colorSpace === 'linear',
+      dEnvironment: getEnvironmentMode(graphics, p.renderer.environment),
     });
 
     function getSceneRadius() {
@@ -581,9 +592,15 @@ namespace Canvas3D {
     // never have one)
     syncViewport();
 
-    passes.draw.postprocessing.background.update(camera, p.postprocessing.background, (changed) => {
-      if (changed) requestDraw();
-    });
+    const environmentImages = new EnvironmentImages(graphics, assetManager, (i) => renderer.setEnvironmentImage(i));
+    /** Loads the images of the background and of the environment light, drawn once they are there */
+    const updateImages = (isDrawn = true) => {
+      passes.draw.postprocessing.background.update(camera, p.postprocessing.background, (changed) => {
+        if (changed && isDrawn) requestDraw();
+      });
+      environmentImages.update(p.renderer.environment, p.postprocessing.background);
+    };
+    updateImages();
 
     let resizeRequested = false;
 
@@ -912,31 +929,74 @@ namespace Canvas3D {
       holdFrames(pending.whenSettled(), MaxCommitHoldMs, true);
     }
 
-    function draw(options?: { force?: boolean; isSynchronous?: boolean; xrFrame?: XRFrame; plan?: ViewPlan }) {
+    /** with illumination (`isPaced`) */
+    const unfinished = new UnfinishedFrames();
+    /** the drawing buffer as last drawn */
+    const drawnSize = { width: 0, height: 0 };
+
+    /** whether frames follow the GPU: with illumination, whose rest is long work, and a frame rate to reach */
+    function isPaced() {
+      const { enabled, targetFps } = p.illumination;
+      return enabled && targetFps > 0 && !!passes.illumination?.supported;
+    }
+
+    /**
+     * Whether the GPU is too far behind for another frame (`canvas.md §1`): an iteration waits for the one before, so
+     * that a view taken over shows next; a new view for all but one, so that the GPU has work while the page draws
+     */
+    function isHeldBack() {
+      if (unfinished.count === 0) return false;
+      // sized anew, to the size it has too, it is cleared: drawn before that shows
+      if (resizeRequested) return false;
+      const { width, height } = graphics.getDrawingBufferSize();
+      if (width !== drawnSize.width || height !== drawnSize.height) return false;
+      // what moves the camera goes on: the next frame shows it where it is then
+      controls.update(currentTime);
+      if (camera.update() || history.hasMoved(camera)) requests.request();
+      return unfinished.reaches(wantsNewFrame() ? 2 : 1);
+    }
+
+    interface DrawOptions {
+      force?: boolean;
+      isSynchronous?: boolean;
+      xrFrame?: XRFrame;
+      plan?: ViewPlan;
+      /** `Canvas3D.tick`'s */
+      mayWait?: boolean;
+    }
+
+    function draw(options?: DrawOptions) {
       if (drawPaused || isContextLost) return false;
       syncOverlayDrawn();
       if (propsPreparing > 0 || commitHolding > 0 || !shaderManager.finalizeRequired(options?.isSynchronous)) {
         requests.request();
         return false;
       }
-      // a frame's time on the CPU for the stats display: read only where it is on
-      const frameStart = helper.stats.isEnabled ? now() : 0;
+      const paced = !options?.plan && !options?.xrFrame && isPaced();
+      if (paced && options?.mayWait && isHeldBack()) return false;
+      // a frame's time for its pace and, on the CPU, the stats display: read only for them
+      const frameStart = paced || helper.stats.isEnabled ? now() : 0;
       const accumulationBefore = helper.stats.isEnabled ? getAccumulation() : undefined;
       if (render(!!options?.force, options?.xrFrame, options?.plan)) {
         if (helper.stats.isEnabled) {
           helper.stats.frame(frameStart, now() - frameStart);
           if (!options?.plan && !options?.xrFrame) measureStatsImage(frameStart, accumulationBefore);
         }
+        if (paced) {
+          unfinished.add(graphics, frameStart, passes.illumination?.takeTimer(history));
+          Object.assign(drawnSize, graphics.getDrawingBufferSize());
+        }
         drewInTick = true;
         lastPlanned = !!options?.plan;
         if (notifyDidDraw) didDraw.next((now() - startTime) as now.Timestamp);
         return true;
       }
+      if (paced) unfinished.leaveOut();
       return false;
     }
 
     /** a frame of the canvas drawn where due, and the interaction's picks (`Canvas3D.renderView`) */
-    function renderView(options?: { force?: boolean; isSynchronous?: boolean; xrFrame?: XRFrame; plan?: ViewPlan }) {
+    function renderView(options?: DrawOptions) {
       if (isContextLost) return false;
       const drawn = draw(options);
       if (!camera.transition.inTransition && !graphics.isContextLost) {
@@ -948,15 +1008,20 @@ namespace Canvas3D {
       return drawn;
     }
 
-    /** whether a tick would draw: requested, changes pending, moving, accumulating (`Canvas3D.wantsFrames`) */
-    function wantsDraw() {
-      if (requests.isPending || forceDrawAfterAllCommited || cameraReset.requested || resizeRequested) return true;
+    /** whether a tick would draw another view, scene or marks than the last: requested, changes pending, moving */
+    function wantsNewFrame() {
+      if (requests.isScenePending || forceDrawAfterAllCommited || cameraReset.requested || resizeRequested) return true;
       if (marks.pending || scene.needsCommit) return true;
       if (camera.transition.inTransition || controls.isAnimating || controls.isMoving || isActivelyInteracting) {
         return true;
       }
       if (graphics.xr.session) return true;
-      if (renderer.props.enableAnimation && scene.hasAnimation) return true;
+      return renderer.props.enableAnimation && scene.hasAnimation;
+    }
+
+    /** whether a tick would draw: a new frame, an output, or one accumulating (`Canvas3D.wantsFrames`) */
+    function wantsDraw() {
+      if (requests.isPending || wantsNewFrame()) return true;
       // a host's frame (`renderView`'s `plan`) accumulates nothing: no iterations or samples left to draw after one
       if (!lastPlanned && isAccumulating()) return true;
       // the marking pass's samples this view's only where it drew last (`Passes.claim`: another view's left are finished
@@ -1040,7 +1105,13 @@ namespace Canvas3D {
 
     function tick(
       t: now.Timestamp,
-      options?: { isSynchronous?: boolean; manualDraw?: boolean; updateControls?: boolean; xrFrame?: XRFrame },
+      options?: {
+        isSynchronous?: boolean;
+        mayWait?: boolean;
+        manualDraw?: boolean;
+        updateControls?: boolean;
+        xrFrame?: XRFrame;
+      },
     ) {
       if (isContextLost) return;
       if (graphics.xr.session && !options?.xrFrame) return;
@@ -1065,7 +1136,10 @@ namespace Canvas3D {
       if (hiZ.takeCatchUp()) requests.requestFollowUp();
 
       // the caller draws (`renderView`): idle where nothing would be drawn or completed
-      if (!options?.manualDraw) renderView({ isSynchronous: options?.isSynchronous, xrFrame: options?.xrFrame });
+      if (!options?.manualDraw) {
+        const { isSynchronous, xrFrame } = options ?? {};
+        renderView({ isSynchronous, xrFrame, mayWait: options?.mayWait ?? !isSynchronous });
+      }
       idle = !drewInTick && !wantsFrames();
     }
 
@@ -1104,10 +1178,10 @@ namespace Canvas3D {
 
     function pause(noDraw = false) {
       drawPaused = noDraw;
-      if (animationFrameHandle !== 0) {
-        _cancelAnimationFrame(animationFrameHandle);
-        animationFrameHandle = 0;
-      }
+      // the wait is not a slow frame
+      unfinished.leaveOut();
+      if (animationFrameHandle !== 0) _cancelAnimationFrame(animationFrameHandle);
+      animationFrameHandle = 0;
     }
 
     function resume() {
@@ -1466,7 +1540,11 @@ namespace Canvas3D {
       // linear colour where the new context has half-float targets only (a fallback to one without: display)
       const limitedRenderer = limitColorSpace(rendererProps);
       p.renderer = limitColorSpace(p.renderer);
-      if (limitedRenderer !== rendererProps) scene.setGlobals({ ...scene.globals, dLinearColor: false });
+      scene.setGlobals({
+        ...scene.globals,
+        dLinearColor: limitedRenderer.colorSpace === 'linear',
+        dEnvironment: getEnvironmentMode(graphics, limitedRenderer.environment),
+      });
 
       ({ hiZ, renderer, shaderManager, pickHelper, rayHelper, history } = createCanvas3DContextParts({
         graphics,
@@ -1484,13 +1562,13 @@ namespace Canvas3D {
       p.hiZ = hiZ.props;
       syncViewport();
       interactionHelper.resetPicks(pickHelper.synchronous);
-      passes.draw.postprocessing.background.update(camera, p.postprocessing.background, (changed) => {
-        if (changed) requestDraw();
-      });
+      environmentImages.setContext(graphics);
+      updateImages();
       scene.setTransparency(passes.draw.transparency);
       contextSubs = subscribeContext();
 
       isContextLost = false;
+      unfinished.clear();
       syncCanvasBackground(canvas, p);
       handleResize(false);
       shaderManager.updateRequired(p);
@@ -1639,7 +1717,11 @@ namespace Canvas3D {
       outOfMemory,
       representationFailed,
 
-      add: reprs.add,
+      add: (repr) => {
+        // the first content: what tracing another took says nothing about it (off, it starts over once on: `setProps`)
+        if (p.illumination.enabled && reprs.getSceneCount() === 0) passes.illumination?.resetQuality(history);
+        reprs.add(repr);
+      },
       remove: reprs.remove,
       commit,
       update: (repr, keepSphere) => {
@@ -1824,30 +1906,22 @@ namespace Canvas3D {
           }
         }
 
-        if (props.postprocessing?.background) {
-          Object.assign(p.postprocessing.background, props.postprocessing.background);
-          passes.draw.postprocessing.background.update(camera, p.postprocessing.background, (changed) => {
-            if (changed && !doNotRequestDraw) requestDraw();
-          });
-        }
+        const { background } = props.postprocessing ?? {};
+        if (background) Object.assign(p.postprocessing.background, background);
         if (props.postprocessing) Object.assign(p.postprocessing, props.postprocessing);
         if (props.marking) Object.assign(p.marking, props.marking);
         if (props.clipGhost) p.clipGhost = props.clipGhost;
-        if (props.illumination) Object.assign(p.illumination, props.illumination);
+        if (props.illumination) {
+          const { enabled } = p.illumination;
+          Object.assign(p.illumination, props.illumination);
+          // (the scene may be another since it was on)
+          if (!enabled && p.illumination.enabled) passes.illumination?.resetQuality(history);
+        }
         if (props.multiSample) Object.assign(p.multiSample, props.multiSample);
         if (props.postprocessing || props.marking || props.multiSample) limitToSupported(p);
         if (props.hiZ) hiZ.setProps(props.hiZ);
         if (props.renderer || props.marking) {
-          scene.setGlobals({
-            dColorMarker: isMaterialColorMarker(
-              {
-                colorMarker: props.renderer?.colorMarker ?? renderer.props.colorMarker,
-              },
-              p.marking,
-            ),
-            dLightCount: Math.min(props.renderer?.light?.length ?? renderer.props.light.length, MaxLightCount),
-            dLinearColor: (props.renderer?.colorSpace ?? renderer.props.colorSpace) === 'linear',
-          });
+          scene.setGlobals(getSceneGlobals({ graphics, renderer }, props.renderer, p.marking));
         }
         if (props.renderer) {
           renderer.setProps(props.renderer);
@@ -1855,6 +1929,7 @@ namespace Canvas3D {
           // preparing can give props the canvas is not set to); stale, dimming set after the canvas was created was lost
           Object.assign(p.renderer, props.renderer);
         }
+        if (props.renderer || background) updateImages(!doNotRequestDraw);
         if (props.trackball) controls.setProps(props.trackball);
         if (props.interaction) interactionHelper.setProps(props.interaction);
 
@@ -1926,6 +2001,10 @@ namespace Canvas3D {
           passes.set,
           effects,
           commitChanged,
+          () => {
+            setVisibleOccluder(parts, false);
+            return hiZ.frameOccluder?.current;
+          },
         );
         imagePasses.add(new WeakRef(pass));
         return pass;
@@ -1933,17 +2012,22 @@ namespace Canvas3D {
       whenLevelsMade: async ({ maxMs = LevelsWaitMs, anew = false } = {}) => {
         let lost = false;
         let letGo = anew;
-        const settled = await settleLevels(async () => {
-          lost = !(await prepareView());
-          if (lost) return { made: undefined };
-          renderer.primeView(camera, scene);
-          if (letGo) {
-            // told of this view first: none of an earlier one's told after
-            letGo = false;
-            return { made: (scene.letGoViewMade() ?? Promise.resolve()).then(() => true) };
-          }
-          return { made: scene.whenViewMade() };
-        }, maxMs);
+        const settled = await settleLevels(
+          async () => {
+            lost = !(await prepareView());
+            if (lost) return { made: undefined };
+            renderer.primeView(camera, scene);
+            if (letGo) {
+              // told of this view first: none of an earlier one's told after
+              letGo = false;
+              return { made: (scene.letGoViewMade() ?? Promise.resolve()).then(() => true) };
+            }
+            return { made: scene.whenViewMade() };
+          },
+          maxMs,
+          undefined,
+          scene.getViewMadeCount,
+        );
         // what was made and the view (read above, its change no frame's) drawn by the next frame
         requestDraw();
         return settled && !lost;
@@ -2028,6 +2112,7 @@ namespace Canvas3D {
         helper.debug.clear();
         preparer.destroyItems();
         controls.dispose();
+        environmentImages.dispose();
         renderer.dispose();
         axesHoverSub.unsubscribe();
         interactionHelper.dispose();

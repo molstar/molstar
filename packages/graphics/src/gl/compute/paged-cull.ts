@@ -1337,8 +1337,13 @@ export function createPagedCuller(
   let coarseCopies = false;
   /** a sync to run though nothing changed (leaf pages written or let go: the pages' places) */
   let forceSync = false;
-  /** the last cull wrote leaf pages: its counts not growing the rooms (`cull`) */
+  /** leaf pages were written since the last cull but this of its kind of view: its counts not growing the rooms (`cull`) */
   let residencyChanged = false;
+  /**
+   * the kinds of views with a pyramid not culled since leaf pages were written: a kind's is of its own last one, whichever
+   * of a frame's culls wrote them
+   */
+  const kindsBehind = new Set<CullKind>();
   const isLeafBlock = (t: NonNullable<PagedCullSource['templates']>[number]) =>
     (t.copies.level ?? 0) === 0 && (t.copies.levels ?? 0) > 0 && t.pages.length > 0;
   /** the members' instances as of the last sync, and that sync's: the regions laid out again where another */
@@ -1762,7 +1767,7 @@ export function createPagedCuller(
     const n = c.length - 1;
     let isAgain = false;
     // a budget's bias by what the frame needed (`PagedCullView.maxInstances`), where no later cull changed it; not by
-    // another view of a frame (illumination's thickness, nothing of it occluded: the two would take turns without end)
+    // another view of a frame (illumination's thickness, which draws others: the two would take turns without end)
     if (of.kind !== 'view') {
       frameNeed = c[n];
       if (max > 0 && bias === coarseBias && max === maxInstances) {
@@ -2446,17 +2451,19 @@ export function createPagedCuller(
       // a cull's counts growing the rooms where its pyramid is of the same pages: not the first after a leaf block was
       // made resident (its pyramid of the copies drawn coarse, a sample's gaps hiding little: the yeast's first near
       // cull 27.6 M frame slots, 1.5 M after, its rooms and the raster's chunks grown to it), culled again instead
-      residencyChanged = updateResidency();
+      const isWritten = updateResidency();
+      if (isWritten) kindsBehind.add('frame').add('view');
+      kind = view.kind ?? 'frame';
+      residencyChanged = kindsBehind.delete(kind) || isWritten;
       ValueCell.updateIfChanged(uniforms.uSplitNear, starved ? 0 : 1);
       // (or its front changed since: pages without slots by it, or all in another set)
-      if ((residencyChanged || forceSync) && source) {
+      if ((isWritten || forceSync) && source) {
         forceSync = true;
         this.sync(source, NoChanges, syncedReaches);
       }
       culled = activeCount > 0 && memberCount > 0;
       culledWithPyramid = culled && !!pyramid && view.secondPhase !== false;
       pyramidToCome = !pyramid && !!view.pyramidToCome;
-      kind = view.kind ?? 'frame';
       if (!culled) return;
       // what the culls before it counted and is not read yet: written by this one
       countReads.turn(kind);

@@ -30,6 +30,18 @@ const R = (C.renderer as Group).params as Record<string, PD.Any>;
 const pickParams = (params: Record<string, PD.Any>, keys: readonly string[]) =>
   Object.fromEntries(keys.filter((k) => k in params).map((k) => [k, params[k]])) as PD.Params;
 
+const Environment: PD.Any = {
+  ...(R.environment as PD.Mapped<any>),
+  label: 'Environment light',
+  select: PD.Select('off', [
+    ['off', 'Off'],
+    ['studio', 'Studio'],
+    ['sky', 'Sky'],
+    ['skybox', 'Background'],
+    ['image', 'Image'],
+  ]),
+};
+
 /** The look's sections, in the card's order (Background, Lighting and effects, Marking, Camera, Clipping). */
 export const CanvasLookSections = [
   'background',
@@ -112,6 +124,7 @@ export function canvasLookParams(order?: PD.Any): Record<CanvasLookSection, PD.P
       light: R.light,
       ambientColor: R.ambientColor,
       ambientIntensity: R.ambientIntensity,
+      environment: Environment,
       exposure: R.exposure,
       colorSpace: R.colorSpace,
       xrayEdgeFalloff: R.xrayEdgeFalloff,

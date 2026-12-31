@@ -34,6 +34,7 @@ import type { ProgramStatus } from './runtime-program.js';
 import type { GraphicsStats, ResourceByteCounts } from './stats.js';
 import type {
   CubeFaces,
+  CubeLevels,
   Texture,
   TextureFilter,
   TextureFormat,
@@ -68,6 +69,11 @@ export interface GraphicsResources {
   ownsTexture: (texture: Texture) => boolean;
   /** Loads the faces, tracked in `pending`; `onload` reports when they are loaded or failed to */
   cubeTexture: (faces: CubeFaces, mipmaps: boolean, onload?: (errored?: boolean) => void) => Texture;
+  /**
+   * A cube texture (linear between texels and levels) of data: half floats, of all levels down to one texel, where
+   * `hasCubeLevelsTexture`; or bytes
+   */
+  cubeLevelsTexture: (levels: CubeLevels) => Texture;
   /** The attachments a render pass draws into, named as a whole (see `RenderPassAttachments`) */
   renderPassAttachments: (
     color: readonly RenderPassColorAttachment[],
@@ -541,6 +547,11 @@ export interface GraphicsContext {
   endFrame: () => void;
   /** Resolves when the GPU finished the submitted commands */
   waitForGpuCommandsComplete: () => Promise<void>;
+  /**
+   * As `waitForGpuCommandsComplete`, for what asks after every frame: resolves up to some ms late where the GPU has to
+   * be asked again and again (WebGL2). Undefined where only waiting for it tells (WebGL1)
+   */
+  watchGpuCommands?: () => Promise<void>;
   /**
    * Keeps the image of the canvas across frames, for several Canvas3D instances drawing parts of it: a frame of one
    * leaves those of the others. Only where presenting drops it: WebGL has `preserveDrawingBuffer`

@@ -2,6 +2,7 @@
  * Copyright (c) 2026 mol* contributors, licensed under MIT, See LICENSE file for more info.
  *
  * @author Alexander Rose <alexander.rose@weirdbyte.de>
+ * @author David Sehnal <david.sehnal@gmail.com>
  */
 
 import { Text } from '@molstar/graphics/geo/geometry/text/text';
@@ -28,6 +29,7 @@ import {
   shapeRepr,
   sphereGrid,
   sphereSitesGrid,
+  splatHaze,
   splatSphere,
   splatSphereSog,
   textLabels,
@@ -662,6 +664,30 @@ export const GeometryCases: VisualTestCase[] = [
       'The splat sphere as SOG read in place (version 3): positions, scales, rotations, colors and opacities decoded by the shaders, a palette of view-dependent color of degree 2.',
     view: ObliqueView,
     scene: async (ctx) => [await shapeRepr('splats', splatSphereSog(ctx.graphics, 300, 4, 0.07, 2))],
+  },
+  {
+    id: 'geometry/gaussian-splats/light',
+    description:
+      'Splats that add light, three channels each through its window and color, a sphere in their middle hiding the light behind it.',
+    requires: Impostor,
+    view: ObliqueView,
+    scene: async () => [
+      await shapeRepr('splats', splatHaze(900, 4), {
+        props: {
+          light: {
+            name: 'on',
+            params: {
+              channels: [
+                { window: [0, 0.8], color: Color(0x30ff80) },
+                { window: [0.1, 1], color: Color(0x6070ff) },
+                { window: [0.2, 0.9], color: Color(0xff8020) },
+              ],
+            },
+          },
+        },
+      }),
+      await shapeRepr('sphere', sphereGrid(1, 1), { size: 1.6 }),
+    ],
   },
   {
     id: 'geometry/gaussian-splats/highlight-select',

@@ -10,7 +10,7 @@ import { Vec3, Vec4 } from '@molstar/core/math/linear-algebra';
 import { Mat4 } from '@molstar/core/math/linear-algebra/3d/mat4';
 import { Camera } from '../camera.js';
 import { StereoCamera } from '../camera/stereo.js';
-import { Viewport, cameraProject, cameraUnproject } from '../camera/util.js';
+import { Viewport, cameraProject, cameraUnproject, getTargetProjection } from '../camera/util.js';
 import { Frustum3D } from '@molstar/core/math/geometry/primitives/frustum3d';
 import { Plane3D } from '@molstar/core/math/geometry/primitives/plane3d';
 import { clearJitter, setJitter } from '../passes/jitter.js';
@@ -93,6 +93,40 @@ describe('camera', () => {
         expect(cropped.zoom).toBeCloseTo(full.zoom, 9);
         expect(cropped.getTargetDistance(5)).toBeCloseTo(full.getTargetDistance(5), 9);
         expect(cropped.getPixelSize(points[1])).toBeCloseTo(full.getPixelSize(points[1]), 9);
+      });
+    }
+  });
+
+  describe('the projection onto the whole target', () => {
+    const whole = Viewport.create(0, 0, 400, 300);
+    // off its middle both ways
+    const part = Viewport.create(250, 40, 120, 90);
+
+    for (const mode of ['perspective', 'orthographic'] as const) {
+      const camera = (viewport: Viewport) => {
+        const state = { mode, position: Vec3.create(2, 3, 20), target: Vec3.create(0, 0, 0), radiusMax: 20 };
+        const c = new Camera(state, viewport);
+        c.update();
+        return c;
+      };
+
+      it(`projects a point onto the pixel the view does (${mode})`, () => {
+        const c = camera(part);
+        const projection = getTargetProjection(Mat4(), c.projection, part, whole.width, whole.height);
+        const projectionView = Mat4.mul(Mat4(), projection, c.view);
+        const a = Vec4();
+        const b = Vec4();
+        for (const p of [Vec3.create(0, 0, 0), Vec3.create(3, -2, 1), Vec3.create(-4, 1.5, -2)]) {
+          c.project(a, p);
+          cameraProject(b, p, whole, projectionView);
+          for (let i = 0; i < 4; ++i) expect(b[i]).toBeCloseTo(a[i], 6);
+        }
+      });
+
+      it(`is the view's own where the view is the whole target (${mode})`, () => {
+        const { projection } = camera(whole);
+        const { width, height } = whole;
+        expect(Mat4.areEqual(getTargetProjection(Mat4(), projection, whole, width, height), projection, 0)).toBe(true);
       });
     }
   });

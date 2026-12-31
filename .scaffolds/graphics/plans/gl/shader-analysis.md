@@ -186,6 +186,8 @@ disturbed by load on the other GPU: measured again, illumination trace is 37 / 7
     two rounds alike: NVIDIA 0.95 → 0.48 ms (kernel 0.37, compose 0.11: 2.0×), the AMD iGPU 30.2 → 26.0 ms (24.8 +
     1.2: 1.16×). The iGPU (2 compute units, about 0.5 TFLOPS) is bound by the arithmetic of 169 samples, not by
     reads; there only fewer samples help (the circular kernel above, 113).
+  - since replaced on both backends, the kernel gone: the light alone averaged, in four passes of 9 taps each
+    (`DenoisePass`, `effects.md` §4 of the graphics spec). NVIDIA at 1920×1080 0.76 → 0.19 ms; the iGPU not measured.
 - **NVIDIA (Nsight Graphics GPU Trace, by hand)**: `ngfx.exe --activity "GPU Trace Profiler"` launching Chrome on a
   served benchmark page (`?backend=webgpu&runs=5000&filter=<case>`, so that the case still draws when the trace
   starts). What it takes:

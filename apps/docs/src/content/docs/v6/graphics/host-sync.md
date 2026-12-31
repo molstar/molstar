@@ -40,7 +40,9 @@ schedule();
 ```
 
 - `renderView()` draws a frame where one is due and returns whether it drew. `renderView({ force: true })` draws in any
-  case. Inside a host's frame scope (`GraphicsContext.beginFrame`) it records into that scope.
+  case. With illumination it never leaves a frame out because the GPU is behind, as the canvas's own loop does (`tick`'s
+  `mayWait`): send no more than the GPU ends, or what a user does shows late. Inside a host's frame scope
+  (`GraphicsContext.beginFrame`) it records into that scope.
 - `wantsFrames` says whether the canvas needs further ticks without a change from outside, as of now: a frame to draw
   (the camera moving, an animation, a hover), an image still accumulating (temporal multi-sampling, illumination) or
   work a tick completes.

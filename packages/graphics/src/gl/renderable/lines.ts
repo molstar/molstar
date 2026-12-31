@@ -20,6 +20,7 @@ import {
   UniformSpec,
   type GlobalDefineValues,
   type GlobalDefines,
+  createGlobalDefineValues,
   GlobalDefineSchema,
   AnimationSchema,
   ValueSpec,
@@ -39,7 +40,7 @@ export const LinesSchema = {
   tLine: DataSpec('rgb32f-i32', undefined, 2),
   /** what a line's size is in (`Lines.Params.lineSizeUnit`) */
   dLineSizeUnit: DefineSpec('string', ['pixel', 'angstrom']),
-  uDoubleSided: UniformSpec('b', 'material'),
+  uDoubleSided: UniformSpec('b'),
   dFlipSided: DefineSpec('boolean'),
   /**
    * the lines of an isosurface in pages of the vertex arena instead of `tLine` (WebGPU, `extractArenaIsosurface`
@@ -81,9 +82,7 @@ export function LinesRenderable(
   const renderValues: LinesValues & InternalValues & GlobalDefineValues = {
     ...values,
     uObjectId: ValueCell.create(id),
-    dLightCount: ValueCell.create(globals.dLightCount),
-    dColorMarker: ValueCell.create(globals.dColorMarker),
-    dLinearColor: ValueCell.create(globals.dLinearColor),
+    ...createGlobalDefineValues(globals),
   };
   const shaderCode = LinesShaderCode;
   const renderItem = ctx.createGraphicsRenderItem(

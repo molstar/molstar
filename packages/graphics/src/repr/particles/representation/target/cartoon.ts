@@ -21,10 +21,12 @@ import {
   createFramesPolymerTraceTube,
   createStructurePolymerTraceTube,
   createPolymerTraceTubeMesh,
+  getTracePointCount,
+  getTubeMeshGrids,
   PolymerTraceTubeParams,
 } from '../../../structure/visual/polymer-trace-tube.js';
-import type { PolymerTraceFrames } from '@molstar/model/props/computed/polymer-trace/frames';
-import { FarOctahedronPixels } from './surface-levels.js';
+import { getPolymerTraceFrames, type PolymerTraceFrames } from '@molstar/model/props/computed/polymer-trace/frames';
+import { dropTargetFarLevel, FarOctahedronPixels, setFarLevels } from './surface-levels.js';
 import { ParticleSiteTrace } from '@molstar/model/model/particles/particle-list';
 
 // A structure target as a cartoon: its polymers' traces one tube drawn from control points (`Tubes`: no vertices of
@@ -66,6 +68,20 @@ export function getCartoonTargetChoice(
   return canDrawPolymerTraceTube(graphics) ? 'cartoon' : 'cartoon-mesh';
 }
 
+/**
+ * Where a cartoon's levels in a mesh start (`getTubeMeshGrids`; Å a pixel covers), the finest's 0 first, the last its
+ * far level (the coarsest grid, the same for every target): one alone where its quality is that grid, or without levels
+ */
+export function getCartoonMeshStarts(props: CartoonTargetProps) {
+  return getTubeMeshGrids(getTraceProps(props)).map((grid) => grid.error / props.lodTolerance || 0);
+}
+
+/**
+ * What of a cartoon's levels a mesh is of: its far level alone, standing in before its start (`setFarLevels`), or those
+ * from one on (`getCartoonMeshStarts`) without the far one. None: all of them
+ */
+export type CartoonMeshPart = 'far' | number;
+
 /** A cartoon target's geometry by its `choice` (`getCartoonTargetChoice`): the tube, or its surface in a mesh */
 export async function createCartoonTarget(
   ctx: VisualContext,
@@ -73,6 +89,7 @@ export async function createCartoonTarget(
   props: CartoonTargetProps,
   choice: 'cartoon' | 'cartoon-mesh',
   existing?: Geometry,
+  part?: CartoonMeshPart,
 ): Promise<Geometry> {
   const asMesh = choice === 'cartoon-mesh';
   const tubes = existing?.kind === 'tubes' ? (existing as Tubes) : undefined;
@@ -80,11 +97,22 @@ export async function createCartoonTarget(
     ? await createCartoonTargetGeometry(ctx, target.structure, props, tubes, !asMesh)
     : createCartoonSitesTargetGeometry(target.sites!.trace!, props, tubes, !asMesh);
   if (!asMesh) return tube;
-  const mesh = createPolymerTraceTubeMesh(
-    tube,
-    getTraceProps(props),
-    existing?.kind === 'mesh' ? (existing as Mesh) : undefined,
-  );
+  const before = existing?.kind === 'mesh' ? (existing as Mesh) : undefined;
+  const traceProps = getTraceProps(props);
+  const starts = getCartoonMeshStarts(props);
+  const far = starts.length - 1;
+  let mesh: Mesh;
+  if (part === undefined || far === 0) {
+    mesh = createPolymerTraceTubeMesh(tube, traceProps, before);
+  } else if (part === 'far') {
+    mesh = createPolymerTraceTubeMesh(tube, traceProps, before, far);
+    const { flat } = getTubeMeshGrids(traceProps)[far];
+    setFarLevels(mesh, starts[far], props.lodTolerance, true, traceProps, flat);
+  } else {
+    mesh = createPolymerTraceTubeMesh(tube, traceProps, before, Math.min(part, far - 1), far);
+    ValueCell.update(mesh.lodLevels, Object.assign(mesh.lodLevels.ref.value, { own: true }));
+    dropTargetFarLevel(mesh);
+  }
   cartoonMeshes.add(mesh);
   return mesh;
 }
@@ -113,10 +141,12 @@ export function getCartoonTargetFinest(props: CartoonTargetProps, points = 0) {
   return finest;
 }
 
-/** The points of a target's trace (a structure's: its polymer elements, a point each, before its frames are made) */
+/** The points a target's trace is drawn by (a structure's by its frames, its secondary structure attached) */
 function getCartoonTargetPoints(target: { structure?: Structure; trace?: ParticleSiteTrace }) {
-  let count = target.trace?.count ?? 0;
-  if (target.structure) for (const unit of target.structure.units) count += unit.polymerElements.length;
+  const { structure, trace } = target;
+  let count = trace ? getTracePointCount(trace) : 0;
+  if (structure)
+    for (const unit of structure.units) count += getTracePointCount(getPolymerTraceFrames(unit, structure));
   return count;
 }
 
@@ -169,7 +199,7 @@ export function createCartoonSitesTargetGeometry(
   return createFramesPolymerTraceTube(
     [frames],
     TraceSize,
-    getTraceProps(props, trace.count),
+    getTraceProps(props, getCartoonTargetPoints({ trace })),
     existing,
     undefined,
     octahedron ? getCartoonFarStart(props) : undefined,

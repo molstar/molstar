@@ -85,6 +85,8 @@ export interface MergedWants {
    * nothing being made
    */
   whenMade?(): Promise<void> | undefined;
+  /** how many were made so far as views wanted them, where that may take longer than an image waits for nothing */
+  madeCount?(): number;
   /**
    * what was made as views wanted let go, a coarser level drawn in its place, nothing told so far wanted any more
    * (`Renderable.letGoViewMade`; `whenMade` waits for it)

@@ -73,6 +73,11 @@ export interface OcclusionPyramid {
    * (`createCulledAgainst`)
    */
   readonly isSettled: boolean;
+  /**
+   * levels of the farthest back faces, seen from behind (`HiZPass.planBacks`): a texel the nearest of the backs it
+   * covers, negated (so the smallest of a level's texels is the next's too); hidden is what lies wholly before them
+   */
+  readonly isBack?: boolean;
 }
 
 /** The second view of a pyramid (`OcclusionPyramid.second`) */
@@ -86,6 +91,8 @@ export interface OcclusionSecondView {
 /** Occlusion against a pyramid (`OcclusionPyramid`, `hiz_occlusion_wgsl`): its camera and layout */
 export const HiZSchema = {
   uHiZ: UniformSpec('b'),
+  /** the levels are of the farthest backs (`OcclusionPyramid.isBack`) */
+  uHiZBack: UniformSpec('b'),
   uHiZView: UniformSpec('m4'),
   uHiZProjection: UniformSpec('m4'),
   /** the second view's (`OcclusionPyramid.second`); `uHiZSplit` 1 without it */
@@ -114,6 +121,7 @@ export function createEmptyHiZ(resources: GraphicsResources): Texture {
 export function setHiZValues(values: HiZValues, pyramid: OcclusionPyramid | undefined, empty: Texture) {
   ValueCell.updateIfChanged(values.uHiZ, !!pyramid);
   if (pyramid) {
+    ValueCell.updateIfChanged(values.uHiZBack, !!pyramid.isBack);
     ValueCell.update(values.uHiZView, Mat4.copy(values.uHiZView.ref.value, pyramid.view));
     ValueCell.update(values.uHiZProjection, Mat4.copy(values.uHiZProjection.ref.value, pyramid.projection));
     const { second } = pyramid;
@@ -137,6 +145,7 @@ export function setHiZValues(values: HiZValues, pyramid: OcclusionPyramid | unde
 export function createHiZValues(empty: Texture): HiZValues {
   return {
     uHiZ: ValueCell.create(false),
+    uHiZBack: ValueCell.create(false),
     uHiZView: ValueCell.create(Mat4()),
     uHiZProjection: ValueCell.create(Mat4()),
     uHiZSecondView: ValueCell.create(Mat4()),

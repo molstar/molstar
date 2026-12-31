@@ -673,9 +673,10 @@ then the rest. Each step lands with rendering intact; steps 2, 3, 6 and the chai
    image effect draws (with the draw pass's helpers: `_renderHelpers`). Found by the products test: an image copied into
    the drawing buffer stays the `color` product. Against the same images, unchanged. (f) in two, `compute` done:
    `PassBuilder.compute(kernels, run)` (and `EffectBuilder`'s): drawing runs, preparing compiles the kernels, the target
-   collector skips; illumination's denoiser through it. The renderer's kernels go with its pipelines: `collect`'s
-   `kernels` gathers what drawing the objects dispatches (a culler's, `GraphicsRenderable.cullKernels`; the sphere
-   raster's with the opaque pass's resolves), a signature's its own (`getSignatureKernels`: a culler's, the Gaussian
+   collector skips; no built-in pass goes through it since illumination's denoiser draws quads. The renderer's kernels
+   go with its pipelines: `collect`'s `kernels` gathers what drawing the objects dispatches (a culler's,
+   `GraphicsRenderable.cullKernels`; the sphere raster's with the opaque pass's resolves), a signature's its own
+   (`getSignatureKernels`: a culler's, the Gaussian
    splats' sort where compute shaders run it); the prepare builder compiles each set once, as pending work (a promise of
    its own made the warm-up's frames a microtask late). `prepare`'s hand lists gone; the warm-up now compiles the
    scene's kernels too. Checked headless (the precompile test: the sphere raster's and the denoiser's kernels too) and
@@ -874,7 +875,7 @@ then the rest. Each step lands with rendering intact; steps 2, 3, 6 and the chai
     SSAO, illumination, outlines, DOF, bloom, CAS, the volume composite, the clip ghost), registered by the backends'
     tables (`webgl/programs.ts`, `webgpu/shader/programs.ts`) at module level, not by the modules drawing them (§4: by
     the modules); marking (measured first, §4). Then the programs: each optional pass's (bloom, CAS, DOF,
-    DPOIT, FXAA, illumination with its denoise kernel, the clip ghost, multi-sampling's compose, outlines, shadows,
+    DPOIT, FXAA, illumination with its denoise, the clip ghost, multi-sampling's compose, outlines, shadows,
     SMAA, SSAO, WBOIT, the volume composite) registered by its modules per backend
     (`passes/programs/*.glsl-programs.ts`, `*.wgsl-programs.ts`), not by the backends' tables; the app builds of a
     backend set and `check:backend-bundles` stub the other backend's (`getBackendSetPlugin`); the backend-neutral test

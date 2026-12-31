@@ -74,8 +74,9 @@ export const ChromaticAberrationEffect: ScreenEffect<ChromaticAberrationProps> =
   at 5. The user can change it: the canvas props' `postprocessing.priority` (by effect id; the settings' "Effect Order")
   takes its place, but never moves an effect out of its group or across a constraint.
   `canvas.effects.screenFor(priority)` gives the resulting order.
-- **`phase`**: `sample` runs on each accumulation sample (multi-sampling's samples, illumination's iterations), `output`
-  once on the accumulated image. A new effect usually wants `output`.
+- **`phase`**: `sample` runs on each accumulation sample (multi-sampling's samples, illumination's iterations; with both
+  on, each multi-sample once its iterations are traced, and on a canvas the first one in every iteration, to show),
+  `output` once on the accumulated image. A new effect usually wants `output`.
 - **`belowHelpers`**: the helpers (the gizmos, the corner axes, the scale line) are drawn over the effect's result
   instead of being changed by it, as for the effects of the image's groups. For an effect of a later group that should
   leave them alone: pixelation keeps its place after antialiasing and sharpening (which would blur or sharpen its
@@ -84,10 +85,10 @@ export const ChromaticAberrationEffect: ScreenEffect<ChromaticAberrationProps> =
   transparent background (premultiplied), which the effect composites over what it draws:
   `scene + color * (1 - scene.a)`. Underlays run first in the chain, whatever their group (in the first group's chains,
   before the output step), so every other effect (depth of field, motion blur, grading) sees the scene over them. The
-  canvas's own background (the gradients, image or skybox of the settings) belongs to the scene and covers an underlay
-  where it is opaque. The helpers (gizmos, axes) are drawn with the scene, over the underlay, and an underlay keeps its
-  `phase` where they show (the other effects of the image's groups then run per sample): an `output` underlay is drawn
-  once on the accumulated image, so with depth of field per sample it stays sharp.
+  canvas's own background (the gradients, image, skybox or panorama of the settings) belongs to the scene and covers an
+  underlay where it is opaque. The helpers (gizmos, axes) are drawn with the scene, over the underlay, and an underlay
+  keeps its `phase` where they show (the other effects of the image's groups then run per sample): an `output` underlay
+  is drawn once on the accumulated image, so with depth of field per sample it stays sharp.
 - **`readsPointer(props)`**: the effect reads the pointer (`io.view.pointer`: the position in device pixels of the
   drawing buffer from the top-left, the buttons held, where the last press began; outside the canvas, where it left, a
   release without a move clearing the buttons); while it draws, a move of the pointer over the canvas draws the view

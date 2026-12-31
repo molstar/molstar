@@ -2,6 +2,7 @@
  * Copyright (c) 2026 mol* contributors, licensed under MIT, See LICENSE file for more info.
  *
  * @author Alexander Rose <alexander.rose@weirdbyte.de>
+ * @author David Sehnal <david.sehnal@gmail.com>
  */
 
 import * as toneMapping from '../../canvas3d/effects/tone-mapping.js';
@@ -10,6 +11,8 @@ import * as bloom from '../../canvas3d/passes/bloom.js';
 import * as glowLight from '../../canvas3d/passes/glow-light.js';
 import * as cas from '../../canvas3d/passes/cas.js';
 import * as clipGhost from '../../canvas3d/passes/clip-ghost.js';
+import * as splatLight from '../../canvas3d/passes/splat-light.js';
+import * as denoise from '../../canvas3d/passes/denoise.js';
 import * as dof from '../../canvas3d/passes/dof.js';
 import * as dpoit from '../../canvas3d/passes/dpoit.js';
 import * as fxaa from '../../canvas3d/passes/fxaa.js';
@@ -21,6 +24,7 @@ import * as postprocessing from '../../canvas3d/passes/postprocessing.js';
 import * as shadow from '../../canvas3d/passes/shadow.js';
 import * as smaa from '../../canvas3d/passes/smaa.js';
 import * as ssao from '../../canvas3d/passes/ssao.js';
+import * as traceRanges from '../../canvas3d/passes/trace-ranges.js';
 import * as tracing from '../../canvas3d/passes/tracing.js';
 import * as wboit from '../../canvas3d/passes/wboit.js';
 import * as volume from '../../canvas3d/passes/volume.js';
@@ -52,12 +56,14 @@ export const ComputeShaders: [name: string, shaderCode: ShaderCode, schema: Rend
   ['dpoit-evaluate', dpoit.EvaluateDpoitShaderCode, dpoit.EvaluateDpoitSchema],
   ['fxaa', fxaa.FxaaShaderCode, fxaa.FxaaSchema],
   ['illumination-compose', illumination.ComposeShaderCode, illumination.ComposeSchema],
+  ['illumination-denoise', denoise.DenoiseShaderCode, denoise.DenoiseSchema],
   [
     'illumination-multi-sample-compose',
     illumination.MultiSampleComposeShaderCode,
     illumination.MultiSampleComposeSchema,
   ],
   ['clip-ghost', clipGhost.ClipGhostShaderCode, clipGhost.ClipGhostSchema],
+  ['splat-light', splatLight.SplatLightShaderCode, splatLight.SplatLightSchema],
   ['marking-depth', marking.MarkingDepthShaderCode, marking.MarkingDepthSchema],
   ['marking-dim', marking.DimShaderCode, marking.DimSchema],
   ['marking-overlay', marking.OverlayShaderCode, marking.OverlaySchema],
@@ -70,6 +76,7 @@ export const ComputeShaders: [name: string, shaderCode: ShaderCode, schema: Rend
   ['smaa-blend', smaa.BlendShaderCode, smaa.BlendSchema],
   ['ssao', ssao.SsaoShaderCode, ssao.SsaoSchema],
   ['ssao-blur', ssao.SsaoBlurShaderCode, ssao.SsaoBlurSchema],
+  ['trace-ranges', traceRanges.TraceRangesShaderCode, traceRanges.TraceRangesSchema],
   ['tracing-trace', tracing.TraceShaderCode, tracing.TraceSchema],
   ['wboit-evaluate', wboit.EvaluateWboitShaderCode, wboit.EvaluateWboitSchema],
   ['volume-composite', volume.VolumeCompositeShaderCode, volume.VolumeCompositeSchema],
@@ -90,6 +97,9 @@ export const ComputeShaders: [name: string, shaderCode: ShaderCode, schema: Rend
   ['tone-mapping', toneMapping.ToneMappingShaderCode, toneMapping.ToneMappingSchema],
 ];
 
+/** Those of WGSL alone (`WgslOnlyShaders`) */
+export const WgslOnlyComputeShaders: typeof ComputeShaders = [['hi-z-back', hiZ.HiZBackShaderCode, hiZ.HiZBackSchema]];
+
 /** modules defining shader codes, by path relative to `packages/graphics/src` */
 export const ShaderModules: { [path: string]: object } = {
   'canvas3d/effects/tone-mapping.ts': toneMapping,
@@ -97,6 +107,7 @@ export const ShaderModules: { [path: string]: object } = {
   'canvas3d/passes/bloom.ts': bloom,
   'canvas3d/passes/cas.ts': cas,
   'canvas3d/passes/clip-ghost.ts': clipGhost,
+  'canvas3d/passes/denoise.ts': denoise,
   'canvas3d/passes/dof.ts': dof,
   'canvas3d/passes/dpoit.ts': dpoit,
   'canvas3d/passes/fxaa.ts': fxaa,
@@ -108,7 +119,9 @@ export const ShaderModules: { [path: string]: object } = {
   'canvas3d/passes/postprocessing.ts': postprocessing,
   'canvas3d/passes/shadow.ts': shadow,
   'canvas3d/passes/smaa.ts': smaa,
+  'canvas3d/passes/splat-light.ts': splatLight,
   'canvas3d/passes/ssao.ts': ssao,
+  'canvas3d/passes/trace-ranges.ts': traceRanges,
   'canvas3d/passes/tracing.ts': tracing,
   'canvas3d/passes/wboit.ts': wboit,
   'canvas3d/passes/volume.ts': volume,

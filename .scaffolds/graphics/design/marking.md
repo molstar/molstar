@@ -37,6 +37,12 @@ can follow.
 - **Both on by default, each switchable** (`occluderEdges`, `closeGaps`), compiled in by defines: off, the shaders are
   the plain edge's. Why: a closed, single outline is what a highlight should draw; a viewer may keep the plain edge.
 
+### What hides a mark
+
+- **The depth of the image marked is read, not drawn again**: its opaque depth and, where one was drawn, its front
+  transparent layer; with illumination the traced input's. The marking depth pass draws the scene only where that depth
+  lacks something of it, or holds what is not of it (the helpers). Why: a hover costs a quad, not a pass over the scene.
+
 ## Defaults
 
 As built: edges 0.0019 of the image's height (2 px at 1080), highlight pink and select green at strength 1, ghost edges
@@ -81,3 +87,4 @@ costing a long task on a store of millions.
 | Markers and their aggregates | marking › 1. Markers |
 | Edges: widths, colors, strengths | effects › 1. Params are physical |
 | Edges along occluders; narrow gaps closed | marking › 2. Edges |
+| What hides a mark | marking › 3. What hides a mark |

@@ -204,8 +204,10 @@ describe('uniform-buffer', () => {
       ['uMarkInvisible', 1656],
       ['uLevelSpread', 1660],
       ['uFrameRect', 1664],
+      ['uEnvironmentLight', 1680],
+      ['uEnvironmentTransform', 1824],
     ]);
-    expect(layout.size).toBe(1680);
+    expect(layout.size).toBe(1888);
 
     // any schema that includes global uniforms gets the full global layout
     const schema = { ...GlobalUniformSchema, x: UniformSpec('f', undefined, 'object') };

@@ -202,9 +202,9 @@ colors without a message.
     `siteResidueNames`). A block of another width is refused: written again. Final frames, not the atoms to make them
     from: sites keep no sequence or atom names, and coarsened sites (`ParticleSites.coarsen`) have lost the atoms.
     PetWorld's: 188 k points, 2.3 MB on 38 MB. Made from a structure (`createStructureSiteTrace`,
-    `formats/particles/site-trace`: its units' frames, `props/computed/polymer-trace/`); the mmCIF particle reader's
-    targets get theirs with `traces` (a model built of the file for it, the module loaded only then: the reader builds
-    none otherwise).
+    `formats/particles/site-trace`: its units' frames, `props/computed/polymer-trace/`, a part of a chain closed at its
+    ends); the mmCIF particle reader's targets get theirs with `traces` (a model built of the file for it, the module
+    loaded only then: the reader builds none otherwise).
   - A target's sites' extremes (`extremes`, optional in its `sites`: the quantized positions' min and max of each chain,
     of all sites without chains; `ParticleSitesQuantized.extremes`): a chain's box, its boundary's, decoded as the sites
     are with no pass over them (the yeast cell's 20 M sites: 113 ms at load); computed where absent. An optional field

@@ -6,15 +6,23 @@
 
 import { Subject } from 'rxjs';
 
+export interface PendingWorkOptions {
+  /** the next frames may wait for it (`PendingWork.whenSettled`), as something would be missing in them: the default */
+  readonly holdsFrames?: boolean;
+  /**
+   * nothing a frame depends on, for `whenReady` and `whenQuietSettled` alone: what is read back of a frame's culls, which
+   * tracks something else, not quiet, where a frame would differ by it. Why: every frame reads its culls, one asked for
+   * as each lands draws a still view without end
+   */
+  readonly quiet?: boolean;
+  /** of quiet work that waits for its time, called as it is waited for: begins it now */
+  readonly hurry?: () => void;
+}
+
 /** Asynchronous work a frame may depend on, e.g. images loading into textures */
 export interface PendingWork {
-  /**
-   * Tracks `promise` until it settles; a rejection is reported with `label`. `quiet`: nothing a frame depends on, for
-   * `whenReady` and `whenQuietSettled` alone: what is read back of a frame's culls, which tracks something else, not
-   * quiet, where a frame would differ by it. Why: every frame reads its culls, one asked for as each lands draws a still
-   * view without end. `hurry`: of quiet work that waits for its time, called as it is waited for: begins it now
-   */
-  track<T>(promise: Promise<T>, label: string, quiet?: boolean, hurry?: () => void): Promise<T>;
+  /** Tracks `promise` until it settles; a rejection is reported with `label` */
+  track<T>(promise: Promise<T>, label: string, options?: PendingWorkOptions): Promise<T>;
   /** Whether nothing a frame depends on is pending */
   isReady(): boolean;
   /**
@@ -30,8 +38,8 @@ export interface PendingWork {
    */
   whenReady(): Promise<void>;
   /**
-   * Resolves when the work pending now has settled, not what is tracked after (e.g. what a commit requested, not an
-   * idle warm-up started while waiting), nor quiet work; also when cleared
+   * Resolves when the work pending now that holds frames (`track`) has settled, not what is tracked after (e.g. what a
+   * commit requested, not an idle warm-up started while waiting), nor quiet work; also when cleared
    */
   whenSettled(): Promise<void>;
   /** Resolves when the quiet work pending now has settled (`track`); also when cleared */
@@ -45,7 +53,8 @@ export interface PendingWork {
 const RecentLabelCount = 64;
 
 export function createPendingWork(): PendingWork {
-  const pending = new Set<Promise<unknown>>();
+  /** what is pending, and whether it holds frames */
+  const pending = new Map<Promise<unknown>, boolean>();
   /** the quiet work, each what hurries it */
   const quietly = new Map<Promise<unknown>, (() => void) | undefined>();
   const settled = new Subject<void>();
@@ -76,11 +85,15 @@ export function createPendingWork(): PendingWork {
     pending.size === 0 ? Promise.resolve() : new Promise<void>((resolve) => waiters.push(resolve));
 
   return {
-    track: <T>(promise: Promise<T>, label: string, quiet = false, hurry?: () => void) => {
+    track: <T>(
+      promise: Promise<T>,
+      label: string,
+      { holdsFrames = true, quiet = false, hurry }: PendingWorkOptions = {},
+    ) => {
       const work = quiet ? quietly : pending;
       if (quiet) quietly.set(promise, hurry);
       else {
-        pending.add(promise);
+        pending.set(promise, holdsFrames);
         trackedCount += 1;
         recent.push(label);
         if (recent.length > RecentLabelCount) recent.shift();
@@ -112,7 +125,11 @@ export function createPendingWork(): PendingWork {
     },
     trackedSince: (count: number) => recent.slice(Math.max(0, recent.length - (trackedCount - count))),
     whenReady: () => (quietly.size === 0 ? whenNonePending() : whenQuietSettled().then(whenNonePending)),
-    whenSettled: () => whenAllSettled(new Set(pending)),
+    whenSettled: () => {
+      const holding = new Set<Promise<unknown>>();
+      for (const [promise, holdsFrames] of pending) if (holdsFrames) holding.add(promise);
+      return whenAllSettled(holding);
+    },
     whenQuietSettled,
     settled,
     clear: () => {

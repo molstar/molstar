@@ -14,6 +14,7 @@ import { createNullTexture, type Texture } from '@molstar/graphics/gl/texture';
 import type { ICamera } from '../camera.js';
 import type { DrawPass } from '../passes/draw.js';
 import type { PassBuilder } from '../passes/pass-builder.js';
+import { createTargetCollector, recordTargets, type TargetResource } from '../passes/pass-targets.js';
 import type { PostprocessingProps } from '../passes/postprocessing.js';
 import type { FrameProductKey } from '../passes/products.js';
 import { type CanvasEffect, type EffectHolder, listenUnlisted, unlisten } from './effect-list.js';
@@ -177,6 +178,12 @@ export interface ComposeIO extends ComposeScope {
    * `compose`: before the compose program. The draw pass plans `compose` only
    */
   readonly phase: 'input' | 'compose';
+  /**
+   * which drawing of what the producers read (colours, depths, emitters) this is, a number of its own each: planned
+   * again for the same one, `compose` keeps what they drew (illumination's iterations). 0: drawn by every plan (the
+   * draw pass, which draws the scene each time)
+   */
+  readonly input: number;
   /** whether the occlusion of the last sample is reused (multi-sampling's `reuseOcclusion`, after its first sample) */
   readonly reuseOcclusion: boolean;
   readonly renderer: Renderer;
@@ -260,9 +267,20 @@ export class ComposeProducers implements EffectHolder {
     this.ref = listenUnlisted(this);
   }
 
+  /** the input (`ComposeIO.input`) and props the producers' results are of, 0 where another plan drew after */
+  private drawnInput = 0;
+  private drawnProps: PostprocessingProps | undefined;
+  /** the targets those results were drawn with, and the newest generation of their storage then */
+  private readonly drawnTargets = new Set<TargetResource>();
+  private drawnGeneration = 0;
+  /** whether a preparing plan came after: what the producers bind is of its props and scene */
+  private isPrepared = false;
+
   /** Draws `producers` (`EffectList.producers`) from now on: the view's */
   use(producers: readonly ComposeProducer[]) {
+    if (producers === this.producers) return;
     this.producers = producers;
+    this.drawnInput = 0;
   }
 
   private entryOf(producer: ComposeProducer) {
@@ -324,11 +342,44 @@ export class ComposeProducers implements EffectHolder {
     return false;
   }
 
+  /** Whether the results drawn are there, of `input` and `props`: another view's release may have freed their storage */
+  private isDrawn(input: number, props: PostprocessingProps) {
+    if (input === 0 || input !== this.drawnInput || props !== this.drawnProps) return false;
+    return this.getDrawnGeneration() === this.drawnGeneration;
+  }
+
+  private getDrawnGeneration() {
+    return this.drawnTargets.size > 0 ? this.ctx.drawPass.targets.newestGenerationOf(this.drawnTargets) : 0;
+  }
+
   /**
    * Draws the producers active with `props` (in order), those of `io.phase`; the active ones bound after (`bind`).
-   * `only`: the producer of that id alone (a tiled image's gathering pass, `FrameContext.gathering`)
+   * `only`: the producer of that id alone (a tiled image's gathering pass, `FrameContext.gathering`). Nothing is drawn
+   * where the last plan that drew did the same for the same `io.input`. A preparing one between, which comes at any
+   * time (the canvas idle), sets what the producers bind: they bind their results again
    */
   plan(b: PassBuilder, io: ComposeIO, props: PostprocessingProps, only?: string) {
+    if (!b.drawing) {
+      this.isPrepared = true;
+      this.planActive(b, io, props, only);
+      return;
+    }
+    const input = io.phase === 'compose' && only === undefined ? io.input : 0;
+    if (this.isDrawn(input, props)) {
+      // planned without drawing
+      if (this.isPrepared) this.planActive(createTargetCollector(), io, props);
+    } else {
+      this.drawnInput = 0;
+      this.drawnTargets.clear();
+      this.planActive(input === 0 ? b : recordTargets(b, (r) => this.drawnTargets.add(r)), io, props, only);
+      this.drawnInput = input;
+      this.drawnProps = props;
+      this.drawnGeneration = this.getDrawnGeneration();
+    }
+    this.isPrepared = false;
+  }
+
+  private planActive(b: PassBuilder, io: ComposeIO, props: PostprocessingProps, only?: string) {
     for (const entry of this.all) entry.active = false;
     this.ctx.emissive.reset();
     for (const producer of this.producers) {
@@ -374,6 +425,7 @@ export class ComposeProducers implements EffectHolder {
     this.entries.delete(entry.producer);
     entry.active = false;
     entry.dropped = true;
+    this.drawnInput = 0;
     if (!entry.instance) {
       this.all.splice(this.all.indexOf(entry), 1);
       return;
@@ -396,6 +448,8 @@ export class ComposeProducers implements EffectHolder {
   }
 
   setSize(width: number, height: number) {
+    // called every frame
+    if (width !== this.ctx.width || height !== this.ctx.height) this.drawnInput = 0;
     this.ctx.width = width;
     this.ctx.height = height;
     this.ctx.emissive.setSize(width, height);
@@ -410,6 +464,9 @@ export class ComposeProducers implements EffectHolder {
 
   dispose() {
     unlisten(this.ref);
+    this.drawnInput = 0;
+    this.drawnProps = undefined;
+    this.drawnTargets.clear();
     // the dropped ones disposed already
     for (const entry of this.entries.values()) entry.instance?.dispose();
     this.entries.clear();

@@ -78,6 +78,14 @@ const LodUnitParam = PD.Select<LodUnit>(
 export const ParticleTargetCommonParams = {
   ...BaseParams,
   instanceGranularity: PD.Boolean(true, { isHidden: true }), // groupCount is always 1, so granularity is moot
+  density: PD.Numeric(
+    0.5,
+    { min: 0, max: 1, step: 0.01 },
+    {
+      description:
+        'How solid the targets are, to estimate how far back they reach in illumination: of a cartoon and of balls and sticks a fifth of it, they are mostly gaps.',
+    },
+  ),
   lodPixelSize: Spheres.getLodPixelSizeParam(Spheres.LodPixelPresets.quality),
   lodFadeBy: LodFadeByParam,
   lodUnit: LodUnitParam,
@@ -198,13 +206,13 @@ export const ParticleTargetStructureParams = {
       },
     ),
   }),
-  ...forType(['blob-surface', 'gaussian-surface', 'molecular-surface'], {
+  ...forType(['cartoon', 'blob-surface', 'gaussian-surface', 'molecular-surface'], {
     lodNearMemory: PD.Numeric(
       256,
       { min: 0, max: 4096, step: 32 },
       {
         description:
-          "With levels of detail of a surface made on the CPU: the MiB of the targets' surfaces made for near copies, with those copies, kept; over them the ones no view drew near lately are let go, their octahedra standing in again. 0: all kept.",
+          "With levels of detail of a surface made on the CPU, or of a cartoon drawn as a mesh (without WebGPU): the MiB of the targets' surfaces made for near copies, with those copies, kept; over them the ones no view drew near lately are let go, a surface's octahedron or a cartoon's coarsest mesh standing in again. 0: all kept.",
         hideIf: (p: { lodTolerance: number }) => !p.lodTolerance,
       },
     ),
@@ -442,19 +450,27 @@ export function getTargetLodFirst(
 }
 
 /**
- * The props of a target of beads among a ball & stick's or a cartoon's: spheres of another size factor than its balls, a material
- * uniform, so of a material of their own (`getTargetMaterialId`)
+ * The props of a target drawn as spheres in a cartoon's or a ball & stick's place: its atoms, or beads. Of another size
+ * factor and density than the others and than each other, material uniforms, so of materials of their own
+ * (`getTargetMaterialId`)
  */
-export const TargetBeads = 'targetBeads';
+export const TargetStandIn = 'targetStandIn';
 
-export function isTargetBeads(props: ParticleTargetProps) {
-  return !!(props as { [TargetBeads]?: boolean })[TargetBeads];
+export function getTargetStandIn(props: ParticleTargetProps) {
+  return (props as { [TargetStandIn]?: 'atoms' | 'beads' })[TargetStandIn];
 }
 
-/** The material of a target's object: its representation's `materialId`, of beads one apart (never -1: none shared) */
+/** The material of a target's object: its representation's `materialId`, of a stand-in one apart (never -1: none shared) */
 export function getTargetMaterialId(props: ParticleTargetProps, materialId: number) {
-  return isTargetBeads(props) ? -2 - materialId : materialId;
+  const standIn = getTargetStandIn(props);
+  return standIn ? -(2 * materialId + (standIn === 'beads' ? 2 : 3)) : materialId;
 }
+
+/**
+ * How solid a cartoon and balls & sticks are, times what is drawn solid (`density`): as in the structure
+ * representations of the types, 0.1 and 0.5
+ */
+const SparseDensity = 0.2;
 
 /**
  * Create a provider that flattens the representation props for a single target: common props
@@ -472,10 +488,12 @@ export function createParticleTargetPropsProvider(
   props: ParticleTargetRepresentationProps,
   lodFirst?: number,
 ): ParticleTargetPropsProvider {
-  const { structure, shape, volume, ...common } = props;
+  const { structure, shape, volume, density, ...rest } = props;
   const { colorLevels, colorLevelOverlap } = structure;
   const { type, fallbackLod, fallbackSize } = structure;
   const hasFallbacks = type === 'cartoon' || type === 'ball-and-stick';
+  // shapes and volumes as the type: a material uniform, one for all meshes of the representation's material
+  const common = { ...rest, density: hasFallbacks ? density * SparseDensity : density };
   // the range of what this type does not draw itself: its own where given one (`VisualBands.without`)
   const fallback = hasFallbacks && fallbackLod && !Vec3.isZero(fallbackLod) ? { ...common, lod: fallbackLod } : common;
   const { siteColor } = structure;
@@ -497,8 +515,14 @@ export function createParticleTargetPropsProvider(
         : siteColor,
   };
   // in the type's place: beads as they are, a cartoon's atoms by their factor
-  const beads = { type: 'spacefill', sizeFactor: 1, lod: fallback.lod, [TargetBeads]: true };
-  const atoms = { type: 'spacefill', sizeFactor: fallbackSize ?? 1, lod: fallback.lod };
+  const beads = { type: 'spacefill', sizeFactor: 1, lod: fallback.lod, density, [TargetStandIn]: 'beads' };
+  const atoms = {
+    type: 'spacefill',
+    sizeFactor: fallbackSize ?? 1,
+    lod: fallback.lod,
+    density,
+    [TargetStandIn]: 'atoms',
+  };
   const getOwn = (target: ParticleTarget) => {
     if (!hasFallbacks || !(target.kind === 'sites' || target.kind === 'structure')) return;
     if (type === 'cartoon' && hasTargetTrace(target)) return;

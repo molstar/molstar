@@ -2,6 +2,7 @@
  * Copyright (c) 2026 mol* contributors, licensed under MIT, See LICENSE file for more info.
  *
  * @author Alexander Rose <alexander.rose@weirdbyte.de>
+ * @author David Sehnal <david.sehnal@gmail.com>
  */
 
 import { common } from './chunks/common.glsl.js';
@@ -17,7 +18,8 @@ import { clip_instance } from './chunks/clip-instance.glsl.js';
 /**
  * Gaussian splats as quads of two triangles (6 vertices) along the principal axes of each splat's projected 2D
  * Gaussian (EWA): the 3D covariance `R S Sᵀ Rᵀ` from the splat's rotation and scales (`tSplat`), projected by the
- * Jacobian of the projection at its center
+ * Jacobian of the projection at its center. Splats that add light (`dSplatLight`) take the integral of theirs along the
+ * ray through each pixel in place of an opacity: the 2D Gaussian of the same covariance, by its peak
  */
 export const gaussianSplats_vert = `
 precision highp float;
@@ -29,11 +31,24 @@ ${common_vert_params}
 ${color_vert_params}
 ${common_clip}
 
+#if defined(dSplatLight) && (defined(dRenderVariant_color) || defined(dRenderVariant_pick))
+    #define dLightRay
+#endif
+
 /** the fragment's offset from the center in standard deviations along the 2D Gaussian's axes */
 varying vec2 vQuad;
 varying float vSplatOpacity;
 /** the view-dependent color past the base color (\`tSplatSh\`), zero without */
 varying vec3 vSplatSh;
+#if defined(dLightRay)
+    /** the light along the ray through the center per channel, in its scale (\`uSplatLightScale\`) */
+    varying vec4 vSplatLight;
+    /**
+     * a standard deviation along the ray, away from the viewer: xyz a step in model space, w its depth; the varyings of
+     * the position (\`vViewPosition\`, \`vModelPosition\`) the brightest point on the ray
+     */
+    varying vec4 vSplatRay;
+#endif
 
 #if defined(dSplatEncoding_sog)
     /** the bytes of texel \`p\` of SOG's image \`t\` of \`dim\` texels */
@@ -161,9 +176,11 @@ void main(){
     }
     int vertexId = VertexID / 6;
     // the splat of this draw slot: the instance's block of the order, back to front for the view (\`tSplatOrder\`, a
-    // u32 in four bytes)
-    vec4 orderBytes = read_tSplatOrder(int(aInstance) * uVertexCount + vertexId) * 255.0 + 0.5;
-    vertexId = int(orderBytes.x) + int(orderBytes.y) * 256 + int(orderBytes.z) * 65536 + int(orderBytes.w) * 16777216;
+    // u32 in four bytes); light adds up in any
+    #if !defined(dSplatLight)
+        vec4 orderBytes = read_tSplatOrder(int(aInstance) * uVertexCount + vertexId) * 255.0 + 0.5;
+        vertexId = int(orderBytes.x) + int(orderBytes.y) * 256 + int(orderBytes.z) * 65536 + int(orderBytes.w) * 16777216;
+    #endif
     #if defined(dSplatEncoding_sog)
         // SOG's images read in place (\`GaussianSplats.Sog\`): the group the splat's index
         float splat = float(vertexId);
@@ -268,10 +285,52 @@ void main(){
     float lambda1 = mid + radius;
     float lambda2 = max(mid - radius, 0.1);
     vec2 axis = abs(b) > 1e-9 ? normalize(vec2(b, lambda1 - a)) : (a >= c ? vec2(1.0, 0.0) : vec2(0.0, 1.0));
+    #if defined(dLightRay)
+        // the light along the ray through the center: \`a sqrt(2 PI) s\`, \`s\` the standard deviation along it, from the
+        // volume of the Gaussian over its area on screen (\`|det T| / sqrt(det cov)\`, \`T\` with the view's z as its third
+        // row), by the length of a step of 1 in z along the ray. The area the dilated one: a splat smaller than a pixel
+        // keeps its light. In the splats' own unit of length (the model's scale undone)
+        mat3 V = W * rs;
+        vec3 tu = vec3(T[0][0], T[1][0], T[2][0]);
+        vec3 tv = vec3(T[0][1], T[1][1], T[2][1]);
+        vec3 tz3 = vec3(V[0][2], V[1][2], V[2][2]);
+        vec3 tuv = cross(tu, tv);
+        // \`a c - b²\` without the cancellation of a needle's
+        float det2 = dot(tuv, tuv) + 0.3 * (dot(tu, tu) + dot(tv, tv)) + 0.09;
+        lambda2 = max(det2 / lambda1, 0.1);
+        vec3 ray = vec3(J[2][0] / J[0][0], J[2][1] / J[1][1], 1.0);
+        float integral = 2.5066282746310002 * abs(dot(tuv, tz3)) / sqrt(det2) * length(ray) / uModelScale;
+        #if defined(dSplatDensity)
+            vec4 density = read_tSplatDensity(vertexId);
+        #else
+            vec4 density = vec4(vSplatOpacity, 0.0, 0.0, 0.0);
+        #endif
+        vSplatLight = density * integral * uSplatLightScale;
+
+        // the light along the ray: a Gaussian about its brightest point, which is off the center's depth by what the
+        // depth goes with the place on screen (\`cz\`, of the dilated covariance)
+        vec3 tvz = cross(tv, tz3);
+        vec3 tuz = cross(tu, tz3);
+        float volume = dot(tuv, tz3);
+        float sz = sqrt(max((volume * volume + 0.3 * (dot(tvz, tvz) + dot(tuz, tuz)) + 0.09 * dot(tz3, tz3)) / det2, 1e-20));
+        vec2 cz = vec2(dot(tu, tz3), dot(tv, tz3));
+    #endif
     vec2 sigma = sqrt(vec2(lambda1, lambda2));
-    vec2 extent = min(uKernelSize * sigma, vec2(1024.0));
+    vec2 extent = uKernelSize * sigma;
+    #if !defined(dSplatLight)
+        extent = min(extent, vec2(1024.0));
+    #endif
     vec2 offset = mapping.x * extent.x * axis + mapping.y * extent.y * vec2(-axis.y, axis.x);
     vQuad = mapping * extent / sigma;
+    #if defined(dLightRay)
+        float dz = dot(vQuad / sigma, vec2(dot(cz, axis), dot(cz, vec2(-axis.y, axis.x))));
+        vec3 brightest = vec3((offset.x - J[2][0] * dz) / J[0][0], (offset.y - J[2][1] * dz) / J[1][1], dz);
+        // from the view's axes to the model's: the view turns and moves, no more
+        mat3 toModel = transpose3(mat3(uView[0].xyz, uView[1].xyz, uView[2].xyz));
+        vViewPosition += brightest;
+        vModelPosition += toModel * brightest;
+        vSplatRay = vec4(toModel * (ray * vec3(sz, sz, -sz)), sz);
+    #endif
 
     gl_Position = uProjection * mvPosition;
     gl_Position.xy += 2.0 * offset / uViewport.zw * gl_Position.w;
@@ -280,9 +339,15 @@ void main(){
         // behind the camera: move out of [ -w, +w ] to 'discard' in vert shader
         gl_Position.z = 2.0 * gl_Position.w;
     }
+    #if defined(dLightRay)
+        else {
+            // not cut at its center's depth by the near and far planes
+            gl_Position.z = 0.5 * gl_Position.w;
+        }
+    #endif
 
-    #if defined(dClipVariant_pixel) && defined(dClipObjects)
-        // pixel clipping: a splat tested at its center; the ghost pass (\`uClipGhost\`) keeps what the clip objects remove
+    #if defined(dClipVariant_pixel) && defined(dClipObjects) && !defined(dLightRay)
+        // pixel clipping: a splat tested at its center (light by its share on either side, in the fragment stage); the ghost pass (\`uClipGhost\`) keeps what the clip objects remove
         if (clipTest(vModelPosition / uModelScale) != uClipGhost) {
             gl_Position.z = 2.0 * gl_Position.w;
         }

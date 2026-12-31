@@ -180,5 +180,8 @@ jobs:
         run: time pnpm build:distribution
       - name: Check workspace and versions
         run: pnpm check:workspace && pnpm version:check
+      # a build with one graphics backend holds no code of the other
+      - name: Check the bundles of a single graphics backend
+        run: pnpm check:backend-bundles
       - name: Pack public packages
         run: pnpm pack:workspace

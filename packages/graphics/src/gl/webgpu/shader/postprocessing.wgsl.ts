@@ -2,6 +2,7 @@
  * Copyright (c) 2026 mol* contributors, licensed under MIT, See LICENSE file for more info.
  *
  * @author Alexander Rose <alexander.rose@weirdbyte.de>
+ * @author David Sehnal <david.sehnal@gmail.com>
  */
 
 import { depth_wgsl } from './chunks/depth.wgsl.js';
@@ -38,27 +39,28 @@ function getTextures(d: DefineLookup) {
  * far plane), so it does not bleed across depth edges
  */
 const glow_light_upsample_wgsl = /* wgsl */ `
-// within the view's rectangle (\`uBounds\`, the texels its gather drew): no light of another view sharing the target
-fn glowLightTexel(tex: texture_2d<f32>, size: vec2<i32>, texel: vec2<i32>, bilinear: f32, z: f32) -> vec4<f32> {
-    let lo = max(vec2<i32>(floor(uObject.uBounds.xy * uObject.uGlowLightGridSize)), vec2<i32>(0));
-    let hi = min(vec2<i32>(ceil(uObject.uBounds.zw * uObject.uGlowLightGridSize)) - 1, size - 1);
-    let v = textureLoad(tex, clamp(texel, lo, hi), 0);
+// within the texels the view's gather drew, from the target's first: the view's size in them rounded up, a multiple of
+// half a texel, less a quarter for the rounding of its uv
+fn glowLightTexel(tex: texture_2d<f32>, texel: vec2<i32>, bilinear: f32, z: f32) -> vec4<f32> {
+    let b = uObject.uBounds;
+    let hi = vec2<i32>(ceil((b.zw - b.xy) * uObject.uGlowLightGridSize - 0.25)) - 1;
+    let v = textureLoad(tex, clamp(texel, vec2<i32>(0), hi), 0);
     let weight = bilinear / (0.001 + abs(uObject.uNear + v.a * (uObject.uFar - uObject.uNear) - z));
     return vec4<f32>(v.rgb * weight, weight);
 }
 
 fn getGlowLight(tex: texture_2d<f32>, coords: vec2<f32>, z: f32) -> vec3<f32> {
-    let size = vec2<i32>(textureDimensions(tex));
-    // by the canvas's size in its pixels (\`uGlowLightGridSize\`, the target's rounded up): two pixels exactly, each
-    // at the first full-size pixel it covers (the gather's \`uSampleShift\`, \`(scale - 1) / 2\`)
+    // from the view's first pixel, by the canvas's size in its pixels (\`uGlowLightGridSize\`, the target's rounded up):
+    // two pixels exactly, each at the first full-size pixel it covers (the gather's \`uSampleShift\`,
+    // \`(scale - 1) / 2\`)
     let shift = (uObject.uGlowLightGridSize / uObject.uTexSize - 1.0) * 0.5;
-    let p = coords * uObject.uGlowLightGridSize - 0.5 - shift;
+    let p = (coords - uObject.uBounds.xy) * uObject.uGlowLightGridSize - 0.5 - shift;
     let i = vec2<i32>(floor(p));
     let f = p - floor(p);
-    var s = glowLightTexel(tex, size, i, (1.0 - f.x) * (1.0 - f.y), z);
-    s += glowLightTexel(tex, size, i + vec2<i32>(1, 0), f.x * (1.0 - f.y), z);
-    s += glowLightTexel(tex, size, i + vec2<i32>(0, 1), (1.0 - f.x) * f.y, z);
-    s += glowLightTexel(tex, size, i + vec2<i32>(1, 1), f.x * f.y, z);
+    var s = glowLightTexel(tex, i, (1.0 - f.x) * (1.0 - f.y), z);
+    s += glowLightTexel(tex, i + vec2<i32>(1, 0), f.x * (1.0 - f.y), z);
+    s += glowLightTexel(tex, i + vec2<i32>(0, 1), (1.0 - f.x) * f.y, z);
+    s += glowLightTexel(tex, i + vec2<i32>(1, 1), f.x * f.y, z);
     return select(vec3<f32>(0.0), s.rgb / s.a, s.a > 0.0);
 }
 `;
@@ -215,7 +217,8 @@ fn fragmentMain(in: VertexOutput) -> @location(0) vec4<f32> {
 
     #if defined(dBlendTransparency)
         let alpha = transparentColor.a;
-        if (blendTransparency && alpha != 0.0) {
+        // splats that add light have color without alpha
+        if (blendTransparency && any(transparentColor != vec4<f32>(0.0))) {
             color = transparentColor + color * (1.0 - alpha);
         }
     #endif

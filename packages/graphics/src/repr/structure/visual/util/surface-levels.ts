@@ -230,21 +230,45 @@ export function getMeshVolume(mesh: Mesh, positions: ArrayLike<number> = mesh.ve
   return { volume: Math.abs(volume), area, winding: volume < 0 ? -1 : 1 };
 }
 
-/** Whether every edge of a mesh's triangles is two triangles' (by vertex index): a closed surface, its volume one */
+/**
+ * Whether every edge of a mesh's triangles is two triangles' (by vertex index): a closed surface, its volume one. The
+ * edges in lists by their lower vertex, in typed arrays: a map by both was most of making a large surface
+ */
 export function isMeshClosed(mesh: Mesh) {
   const ix = mesh.indexBuffer.ref.value;
-  const edges = new Map<number, number>();
-  const n = mesh.vertexCount;
-  for (let t = 0, tl = mesh.triangleCount; t < tl; ++t) {
+  const corners = mesh.triangleCount * 3;
+  // each edge two triangles': half as many edges as corners
+  if (corners === 0 || corners % 2 !== 0) return false;
+  const maxEdges = corners / 2;
+  // a vertex's first edge and an edge's next, plus one: 0 none
+  const first = new Int32Array(mesh.vertexCount);
+  const next = new Int32Array(maxEdges);
+  const upper = new Int32Array(maxEdges);
+  const isShared = new Uint8Array(maxEdges);
+  let edges = 0;
+  for (let t = 0; t < corners; t += 3) {
+    let a = ix[t + 2];
     for (let k = 0; k < 3; ++k) {
-      const a = ix[t * 3 + k];
-      const b = ix[t * 3 + ((k + 1) % 3)];
-      const key = Math.min(a, b) * n + Math.max(a, b);
-      edges.set(key, (edges.get(key) ?? 0) + 1);
+      const b = ix[t + k];
+      const lo = a < b ? a : b;
+      const hi = a < b ? b : a;
+      a = b;
+      let e = first[lo];
+      // (`> 0`: an index past the vertices, of a mesh not valid, has none)
+      while (e > 0 && upper[e - 1] !== hi) e = next[e - 1];
+      if (!(e > 0)) {
+        if (edges === maxEdges) return false;
+        upper[edges] = hi;
+        next[edges] = first[lo];
+        first[lo] = ++edges;
+      } else {
+        if (isShared[e - 1]) return false;
+        isShared[e - 1] = 1;
+      }
     }
   }
-  for (const c of edges.values()) if (c !== 2) return false;
-  return edges.size > 0;
+  // none of more than two: as many as that are of two each
+  return edges === maxEdges;
 }
 
 /**

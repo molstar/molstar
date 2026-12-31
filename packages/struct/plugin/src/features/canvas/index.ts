@@ -22,7 +22,7 @@ import { runOrigin } from '../../commands/run-scope.js';
 import type { StructCommand } from '../../commands/types.js';
 import { optional, Unchanged } from '../../models/scene-edit.js';
 import { codedError } from '../../reporting/errors.js';
-import { backgroundOf, LookStateKey } from '../../security/canvas-owner.js';
+import { type CanvasImages, canvasImages, lookImages, LookStateKey } from '../../security/canvas-owner.js';
 import { securityPartOf } from '../security/index.js';
 import { provideLooks } from '../../session/looks.js';
 import { type BuiltInFeature, featureWithOptions, type StructFeature, type StructFeatureContext } from '../../spec.js';
@@ -170,6 +170,13 @@ function withSaid(next: CanvasLook, said: PluginState.Snapshot['canvas3d']): Can
 /** An effect's id among what the canvas draws (`CanvasDrawn`). */
 const drawnId = (id: ShownEffect): string => (id === 'illumination' ? id : LookEffectIds[id]);
 
+/** `look`, what of it names images made anew: an object of its own, whose images may be another's. */
+const withOwnImages = (look: CanvasLook): CanvasLook => ({
+  ...look,
+  background: { ...look.background, style: { ...look.background.style } },
+  lighting: { ...look.lighting, params: { ...look.lighting.params, environment: { ...lookImages(look).light } } },
+});
+
 /** What of `next` is not as in `now`. */
 function changedIn(next: unknown, now: unknown): unknown {
   if (sameLook(next, now)) return undefined;
@@ -197,16 +204,15 @@ export function canvasCommands(ctx: StructFeatureContext): StructCommand[] {
     return { ...patch, background: { ...b, own: true } };
   };
 
-  type Style = CanvasLook['background']['style'];
-  /** A view's style as the open gesture, or its group, found it. */
-  const begun = new WeakMap<object, Map<string, Style>>();
-  const styleBefore = (id: string, now: Style): Style => {
+  /** What of a view's look names images as the open gesture, or its group, found it. */
+  const begun = new WeakMap<object, Map<string, CanvasImages>>();
+  const imagesBefore = (id: string, now: CanvasImages): CanvasImages => {
     const turn = ctx.runs.turn();
     if (!turn) return now;
-    let styles = begun.get(turn);
-    if (!styles) begun.set(turn, (styles = new Map()));
-    if (!styles.has(id)) styles.set(id, now);
-    return styles.get(id)!;
+    let images = begun.get(turn);
+    if (!images) begun.set(turn, (images = new Map()));
+    if (!images.has(id)) images.set(id, now);
+    return images.get(id)!;
   };
 
   const set: StructCommand<{ view?: string; look: CanvasLookPatch }> = {
@@ -223,12 +229,19 @@ export function canvasCommands(ctx: StructFeatureContext): StructCommand[] {
       const now = model.committedLook(id).value;
       let next = patchLook(now, theirs(id, args.look, options));
       const isSame = sameLook(now, next);
-      const style = args.look.background?.style;
+      const said = lookImages(args.look);
+      const saysImages = !!said.background || !!said.light;
       // (the same address named by another: the look is told again)
-      if (style && isSame) next = { ...next, background: { ...next.background, style: { ...next.background.style } } };
-      // (a control sends the style whole: it names what its gesture changed, and nothing by putting back)
-      const from = options.gesture === undefined ? undefined : styleBefore(id, now.background.style);
-      const isTaken = !!style && model.names(id, next, from ? changedIn(style, from) : style, from);
+      if (saysImages && isSame) next = withOwnImages(next);
+      // (a control sends a style whole: it names what its gesture changed, and nothing by putting back)
+      const from = options.gesture === undefined ? undefined : imagesBefore(id, lookImages(now));
+      const named = from
+        ? {
+            background: said.background && changedIn(said.background, from.background),
+            light: said.light && changedIn(said.light, from.light),
+          }
+        : said;
+      const isTaken = saysImages && model.names(id, next, named, from);
       if (isSame && !isTaken) return Unchanged('The look is already so');
       model.setLook(id, next);
       return { changed: true, message: isSame ? 'Read the image again' : 'Changed the look', label: 'Look' };
@@ -446,9 +459,12 @@ function canvasFeature(options: CanvasOptions = {}): StructFeature {
             p.marking = { ...p.marking, selectEdgeColor: Color(selectEdgeColor) };
           }
           // (the canvas keeps an image as long as its address is the same)
-          const off = { background: { variant: { name: 'off', params: {} } } };
-          if (model.takeReadAgain()) c.setProps({ postprocessing: off as never });
+          if (model.takeReadAgain()) {
+            const off = { name: 'off', params: {} } as const;
+            c.setProps({ postprocessing: { background: { variant: off } } as never, renderer: { environment: off } });
+          }
           c.setProps(p);
+          owner?.drawn(canvasImages({ props: c.props }));
         });
       };
       /** The reader's own alone, over what the engine wrote of a transition's frame (its settings are told later). */
@@ -665,7 +681,7 @@ function canvasFeature(options: CanvasOptions = {}): StructFeature {
       sub(
         ctx.engineSnapshotApplied.subscribe(({ canvas3d, camera }) => {
           if (engine.canvas3d || !canvas3d?.props) return;
-          const by = owner && (owner.ownersOf(backgroundOf(canvas3d)) ?? owner.brought);
+          const by = owner?.ownersOf(canvasImages(canvas3d));
           taking = viewProps((m) => {
             const now = model.committedLook(DefaultView).value;
             const next = lookOfStep(m, now, { canvas3d, camera });
@@ -746,8 +762,7 @@ function canvasFeature(options: CanvasOptions = {}): StructFeature {
             // defaults' (a host's `config.canvas.lookDefaults`), never the item the view had before
             const looks: Record<string, CanvasLook> = {};
             // whose the step's images were as it was listed
-            const style = (saved as Readonly<Record<string, CanvasLookPatch>>)[DefaultView]?.background?.style;
-            const by = style ? (owner?.ownersOf(style) ?? owner?.brought) : HostScope;
+            const by = owner?.ownersOf(lookImages((saved as Record<string, unknown>)[DefaultView]), HostScope);
             for (const [id, look] of Object.entries(saved as Readonly<Record<string, CanvasLookPatch>>))
               looks[id] = patchLook(lookDefaults(ctx), look);
             // shown with what it draws with, unless another step was shown meanwhile; one that fails is reported
@@ -798,8 +813,8 @@ function canvasFeature(options: CanvasOptions = {}): StructFeature {
             const { fittedLook } = await import('./look-of-file.js');
             const own = isLook(given);
             const saved = fittedLook(own ? given : await viewProps(({ lookOfProps }) => lookOfProps(given as never)));
-            // (without a background of its own it opens with the host's defaults)
-            const by = own && !saved.background?.style ? HostScope : owner?.brought;
+            // (what it lacks, a background or a light, it opens with as the host's defaults have it)
+            const by = owner?.ownersOf(lookImages(saved), HostScope);
             // an engine props object (a translated session): its look items only, the device's dropped
             const look = patchLook(lookDefaults(ctx), saved);
             // what it draws with loaded first, so it opens as it was saved; one that fails is reported, the look kept

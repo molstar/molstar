@@ -2,6 +2,7 @@
  * Copyright (c) 2026 mol* contributors, licensed under MIT, See LICENSE file for more info.
  *
  * @author David Sehnal <david.sehnal@gmail.com>
+ * @author Alexander Rose <alexander.rose@weirdbyte.de>
  */
 
 import { deepClone, deepEqual } from '@molstar/core/util/object';
@@ -51,8 +52,8 @@ export interface CanvasOwners {
   readonly writer: unknown;
   /** Who named the image the canvas shows. */
   readonly shown: unknown;
-  /** `write`, its images read as `owner`. */
-  as<T>(owner: never, write: () => T): T;
+  /** `write`, the images of the `background` it writes (`postprocessing.background`) read as `owner`. */
+  as<T>(owner: never, write: () => T, background: unknown): T;
 }
 /** By a node, and by a value of before any: what a file brought has none. */
 const OwnerOf = new WeakMap<object, unknown>();
@@ -79,7 +80,7 @@ function writeItems(
     ...(Object.keys(postprocessing).length ? { postprocessing } : {}),
   } as Parameters<PluginContext['setCanvas3DProps']>[0];
   const write = () => plugin.setCanvas3DProps(props);
-  if (owners && values.has('background')) owners.as(owner as never, write);
+  if (owners && values.has('background')) owners.as(owner as never, write, values.get('background'));
   else write();
 }
 

@@ -2,6 +2,7 @@
  * Copyright (c) 2026 mol* contributors, licensed under MIT, See LICENSE file for more info.
  *
  * @author Alexander Rose <alexander.rose@weirdbyte.de>
+ * @author David Sehnal <david.sehnal@gmail.com>
  */
 
 import { type Renderable, type RenderableState, createRenderable } from '../renderable.js';
@@ -19,6 +20,7 @@ import {
   GlobalTextureSchema,
   type GlobalDefineValues,
   type GlobalDefines,
+  createGlobalDefineValues,
   GlobalDefineSchema,
   TextureSpec,
   ValueSpec,
@@ -44,8 +46,8 @@ export const GaussianSplatsSchema = {
   tPositionGroup: DataSpec('rgb32f-i32', ['!dSplatEncoding_sog']),
   /** rotation, then log-scales and opacity: two elements a splat (`geo/geometry/gaussian-splats/splat-data.ts`) */
   tSplat: DataSpec('rgba16i', ['!dSplatEncoding_sog']),
-  /** the splat of each draw slot, per instance a block, back to front (`gaussian-splats-order.ts`) */
-  tSplatOrder: DataSpec('rgba8'),
+  /** the splat of each draw slot, per instance a block, back to front (`gaussian-splats-order.ts`); none in light */
+  tSplatOrder: DataSpec('rgba8', ['!dSplatLight']),
   /** the view-dependent color: per splat a texel per basis function past the zeroth (`SplatSh`) */
   tSplatSh: DataSpec('rgba8', ['!dSplatEncoding_sog']),
   /** its degree (0: none) and the magnitude of its largest coefficient */
@@ -82,6 +84,18 @@ export const GaussianSplatsSchema = {
   uKernelSize: UniformSpec('f'),
   /** fragments of a lower coverage (the Gaussian's falloff times the opacity) discarded */
   uSplatAlphaCutoff: UniformSpec('f'),
+  /** the splats add their light (`SplatLightPass`), not cover what is behind them: no order */
+  dSplatLight: DefineSpec('boolean'),
+  /** amplitudes of their own (`tSplatDensity`), else the opacities the first channel's */
+  dSplatDensity: DefineSpec('boolean'),
+  /** a splat's amplitude per channel (`SplatDensityStride` floats) */
+  tSplatDensity: DataSpec('rgba32f', ['dSplatLight&dSplatDensity']),
+  /** one over the light a window's 1 stands for, per channel: what the sums are in (`updateSplatLight`) */
+  uSplatLightScale: UniformSpec('v4'),
+  /** the geometry's own scale (a `Vec4`), estimated where undefined */
+  splatLightScale: ValueSpec('any'),
+  /** how the sums are shown (`SplatLightLook`), the pass's */
+  splatLight: ValueSpec('any'),
 };
 export type GaussianSplatsSchema = typeof GaussianSplatsSchema;
 export type GaussianSplatsValues = Values<GaussianSplatsSchema>;
@@ -108,9 +122,7 @@ export function GaussianSplatsRenderable(
   const renderValues: GaussianSplatsValues & InternalValues & GlobalDefineValues = {
     ...values,
     uObjectId: ValueCell.create(id),
-    dLightCount: ValueCell.create(globals.dLightCount),
-    dColorMarker: ValueCell.create(globals.dColorMarker),
-    dLinearColor: ValueCell.create(globals.dLinearColor),
+    ...createGlobalDefineValues(globals),
   };
   // each splat is a quad of two triangles, see the gaussian splats vertex shader; blended whatever the scene's
   // transparency (`_transparency` unused): their own pass blends them back to front over the other transparency

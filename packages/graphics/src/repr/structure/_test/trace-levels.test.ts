@@ -36,6 +36,7 @@ import {
   getPolymerTraceLevelSegments,
 } from '../visual/polymer-trace-mesh.js';
 import {
+  getClosedPolymerTraceFrames,
   getPolymerTraceFrames,
   PolymerFrameCap,
   PolymerFrameKind,
@@ -44,6 +45,7 @@ import { createTubeMesh } from '@molstar/graphics/geo/geometry/tubes/tube-mesh';
 import { TubeCountItems, TubeHidden, TubeProfile } from '@molstar/graphics/gl/quad-indices';
 import { PolymerTraceTubeVisual, TubePiecePoints } from '../visual/polymer-trace-tube.js';
 import { UnitsRepresentation } from '../units-representation.js';
+import { closestOnTriangle, dot, sub, type V3 } from './closest-on-triangle.js';
 
 // A cartoon trace's coarser levels of detail: the same trace of fewer segments after the finest in one mesh, every
 // residue at every level, each within the error it is drawn by
@@ -152,37 +154,6 @@ function getTraceMesh(repr: Representation<Structure>): TraceMesh {
   }
   expect(meshes.length).toBe(1);
   return meshes[0];
-}
-
-type V3 = [number, number, number];
-const sub = (u: V3, v: V3): V3 => [u[0] - v[0], u[1] - v[1], u[2] - v[2]];
-const dot = (u: V3, v: V3) => u[0] * v[0] + u[1] * v[1] + u[2] * v[2];
-const along = (u: V3, v: V3, t: number): V3 => [u[0] + v[0] * t, u[1] + v[1] * t, u[2] + v[2] * t];
-
-/** the point of triangle `a`, `b`, `c` closest to `p` (by its Voronoi regions) */
-function closestOnTriangle(p: V3, a: V3, b: V3, c: V3): V3 {
-  const ab = sub(b, a);
-  const ac = sub(c, a);
-  const ap = sub(p, a);
-  const d1 = dot(ab, ap);
-  const d2 = dot(ac, ap);
-  if (d1 <= 0 && d2 <= 0) return a;
-  const bp = sub(p, b);
-  const d3 = dot(ab, bp);
-  const d4 = dot(ac, bp);
-  if (d3 >= 0 && d4 <= d3) return b;
-  const vc = d1 * d4 - d3 * d2;
-  if (vc <= 0 && d1 >= 0 && d3 <= 0) return along(a, ab, d1 / (d1 - d3));
-  const cp = sub(p, c);
-  const d5 = dot(ab, cp);
-  const d6 = dot(ac, cp);
-  if (d6 >= 0 && d5 <= d6) return c;
-  const vb = d5 * d2 - d1 * d6;
-  if (vb <= 0 && d2 >= 0 && d6 <= 0) return along(a, ac, d2 / (d2 - d6));
-  const va = d3 * d6 - d5 * d4;
-  if (va <= 0 && d4 - d3 >= 0 && d5 - d6 >= 0) return along(b, sub(c, b), (d4 - d3) / (d4 - d3 + (d5 - d6)));
-  const f = 1 / (va + vb + vc);
-  return along(along(a, ab, vb * f), ac, vc * f);
 }
 
 /**
@@ -371,6 +342,27 @@ describe("a polymer trace's frames and its control points", () => {
       if (!helix) expect(d).toBeLessThan(1e-3);
     }
     expect(moved).toBeGreaterThan(10);
+    // a helix goes on straight beyond its first and last point: these hold the way to the trace's point there, about a
+    // residue's rise along the axis, away from the helix; no other point does
+    expect(ribbon.beyond).toBeUndefined();
+    let ends = 0;
+    for (let i = 0; i < tube.count; ++i) {
+      const b = Vec3.fromArray(Vec3(), tube.beyond!, i * 3);
+      const isEnd = (tube.caps[i] & (PolymerFrameCap.start | PolymerFrameCap.end)) !== 0;
+      if (tube.kinds[i] !== PolymerFrameKind.HelixTube || !isEnd) {
+        expect(Vec3.magnitude(b)).toBe(0);
+        continue;
+      }
+      ends += 1;
+      expect(Vec3.magnitude(b)).toBeGreaterThan(1.2);
+      expect(Vec3.magnitude(b)).toBeLessThan(1.9);
+      const inside = (tube.caps[i] & PolymerFrameCap.start) !== 0 ? i + 1 : i - 1;
+      const p = Vec3.fromArray(Vec3(), tube.positions, i * 3);
+      const away = Vec3.sub(Vec3(), p, Vec3.fromArray(Vec3(), tube.positions, inside * 3));
+      expect(Vec3.angle(b, away)).toBeLessThan(0.7);
+    }
+    // crambin's two helices
+    expect(ends).toBe(4);
     // the ribbon's again
     expect(getPolymerTraceFrames(unit, structure).kinds).toEqual(ribbon.kinds);
   });
@@ -398,7 +390,7 @@ describe("a polymer trace's frames and its control points", () => {
     }
   });
 
-  it('ends a chain where a unit lacks the residues between, with caps: no curve over them', async () => {
+  it('cuts a chain where a unit lacks the residues between: the next two of each side held, no curve over them', async () => {
     const structure = await load1crn();
     await CartoonRepresentationProvider.ensureCustomProperties?.attach(propCtx, structure);
     const unit = structure.units[0];
@@ -410,17 +402,29 @@ describe("a polymer trace's frames and its control points", () => {
       if (r < 10 || (r >= 20 && r < 30)) kept.push(unit.elements[i]);
     }
     const part = unit.getChild(SortedArray.ofSortedArray(kept) as unknown as StructureElement.Set);
-    const frames = getPolymerTraceFrames(part, Structure.create([part], { parent: structure }));
-    expect(frames.count).toBe(20);
-    // two chains of ten points: no neighbor across the residues left out
-    expect(Array.from(frames.after.subarray(7, 10))).toEqual([2, 1, 0]);
-    expect(Array.from(frames.before.subarray(10, 13))).toEqual([0, 1, 2]);
-    expect(frames.caps[9] & PolymerFrameCap.end).toBe(PolymerFrameCap.end);
-    expect(frames.caps[10] & PolymerFrameCap.start).toBe(PolymerFrameCap.start);
-    // the whole chain's has none there
+    const partial = Structure.create([part], { parent: structure });
     const whole = getPolymerTraceFrames(unit, structure);
-    expect(whole.after[9]).toBe(2);
-    expect(whole.before[10]).toBe(2);
+    expect(whole.cuts).toBe(undefined);
+    const frames = getPolymerTraceFrames(part, partial);
+    expect(frames.count).toBe(20);
+    expect(frames.cuts!.map((c) => [c.point, c.isAfter])).toEqual([
+      [9, true],
+      [10, false],
+      [19, true],
+    ]);
+    // beyond each side of the residues left out the chain's own next two, not the other side's: as in the whole chain
+    const at = (f: typeof frames, i: number) => Array.from(f.positions.subarray(i * 3, i * 3 + 3));
+    expect([20, 21, 22, 23].map((i) => at(frames, i))).toEqual([10, 11, 19, 18].map((i) => at(whole, i)));
+    expect(Array.from(frames.after.subarray(7, 10))).toEqual([2, 2, 2]);
+    expect(Array.from(frames.before.subarray(10, 13))).toEqual([2, 2, 2]);
+    // of its own points alone: two chains of ten, closed there
+    const closed = getClosedPolymerTraceFrames(part, partial);
+    expect(closed.cuts).toBe(undefined);
+    expect(closed.positions.length).toBe(20 * 3);
+    expect(Array.from(closed.after.subarray(7, 10))).toEqual([2, 1, 0]);
+    expect(Array.from(closed.before.subarray(10, 13))).toEqual([0, 1, 2]);
+    expect(closed.caps[9] & PolymerFrameCap.end).toBe(PolymerFrameCap.end);
+    expect(closed.caps[10] & PolymerFrameCap.start).toBe(PolymerFrameCap.start);
   });
 
   it('draws them as control points with the profile and sizes of their kind, made again for another size', async () => {

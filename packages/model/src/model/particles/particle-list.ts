@@ -559,7 +559,10 @@ export interface ParticleSiteTrace {
   readonly kinds: Uint8Array;
   /** where a point's span is closed (`ParticleSiteTrace.Cap`) */
   readonly caps: Uint8Array;
-  /** the points of a point's chain before it, up to 2, and those after it */
+  /**
+   * the points of a point's chain before it, up to 2, and those after it; 3 before a cyclic polymer's first and after
+   * its last: next to each other
+   */
   readonly before: Uint8Array;
   readonly after: Uint8Array;
   /** the name of a point's residue, where known */

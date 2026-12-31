@@ -3,6 +3,7 @@
  *
  * @author Alexander Rose <alexander.rose@weirdbyte.de>
  * @author David Sehnal <david.sehnal@gmail.com>
+ * @author SuhrudhC <152193534+SuhrudhC@users.noreply.github.com>
  */
 
 import { BitFlags } from '@molstar/core/util/bit-flags';
@@ -820,7 +821,7 @@ export namespace SecondaryStructureType {
 }
 
 /** Maximum accessible surface area observed for amino acids. Taken from: http://dx.doi.org/10.1371/journal.pone.0080635 */
-export const MaxAsa = {
+export const MaxAsa: { [compId: string]: number } = {
   ALA: 121.0,
   ARG: 265.0,
   ASN: 187.0,
@@ -846,13 +847,20 @@ export const MaxAsa = {
   HSD: 216.0,
   HSE: 216.0,
   HSP: 216.0,
+  LSN: 230.0,
+  ASPP: 187.0,
+  GLUP: 214.0,
 
   // amber ff
   HID: 216.0,
   HIE: 216.0,
   HIP: 216.0,
+  LYN: 230.0,
   ASH: 187.0,
   GLH: 214.0,
+
+  // selenomethionine, as methionine
+  MSE: 203.0,
 };
 export const DefaultMaxAsa = 121.0;
 

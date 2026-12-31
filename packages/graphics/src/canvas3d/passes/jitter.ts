@@ -104,6 +104,22 @@ export function getTemporalSamplesPerFrame(sampleLevel: number) {
   return Math.pow(2, Math.max(0, sampleLevel - 2));
 }
 
+/**
+ * The jitter sample (of `samples`) that illumination's iteration `iteration` (of `iterations`) traces: its index,
+ * whether the iteration is its first and its last, the samples complete before it. As many iterations a sample; with
+ * fewer iterations than samples a sample each, those between left out
+ */
+export function getIterationSample(iteration: number, iterations: number, samples: number) {
+  const indexOf = (i: number) => Math.floor((i / iterations) * samples);
+  const index = indexOf(iteration);
+  return {
+    index,
+    first: iteration === 0 || indexOf(iteration - 1) !== index,
+    last: indexOf(iteration + 1) !== index,
+    before: Math.min(index, iteration),
+  };
+}
+
 const cullViews = new WeakMap<Camera, CullView>();
 const tmpInverse = Mat4();
 const tmpPosition = Vec3();

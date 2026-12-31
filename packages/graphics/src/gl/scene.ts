@@ -149,6 +149,8 @@ interface Scene extends Object3D {
    * wait for (`levels-of-detail.md §5`)
    */
   whenViewMade: () => Promise<boolean> | undefined;
+  /** another number once more of what `whenViewMade` waits for is made (`Renderable.getViewMadeCount`) */
+  getViewMadeCount: () => number;
   /** what earlier views wanted made let go (`Renderable.letGoViewMade`); none: nothing to let go */
   letGoViewMade: () => Promise<void> | undefined;
   /** the visible objects' finest levels made and kept until released (`Renderable.holdFinest`) */
@@ -184,8 +186,13 @@ interface Scene extends Object3D {
   readonly hasOpaque: boolean;
   /** Is `true` if any primitive renderable has animation enabled */
   readonly hasAnimation: boolean;
-  /** Is `true` if any visible primitive renderable is gaussian splats (drawn by a pass of their own) */
+  /**
+   * Is `true` if any visible primitive renderable is gaussian splats that cover (drawn by a pass of their own, back to
+   * front)
+   */
   readonly hasGaussianSplats: boolean;
+  /** Is `true` if any visible primitive renderable is gaussian splats that add light (`SplatLightPass`) */
+  readonly hasSplatLight: boolean;
 }
 
 namespace Scene {
@@ -236,6 +243,7 @@ namespace Scene {
     let hasOpaque = false;
     let hasAnimation = false;
     let hasGaussianSplats = false;
+    let hasSplatLight = false;
 
     const object3d = Object3D.create();
     const { view, position, direction, up } = object3d;
@@ -496,10 +504,14 @@ namespace Scene {
     function calculateHasGaussianSplats() {
       const slots = visiblePrimitiveSlots();
       const { bits } = primitivesTable;
+      hasGaussianSplats = false;
+      hasSplatLight = false;
       for (let i = 0, il = slots.length; i < il; ++i) {
-        if (bits[slots[i] * DrawRow.Stride + DrawRow.Facts] & DrawFact.GaussianSplats) return true;
+        const facts = bits[slots[i] * DrawRow.Stride + DrawRow.Facts];
+        if (facts & DrawFact.SplatLight) hasSplatLight = true;
+        else if (facts & DrawFact.GaussianSplats) hasGaussianSplats = true;
       }
-      return false;
+      hasGaussianSplatsDirty = false;
     }
 
     function calculateHasAnimation() {
@@ -541,7 +553,8 @@ namespace Scene {
         if (
           globals.dColorMarker === values.dColorMarker &&
           globals.dLightCount === values.dLightCount &&
-          globals.dLinearColor === values.dLinearColor
+          globals.dLinearColor === values.dLinearColor &&
+          (globals.dEnvironment ?? 'off') === (values.dEnvironment ?? 'off')
         ) {
           return;
         }
@@ -550,6 +563,7 @@ namespace Scene {
           ValueCell.updateIfChanged(r.values.dColorMarker, values.dColorMarker);
           ValueCell.updateIfChanged(r.values.dLightCount, values.dLightCount);
           ValueCell.updateIfChanged(r.values.dLinearColor, values.dLinearColor);
+          ValueCell.updateIfChanged(r.values.dEnvironment, values.dEnvironment ?? 'off');
           r.update();
         }
       },
@@ -609,6 +623,11 @@ namespace Scene {
           if (made) (waits ??= []).push(made);
         }
         return waits && Promise.all(waits).then((made) => made.includes(true));
+      },
+      getViewMadeCount() {
+        let count = 0;
+        for (const r of viewMade) count += r.getViewMadeCount?.() ?? 0;
+        return count;
       },
       letGoViewMade() {
         const waits: Promise<void>[] = [];
@@ -715,11 +734,12 @@ namespace Scene {
         return hasAnimation;
       },
       get hasGaussianSplats() {
-        if (hasGaussianSplatsDirty) {
-          hasGaussianSplats = calculateHasGaussianSplats();
-          hasGaussianSplatsDirty = false;
-        }
+        if (hasGaussianSplatsDirty) calculateHasGaussianSplats();
         return hasGaussianSplats;
+      },
+      get hasSplatLight() {
+        if (hasGaussianSplatsDirty) calculateHasGaussianSplats();
+        return hasSplatLight;
       },
     };
   }

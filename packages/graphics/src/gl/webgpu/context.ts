@@ -1159,6 +1159,14 @@ export function createWebGPUContext(device: GPUDevice, options: WebGPUContextOpt
     }
   }
 
+  async function waitForGpuCommandsComplete() {
+    checkNotCallerFrame('waitForGpuCommandsComplete');
+    // as a read: the caller's encoder submitted, its frame's reads mapped, so that waiting for them resolves
+    callerSubmitted();
+    submit();
+    await device.queue.onSubmittedWorkDone();
+  }
+
   function getCommandEncoder() {
     if (frameScope?.encoder) return frameScope.encoder;
     if (!commandEncoder) {
@@ -2002,6 +2010,12 @@ export function createWebGPUContext(device: GPUDevice, options: WebGPUContextOpt
       };
       return texture;
     },
+    cubeLevelsTexture: (levels) => {
+      const isBytes = levels[0] instanceof Uint8Array;
+      const texture = createWebGPUCubeTexture(env, isBytes, isBytes ? 'rgba8unorm' : 'rgba16float');
+      texture.loadLevels(levels);
+      return texture;
+    },
     renderPassAttachments: (color, depth) => createBackendRenderPassAttachments(attachmentsBackend, color, depth),
     renderbuffer: (format, attachment, width, height) =>
       createWebGPURenderbuffer(env, format, attachment, width, height),
@@ -2373,13 +2387,8 @@ export function createWebGPUContext(device: GPUDevice, options: WebGPUContextOpt
       }
       return { array, width, height };
     },
-    waitForGpuCommandsComplete: async () => {
-      checkNotCallerFrame('waitForGpuCommandsComplete');
-      // as a read: the caller's encoder submitted, its frame's reads mapped, so that waiting for them resolves
-      callerSubmitted();
-      submit();
-      await device.queue.onSubmittedWorkDone();
-    },
+    waitForGpuCommandsComplete,
+    watchGpuCommands: waitForGpuCommandsComplete,
     readRenderTarget: async (target: RenderTarget, x: number, y: number, width: number, height: number) => {
       const texture = drawTargets.has(target)
         ? getDrawingBuffer().color

@@ -15,6 +15,7 @@ import {
 } from './chunks/solid-interior.wgsl.js';
 import { common_wgsl } from './chunks/common.wgsl.js';
 import { light_wgsl } from './chunks/light.wgsl.js';
+import { flat_normal_change_wgsl, mesh_normal_change_wgsl } from './chunks/environment-light.wgsl.js';
 import {
   apply_interior_wgsl,
   apply_light_wgsl,
@@ -48,6 +49,9 @@ import {
   vertex_output_wgsl,
 } from './chunks/varyings.wgsl.js';
 import {
+  TubeAxisAfter,
+  TubeAxisBefore,
+  TubeEndAfter,
   TubeHidden,
   TubeLinear,
   TubeRadial,
@@ -87,7 +91,7 @@ const fragmentTail = (picked = '') => /* wgsl */ `
         ${apply_light_wgsl}
         ${apply_marker_wgsl}
         #if defined(dRenderVariant_tracing)
-            ${tracing_output_wgsl('normal')}
+            ${tracing_output_wgsl('normal', 'ambientPart')}
         #else
             ${apply_fog_wgsl}
             ${wboit_output_wgsl}
@@ -189,6 +193,11 @@ fn tubeSection(profile: i32, around: i32, sideEnd: bool, w: f32, h: f32) -> Tube
     return section;
 }
 
+fn tubeOverhang(flags: vec4<f32>) -> f32 {
+    // how far a chain goes past a point at its end, by the point's half height and arrow: twice its size
+    return select(2.0 * flags.x, -flags.z, flags.z < 0.0);
+}
+
 fn tubeUnit(v: vec3<f32>) -> vec3<f32> {
     return select(vec3<f32>(0.0, 0.0, 1.0), normalize(v), dot(v, v) > 1e-12);
 }
@@ -223,6 +232,34 @@ fn tubePoint(in: VertexInput, i: i32) -> vec3<f32> {
         let wiggle = 0.0;
     #endif
     return applyWiggle(point, f32(group), wiggle);
+}
+
+/**
+ * From point \`i\`, where the trace goes on straight (\`TubeStraightStart\`, \`TubeStraightEnd\`), to its point beyond, after
+ * it (\`atEnd\`) or before it: a trace of one point holds the one before it
+ */
+fn tubeBeyond(i: i32, atEnd: bool) -> vec3<f32> {
+    let held = read_tTube(i * 3 + 1).xyz;
+    let isStart = (i32(read_tTube(i * 3 + 2).y) & ${TubeStraightStart}) != 0;
+    return select(held, -held, atEnd && isStart);
+}
+
+/** The end of the axis at such a point \`i\`: what the trace next to it goes on to */
+fn tubeAxisEnd(in: VertexInput, i: i32, atEnd: bool) -> vec3<f32> {
+    let beyond = tubeBeyond(i, atEnd);
+    return tubePoint(in, i) + beyond - ${TubeStraightStep.toFixed(1)} * tubeUnit(beyond);
+}
+
+/**
+ * The direction across at such a point \`i\`, which holds none: its neighbor's in its trace (one for all its span, it is
+ * round), of a trace of two points or fewer any
+ */
+fn tubeEndAcross(i: i32, isStart: bool, isEnd: bool) -> vec3<f32> {
+    let j = select(i - 1, i + 1, isStart);
+    if ((isStart && isEnd) || (i32(read_tTube(j * 3 + 2).y) & ${TubeStraightStart | TubeStraightEnd}) != 0) {
+        return vec3<f32>(1.0, 0.0, 0.0);
+    }
+    return read_tTube(j * 3 + 1).xyz;
 }
 
 @vertex
@@ -337,37 +374,37 @@ fn vertexMain(in: VertexInput) -> VertexOutput {
         let startCap = (code & 16) != 0;
         let endCap = (code & 32) != 0;
         var spanT = f32(ring) / ${TubeLinear}.0;
-        // a round cap: the half span next to it in half its rings, the other half a quarter circle beyond the span's end
-        // (\`dome\`: from 0 at the end to 1 at the pole, negative at the start)
-        var dome = 0.0;
-        // how far into the half span next to the cap (to 1 at its end, negative at the start): its rings back by as much
-        // of the cap's radius, the cap's pole at the span's end
-        var domeIn = 0.0;
-        if ((code & ${TubeRoundCaps}) != 0 && around < ${TubeRadial}) {
-            if (endCap && spanT > 0.5) {
-                let u = (spanT - 0.5) * 4.0;
-                spanT = 0.5 + 0.5 * min(u, 1.0);
-                dome = max(u - 1.0, 0.0);
-                domeIn = min(u, 1.0);
-            } else if (startCap && spanT < 0.5) {
-                let u = (0.5 - spanT) * 4.0;
-                spanT = 0.5 - 0.5 * min(u, 1.0);
-                dome = -max(u - 1.0, 0.0);
-                domeIn = -min(u, 1.0);
-            }
+        // a round cap: the span closes to a pole at its end, as half an ellipsoid as long as the span (of caps at both
+        // ends each half of it), its rings by even angles from where it starts (\`domeAngle\` 0) to the pole
+        let domed = (code & ${TubeRoundCaps}) != 0 && around < ${TubeRadial} && (startCap || endCap);
+        var domeAngle = 0.0;
+        // towards the end the cap is at
+        var domeSide = 0.0;
+        if (domed) {
+            // a chain's end has no half beyond its point
+            let spanFrom = select(0.0, 0.5, before == 0);
+            let spanTo = select(1.0, 0.5, after == 0);
+            let both = startCap && endCap;
+            let atStart = startCap && (!endCap || spanT < 0.5);
+            let domeFrom = select(select(spanFrom, spanTo, startCap), 0.5 * (spanFrom + spanTo), both);
+            let domeTo = select(spanTo, spanFrom, atStart);
+            let u = select(select(spanT, 1.0 - spanT, startCap), abs(2.0 * spanT - 1.0), both);
+            domeAngle = u * ${(Math.PI / 2).toFixed(8)};
+            domeSide = select(1.0, -1.0, atStart);
+            spanT = domeFrom + (domeTo - domeFrom) * sin(domeAngle);
         }
         // the trace continued straight beyond the point (a helix along its axis: its ends)
         let straightStart = (code & ${TubeStraightStart}) != 0;
         let straightEnd = (code & ${TubeStraightEnd}) != 0;
         var t = spanT;
-        if (before == 0 && !straightStart) {
+        if (before == 0) {
             t = max(t, 0.5);
         }
-        if (after == 0 && !straightEnd) {
+        if (after == 0) {
             t = min(t, 0.5);
         }
         let firstHalf = t < 0.5;
-        // the half beyond the point where the trace is continued: of no points of its own
+        // the half beyond the point where the trace is continued: not the chain's next points'
         let beyondStart = firstHalf && straightStart;
         let beyondEnd = !firstHalf && straightEnd;
         // the segment of the parameter: from the point before to this one, or from this one to the next
@@ -383,32 +420,67 @@ fn vertexMain(in: VertexInput) -> VertexOutput {
         var p1 = tubePoint(in, ia);
         var p2 = tubePoint(in, ib);
         var p3 = tubePoint(in, select(ib, ib + 1, hasN));
-        if (beyondStart) {
-            // the points before it: away from the next
-            let d = ${TubeStraightStep.toFixed(1)} * tubeUnit(p1 - tubePoint(in, item + 1));
-            p3 = tubePoint(in, item + 1);
-            p2 = p1;
-            p1 = p2 + d;
-            p0 = p1 + d;
-        } else if (beyondEnd) {
-            let d = ${TubeStraightStep.toFixed(1)} * tubeUnit(p1 - tubePoint(in, item - 1));
-            p0 = tubePoint(in, item - 1);
-            p2 = p1 + d;
-            p3 = p2 + d;
-        } else {
-            // a segment next to where the trace is continued: its point beyond
-            if ((i32(read_tTube(ia * 3 + 2).y) & ${TubeStraightStart}) != 0) {
-                p0 = p1 + ${TubeStraightStep.toFixed(1)} * tubeUnit(p1 - p2);
-            }
-            if ((i32(read_tTube(ib * 3 + 2).y) & ${TubeStraightEnd}) != 0) {
-                p3 = p2 + ${TubeStraightStep.toFixed(1)} * tubeUnit(p2 - p1);
-            }
-        }
-        // the points' sizes and profiles mixed along the segment, the span's own up to a cap: there the neighbor is
-        // another kind, and the ring is not shared
-        let own = select(endCap, startCap, firstHalf);
         let flagsA = read_tTube(ia * 3 + 2);
         let flagsB = read_tTube(ib * 3 + 2);
+        if (beyondStart) {
+            let beyond = tubeBeyond(item, false);
+            p3 = p1 - beyond;
+            if (!straightEnd) {
+                p3 = tubePoint(in, item + 1);
+            }
+            p2 = p1;
+            p1 = p2 + beyond;
+            p0 = p1 + ${TubeStraightStep.toFixed(1)} * tubeUnit(beyond);
+        } else if (beyondEnd) {
+            let beyond = tubeBeyond(item, true);
+            p0 = p1 - beyond;
+            if (!straightStart) {
+                p0 = tubePoint(in, item - 1);
+            }
+            p2 = p1 + beyond;
+            p3 = p2 + ${TubeStraightStep.toFixed(1)} * tubeUnit(beyond);
+        } else {
+            let codeA = i32(flagsA.y);
+            let codeB = i32(flagsB.y);
+            // a segment next to where the trace is continued: its point beyond
+            if ((codeA & ${TubeStraightStart}) != 0) {
+                p0 = p1 + tubeBeyond(ia, false);
+            }
+            if ((codeB & ${TubeStraightEnd}) != 0) {
+                p3 = p2 + tubeBeyond(ib, true);
+            }
+            // next to a helix along its axis: as far beyond the axis' end as from here to it, the span's end on it
+            if ((codeA & ${TubeAxisAfter}) != 0) {
+                p2 = 2.0 * tubeAxisEnd(in, ib, false) - p1;
+                p3 = 2.0 * p2 - p1;
+            }
+            // (a chain's last point: no segment, both its points the same)
+            if (hasB && (codeB & ${TubeAxisBefore}) != 0) {
+                p1 = 2.0 * tubeAxisEnd(in, ia, true) - p2;
+                p0 = 2.0 * p1 - p2;
+            }
+            // the segment before or after that one
+            if ((codeA & ${TubeAxisBefore}) != 0) {
+                p0 = 2.0 * tubeAxisEnd(in, ia - 1, true) - p1;
+            }
+            if ((codeB & ${TubeAxisAfter}) != 0) {
+                p3 = 2.0 * tubeAxisEnd(in, ib + 1, false) - p2;
+            }
+        }
+        // the points' sizes and profiles mixed along the segment. Up to a cap the span's own profile: there the
+        // neighbor is another kind, and the ring is not shared; its size on to the neighbor's (by how far either goes
+        // past its point, twice its size), an arrow's width its own
+        let own = select(endCap, startCap, firstHalf);
+        var flagsTo = select(flagsB, flagsA, firstHalf);
+        if (beyondStart && before >= 1) {
+            flagsTo = read_tTube((item - 1) * 3 + 2);
+        } else if (beyondEnd && after >= 1) {
+            flagsTo = read_tTube((item + 1) * 3 + 2);
+        }
+        let sizeTo = select(1.0, tubeOverhang(flagsTo) / max(tubeOverhang(pointFlags), 1e-6), own);
+        let widthTo = select(sizeTo, 1.0, pointFlags.z > 0.0);
+        let scaleA = select(vec2<f32>(1.0), vec2<f32>(widthTo, sizeTo), firstHalf);
+        let scaleB = select(vec2<f32>(widthTo, sizeTo), vec2<f32>(1.0), firstHalf);
         // the span's own tension, towards a cap the standard one (a helix eased into what it meets): the same from
         // either span at the ring two share
         let capTension = select(pointFlags.w, 0.5, select(endCap, startCap, firstHalf));
@@ -427,32 +499,37 @@ fn vertexMain(in: VertexInput) -> VertexOutput {
         let spanLength = length(tangent);
         tangent = select(vec3<f32>(0.0, 0.0, 1.0), normalize(tangent), dot(tangent, tangent) > 1e-12);
         // the direction across: the span's own halfway from the point before, the next span's halfway to the next point
-        let dirNext = read_tTube(select(item, item + 1, after >= 1 && !straightEnd) * 3 + 1).xyz;
+        // (one for the whole span where the next point holds none)
+        let hasNext = after >= 1 && !straightEnd && (code & ${TubeAxisAfter | TubeEndAfter}) == 0;
+        var dirHere = pointFrame.xyz;
+        if (straightStart || straightEnd) {
+            dirHere = tubeEndAcross(item, straightStart, straightEnd);
+        }
+        let dirNext = select(dirHere, read_tTube(select(item, item + 1, hasNext) * 3 + 1).xyz, hasNext);
         // turned by the angle between them, evenly
-        let hasNext = after >= 1 && !straightEnd;
-        let dirDot = clamp(dot(pointFrame.xyz, dirNext), -1.0, 1.0);
-        var across = mix(pointFrame.xyz, dirNext, t);
+        let dirDot = clamp(dot(dirHere, dirNext), -1.0, 1.0);
+        var across = mix(dirHere, dirNext, t);
         let chordIn = select(p1 - p0, p2 - p1, firstHalf);
         let chordOut = select(p2 - p1, p3 - p2, firstHalf);
-        let midAcross = tubeUnit(pointFrame.xyz + dirNext);
+        let midAcross = tubeUnit(dirHere + dirNext);
         let midAlong = dot(midAcross, tubeUnit(tubeUnit(chordIn) + tubeUnit(chordOut)));
         if (hasNext && dot(chordIn, chordIn) > 1e-12 && midAlong * midAlong > ${TubeTightTurn}) {
             // a tight turn whose directions across pass by the curve's own between them, what is left across it
             // snapping around: both turned along with the curve to here, then one into the other, evenly around it
-            let alongHere = tubeAlong(chordIn, pointFrame.xyz);
+            let alongHere = tubeAlong(chordIn, dirHere);
             let alongNext = tubeAlong(chordOut, dirNext);
             // a profile is the same turned half around: towards the nearer of the two, one for the whole span
-            let nextSide = select(1.0, -1.0, dot(tubeTransport(pointFrame.xyz, alongHere, alongNext), dirNext) < 0.0);
-            let acrossHere = tubeTransport(pointFrame.xyz, alongHere, tangent);
+            let nextSide = select(1.0, -1.0, dot(tubeTransport(dirHere, alongHere, alongNext), dirNext) < 0.0);
+            let acrossHere = tubeTransport(dirHere, alongHere, tangent);
             let acrossNext = nextSide * tubeTransport(dirNext, alongNext, tangent);
             let acrossSide = cross(tangent, acrossHere);
             let angle = t * atan2(dot(acrossSide, acrossNext), dot(acrossHere, acrossNext));
             across = acrossHere * cos(angle) + acrossSide * sin(angle);
         } else {
-            let dirOff = dirNext - pointFrame.xyz * dirDot;
+            let dirOff = dirNext - dirHere * dirDot;
             if (dirDot < 0.9995 && dot(dirOff, dirOff) > 1e-12) {
                 let angle = acos(dirDot) * t;
-                across = pointFrame.xyz * cos(angle) + normalize(dirOff) * sin(angle);
+                across = dirHere * cos(angle) + normalize(dirOff) * sin(angle);
             }
         }
         across -= tangent * dot(across, tangent);
@@ -464,8 +541,8 @@ fn vertexMain(in: VertexInput) -> VertexOutput {
         // a profile turned a quarter (4 more): its width along the binormal
         let profileA = (i32(shapeA.y) >> 6) & 7;
         let profileB = (i32(shapeB.y) >> 6) & 7;
-        var sectionA = tubeSection(profileA % 4, around, sideEnd, sizeA, shapeA.x);
-        var sectionB = tubeSection(profileB % 4, around, sideEnd, sizeB, shapeB.x);
+        var sectionA = tubeSection(profileA % 4, around, sideEnd, sizeA * scaleA.x, shapeA.x * scaleA.y);
+        var sectionB = tubeSection(profileB % 4, around, sideEnd, sizeB * scaleB.x, shapeB.x * scaleB.y);
         // a round profile at a coarser grid as wide as at the finest drawn on average: the level's scale (a draw of
         // levels, \`getTubeWidthScale\`; flat sides and corners as they are)
         let tubeLod = uDraw.uLod;
@@ -488,43 +565,51 @@ fn vertexMain(in: VertexInput) -> VertexOutput {
         }
         var offset = mix(sectionA.offset, sectionB.offset, s);
         let sectionNormal = normalize(mix(sectionA.normal, sectionB.normal, s));
-        // an arrow: its width by the factor at the span's start, to nothing at its end
+        // an arrow: its width by the factor at the span's start, to nothing at its end (of a chain's first or last point
+        // half a span)
         tubeDir = sectionNormal.x * across + sectionNormal.y * binormal;
         if (pointFlags.z > 0.0) {
-            offset.x *= pointFlags.z * (1.0 - spanT);
+            let arrowRate = select(1.0, 2.0, before == 0 || after == 0);
+            offset.x *= pointFlags.z * clamp((select(1.0, 0.5, after == 0) - spanT) * arrowRate, 0.0, 1.0);
             // its sides lean forward by the taper: the width lost over the span's length
-            let taper = pointFlags.z * pointFrame.w / max(spanLength, 1e-6);
+            let taper = arrowRate * pointFlags.z * pointFrame.w / max(spanLength, 1e-6);
             tubeDir = normalize(tubeDir + tangent * abs(sectionNormal.x) * taper);
         }
         tubeFlat = mix(sectionA.flatness, sectionB.flatness, s);
-        // a round cap's ring: of the sphere of the profile's size, beyond the end along the curve there
-        var domeShift = vec3<f32>(0.0);
-        if (domeIn != 0.0) {
-            let angle = abs(dome) * ${(Math.PI / 2).toFixed(8)};
-            let axis = tangent * sign(domeIn);
-            offset *= cos(angle);
-            domeShift = axis * (0.5 * (pointFrame.w + pointFlags.x) * (sin(angle) - abs(domeIn)));
-            tubeDir = normalize(tubeDir * cos(angle) + axis * sin(angle));
+        // how far a chain goes past its end's point: twice the height, or what the point says
+        let overhang = tubeOverhang(pointFlags);
+        // a round cap's ring: its share of the profile, and by as much its normal from the pole's towards the profile's
+        // (as a built tube's, \`addTube\`: eased in where the cap starts)
+        if (domed) {
+            let share = cos(domeAngle);
+            offset *= share;
+            let lean = share * ${(Math.PI / 2).toFixed(8)};
+            tubeDir = normalize(tubeDir * sin(lean) + tangent * (domeSide * cos(lean)));
         }
         // a cap: the ring closed to its middle, flat
         if (gridRing == 0 && startCap) {
             offset = vec2<f32>(0.0);
             tubeDir = -tangent;
             // a round cap's pole: its fan of no area
-            tubeCap = select(1.0, 0.0, dome != 0.0);
+            tubeCap = select(1.0, 0.0, domed);
         } else if (gridRing == ${TubeLinear + 2} && endCap) {
             offset = vec2<f32>(0.0);
             tubeDir = tangent;
-            tubeCap = select(1.0, 0.0, dome != 0.0);
+            tubeCap = select(1.0, 0.0, domed);
         }
-        // a chain's end: its last ring out by twice the height, along the curve there
-        if (before == 0 && spanT <= 0.5 && !straightStart) {
-            curve -= tangent * (2.0 * pointFlags.x);
-        } else if (after == 0 && spanT >= 0.5 && !straightEnd) {
-            curve += tangent * (2.0 * pointFlags.x);
+        // a chain's end: its last ring out by that, along the curve there; a round cap's rings by their share of it
+        if (domed) {
+            if (select(after == 0, before == 0, domeSide < 0.0)) {
+                curve += tangent * (domeSide * overhang * sin(domeAngle));
+            }
+        } else if (before == 0 && spanT <= 0.5) {
+            curve -= tangent * overhang;
+        } else if (after == 0 && spanT >= 0.5) {
+            curve += tangent * overhang;
         }
-        tubePosition = curve + domeShift + offset.x * across + offset.y * binormal;
-        // a chain of one point: a sphere of twice the height, the rings its circles from pole to pole
+        tubePosition = curve + offset.x * across + offset.y * binormal;
+        // a chain of one point: a sphere, as far around it as a chain goes past its end, the rings its circles from pole
+        // to pole
         if (before == 0 && after == 0) {
             let polar = ${Math.PI.toFixed(8)} * f32(ring) / ${TubeLinear}.0;
             // a corner's: from the eighth turn, by the quarter
@@ -534,7 +619,7 @@ fn vertexMain(in: VertexInput) -> VertexOutput {
                 around >= ${TubeRadial},
             );
             tubeDir = -cos(polar) * tangent + sin(polar) * (cos(azimuth) * across + sin(azimuth) * binormal);
-            tubePosition = p1 + tubeDir * (2.0 * pointFlags.x);
+            tubePosition = p1 + tubeDir * overhang;
             tubeFlat = 0.0;
             tubeCap = 0.0;
         }
@@ -576,6 +661,7 @@ fn fragmentMain(in: VertexOutput, @builtin(front_facing) frontFacing: bool) -> F
     // derivatives in uniform control flow
     let fdx = dpdx(in.vViewPosition);
     let fdy = dpdy(in.vViewPosition);
+    ${mesh_normal_change_wgsl('in.vTubeNormal.xyz')}
     // a triangle of a flat strip: the same at its corners (a finer grid's has it along an edge at most)
     let stripChange = fwidth(in.vTubeNormal.w);
     let strip = in.vTubeNormal.w > 0.999 && stripChange < 1e-5;
@@ -628,11 +714,12 @@ fn fragmentMain(in: VertexOutput, @builtin(front_facing) frontFacing: bool) -> F
     }
     var normal = -normalize(in.vTubeNormal.xyz) * select(-1.0, 1.0, outward);
     // its face's normal for a flat strip (its two vertices' around are opposite, in its plane or, twisted, mixed to any
-    // other), and where the vertices' are far off it (a fold)
+    // other), a plank's sides and a cap. Never by how far the vertices' are off it: a flat ellipse's are, at a coarse
+    // grid, and the pixels one way and the other drew lines along a helix's edges
     let faceNormal = normalize(cross(fdx, fdy));
-    // and a cap's: flat
-    if (strip || in.vTubeFace.y > 0.5 || in.vTubeFace.x > 1.5 || abs(dot(faceNormal, normal)) < 0.5) {
+    if (strip || in.vTubeFace.y > 0.5 || in.vTubeFace.x > 1.5) {
         normal = faceNormal;
+        ${flat_normal_change_wgsl}
     }
     #if defined(dFlatShaded)
         normal = faceNormal;

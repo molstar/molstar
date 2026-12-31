@@ -14,7 +14,7 @@ import { ParamDefinition as PD } from '@molstar/core/util/param-definition';
 import { Color } from '@molstar/core/util/color';
 import { Mat4, Vec3 } from '@molstar/core/math/linear-algebra';
 import { PostprocessingParams, type PostprocessingProps } from '@molstar/graphics/canvas3d/passes/postprocessing';
-import type { IlluminationProps } from '@molstar/graphics/canvas3d/passes/illumination';
+import { IlluminationParams, type IlluminationProps } from '@molstar/graphics/canvas3d/passes/illumination';
 import { ImageParams, type ImageProps } from '@molstar/graphics/canvas3d/passes/image';
 import { ClipGhostParams } from '@molstar/graphics/canvas3d/passes/clip-ghost';
 import type { HeadlessPluginContext } from '@molstar/engine-headless/context';
@@ -133,9 +133,21 @@ interface Case {
   readonly background?: number;
   /** the guard band on (`ImageParams.guardBand`, `auto`): the tiles on the frame's edges render past it */
   readonly guardBand?: boolean;
-  /** illumination on (its quality fixed by the iteration in an image), with these props */
+  /** illumination on (at full quality in an image, whatever the frame times), with these props */
   readonly illumination?: Partial<IlluminationProps>;
 }
+
+/**
+ * Illumination with long rays: past the tile the context's coarser cells tell where one is looked at, elsewhere than in
+ * the whole frame: its noise is another, that of 512 rays a level or two. The pixels off by more than 2 are 0.1%, 0.3%
+ * with the lights' shadows, 4 and 13 on a line; with none of the context's cells, or its looks not in the context, 1.9%
+ * and more, 34 and more
+ */
+const LongRays: Pick<Case, 'levels' | 'pixels' | 'line'> = {
+  levels: [2, "the light's noise"],
+  pixels: [0.005, "the light's noise"],
+  line: [20, "the light's noise, scattered"],
+};
 
 const Cases: Case[] = [
   { name: 'no effects' },
@@ -317,16 +329,22 @@ const Cases: Case[] = [
   {
     // the noise the frame's pixels', the quality the iteration's (32 iterations, the default); its denoise within the
     // overlap, its paths (their reach bounded at the near plane) past the tile reading the frame's context's tracing
-    // input: short rays, most within the tile
+    // input: short rays, most within the tile (the lights' rays in a case of their own)
     name: 'illumination',
-    illumination: { maxIterations: 5, rayDistance: 4 },
+    illumination: { maxIterations: 5, rayDistance: 4, shadowEnable: false },
     line: [6, "a ray's hit tested against the context's coarser input: a pixel's sample off, scattered"],
   },
   {
     // long rays (the default distance): many past the tile
     name: 'illumination, past the tile',
-    illumination: { maxIterations: 5, rayDistance: 256 },
-    line: [6, "a ray's hit tested against the context's coarser input: a pixel's sample off, scattered"],
+    illumination: { maxIterations: 5, rayDistance: 256, shadowEnable: false },
+    ...LongRays,
+  },
+  {
+    // the lights' rays as well
+    name: 'illumination, shadows of the lights',
+    illumination: { maxIterations: 5, rayDistance: 256, shadowEnable: true },
+    ...LongRays,
   },
   {
     // bloom's coarser levels gathered by a first pass over the tiles, which traces one iteration (bloom reads the
@@ -402,7 +420,7 @@ describe.skipIf(!WebGPU.module)('a tiled image equals the whole frame (WebGPU)',
     pass.setProps({
       multiSample: { ...pass.props.multiSample, mode: 'off' },
       postprocessing: PD.merge(PostprocessingParams, pass.props.postprocessing, { ...Plain, ...c.postprocessing }),
-      illumination: { ...pass.props.illumination, enabled: !!c.illumination, ...c.illumination },
+      illumination: { ...PD.getDefaultValues(IlluminationParams), enabled: !!c.illumination, ...c.illumination },
       guardBand: { name: c.guardBand ? 'auto' : 'off', params: {} },
       volumeResolutionScale: c.image?.volumeResolutionScale ?? ImageParams.volumeResolutionScale.defaultValue,
       clipGhost: c.image?.clipGhost ?? { name: 'off', params: {} },

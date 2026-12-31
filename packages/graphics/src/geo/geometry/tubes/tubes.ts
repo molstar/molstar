@@ -56,8 +56,10 @@ export interface Tubes {
    * direction across the tube halfway from the point before (the frame's normal there) and half the width along it;
    * half the height (across both); the points of its chain before it (up to 2, 2 bits) and after (2 bits), whether
    * its span has a cap at its start (16) and end (32), the profile (`TubeProfile`, from 64) and whether it is held
-   * for its neighbors alone (`TubeHidden`); a sheet arrow's factor of the width (0: none); the tension of the curve
-   * there. Consecutive points are a chain's consecutive points
+   * for its neighbors alone (`TubeHidden`); a sheet arrow's factor of the width (0: none; negative: how far the tube
+   * goes past the point at its chain's end, else twice the height); the tension of the curve there. A point where the
+   * trace goes on straight (`TubeStraightStart`, `TubeStraightEnd`) holds the offset to its point beyond in place of
+   * the direction. Consecutive points are a chain's consecutive points
    */
   readonly pointData: ValueCell<DataArray<Float32Array>>;
   /**
@@ -202,7 +204,9 @@ export namespace Tubes {
     for (let i = 0; i < tubes.pointCount; ++i) {
       const o = i * TubeStride + 4;
       Vec3.fromArray(d, data.array, o);
-      Vec3.transformDirection(d, d, t);
+      // as long as it was: an offset to a point beyond is no unit vector (`TubeStraightStart`)
+      const length = Vec3.magnitude(d);
+      Vec3.scale(d, Vec3.transformDirection(d, d, t), length);
       Vec3.toArray(d, data.array, o);
     }
     ValueCell.update(tubes.pointData, data);

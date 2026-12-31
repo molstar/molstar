@@ -7,7 +7,7 @@
 
 // @module-tag medium
 
-import { describe, expect, it } from 'vitest';
+import { describe, expect, it, vi } from 'vitest';
 import { Mat4, Vec3 } from '@molstar/core/math/linear-algebra';
 import { now } from '@molstar/core/util/now';
 import { Color } from '@molstar/core/util/color';
@@ -17,6 +17,7 @@ import { CasParams } from '@molstar/graphics/canvas3d/passes/cas';
 import { DofParams } from '@molstar/graphics/canvas3d/passes/dof';
 import { OutlineParams } from '@molstar/graphics/canvas3d/passes/outline';
 import { ShadowParams } from '@molstar/graphics/canvas3d/passes/shadow';
+import { TraceQuality } from '@molstar/graphics/canvas3d/passes/trace-quality';
 import { AntialiasingEffect } from '@molstar/graphics/canvas3d/effects/antialiasing';
 import { OcclusionProducer } from '@molstar/graphics/canvas3d/effects/occlusion';
 import { ParamDefinition as PD } from '@molstar/core/util/param-definition';
@@ -237,6 +238,40 @@ describe.skipIf(!WebGPU.module)('two canvases on one context', () => {
       shared.plugin.dispose();
       aloneA.plugin.dispose();
       aloneB.plugin.dispose();
+    }
+  });
+
+  it('trace each at the quality its iterations have time for', async () => {
+    const shared = await createPlugin();
+    const { canvas3d, canvas3dContext } = shared.plugin;
+    const sharedB = Canvas3D.create(canvas3dContext!, canvas3d!.props, {}, { effects: DefaultCanvasEffects });
+    sharedB.add(shared.repr);
+    sharedB.commit(true);
+    try {
+      const canvases = [canvas3d!, sharedB];
+      // (each iteration draws its input again, the pass's being the other's)
+      for (const canvas of canvases) {
+        const { illumination } = canvas.props;
+        const props = { enabled: true, targetFps: 1e-3, rendersPerFrame: [1, 4] as [number, number], steps: 4 };
+        canvas.setProps({ illumination: { ...illumination, ...props } });
+        canvas.requestCameraReset({ durationMs: 0 });
+      }
+      const next = vi.spyOn(TraceQuality.prototype, 'next');
+      let time = now();
+      for (let i = 0; i < 24; ++i) {
+        for (const canvas of canvases) {
+          canvas.tick((time += 20) as now.Timestamp, { isSynchronous: true });
+          await shared.graphics.resources.pending.whenReady();
+          await shared.graphics.waitForGpuCommandsComplete();
+          await new Promise((resolve) => setImmediate(resolve));
+        }
+      }
+      const rays = next.mock.results.slice(-2).map((r) => r.value.rendersPerFrame);
+      expect(new Set(next.mock.contexts.slice(-2)).size).toBe(2);
+      expect(rays).toEqual([4, 4]);
+    } finally {
+      sharedB.dispose();
+      shared.plugin.dispose();
     }
   });
 

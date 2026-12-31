@@ -43,7 +43,11 @@ export class FrameRequests {
   }
 
   get isPending() {
-    return this.scene || this.output || this.followUp;
+    return this.isScenePending || this.output;
+  }
+
+  get isScenePending() {
+    return this.scene || this.followUp;
   }
 
   /** as a tick draws: whether the scene is drawn, `isChanged` where the tick found that itself */

@@ -51,10 +51,10 @@ vec3 positionAt(const in vec2 uv) {
 }
 
 void main(void) {
-    // the full-size uv of this pixel of the target (half the size, or the full), at the centre of the first full-size
-    // pixel it covers (\`uSampleShift\`): at half the size its centre falls between four, the one a read takes there
-    // decided by rounding, which a tile's size changes
-    vec2 uv = (gl_FragCoord.xy + uSampleShift) * uOutSizeInv;
+    // the full-size uv of this pixel of the target (half the size, or the full; the view from its first), at the centre
+    // of the first full-size pixel it covers (\`uSampleShift\`): at half the size its centre falls between four, the one
+    // a read takes there decided by rounding, which a tile's size changes
+    vec2 uv = uBounds.xy + (gl_FragCoord.xy + uSampleShift) * uOutSizeInv;
     float depth = getDepth(uv);
     // the background (the far plane, depth is reversed): nothing lit, at the far plane for the upsampling
     if (depth == 0.0) {

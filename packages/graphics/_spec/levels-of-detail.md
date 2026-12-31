@@ -111,7 +111,8 @@ and, for a particle target, of the copies near the view alone (`repr/particles/r
   `coverage`, `check`) tells an app what a frame shows by distance. Why: ranges written by hand meet only by the exact
   rule above, and nothing checked it. Held on the frame by a test of each target kind, on the store and off it. A
   particle list's layers by the plugin's `setParticleLayers` (`state/helpers/particle-layers.ts`: its layers updated in
-  place, their copies drawn until the new are), Automatic Detail's hand-over by `handOver`.
+  place, their copies drawn until the new are; calls for one list one after another, as each looks for the layers the
+  one before made), Automatic Detail's hand-over by `handOver`.
 - **A layer's fallback for a target shows where no other layer draws the target itself** (`structure.fallbackLod`, in
   the unit of `lod`; `getParticleLayerBands` gives it, `VisualBands.without`): what a cartoon draws without a trace (its
   atoms as spacefill, `fallbackSize` their radius factor), ball & stick without atoms (beads), both of shapes and
@@ -130,6 +131,11 @@ and, for a particle target, of the copies near the view alone (`repr/particles/r
   with templates: flattened it is billions of atoms; the page store draws its spheres. The canvas is the app's to set
   (the viewer's `particle-packs.ts`: occlusion by many scales, no far clipping, `occluderOpticalDepth` 12, as 5 leaves
   pixels of the background between dense layers up close). Why: a list's look does not change a scene's settings.
+- **A list's first layers are shown one before the others** (`ParticleLayersSpec.first`; Automatic Detail's its
+  surface): made and drawn alone, then the others in one update. Only where the list has none yet: layers there already
+  are set together, their ranges meet only so. A layer is found again by its number, a tag of its cell, not by the
+  tree's order. Why: nothing of a large list was seen till its last layer was made. Two updates, not a transaction: that
+  takes all layers back where one fails.
 - **A particle target fades its range by the copy** (`lodFadeBy` `instance`, its default: `dLodFadeInstance`, the
   instance's bounding sphere's center taken in the vertex stage, `lod_instance_distance_wgsl`) in meshes, tubes, spheres
   and cylinders; other kinds and `fragment` by the fragment's. Why: a copy's visuals at different depths (a cartoon
@@ -228,9 +234,11 @@ and, for a particle target, of the copies near the view alone (`repr/particles/r
 
 - **An image's view is primed, then drawn once** (`ImagePass.primeLevels`): told what it wants with nothing drawn
   (`Renderer.primeView`), again once that is made (`Scene.whenViewMade`), till nothing is left to make; then the image's
-  renders, once. Within `ImageWaitTimes.levelsMs` and `MaxPrimes` primes; past them it is of what is made then. Why: an
-  image is one frame, read once; a frame of the canvas is followed by others that draw what was made, an image is not.
-  And a render is the costly part (illumination traces it): rendering till settled would draw it for nothing.
+  renders, once. Within `MaxPrimes` primes and `ImageWaitTimes.levelsMs`, counted from the last surface made
+  (`Scene.getViewMadeCount`); past them it is of what is made then. Why from the last: made in turns (§6) a view of many
+  surfaces takes long and is getting there, a limit from the start would cut it off. Why: an image is one frame, read
+  once; a frame of the canvas is followed by others that draw what was made, an image is not. And a render is the costly
+  part (illumination traces it): rendering till settled would draw it for nothing.
 - **The whole frame's view is primed**, a tiled image's once, not a tile's; **an image's renders tell nothing**
   (`Renderer.setStillViews`, `LodView.still`). Why: a tile's part of the view told last would have what the other tiles
   want let go over the memory (§4), and a near region's level turned off (§2).
@@ -252,7 +260,9 @@ and, for a particle target, of the copies near the view alone (`repr/particles/r
   `MergedWants.holdFinest`): every item of the visible structures made at its finest and kept over the memory (§4) till
   released, what views tell meanwhile adding nothing coarser. Why: a file is looked at from anywhere; what a view had
   made leaves the rest of it coarse. At a quality by the structure's size, the level the whole affords, what it is
-  without levels (a surface's coarsest). Nor of particle targets: written at the finest made.
+  without levels (a surface's coarsest). Of particle targets the cartoons drawn as meshes too, each copy once: a far
+  object its near one draws is left out (`finestValues`), and what an update meanwhile brings is made too. Their
+  surfaces made on the CPU are written at the finest made.
 - **A structure's cartoon is drawn from control points where the backend can** (`tryUseGpu`, WebGPU), as a target's; the
   rules of this section on cartoons are the built mesh's (WebGL, `tryUseGpu` off). Why: no mesh to make or hold, its
   levels a grid's choice each frame. With levels at a quality by the structure's size its finest grid is a medium
@@ -324,9 +334,36 @@ and, for a particle target, of the copies near the view alone (`repr/particles/r
     far, made every surface at load (yeast: 54 s); the far object laid out again per target made would copy its millions
     of copies each time. A near surface is of the copies within a region of the view alone (`near-copies.ts`), by bucket
     of the distance it is made from, and of the levels from the finest a copy wants on (`getNearProps`); the near
-    surfaces merge in chunks of `NearChunkTargets` (64). Letting go waits for the frame's end: the cull tells its wants
-    while drawing. Why: a cell in perspective has millions of copies near, most a few pixels across; every surface's
-    finest, or one object of them all merged again per batch, ran out of the JS heap.
+    surfaces merge in chunks of `NearChunkTargets` (64) and `NearChunkBytes` (32 MB, their copies' too). Letting go
+    waits for the frame's end: the cull tells its wants while drawing. Why: a cell in perspective has millions of copies
+    near, most a few pixels across; every surface's finest, or one object of them all merged again per batch, ran out of
+    the JS heap.
+  - **They are made in turns, the nearest target first** (`makeFar`): a turn is an update of the representation of its
+    own, one target at least, about 30 ms (`TargetBatchTimes.turnMs`); what no view asked for in a while is dropped
+    unmade. Why an update of its own, not pauses in one: other updates (a theme, a clip, a region) wait in the same
+    queue and take their turn between. Why at all: made in one go, a jump into a cell blocked the page for 22 s.
+  - **An update of the list leaves none made and not drawn** (`endUpdate`): what is made till then is drawn with it, its
+    octahedra off. Why: the state between a surface made and its group merged is this stage's alone; left to the next
+    turn, targets were drawn twice, or objects of a list gone. Letting go is a task of the queue too, never amid an
+    update.
+  - **An update's far-only targets are found apart from the ones before** (`farNext`), theirs once it ends well. Why:
+    one that fails midway leaves what was drawn, which is let go and made again by the targets before; by the few found
+    till the failure, all near surfaces were let go with nothing standing in.
+  - **While one waits for what is wanted, and a second after, nothing wanted or made is dropped** (`whenFarMade`),
+    whatever the memory. Why: an image tells its view once, the canvas its own at each frame; the image's were dropped
+    as not asked for in a while, made again at each prime and never all there. But what an export held and gave up is
+    made no further, whoever waits.
+  - **A target whose surface fails is left as it is drawn** till the list's next update, the others made, the error
+    logged. Why: one bad molecule is not to fail an image or an export.
+  - **What is made is drawn at intervals** (`FarDrawMs` for a target drawn far till then, `FarRefineMs` for one made
+    finer). Why: a chunk is merged again whole at each draw; drawn a surface at a time that was most of the work.
+  - **A cartoon drawn as a mesh is made so too** (no WebGPU, `isFarOnlyTarget`): its far object is its coarsest grid
+    (`CartoonMeshPart` `'far'`), standing in till a near one, of the grids from the wanted one on (`TargetNearLevel`),
+    is made, a quarter ahead of where it is wanted (`CartoonMakeAhead`); within `lodNearMemory` as the surfaces. It is
+    of all the target's copies, not of a region's. Why: a view that jumps draws no copy missing, and the copies of
+    molecules with a trace are few beside a cell's lipids. Without a backend, with one grid or without levels it is made
+    whole at load. Why: a whole view draws no cartoon, and their meshes at every grid were 12 of 15 s of a load. Why the
+    far stage, not levels each a visual of its own: a level's object merges all its meshes again for each one made.
 - **A template copy's coarse level by halvings of its spacing** (`getSpacingHalvings`, `spacingHalvings` in WGSL): level
   `l`, of a spacing its template's times `2^l`, from where that spacing is `PagedCoarsePixels` pixels (4: a level's
   spacing, not its error; a tolerance to tune, nothing depends on its value); none under `getLodBase` (an atom the pixel
@@ -479,24 +516,24 @@ A particle list drawn by its targets (the `target` representation) has its optio
 list**: spheres here and surfaces there are two representations, each of its own list. An option of another kind than
 the type drawn changes nothing.
 
-| Option              | In          | Draws                 | What it sets                                                                                                                              | Default    | Off        |
-| ------------------- | ----------- | --------------------- | ----------------------------------------------------------------------------------------------------------------------------------------- | ---------- | ---------- |
-| `lodPixelSize`      | props       | `spacefill`           | CSS pixels a finer level's sphere is across where the next starts; larger: coarser                                                        | 3          | 0          |
-| `lodStrideStep`     | `structure` | `spacefill`           | a level has every this-many-th sphere of the finer one (§7)                                                                               | 7          | -          |
-| `lodOvercover`      | `structure` | `spacefill`           | how far a level's spheres grow past keeping the volume, 0 to 1                                                                            | 0          | 0          |
-| `lodTolerance`      | `structure` | surfaces, `cartoon`   | pixels a level may be off the finest where it starts; larger: coarser                                                                     | 4          | 0: 1 level |
-| `lodFarPixels`      | `structure` | surfaces, `cartoon`   | pixels a target's bounding radius covers where it becomes one octahedron (§6)                                                             | 6          | -          |
-| `lodFade`           | `structure` | surfaces, `cartoon`   | the share of a level's start it is dithered in over (§1)                                                                                  | 0.1        | 0          |
-| `lodFadeBy`         | props       | all                   | levels' bands and the `lod` range by the copy (`instance`; the range in meshes, tubes, spheres, cylinders) or by `fragment` (`group` too) | `instance` | -          |
-| `*LodMemory`        | `structure` | surfaces, GPU         | MiB of a type's finer levels kept (§4): `blob`, `gaussian`, `molecular`                                                                   | 256        | 0: all     |
-| `lodNearMemory`     | `structure` | surfaces, CPU         | MiB of the surfaces made for near copies kept                                                                                             | 256        | 0: all     |
-| `cartoonLodMemory`  | `structure` | `cartoon`             | MiB of a grid's shared indices; a target of more points starts at a coarser grid                                                          | 32         | 0: all     |
-| `gpuCulling`        | props       | all                   | who culls and picks the levels, not which: `auto`, `true`, `false`                                                                        | `auto`     | `false`    |
-| `pageStore`         | props       | all                   | whether the GPU's page store draws the list, not at which levels                                                                          | `auto`     | -          |
-| `lod`               | props       | any representation    | the range it is drawn in as a whole: min, max, overlap in `lodUnit` (§1), no level                                                        | 0, 0, 0    | 0, 0, 0    |
-| `lodUnit`           | props       | all                   | what `lod` counts in: Å from the camera plane, or by size on screen Å a pixel, the overlap a share (§1)                                   | `distance` | -          |
-| `colorLevels`       | `structure` | all but blob surfaces | colors by a target's atoms or residues near the camera, each `until` a size on screen (§10)                                               | none       | none       |
-| `colorLevelOverlap` | `structure` | with `colorLevels`    | the share of a level's `until` it mixes with the next over                                                                                | 0.25       | 0          |
+| Option              | In          | Draws                  | What it sets                                                                                                                              | Default    | Off        |
+| ------------------- | ----------- | ---------------------- | ----------------------------------------------------------------------------------------------------------------------------------------- | ---------- | ---------- |
+| `lodPixelSize`      | props       | `spacefill`            | CSS pixels a finer level's sphere is across where the next starts; larger: coarser                                                        | 3          | 0          |
+| `lodStrideStep`     | `structure` | `spacefill`            | a level has every this-many-th sphere of the finer one (§7)                                                                               | 7          | -          |
+| `lodOvercover`      | `structure` | `spacefill`            | how far a level's spheres grow past keeping the volume, 0 to 1                                                                            | 0          | 0          |
+| `lodTolerance`      | `structure` | surfaces, `cartoon`    | pixels a level may be off the finest where it starts; larger: coarser                                                                     | 4          | 0: 1 level |
+| `lodFarPixels`      | `structure` | surfaces, `cartoon`    | pixels a target's bounding radius covers where it becomes one octahedron (§6)                                                             | 6          | -          |
+| `lodFade`           | `structure` | surfaces, `cartoon`    | the share of a level's start it is dithered in over (§1)                                                                                  | 0.1        | 0          |
+| `lodFadeBy`         | props       | all                    | levels' bands and the `lod` range by the copy (`instance`; the range in meshes, tubes, spheres, cylinders) or by `fragment` (`group` too) | `instance` | -          |
+| `*LodMemory`        | `structure` | surfaces, GPU          | MiB of a type's finer levels kept (§4): `blob`, `gaussian`, `molecular`                                                                   | 256        | 0: all     |
+| `lodNearMemory`     | `structure` | surfaces, cartoon, CPU | MiB of the meshes made for near copies kept                                                                                               | 256        | 0: all     |
+| `cartoonLodMemory`  | `structure` | `cartoon`              | MiB of a grid's shared indices; a target of more points starts at a coarser grid                                                          | 32         | 0: all     |
+| `gpuCulling`        | props       | all                    | who culls and picks the levels, not which: `auto`, `true`, `false`                                                                        | `auto`     | `false`    |
+| `pageStore`         | props       | all                    | whether the GPU's page store draws the list, not at which levels                                                                          | `auto`     | -          |
+| `lod`               | props       | any representation     | the range it is drawn in as a whole: min, max, overlap in `lodUnit` (§1), no level                                                        | 0, 0, 0    | 0, 0, 0    |
+| `lodUnit`           | props       | all                    | what `lod` counts in: Å from the camera plane, or by size on screen Å a pixel, the overlap a share (§1)                                   | `distance` | -          |
+| `colorLevels`       | `structure` | all but blob surfaces  | colors by a target's atoms or residues near the camera, each `until` a size on screen (§10)                                               | none       | none       |
+| `colorLevelOverlap` | `structure` | with `colorLevels`     | the share of a level's `until` it mixes with the next over                                                                                | 0.25       | 0          |
 
 - **The levels seen**: the renderer's `debugLevels` tints each draw by its level, red for 0 (the finest) through orange,
   yellow, green and cyan to blue for 5 and coarser. Not the points.

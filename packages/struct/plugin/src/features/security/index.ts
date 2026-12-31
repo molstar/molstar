@@ -2,6 +2,7 @@
  * Copyright (c) 2026 mol* contributors, licensed under MIT, See LICENSE file for more info.
  *
  * @author David Sehnal <david.sehnal@gmail.com>
+ * @author Alexander Rose <alexander.rose@weirdbyte.de>
  */
 
 // The security feature (plugin › Security): the read policy over the host's defaults (`config.security`), the
@@ -24,7 +25,7 @@ import { type SecurityConfig, securityInForce } from '../../security/config.js';
 import { AddressNames } from '../../security/address-names.js';
 import { ReadGrants } from '../../security/grants.js';
 import { KeptFiles } from '../../security/kept-files.js';
-import { backgroundOf, CanvasOwner } from '../../security/canvas-owner.js';
+import { CanvasOwner, canvasImages } from '../../security/canvas-owner.js';
 import { HostsPromptModel, unconfirmedHosts } from '../../security/hosts-prompt.js';
 import { checkRunOrigin, type LinkCommands } from '../../security/links.js';
 import { type AssetPolicy, type ReadScope, readPolicy, unaskedWhy } from '../../security/policy.js';
@@ -218,10 +219,7 @@ export const Security: StructFeature = {
     part.reads = { signals: (bound) => ctx.runs.signals(bound), reader: () => data.evaluating };
     const evaluated = data.events.cell.stateUpdated.subscribe((e) => part.grants.evaluated(e.cell));
     // a step's canvas, a transition's frame, whoever has it written and when (plugin › Security › The canvas's images)
-    const written = ctx.engine.state.snapshotCanvas.subscribe((canvas) => {
-      const background = backgroundOf(canvas);
-      if (background) part.canvas.show(background);
-    });
+    const written = ctx.engine.state.snapshotCanvas.subscribe((canvas) => part.canvas.show(canvasImages(canvas)));
     // the engine's own `fetch` through the same manager: judged as any read (plugin › Security › Policy)
     const unroute = routeEngineFetch(ctx.engine);
     return () => {
