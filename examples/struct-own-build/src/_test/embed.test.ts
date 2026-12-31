@@ -48,18 +48,4 @@ it('shows the structure and the ring, with no feature the page did not name', as
   // (jsdom has no graphics, and that is said)
   const wrong = plugin.log.entries.value.filter((e) => e.kind === 'warning' || e.kind === 'error');
   expect(wrong.filter((e) => e.code !== 'struct.view.create-failed')).toEqual([]);
-
-  // the page's list, from the table the ring reads: a gene pressed is selected on the ring
-  const buttons = [...document.querySelectorAll<HTMLButtonElement>('#genes button')];
-  expect(buttons).toHaveLength(12);
-  const gene = buttons.find((b) => b.textContent === 'CDKN1A')!;
-  gene.click();
-  expect(gene.getAttribute('aria-pressed')).toBe('true');
-  expect(document.getElementById('about')!.textContent).toContain('stops the cell');
-  // (the chromosomes are a file too: there is a place to select once it is read)
-  const band = await sequence.viewer();
-  await vi.waitFor(() => {
-    gene.click();
-    expect(band.selection.value.value.shown.parts[0]?.system).toContain('chr6');
-  });
 });

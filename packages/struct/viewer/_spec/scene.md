@@ -644,8 +644,10 @@ code: `@molstar/struct-plugin/testing-picks`).
 - **The toolbar's Sequence item** (More): Scene opened at `sequence` (`view.open { section: 'sequence' }`), the band's
   structure's Sequence row picked (else the first shown), its inspector below (the author, 2026-11-30).
 - **`mountSequenceBand(plugin, element)`**: the band alone on any element (Parts a custom UI can mount alone), its chunk
-  loaded at the mount (`lazyView`: "The sequence could not load" with Retry, as in the viewer); `dispose()`. Escape on
-  it runs the plugin's (`focus.escape`) while something is focused or selected.
+  loaded at the mount (`lazyView`: "The sequence could not load" with Retry, as in the viewer); `dispose()`. `fit`: a
+  ring in it is seen whole in the element's own height (less its padding), follows it, and is in the middle; off by
+  default, as an element with no height of its own is as tall as the ring, which would then bound itself. Escape on it
+  runs the plugin's (`focus.escape`) while something is focused or selected.
 - **`mountSequence(element, what)`** (`mount-sequence.ts`): a `mount`'s view, the band of its structure, or what Seq\*'s
   own takes (letters, a SeqViewSpec: seq-viewer's `mount-sequence.md`), whose code is loaded then. Of a view: the band
   is there while `sequenceBandShown` says so, as the viewer's pane; `update` is refused (the view is updated, and the

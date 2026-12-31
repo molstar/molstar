@@ -427,7 +427,7 @@ and SeqViewSpec loading work with no UI (a host, a test).
   - **Files** (`parts/files`, `FilesPart`): the readers of what a spec's `source` points to (records, BED, GFF, FASTA,
     VCF, bigWig, …), always named as the part: the names of its formats are in the start and each reader is fetched at
     the first source of its format. Why: a context's formats are set as it is made, so no format can come late. A page's
-    own format is a part beside it (`examples/struct-own-build`).
+    own format is a part beside it (`examples/p53-genome`).
   - **A source not read** (refused, not found) is the load's issue once Seq\* says it before the load ends, and Seq\*'s
     own (`viewer.store.issues`) after.
   - **When**: a spec asks by a layer's type, a view's or section's layout, a bridge, a name in the extension's namespace

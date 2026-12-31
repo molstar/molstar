@@ -6,7 +6,6 @@
 
 import type { Meta, StoryObj } from '@storybook/web-components-vite';
 import html from '@molstar/struct-own-build-example/src/index.html?raw';
-import format from '@molstar/struct-own-build-example/src/targets-format.ts?raw';
 import ring from '@molstar/struct-own-build-example/src/ring.ts?raw';
 import startCode from '@molstar/struct-own-build-example/src/start.ts?raw';
 import code from '@molstar/struct-own-build-example/src/viewer.ts?raw';
@@ -21,7 +20,7 @@ import { hostPage } from './host-page.js';
 const meta: Meta = { title: 'Embedding/Only what you use' };
 export default meta;
 
-/** Check: p53 on its DNA under a ring of the chromosomes, a line from TP53 to each gene; no Volume, no Animation. */
+/** Check: p53 on its DNA under a ring of the chromosomes with twelve genes; no Volume, no Animation. */
 export const OnlyWhatYouUse: StoryObj = {
   name: 'Only what you use',
   render: () =>
@@ -33,7 +32,6 @@ export const OnlyWhatYouUse: StoryObj = {
         'viewer.ts': code,
         'p53-targets.tsv': genesTable,
         'ring.ts': ring,
-        'targets-format.ts': format,
         'start.ts': startCode,
       },
     }),

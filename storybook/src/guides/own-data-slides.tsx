@@ -6,7 +6,7 @@
  * @author David Sehnal <david.sehnal@gmail.com>
  */
 
-// The guide "Your own data beside a structure": how the page of `examples/struct-own-build` is made of Struct*, Seq* and
+// The guide "Your own data beside a structure": how the page of `examples/p53-genome` is made of Struct*, Seq* and
 // its own HTML, and the ways its data gets in. The code is the example's.
 
 import genes from '../../../data/examples/p53-targets.tsv?raw';
@@ -42,7 +42,7 @@ export const OwnDataSlides: readonly OwnDataSlide[] = [
     title: 'Your own data beside a structure',
     body: () => <p class="gt-lead">One page made of Struct*, Seq* and a table of genes</p>,
     notes:
-      'The page is a small example in the repository, examples/struct-own-build. The guide goes through all of its code.',
+      'The page is a small example in the repository, examples/p53-genome. The guide goes through all of its code.',
   },
   {
     id: 'the-page',
@@ -81,25 +81,25 @@ export const OwnDataSlides: readonly OwnDataSlide[] = [
                 Struct* viewer <br />
                 <code>@molstar/struct-viewer</code>
               </th>
-              <td>The panels, the toolbar, and the band above the molecule</td>
-              <td>The plugin, whose features decide which panels there are</td>
+              <td>Puts the molecule in one element of the page, and the ring in another. Its panels are not used</td>
+              <td>The plugin</td>
             </tr>
             <tr>
               <th scope="row">
                 Seq* <br />
                 <code>@molstar/seq-core</code>
               </th>
-              <td>Reads the table and draws the ring, in that band</td>
+              <td>Reads the table and draws the ring</td>
               <td>Nothing of structures</td>
             </tr>
             <tr>
               <th scope="row">The page</th>
-              <td>The words, the list of genes, and what happens on a press</td>
+              <td>The layout, the list of genes, the words, and what happens on a press</td>
               <td>The models of the plugin and of Seq*</td>
             </tr>
           </tbody>
         </table>
-        <p>Each can be used without the ones below it. The page is where they meet, in about 150 lines.</p>
+        <p>Each can be used without the ones below it. The page is where they meet.</p>
       </div>
     ),
     notes:
@@ -113,8 +113,8 @@ export const OwnDataSlides: readonly OwnDataSlide[] = [
       <>
         <Source of="features" />
         <p>
-          The viewer has the features in this list. Sequence draws letters and tracks by itself. Rings, links and the
-          reading of files are parts of it that a page asks for.
+          Mol* has the features in this list. Sequence draws letters and tracks by itself. Rings, links and the reading
+          of files are parts of it that a page asks for.
         </p>
         <p>
           What is not in the list is not in the page’s file. <Page to="docs/struct-viewer-docs-size--docs">Size</Page>{' '}
@@ -124,6 +124,24 @@ export const OwnDataSlides: readonly OwnDataSlide[] = [
     ),
     notes:
       'A scene that needs a part the page did not name says which one, in the log and in what the command returns. If you do not want to choose, take the ready-made viewer: everything is in it, and most of it loads when first used.',
+  },
+  {
+    id: 'place',
+    layout: 'side',
+    title: 'Give each its place',
+    gene: 'DDB2',
+    body: () => (
+      <>
+        <Source of="place" />
+        <p>
+          The page is an ordinary grid: a list, a ring and a molecule. Mol* fills two of its elements and brings no
+          toolbar and no panels, so all the room goes to the pictures.
+        </p>
+        <p>The list is also the legend. On a narrow screen the molecule moves under the ring, by the page’s own CSS.</p>
+      </>
+    ),
+    notes:
+      'The ready-made viewer has its panels because it does not know what you need. A page about one thing does: here a list of genes and one button. With fit, the ring is as large as its element, and follows it.',
   },
   {
     id: 'files',
@@ -176,7 +194,7 @@ export const OwnDataSlides: readonly OwnDataSlide[] = [
       </>
     ),
     notes:
-      'The description is a SeqViewSpec: data and views, as plain JSON in the end. It can be saved, sent, checked for errors, or written by a server. The ring is as large as the band allows, so there is no size in it.',
+      'The description is a SeqViewSpec: data and views, as plain JSON in the end. It can be saved, sent, checked for errors, or written by a server. The ring is as large as its element, so there is no size in it.',
   },
   {
     id: 'format',
@@ -206,8 +224,8 @@ export const OwnDataSlides: readonly OwnDataSlide[] = [
         <Source of="choose" />
         <Source of="clicks" />
         <p>
-          The list is plain HTML, made from the same file. It selects a place on the ring by its address, and listens to
-          what is picked there.
+          The list is plain HTML, made from the same file. It selects a place on the ring by its address. A press
+          anywhere on a chromosome chooses the gene nearest to it.
         </p>
       </>
     ),
@@ -257,8 +275,8 @@ export const OwnDataSlides: readonly OwnDataSlide[] = [
           </tbody>
         </table>
         <Prompt who="You could ask">
-          Show our hits on a genome ring above the structure. Read them from hits.csv, do not copy them into the code. A
-          click on a hit should show its row in the table below.
+          Show our hits on a genome ring beside the structure, with a list of our own and no toolbars. Read them from
+          hits.csv, do not copy them into the code. A click on a hit should show its row in the list.
         </Prompt>
       </div>
     ),
@@ -271,7 +289,10 @@ export const OwnDataSlides: readonly OwnDataSlide[] = [
     body: () => (
       <ul class="gt-steps">
         <li>
-          <Page to="story/struct-embedding-only-what-you-use--only-what-you-use">The page with all its code</Page>
+          <a href="https://github.com/molstar/molstar/tree/master/examples/p53-genome" target="_blank" rel="noreferrer">
+            All the code of the page
+          </a>
+          : <code>examples/p53-genome</code>
         </li>
         <li>
           <Page to="docs/struct-viewer-docs-size--docs">Size</Page>: what a viewer weighs, ready-made or your own

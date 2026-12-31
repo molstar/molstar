@@ -3,7 +3,7 @@
   <head>
     <meta charset="utf-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1" />
-    <title>What p53 switches on</title>
+    <title>A viewer with only what the page uses</title>
     <style>
       .page {
         box-sizing: border-box;
@@ -26,32 +26,6 @@
         max-width: 46em;
         color: #4c5870;
       }
-      .page #genes {
-        display: flex;
-        flex-wrap: wrap;
-        gap: 6px;
-      }
-      .page #genes button {
-        padding: 3px 11px;
-        border: 1px solid #d5dbe7;
-        border-radius: 99px;
-        background: #fff;
-        color: var(--effect);
-        font: 600 14px / 1.5 inherit;
-        font-family: inherit;
-        cursor: pointer;
-      }
-      .page #genes button:hover {
-        border-color: currentColor;
-      }
-      .page #genes button[aria-pressed='true'] {
-        border-color: var(--effect);
-        background: var(--effect);
-        color: #fff;
-      }
-      .page #about {
-        min-height: 1.55em;
-      }
       .page #viewer {
         height: 820px;
         overflow: hidden;
@@ -63,13 +37,11 @@
   </head>
   <body style="margin: 0">
     <main class="page">
-      <h1>What p53 switches on</h1>
+      <h1>A viewer with only what the page uses</h1>
       <p>
-        When DNA is damaged, p53 binds it (below, three copies of the protein on one site, PDB 1TUP) and switches on
-        genes that stop the cell, repair it or end it. The ring shows where in the genome eleven of them are.
+        The Struct* viewer with only the features this page names: a structure, its selection and focus, and a genome
+        ring above it. The ring has p53's gene and eleven that it switches on.
       </p>
-      <div id="genes" role="group" aria-label="Genes"></div>
-      <p id="about" aria-live="polite"></p>
       <div id="viewer"></div>
     </main>
     <script type="module" src="./index.js"></script>

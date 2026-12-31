@@ -60,6 +60,10 @@ defineStyles(
        inset from the canvas's (the author: "the padding/margin around the sequence is bigger than for the toolbar") */
     padding: 0;
   }
+  /* in the height a page gives it, a ring that its width decides is in the middle */
+  [${BandAttribute}][data-fit] {
+    justify-content: safe center;
+  }
 }`,
 );
 
@@ -200,20 +204,27 @@ function bandMenus(host: StageMenuHost, rows: HTMLElement): () => void {
   };
 }
 
+/** An element's own padding above and below, px: a page's, about a band that fits it. */
+function paddingOf(el: HTMLElement): number {
+  const css = el.ownerDocument.defaultView?.getComputedStyle(el);
+  return (Number.parseFloat(css?.paddingTop ?? '') || 0) + (Number.parseFloat(css?.paddingBottom ?? '') || 0);
+}
+
 /**
  * Mounts the band into `host`: Seq*'s canvas of the plugin's sequence viewer; with a stage, on its color and in its
  * ink (the band is the canvas's, not a panel); `menus`: what its menus are over, in a viewer the viewer's; `most`: the
- * most it may be tall, which a ring in it fits. Returns its unmount.
+ * most it may be tall, which a ring in it fits (`host`: its host's height, the page's own). Returns its unmount.
  */
 export function mountBand(
   plugin: StructPlugin,
   host: HTMLElement,
   stage?: StageModel,
   menus: StageMenuHost = aloneMenuHost(plugin),
-  most?: ReadonlyState<number | undefined>,
+  most?: ReadonlyState<number | undefined> | 'host',
 ): () => void {
   const el = host.ownerDocument.createElement('div');
   el.setAttribute(BandAttribute, '');
+  if (most === 'host') el.setAttribute('data-fit', '');
   host.append(el);
   const offs: (() => void)[] = [];
   // what it scrolls: its bar in a gutter of its own, never over a letter; at its end the wheel goes on (ui styles §8.4)
@@ -269,11 +280,12 @@ export function mountBand(
         const rest = inset + lens + left + legend;
         viewer.setFillHeight(room > 0 ? Math.max(0, room - rest) : undefined);
         // a ring fits the most the band may be, not what it is: the band follows it
-        viewer.setMostHeight(most?.value === undefined ? undefined : most.value - rest);
+        const tallest = most === 'host' ? Math.max(0, room - paddingOf(host)) || undefined : most?.value;
+        viewer.setMostHeight(tallest === undefined ? undefined : tallest - rest);
       };
       const resized = typeof ResizeObserver === 'function' ? new ResizeObserver(() => roomChanged()) : undefined;
       resized?.observe(host);
-      const told = most?.subscribe(() => roomChanged());
+      const told = most === 'host' ? undefined : most?.subscribe(() => roomChanged());
       roomChanged();
       offs.push(() => {
         resized?.disconnect();

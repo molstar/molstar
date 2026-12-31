@@ -598,6 +598,32 @@ describe('the band', () => {
     context.mockRestore();
   });
 
+  it('mountSequenceBand: with `fit` a ring may be as tall as the element, and follows it; without it nothing bounds it', async () => {
+    stubCanvas();
+    await load1cbs(plugin);
+    const seq = await plugin.models.sequence.viewer();
+    const most = vi.spyOn(seq, 'setMostHeight');
+    const el = document.createElement('div');
+    Object.defineProperty(el, 'clientHeight', { value: 400 });
+    document.body.append(el);
+    for (const [fit, height] of [
+      [true, 400],
+      [false, undefined],
+    ] as const) {
+      most.mockClear();
+      const part = mountSequenceBand(plugin, el, { fit });
+      await until(async () => {
+        await microtasks();
+        return most.mock.calls.length > 0;
+      });
+      expect(most.mock.calls[0][0]).toBe(height);
+      part.dispose();
+      expect(most).toHaveBeenLastCalledWith(undefined);
+    }
+    most.mockRestore();
+    el.remove();
+  });
+
   it('mountSequenceBand: the band alone on any element, taken away by dispose', async () => {
     stubCanvas();
     await load1cbs(plugin);

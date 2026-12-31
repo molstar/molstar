@@ -57,9 +57,10 @@ import { setUiOf, structUiOf } from './ui-of.js';
 import { themeProblem } from './values.js';
 import type { MenuRequest } from './views/menu/menu-model.js';
 import { mountCanvasMenus } from './views/selection/mount-canvas-menus.js';
-import { mountSequenceBand } from './views/sequence/sequence-band.js';
+import { mountSequenceBand, type SequenceBandOptions } from './views/sequence/sequence-band.js';
 
 export { mountCanvasMenus, mountSequenceBand, structUiOf };
+export type { SequenceBandOptions };
 
 /**
  * What a page mounts alone, and the one list of it: what `mount`, `add`, `overrides` and the spec's fields take follows

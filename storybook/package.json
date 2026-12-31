@@ -24,11 +24,11 @@
     "@molstar/double-helix-example": "workspace:^",
     "@molstar/gramicidin-tour-example": "workspace:^",
     "@molstar/hemoglobin-exhibit-example": "workspace:^",
+    "@molstar/p53-genome-example": "workspace:^",
     "@molstar/p53-variants-example": "workspace:^",
     "@molstar/struct-plugin": "workspace:^",
     "@molstar/struct-query-language": "workspace:^",
     "@molstar/ui": "workspace:^",
-    "@molstar/struct-own-build-example": "workspace:^",
     "@molstar/vitamin-a-lesson-example": "workspace:^"
   },
   "devDependencies": {

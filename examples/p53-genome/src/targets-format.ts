@@ -8,15 +8,16 @@ import { defineExtension } from '@molstar/seq-core/extension';
 import { BedRuntime } from '@molstar/seq-core/runtimes/bed';
 
 // #region translate
-/** The table of targets as BEDPE, a line a link: from its first gene, the one that switches, to each of the others. */
+/** The table of targets as BEDPE, a line a link: from its first gene, the one that switches, to each of the others, then its effect. */
 export function linksOf(table: string): string {
   const [head, ...rows] = table
     .trim()
     .split(/\r?\n/)
     .map((line) => line.split('\t'));
-  const place = (row: string[]) => ['chromosome', 'start', 'end'].map((name) => row[head.indexOf(name)]);
-  const [from, ...to] = rows.map(place);
-  return to.map((gene) => [...from, ...gene].join('\t')).join('\n');
+  const pick = (row: string[], ...names: string[]) => names.map((name) => row[head.indexOf(name)]);
+  const place = (row: string[]) => pick(row, 'chromosome', 'start', 'end');
+  const [from, ...to] = rows;
+  return to.map((gene) => [...place(from), ...place(gene), ...pick(gene, 'effect')].join('\t')).join('\n');
 }
 // #endregion
 

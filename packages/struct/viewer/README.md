@@ -126,7 +126,9 @@ const canvas = await createStructCanvas(element, { spec, loads });
 (`A:10-20, HEM`). Ctrl+Z in a panel takes back what your reader did, never what your page loaded first.
 
 The canvas's right-click menus over it, their code loaded apart: `mountCanvasMenus(canvas.plugin, element)`, and the
-sequence of what is shown: `mountSequenceBand(canvas.plugin, element)`, both of `@molstar/struct-viewer/ui`.
+sequence of what is shown: `mountSequenceBand(canvas.plugin, element)`, both of `@molstar/struct-viewer/ui`. A genome
+ring in an element whose height is the page's: `mountSequenceBand(canvas.plugin, element, { fit: true })`, as large as
+the element ([`examples/p53-genome`](https://github.com/molstar/molstar/tree/master/examples/p53-genome)).
 
 The whole viewer: `createStructViewerHost` of `@molstar/struct-viewer/host`, with the same `loads`. Fewer tabs, a panel
 of your own, your own colors: [Embedding Struct\*](https://molstar.org/docs/v6/viewers/embedding-struct/), each with an

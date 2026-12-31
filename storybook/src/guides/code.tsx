@@ -15,11 +15,11 @@ import stillCode from '@molstar/double-helix-example/app/page.js?raw';
 import partsCode from '@molstar/double-helix-example/app/parts.js?raw';
 import readyMadeCode from '@molstar/double-helix-example/app/ready-made.js?raw';
 import tourCode from '@molstar/gramicidin-tour-example/app/app.js?raw';
+import genomeFeatures from '@molstar/p53-genome-example/src/features.ts?raw';
+import genomeRing from '@molstar/p53-genome-example/src/ring.ts?raw';
+import genomeStart from '@molstar/p53-genome-example/src/start.ts?raw';
+import genomeFormat from '@molstar/p53-genome-example/src/targets-format.ts?raw';
 import variantsCode from '@molstar/p53-variants-example/app/app.js?raw';
-import ownFormat from '@molstar/struct-own-build-example/src/targets-format.ts?raw';
-import ownRing from '@molstar/struct-own-build-example/src/ring.ts?raw';
-import ownStart from '@molstar/struct-own-build-example/src/start.ts?raw';
-import ownViewer from '@molstar/struct-own-build-example/src/viewer.ts?raw';
 import lessonCode from '@molstar/vitamin-a-lesson-example/app/app.js?raw';
 import lessonWords from '@molstar/vitamin-a-lesson-example/app/lesson.js?raw';
 
@@ -32,10 +32,10 @@ const Codes = [
   stillCode,
   partsCode,
   readyMadeCode,
-  ownViewer,
-  ownRing,
-  ownFormat,
-  ownStart,
+  genomeFeatures,
+  genomeRing,
+  genomeFormat,
+  genomeStart,
 ].join('\n');
 
 const Names =

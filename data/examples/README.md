@@ -15,7 +15,7 @@ too.
 
 `p53-targets.tsv`: twelve human genes, p53's and eleven it switches on, with their places in GRCh38 (Ensembl REST,
 release 116, recorded 2026-12-31) and a few words each of our own; `grch38.chrom.sizes`: the lengths of chromosomes 1 to
-22 and X of GRCh38.p14 (equal to Ensembl's). The data of `examples/struct-own-build`.
+22 and X of GRCh38.p14 (equal to Ensembl's). The data of `examples/p53-genome` and `examples/struct-own-build`.
 
 `3cwh-xul-glu181.cif`: the atom_site rows of GLU A 181 and XUL 401 of PDB 3CWH (wwPDB CC0 1.0), recorded 2026-12-28 from
 `https://files.rcsb.org/download/3CWH.cif`: a neutron structure, the protein's hydrogens on carbon typed H and its

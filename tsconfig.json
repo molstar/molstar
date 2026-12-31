@@ -98,6 +98,9 @@
       "path": "./examples/slim-plugin"
     },
     {
+      "path": "./examples/p53-genome"
+    },
+    {
       "path": "./examples/struct-canvas"
     },
     {

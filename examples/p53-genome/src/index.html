@@ -1,0 +1,239 @@
+<!DOCTYPE html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>What p53 switches on</title>
+    <style>
+      /* one sheet: the genes at its side, the ring and the molecule as large as there is room for */
+      .page {
+        container-type: inline-size;
+        height: 100vh;
+        height: 100dvh;
+        background: #fff;
+        color: #1c2433;
+        font: 15px / 1.45 'Avenir Next', 'Segoe UI', system-ui, sans-serif;
+      }
+      .page * {
+        box-sizing: border-box;
+      }
+      .page :is(h1, h2, p, figure) {
+        margin: 0;
+      }
+      .sheet {
+        display: grid;
+        height: 100%;
+        grid-template: 'head head head' auto 'list ring molecule' minmax(0, 1fr) / 244px minmax(0, 1.4fr) minmax(0, 1fr);
+      }
+      .head {
+        grid-area: head;
+        display: flex;
+        flex-wrap: wrap;
+        align-items: baseline;
+        gap: 2px 20px;
+        padding: 14px 20px 12px;
+        border-bottom: 1px solid #e3e7ef;
+      }
+      .head h1 {
+        font-size: 21px;
+        font-weight: 650;
+      }
+      .head p {
+        color: #4c5870;
+      }
+      .list {
+        grid-area: list;
+        display: flex;
+        flex-direction: column;
+        min-height: 0;
+        border-right: 1px solid #e3e7ef;
+        background: #f7f8fb;
+      }
+      #genes {
+        flex: 1;
+        min-height: 0;
+        overflow: auto;
+        padding: 6px 10px;
+      }
+      .group h2 {
+        padding: 7px 10px 1px;
+        color: #4c5870;
+        font-size: 12.5px;
+        font-weight: 500;
+      }
+      .group button {
+        display: flex;
+        align-items: baseline;
+        gap: 8px;
+        width: 100%;
+        padding: 4px 10px;
+        border: 0;
+        border-radius: 7px;
+        background: none;
+        color: inherit;
+        font: inherit;
+        text-align: left;
+        cursor: pointer;
+      }
+      .group button::before {
+        content: '';
+        width: 9px;
+        height: 9px;
+        border-radius: 50%;
+        background: var(--effect);
+      }
+      .group button:hover {
+        background: #e9edf5;
+      }
+      .group button[aria-pressed='true'] {
+        background: var(--effect);
+        color: #fff;
+      }
+      .group button[aria-pressed='true']::before {
+        background: #fff;
+      }
+      .group .name {
+        flex: 1;
+        font-weight: 600;
+      }
+      .where {
+        color: #4c5870;
+        font-size: 13px;
+        font-variant-numeric: tabular-nums;
+      }
+      .group button[aria-pressed='true'] .where {
+        color: inherit;
+      }
+      #about {
+        min-height: 150px;
+        padding: 12px 20px 14px;
+        border-top: 1px solid #e3e7ef;
+      }
+      #about h2 {
+        color: var(--effect);
+        font-size: 19px;
+        font-weight: 650;
+      }
+      #about .where {
+        margin-top: 6px;
+      }
+      #ring {
+        grid-area: ring;
+        min-width: 0;
+        min-height: 0;
+        padding: 6px;
+        overflow: hidden;
+        /* what Seq* draws on: the sheet, and the rings a shade off it */
+        --msui-bg: #fff;
+        --seq-track: #f1f3f8;
+      }
+      .molecule {
+        grid-area: molecule;
+        position: relative;
+        min-width: 0;
+        min-height: 0;
+        border-left: 1px solid #e3e7ef;
+      }
+      #molecule {
+        position: absolute;
+        inset: 0;
+      }
+      .molecule figcaption {
+        position: absolute;
+        inset: 0 0 auto 0;
+        display: flex;
+        align-items: center;
+        gap: 14px;
+        padding: 10px 12px 8px 16px;
+        color: #4c5870;
+        font-size: 13px;
+        pointer-events: none;
+      }
+      .molecule figcaption span::before {
+        content: '';
+        display: inline-block;
+        width: 9px;
+        height: 9px;
+        margin-right: 6px;
+        border-radius: 50%;
+        background: var(--is);
+      }
+      #reset {
+        margin-left: auto;
+        padding: 3px 10px;
+        border: 1px solid #d5dbe7;
+        border-radius: 7px;
+        background: #fff;
+        color: #1c2433;
+        font: inherit;
+        cursor: pointer;
+        pointer-events: auto;
+      }
+      #reset:hover {
+        background: #e9edf5;
+      }
+      .page button:focus-visible {
+        outline: 2px solid #1971c2;
+        outline-offset: 1px;
+      }
+
+      /* no room for three beside each other: the molecule under the ring */
+      @container (max-width: 1040px) {
+        .sheet {
+          grid-template:
+            'head head' auto 'list ring' minmax(0, 1.2fr) 'list molecule' minmax(0, 1fr)
+            / 216px minmax(0, 1fr);
+        }
+        .molecule {
+          border-top: 1px solid #e3e7ef;
+          border-left: 0;
+        }
+      }
+      /* a phone: all under each other, the page scrolls */
+      @container (max-width: 580px) {
+        .sheet {
+          height: auto;
+          grid-template: 'head' auto 'ring' 80cqw 'list' auto 'molecule' 90cqw / minmax(0, 1fr);
+        }
+        .list {
+          border-block: 1px solid #e3e7ef;
+          border-right: 0;
+          flex-direction: column-reverse;
+        }
+        #genes {
+          display: grid;
+          grid-template-columns: repeat(auto-fill, minmax(150px, 1fr));
+          align-items: start;
+        }
+        #about {
+          min-height: 112px;
+          border-top: 0;
+        }
+      }
+    </style>
+  </head>
+  <body style="margin: 0">
+    <main class="page">
+      <div class="sheet">
+        <header class="head">
+          <h1>What p53 switches on</h1>
+          <p>When DNA is damaged, p53 binds it and switches on genes that stop the cell, repair it or end it.</p>
+        </header>
+        <div class="list">
+          <div id="genes" role="group" aria-label="Genes"></div>
+          <div id="about" aria-live="polite"></div>
+        </div>
+        <div id="ring"></div>
+        <figure class="molecule">
+          <div id="molecule"></div>
+          <figcaption>
+            <span style="--is: #6f86b3">p53, three copies</span>
+            <span style="--is: #e0a83c">DNA</span>
+            <button type="button" id="reset">Reset view</button>
+          </figcaption>
+        </figure>
+      </div>
+    </main>
+    <script type="module" src="./index.js"></script>
+  </body>
+</html>

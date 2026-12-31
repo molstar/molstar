@@ -6,10 +6,10 @@
  * @author David Sehnal <david.sehnal@gmail.com>
  */
 
-// The page of `examples/struct-own-build`, made by its own `start` in the guide itself: no copy, nothing packed.
+// The page of `examples/p53-genome`, made by its own `start` in the guide itself: no copy, nothing packed.
 
 import { type Child, onCleanup } from '@molstar/ui/dom';
-import html from '@molstar/struct-own-build-example/src/index.html?raw';
+import html from '@molstar/p53-genome-example/src/index.html?raw';
 import structure from '../../../data/examples/1tup.bcif?url&no-inline';
 import chromosomes from '../../../data/examples/grch38.chrom.sizes?url&no-inline';
 import genes from '../../../data/examples/p53-targets.tsv?url&no-inline';
@@ -20,14 +20,14 @@ export interface OwnDataSlide extends SlideOf<OwnDataPage> {
   readonly gene?: string;
 }
 
-/** The page fills its place here: on its own it is as long as it needs. */
+/** The page fills its place here; beside the words of a slide its own title is left out. */
 const Fit = `
-.gt-cover .gt-app:has(.own-page) { left: 46%; } .gt-cover:has(.own-page) .gt-slide h2 { font-size: clamp(34px, 4.6vw, 84px); } .gt-cover:has(.own-page) .gt-slide { right: 56%; }
-.gt-side .own-page h1, .gt-side .own-page h1 + p { display: none; }
-.own-page { height: 100%; }
-.own-page .page { height: 100%; min-height: 0; padding: 18px 20px; gap: 10px; font-size: 14px; }
-.own-page .page #viewer { flex: 1; min-height: 0; height: auto; }
-@media (max-width: 820px) { .own-page .page { padding: 12px; } .own-page .page > p:first-of-type { display: none; } }
+.own-page, .own-page .page { height: 100%; }
+.gt-side .own-page .head { display: none; }
+.gt-cover .gt-app:has(.own-page) { left: 40%; padding: 4vh 2.5vw 4vh 0; } .gt-cover:has(.own-page) .gt-slide { right: 60%; }
+.gt-cover:has(.own-page) .gt-slide h2 { font-size: clamp(34px, 4.4vw, 80px); }
+.gt-cover .gt-window:has(.own-page) { border: 1px solid var(--line); border-radius: 12px; }
+@media (max-width: 820px) { .gt-app:has(.own-page) { height: auto !important; } .own-page, .own-page .page, .gt-window:has(.own-page) { height: auto; } }
 `;
 
 export class OwnDataPage {
@@ -44,7 +44,7 @@ export class OwnDataPage {
 
   private async start() {
     // (the slides are there before Mol* is)
-    const { start } = await import('@molstar/struct-own-build-example/start');
+    const { start } = await import('@molstar/p53-genome-example/start');
     // the page finds its places by id: they are in the document by now
     const made = await start({ structure, genes, chromosomes });
     this.element.dataset.shown = '';
@@ -57,14 +57,14 @@ export class OwnDataPage {
     this.gene = gene;
     this.press();
     // another place on the slide: framed again once it is laid out
-    void this.made.then(([{ plugin }]) =>
-      requestAnimationFrame(() => setTimeout(() => void plugin.commands.run('camera.reset', {}), 150)),
-    );
+    void this.made.then(([{ reset }]) => requestAnimationFrame(() => setTimeout(() => void reset(), 150)));
   }
 
   private press() {
     const buttons = [...this.element.querySelectorAll<HTMLButtonElement>('#genes button')];
-    buttons.find((b) => b.textContent === this.gene && b.getAttribute('aria-pressed') !== 'true')?.click();
+    buttons
+      .find((b) => b.querySelector('.name')!.textContent === this.gene && b.getAttribute('aria-pressed') !== 'true')
+      ?.click();
   }
 
   async dispose() {
