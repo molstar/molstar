@@ -9,13 +9,15 @@ rules are in the principles, the second review's fixes in the code. The raster t
 tests run without a GPU by `--software`, and count nothing that other files left.
 
 What it found and leaves is in `packages/graphics/TODO.md`: a plugin on a shared context leaves the surfaces it still
-shows; seven tests that fail on Windows' software renderer.
+shows; six tests that fail on Windows' software renderer.
 
 ## Next
 
-CI's times beside the estimate, read from the pull request's runs; then the record and the close.
+Nothing. The [fold-back](foldback.md)'s two rules are merged; no plan is drafted: the author picks.
 
 ## Verify
 
 `node scripts/native.mjs test webgpu <files>`, `node scripts/native.mjs test webgpu-heavy`, `pnpm test:unit`,
 `pnpm test:medium`; the instance's checks ([AGENTS.md](../../AGENTS.md)).
+
+Closed: records/slice-27/faster-tests.md

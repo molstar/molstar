@@ -15,5 +15,5 @@
 
 <!-- The end -->
 - [x] Every lane once on Windows; lint, types, the instance's checks
-- [ ] GATE: commit; push and CI's times (the author)
-- [ ] FINALIZE
+- [x] GATE: commit; push and CI's times (the author)
+- [x] FINALIZE

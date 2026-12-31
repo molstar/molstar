@@ -65,18 +65,19 @@ The WebGPU lane's time on CI, before by its jobs' logs and now estimated from th
 
 The lane runs 551 quick tests and 731 medium ones. The slowest shard is 1.15 times the mean: no sequencer (the plan's limit was 1.3).
 
-**CI's own times** (one run each, the pull request's first and `master`'s at the commit it is on), by the jobs' logs:
+**CI's own times** (one run of `master` at the commit the pull request began on, the pull request's first and last), by the
+jobs' logs:
 
-| | `master` | Here |
-|---|---|---|
-| tests, summed | 2,714 s | 1,973 s |
-| the 107 files not touched | 372 s | 418 s (1.12 times) |
-| the 66 touched, added or split | 2,342 s | 1,554 s |
-| shards, summed | 743, 462, 751, 758 s | 508, 517, 498, 450 s |
-| slowest job | 8.2 min | 5.4 min |
-| tests over 20 s, the longest | 23, 46 s | 7, 37 s |
+| | `master` | First | Last |
+|---|---|---|---|
+| tests, summed | 2,714 s | 1,973 s | 1,615 s |
+| the 107 files not touched | 372 s | 418 s (1.12 times) | 341 s (0.92 times) |
+| the 66 touched, added or split | 2,342 s | 1,554 s | 1,274 s |
+| shards, summed | 743, 462, 751, 758 s | 508, 517, 498, 450 s | 406, 433, 402, 375 s |
+| slowest job | 8.2 min | 5.4 min | 4.5 min |
+| tests over 20 s, the longest | 23, 46 s | 7, 37 s | 2, 30 s |
 
-About a third less by a runner as fast, not the half estimated: `master`'s run was faster than the ones the estimate was
+A third less by a runner as fast (35 % in both runs), not the half estimated: `master`'s run was faster than the ones the estimate was
 taken against, and the software renderer said too little of illumination, whose files gained nothing
 (`webgpu-hidden-light`, `webgpu-illumination-raster`, `webgpu-illumination`).
 
