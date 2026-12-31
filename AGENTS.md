@@ -150,19 +150,21 @@ can hold its tests.
   (`WebGPU tests (Dawn, n/4)`, a software Vulkan, in 4 shards: `--mode webgpu`, the quick and medium lanes of the files
   that can reach Dawn; required: they fail instead of skipping, `MOLSTAR_REQUIRE_WEBGPU`, which the mode sets), their
   heavy tests with the heavy lane (`--mode webgpu-heavy`, a job of its own in `tests-heavy.yml`). A file can reach Dawn
-  only through `@molstar/engine-headless`'s `_test/webgpu-module.ts` or `webgpu-plugin.ts`, or by loading `webgpu` by
-  name (`import('webgpu')`, `require.resolve('webgpu')`): the config finds the mode's files by that, so a test that gets
-  a device another way is skipped in every job. Locally: `pnpm test:native -- webgpu`, and as CI has it, without a GPU,
-  `pnpm test:native -- webgpu --software <files>` (Windows' software renderer; it has no sphere raster). They follow the
-  lanes as any test: a fresh device compiles its pipelines (a third of a second for a cartoon), so a test of several
-  scenarios or images is medium and its file keeps a quick representative. The shards are by file, so a file over about
-  two minutes there is split. What is drawn is the time there: images are of one sample unless a test asks for more
-  (`createWebGPUPlugin`'s `multiSample`), and one `getImageRaw` waits for its levels and pipelines, no image or frame
-  before it. The plugins of a worker share one context: a test counts what it adds to what is held at its start (others
-  leave surfaces in its arenas; sets of poses by `watchPoseSets`), and clears the scenes it makes. A test's Dawn
-  instance comes from `WebGPU.module` (one a process, never collected: `test-harness` `_spec` §9), never from the
-  `webgpu` package itself. The visual smoke tests (`pnpm test:visual --tags smoke`, WebGPU against WebGL2) nightly, by
-  hand and on a PR labelled `visual tests` (`visual-tests.yml`).
+  only through `@molstar/engine-headless`'s `_test/webgpu-module.ts` or `webgpu-plugin.ts` (from another package
+  `/testing/webgpu-*`, exported in the workspace alone: a WebGPU test that needs an extension above the engine goes in
+  `tests/src/webgpu`), or by loading `webgpu` by name (`import('webgpu')`, `require.resolve('webgpu')`): the config
+  finds the mode's files by that, so a test that gets a device another way is skipped in every job. Locally:
+  `pnpm test:native -- webgpu`, and as CI has it, without a GPU, `pnpm test:native -- webgpu --software <files>`
+  (Windows' software renderer; it has no sphere raster). They follow the lanes as any test: a fresh device compiles its
+  pipelines (a third of a second for a cartoon), so a test of several scenarios or images is medium and its file keeps a
+  quick representative. The shards are by file, so a file over about two minutes there is split. What is drawn is the
+  time there: images are of one sample unless a test asks for more (`createWebGPUPlugin`'s `multiSample`), and one
+  `getImageRaw` waits for its levels and pipelines, no image or frame before it. The plugins of a worker share one
+  context: a test counts what it adds to what is held at its start (others leave surfaces in its arenas; sets of poses
+  by `watchPoseSets`), and clears the scenes it makes. A test's Dawn instance comes from `WebGPU.module` (one a process,
+  never collected: `test-harness` `_spec` §9), never from the `webgpu` package itself. The visual smoke tests
+  (`pnpm test:visual --tags smoke`, WebGPU against WebGL2) nightly, by hand and on a PR labelled `visual tests`
+  (`visual-tests.yml`).
 - **Not lanes**: the packages' opt-in tiers on the shared harness (`test-harness/`), by hand at checkpoints and never in
   CI: `test:perf` (allocation, the `*.quick.ts` cases: not the quick lane), `test:scaling`, `test:browser` and the heap
   guards (`test:heap`, `*.heap.ts`). See the [Seq\*](packages/seq/AGENTS.md) guide.

@@ -44,6 +44,7 @@
     "tslib": "catalog:"
   },
   "devDependencies": {
+    "@molstar/debug-helpers-extension": "workspace:^",
     "@molstar/engine-headless": "workspace:^",
     "@types/node": "catalog:",
     "@types/webxr": "catalog:",
