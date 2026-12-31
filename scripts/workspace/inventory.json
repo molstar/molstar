@@ -319,6 +319,12 @@
       "private": true
     },
     {
+      "name": "@molstar/antibody-formats-example",
+      "path": "examples/antibody-formats",
+      "kind": "example",
+      "private": true
+    },
+    {
       "name": "@molstar/p53-genome-example",
       "path": "examples/p53-genome",
       "kind": "example",

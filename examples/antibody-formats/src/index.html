@@ -1,0 +1,337 @@
+<!DOCTYPE html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>One binding site, six formats</title>
+    <style>
+      html,
+      body {
+        margin: 0;
+        background: #fff;
+      }
+      .page {
+        container-type: inline-size;
+        height: 100vh;
+        height: 100dvh;
+        background: #fff;
+        color: #1c2433;
+        font: 15px / 1.45 'Avenir Next', 'Segoe UI', system-ui, sans-serif;
+      }
+      .page * {
+        box-sizing: border-box;
+      }
+      .page :is(h1, h2, p, figure) {
+        margin: 0;
+      }
+      .page button {
+        border: 1px solid #d5dbe7;
+        border-radius: 7px;
+        background: #fff;
+        color: inherit;
+        font: inherit;
+        cursor: pointer;
+      }
+      .page button:hover {
+        background: #eef1f7;
+      }
+      .page button:focus-visible,
+      .domain:focus-visible {
+        outline: 2px solid #1c2433;
+        outline-offset: 1px;
+      }
+      .sheet {
+        display: grid;
+        height: 100%;
+        grid-template:
+          'head head head' auto 'formats format molecule' minmax(0, 1fr) 'letters letters letters' auto
+          / 124px 300px minmax(0, 1fr);
+      }
+      .head {
+        grid-area: head;
+        display: flex;
+        flex-wrap: wrap;
+        align-items: baseline;
+        gap: 2px 20px;
+        padding: 14px 20px 12px;
+        border-bottom: 1px solid #e3e7ef;
+      }
+      .head h1 {
+        font-size: 21px;
+        font-weight: 650;
+      }
+      .head p {
+        color: #4c5870;
+      }
+
+      /* the formats: small drawings to choose by */
+      #formats {
+        grid-area: formats;
+        display: grid;
+        grid-auto-rows: minmax(0, 1fr);
+        gap: 4px;
+        min-height: 0;
+        padding: 8px;
+        border-right: 1px solid #e3e7ef;
+        background: #f7f8fb;
+      }
+      .page #formats button {
+        display: flex;
+        flex-direction: column;
+        align-items: center;
+        gap: 3px;
+        min-width: 0;
+        min-height: 0;
+        padding: 6px 4px;
+        border-color: transparent;
+        background: none;
+        font-size: 13px;
+        line-height: 1.2;
+      }
+      .page #formats button:hover {
+        background: #e9edf5;
+      }
+      .page #formats button[aria-pressed='true'] {
+        border-color: #1c2433;
+        background: #fff;
+        font-weight: 600;
+      }
+      .diagram {
+        width: calc(var(--w) * var(--unit));
+        height: calc(var(--h) * var(--unit));
+        max-width: 100%;
+        max-height: 100%;
+      }
+      #formats svg {
+        --unit: 0.72px;
+        margin: auto;
+        min-height: 0;
+      }
+      .link {
+        fill: none;
+        stroke: #76829a;
+        stroke-width: 1.5;
+        stroke-linecap: round;
+      }
+      .loop {
+        fill: none;
+        stroke-width: 1.7;
+        stroke-linecap: round;
+      }
+      .edge {
+        stroke: rgb(16 26 51 / 0.28);
+        stroke-width: 0.6;
+      }
+      .unseen {
+        fill: #fff;
+        stroke: #8b96aa;
+        stroke-width: 0.8;
+        stroke-dasharray: 2.4 2;
+      }
+
+      /* the one chosen */
+      .format {
+        grid-area: format;
+        display: flex;
+        flex-direction: column;
+        min-height: 0;
+        overflow: auto;
+        border-right: 1px solid #e3e7ef;
+      }
+      #drawing {
+        display: grid;
+        flex: 1;
+        grid-template: minmax(0, 1fr) / minmax(0, 1fr);
+        place-items: center;
+        min-height: 150px;
+        padding: 10px 16px 0;
+      }
+      #drawing svg {
+        --unit: 2.5px;
+      }
+      #drawing text {
+        fill: #fff;
+        font-size: 7px;
+        font-weight: 600;
+        text-anchor: middle;
+        pointer-events: none;
+      }
+      #drawing text.dark {
+        fill: #1c2433;
+      }
+      .domain {
+        cursor: pointer;
+      }
+      .domain:hover .edge {
+        stroke: #1c2433;
+        stroke-width: 1.2;
+      }
+      #about {
+        padding: 10px 18px 14px;
+      }
+      #about h2 {
+        font-size: 19px;
+        font-weight: 650;
+      }
+      #about .what {
+        font-weight: 600;
+      }
+      #about p + p {
+        margin-top: 6px;
+      }
+      #about .target {
+        padding-left: 10px;
+        border-left: 4px solid #e8d6b4;
+      }
+      #about :is(.facts, .note) {
+        color: #4c5870;
+        font-size: 13px;
+      }
+
+      .molecule {
+        grid-area: molecule;
+        position: relative;
+        min-width: 0;
+        min-height: 0;
+      }
+      #molecule {
+        position: absolute;
+        inset: 0;
+      }
+      .molecule figcaption {
+        position: absolute;
+        inset: 0 0 auto 0;
+        display: flex;
+        flex-wrap: wrap;
+        align-items: center;
+        gap: 4px 14px;
+        padding: 10px 12px 8px 16px;
+        color: #4c5870;
+        font-size: 13px;
+        pointer-events: none;
+      }
+      .molecule figcaption span::before,
+      .key::before {
+        content: '';
+        display: inline-block;
+        width: 9px;
+        height: 9px;
+        margin-right: 6px;
+        border-radius: 50%;
+        background: var(--is);
+      }
+      .molecule figcaption button {
+        padding: 3px 10px;
+        color: #1c2433;
+        pointer-events: auto;
+      }
+      #target {
+        margin-left: auto;
+      }
+      .page #target[aria-pressed='true'] {
+        border-color: #cbb27f;
+        background: #f3e8d2;
+      }
+
+      .letters {
+        grid-area: letters;
+        min-width: 0;
+        border-top: 1px solid #e3e7ef;
+      }
+      .letters header {
+        display: flex;
+        flex-wrap: wrap;
+        align-items: center;
+        gap: 4px 6px;
+        padding: 8px 16px 2px;
+        color: #4c5870;
+        font-size: 13px;
+      }
+      .letters header button {
+        padding: 2px 10px;
+        color: #1c2433;
+      }
+      .page .letters button[aria-pressed='true'] {
+        border-color: #1c2433;
+        font-weight: 600;
+      }
+      .key {
+        margin-left: 10px;
+      }
+      #alignment {
+        height: 208px;
+        overflow: hidden;
+        --msui-bg: #fff;
+      }
+
+      @container (max-width: 1040px) {
+        .sheet {
+          grid-template:
+            'head head' auto 'formats formats' 104px 'format molecule' minmax(0, 1fr) 'letters letters' auto
+            / 264px minmax(0, 1fr);
+        }
+        #formats {
+          grid-auto-flow: column;
+          grid-auto-columns: minmax(0, 1fr);
+          border-right: 0;
+          border-bottom: 1px solid #e3e7ef;
+        }
+      }
+      @container (max-width: 580px) {
+        .sheet {
+          height: auto;
+          grid-template:
+            'head' auto 'formats' auto 'format' auto 'molecule' 100cqw 'letters' auto
+            / minmax(0, 1fr);
+        }
+        #formats {
+          grid-auto-flow: row;
+          grid-template-columns: repeat(3, minmax(0, 1fr));
+          grid-auto-rows: 96px;
+        }
+        .format {
+          border-right: 0;
+          border-bottom: 1px solid #e3e7ef;
+        }
+        #drawing {
+          flex: none;
+          height: 210px;
+        }
+      }
+    </style>
+  </head>
+  <body style="margin: 0">
+    <main class="page">
+      <div class="sheet">
+        <header class="head">
+          <h1>One binding site, six formats</h1>
+          <p>Trastuzumab holds HER2 with six loops. The same six, in the molecules that have been built around them.</p>
+        </header>
+        <div id="formats" role="group" aria-label="Formats"></div>
+        <section class="format">
+          <div id="drawing"></div>
+          <div id="about" aria-live="polite"></div>
+        </section>
+        <figure class="molecule">
+          <div id="molecule"></div>
+          <figcaption>
+            <span style="--is: #2563c9">heavy domain</span>
+            <span style="--is: #7fb0f0">light domain</span>
+            <span style="--is: #d6286e">the six loops</span>
+            <button type="button" id="target" aria-pressed="true">HER2</button>
+            <button type="button" id="reset">Reset view</button>
+          </figcaption>
+        </figure>
+        <section class="letters">
+          <header>
+            <button type="button" id="heavy">Heavy domain</button>
+            <button type="button" id="light">Light domain</button>
+            <span class="key" style="--is: #ffbf5e">differs from the Fab's</span>
+          </header>
+          <div id="alignment"></div>
+        </section>
+      </div>
+    </main>
+    <script type="module" src="./index.js"></script>
+  </body>
+</html>

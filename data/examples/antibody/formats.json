@@ -1,0 +1,395 @@
+{
+  "reference": "fab",
+  "target": {
+    "name": "HER2",
+    "chain": "C"
+  },
+  "loops": {
+    "VH": {
+      "H1": [26, 33],
+      "H2": [51, 58],
+      "H3": [97, 109]
+    },
+    "VL": {
+      "L1": [27, 32],
+      "L2": [50, 52],
+      "L3": [89, 97]
+    }
+  },
+  "view": {
+    "position": [230.0, 7.9, 86.2],
+    "target": [41.4, 73.7, 96.6],
+    "up": [0.333, 0.923, 0.193]
+  },
+  "formats": [
+    {
+      "id": "fab",
+      "name": "Fab",
+      "entry": "1N8Z",
+      "file": "1n8z.bcif",
+      "method": "X-ray, 2.5 Å",
+      "what": "One arm of the antibody, as it holds HER2.",
+      "about": "The binding domains of the heavy and the light chain, each on a constant domain.",
+      "target": "This is the Fab on HER2 as it was seen. Every other format is laid on it.",
+      "chains": [
+        {
+          "id": "B",
+          "sequence": "EVQLVESGGGLVQPGGSLRLSCAASGFNIKDTYIHWVRQAPGKGLEWVARIYPTNGYTRYADSVKGRFTISADTSKNTAYLQMNSLRAEDTAVYYCSRWGGDGFYAMDYWGQGTLVTVSSASTKGPSVFPLAPSSKSTSGGTAALGCLVKDYFPEPVTVSWNSGALTSGVHTFPAVLQSSGLYSLSSVVTVPSSSLGTQTYICNVNHKPSNTKVDKKVEP",
+          "modelled": [[1, 220]],
+          "domains": [
+            {
+              "kind": "VH",
+              "of": "trastuzumab",
+              "from": 1,
+              "to": 120,
+              "at": [-13, -18, 0]
+            },
+            {
+              "kind": "CH1",
+              "from": 121,
+              "to": 220,
+              "at": [-13, 18, 0]
+            }
+          ]
+        },
+        {
+          "id": "A",
+          "sequence": "DIQMTQSPSSLSASVGDRVTITCRASQDVNTAVAWYQQKPGKAPKLLIYSASFLYSGVPSRFSGSRSGTDFTLTISSLQPEDFATYYCQQHYTTPPTFGQGTKVEIKRTVAAPSVFIFPPSDEQLKSGTASVVCLLNNFYPREAKVQWKVDNALQSGNSQESVTEQDSKDSTYSLSSTLTLSKADYEKHKVYACEVTHQGLSSPVTKSFNRGEC",
+          "modelled": [[1, 214]],
+          "domains": [
+            {
+              "kind": "VL",
+              "of": "trastuzumab",
+              "from": 1,
+              "to": 107,
+              "at": [13, -18, 0]
+            },
+            {
+              "kind": "CL",
+              "from": 108,
+              "to": 214,
+              "at": [13, 18, 0]
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "id": "fv",
+      "name": "Fv",
+      "entry": "1FVC",
+      "file": "1fvc.bcif",
+      "method": "X-ray, 2.2 Å",
+      "what": "The binding site and nothing else.",
+      "about": "Two domains with no link between them: the smallest piece that has all six loops.",
+      "target": "HER2 has all its room: nothing else is there.",
+      "chains": [
+        {
+          "id": "B",
+          "sequence": "EVQLVESGGGLVQPGGSLRLSCAASGFNIKDTYIHWVRQAPGKGLEWVARIYPTNGYTRYADSVKGRFTISADTSKNTAYLQMNSLRAEDTAVYYCSRWGGDGFYAMDYWGQGTLVTVSS",
+          "modelled": [[1, 120]],
+          "domains": [
+            {
+              "kind": "VH",
+              "of": "trastuzumab",
+              "from": 1,
+              "to": 120,
+              "at": [-13, 0, 0]
+            }
+          ]
+        },
+        {
+          "id": "A",
+          "sequence": "DIQMTQSPSSLSASVGDRVTITCRASQDVNTAVAWYQQKPGKAPKLLIYSASFLYSGVPSRFSGSRSGTDFTLTISSLQPEDFATYYCQQHYTTPPTFGQGTKVEIKRT",
+          "modelled": [[1, 109]],
+          "domains": [
+            {
+              "kind": "VL",
+              "of": "trastuzumab",
+              "from": 1,
+              "to": 107,
+              "at": [13, 0, 0]
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "id": "diabody",
+      "name": "Diabody",
+      "entry": "7KBP",
+      "file": "7kbp.bcif",
+      "method": "X-ray, 2.3 Å",
+      "assembly": "1",
+      "what": "Two sites from two copies of one chain.",
+      "about": "A linker of five residues is too short for a chain to fold on itself, so each pairs with the other copy.",
+      "target": "The second site points away from this HER2.",
+      "chains": [
+        {
+          "id": "A",
+          "sequence": "MEVQLVESGGGLVQPGGSLRLSCAASGFNIKDTYIHWVRQAPGKGLEWVARIYPTNGYTRYADSVKGRFTISADTSKNTAYLQMNSLTACDTAVYYCSRWGGDGFYAMDYWGQGTLVTVSSGGGGSDIQMTQSPSSLSASVGDRVTITCRASQDVNTAVAWYQQKPGKAPKLLIYSASFLYSGVPSRFSGSRSGTDFTLTISSLQPEDFATYYCQQHYTTPPTFGQGTKVEIKGSHHHHHH",
+          "modelled": [[1, 120], [125, 237]],
+          "domains": [
+            {
+              "kind": "VH",
+              "of": "trastuzumab",
+              "from": 2,
+              "to": 121,
+              "at": [-45, 0, 0]
+            },
+            {
+              "kind": "VL",
+              "of": "trastuzumab",
+              "from": 127,
+              "to": 233,
+              "at": [19, 0, 0]
+            }
+          ]
+        },
+        {
+          "id": "B",
+          "sequence": "MEVQLVESGGGLVQPGGSLRLSCAASGFNIKDTYIHWVRQAPGKGLEWVARIYPTNGYTRYADSVKGRFTISADTSKNTAYLQMNSLTACDTAVYYCSRWGGDGFYAMDYWGQGTLVTVSSGGGGSDIQMTQSPSSLSASVGDRVTITCRASQDVNTAVAWYQQKPGKAPKLLIYSASFLYSGVPSRFSGSRSGTDFTLTISSLQPEDFATYYCQQHYTTPPTFGQGTKVEIKGSHHHHHH",
+          "modelled": [[1, 121], [124, 237]],
+          "domains": [
+            {
+              "kind": "VH",
+              "of": "trastuzumab",
+              "from": 2,
+              "to": 121,
+              "at": [45, 0, 0]
+            },
+            {
+              "kind": "VL",
+              "of": "trastuzumab",
+              "from": 127,
+              "to": 233,
+              "at": [-19, 0, 0]
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "id": "scfv-fab",
+      "name": "scFv on a Fab",
+      "entry": "6ZQK",
+      "file": "6zqk.bcif",
+      "method": "X-ray, 2.2 Å",
+      "assembly": "1",
+      "what": "Trastuzumab in one chain, carried by another antibody.",
+      "about": "Its two domains are joined by a long linker and put on the light chain of a second Fab, which binds HER2 elsewhere.",
+      "target": "The second Fab stays clear of the HER2 that trastuzumab holds.",
+      "chains": [
+        {
+          "id": "A",
+          "sequence": "EVQLVESGGGLVQPGGSLRLSCAASGFNIKDTYIHWVRQAPGKGLEWVARIYPTNGYTRYADSVKGRFTISADTSKNTAYLQMNSLRAEDTAVYYCSRWGGDGFYAMDYWGQGTLVTVSSGGGGSGGGGSGGGGSGGGGSDIQMTQSPSSLSASVGDRVTITCRASQDVNTAVAWYQQKPGKAPKLLIYSASFLYSGVPSRFSGSRSGTDFTLTISSLQPEDFATYYCQQHYTTPPTFGQGTKVEIKGSDIVLTQSPDSLAVSLGERATINCRSSQTLLYSNNQKNYLAWYQKKPGQPPKLLISWAFTRKSGVPDRFSGSGSGTDFTLTISSLQAEDVAVYYCQQYSNYPWTFGQGTKVEIKRTVAAPSVFIFPPSDEQLKSGTASVKCLLNNFYPREAKVQWKVDNALQSGNSQESVTEQDSKDSTYSLSSTLTLSKADYEKHKVYACEVTHQGLSSPVTKSFNRGEC",
+          "modelled": [[1, 99], [104, 120], [141, 466]],
+          "domains": [
+            {
+              "kind": "VH",
+              "of": "trastuzumab",
+              "from": 1,
+              "to": 120,
+              "at": [-40, -38, 0]
+            },
+            {
+              "kind": "VL",
+              "of": "trastuzumab",
+              "from": 141,
+              "to": 247,
+              "at": [-14, -38, 0]
+            },
+            {
+              "kind": "VL",
+              "from": 250,
+              "to": 362,
+              "at": [-14, 6, 0]
+            },
+            {
+              "kind": "CL",
+              "from": 363,
+              "to": 469,
+              "at": [-14, 42, 0]
+            }
+          ]
+        },
+        {
+          "id": "B",
+          "sequence": "QVQLVQSGAEVKKPGASVKVSCKASGYSFTGYFINWVREAPGQGLEWMGHISSSYATSTYNQKFQGRVTFTVDTSSSTAYMELSSLRSEDTAVYYCVRSGNYEEYAMDYWGQGTLVTVSSASTKGPSVFPLAPSSKSTSGGTAALGCLVKDYFPEPVTVSWNSGALTSGVHTFPAVLQSSGLYSLESVVTVPSSSLGTQTYICNVNHKPSNTKVDKRVEPKSC",
+          "modelled": [[1, 134], [141, 221]],
+          "domains": [
+            {
+              "kind": "VH",
+              "from": 1,
+              "to": 120,
+              "at": [12, 6, 0]
+            },
+            {
+              "kind": "CH1",
+              "from": 121,
+              "to": 223,
+              "at": [12, 42, 0]
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "id": "masked",
+      "name": "Masked Fab",
+      "entry": "7PKL",
+      "file": "7pkl.bcif",
+      "method": "X-ray, 2.35 Å",
+      "what": "A VHH covers the site until it is cut off.",
+      "about": "A single-domain antibody that binds trastuzumab itself, on the light chain by a linker made to be cut.",
+      "target": "The mask stands where part of HER2 would be. It also bends the third heavy loop.",
+      "chains": [
+        {
+          "id": "A",
+          "sequence": "EVQLVESGGGLVQPGGSLRLSCAASGFNIKDTYIHWVRQAPGKGLEWVARIYPTNGYTRYADSVKGRFTISADTSKNTAYLQMNSLRAEDTAVYYCSRWGGDGFYAMDYWGQGTLVTVSSASTKGPSVFPLAPSSKSTSGGTAALGCLVKDYFPEPVTVSWNSGALTSGVHTFPAVLQSSGLYSLSSVVTVPSSSLGTQTYICNVNHKPSNTKVDKRVEPKSCDKT",
+          "modelled": [[1, 221]],
+          "domains": [
+            {
+              "kind": "VH",
+              "of": "trastuzumab",
+              "from": 1,
+              "to": 120,
+              "at": [-13, 0, 0]
+            },
+            {
+              "kind": "CH1",
+              "from": 121,
+              "to": 226,
+              "at": [-13, 36, 0]
+            }
+          ]
+        },
+        {
+          "id": "B",
+          "sequence": "EVQLVESGGGLVQAGDSLTLSCAASGRTFSSVAMGWFRQAPGKERKFVANISWNGDSTYYTDSVKGRFTISRDNAKNTVYLQMSSLKPEDTAVYYCAADVRWTGDGHRADYWGQGTQVTVSSGSSGAGSGSAENLYFQGSGSAENLYFQGSGGADIQMTQSPSSLSASVGDRVTITCRASQDVNTAVAWYQQKPGKAPKLLIYSASFLYSGVPSRFSGSRSGTDFTLTISSLQPEDFATYYCQQHYTTPPTFGQGTKVEIKRTVAAPSVFIFPPSDEQLKSGTASVVCLLNNFYPREAKVQWKVDNALQSGNSQESVTEQDSKDSTYSLSSTLTLSKADYEKHKVYACEVTHQGLSSPVTKSFNRGEC",
+          "modelled": [[2, 26], [28, 123], [155, 368]],
+          "domains": [
+            {
+              "kind": "VHH",
+              "from": 1,
+              "to": 122,
+              "at": [0, -40, 0]
+            },
+            {
+              "kind": "VL",
+              "of": "trastuzumab",
+              "from": 155,
+              "to": 261,
+              "at": [13, 0, 0]
+            },
+            {
+              "kind": "CL",
+              "from": 262,
+              "to": 368,
+              "at": [13, 36, 0]
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "id": "bispecific",
+      "name": "Bispecific IgG",
+      "entry": "8FFJ",
+      "file": "8ffj.bcif",
+      "method": "Electron microscopy, 7.5 Å",
+      "what": "Zanidatamab: two different sites in one antibody.",
+      "about": "Trastuzumab's two domains in one chain on one arm, pertuzumab's Fab on the other, on an Fc of two unlike halves.",
+      "target": "Pertuzumab's arm holds another part of HER2.",
+      "note": "At 7.5 Å the picture places domains, not residues. Outlined parts are in the antibody but not in the model.",
+      "own": "A",
+      "chains": [
+        {
+          "id": "D",
+          "sequence": "GDIQMTQSPSSLSASVGDRVTITCRASQDVNTAVAWYQQKPGKAPKLLIYSASFLYSGVPSRFSGSRSGTDFTLTISSLQPEDFATYYCQQHYTTPPTFGQGTKVEIKGGSGGGSGGGSGGGSGGGSGEVQLVESGGGLVQPGGSLRLSCAASGFNIKDTYIHWVRQAPGKGLEWVARIYPTNGYTRYADSVKGRFTISADTSKNTAYLQMNSLRAEDTAVYYCSRWGGDGFYAMDYWGQGTLVTVSSAAEPKSSDKTHTCPPCPAPELLGGPSVFLFPPKPKDTLMISRTPEVTCVVVDVSHEDPEVKFNWYVDGVEVHNAKTKPREEQYNSTYRVVSVLTVLHQDWLNGKEYKCKVSNKALPAPIEKTISKAKGQPREPQVYVLPPSRDELTKNQVSLLCLVKGFYPSDIAVEWESNGQPENNYLTWPPVLDSDGSFFLYSKLTVDKSRWQQGNVFSCSVMHEALHNHYTQKSLSLSPGGS",
+          "modelled": [[129, 248]],
+          "domains": [
+            {
+              "kind": "VL",
+              "of": "trastuzumab",
+              "from": 2,
+              "to": 108,
+              "at": [-51, -17, -35]
+            },
+            {
+              "kind": "VH",
+              "of": "trastuzumab",
+              "from": 129,
+              "to": 248,
+              "at": [-29, -32, -35]
+            },
+            {
+              "kind": "CH2",
+              "from": 266,
+              "to": 375,
+              "at": [-13, 38, 0]
+            },
+            {
+              "kind": "CH3",
+              "from": 376,
+              "to": 483,
+              "at": [-13, 74, 0]
+            }
+          ]
+        },
+        {
+          "id": "B",
+          "sequence": "GEVQLVESGGGLVQPGGSLRLSCAASGFTFTDYTMDWVRQAPGKGLEWVADVNPNSGGSIYNQRFKGRFTLSVDRSKNTLYLQMNSLRAEDTAVYYCARNLGPSFYFDYWGQGTLVTVSSASTKGPSVFPLAPSSKSTSGGTAALGCLVKDYFPEPVTVSWNSGALTSGVHTFPAVLQSSGLYSLSSVVTVPSSSLGTQTYICNVNHKPSNTKVDKKVEPKSCDKTHTCPPCPAPELLGGPSVFLFPPKPKDTLMISRTPEVTCVVVDVSHEDPEVKFNWYVDGVEVHNAKTKPREEQYNSTYRVVSVLTVLHQDWLNGKEYKCKVSNKALPAPIEKTISKAKGQPREPQVYVYPPSRDELTKNQVSLTCLVKGFYPSDIAVEWESNGQPENNYKTTPPVLDSDGSFALVSKLTVDKSRWQQGNVFSCSVMHEALHNHYTQKSLSLSPGGS",
+          "modelled": [[2, 218]],
+          "domains": [
+            {
+              "kind": "VH",
+              "of": "pertuzumab",
+              "from": 1,
+              "to": 120,
+              "at": [45, -54, 35]
+            },
+            {
+              "kind": "CH1",
+              "from": 121,
+              "to": 218,
+              "at": [24, -25, 35]
+            },
+            {
+              "kind": "CH2",
+              "from": 234,
+              "to": 343,
+              "at": [13, 38, 0]
+            },
+            {
+              "kind": "CH3",
+              "from": 344,
+              "to": 451,
+              "at": [13, 74, 0]
+            }
+          ]
+        },
+        {
+          "id": "C",
+          "sequence": "GDIQMTQSPSSLSASVGDRVTITCKASQDVSIGVAWYQQKPGKAPKLLIYSASYRYTGVPSRFSGSGSGTDFTLTISSLQPEDFATYYCQQYYIYPYTFGQGTKVEIKRTVAAPSVFIFPPSDEQLKSGTASVVCLLNNFYPREAKVQWKVDNALQSGNSQESVTEQDSKDSTYSLSSTLTLSKADYEKHKVYACEVTHQGLSSPVTKSFNRGECGS",
+          "modelled": [[2, 215]],
+          "domains": [
+            {
+              "kind": "VL",
+              "of": "pertuzumab",
+              "from": 2,
+              "to": 108,
+              "at": [66, -39, 35]
+            },
+            {
+              "kind": "CL",
+              "from": 109,
+              "to": 215,
+              "at": [45, -10, 35]
+            }
+          ]
+        }
+      ]
+    }
+  ]
+}

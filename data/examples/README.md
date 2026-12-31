@@ -17,6 +17,11 @@ too.
 release 116, recorded 2026-12-31) and a few words each of our own; `grch38.chrom.sizes`: the lengths of chromosomes 1 to
 22 and X of GRCh38.p14 (equal to Ensembl's). The data of `examples/p53-genome` and `examples/struct-own-build`.
 
+`antibody/`: the entries of `examples/antibody-formats` (1FVC, 1N8Z, 7KBP, 6ZQK, 7PKL, 8FFJ; wwPDB CC0 1.0), recorded
+2026-12-31 from RCSB's ModelServer, `https://models.rcsb.org/v1/<id>/full?encoding=bcif&copy_all_categories=false`;
+`formats.json`: the sequences and the residues modelled, from those files, with each format's domains, drawing and words
+of our own; the loops as IMGT bounds them (equal to SAbDab's).
+
 `3cwh-xul-glu181.cif`: the atom_site rows of GLU A 181 and XUL 401 of PDB 3CWH (wwPDB CC0 1.0), recorded 2026-12-28 from
 `https://files.rcsb.org/download/3CWH.cif`: a neutron structure, the protein's hydrogens on carbon typed H and its
 exchangeable ones D, the ligand's all D (5 H, 10 D); the deuterium cases of the chemistry, interaction and selection

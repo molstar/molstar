@@ -23,9 +23,9 @@
     "!**/_test/**"
   ],
   "scripts": {
-    "build": "node ../../scripts/esbuild/app.mjs examples/struct-own-build --prd",
+    "build": "node ../../scripts/esbuild/app.mjs examples/p53-genome --prd",
     "typecheck": "tsc -b",
-    "dev": "node ../../scripts/esbuild/app.mjs examples/struct-own-build --dev"
+    "dev": "node ../../scripts/esbuild/app.mjs examples/p53-genome --dev"
   },
   "dependencies": {
     "@molstar/core": "workspace:^",

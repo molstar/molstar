@@ -98,6 +98,9 @@
       "path": "./examples/slim-plugin"
     },
     {
+      "path": "./examples/antibody-formats"
+    },
+    {
       "path": "./examples/p53-genome"
     },
     {
