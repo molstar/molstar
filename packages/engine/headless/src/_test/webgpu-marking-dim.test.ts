@@ -3,13 +3,17 @@
  *
  * @author Alexander Rose <alexander.rose@weirdbyte.de>
  * @author David Sehnal <david.sehnal@gmail.com>
+ * @author Trina0224 <5771864+Trina0224@users.noreply.github.com>
  */
 
 import { describe, expect, it, vi } from 'vitest';
+import { Color } from '@molstar/core/util/color';
 import { now } from '@molstar/core/util/now';
 import { MarkerAction } from '@molstar/core/util/marker-action';
+import { ParamDefinition as PD } from '@molstar/core/util/param-definition';
 import { HeadlessPluginContext } from '@molstar/engine-headless/context';
 import { DefaultPluginSpec } from '@molstar/engine/default-spec';
+import { SmaaParams } from '@molstar/graphics/canvas3d/passes/params';
 import type { WebGPUContext } from '@molstar/graphics/gl/contexts/webgpu';
 import { createWebGPUPlugin, whenReadyWithin } from './webgpu-plugin.js';
 import { WebGPU } from './webgpu-module.js';
@@ -46,24 +50,97 @@ async function addPerChain(
   }
 }
 
+function stubImageData() {
+  // Node has no `ImageData` (`readDrawingBuffer` returns one); the setup restores stubbed globals after the file
+  if (typeof ImageData === 'undefined') {
+    vi.stubGlobal(
+      'ImageData',
+      class {
+        constructor(
+          readonly data: Uint8ClampedArray,
+          readonly width: number,
+          readonly height: number,
+        ) {}
+      },
+    );
+  }
+}
+
 describe.skipIf(!WebGPU.module)('dimming by the marking pass on WebGPU', () => {
+  it('does not leave a bright rim on dimmed silhouettes', { tags: ['medium'] }, async () => {
+    const plugin = await createWebGPUPlugin(DefaultPluginSpec(), { width: Size, height: Size });
+    stubImageData();
+    try {
+      await plugin.init();
+      // Small spheres leave some jittered samples only diagonally adjacent to the silhouette.
+      await addPerChain(plugin, TwoChainsPdb, { type: 'spacefill', typeParams: { sizeFactor: 0.45 } });
+      const canvas = plugin.canvas3d!;
+      // Full dimming to the background should hide every pixel of the unmarked chain, including its silhouette.
+      const background = Color(0x202020);
+      canvas.setProps({
+        cameraFog: { name: 'off', params: {} },
+        transparentBackground: false,
+        renderer: { backgroundColor: background, dimColor: background, colorMarker: true, dimStrength: 0 },
+        marking: { enabled: true },
+      });
+      canvas.commit(true);
+      let time = now();
+      const tick = () => canvas.tick((time += 1000) as now.Timestamp, { isSynchronous: true });
+      // Let the jittered samples settle, then read the unmarked chain, clear of the centre.
+      async function right() {
+        canvas.requestDraw();
+        tick();
+        await whenReadyWithin(canvas.graphics, 'a frame');
+        canvas.requestDraw();
+        for (let i = 0; i < 16; ++i) tick();
+        const { data } = await (canvas.graphics as WebGPUContext).readDrawingBuffer();
+        const values = [];
+        for (let y = 0; y < Size; y++)
+          for (let x = Size / 2 + 2; x < Size; x++) {
+            const j = 4 * (y * Size + x);
+            values.push(Math.max(data[j], data[j + 1], data[j + 2]));
+          }
+        return values;
+      }
+      await right();
+      const objects = canvas.getRenderObjects().filter((o) => o.state.visible);
+      expect(objects).toHaveLength(2);
+      canvas.mark(canvas.getLoci({ objectId: objects[0].id, instanceId: 0, groupId: 0 }), MarkerAction.Select);
+      for (const mode of ['off', 'temporal'] as const) {
+        for (const smaa of [false, true]) {
+          canvas.setProps({
+            multiSample: { ...canvas.props.multiSample, mode, sampleLevel: 2 },
+            postprocessing: {
+              ...canvas.props.postprocessing,
+              enabled: true,
+              antialiasing: smaa
+                ? { name: 'smaa', params: PD.getDefaultValues(SmaaParams) }
+                : { name: 'off', params: {} },
+            },
+            renderer: { dimStrength: 0 },
+          });
+          const before = await right();
+          expect(Math.max(...before)).toBeGreaterThan(100);
+          for (const dimStrength of [0.5, 1]) {
+            canvas.setProps({ renderer: { dimStrength } });
+            const after = await right();
+            const error = Math.max(
+              ...after.map((v, i) => Math.abs(v - (before[i] * (1 - dimStrength) + 32 * dimStrength))),
+            );
+            expect.soft(error, `mode=${mode}, smaa=${smaa}, strength=${dimStrength}`).toBeLessThanOrEqual(3);
+          }
+        }
+      }
+    } finally {
+      plugin.dispose();
+    }
+  });
+
   // dimming set after the canvas was created reached the marking pass (the frames' props kept the renderer's as created),
   // and transparent unmarked objects are dimmed (the marking depth taken from the scene's opaque depth lacked them)
   it('dims the unmarked transparent chain, the dimming set on the created canvas', async () => {
     const plugin = await createWebGPUPlugin(DefaultPluginSpec(), { width: Size, height: Size });
-    // Node has no `ImageData` (`readDrawingBuffer` returns one); the setup restores stubbed globals after the file
-    if (typeof ImageData === 'undefined') {
-      vi.stubGlobal(
-        'ImageData',
-        class {
-          constructor(
-            readonly data: Uint8ClampedArray,
-            readonly width: number,
-            readonly height: number,
-          ) {}
-        },
-      );
-    }
+    stubImageData();
     try {
       await plugin.init();
       // as the default preset's water: transparent, less than the marking's threshold for hiding
