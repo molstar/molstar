@@ -12,6 +12,7 @@
 // mounted (the plugin composes Seq* headless, without it). The legend (the band's colors, while the Sequence node's
 // Legend is on) is a row under the tracks, in the same ink; its lens is `band-lens.ts`'s. Loaded at the band's first show.
 
+import type { ReadonlyState } from '@molstar/core/reactive';
 import { markRoot } from '@molstar/ui/styles/root';
 import { ScrollArea } from '@molstar/ui/components/scroll-area/scroll-area';
 import { createRoot, render } from '@molstar/ui/dom';
@@ -58,6 +59,10 @@ defineStyles(
     /* No padding of its own: Seq*'s frame insets the tracks' wells 8px from the band's edges, the stage's toolbar's
        inset from the canvas's (the author: "the padding/margin around the sequence is bigger than for the toolbar") */
     padding: 0;
+  }
+  /* in the height a page gives it, a ring that its width decides is in the middle */
+  [${BandAttribute}][data-fit] {
+    justify-content: safe center;
   }
 }`,
 );
@@ -199,19 +204,27 @@ function bandMenus(host: StageMenuHost, rows: HTMLElement): () => void {
   };
 }
 
+/** An element's own padding above and below, px: a page's, about a band that fits it. */
+function paddingOf(el: HTMLElement): number {
+  const css = el.ownerDocument.defaultView?.getComputedStyle(el);
+  return (Number.parseFloat(css?.paddingTop ?? '') || 0) + (Number.parseFloat(css?.paddingBottom ?? '') || 0);
+}
+
 /**
  * Mounts the band into `host`: Seq*'s canvas of the plugin's sequence viewer; with a stage, on its color and in its
- * ink (the band is the canvas's, not a panel); `menus`: what its menus are over, in a viewer the viewer's. Returns its
- * unmount.
+ * ink (the band is the canvas's, not a panel); `menus`: what its menus are over, in a viewer the viewer's; `most`: the
+ * most it may be tall, which a ring in it fits (`host`: its host's height, the page's own). Returns its unmount.
  */
 export function mountBand(
   plugin: StructPlugin,
   host: HTMLElement,
   stage?: StageModel,
   menus: StageMenuHost = aloneMenuHost(plugin),
+  most?: ReadonlyState<number | undefined> | 'host',
 ): () => void {
   const el = host.ownerDocument.createElement('div');
   el.setAttribute(BandAttribute, '');
+  if (most === 'host') el.setAttribute('data-fit', '');
   host.append(el);
   const offs: (() => void)[] = [];
   // what it scrolls: its bar in a gutter of its own, never over a letter; at its end the wheel goes on (ui styles §8.4)
@@ -264,14 +277,21 @@ export function mountBand(
       // `setFillHeight`: its lines wrap across the width and scroll inside past it, one scrollbar)
       roomChanged = () => {
         const room = host.clientHeight;
-        viewer.setFillHeight(room > 0 ? Math.max(0, room - inset - lens - left - legend) : undefined);
+        const rest = inset + lens + left + legend;
+        viewer.setFillHeight(room > 0 ? Math.max(0, room - rest) : undefined);
+        // a ring fits the most the band may be, not what it is: the band follows it
+        const tallest = most === 'host' ? Math.max(0, room - paddingOf(host)) || undefined : most?.value;
+        viewer.setMostHeight(tallest === undefined ? undefined : tallest - rest);
       };
       const resized = typeof ResizeObserver === 'function' ? new ResizeObserver(() => roomChanged()) : undefined;
       resized?.observe(host);
+      const told = most === 'host' ? undefined : most?.subscribe(() => roomChanged());
       roomChanged();
       offs.push(() => {
         resized?.disconnect();
+        told?.unsubscribe();
         viewer.setFillHeight(undefined);
+        viewer.setMostHeight(undefined);
       });
       // its picture's own inset with it: its tracks' wells in line with the band's
       const lensRow = bandRow(rows, LensAttribute, '0 2px 4px', LensRowPx, (px) => {

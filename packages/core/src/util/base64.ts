@@ -16,7 +16,8 @@ export function toBase64(data: Uint8Array): string {
   return btoa(binary);
 }
 
-const Base64 = /^(?:[A-Za-z0-9+/]{4})*(?:[A-Za-z0-9+/]{2}==|[A-Za-z0-9+/]{3}=)?$/;
+// (of whole fours, asked by the length: a repeated group of four overflows the stack at some megabytes)
+const Base64 = /^[A-Za-z0-9+/]*={0,2}$/;
 const Alphabet = 'ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789+/';
 
 /**
@@ -24,7 +25,7 @@ const Alphabet = 'ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789
  * `AR==`, which would read as the same byte); undefined when it is not.
  */
 export function fromBase64(text: string): Uint8Array | undefined {
-  if (!Base64.test(text)) return undefined;
+  if (text.length % 4 || !Base64.test(text)) return undefined;
   const pad = text.endsWith('==') ? 2 : text.endsWith('=') ? 1 : 0;
   if (pad) {
     const last = Alphabet.indexOf(text[text.length - pad - 1]);

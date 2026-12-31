@@ -8,6 +8,7 @@
 // the description cannot say (a sequence has letters or a source, a codon map links a protein to a gene) is the checks
 // of `check.ts`, in the `seq.lang.*` codes.
 
+import { SeqLanguageVersion } from './version.js';
 import { patchLanguage } from '@molstar/core/repr/patch';
 import { defineLanguage, type Language, type ParamType, type ValidateOptions } from '@molstar/core/repr/schema';
 import {
@@ -23,11 +24,7 @@ import { GroupKinds, TrackParents } from './group-language.js';
 import { ScaleParamsDescription, ThemeLanguage, ThemeLanguageId } from './theme-language.js';
 import { TooltipKinds } from './tooltip-language.js';
 
-/**
- * The version of the language this description is (the package's `LanguageVersion` is the same). Pre-release (`0.x`):
- * a change moves it with no migration (_spec/language.md, Versions).
- */
-export const SeqLanguageVersion = '0.14.0';
+export { SeqLanguageVersion };
 
 /**
  * What `pairs.a`/`b`, `ranges.target` and `map.to` take: a system, or an alignment by its columns system (its address;

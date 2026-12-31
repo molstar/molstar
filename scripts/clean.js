@@ -1,18 +1,20 @@
 /**
- * Copyright (c) 2021 mol* contributors, licensed under MIT, See LICENSE file for more info.
+ * Copyright (c) 2021-2026 mol* contributors, licensed under MIT, See LICENSE file for more info.
  *
  * @author Michal Malý <malym@ibt.cas.cz>
+ * @author David Sehnal <david.sehnal@gmail.com>
  */
 
 import fs from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
+import { staleOutputs } from './workspace/stale-outputs.mjs';
 
 const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
 const args = new Set(process.argv.slice(2));
-const known = new Set(['--build', '--lib', '--all']);
+const known = new Set(['--build', '--lib', '--all', '--stale']);
 if (args.has('--help') || args.has('-h')) {
-  console.log('Usage: node scripts/clean.js [--build] [--lib] [--all]');
+  console.log('Usage: node scripts/clean.js [--build] [--lib] [--all] [--stale]');
   process.exit(0);
 }
 known.add('-h');
@@ -41,6 +43,10 @@ if (cleanLib) {
     }
   }
 }
+// what `lib` still has of sources that are gone
+if (args.has('--stale'))
+  for (const pkg of inventory.packages ?? [])
+    for (const file of staleOutputs(path.join(root, pkg.path))) targets.add(file);
 
 console.log('\n### cleaning', [...targets].map((target) => path.relative(root, target)).join(', '));
 for (const target of targets) {

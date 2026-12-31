@@ -16,10 +16,14 @@ import { Parts } from './parts-only.js';
 export { MolScriptBuilder } from '@molstar/struct-query-language/language/builder';
 export { createMVSBuilder, mvs } from '@molstar/struct-viewer/mount';
 export type {
+  AtomRow,
   MountOptions,
   PickEvent,
   PickedEvent,
+  ResidueRow,
   SceneReads,
+  Tooltip,
+  TooltipEvent,
   UpdateOptions,
   View,
   ViewIssue,

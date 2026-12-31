@@ -77,7 +77,11 @@ export const BandsType: LayerType<BandsPrep, BandsLay> = {
 
   prepare(layer: ResolvedLayer, model: StaticModel): BandsPrep {
     const src = layerSource(model, layer);
-    return { ...(src ? { src } : {}), owner: layer.data?.address ?? '', channels: channelForms(layer.theme) };
+    return {
+      ...(src ? { src } : {}),
+      owner: layer.data?.address ?? '',
+      channels: channelForms(layer.theme, src?.dataSystem),
+    };
   },
 
   layout(prep, ctx: LayoutContext, data: StoreReader, _overlay: Overlay, prev?: BandsLay): BandsLay {

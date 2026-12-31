@@ -7,6 +7,7 @@
 // `config.security` (plugin › Configuration; plugin › Security › Defaults): which host's defaults apply, each host's
 // policy per origin, where relative and `file:` locations resolve, the `data:` bound, the bounds and the link list.
 
+import { PackedBase, pagePackedFiles } from '../packed-base.js';
 import { DefaultSecurityBounds, type SecurityBounds } from './default-bounds.js';
 import type { LinkCommands } from './links.js';
 import {
@@ -58,7 +59,7 @@ export const inBrowser = () => typeof document !== 'undefined';
 
 /**
  * The page's own address: `<base>`'s where it is on the page's origin, else the page's. None for a page of no server (a
- * `file:`, a sandboxed frame).
+ * `file:`, a sandboxed frame), but for one that has its files with it: a folder that stands for its own (`packed-files.ts`).
  */
 export function pageLocation(): string | undefined {
   if (!inBrowser()) return undefined;
@@ -70,7 +71,7 @@ export function pageLocation(): string | undefined {
       // not a location
     }
   }
-  return undefined;
+  return pagePackedFiles() ? PackedBase : undefined;
 }
 
 export function SecurityConfigDefaults(): SecurityConfig {

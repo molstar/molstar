@@ -335,6 +335,16 @@ export const SessionCodes = {
     message: 'Nothing in the session could be made',
     when: 'open: every cell a placeholder (held files live only in the archive form)',
   },
+  'struct.session.not-restored': {
+    class: 'failed',
+    message: '{what} is not shown: {why}',
+    when: 'a session shown in a page (`session-scene.ts`): each thing the open could not make',
+  },
+  'struct.session.failed': {
+    class: 'failed',
+    message: 'The session could not be shown',
+    when: 'a session shown in a page: the open failed with no code of its own',
+  },
   'struct.session.too-large': {
     class: 'failed',
     message: 'The held files are {bytes} bytes, more than {max}',

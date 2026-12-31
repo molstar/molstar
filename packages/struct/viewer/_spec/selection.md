@@ -589,7 +589,8 @@ the panel's width is enough. The panel is a chunk (`export-view.ts`); its models
 tested in Node.
 
 - **Sections** (expandable wells, open as the person left them this session): Image (open first), Camera, Session &
-  state, Geometry, Models; extensions' `export-section` parts after.
+  state, Geometry, Models; extensions' `export-section` parts after (the app's: Web page,
+  `@molstar/app-builder-extension`'s `export.app`).
 - **At work**: each file is an action of its own section (`Pending`), its button at work from the press until the file
   is handed over; the other sections stay free.
 - **Outputs** (`export-output` parts, an extension's animation): with none the section is Image, its body the image's;

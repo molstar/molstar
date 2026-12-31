@@ -17,9 +17,14 @@ export { mayHoldPassword, withoutPassword };
 const AddressKeys: ReadonlySet<string | undefined> = new Set(['url', 'uri', 'serverUrl']);
 
 /** `v` with each address in it by `as`, and any other text by `text`; the same value where none changed. */
-function mapped(v: unknown, as: (address: string) => string, key?: string, text?: (s: string) => string): unknown {
+function mapped(
+  v: unknown,
+  as: (address: string, key?: string) => string,
+  key?: string,
+  text?: (s: string) => string,
+): unknown {
   if (typeof v === 'string') {
-    if (AddressKeys.has(key) && /^[a-z][a-z0-9+.-]*:/i.test(v)) return as(v);
+    if (AddressKeys.has(key) && /^[a-z][a-z0-9+.-]*:/i.test(v)) return as(v, key);
     return text ? text(v) : v;
   }
   if (v === null || typeof v !== 'object' || ArrayBuffer.isView(v)) return v;
@@ -55,17 +60,20 @@ function fields(v: object, of: (x: unknown, key: string) => unknown): object {
   return out ?? v;
 }
 
-/** Every plain-string address in a tree's params (`AddressKeys`, a source given by address): what an open reads. */
-export function plainUrls(root: Node): string[] {
-  const out: string[] = [];
+/** Each plain-string address in a tree's params with the param's name. */
+export function addressesOf(root: Node): (readonly [address: string, key?: string])[] {
+  const out: [string, string?][] = [];
   visitTree(root, (n) => {
-    mapped(n.params, (a) => {
-      out.push(a);
+    mapped(n.params, (a, key) => {
+      out.push([a, key]);
       return a;
     });
   });
   return out;
 }
+
+/** Every plain-string address in a tree's params (`AddressKeys`, a source given by address): what an open reads. */
+export const plainUrls = (root: Node): string[] => addressesOf(root).map(([address]) => address);
 
 /** Every address a session's file says: those, and where its steps' documents are from (read by nothing at the open). */
 export function saidUrls(root: Node): string[] {

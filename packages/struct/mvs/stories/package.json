@@ -97,6 +97,12 @@
     "format": "esm",
     "filename": "mvs-story.js",
     "mergeStart": "src/mount-inline.tsx",
-    "bareAddress": "any-address.js"
+    "bareAddress": "any-address.js",
+    "single": {
+      "entry": "src/index.ts",
+      "filename": "mvs-story.global.js",
+      "format": "iife",
+      "light": true
+    }
   }
 }

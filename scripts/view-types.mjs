@@ -133,6 +133,14 @@ interface StructFeature {
   readonly title: string;
 }`,
   },
+  '@molstar/struct-plugin/features/sequence/part#SequencePart': {
+    why: "a Seq* extension has all of its drawing: who writes one, or names Seq*'s own, does it with npm",
+    as: `
+/** A part of the sequence, for \`Sequence.with({ parts })\`: \`RingsPart\`, or another package's. */
+interface SequencePart {
+  readonly id: string;
+}`,
+  },
   '@molstar/struct-plugin/spec#StructPluginSpec': {
     why: 'its extensions are given the engine',
     as: `

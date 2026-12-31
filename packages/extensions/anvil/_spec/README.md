@@ -13,7 +13,7 @@ the Struct\* code (`src/struct-plugin.ts`, `src/struct-viewer.tsx`, `src/struct/
   (`membrane-orientation.is-transmembrane`) and the membrane's representation; all undone with the part.
 - **Commands**, each a step but `compute` and `info` (reads) and `select-embedded` (a view):
   - `anvil.compute { structure }`: what takes long of a show, beside the lane, stopped by its signal (the row's eye runs
-    it first, so the show is a short edit).
+    it first, so the show is a short edit); the rows are read again after it, as it is no engine update.
   - `anvil.show { structure, visible? }` places the membrane (computed locally: a moment for a large structure) and
     shows it, one hidden as it was; computed before anything is written, so stopped it leaves nothing; shown already:
     unchanged; `visible: false` is `hide` (the row's eye).

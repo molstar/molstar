@@ -13,7 +13,8 @@ import {
   transformParamsNeedCentroid,
 } from '@molstar/engine/state/transforms/helpers';
 import { TransformStructureConformation } from '@molstar/engine/state/transforms/structure/hierarchy';
-import type { Structure } from '@molstar/model/model/structure';
+import type { Loci } from '@molstar/model/model/loci';
+import { type Structure, StructureElement } from '@molstar/model/model/structure';
 import type { Ref } from '../models/scene-types.js';
 
 /**
@@ -35,6 +36,16 @@ export function decoratedParent(engine: PluginContext, structure: Ref): Ref {
     if (!next) return ref;
     ref = next;
   }
+}
+
+/**
+ * Atoms where they are drawn: a target's are the loaded structure's, before what moved it (a move, a superposition).
+ * What is placed from their coordinates (a frame, a cut) reads them here, as the engine's own focus does.
+ */
+export function placedLoci<T extends Loci>(engine: PluginContext, loci: T): T | StructureElement.Loci {
+  if (!StructureElement.Loci.is(loci)) return loci;
+  const placed = engine.helpers.substructureParent.get(loci.structure)?.obj?.data;
+  return placed ? StructureElement.Loci.remap(loci, placed) : loci;
 }
 
 /** A kind of node placed by transform decorators: which, and the center a turn "about the centroid" takes of its data. */

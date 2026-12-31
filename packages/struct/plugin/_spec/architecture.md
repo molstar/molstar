@@ -14,30 +14,32 @@ Part of the specification indexed in [README.md](README.md).
   `@molstar/struct-plugin/default` (`src/default.ts`: the default spec and every built-in feature),
   `@molstar/struct-plugin/spec-full` (every built-in with the canvas given),
   `@molstar/struct-plugin/features/canvas/parts/*` (the canvas's parts and their loaders: plugin › Canvas › Parts),
-  `@molstar/struct-plugin/features/{measurement,superposition,trajectory,tools}` (one feature alone, as `/default` gives
-  it: its folder's `entry.ts`, no internals; `tools/index.ts`), `@molstar/struct-plugin/features/camera/headless`
-  (framing as a value, with no view: for an extension that makes its camera so), `@molstar/struct-plugin/loci`
-  (`toLoci`), `@molstar/struct-plugin/session-io` (`sessionCodecs`, `translateV5`), `@molstar/struct-plugin/testing`
-  (Node: `testStructPlugin`, `fixtureAssets`, `manualClock`), `@molstar/struct-plugin/testing-canvas` (a view with no
-  GPU: `standInCanvasHost`, `fakeImagePass`), `@molstar/struct-plugin/commands/menu` (`createStructMenu`: the command
-  menu's model, plugin › Commands › Menu), and, from `@molstar/engine-headless`, `headless-canvas-host`
-  (`headlessCanvasHost`: Node's renderer, apart so a browser bundle never resolves the native modules; the port's types,
-  `CanvasHost`, are that package's `canvas-host`, re-exported from the root as `attachCanvas`'s parameter). A host
-  imports these entries only.
+  `@molstar/struct-plugin/features/{measurement,state-tree,superposition,trajectory,tools}` (one feature alone, as
+  `/default` gives it: its folder's `entry.ts`, no internals; `state-tree/index.ts`, `tools/index.ts`),
+  `@molstar/struct-plugin/features/camera/headless` (framing as a value, with no view: for an extension that makes its
+  camera so), `@molstar/struct-plugin/loci` (`toLoci`), `@molstar/struct-plugin/session-io` (`sessionCodecs`,
+  `translateV5`, `sessionTree`, `sessionReads`), `@molstar/struct-plugin/session-scene` (`SavedSession`: plugin ›
+  Loading › A scene in a page), `@molstar/struct-plugin/testing` (Node: `testStructPlugin`, `fixtureAssets`,
+  `manualClock`), `@molstar/struct-plugin/testing-canvas` (a view with no GPU: `standInCanvasHost`, `fakeImagePass`),
+  `@molstar/struct-plugin/commands/menu` (`createStructMenu`: the command menu's model, plugin › Commands › Menu), and,
+  from `@molstar/engine-headless`, `headless-canvas-host` (`headlessCanvasHost`: Node's renderer, apart so a browser
+  bundle never resolves the native modules; the port's types, `CanvasHost`, are that package's `canvas-host`,
+  re-exported from the root as `attachCanvas`'s parameter). A host imports these entries only.
 - **An extension's entries**: `/extension` (what its loaded part uses beyond the root: `StructEngineContext`, the
   scene's cell edits, `propertiesNodeOf`, `decoratedParent`, `LoadedStructure`, and for a scene of its own `entryOf`,
-  `accessionOf`, `entryFile`, `structureOfNode`: plugin › Loading › A scene in a page; its stub imports the root alone),
-  `/image-frame` (an image's region: `drawnCrop`, `autoRegion`, …), `/animations` (the engine's exportable animations),
-  `/features/canvas/backends/*`, `/security/policy` (the defaults, `judgeRead`), and the modules a `declare module`
-  names: `/commands/table`, `/config`. Fixtures: `/testing-cifs`, `/testing-maps`, `/testing-picks`.
+  `accessionOf`, `entryFile`, `structureOfNode`, and `withoutPassword` for an address that goes out: plugin › Loading ›
+  A scene in a page; its stub imports the root alone), `/image-frame` (an image's region: `drawnCrop`, `autoRegion`, …),
+  `/animations` (the engine's exportable animations), `/features/canvas/backends/*`, `/security/policy` (the defaults,
+  `judgeRead`), and the modules a `declare module` names: `/commands/table`, `/config`. Fixtures: `/testing-cifs`,
+  `/testing-maps`, `/testing-picks`.
 - **The default UI's entries**, no contract (`@molstar/struct-viewer` is released with the plugin): `/events/bindings`,
   `/extensions/places`, `/features/canvas/{backend,device,helper-place,look,look-params,model,request}`,
   `/features/keys/remap`, `/features/look/themes`, `/features/sequence`, `/features/sequence/clicks`,
-  `/features/{measurement,superposition,tools,trajectory}` (a page's scene that needs one takes it here: `/default`
-  would bring every feature's lazy code into the page's bundle), `/features/snapshots/links`,
-  `/models/{look-config,overlay}`, `/persistence/{storage,stores}`, `/session/ref-id`. Each a module of its own, not one
-  barrel or `/default`: the viewer's start takes no feature's code (`viewer/src/_test/menu-chunk.test.ts`). The README
-  lists them for who embeds, `package.json` points there.
+  `/features/{measurement,state-tree,superposition,tools,trajectory}` (a page's scene that needs one takes it here:
+  `/default` would bring every feature and both graphics backends into its first picture; `molstar`'s build refuses it),
+  `/features/snapshots/links`, `/models/{look-config,overlay}`, `/persistence/{storage,stores}`, `/session/ref-id`. Each
+  a module of its own, not one barrel or `/default`: the viewer's start takes no feature's code
+  (`viewer/src/_test/menu-chunk.test.ts`). The README lists them for who embeds, `package.json` points there.
 - Every entry is named in `package.json`, no `./*`: another subpath does not resolve. Why: the root is what a minimal
   host bundles, so what only the default spec, a converter or a host speaking `@molstar/model` needs is an entry of its
   own (the root measured: `plugin, minimal`, plugin › Performance).
@@ -92,7 +94,7 @@ together.
 | **`/loci`**                                                                                                                                                                                                                                          |                                                                                                                                                               |                                                                        |      |
 | `toLoci(plugin, resolved)`                                                                                                                                                                                                                           | a resolved target's atoms as the engine's `StructureElement.Loci`, by structure                                                                               | `loci.ts`                                                              | V    |
 | **`/session-io`**                                                                                                                                                                                                                                    |                                                                                                                                                               |                                                                        |      |
-| `sessionCodecs`, `translateV5`                                                                                                                                                                                                                       | a session's codecs; a v5 state translated headless                                                                                                            | `session/codecs.ts`, `session/v5.ts`                                   | V    |
+| `sessionCodecs`, `translateV5`, `sessionTree`, `sessionReads`                                                                                                                                                                                        | a session's codecs; a v5 state translated headless; a file's tree; what a session reads that is not in its file                                               | `session/codecs.ts`, `session/v5.ts`                                   | V    |
 
 - **Extending a table** (`StructCommandTable`, `StructModels`, `StructBehaviorTable`, `StructEventTable`) is a
   `declare module '@molstar/struct-plugin'`: the root re-exports the interfaces, and TypeScript merges through it. A
@@ -150,24 +152,24 @@ are `history.undo`, `history.redo`, `history.go`. `DefaultStructPluginSpec()` an
 built-ins as they land (each area adds its feature at its merge); each its own module, `spec-default.ts` and
 `spec-minimal.ts`, beside `spec.ts` (the types and helpers, no feature); the root exports the minimal one and its
 features, `@molstar/struct-plugin/default` the default one and every feature (plugin › The plugin › Names). The default
-is `FullStructPluginSpec(canvas)` (`@molstar/struct-plugin/spec-full`: every built-in, the canvas as given) with every
-canvas part in the start; the minimal's canvas has the two that smooth edges (plugin › Canvas › Parts). Why: a bundle of
-the minimal spec never reaches the optional features and the code their lazy chunks share. `security` (the read policy's
-seam over the assets port, the link guard, `models.hostsPrompt`) and `settings` (`models.settings`, the stores,
-`settings.*` and `storage.*`) follow `core` in both specs: the read policy and the preferences are always there. A
-built-in's `assets(ctx)` gives a read seam, made before the engine (`StructAssetsContext`: the config, and the log and
-run scope bound once the runner exists); the seams compose in the spec's order over the host's `readSeam`. A built-in's
-context lists the composed built-ins (`composed`) and every eager part (`parts`): the settings areas are the parts'
-`settings` params, and every composed part's label lines (`labels`) and tools (`tools`), and the pointer input's one
-hover registration (`input.registerHover`). `hover` (plugin › Interaction) is in the default spec only: the minimal one
-has no hover. The settings area of a feature is its id, or its `settingsArea` (the canvas feature's are `device`); two
-features giving one area fail creation, `struct.compose.duplicate-settings-area`. Both specs list `camera`, `canvas` and
-`export` (the export's rendering and encoders load with the first image). `volume` and `particles` are the default
-spec's only (their engine parts are those features' imports: plugin › Volumes, plugin › Particles). `audio` (plugin ›
-Models › Audio) is the default spec's only, its player a chunk of its own. `snapshots` (the story, its playback and
-links, plugin › Session › Snapshots) is the default spec's only: a minimal host shows no story. `look-menu` (plugin ›
-Presets › Menu: the Preset and Styles groups, their rows, the preset preview, quick styles, wiggle) is the default
-spec's only. Why: the bundle bound (12 kB gzipped).
+is `FullStructPluginSpec(canvas, sequence)` (`@molstar/struct-plugin/spec-full`: every built-in, those two as given)
+with every canvas part in the start and every sequence part lazy (plugin › Sequence, Parts); the minimal's canvas has
+the two that smooth edges (plugin › Canvas › Parts). Why: a bundle of the minimal spec never reaches the optional
+features and the code their lazy chunks share. `security` (the read policy's seam over the assets port, the link guard,
+`models.hostsPrompt`) and `settings` (`models.settings`, the stores, `settings.*` and `storage.*`) follow `core` in both
+specs: the read policy and the preferences are always there. A built-in's `assets(ctx)` gives a read seam, made before
+the engine (`StructAssetsContext`: the config, and the log and run scope bound once the runner exists); the seams
+compose in the spec's order over the host's `readSeam`. A built-in's context lists the composed built-ins (`composed`)
+and every eager part (`parts`): the settings areas are the parts' `settings` params, and every composed part's label
+lines (`labels`) and tools (`tools`), and the pointer input's one hover registration (`input.registerHover`). `hover`
+(plugin › Interaction) is in the default spec only: the minimal one has no hover. The settings area of a feature is its
+id, or its `settingsArea` (the canvas feature's are `device`); two features giving one area fail creation,
+`struct.compose.duplicate-settings-area`. Both specs list `camera`, `canvas` and `export` (the export's rendering and
+encoders load with the first image). `volume` and `particles` are the default spec's only (their engine parts are those
+features' imports: plugin › Volumes, plugin › Particles). `audio` (plugin › Models › Audio) is the default spec's only,
+its player a chunk of its own. `snapshots` (the story, its playback and links, plugin › Session › Snapshots) is the
+default spec's only: a minimal host shows no story. `look-menu` (plugin › Presets › Menu: the Preset and Styles groups,
+their rows, the preset preview, quick styles, wiggle) is the default spec's only. Why: the bundle bound (12 kB gzipped).
 
 ### Parts
 

@@ -13,7 +13,7 @@ import { BehaviorSubject, type Observable, Subject, debounceTime, merge } from '
 import type { PickingId } from '@molstar/graphics/geo/geometry/picking';
 import type { GraphicsRenderObject } from '@molstar/graphics/gl/render-object';
 import { type Frame, createFrame } from '@molstar/graphics/gl/renderable';
-import { getEnvironmentMode, RendererParams, type RendererStats } from '@molstar/graphics/gl/renderer';
+import { getEnvironmentMode, type RendererStats } from '@molstar/graphics/gl/renderer';
 import { MaxLightCount } from '@molstar/graphics/gl/renderable/schema';
 import { Scene } from '@molstar/graphics/gl/scene';
 import { type PrecompileList, PrecompileRecorder } from '@molstar/graphics/gl/precompile';
@@ -84,13 +84,13 @@ export {
   normalizeCanvas3DProps,
 } from './canvas3d-params.js';
 import {
+  completeCanvas3DProps,
   type Canvas3DAttribs,
   type Canvas3DOptions,
   type Canvas3DPrecompileProps,
   type Canvas3DPrepareOptions,
   type Canvas3DProps,
   DefaultCanvas3DAttribs,
-  DefaultCanvas3DParams,
   type PartialCanvas3DAttribs,
   type PartialCanvas3DProps,
 } from './canvas3d-params.js';
@@ -433,7 +433,7 @@ namespace Canvas3D {
 
   export function create(
     ctx: Canvas3DContext,
-    props: Partial<Canvas3DProps> = {},
+    props: PartialCanvas3DProps = {},
     attribs: Partial<Canvas3DAttribs> = {},
     options: Canvas3DOptions = {},
   ): Canvas3D {
@@ -445,7 +445,7 @@ namespace Canvas3D {
      */
     let retiredPasses: Passes | undefined;
     const removeInstance = ctx.addInstance?.(() => requestDraw());
-    const p: Canvas3DProps = { ...deepClone(DefaultCanvas3DParams), ...deepClone(props) };
+    const p = completeCanvas3DProps(props);
     const effects = options.effects instanceof EffectList ? options.effects : new EffectList(options.effects);
     /** the values of the effects not listed (`EffectList.apply`), applied once listed; in `props` as given */
     const keptEffects: Record<string, any> = {};
@@ -512,8 +512,7 @@ namespace Canvas3D {
     updateViewport();
     const scene = Scene.create(graphics, passes.draw.transparency, {
       dColorMarker: isMaterialColorMarker(p.renderer, p.marking),
-      // `props.renderer` may be partial (shallow merge above); the renderer fills in its defaults
-      dLightCount: Math.min(p.renderer.light?.length ?? RendererParams.light.defaultValue.length, MaxLightCount),
+      dLightCount: Math.min(p.renderer.light.length, MaxLightCount),
       dLinearColor: p.renderer.colorSpace === 'linear',
       dEnvironment: getEnvironmentMode(graphics, p.renderer.environment),
     });

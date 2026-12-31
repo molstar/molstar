@@ -6,6 +6,7 @@
 
 import { readFileSync } from 'node:fs';
 import { clearFontAtlasCache, setCanvasModule } from '@molstar/graphics/geo/geometry/text/font-atlas';
+import { atomRows, residueRows } from '@molstar/struct-plugin/extension';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import * as api from '../index.js';
 import { isPartNode, type Part } from '../parts.js';
@@ -49,6 +50,13 @@ afterAll(async () => {
   clearFontAtlasCache();
 });
 
+/** Rows of what is shown: read, and nothing to show by themselves. */
+const Rows = new WeakSet<object>();
+function partless<T extends object>(rows: T): T {
+  Rows.add(rows);
+  return rows;
+}
+
 /** Runs `code`; the scenes it shows, and what it is. */
 async function run(code: string): Promise<Part[]> {
   const shown: Part[] = [];
@@ -59,6 +67,8 @@ async function run(code: string): Promise<Part[]> {
       f({});
     },
     describe: () => undefined,
+    residues: async (where?: api.Where) => partless(residueRows(page.plugin, where)),
+    atoms: async (where?: api.Where) => partless(atomRows(page.plugin, where)),
     ready: Promise.resolve({ ok: true, issues: [] }),
     plugin: Promise.resolve(page.plugin),
   };
@@ -104,7 +114,7 @@ async function run(code: string): Promise<Part[]> {
   const f = new Function(...names, `return (async () => { ${isStatement ? own : `return [${own}]`} })()`);
   const result = (await f(...names.map((n) => scope[n]))) as unknown[] | undefined;
   for (const v of result ?? []) {
-    if (v === undefined || v === view) continue;
+    if (v === undefined || v === view || Rows.has(v as object)) continue;
     const isPart = isPartNode(v) || typeof v === 'function' || (Array.isArray(v) && v.every(isPartNode));
     const isSource = typeof v === 'string' ? /^(?:\d\w{3}$|pdb_|AF-|\.\/|https:)/.test(v) : 'url' in (v as object);
     // (a source or a place, as it stands in a text)
@@ -117,7 +127,7 @@ async function run(code: string): Promise<Part[]> {
 const Commands = /\bcommands\.(?:commands|run)\b/;
 
 /** What only says a form: a `…` in it, a copy (`wrong.test.ts` has a dimer), or names the reader's own code has. */
-const Forms = /…|\{ name, make \}\)$|\bcopy:|\batom\b(?!:)|createMount|\bfile &&/;
+const Forms = /…|^\[data-|\{ name, make \}\)$|\bcopy:|\batom\b(?!:)|createMount|\bfile &&/;
 
 describe.each(Object.entries(Guides))('%s', (_, guide) => {
   const lines = codeOf(guide);

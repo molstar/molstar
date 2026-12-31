@@ -220,7 +220,7 @@ export const RangesType: LayerType<RangesPrep, RangesLay> = {
       ...(src ? { src } : {}),
       ...(src && layer.address !== undefined ? { known: blockKnown(model, layer.address) } : {}),
       owner: layer.data?.address ?? '',
-      channels: channelForms(layer.theme),
+      channels: channelForms(layer.theme, src?.dataSystem),
       ...(layer.params.lanes === 'one' ? { one: true as const } : {}),
     };
   },

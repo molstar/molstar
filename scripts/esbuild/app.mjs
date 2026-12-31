@@ -14,6 +14,7 @@ import https from 'node:https';
 import { fileURLToPath, pathToFileURL } from 'node:url';
 import { sassPlugin } from 'esbuild-sass-plugin';
 import { getBackendSetAlias, getBackendSetPlugin } from './backend-sets.mjs';
+import { lightName, lightOptions } from './light.mjs';
 import { sourceJsExtensionPlugin } from './source-js-extension.mjs';
 import { squeezedStylesPlugin } from './squeezed-styles.mjs';
 import { checkMergedStart, lazyModules, mergedStartPlugin, steadyNames } from './merged-start.mjs';
@@ -21,6 +22,7 @@ import { startBytes, startFiles, withPreloadLinks } from './start-closure.mjs';
 import { resolveCopy } from './copy.mjs';
 import { collectLicences, formatLicences, LicencesFile } from './licences.mjs';
 import { getOutputFile } from './outputs.mjs';
+import { pageFileServer } from './page-files.mjs';
 import { getModuleWorkerEntry, getWorkerOptions, getWorkerOutfile, getWorkerSpecs } from './workers.mjs';
 
 const args = process.argv.slice(2).filter((arg) => arg !== '--');
@@ -112,7 +114,10 @@ const pkgInfo = (p) => {
   const manifest = JSON.parse(fs.readFileSync(path.join(root, p.path, 'package.json'), 'utf8'));
   return { ...p, ...manifest, config: manifest.molstar ?? {} };
 };
-/** the browser apps and examples by how they build: esbuild here, or their own builder (`molstar.builder`) */
+/**
+ * the browser apps and examples by how they build: esbuild here, or their own builder (`molstar.builder`: `vite`, or
+ * `molstar-app` for a page it packs)
+ */
 const browserPackages = (builder) =>
   (inventory.packages ?? []).filter((p) => {
     if (kind && p.kind !== kind) return false;
@@ -238,7 +243,7 @@ async function buildPackage(rawPkg, variant) {
   // page as `images/` are. A classic one is a build of its own (below); a module one (`{ entry, type: 'module' }`, an esm
   // app's) one more entry of the app's split build: its lazy imports chunks it alone fetches. The single file (below)
   // has none of its own: its page may give it one's URL.
-  const taken = [filename, ...(cfg.single ? [cfg.single.filename] : [])];
+  const taken = [filename, ...(cfg.single ? [cfg.single.filename, lightName(cfg.single.filename)] : [])];
   const workers = getWorkerSpecs(cfg.workers, { esm }).map((w) => {
     const outfile = getWorkerOutfile(outdir, w.name, taken);
     taken.push(w.name);
@@ -355,12 +360,14 @@ async function buildPackage(rawPkg, variant) {
     }
   }
   // `single` (the single-file Struct* viewer, viewer › The app): one more entry built as one ES module, its lazy parts inlined
-  // (no splitting: esbuild bundles dynamic imports into the file), so a page imports it with no other request.
+  // (no splitting: esbuild bundles dynamic imports into the file), so a page imports it with no other request. `format:
+  // "iife"` (`<mvs-story>`): a plain script, which a page opened from a disk can load too, its images in it.
   if (cfg.single) {
+    const isPlain = cfg.single.format === 'iife';
     const singleOptions = {
       ...options,
       entryPoints: [path.resolve(dir, cfg.single.entry)],
-      format: 'esm',
+      format: isPlain ? 'iife' : 'esm',
       splitting: false,
       outdir: undefined,
       entryNames: undefined,
@@ -370,18 +377,38 @@ async function buildPackage(rawPkg, variant) {
       // background's picture), instead of inlined into every page's download.
       plugins: [
         ...options.plugins.filter((p) => p.name !== 'molstar-static-assets'),
-        moduleRelativeImagesPlugin(outdir),
+        ...(isPlain ? [] : [moduleRelativeImagesPlugin(outdir)]),
       ],
+      // (a plain script has no address of its own to ask for)
+      ...(isPlain ? { define: { ...options.define, 'import.meta.url': '"a plain script"' } } : {}),
+      ...(isPlain ? { loader: { '.png': 'dataurl', '.jpg': 'dataurl', '.svg': 'dataurl' } } : {}),
     };
+    // (`light`: the same without the code of what few pages use, `light.mjs`)
+    const light = cfg.single.light && lightOptions(root, cfg.single.filename);
+    const singles = [
+      singleOptions,
+      ...(light
+        ? [
+            {
+              ...singleOptions,
+              outfile: path.join(outdir, lightName(cfg.single.filename)),
+              alias: { ...singleOptions.alias, ...light.alias },
+              plugins: [...light.plugins, ...singleOptions.plugins],
+            },
+          ]
+        : []),
+    ];
     if (dev) {
-      const ctx = await esbuild.context(singleOptions);
-      await ctx.watch();
-      contexts.push(ctx);
+      for (const o of singles) {
+        const ctx = await esbuild.context(o);
+        await ctx.watch();
+        contexts.push(ctx);
+      }
     } else {
-      const result = built(await esbuild.build({ ...singleOptions, metafile: true }));
-      if (metafile) {
-        const name = path.basename(cfg.single.filename, '.js');
-        await fs.promises.writeFile(path.join(outdir, `${name}.meta.json`), JSON.stringify(result.metafile));
+      for (const o of singles) {
+        const result = built(await esbuild.build({ ...o, metafile: true }));
+        if (!metafile) continue;
+        await fs.promises.writeFile(o.outfile.replace(/\.js$/, '.meta.json'), JSON.stringify(result.metafile));
       }
     }
   }
@@ -522,6 +549,7 @@ if (serve) {
   const keyfile = path.join(root, 'dev-key.pem');
   const sslEnabled = fs.existsSync(certfile) && fs.existsSync(keyfile);
   const protocol = sslEnabled ? 'https' : 'http';
+  const pageFile = pageFileServer(root);
   const handler = async (req, res) => {
     try {
       const url = new URL(req.url, `${protocol}://localhost`);
@@ -530,6 +558,17 @@ if (serve) {
       if (vite) {
         const rest = pathname.slice(vite.pkg.path.length + 1).replace(/^\/?(build\/)?/, '');
         res.writeHead(302, { location: `http://localhost:${vite.port}/${rest}${url.search}` }).end();
+        return;
+      }
+      const made = await pageFile(pathname).catch((e) => {
+        console.error(`${pathname}: ${e.message}`);
+        throw e;
+      });
+      if (made) {
+        const type = mime[path.extname(pathname)] ?? 'text/plain';
+        res
+          .writeHead(200, { 'content-type': type, 'content-length': made.length, 'cache-control': 'no-store' })
+          .end(made);
         return;
       }
       const resolved = path.resolve(root, `.${pathname}`);

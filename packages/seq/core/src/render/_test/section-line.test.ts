@@ -77,11 +77,13 @@ describe('a section folded to one line', () => {
     expect([line.name, line.rest]).toEqual(['Alpha', ' · 1–54 · PRD']);
     expect(line.chevron).toBe(true);
     const drawn = texts(f.lists);
-    expect(drawn).toEqual(expect.arrayContaining(['▸', 'Alpha', ' · 1–54 · PRD']));
+    expect(drawn).toEqual(expect.arrayContaining(['Alpha', ' · 1–54 · PRD']));
     // the hit: the chevron folds, the rest is the section's header (its menu, its keys); past the text the data's
     const y = line.box.y + 12;
     const hit = (x: number) => hitView(f.layout, x, y);
-    expect(hit(line.box.x + 6)).toMatchObject({ target: 'section-fold', layer: '/views/v/features' });
+    // (the chevron after the name)
+    expect(line.cx).toBe(line.x + line.nameWidth);
+    expect(hit(line.cx + 6)).toMatchObject({ target: 'section-fold', layer: '/views/v/features' });
     expect(hit(line.x + 2)?.target).toBe('section-header');
     expect(hit(line.backdrop.x + line.backdrop.width + 40)?.target ?? 'data').not.toMatch(/^section/);
     // the open section after it keeps its gap
@@ -175,11 +177,10 @@ describe('an open section a reader can fold: its header line, ▾ and its name',
       // the tracks below it
       expect(open.tracks[0].well.y).toBeGreaterThanOrEqual(h.line.y + config.header.sectionPx);
     }
-    expect(texts(f.lists).filter((t) => t === '▾').length).toBe(2);
     expect(texts(f.lists).filter((t) => t === 'Alpha').length).toBe(3);
     const h = signal.header!;
     const y = h.line.y + h.line.height / 2;
-    expect(hitView(f.layout, h.line.x + 4, y)).toMatchObject({ target: 'section-fold', layer: '/views/v/signal' });
+    expect(hitView(f.layout, h.fold!.cx + 4, y)).toMatchObject({ target: 'section-fold', layer: '/views/v/signal' });
     expect(hitView(f.layout, h.fold!.x + 2, y)).toMatchObject({ target: 'section-header', layer: '/views/v/signal' });
   });
 
@@ -196,9 +197,9 @@ describe('an open section a reader can fold: its header line, ▾ and its name',
     expect(features.header).toBeUndefined();
     expect(more.layout.name).toBe('text');
     expect(more.header?.fold?.name).toBe('Alpha');
-    expect(texts(t.lists)).toContain('▾');
+    expect(more.header?.fold?.chevron).toBe(true);
     const y = more.header!.line.y + more.header!.line.height / 2;
-    expect(hitView(t.layout, more.header!.line.x + 4, y)).toMatchObject({
+    expect(hitView(t.layout, more.header!.fold!.cx + 4, y)).toMatchObject({
       target: 'section-fold',
       layer: '/views/v/more',
     });

@@ -12,10 +12,16 @@
 import { Canvas } from './features/canvas/index.js';
 import { AllBackends } from './features/canvas/backends/all.js';
 import { AllCanvasParts } from './features/canvas/parts/all.js';
+import { Sequence } from './features/sequence/index.js';
+import { FilesPart } from './features/sequence/parts/files.js';
+import { AllLazySequenceParts } from './features/sequence/parts/lazy.js';
 import type { StructPluginSpec } from './spec.js';
 import { FullStructPluginSpec } from './spec-full.js';
 
-/** Everything built in, nothing of the canvas lazy. */
+/** Everything built in, nothing of the canvas lazy, the sequence's parts fetched when a SeqViewSpec asks for them. */
 export function DefaultStructPluginSpec(): StructPluginSpec {
-  return FullStructPluginSpec(Canvas.with({ parts: AllCanvasParts, backends: AllBackends }));
+  return FullStructPluginSpec(
+    Canvas.with({ parts: AllCanvasParts, backends: AllBackends }),
+    Sequence.with({ parts: [FilesPart, ...AllLazySequenceParts] }),
+  );
 }

@@ -32,7 +32,7 @@ const mvsj = MVSData.toMVSJ(data);
 ```
 
 `MVSData.fromMVSJ` reads a document back, and `createMVSX` (`@molstar/mvs-builder/export`) packs a document and its
-assets into an MVSX archive.
+assets into an MVSX archive. `documentAddresses(data)` lists every file that a document reads, those of its texts too.
 
 Selections can also be written in a query language. `@molstar/mvs-builder/molql` compiles MolScript, PyMOL, VMD and Jmol
 text into a MolQL expression and checks its syntax and names, without loading the molecular query runtime:

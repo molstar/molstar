@@ -38,6 +38,11 @@ export interface ThemeContext {
   scale(address: string): ScaleParams | undefined;
   /** An open scale's domain held since the view last settled (unioned over the layers naming it). */
   domain(key: string): readonly [number, number] | undefined;
+  /**
+   * The positions an address names on a system, for `in` and `within` (`themeLocations`): the same array while what it
+   * reads holds. Absent: the clauses say they cannot be read here.
+   */
+  locate?(address: string, system: string): readonly number[] | undefined;
   /** Folds a layer's extent of an open scale's values in view into this layout's union. */
   extent(key: string, lo: number, hi: number): void;
 }
@@ -114,6 +119,8 @@ interface Kept {
   readonly said: [ThemeIssueCode, string][];
   /** The block it was compiled for (its built-in fields), when on a block's strip. */
   readonly block: Block | undefined;
+  /** The locations its clauses read, and what each was: read again when one is another (none for most channels). */
+  readonly located: readonly (readonly [address: string, ranges: readonly number[] | undefined])[];
 }
 
 /** A layer's channels, compiled from its slots and kept while the tokens, the held domains and the reader agree. */
@@ -121,7 +128,11 @@ export class LayerChannels {
   private readonly kept = new Map<ChannelName, Kept>();
   /** The layout reading the channels now: what a channel says while drawing goes to it. */
   private ctx: ChannelContext | undefined;
-  constructor(readonly forms: Readonly<Partial<Record<ChannelName, unknown>>>) {}
+  constructor(
+    readonly forms: Readonly<Partial<Record<ChannelName, unknown>>>,
+    /** The system its marks' extents (`ThemeDatum.start`, `end`) are on; none where they have no extent. */
+    readonly system?: string,
+  ) {}
 
   /** The channel `name` (its slot's body, else `fallback`, the layer type's default) for this layout. */
   get(name: ChannelName, fallback: ThemeBody, ctx: ChannelContext, extra: Partial<ThemeEnv> = NoExtra): Channel {
@@ -134,18 +145,30 @@ export class LayerChannels {
       k.version === ctx.tokens.version &&
       k.cvd === theme.cvdSafe &&
       k.block === block &&
-      sameDomains(k.channel, k.domains, theme)
+      sameDomains(k.channel, k.domains, theme) &&
+      sameLocations(k.located, theme, this.system)
     ) {
       for (const [code, message] of k.said) reportTheme(ctx, code, message);
       return k.channel;
     }
     const said: [ThemeIssueCode, string][] = [];
+    const located: [string, readonly number[] | undefined][] = [];
+    const { system } = this;
     const channel = compileChannel(name, this.forms[name] as ThemeBody | undefined, fallback, {
       tokens: ctx.tokens,
       schemes: theme.schemes,
       ...(theme.measures ? { measures: theme.measures } : {}),
       scale: (a) => theme.scale(a),
       domain: (key) => theme.domain(key),
+      ...(system !== undefined && theme.locate
+        ? {
+            locate: (a) => {
+              const ranges = theme.locate!(a, system);
+              located.push([a, ranges]);
+              return ranges;
+            },
+          }
+        : {}),
       cvdSafe: theme.cvdSafe,
       key: ctx.key,
       ...(block ? blockEnv(ctx, block) : {}),
@@ -162,6 +185,7 @@ export class LayerChannels {
       domains: heldDomains(channel, theme),
       said,
       block,
+      located,
     });
     return channel;
   }
@@ -207,9 +231,15 @@ function sameDomains(channel: Channel, held: Float64Array, theme: ThemeContext):
   return true;
 }
 
-/** A layer's channel forms as its resolved layer holds them. */
-export function channelForms(theme: Readonly<Record<string, unknown>>): LayerChannels {
-  return new LayerChannels(theme as Partial<Record<ChannelName, unknown>>);
+/** Whether the locations a channel's clauses read are what they were (by identity: nothing is allocated). */
+function sameLocations(located: Kept['located'], theme: ThemeContext, system: string | undefined): boolean {
+  for (let i = 0; i < located.length; i++) if (theme.locate?.(located[i][0], system!) !== located[i][1]) return false;
+  return true;
+}
+
+/** A layer's channel forms as its resolved layer holds them; `system`: the one its marks' extents are on. */
+export function channelForms(theme: Readonly<Record<string, unknown>>, system?: string): LayerChannels {
+  return new LayerChannels(theme as Partial<Record<ChannelName, unknown>>, system);
 }
 
 /**

@@ -54,6 +54,48 @@ async function read(
 }
 const at = () => reader!.told.value?.steps[reader!.told.value.index]?.title;
 
+describe('a session saved from the viewer', () => {
+  const Saved = 'https://stories.example.org/s.molsj';
+  const saved = (steps: readonly string[]) =>
+    JSON.stringify({
+      kind: 'session',
+      params: { version: '1.0.0', title: 'From the viewer' },
+      children: [
+        { kind: 'data' },
+        { kind: 'view', params: steps.length ? { current: steps.at(-1) } : {} },
+        {
+          kind: 'snapshots',
+          children: steps.map((id) => ({ kind: 'step', id, params: { title: `The ${id}`, include: ['camera'] } })),
+        },
+      ],
+    });
+
+  it('tells its steps from the first, or from the one the address names', async () => {
+    const { reader } = await read({ url: Saved }, { [Saved]: saved(['start', 'end']) });
+    await reader.open();
+    expect(reader.opening.value).toMatchObject({ kind: 'open' });
+    expect(reader.told.value).toMatchObject({ title: 'From the viewer', index: 0 });
+    reader.go(1);
+    await until(() => at() === 'The end');
+    reader.dispose();
+    await plugin?.dispose();
+    const other = await read({ url: Saved }, { [Saved]: saved(['start', 'end']) }, addressStep('end'));
+    await other.reader.open();
+    expect(at()).toBe('The end');
+  });
+
+  it('one with no steps, and one that is not there, say so', async () => {
+    const { reader } = await read({ url: Saved }, { [Saved]: saved([]) });
+    await reader.open();
+    expect(reader.opening.value).toMatchObject({ kind: 'failed', why: expect.stringContaining('no steps') });
+    reader.dispose();
+    await plugin?.dispose();
+    const gone = await read({ url: Gone.replace(/\.\w+$/, '.molsj') });
+    await gone.reader.open();
+    expect(gone.reader.opening.value).toMatchObject({ kind: 'failed' });
+  });
+});
+
 describe('a story', () => {
   it('opens from its address, goes through its steps and stops at its ends', async () => {
     const { reader, plugin } = await read({ url: Address }, { [Address]: Three });

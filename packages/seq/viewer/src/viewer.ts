@@ -895,6 +895,11 @@ export class SeqViewer extends ReactiveModel {
    * `height` fills it, its lines scrolling inside past it; undefined: capped by `section.maxPx` (the default).
    */
   fillHeight: number | undefined = undefined;
+  /**
+   * The most the view may take of its host, px, for a host that grows with it: a ring fits it, whole. Undefined (the
+   * default): a ring goes by the width.
+   */
+  mostHeight: number | undefined = undefined;
   /** The host's text density: `compact` shorter lines; `regular` (the default). */
   textDensity: 'regular' | 'compact' = 'regular';
 
@@ -903,6 +908,14 @@ export class SeqViewer extends ReactiveModel {
     const v = px === undefined ? undefined : Math.max(0, Math.round(px));
     if (v === this.fillHeight) return;
     this.fillHeight = v;
+    this.schedule();
+  }
+
+  /** Sets the most the view may take of its host (`mostHeight`); a frame follows when it changed. */
+  setMostHeight(px: number | undefined): void {
+    const v = px === undefined ? undefined : Math.max(0, Math.round(px));
+    if (v === this.mostHeight) return;
+    this.mostHeight = v;
     this.schedule();
   }
 

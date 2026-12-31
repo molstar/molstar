@@ -15,6 +15,7 @@ import { sameValue, Unchanged } from '../../models/scene-edit.js';
 import { codedError } from '../../reporting/errors.js';
 import type { StructFeatureContext } from '../../spec.js';
 import { type SavedView, type SavedViewsModel, toCameraState } from './model.js';
+import { cameraMoves } from './moves.js';
 
 export function savedViewRuns(ctx: StructFeatureContext, model: SavedViewsModel): CommandRuns {
   const { engine, config } = ctx;
@@ -24,6 +25,7 @@ export function savedViewRuns(ctx: StructFeatureContext, model: SavedViewsModel)
     const name = args.name.trim();
     // the camera drawn, else the model's (pending headless)
     const c = engine.canvas3d;
+    cameraMoves(ctx).settle(id);
     const camera = c
       ? toCameraState(c.camera.getSnapshot(), c.camera.near, c.camera.far)
       : ctx.models.camera.view(id).value;

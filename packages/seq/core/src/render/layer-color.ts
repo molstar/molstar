@@ -91,12 +91,13 @@ export function defaultColors(view: ResolvedView): Map<string, number> {
 /** What a view's theme reads beside its scales: the registry's schemes and measures, and the reader's setting. */
 export type ThemeInput = Partial<Pick<ThemeContext, 'schemes' | 'measures' | 'cvdSafe'>>;
 
-/** A view's theme context: its scales, the held domains given, the registry's schemes, the reader's substitution. */
+/** A view's theme context: its scales, the held domains given, the registry's schemes, the reader's substitution, its locations. */
 export function viewTheme(
   view: ResolvedView,
   input: ThemeInput | undefined,
   domain: (key: string) => readonly [number, number] | undefined,
   extent: ThemeContext['extent'] = () => {},
+  locate?: ThemeContext['locate'],
 ): ThemeContext {
   return {
     schemes: input?.schemes ?? DefaultThemeContext.schemes,
@@ -105,6 +106,7 @@ export function viewTheme(
     scale: (a) => view.scales?.[a] as ScaleParams | undefined,
     domain,
     extent,
+    ...(locate ? { locate } : {}),
   };
 }
 
@@ -133,7 +135,7 @@ export function layerColors(view: ResolvedView, theme: ThemeContext): LayerColor
       const type = [layer.type, ...layer.fallbacks].find((t) => t === 'letters' || t === 'values' || t === 'ranges');
       if (!track || !type) return undefined;
       let channels = kept.get(layer);
-      if (!channels) kept.set(layer, (channels = channelForms(layer.theme)));
+      if (!channels) kept.set(layer, (channels = channelForms(layer.theme, layer.data?.system)));
       const ctx: ChannelContext = { tokens, theme, key: layerKey(track, layer), report: NoReport };
       if (type === 'letters') {
         const alphabet = extra.alphabet ?? 'protein';

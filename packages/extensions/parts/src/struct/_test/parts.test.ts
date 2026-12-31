@@ -17,6 +17,7 @@ import {
   show,
   structure,
   type StructureInfo,
+  transform,
   words,
 } from '../parts.js';
 import { documentOf } from '../scene/to-mvs.js';
@@ -161,6 +162,37 @@ describe('what is said of it', () => {
     expect(blue.params!.selector).toEqual({ auth_seq_id: 7 });
     await p.shown(structure(Crn, cartoon, color('red', 'resi 5-10'), color('green'), color('blue', { residue: 7 })));
     expect(colorsOf(p)).toEqual(['green', 'blue']);
+  }, 60_000);
+
+  it('of two of one type in one place the later’s color is seen, whichever is drawn first; one seen through hides none', async () => {
+    const p = await open();
+    const near = show('sticks', { around: { residue: 7 }, radius: 4 }, { color: 'gray' });
+    const of = (i: number) =>
+      p.nodes('color', p.nodes('component')[i]).map((n) => [n.params!.color, n.params!.selector]);
+    await p.shown(structure(Crn, near, show('sticks', { residue: 7 }, { color: 'orange' })));
+    expect(of(0)).toEqual([
+      ['gray', undefined],
+      ['orange', { auth_seq_id: 7 }],
+    ]);
+    expect(of(1)).toEqual([['orange', undefined]]);
+    // the elements' colors with the page's carbons too
+    await p.shown(structure(Crn, near, show('sticks', { residue: 7 }, { carbons: 'orange' })));
+    expect(p.nodes('color', p.nodes('component')[0])[1]).toMatchObject({
+      params: { selector: { auth_seq_id: 7 } },
+      custom: { molstar_color_theme_name: 'element-symbol' },
+    });
+    // another type, one seen through, two alike: as each says
+    for (const other of [
+      show('spacefill', { residue: 7 }, { color: 'orange' }),
+      show('sticks', { residue: 7 }, { color: 'orange', opacity: 0.5 }),
+      show('sticks', { residue: 7 }, { color: 'gray' }),
+    ]) {
+      await p.shown(structure(Crn, near, other));
+      expect(of(0)).toEqual([['gray', undefined]]);
+    }
+    // the picture's colors over both
+    await p.shown(structure(Crn, near, show('sticks', { residue: 7 }, { color: 'orange' }), color('red')));
+    expect(colorsOf(p)).toEqual(['red']);
   }, 60_000);
 
   it('a text in any language of the page, a place, a list of places, what is around one', async () => {
@@ -471,6 +503,35 @@ describe('what acts', () => {
     expect(JSON.stringify(side.target)).not.toBe(JSON.stringify([0, 0, 0]));
     const r = await p.show(structure('1cbs', focus('ligand', { from: [1, 0, 0] })));
     expect(r.issues).toMatchObject([{ message: expect.stringContaining('radius: 0') }]);
+  }, 60_000);
+
+  it('another structure in the place of all there were is framed; not one beside, one laid somewhere, a camera that was set', async () => {
+    const p = await open();
+    const asked: string[] = [];
+    p.plugin.on('command', (e) => e.id === 'camera.frame' && asked.push(e.id));
+    const frames = async (...parts: Part[]) => {
+      asked.length = 0;
+      await p.shown(...parts);
+      return asked.length;
+    };
+    const cartoon = show('cartoon', 'polymer');
+    // (the first load is framed as any)
+    await p.shown(structure('1cbs', cartoon));
+    expect(await frames(structure('1cbs', cartoon, color('red')))).toBe(0);
+    expect(await frames(structure('2ocj', cartoon))).toBe(1);
+    expect(await frames(structure('2ocj', cartoon), structure('1cbs', cartoon))).toBe(0);
+    expect(await frames(structure('1cbs', cartoon))).toBe(0);
+    // two at once: the first is overtaken, the second still another
+    asked.length = 0;
+    await Promise.all([p.show(structure('2ocj', cartoon)), p.show(structure('2ocj', color('red')))]);
+    expect(asked).toHaveLength(1);
+    expect(await frames(structure('1cbs', transform({ translation: [5, 0, 0] }), cartoon))).toBe(0);
+    expect(await frames(structure('2ocj', cartoon))).toBe(0);
+    // the page's focus goes there itself
+    expect(await frames(structure('1cbs', focus('ligand', { radius: 0 })))).toBe(0);
+    expect(await frames(structure('2ocj', cartoon))).toBe(1);
+    await p.plugin.commands.run('camera.set', { camera: { target: [1, 2, 3] } });
+    expect(await frames(structure('1cbs', cartoon))).toBe(0);
   }, 60_000);
 
   it('words are there before a place is read with one, and go with their part', async () => {

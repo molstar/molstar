@@ -214,7 +214,7 @@ describe('a section folded to one line in the viewer', () => {
     const { v, press } = await mount();
     const line = sectionOf(v, Second).line!;
     expect(line.fold).toBeDefined();
-    press(line.box.x + 6, line.box.y + 12);
+    press(line.cx + 6, line.box.y + 12);
     // the command's run waits for the groups chunk (here already landed): a task
     await new Promise((r) => setTimeout(r, 0));
     await settle(v);
@@ -292,14 +292,14 @@ describe('a section folded to one line in the viewer', () => {
     // beside the folded Second, First draws its header line: its ▾ folds it
     const h = sectionOf(v, First).header!;
     expect(h.fold?.chevron).toBe(true);
-    press(h.line.x + 4, h.line.y + h.line.height / 2);
+    press(h.fold!.cx + 4, h.line.y + h.line.height / 2);
     await new Promise((r) => setTimeout(r, 0));
     await settle(v);
     expect(v.view.isSectionFolded(First)).toBe(true);
     expect(v.selection.value.value.location.parts.length).toBe(0);
     // its line's ▸ opens it again
     const line = sectionOf(v, First).line!;
-    press(line.box.x + 6, line.box.y + 12);
+    press(line.cx + 6, line.box.y + 12);
     await new Promise((r) => setTimeout(r, 0));
     await settle(v);
     expect(v.view.isSectionFolded(First)).toBe(false);

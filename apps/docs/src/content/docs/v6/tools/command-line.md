@@ -1,9 +1,41 @@
 ---
 title: Command-line tools
-description: 'The mvs-render, cif2bcif and cifschema commands: installing and running them.'
+description: 'The molstar-app, mvs-render, cif2bcif and cifschema commands: installing and running them.'
 ---
 
 The commands are packages of their own. Install one in a project and run it with `npx`.
+
+## molstar-app
+
+Packs an HTML page that uses Mol\*, with Mol\*, its data and its own scripts, into something that opens with no network:
+
+```sh
+npm install @molstar/app-cli@dev
+npx molstar-app new my-app
+npx molstar-app pack my-app -o my-app.zip
+```
+
+| Command | What                                                                                                                        |
+| ------- | --------------------------------------------------------------------------------------------------------------------------- |
+| `new`   | writes a page to go on from; `--scene` starts it from a MolViewSpec file or a scene saved in Struct\*                       |
+| `pack`  | makes a folder, a `.zip` or one `.html`, by the name after `-o`; of an app, a MolViewSpec file or a scene saved in Struct\* |
+| `check` | opens the result in a browser with no network, and says what is drawn and what is missing                                   |
+| `find`  | says what the installed Mol\* has for a need, and how it is imported                                                        |
+
+```sh
+# before you write it yourself
+npx molstar-app find hydrogen bonds
+# runs the app once, and packs what it read
+npx molstar-app pack my-app -o my-app.zip --record
+# presses that, and says what the picture shows then
+npx molstar-app check my-app --press 'Show the pocket'
+# as on a phone
+npx molstar-app check my-app --width 390
+```
+
+`check` needs an installed Chrome, Chromium or Edge. `npx molstar-app --help` lists the rest,
+`npx molstar-app pack --help` one command's. What to make for whom, and where to put it:
+[Send a page, or put it on the web](/docs/v6/start/on-the-web/).
 
 ## mvs-render
 

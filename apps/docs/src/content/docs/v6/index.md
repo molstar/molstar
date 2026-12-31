@@ -43,7 +43,8 @@ will come under the `dev` tag, and APIs can change between them. For production,
 ## Where to start
 
 - **Start here**: [installation](/docs/v6/start/installation/) (where to start: Struct\*, the classic plugin or the
-  library, and how the packages fit), [a first viewer](/docs/v6/start/first-plugin/) in a page, and
+  library, and how the packages fit), [a first viewer](/docs/v6/start/first-plugin/) in a page,
+  [a page to send or to put on the web](/docs/v6/start/on-the-web/) with the `molstar-app` command, and
   [migrating from v5](/docs/v6/start/migrating-from-v5/).
 - **Viewers**: [Struct\*](/docs/v6/viewers/struct/), the new structure viewer, and [Seq\*](/docs/v6/viewers/seq/), the
   sequence viewer; their full documentation and live examples are in the

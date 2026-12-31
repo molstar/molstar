@@ -38,7 +38,7 @@ export {
   type SceneChanges,
   type SceneMark,
 } from './load/tree-changes.js';
-export { keysOf, mayHoldPassword, plainUrls, withoutPasswords } from './session/addresses.js';
+export { keysOf, mayHoldPassword, plainUrls, withoutPassword, withoutPasswords } from './session/addresses.js';
 export { stoppedBy } from './security/stopped-by.js';
 export { rmsdWords } from './features/superposition/words.js';
 export { documentNodeOf, documentOrder, movedBy, placeOfStructure } from './load/document-nodes.js';
@@ -66,6 +66,7 @@ export type { StructTargetReader } from './selection/reader.js';
 export { whereTarget, type WhereReading } from './selection/where.js';
 export { expressionProblem } from './selection/molscript.js';
 export { placeAddress, readPlace, residueSpans } from './selection/place.js';
+export { type AtomRow, atomRows, type ResidueRow, residueRows } from './selection/rows.js';
 export { isCopy } from './selection/words.js';
 export { binnedColor, categoryColor, continuousColor, type TrackColor } from './features/sequence/track-colors.js';
 export { trackProperty } from './features/sequence/track-property.js';

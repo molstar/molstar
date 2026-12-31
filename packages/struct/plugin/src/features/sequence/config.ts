@@ -5,7 +5,7 @@
  */
 
 // `config.sequence` (plugin › Sequence, Configuration): the structure link's size gate, the numbers the band's ruler
-// starts with. The gate's defaults are Seq*'s
+// starts with, whether the band waits until it is wanted. The gate's defaults are Seq*'s
 // `DefaultSyncLimits` written out (a test holds them equal), so the eager bundle carries none of Seq*.
 
 /** Seq*'s size gate a direction: past `maxRuns` runs or `maxLength` positions, whole chains (`units`) or nothing. */
@@ -22,6 +22,16 @@ export interface SequenceConfig {
      * in the chain's full sequence as the file gives it; `auth`, the author's.
      */
     numbering: 'auth' | 'label';
+    /**
+     * Show no structure, and load none of Seq*'s code, until the band is wanted (`models.sequence.want`): a page's
+     * picture that may never have a sequence beside it. Default false: as a load lands.
+     */
+    onDemand: boolean;
+    /**
+     * Name the band's tracks in a column beside them: a page that shows a SeqViewSpec of its own, whose rows are told
+     * apart by their names. Default false: a structure's chains are named on the ruler's line.
+     */
+    trackNames: boolean;
     syncLimits: {
       /** Seq*'s hover gate: 2,000 runs, 20,000 positions, whole chains past it. */
       hover: SequenceSyncLimits;
@@ -37,6 +47,8 @@ export function SequenceConfigDefaults(): SequenceConfig {
   return {
     sequence: {
       numbering: 'label',
+      onDemand: false,
+      trackNames: false,
       syncLimits: {
         hover: { maxRuns: 2_000, maxLength: 20_000, over: 'units' },
         select: { maxRuns: 20_000, maxLength: 200_000, over: 'units' },

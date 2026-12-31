@@ -34,6 +34,7 @@ export interface CheckpointSession {
   readonly item: string;
   readonly param: string;
   readonly include: SessionLevel;
+  /** The ids are cells' refs: one that does not decode is a new cell's. Any other id is any text, kept as it is. */
   readonly refs?: boolean;
   /** The level's value (its `checkpoint()`'s) as items. */
   items(value: unknown): readonly SessionLevelItem[];

@@ -48,6 +48,12 @@ export const measure = {
   field: (name: string): Node => form('field', { name }),
   value: (): Node => form('value'),
   letter: (): Node => form('letter'),
+  /** Over an alignment's rows: 1 where the cell's letter is the reference row's. */
+  matchesReference: (): Node => form('matches-reference'),
+  /** Over an alignment's rows: the share of its column's rows with the cell's letter (or its residue group), 0 to 1. */
+  share: (params: { gaps?: 'count' | 'ignore'; by?: 'letter' | 'group' } = {}): Node => form('share', clean(params)),
+  /** Over an alignment's rows: the column's identity, 0 to 1. */
+  identity: (): Node => form('identity'),
 };
 
 type Measure = Node | string;

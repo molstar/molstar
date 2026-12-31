@@ -47,6 +47,11 @@
       "types": "./lib/mvs.d.ts",
       "import": "./lib/mvs.js"
     },
+    "./session-scene": {
+      "molstar-src": "./src/session-scene.ts",
+      "types": "./lib/session-scene.d.ts",
+      "import": "./lib/session-scene.js"
+    },
     "./story": {
       "molstar-src": "./src/story.ts",
       "types": "./lib/story.d.ts",
@@ -87,6 +92,16 @@
       "types": "./lib/extension.d.ts",
       "import": "./lib/extension.js"
     },
+    "./packed-base": {
+      "molstar-src": "./src/packed-base.ts",
+      "types": "./lib/packed-base.d.ts",
+      "import": "./lib/packed-base.js"
+    },
+    "./packed-files": {
+      "molstar-src": "./src/packed-files.ts",
+      "types": "./lib/packed-files.d.ts",
+      "import": "./lib/packed-files.js"
+    },
     "./image-frame": {
       "molstar-src": "./src/image-frame.ts",
       "types": "./lib/image-frame.d.ts",
@@ -111,6 +126,11 @@
       "molstar-src": "./src/features/canvas/parts/*.ts",
       "types": "./lib/features/canvas/parts/*.d.ts",
       "import": "./lib/features/canvas/parts/*.js"
+    },
+    "./features/sequence/parts/*": {
+      "molstar-src": "./src/features/sequence/parts/*.ts",
+      "types": "./lib/features/sequence/parts/*.d.ts",
+      "import": "./lib/features/sequence/parts/*.js"
     },
     "./features/canvas/backends/*": {
       "molstar-src": "./src/features/canvas/backends/*.ts",
@@ -212,6 +232,11 @@
       "types": "./lib/features/measurement/entry.d.ts",
       "import": "./lib/features/measurement/entry.js"
     },
+    "./features/state-tree": {
+      "molstar-src": "./src/features/state-tree/index.ts",
+      "types": "./lib/features/state-tree/index.d.ts",
+      "import": "./lib/features/state-tree/index.js"
+    },
     "./features/superposition": {
       "molstar-src": "./src/features/superposition/entry.ts",
       "types": "./lib/features/superposition/entry.d.ts",
@@ -231,6 +256,11 @@
       "molstar-src": "./src/features/audio/index.ts",
       "types": "./lib/features/audio/index.d.ts",
       "import": "./lib/features/audio/index.js"
+    },
+    "./features/hover": {
+      "molstar-src": "./src/features/hover/index.ts",
+      "types": "./lib/features/hover/index.d.ts",
+      "import": "./lib/features/hover/index.js"
     },
     "./features/sequence": {
       "molstar-src": "./src/features/sequence/index.ts",
@@ -302,14 +332,15 @@
   },
   "dependencies": {
     "@molstar/core": "workspace:^",
+    "@molstar/engine": "workspace:^",
+    "@molstar/engine-headless": "workspace:^",
     "@molstar/graphics": "workspace:^",
     "@molstar/io": "workspace:^",
     "@molstar/model": "workspace:^",
     "@molstar/mvs": "workspace:^",
-    "@molstar/engine": "workspace:^",
-    "@molstar/engine-headless": "workspace:^",
-    "@molstar/struct-query-language": "workspace:^",
+    "@molstar/mvs-builder": "workspace:^",
     "@molstar/seq-viewer": "workspace:^",
+    "@molstar/struct-query-language": "workspace:^",
     "@molstar/ui": "workspace:^",
     "rxjs": "catalog:",
     "tslib": "catalog:"

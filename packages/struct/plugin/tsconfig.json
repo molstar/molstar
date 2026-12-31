@@ -21,6 +21,9 @@
       "path": "../../model"
     },
     {
+      "path": "../mvs/builder"
+    },
+    {
       "path": "../mvs/runtime"
     },
     {

@@ -23,6 +23,9 @@ own UI and for an agent alike.
   each as the part, its code in the start, or as its lazy loader, which shows in the settings and loads at the first
   use: `FullStructPluginSpec(Canvas.with({ parts: [OcclusionPart, LazyShadow] }))`. One it does not name is not there.
   The minimal spec has antialiasing and multi-sampling.
+- **Sequence parts**: rings, links, matrices, alignment rows and marked regions, for the SeqViewSpec files that ask for
+  them, by the same rule: `Sequence.with({ parts: [RingsPart, LazyPairs] })`
+  ([Size](?path=/docs/struct-viewer-docs-size--docs)).
 - **Extensions**: features from other packages, eager or lazy
   ([Extending](?path=/docs/struct-viewer-docs-extending--docs)).
 - **Config**, a patch over the defaults, and **overrides** by id: take a feature, a command or a behavior out, or change

@@ -30,6 +30,7 @@ export {
   NavigateProvider,
   SelectProvider,
 } from './behaviors/providers.js';
+export { GroupsProvider } from './behaviors/groups.js';
 export {
   type ChannelLook,
   type HostMap,
@@ -49,8 +50,10 @@ export {
 export { DefaultSyncLimits, type StructureFacts, structureFacts, type UnitFacts } from '@molstar/seq-core/structure';
 export { isEmptyLocation, type Location, location, locationsEqual } from '@molstar/seq-core/query';
 export { checkSeqSpec, createSeqSpec } from '@molstar/seq-core/lang';
+// the letters and their tracks' list, and every built-in's: what it leaves out is a part (`parts/`)
+export { LettersRegistry } from './letters-registry.js';
 export { BuiltInRenderRegistry } from '@molstar/seq-core/context/default';
-export { SeqCoreConfig } from '@molstar/seq-core/context';
+export { SeqCoreConfig, type SeqExtension } from '@molstar/seq-core/context';
 export { residueClassOf } from '@molstar/seq-core/theme';
 export { plainCell, shownNumberAt, type TrackCell, type TrackReading, type ValueCell } from './track-reading.js';
 export { viewerItem } from './config.js';

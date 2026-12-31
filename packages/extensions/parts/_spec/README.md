@@ -129,6 +129,10 @@ prediction's model.
   representation is white in MolViewSpec, and `molstar_use_default_coloring` ends at a second color).
 - **No `show` inside a structure: Mol\*'s look**, what its automatic preset builds, written out by name, so a color goes
   over it. A `show` beside adds to it. Huge structures: a coarse surface.
+- **Two `show`s of one type with atoms in common**: the earlier has the later's color there (`laterOf`), under the
+  picture's own. The atoms are drawn twice in one place and the renderer keeps the first, so "around it, then it in
+  orange" stayed without its orange. Why not the renderer: which is drawn first is not the page's order there. A later
+  one seen through (`opacity`) changes nothing below it.
 - A color theme is any of Mol\*'s by name, loaded as it is said. Its params are read by its own definitions
   (`theme-values.ts`): a color by name, a choice by its name alone, a color where one of the choices is a color
   (`carbonColor: 'red'`), a palette by name or as a list. Then the theme is made once and asked one atom, before the
@@ -151,6 +155,9 @@ prediction's model.
   reads on the background, else in the ink.
 - Measured values are as a page says them, `2.3 Å` and `109°` (`custom.molstar_label_digits`): MolViewSpec's own default
   is two decimals, and stays.
+- **`tooltip(text, where)`** is a component of its own with a `tooltip`: more in Mol\*'s tooltip there, in the document.
+  A function, or `false`, is of the whole picture and the page's code: told to the mount (`SceneHost.tooltip`), the last
+  said counts, taken back with its part, `lost` in a document.
 - Text and lines without a color read on `background`, else on either. Text is edged with the background where it is
   given, else with its opposite, and stands in front of the atoms it is of.
 
@@ -161,6 +168,10 @@ prediction's model.
   moves (`fit.ts`): as near as every atom of the place has room for in the picture, `from` a side, upright by the file's
   axes however it was turned before, or its own. Why not `camera.frame`: a sphere leaves a long structure small in a
   tall picture.
+- **Another structure in the place of all there were** is framed (`camera.frame`: seen from the same side): the engine
+  frames only what came out of view, and a larger one was cut off. Not with a `focus`, nor where either was laid
+  somewhere (they are compared in one place), nor once somebody ran `camera.set` (`camera.reset` ends that), nor after
+  an undo.
 - **`spin({ speed })`** is the device setting `animate`, turns a second about the screen's axis: set as the page says it
   anew, off at the person's first touch (`SceneHost.touched`) and with `reducedMotion`, given back when it is no longer
   said. A person's own change stays while the page says the same. A document stands still: `lost`.

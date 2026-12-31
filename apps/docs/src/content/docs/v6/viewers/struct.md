@@ -62,7 +62,8 @@ defineStructViewerElement();
 The viewer fills the element it is given, and several viewers on one page each have their own plugin.
 
 [Embedding Struct\*](/docs/v6/viewers/embedding-struct/) has the other ways, each with its code: the canvas alone, fewer
-tabs, a panel of your own in plain DOM or React, your own colors.
+tabs, a panel of your own in plain DOM or React, your own colors. The viewer in one file is 12 MB because it has nearly
+everything; [Viewer size](/docs/v6/viewers/viewer-size/) says what is in it and how to have less.
 
 ### Clicks and keys on the canvas
 
@@ -81,6 +82,14 @@ plugin.behaviors.update('core.behavior.pointer-bindings', {
   table: { 'canvas.click-empty@interact': 'camera.reset' },
 });
 ```
+
+### A scene as a web page
+
+**Export › Web page** saves what is on the screen as a page of its own, a zip or one HTML file, which opens with no
+network: Mol\* and the structures are in it, and the snapshots are told as a story. What goes in, and what cannot, is
+listed before you save. The page is a start: its words, look and script are yours to change.
+[Where to put it](/docs/v6/start/on-the-web/). The default viewer has it; it is `AppExport` and `AppExportViews` of
+`@molstar/app-builder-extension`.
 
 ### Residue numbers
 

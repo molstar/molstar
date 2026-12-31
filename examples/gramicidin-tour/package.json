@@ -1,0 +1,37 @@
+{
+  "name": "@molstar/gramicidin-tour-example",
+  "version": "6.0.0-dev.0",
+  "private": true,
+  "type": "module",
+  "description": "A scene with steps saved from the viewer, exported as a web page, then made an app of one's own",
+  "license": "MIT",
+  "engines": {
+    "node": ">=22.13.0"
+  },
+  "exports": {
+    "./app/*": "./app/*",
+    "./scripts/*": "./scripts/*",
+    "./viewer/*": "./viewer/*"
+  },
+  "files": [
+    "app",
+    "scripts",
+    "viewer"
+  ],
+  "scripts": {
+    "scene": "node scripts/scene.mjs",
+    "export": "node scripts/export.mjs",
+    "build": "node scripts/app.mjs"
+  },
+  "devDependencies": {
+    "@molstar/app-builder-extension": "workspace:^",
+    "@molstar/app-cli": "workspace:^",
+    "@molstar/core": "workspace:^",
+    "@molstar/struct-plugin": "workspace:^",
+    "@molstar/struct-viewer": "workspace:^",
+    "playwright": "catalog:"
+  },
+  "molstar": {
+    "builder": "molstar-app"
+  }
+}

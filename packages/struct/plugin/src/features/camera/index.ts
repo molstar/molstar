@@ -23,7 +23,7 @@ import { optional } from '../../models/scene-edit.js';
 import type { Cmd } from '../../commands/table.js';
 import { FrameOnLoad } from './frame-on-load.js';
 import { type Canvas3DLike, cameraMoves, putCamera, sameView } from './moves.js';
-import { frameSphere, frameSpheres, framedRadius, headlessFrame } from './headless.js';
+import { frameSphere, frameSpheres, headlessCamera, paddedFocus } from './headless.js';
 import { type TargetInput, targetStructures } from '../component/index.js';
 import { patchLook } from '../canvas/look.js';
 import {
@@ -43,7 +43,11 @@ type ViewArg = { view?: string };
 
 declare module '../../commands/table.js' {
   interface StructCommandTable {
-    'camera.frame': Cmd<{ view?: string; target?: TargetInput; durationMs?: number }>;
+    /**
+     * `padding`: room around what is framed, a part of its radius (0.2: a fifth more); negative goes closer (-0.2).
+     * Without it, `config.camera.framePadding`.
+     */
+    'camera.frame': Cmd<{ view?: string; target?: TargetInput; durationMs?: number; padding?: number }>;
     'camera.reset': Cmd<{ view?: string; target?: TargetInput; durationMs?: number }>;
     'camera.back': Cmd<{ view?: string }>;
     'camera.orient': Cmd<{ view?: string; target?: TargetInput; durationMs?: number }>;
@@ -69,6 +73,8 @@ declare module '../../commands/types.js' {
 type Move = ViewArg & { target?: TargetInput; durationMs?: number };
 
 const DefaultView = 'main';
+/** The closest `camera.frame` goes: at -1 the camera would be in the middle of what it frames. */
+const ClosestPadding = -0.9;
 
 const Models = new WeakMap<object, CameraModel>();
 const SavedViews = new WeakMap<object, SavedViewsModel>();
@@ -119,6 +125,7 @@ export function cameraCommands(ctx: StructFeatureContext): StructCommand[] {
     expect?: (c: Canvas3DLike) => Partial<Camera.Snapshot> | null | undefined,
   ): StructCommandReturn<unknown> => {
     const c = canvas(args);
+    moves.settle(viewId(args));
     const before = c.camera.getSettledSnapshot();
     const expected = expect?.(c);
     const outcome = moves.move(viewId(args), c, f);
@@ -141,7 +148,7 @@ export function cameraCommands(ctx: StructFeatureContext): StructCommand[] {
     durationMs: optional(PD.Numeric(config.camera.transition.durationMs, { min: 0 })),
   });
 
-  const frame: StructCommand<Move> = {
+  const frame: StructCommand<Move & { padding?: number }> = {
     id: 'camera.frame',
     // anything drawn: a volume alone is framed too
     needs: ['loaded'],
@@ -150,43 +157,48 @@ export function cameraCommands(ctx: StructFeatureContext): StructCommand[] {
     effect: 'view',
     view: true,
     safe: true,
-    params: moveParams,
+    params: () => ({
+      ...moveParams(),
+      padding: optional(PD.Numeric(config.camera.framePadding, { min: ClosestPadding, max: 10, step: 0.05 })),
+    }),
     usesCanvas: () => true,
     async run(args) {
       const loci = args.target === undefined ? undefined : targetLoci(ctx, args.target);
-      const { headlessSize, framePadding: padding } = config.camera;
-      if (!engine.canvas3d) {
+      const { headlessSize, framePadding } = config.camera;
+      const padding = args.padding ?? framePadding;
+      const c = engine.canvas3d;
+      if (!c) {
         // headless: the pending camera framed as the engine's focus would (plugin › Canvas › Camera, Headless)
         const id = viewId(args);
         const before = model.view(id).value;
         const sphere = frameSphere(frameSpheres(engine, loci));
-        const s = headlessFrame(fromCameraState(before), sphere, headlessSize, (r) => framedRadius(r, padding, !!loci));
-        if (!s) return Unchanged('Nothing to frame');
-        model.setPending(id, s);
+        if (!sphere) return Unchanged('Nothing to frame');
+        const camera = headlessCamera(fromCameraState(before), headlessSize);
+        model.setPending(id, paddedFocus(camera, sphere, padding, !!loci));
         if (sameValue(before, model.view(id).value)) return Unchanged('The camera is already there');
         return { changed: true, message: 'Framed (applied when a view attaches)' };
       }
-      // as v5 by default (plugin › Canvas › Camera, Framing); `config.camera.framePadding` adds `r × padding`: a
-      // target's sphere known now (the engine's focus given it in `extraRadius`), the scene's resolved by the canvas at
-      // its reset (a snapshot provider)
+      // as v5 by default (plugin › Canvas › Camera, Framing); padded, a target's sphere is known now, the scene's is
+      // resolved by the canvas at its reset (a snapshot provider)
       return move(
         args,
         () => {
-          if (loci) {
-            const r = padding > 0 ? (frameSphere(frameSpheres(engine, loci))?.radius ?? 0) : 0;
-            const extraRadius = framedRadius(r, padding, true) - r;
-            engine.managers.camera.focusLoci(loci, { durationMs: duration(args), extraRadius, ...ease() });
-          } else if (padding <= 0) {
-            engine.managers.camera.reset(undefined, duration(args), ease());
+          const move = { durationMs: duration(args), ...ease() };
+          if (loci && !padding) {
+            engine.managers.camera.focusLoci(loci, move);
+          } else if (loci) {
+            const sphere = frameSphere(frameSpheres(engine, loci));
+            if (sphere) c.requestCameraReset({ snapshot: paddedFocus(c.camera, sphere, padding, true), ...move });
+          } else if (!padding) {
+            engine.managers.camera.reset(undefined, move.durationMs, ease());
           } else {
-            engine.canvas3d?.requestCameraReset({
+            c.requestCameraReset({
               snapshot: (scene, camera) => {
-                const { center, radius } = scene.boundingSphereVisible;
-                return radius > 0 ? camera.getFocus(center, radius * (1 + padding)) : {};
+                const sphere = scene.boundingSphereVisible;
+                return sphere.radius > 0 ? paddedFocus(camera, sphere, padding, false) : {};
               },
               fits: true,
-              durationMs: duration(args),
-              ...ease(),
+              ...move,
             });
           }
         },
@@ -201,6 +213,7 @@ export function cameraCommands(ctx: StructFeatureContext): StructCommand[] {
     ...unframed,
     id: 'camera.reset',
     title: 'Reset camera',
+    params: moveParams,
     when,
     whenChanged: ctx.views,
     async run(args) {
@@ -219,6 +232,7 @@ export function cameraCommands(ctx: StructFeatureContext): StructCommand[] {
     needs: ['loaded-structure'],
     id: 'camera.orient',
     title: 'Orient',
+    params: moveParams,
     when,
     whenChanged: ctx.views,
     async run(args) {
@@ -269,6 +283,7 @@ export function cameraCommands(ctx: StructFeatureContext): StructCommand[] {
     params: () => viewParam,
     async run(args) {
       const c = canvas(args);
+      moves.settle(viewId(args));
       const previous = model.back(viewId(args));
       if (!previous) return Unchanged('No earlier camera');
       c.requestCameraReset({ snapshot: previous, durationMs: duration({}), ...ease() });
@@ -315,6 +330,7 @@ export function cameraCommands(ctx: StructFeatureContext): StructCommand[] {
       const id = viewId(args);
       const c = engine.canvas3d;
       if (!c) return { data: model.view(id).value };
+      moves.settle(id);
       return { data: toCameraState(c.camera.getSnapshot(), c.camera.near, c.camera.far) };
     },
   };

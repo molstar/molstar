@@ -9,7 +9,7 @@
 // params; a measurement named once among what can be cut.
 
 import { Sphere3D } from '@molstar/core/math/geometry';
-import { Vec3 } from '@molstar/core/math/linear-algebra';
+import { Mat4, Vec3 } from '@molstar/core/math/linear-algebra';
 import { InputObserver } from '@molstar/core/util/input/input-observer';
 import { Camera } from '@molstar/graphics/canvas3d/camera';
 import type { Canvas3D } from '@molstar/graphics/canvas3d/canvas3d';
@@ -148,6 +148,22 @@ describe('the shape chosen once (plugin › Tools › Clipping, add)', () => {
     await clearScene(p.engine);
   });
   const cuts = async () => (await p.run<readonly CutInfo[]>('clipping.list')).data!;
+
+  it('around a target of a moved structure is where the target is', async () => {
+    const place = async () => {
+      const r = await p.run<{ ref: string }>('clipping.add', { target: 'ligand', place: 'around' });
+      return (await cuts()).find((c) => c.ref === r.data!.ref)!.position;
+    };
+    const before = await place();
+    await p.run('structure.transform', {
+      structure: p.plugin.models.scene.roots.value[0].id,
+      matrix: Mat4.fromTranslation(Mat4(), Vec3.create(200, 0, 0)),
+    });
+    const [x, y, z] = await place();
+    expect(x - before[0]).toBeCloseTo(200, 2);
+    expect(y - before[1]).toBeCloseTo(0, 2);
+    expect(z - before[2]).toBeCloseTo(0, 2);
+  });
 
   it('around keeps the inside of any closed shape; a plane has none', async () => {
     for (const shape of ['cube', 'cylinder'] as const) {

@@ -27,6 +27,7 @@
     "clean": "node scripts/clean.js --all",
     "clean:build": "node scripts/clean.js --build",
     "clean:lib": "node scripts/clean.js --lib",
+    "clean:stale": "node scripts/clean.js --stale",
     "rebuild": "pnpm clean && pnpm build",
     "deploy:local": "pnpm build && node scripts/deploy.js --local",
     "deploy:remote": "pnpm build && node scripts/deploy.js",

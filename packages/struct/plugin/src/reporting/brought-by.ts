@@ -188,6 +188,12 @@ export const ExtensionRows: readonly BroughtBy[] = [
     commands: 'video.encoders video.export',
   },
   {
+    part: 'app-builder',
+    name: 'AppExport',
+    from: '@molstar/app-builder-extension/struct-plugin',
+    commands: 'export.app',
+  },
+  {
     part: 'debug-helpers',
     name: 'DebugHelpers',
     from: '@molstar/debug-helpers-extension/struct-plugin',

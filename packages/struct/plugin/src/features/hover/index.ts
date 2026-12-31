@@ -327,8 +327,9 @@ export class MarksWriter implements SettleSource {
       if (hover.shift.value && this.#extendPreview(h)) return;
       const pick = hover.pick;
       if (!pick) {
-        const loci = hover.loci();
-        if (loci) this.#draw(h, loci);
+        // a given target: its atoms in every structure it reads in, as a channel's
+        const t = hover.current.value?.target;
+        if (t) this.#target(h, t);
         return;
       }
       // the pick as the engine gave it, its level the highlight's: the engine makes the level's atoms

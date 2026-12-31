@@ -129,7 +129,7 @@ function commands(ctx: StructExtensionContext): StructCommand[] {
         `ANVIL places a membrane around atomic protein chains of ${MinProteinLength} residues or more; "${name}" has none`,
       );
     }
-    return { m, s, name, engine: m.part.engine };
+    return { m, s, name, engine: m.part.engine, part: m.part };
   };
 
   const cannotPlace = (name: string) =>
@@ -140,13 +140,13 @@ function commands(ctx: StructExtensionContext): StructCommand[] {
 
   /** Places and shows the membrane (with new settings when given): fails, changing nothing, when ANVIL cannot. */
   const placeAndShow = async (ref: Ref, settings: ANVILProps | undefined, signal: AbortSignal) => {
-    const { s, name, engine } = structureOf(ref);
+    const { s, name, engine, part } = structureOf(ref);
     try {
       await place(engine, ref, s, settings);
     } catch {
       throw cannotPlace(name);
     }
-    const m = await compute(engine, s, signal);
+    const m = await compute(part, s, signal);
     if (!m) {
       await removeMembrane(engine, ref);
       throw cannotPlace(name);
@@ -191,8 +191,8 @@ function commands(ctx: StructExtensionContext): StructCommand[] {
     effect: 'read',
     params: Params.structure,
     async run(args, _run, signal) {
-      const { name, engine, s } = structureOf(args.structure);
-      const m = await compute(engine, s, signal);
+      const { name, s, part } = structureOf(args.structure);
+      const m = await compute(part, s, signal);
       if (!m) throw cannotPlace(name);
       return { changed: false, message: `The membrane of "${name}" is ${round(thicknessOf(m))} Å thick` };
     },
@@ -206,14 +206,14 @@ function commands(ctx: StructExtensionContext): StructCommand[] {
     params: Params.show,
     async run(args, run, signal, options) {
       if (args.visible === false) return hide.run({ structure: args.structure }, run, signal, options);
-      const { name, engine, s } = structureOf(args.structure);
+      const { name, engine, s, part } = structureOf(args.structure);
       const node = membraneRef(engine, args.structure);
       if (node)
         return setCellVisible(engine, node, true)
           ? { changed: true, message: `Showed the membrane of "${name}"` }
           : { changed: false, message: `"${name}" already shows its membrane` };
       // computed before anything is written: stopped, it leaves nothing
-      if (!(await compute(engine, s, signal))) throw cannotPlace(name);
+      if (!(await compute(part, s, signal))) throw cannotPlace(name);
       const r = await placeAndShow(args.structure, undefined, signal);
       return { changed: true, message: `Showed the membrane of "${name}", ${r.thickness} Å thick` };
     },
@@ -279,8 +279,8 @@ function commands(ctx: StructExtensionContext): StructCommand[] {
     effect: 'read',
     params: Params.structure,
     async run(args, _run, signal) {
-      const { name, engine, s } = structureOf(args.structure);
-      const m = await compute(engine, s, signal);
+      const { name, engine, s, part } = structureOf(args.structure);
+      const m = await compute(part, s, signal);
       if (!m) throw cannotPlace(name);
       const selection = await engine.runTask(
         Task.create('Membrane residues', (runtime) => isTransmembrane.getSelection(engine, runtime, s)),
@@ -312,9 +312,9 @@ function commands(ctx: StructExtensionContext): StructCommand[] {
     effect: 'view',
     params: Params.structure,
     async run(args, _run, signal, options) {
-      const { name, engine, s } = structureOf(args.structure);
+      const { name, s, part } = structureOf(args.structure);
       // the symbol reads the computed membrane: computed first (local)
-      if (!(await compute(engine, s, signal))) throw cannotPlace(name);
+      if (!(await compute(part, s, signal))) throw cannotPlace(name);
       const r = await ctx.commands.run(
         'selection.set',
         { target: { structures: [args.structure], select: { expression: isTransmembrane.expression } } },

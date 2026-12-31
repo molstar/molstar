@@ -30,10 +30,12 @@ export const CanvasOptionsShape = fields<StructCanvasOptions>(
     // read on the element, refused by its own words
     background: any,
     keys: boolean,
+    tooltip: any,
     name: string,
     scroll: choice({ page: 1, picture: 1 }),
     spec: object,
     canvasHost: fn,
+    assets: fn,
   },
   {},
 );

@@ -300,9 +300,11 @@ by fuzz tests (mutated text read without a throw).
 `readRecords` the reading without the runtime (tests, a preset).
 
 - **Read whole at open**, converted once into `seq` data (a pair a system over the whole system at level 1: its letters'
-  length when the source holds them, else every position a column can, the target's own length standing) and answered by
-  region by the `seq` runtime's join (`openSeq`). Why: these files are small, formats are converted at the edge, and one
-  answering path is tested already. Files read by region (tabix, BGZF) wait for the Genomes milestone.
+  length when the source holds them, else every position a column can, the target's own length standing; ranges alone
+  past one level-1 tile also at the level whose one tile holds the longest system: twelve genes over a genome were
+  refused as too many tiles) and answered by region by the `seq` runtime's join (`openSeq`). Why: these files are small,
+  formats are converted at the edge, and one answering path is tested already. Files read by region (tabix, BGZF) wait
+  for the Genomes milestone.
 - **The syntax**: TSV and CSV are RFC 4180 over the UTF-8 text (`@molstar/core/data/text/delimited`: a BOM skipped, LF,
   CRLF and CR, quoted cells, empty lines skipped; TSV quoted as CSV is); the first row the header, a name twice
   malformed; a row with another count of cells read with the missing ones empty and the extra dropped

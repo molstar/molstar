@@ -6,7 +6,7 @@
 
 import assert from 'node:assert/strict';
 import spawn from 'cross-spawn';
-import { cp, mkdir, mkdtemp, readFile, readdir, rm, writeFile, access } from 'node:fs/promises';
+import { cp, mkdir, mkdtemp, readFile, readdir, rm, stat, writeFile, access } from 'node:fs/promises';
 import { createServer } from 'node:http';
 import { tmpdir } from 'node:os';
 import { dirname, extname, isAbsolute, join, relative, resolve, sep } from 'node:path';
@@ -28,6 +28,7 @@ const validModes = [
   'slim',
   'frames',
   'cli',
+  'app',
   'headless',
   'all',
 ];
@@ -886,6 +887,72 @@ async function cliCheck() {
   );
 }
 
+/** The packed `molstar-app`: a new page and an app packed, then opened with the network off, its button pressed. */
+async function appCheck() {
+  await consumer(
+    ['@molstar/app-cli'],
+    async ({ dir }) => {
+      const bin = join(dir, 'node_modules/.bin', process.platform === 'win32' ? 'molstar-app.cmd' : 'molstar-app');
+      if (!(await exists(bin))) fail('Packed @molstar/app-cli does not expose molstar-app.');
+      const app = join(dir, 'my-app');
+      await cp(join(here, 'app'), app, { recursive: true });
+      await cp(join(root, 'data/examples/1crn.cif'), join(app, '1crn.cif'));
+      const outs = { folder: 'out', page: 'out.html', modules: 'site' };
+      for (const [form, out] of Object.entries(outs)) {
+        const more = form === 'modules' ? ['--layout', 'modules'] : [];
+        const { stdout } = await capture(bin, ['pack', 'my-app', '-o', out, ...more], { cwd: dir });
+        assert.match(stdout, /1crn\.cif/, `The data is not in it: ${stdout}`);
+      }
+      const { size } = await stat(join(dir, outs.page));
+      assert(size < 4e6, `One HTML file is ${size} bytes: the light Mol*, compressed, is under 4 MB`);
+
+      const types = { '.html': 'text/html', '.js': 'text/javascript', '.css': 'text/css' };
+      const server = createServer(async (req, res) => {
+        const name = new URL(req.url, 'http://localhost').pathname.replace(/\/$/, '/index.html');
+        const body = await readFile(join(dir, outs.modules, name)).catch(() => undefined);
+        res.writeHead(body ? 200 : 404, { 'content-type': types[extname(name)] ?? 'application/octet-stream' });
+        res.end(body);
+      });
+      await new Promise((listening) => server.listen(0, '127.0.0.1', listening));
+      const site = `http://127.0.0.1:${server.address().port}/`;
+      const browser = await launchBrowser();
+      try {
+        for (const [form, address] of [
+          ['folder', pathToFileURL(join(dir, outs.folder, 'index.html')).href],
+          ['page', pathToFileURL(join(dir, outs.page)).href],
+          ['modules', site],
+        ]) {
+          const page = await browser.newPage();
+          const problems = [];
+          page.on('pageerror', (e) => problems.push(e.message));
+          await page.route(
+            (url) => /^https?:$/.test(url.protocol) && !url.href.startsWith(site),
+            (route) => {
+              problems.push(`asked for ${route.request().url()}`);
+              return route.abort();
+            },
+          );
+          await page.goto(address);
+          const shows = (text) =>
+            page.waitForFunction((t) => document.querySelector('#said')?.textContent?.includes(t), text, {
+              timeout: 30_000,
+            });
+          await shows('Cartoon');
+          await page.click('#sticks');
+          await shows('Ball & Stick');
+          assert.deepEqual(problems, [], `The packed app as ${form}`);
+          await page.close();
+        }
+      } finally {
+        await browser.close();
+        await new Promise((closed) => server.close(closed));
+      }
+      console.log('The packed molstar-app packed an app as a folder, a page and modules: each runs with no network');
+    },
+    { name: 'app-consumer' },
+  );
+}
+
 async function headlessCheck() {
   await consumer(
     ['@molstar/engine-headless'],
@@ -943,6 +1010,7 @@ const checks =
         ['slim', slimCheck],
         ['frames', framesCheck],
         ['cli', cliCheck],
+        ['app', appCheck],
         ['browser', browserCheck],
         ['pages', pagesCheck],
       ]
@@ -956,6 +1024,7 @@ const checks =
             slim: slimCheck,
             frames: framesCheck,
             cli: cliCheck,
+            app: appCheck,
             browser: browserCheck,
             pages: pagesCheck,
             struct: browserCheck,

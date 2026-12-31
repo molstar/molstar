@@ -44,11 +44,11 @@ export function collapseOf(type: LayerType<any, any> | undefined): CollapseForm 
 export interface GroupHeader {
   readonly group: ResolvedTrackGroup;
   readonly folded: boolean;
-  /** Its chevron drawn (chrome: an export's figure draws none, its label at the column's start). */
+  /** Its chevron drawn (chrome: an export's figure draws none). */
   readonly chevron: boolean;
   /** The header's box in the label column: the line above an open group's first track, a folded row's column. */
   readonly box: Box;
-  /** Its label as drawn (cut with an ellipsis before the count), measured, and the baseline of its line. */
+  /** Its label as drawn (cut with an ellipsis where it alone does not fit), measured, and the baseline of its line. */
   readonly label: string;
   readonly labelWidth: number;
   readonly baseline: number;
@@ -403,9 +403,10 @@ function headersOf(
     if (scroll && g.first >= scroll.fixed && (box.y < scroll.y || box.y + box.height > scroll.end)) continue;
     const line = g.folded ? Math.min(box.height, Math.max(config.header.groupPx, first.height)) : box.height;
     const countWidth = g.count ? measure(g.count) : 0;
-    // the label cut before the count, the count before the chevron: the chevron never dropped
-    const fits = countWidth > 0 && chevron + countWidth + CountGapPx <= width;
-    const label = elide(g.group.label, Math.max(0, width - chevron - (fits ? countWidth + CountGapPx : 0)));
+    // the name before all: the count is dropped where both do not fit, and the name cut only where it alone does not
+    const room = Math.max(0, width - chevron);
+    const fits = countWidth > 0 && measure(g.group.label) + CountGapPx + countWidth <= room;
+    const label = elide(g.group.label, room);
     out.push({
       group: g.group,
       folded: g.folded,
