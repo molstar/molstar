@@ -26,6 +26,9 @@ import genomeStart from '@molstar/p53-genome-example/src/start.ts?raw';
 import genomeFormat from '@molstar/p53-genome-example/src/targets-format.ts?raw';
 import variantsCode from '@molstar/p53-variants-example/app/app.js?raw';
 import practical from '@molstar/struct-practical-example/src/start.ts?raw';
+import talkNumbers from '@molstar/imatinib-talk-example/app/numbers.js?raw';
+import talkPictures from '@molstar/imatinib-talk-example/app/pictures.js?raw';
+import talkCode from '@molstar/imatinib-talk-example/app/talk.js?raw';
 import lessonCode from '@molstar/vitamin-a-lesson-example/app/app.js?raw';
 import lessonWords from '@molstar/vitamin-a-lesson-example/app/lesson.js?raw';
 
@@ -34,6 +37,9 @@ const Codes = [
   tourCode,
   lessonCode,
   lessonWords,
+  talkNumbers,
+  talkPictures,
+  talkCode,
   canvasCode,
   stillCode,
   partsCode,

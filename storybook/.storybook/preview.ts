@@ -30,6 +30,7 @@ const preview: Preview = {
               'An app of your own around a molecule',
               'From the viewer to an app',
               'A lesson about vitamin A, one request at a time',
+              'A presentation with live molecules',
               'Your own data beside a structure',
               'Comparing six antibody formats',
             ],

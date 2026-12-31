@@ -4,9 +4,10 @@
  * @author David Sehnal <david.sehnal@gmail.com>
  */
 
+import type { StructureElement } from '@molstar/model/model/structure/structure/element';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { manualClock } from '../../../engine/ports.js';
-import { clearScene } from '../../../models/_test/scene-fixture.js';
+import { clearScene, load1cbs } from '../../../models/_test/scene-fixture.js';
 import type { StructFeature } from '../../../spec.js';
 import { atomLoci, click, hover, hoverEvents, type PointerTestPlugin, pointerTestPlugin } from './pointer-fixture.js';
 
@@ -77,6 +78,28 @@ describe('a structure that leaves', () => {
     await p.run('history.redo');
     expect(draw.mock.calls.length).toBeGreaterThan(afterUndo);
     expect(p.models.highlight.marks.value.get('pae')).toHaveLength(1);
+  });
+});
+
+describe('a given hover', () => {
+  it('lights its atoms in every structure it reads in, as a channel does', async () => {
+    const p = await make();
+    await load1cbs(p.engine);
+    await p.settle();
+    // read at the call: the writer gives the engine one object, written in place
+    const drawn = new Set<unknown>();
+    vi.spyOn(p.engine.managers.interactivity.lociHighlights, 'highlight').mockImplementation((l) => {
+      drawn.add((l.loci as StructureElement.Loci).structure);
+    });
+    const lit = async (run: () => Promise<unknown>) => {
+      drawn.clear();
+      await run();
+      await p.settle();
+      return drawn.size;
+    };
+    expect(await lit(() => p.run('hover.set', { target: 'A:10' }))).toBe(2);
+    await p.run('hover.clear');
+    expect(await lit(() => p.run('highlight.set', { channel: 'link', target: 'A:10' }))).toBe(2);
   });
 });
 

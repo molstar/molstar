@@ -195,6 +195,7 @@ to an agent and what came of it.
 | **An app of your own around a molecule** | a lab wants its variants looked at, not a viewer | a table of p53's variants: a row lights its residue; a filter of the app's own; a plot by position; a click in the picture finds the row. Parts beside plain scripts, commands where no part says it |
 | **Send it, or put it on the web** | an exhibit for a school's open day (`examples/hemoglobin-exhibit`) has to run in a hall with no network | `check` finds what it still reads; `pack`; the zip opened with no network; one file or modules, both sizes; GitHub Pages step by step; which host for what (§6) |
 | **A page that opens fast** | a small picture in a page that has to be quick | a still in front, Mol* when it is asked for; then the three ways in (`molstar`, the parts, a canvas), chosen by how one works, their sizes close |
+| **A presentation with live molecules** | a talk about a drug and its resistance (`examples/imatinib-talk`) | ten slides in HTML: drawings, charts, one Mol\* picture that six of them share; a still for each, for the wait and for a PDF; one file for the room |
 | **From the viewer to an app** | a scene with steps, made by hand | exported; opened; its steps by buttons of one's own; a part laid over it |
 
 - **In the sidebar** under "Build with Mol\*": "Making an app", "Publishing" and "Templates". A guide goes by what its

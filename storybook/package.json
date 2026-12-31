@@ -31,6 +31,7 @@
     "@molstar/struct-plugin": "workspace:^",
     "@molstar/struct-query-language": "workspace:^",
     "@molstar/ui": "workspace:^",
+    "@molstar/imatinib-talk-example": "workspace:^",
     "@molstar/vitamin-a-lesson-example": "workspace:^"
   },
   "devDependencies": {

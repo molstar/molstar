@@ -337,6 +337,12 @@
       "private": true
     },
     {
+      "name": "@molstar/imatinib-talk-example",
+      "path": "examples/imatinib-talk",
+      "kind": "example",
+      "private": true
+    },
+    {
       "name": "@molstar/p53-variants-example",
       "path": "examples/p53-variants",
       "kind": "example",

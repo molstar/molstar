@@ -6,10 +6,10 @@
 
 /** The guide's and its app's styles. The guide follows the Storybook's theme; the app has its own look, as an app does. */
 export const Styles = `
-lesson-slides, variants-slides, publish-slides, export-slides, needs-slides, own-data-slides, antibody-slides, viewer-slides, example-page { display: block; --ink: #14212b; --dim: #55646f; --paper: #fff; --line: #d9dfe3; --lift: #f1f4f5;
+lesson-slides, talk-slides, variants-slides, publish-slides, export-slides, needs-slides, own-data-slides, antibody-slides, viewer-slides, example-page { display: block; --ink: #14212b; --dim: #55646f; --paper: #fff; --line: #d9dfe3; --lift: #f1f4f5;
   --accent: #14695f; --s: #9a4d08; --n: #14695f; --k: #6b4fa0;
   --serif: 'Iowan Old Style', 'Palatino Linotype', Palatino, Georgia, serif; --mono: ui-monospace, 'SF Mono', Menlo, Consolas, monospace; }
-[data-msui-theme='dark'] :is(lesson-slides, variants-slides, publish-slides, export-slides, needs-slides, own-data-slides, antibody-slides, viewer-slides, example-page) { --ink: #e9eef1; --dim: #a3b1bb; --paper: #10181e; --line: #2b3942; --lift: #1a252d;
+[data-msui-theme='dark'] :is(lesson-slides, talk-slides, variants-slides, publish-slides, export-slides, needs-slides, own-data-slides, antibody-slides, viewer-slides, example-page) { --ink: #e9eef1; --dim: #a3b1bb; --paper: #10181e; --line: #2b3942; --lift: #1a252d;
   --accent: #7fe0cf; --s: #ffc27a; --n: #7fe0cf; --k: #c3adf0; }
 .gt { position: relative; height: 100vh; height: 100dvh; display: grid; grid-template-rows: minmax(0, 1fr) auto auto; overflow: hidden;
   background: var(--paper); color: var(--ink); font: 400 clamp(16px, 1.25vw, 22px)/1.5 ui-sans-serif, system-ui, sans-serif; }
@@ -58,7 +58,8 @@ lesson-slides, variants-slides, publish-slides, export-slides, needs-slides, own
 @media (prefers-reduced-motion: reduce) { .gt-window iframe[data-shown] { transition: none; } }
 .gt-window iframe { color-scheme: light; } [data-msui-theme='dark'] .gt-window iframe { color-scheme: dark; }
 .gt-cover .gt-window { border: 0; border-radius: 0; background: none; } .gt-cover:has(.gt-window) .gt-stage { background: #eceff1; } [data-msui-theme='dark'] .gt-cover:has(.gt-window) .gt-stage { background: #1a222a; }
-/* the exhibit is dark and the lesson on paper in both themes, their covers too */
+/* the exhibit is dark, the talk light and the lesson on paper in both themes, their covers too */
+:is(talk-slides, [data-msui-theme='dark'] talk-slides) .gt-cover:has(.gt-window) .gt-stage { background: #f6f7fb; --ink: #17203a; --dim: #5a6480; color: var(--ink); }
 :is(publish-slides, [data-msui-theme='dark'] publish-slides) .gt-cover:has(.gt-window) .gt-stage { background: #15090d; --ink: #fff3ee; --dim: #d3b6b0; color: var(--ink); }
 :is(lesson-slides, [data-msui-theme='dark'] lesson-slides) .gt-cover:has(.gt-window) .gt-stage { background: #fbf8f1; --ink: #2b2a22; --dim: #68644f; color: var(--ink); }
 .gt-output { font: 400 0.76em/1.55 var(--mono); background: #131a20; color: #dbe4ea; border-radius: 10px; padding: 1em 1.2em; margin: 0; white-space: pre-wrap; overflow-wrap: anywhere; max-width: 100%; align-self: stretch; }

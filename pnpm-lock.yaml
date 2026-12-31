@@ -1874,6 +1874,15 @@ importers:
         specifier: 'catalog:'
         version: 7.0.2
 
+  examples/imatinib-talk:
+    devDependencies:
+      '@molstar/app-cli':
+        specifier: workspace:^
+        version: link:../../cli/app
+      playwright:
+        specifier: 'catalog:'
+        version: 1.63.0
+
   examples/interactions:
     dependencies:
       '@molstar/core':
@@ -5079,6 +5088,9 @@ importers:
       '@molstar/hemoglobin-exhibit-example':
         specifier: workspace:^
         version: link:../examples/hemoglobin-exhibit
+      '@molstar/imatinib-talk-example':
+        specifier: workspace:^
+        version: link:../examples/imatinib-talk
       '@molstar/io':
         specifier: workspace:^
         version: link:../packages/io

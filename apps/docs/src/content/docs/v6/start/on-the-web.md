@@ -96,6 +96,7 @@ live app:
 | An app of your own around a molecule            | a page with a table and a picture that answer each other                     |
 | From the viewer to an app                       | a scene made in Struct\*, saved as a web page and changed from there         |
 | A lesson about vitamin A, one request at a time | a page made with an agent, and what was asked for after its first version    |
+| A presentation with live molecules              | a talk in HTML, with Mol\* on some of its slides beside charts and drawings  |
 | Your own data beside a structure                | a genome ring, a structure and a table in one page, and how the data gets in |
 | Send it, or put it on the web                   | which form for whom, and where it goes                                       |
 | A page that opens fast                          | a still first, and three ways to put Mol\* in a page                         |

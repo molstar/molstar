@@ -25,7 +25,7 @@ const Base = 'packed-app';
 const Cache = path.join(monorepoRoot, 'storybook/node_modules/.cache/packed-app');
 const Files = path.join(Cache, 'files');
 /** Of `examples/`; and the templates as `molstar-app new` writes them, with the entry each reads. */
-const Apps: readonly string[] = ['p53-variants', 'hemoglobin-exhibit', 'vitamin-a-lesson'];
+const Apps: readonly string[] = ['p53-variants', 'hemoglobin-exhibit', 'vitamin-a-lesson', 'imatinib-talk'];
 /** What is pressed as an app is checked, for a guide that shows what the command says of it. */
 const Pressed: Readonly<Record<string, readonly string[]>> = {
   'vitamin-a-lesson': ['What holds it in there?', 'Through a water?'],
