@@ -142,8 +142,9 @@ export type MarkingPresentOptions = {
   /** depth and alpha of the front transparent layer of the base image, null if it was not rendered */
   transparentDepth: Texture | null;
   /**
-   * the opaque depth of the base image (a depth texture), null where it is not in one (packed, path traced): what hides
-   * marked fragments is read from it and `transparentDepth` instead of drawn again, see `getSceneDepth`
+   * the opaque depth of the base image (a depth texture), null where it is not in one (packed) or holds more than the
+   * scene (helpers): what hides marked fragments is read from it and `transparentDepth` instead of drawn again, see
+   * `getSceneDepth`
    */
   opaqueDepth?: Texture | null;
   /** the camera jitter `opaqueDepth` was drawn with, in pixels (none if left out) */

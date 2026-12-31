@@ -213,8 +213,9 @@ surface is lit with, so a surface nothing occludes looks as it is shaded.
     first and the last alone, light came past small neighbors, by up to 20 levels of 255 in small views.
   - Past a tile the context's cells are read, and its texels as they are, as large already (§2). Its looks are elsewhere
     than in the whole frame: other noise, no seam.
-- **Few looks while the quality is low, the first iterations of a view** (`minSteps`, 3 of 8). Why: the light of a view
-  in motion is mostly noise.
+- **Few looks only where a GPU has no time for more, or that is not known yet** (3 of 8 at the least, `TraceQuality`).
+  Why: rays with few looks pass through what should block them, so a view that turned was too bright and got darker once
+  it stopped; more rays show less than that, whose noise the denoise takes out.
 - **A depth is taken to the ray along the tangent plane of the surface it left** (`getSlopeShift`), within the texel
   read and up to four pixels from the ray's start. Why: a depth is its texel's center's, up to half a texel off the ray,
   and a ray's first steps are shorter than a pixel; a lone sphere occluded a third of its own rim. The slope is at most
@@ -270,6 +271,32 @@ surface is lit with, so a surface nothing occludes looks as it is shaded.
   right beside an outline: a black line around every atom, most of all by ambient light alone. Upright, whole molecules
   were too dark by 1 level of 255 more; tilted by more, the light from the viewer's side comes off the sides that are
   turned from it.
+- **Behind the fronts, space is as crowded as the particles' density grid says** (WebGPU; `FrameOccluder`,
+  `getHiddenDensity`), with `thicknessMode` `auto` where the frame has such a grid (`canvas.md §1`; `hiZ.occluderGrid`
+  turns it off). A solid surface blocks every ray up to `frontThickness` behind its front. Farther behind, a ray adds up
+  the density along its way and is stopped at a random depth of it; it meets a wall there, in the front's color. How far
+  back everything reaches is not drawn. Why: with one depth a pixel, the farthest back behind it, a crowded cell is
+  solid behind its front, and what stands deeper gets no light; and drawing it was most of what a full cell took. In
+  five views of two cells the light is 11.3 levels of 255 off that of rays cast at their atoms as far as `rayDistance`
+  (256 Å), in place of 16.0 (blocks of 8 × 8 pixels), and they turn 1.3 to 2.6 times as fast. Off that of rays of any
+  length it is 12.2, in place of 13.2, and farther off than before in the widest view (12.5, 10.6).
+  - `frontThickness` is 32 Å, chosen by those views; a protein of 50 Å reaches about as far behind its visible side.
+    Without it a molecule is no more solid than its surroundings, and light comes through it. 16 to 64 Å differ little.
+    It is that of a material `density` of 0.5 (spacefill, surfaces), and goes by it: a cartoon (0.1) blocks 6.4 Å. Why:
+    a cartoon is mostly gaps, and as thick as spacefill it lay in the shadow of itself. So particle targets have the
+    density of their type as structures do (`SparseDensity`), not one for all; what stands in for a target without a
+    trace or bonds is as solid as spacefill, of a material of its own (`getTargetMaterialId`), density being a uniform.
+  - The density counts three times (`HiddenDensity`). Why: the grid's is that of molecules spread evenly over cells of
+    hundreds of Å, but they stand close, and a ray starts at one. Chosen by the same views; a thicker front and a higher
+    factor do much the same, so only one of them is a param.
+  - It is that of one content, the one that hides most (`getSceneOccluder`). All else drawn is a front as thick.
+  - What the content does not draw stops nothing: what is clipped away, and what is nearer or farther than it is drawn.
+  - The input decides, for all its iterations (`TracingHistory.occluder`). Why: no average is of two kinds of light. An
+    image keeps the grid there was as it began, for all its tiles (`ImagePass.setOccluder`): the canvas draws meanwhile.
+  - `thicknessFactor` does nothing then: it scales what is drawn. `shadowThickness` takes the front thickness's place
+    for the lights' rays, the density counts from it on. Not along a ray's dive beneath the facets it leaves
+    (`getDive`): there it is in front of nothing hidden.
+  - What stops a ray there gives off no light. Why: it is something else than the front, whose glow it would have.
 - **The ambient light that a bounced ray's surface gets is the room's there, by its normal**, where a room lights the
   scene (`environment.md §3`).
 - **A ray past the near or the far plane left the scene, and so did one that meets nothing.** Why: nothing is drawn
@@ -320,18 +347,55 @@ surface is lit with, so a surface nothing occludes looks as it is shaded.
   `ComposeIO.input`): anew with an input drawn again, other props, targets of another size, or after any other plan of
   the producers, whose results they hold. Why: they read what the input drew, not the traced light, and took 0.2 of an
   iteration's 1.7 ms (1cbs as spacefill, 1920 × 1080).
-- **The quality follows the time from frame to frame, not a wait** (`TracingHistory`): neither one that the canvas knows
-  of (`pause`: iterations held back by an interaction, a canvas paused) nor a single long one, a hidden page or a busy
-  one: slow is a frame that follows a slow one. Why: the quality climbs by a step a frame, so a wait of a second taken
-  for a slow frame cost four fifths of the image's rays, and a view that turned after it had one ray a frame.
+- **The quality follows the time the GPU takes for an iteration** (`TraceQuality`, `canvas.md §1`), not the time from
+  frame to frame. Why: a browser takes frames ahead of a busy GPU, so frames came fast while they waited, and the
+  quality rose until it swung. Timed is an iteration whose image was composed and that no unfinished frame was before,
+  not the first of a further sample, which draws the scene as well; where other views draw into the pass between, each
+  iteration does, and its time has it.
+- **An iteration at rest stays within a frame at `targetFps`.** Why: the user takes a view over at any time, and what is
+  being traced ends first. So more is traced only after two iterations that were fast enough, at most twice as much and
+  what is expected to fit; less at once, and not as much again in that rest where two took too long (one may be the
+  page's). The rays are rounded to the nearest, so two iterations a rest may be over by a tenth. Why: twice the rays
+  take less than twice the time (the denoise is the same, and an idle GPU's clock rises), and rounded down a view stayed
+  at one ray where one took 18 ms. Two, as a single time can be too short to be true (a pipeline that still compiles
+  draws nothing). Each rest starts from what the turn traced, not from the last rest's quality. Why: another view can
+  take several times as long.
+- **A view that moves, and a further sample's input, trace what fits a quarter of that time**, by the time of a ray at
+  the last rest: all steps with 1 to 4 rays, else fewer steps; the least of both while no time is known. Less from where
+  two of its frames on end take over two frames' time, till the next rest. Why: a view that got closer took several
+  times as long as at that rest. Not where they take a bit too long, as the scene is in that time.
+- **Where the least of that takes a GPU more than a frame, a view that moves traces one pixel in four**
+  (`TraceWork.isQuarter`): the first of each 2 × 2, into a target of a quarter of the pixels
+  (`TracingPass.quarterTarget`), taken only where it is needed. Why: on a small GPU the trace is two thirds of such a
+  frame, which then takes half as long. As any first iteration, that of a scene changed at rest is one too.
+  - Told by two iterations of the last rest that both take that long, and till both take less than 3/4 of a frame. Why:
+    a GPU that takes about a frame would trace one turn so and the next not; one of the two may be the page's.
+  - Where only a slow turn tells, the scene may be what takes the time: it is on trial for three frames, and stays where
+    most take 1/4 to 3/4 of what one took before; less says that the page took the time. One that failed is made again
+    only where frames take half as long again, or were fast between. Why: a scene slow to draw would flicker at the
+    start of each turn.
+  - Off again without a rest where frames take less than a quarter of their time, so that all pixels surely have it.
+    Why: a view that spins never rests.
+  - **The light of the others is filled in along their surfaces** (`DenoisePass.fill`): of the 3 × 3 traced pixels
+    around, by how near they are and how far off the tangent plane of the pixel's surface, as the denoise weighs its
+    taps; the nearest where none is on it. Depth, normal and color are those of every pixel, so edges and colors stay
+    sharp. It is drawn into the view's own average, so what reads that needs to know nothing: the denoise, marks drawn
+    over the image, another view.
+  - The next iteration replaces it, and where none goes on with that average (a sample of one iteration, one in all) all
+    pixels are traced: nothing of it is in the image at rest, nor in one exported.
+  - The rays' directions are spread over the traced pixels, not all of them (`spreadUnitVector`'s pixel). Why: every
+    second value of the noise is no even spread.
+- **It starts over with a scene's first content, another size and illumination switched on**
+  (`IlluminationPass.resetQuality`). Why: the times of a small model had a large one turn with too many rays.
 - **Without a frame rate to reach (`targetFps` 0) every iteration has full quality, and so has an image's.** Why: an
   image is drawn in no time that its quality could follow; by climbing as on a canvas it had 68 rays a pixel in place
   of 512.
-- **The shaders are written twice** (GLSL, WGSL) and compute the same: a change is made in both, each backend with a
-  test of its own for a lone atom (as a coarse mesh too), a shadow on a coarse mesh, the contact of atoms, atoms
-  standing apart, the light of each light (in part of a canvas, from behind something far off and of strong lights too)
-  and reflected light (between layers of atoms too) against light cast exactly, the color of reflected light, the cells,
-  the noise and the denoise (`webgl-illumination`, `webgpu-illumination`).
+- **The shaders are written twice** (GLSL, WGSL) and compute the same, but for the density grid (WGSL alone, as it is
+  loaded for WebGPU's culling): a change is made in both, each backend with a test of its own for a lone atom (as a
+  coarse mesh too), a shadow on a coarse mesh, the contact of atoms, atoms standing apart, the light of each light (in
+  part of a canvas, from behind something far off and of strong lights too) and reflected light (between layers of atoms
+  too) against light cast exactly, the color of reflected light, the cells, the noise and the denoise
+  (`webgl-illumination`, `webgpu-illumination`).
 - **They differ in how they march.** In GLSL one call of `rayMarch` serves every bounce, and its loops end at the most
   that the params allow, left at the uniforms (`uSteps`): one program whatever the quality. Why: Direct3D's compiler
   puts every call in place, and a second one doubles its time, over a second already; WebGL1's loops need constants, and

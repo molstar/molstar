@@ -7,7 +7,7 @@
 import { describe, expect, it } from 'vitest';
 import * as fs from 'node:fs';
 import * as path from 'node:path';
-import { ComputeShaders, ShaderModules } from './compute-shaders.js';
+import { ComputeShaders, ShaderModules, WgslOnlyComputeShaders } from './compute-shaders.js';
 import { GraphicsShaders, WgslOnlyShaders } from './graphics-shaders.js';
 
 const SourceRoot = 'packages/graphics/src';
@@ -26,6 +26,8 @@ function getSourceFiles(dir: string, files: string[] = []) {
   }
   return files;
 }
+
+const AllShaders = [...GraphicsShaders, ...WgslOnlyShaders, ...ComputeShaders, ...WgslOnlyComputeShaders];
 
 describe('shader list', () => {
   const definitions: [file: string, name: string][] = [];
@@ -46,9 +48,7 @@ describe('shader list', () => {
   });
 
   it('all shader codes are listed', () => {
-    const listed = new Set(
-      [...GraphicsShaders, ...WgslOnlyShaders, ...ComputeShaders].map(([, shaderCode]) => shaderCode),
-    );
+    const listed = new Set(AllShaders.map(([, shaderCode]) => shaderCode));
     const defined = new Set(
       definitions.map(([file, name]) => (ShaderModules[file] as Record<string, any> | undefined)?.[name]),
     );
@@ -60,15 +60,13 @@ describe('shader list', () => {
   });
 
   it('names are unique', () => {
-    const names = [...GraphicsShaders, ...WgslOnlyShaders, ...ComputeShaders].map(([name]) => name);
+    const names = AllShaders.map(([name]) => name);
     expect(names.length).toBe(new Set(names).size);
   });
 
   it('program names are unique', () => {
     // the name keys the per-backend source registries
-    const shaderCodes = new Set(
-      [...GraphicsShaders, ...WgslOnlyShaders, ...ComputeShaders].map(([, shaderCode]) => shaderCode),
-    );
+    const shaderCodes = new Set(AllShaders.map(([, shaderCode]) => shaderCode));
     const names = [...shaderCodes].map((shaderCode) => shaderCode.name);
     expect(names.filter((name, i) => names.indexOf(name) !== i)).toEqual([]);
   });

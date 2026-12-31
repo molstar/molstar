@@ -7,8 +7,8 @@
 `slice-14` (levels of structures' ball & stick), `slice-15` (less memory for a list's layers), `slice-17` (illumination
 that lights right, views of part of a canvas), `slice-18` (each light by its own rays), `slice-19` (an emitter's light
 counted once), `slice-20` (light from an environment), `slice-21` (what a particle pack opens with), `slice-22` (a
-faster cull for a list's layers), `slice-23` (a cartoon from control points as the built mesh); `slice-17` to `slice-20`
-are on their branch alone. `slice-2` to `slice-5` built,
+faster cull for a list's layers), `slice-23` (a cartoon from control points as the built mesh), `slice-26` (illumination
+close to the spheres of a large model). `slice-2` to `slice-5` built,
 reviewed and merged on the integration branch, each at its last gate: the author's end review. Each starts at its Gate
 0, where the author answers the plan's questions (the public API ones among them).
 
@@ -30,6 +30,7 @@ reviewed and merged on the integration branch, each at its last gate: the author
 | cartoons from control points | as the built mesh by residue, at every end and change of kind: tubular helices, cyclic chains, varying sizes, coarse units, missing backbone, a part of a chain; one bounding sphere that holds it (`slice-23`) | `_spec/geometry.md`, section 5; open items in `packages/graphics/TODO.md` |
 | ambient occlusion | no contour at the near plane, the packed texel's view z at 24 bits, a flat surface not occluding itself, the normal from adjacent pixels, only the depth levels in reach built, a kernel a multi-sample (`slice-13`) | `_spec/effects.md`, section 3; open items in `packages/graphics/TODO.md` |
 | illumination | surfaces not occluding themselves, reflected light in the color of what it falls on, evenly spread rays, a denoise on the light alone (`slice-17`); each light by its own rays, on by default, rays that find thin things, reflected light not too dark (`slice-18`); an emitter's own light once (`slice-19`) | `_spec/effects.md`, section 4; open items in `packages/graphics/TODO.md` |
+| illumination of large models | the sphere raster draws what is traced and its thickness, that culled from behind; rays dimmed by the density grid behind what is in front; rays and steps by the GPU's time, the canvas waiting for it, one pixel in four in a turn on a small GPU; marks by the traced depth (`slice-26`) | `_spec/effects.md`, section 4, `_spec/sphere-raster.md`, section 4, `_spec/canvas.md`, section 1, `_spec/marking.md`, section 3; open items in `packages/graphics/TODO.md` |
 | views of part of a target | illumination, ambient occlusion and outlines as on a canvas of the view's size, stereo's eyes among them (`slice-17`) | `_spec/effects.md`, section 5; open items in `packages/graphics/TODO.md` |
 | environment light | the ambient light from a room built in, the skybox or panorama shown, or an image, by direction, mirrored by metal and gloss, on every lit material, with illumination and without; a panorama as the background (`slice-20`) | `_spec/environment.md`; open items in `packages/graphics/TODO.md` |
 | designs | the page store and its paged object, the sphere-raster pass, marking, text, the trackball, interaction picks: each as it stands | [design/README.md](design/README.md) |

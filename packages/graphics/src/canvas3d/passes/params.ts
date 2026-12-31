@@ -361,7 +361,8 @@ export const TracingParams = {
     { min: 1, max: 64, step: 1 },
     {
       description:
-        'Number of rays per pixel each frame. May be adjusted to reach targetFps but will stay within given interval.',
+        'Number of rays per pixel each frame. Adjusted to reach targetFps, within the given interval; at most 4 while the ' +
+        'view changes.',
     },
   ),
   targetFps: PD.Numeric(
@@ -369,8 +370,9 @@ export const TracingParams = {
     { min: 0, max: 120, step: 0.1 },
     {
       description:
-        'Target FPS per frame. If observed FPS is lower or higher, some parameters may get adjusted. With 0 they never ' +
-        'are: every frame is traced at full quality, as those of an image.',
+        'Frames per second to stay interactive at: rays, steps and, while the view changes, the share of the pixels ' +
+        'traced are adjusted to the time the GPU takes. With 0 they are not: every frame is traced at full quality, as ' +
+        'those of an image.',
     },
   ),
   steps: PD.Numeric(
@@ -378,23 +380,43 @@ export const TracingParams = {
     { min: 1, max: 1024, step: 1 },
     {
       description:
-        'How often a ray is looked at where it may hit something. Lower while the view changes, and to reach targetFps.',
+        'How often a ray is looked at where it may hit something. Lower where a single ray takes too long for targetFps, and in the first views till that is known.',
     },
   ),
   refineSteps: PD.Numeric(
     4,
     { min: 0, max: 8, step: 1 },
-    { description: 'Number of refine steps per ray hit. May be lower to reach targetFps.' },
+    { description: 'Number of refine steps per ray hit. Lower while the view changes, and to reach targetFps.' },
   ),
   rayDistance: PD.Numeric(
     256,
     { min: 1, max: 8192, step: 1 },
     { description: 'Maximum distance a ray can travel (in world units).' },
   ),
-  thicknessMode: PD.Select('auto', PD.arrayToOptions(['auto', 'fixed'] as const)),
+  thicknessMode: PD.Select('auto', PD.arrayToOptions(['auto', 'fixed'] as const), {
+    description:
+      'How far behind its front a surface is taken to reach. Auto: as far as anything drawn behind it, or as the density grid of particles tells (WebGPU, hiZ.occluderGrid).',
+  }),
   minThickness: PD.Numeric(0.5, { min: 0.1, max: 16, step: 0.1 }, { hideIf: (p) => p.thicknessMode === 'fixed' }),
-  thicknessFactor: PD.Numeric(1, { min: 0.1, max: 2, step: 0.05 }, { hideIf: (p) => p.thicknessMode === 'fixed' }),
+  thicknessFactor: PD.Numeric(
+    1,
+    { min: 0.1, max: 2, step: 0.05 },
+    {
+      hideIf: (p) => p.thicknessMode === 'fixed',
+      description:
+        'Scales how far back things are taken to reach, where that is drawn: not with a density grid of particles (`frontThickness`).',
+    },
+  ),
   thickness: PD.Numeric(4, { min: 0.1, max: 512, step: 0.1 }, { hideIf: (p) => p.thicknessMode === 'auto' }),
+  frontThickness: PD.Numeric(
+    32,
+    { min: 1, max: 512, step: 1 },
+    {
+      hideIf: (p) => p.thicknessMode === 'fixed',
+      description:
+        'With a density grid of particles: how far behind its front a solid surface blocks every ray (in world units), about as deep as the molecules are; less by a material density below 0.5, a cartoon a fifth of it. Farther behind, rays are dimmed by how crowded the grid says it is. Higher is darker.',
+    },
+  ),
   bounces: PD.Numeric(4, { min: 1, max: 32, step: 1 }, { description: 'Number of bounces for each ray.' }),
   shadowEnable: PD.Boolean(true, {
     description:
@@ -404,7 +426,10 @@ export const TracingParams = {
   shadowThickness: PD.Numeric(
     0,
     { min: 0.0, max: 32, step: 0.1 },
-    { description: 'Thickness of the shadow casting geometry. Set to 0.0 for automatic estimation.' },
+    {
+      description:
+        'Thickness of the shadow casting geometry. Set to 0.0 for automatic estimation. With a density grid of particles, what is likely farther behind casts shadows too.',
+    },
   ),
 };
 

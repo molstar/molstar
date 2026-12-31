@@ -5,11 +5,11 @@
  */
 
 import { createRequire } from 'node:module';
-import { afterAll, beforeAll, beforeEach, describe, it, type TestContext } from 'vitest';
+import { afterAll, beforeAll, beforeEach, describe, expect, it, type TestContext } from 'vitest';
 import { Color } from '@molstar/core/util/color';
 import { HeadlessPluginContext } from '@molstar/engine-headless/context';
 import { DefaultPluginSpec } from '@molstar/engine/default-spec';
-import { expectDenoised } from './denoised-light.js';
+import { expectDenoised, expectFilled } from './denoised-light.js';
 import {
   BlackWhiteRed,
   Bonded,
@@ -19,6 +19,7 @@ import {
   expectDenoisedImage,
   expectEmittedOnce,
   expectFacetsUnoccluded,
+  expectFilledIn,
   expectHiddenByRidge,
   expectHiddenFromLights,
   expectLitByEachLight,
@@ -40,6 +41,7 @@ import {
   traceBowl,
   traceDenoised,
   traceEmitter,
+  traceFilled,
   traceLayers,
   traceNoise,
   traceOverWhite,
@@ -48,6 +50,15 @@ import {
   Unlit,
   Valley,
 } from './traced-light.js';
+import {
+  expectImageMarked,
+  expectReadDepth,
+  expectSeenThrough,
+  ReadViews,
+  SeenThrough,
+  traceMarked,
+  traceMarkedImage,
+} from './traced-marking.js';
 import { expectRanges } from './traced-ranges.js';
 
 const require = createRequire(import.meta.url);
@@ -158,11 +169,41 @@ describe.skipIf(!glModule)('illumination on WebGL', { tags: ['medium'] }, () => 
     expectDenoisedImage((await traceDenoised(plugin)) ?? skip(ctx));
   });
 
+  for (const [name, view, pixels] of ReadViews) {
+    it(`marks by the depth of what was traced, the scene not drawn again: ${name}`, async (ctx) => {
+      expectReadDepth((await traceMarked(plugin, view)) ?? skip(ctx), pixels);
+    });
+  }
+
+  it('hides no marks behind what is transparent enough, as without illumination', async (ctx) => {
+    expectSeenThrough((await traceMarked(plugin, SeenThrough)) ?? skip(ctx));
+  });
+
+  it('marks an image by the depth of each sample', async (ctx) => {
+    expectImageMarked((await traceMarkedImage(plugin)) ?? skip(ctx));
+  });
+
+  it('draws the scene again for marking where the pointer is in its depth', async (ctx) => {
+    expect(((await traceMarked(plugin, { pointer: true })) ?? skip(ctx)).isDrawnAgain).toBe(true);
+  });
+
+  for (const view of [undefined, PartOfCanvas]) {
+    it(`traces one pixel in four for a view that moves${view ? ' in part of the canvas' : ''}`, async (ctx) => {
+      expectFilledIn((await traceFilled(plugin, view)) ?? skip(ctx));
+    });
+  }
+
   for (const mode of ['perspective', 'orthographic'] as const) {
     it(`finds the surfaces that a ray may meet in cells of any size, ${mode}`, async (ctx) => {
       await plugin.init();
       if (!getTracingPass(plugin)) skip(ctx);
       await expectRanges(plugin.canvas3d!.graphics, mode);
+    });
+
+    it(`fills in the light of pixels not traced along a surface, not past it, ${mode}`, async (ctx) => {
+      await plugin.init();
+      if (!getTracingPass(plugin)) skip(ctx);
+      await expectFilled(plugin.canvas3d!.graphics, mode);
     });
 
     it(`denoises along a surface, not past it, ${mode}`, async (ctx) => {

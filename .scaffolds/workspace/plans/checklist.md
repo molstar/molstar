@@ -76,6 +76,17 @@ Source: [PR #1951 review](https://github.com/molstar/molstar/pull/1951#pullreque
       (no globals); `jest.*` to `vi.*`; `@jest-environment` docblocks to `@vitest-environment`. Four io tests that
       imported `@molstar/model` moved to the model package, which the Jest mapper had hidden. Seq\* (`packages/seq`)
       has joined this run (its other tiers are each package's own scripts).
+- [ ] The nightly heavy tests (`tests-heavy.yml`) were red on `master` in each of three nights read (`bd027c607`,
+      `f8aeb7fad` twice: 14, 5 and 9 failing), by time that CI's machine takes, so a new failure among them goes unseen.
+      Four fail in each: Seq\*'s field theme (`themes.test.ts`, 1.1×) and VCF region (`vcf-time.test.ts`,
+      200 ms), Struct\*'s preview (`menu.test.ts`, 4 ms) and built-in keywords (`scale.test.ts`, 0.5 ms, in
+      `packages/struct/TODO.md`); the others change by night. Bounds that hold there, or a run told by what is new.
+- [ ] `pnpm build:distribution` fails on Windows: `scripts/view-types.mjs` (`keyOf`) looks for `/lib/` in a path with
+      backslashes, and `scripts/view-types-check.mjs` writes a path with them into the imports of `agree.ts`. With `/`
+      in both it passes, its budgets included.
+- [ ] Three checks of the graphics scaffold fail on `master`: `principles-ids` reads no id on Windows (it splits paths at
+      `/`; the check is shared), `closed-work` (`slice-7`'s GATE 1 not ticked, a later one is), `file-size`
+      (`canvas3d.ts` 2,113 lines for a baseline of 2,090).
 
 Tooling verification (2026-10-05): native TypeScript 7.0.2 forced compilation of all 67 projects took 7.28 s, compared
 with 22.01 s for TypeScript 6.0.3 using the same `skipLibCheck: true` settings. Incremental compiler runs took 0.45 s

@@ -36,6 +36,7 @@ describe('the frames asked of a canvas', () => {
     const requests = new FrameRequests();
     requests.requestOutput();
     expect(requests.isPending).toBe(true);
+    expect(requests.isScenePending).toBe(false);
     expect(requests.takeScene(false)).toBe(false);
     expect(requests.takeOutput()).toBe(true);
     expect(requests.takeOutput()).toBe(false);

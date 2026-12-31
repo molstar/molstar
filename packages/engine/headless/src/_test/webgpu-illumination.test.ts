@@ -4,23 +4,27 @@
  * @author Alexander Rose <alexander.rose@weirdbyte.de>
  */
 
-import type { Subject } from 'rxjs';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { SyncRuntimeContext } from '@molstar/core/task/execution/synchronous';
+import { Vec3 } from '@molstar/core/math/linear-algebra/3d/vec3';
 import { Color } from '@molstar/core/util/color';
+import { MarkerAction } from '@molstar/core/util/marker-action';
+import { now } from '@molstar/core/util/now';
 import { ParamDefinition as PD } from '@molstar/core/util/param-definition';
 import type { HeadlessPluginContext } from '@molstar/engine-headless/context';
 import { DefaultPluginSpec } from '@molstar/engine/default-spec';
-import { defaultCanvas3DParams } from '@molstar/engine-headless/screenshot';
 import { BloomPass } from '@molstar/graphics/canvas3d/passes/bloom';
 import { DenoisePass, getDenoiseTolerance } from '@molstar/graphics/canvas3d/passes/denoise';
 import { ImagePass } from '@molstar/graphics/canvas3d/passes/image';
 import { OutlinePass } from '@molstar/graphics/canvas3d/passes/outline';
 import { BloomParams, type IlluminationProps, OutlineParams } from '@molstar/graphics/canvas3d/passes/params';
+import { TraceQuality, type TraceWork } from '@molstar/graphics/canvas3d/passes/trace-quality';
 import type { TracingHistory } from '@molstar/graphics/canvas3d/passes/tracing';
 import { TracingPass } from '@molstar/graphics/canvas3d/passes/tracing';
 import type { GraphicsContext } from '@molstar/graphics/gl/context';
-import { expectDenoised } from './denoised-light.js';
+import type { WebGPUContext } from '@molstar/graphics/gl/contexts/webgpu';
+import { EveryLoci } from '@molstar/model/model/loci';
+import { expectDenoised, expectFilled } from './denoised-light.js';
 import {
   BlackWhiteRed,
   Bonded,
@@ -31,6 +35,7 @@ import {
   expectDenoisedImage,
   expectEmittedOnce,
   expectFacetsUnoccluded,
+  expectFilledIn,
   expectHiddenByRidge,
   expectHiddenFromLights,
   expectLitByEachLight,
@@ -53,6 +58,7 @@ import {
   traceBowl,
   traceDenoised,
   traceEmitter,
+  traceFilled,
   traceLayers,
   traceNoise,
   traceOverWhite,
@@ -61,6 +67,15 @@ import {
   Unlit,
   Valley,
 } from './traced-light.js';
+import {
+  expectImageMarked,
+  expectReadDepth,
+  expectSeenThrough,
+  ReadViews,
+  SeenThrough,
+  traceMarked,
+  traceMarkedImage,
+} from './traced-marking.js';
 import { expectRanges } from './traced-ranges.js';
 import { createWebGPUPlugin } from './webgpu-plugin.js';
 import { WebGPU } from './webgpu-module.js';
@@ -111,9 +126,51 @@ function watchTolerances() {
   return () => render.mock.calls.filter(([b]) => b.drawing).map(([, , , tolerance]) => tolerance);
 }
 
+/** what tracing keeps of the canvas's view */
+function getHistory(plugin: HeadlessPluginContext) {
+  return (getTracingPass(plugin) as unknown as { h: TracingHistory }).h;
+}
+
 /** how far the rays of a pixel are in the sequence that spreads their directions */
 function getSpreadRays(plugin: HeadlessPluginContext): number {
-  return (getTracingPass(plugin) as unknown as { h: TracingHistory }).h.allRays;
+  return getHistory(plugin).allRays;
+}
+
+/**
+ * The canvas's frames as its own loop asks for them, which wait for the GPU: `tick` one, `frame` one and the GPU's end of
+ * it, `rest` till none is due. `held`: a frame ends once `end` says so
+ */
+function createLoop(plugin: HeadlessPluginContext, held = false) {
+  const canvas = plugin.canvas3d!;
+  const { graphics } = canvas;
+  let time: number = now();
+  const sent: (() => void)[] = [];
+  const settle = () => new Promise((resolve) => setImmediate(resolve));
+  if (held) {
+    vi.spyOn(graphics, 'watchGpuCommands').mockImplementation(() => new Promise((resolve) => void sent.push(resolve)));
+  }
+  const tick = (options?: { isSynchronous: boolean; mayWait?: boolean }) =>
+    canvas.tick((time += 20) as now.Timestamp, options);
+  const frame = async () => {
+    tick();
+    await graphics.waitForGpuCommandsComplete();
+    await settle();
+  };
+  return {
+    tick,
+    frame,
+    rest: async () => {
+      for (let i = 0; i < 200 && canvas.wantsFrames; ++i) await frame();
+    },
+    get unfinished() {
+      return sent.length;
+    },
+    /** the GPU ends the frame sent first */
+    end: async () => {
+      sent.shift()?.();
+      await settle();
+    },
+  };
 }
 
 afterEach(() => {
@@ -342,12 +399,79 @@ describe.skipIf(!WebGPU.module)('illumination on WebGPU', () => {
     }
   });
 
+  it('fills in a view that moves by the times of its rests, and nothing that stays', async () => {
+    const plugin = await createWebGPUPlugin(DefaultPluginSpec(), Size);
+    try {
+      const canvas = plugin.canvas3d!;
+      const { multiSample } = canvas.props;
+      // no GPU has a ray in a frame's time
+      const props = { rendersPerFrame: [1, 4] as [number, number], targetFps: 1e4 };
+      await showAtoms(plugin, BlackWhiteRed, props);
+      await createTicks(plugin).warmUp();
+      const loop = createLoop(plugin);
+      // (many iterations: two on end agree)
+      await loop.rest();
+      canvas.setProps({ illumination: { ...canvas.props.illumination, maxIterations: 2 } });
+      await loop.rest();
+      const quality = watchQuality();
+      const isFilled = () => quality().map((q) => (q as TraceWork).isQuarter);
+      const move = async (n: number) => {
+        const before = quality().length;
+        const { position } = canvas.camera.state;
+        canvas.camera.setState({ position: Vec3.create(position[0] + 1, position[1], position[2]) }, 0);
+        await loop.frame();
+        await loop.rest();
+        expect(quality().length - before).toBe(n);
+        return isFilled().slice(before);
+      };
+      expect(await move(4)).toEqual([true, false, false, false]);
+      const tracing = getTracingPass(plugin)!;
+      expect(tracing.isQuarter).toBe(false);
+      // the rays of the three
+      expect(tracing.rays).toBe(3);
+
+      // an iteration alone stays, and so does that of a sample
+      const { illumination } = canvas.props;
+      canvas.setProps({ userInteractionReleaseMs: 0, illumination: { ...illumination, maxIterations: 0 } });
+      expect(await move(1)).toEqual([false]);
+      canvas.setProps({ illumination, multiSample: { ...multiSample, mode: 'on', sampleLevel: 2 } });
+      expect(await move(4)).toEqual([false, false, false, false]);
+      canvas.setProps({ multiSample: { ...multiSample, mode: 'on', sampleLevel: 1 } });
+      expect(await move(4)).toEqual([true, false, false, false]);
+    } finally {
+      plugin.dispose();
+    }
+  });
+
+  for (const view of [undefined, PartOfCanvas]) {
+    it(`traces one pixel in four for a view that moves${view ? ' in part of the canvas' : ''}`, async () => {
+      // (of odd sizes both ways)
+      const plugin = await createWebGPUPlugin(DefaultPluginSpec(), { width: 61, height: 63 }, { own: true });
+      try {
+        expectFilledIn((await traceFilled(plugin, view))!);
+      } finally {
+        plugin.dispose();
+      }
+    });
+  }
+
   for (const mode of ['perspective', 'orthographic'] as const) {
     it(`finds the surfaces that a ray may meet in cells of any size, ${mode}`, async () => {
       const plugin = await createWebGPUPlugin(DefaultPluginSpec(), Size);
       try {
         await plugin.init();
         await expectRanges(plugin.canvas3d!.graphics, mode);
+        await expectRanges(plugin.canvas3d!.graphics, mode, 3);
+      } finally {
+        plugin.dispose();
+      }
+    });
+
+    it(`fills in the light of pixels not traced along a surface, not past it, ${mode}`, async () => {
+      const plugin = await createWebGPUPlugin(DefaultPluginSpec(), Size);
+      try {
+        await plugin.init();
+        await expectFilled(plugin.canvas3d!.graphics, mode);
       } finally {
         plugin.dispose();
       }
@@ -384,6 +508,16 @@ describe.skipIf(!WebGPU.module)('illumination on WebGPU', () => {
       canvas.setProps({ illumination });
       await frame(true);
       await frame();
+      // what a slow GPU comes to in a view that moves too
+      const work = { rendersPerFrame: 1, refineSteps: 1, steps: 12, isQuarter: true };
+      const tracing = getTracingPass(plugin)!;
+      // (its memory is taken where it is needed)
+      expect(tracing.quarterTarget.getWidth()).toBe(1);
+      canvas.setProps({ illumination: { ...illumination, targetFps: 30 } });
+      vi.spyOn(TraceQuality.prototype, 'next').mockImplementationOnce(() => work);
+      await frame(true);
+      expect(tracing.isQuarter).toBe(true);
+      expect(tracing.quarterTarget.getWidth()).toBe(Size.width / 2);
       expect(pipelinesSince(prepared)).toEqual([]);
     } finally {
       plugin.dispose();
@@ -395,19 +529,22 @@ describe.skipIf(!WebGPU.module)('illumination on WebGPU', () => {
     try {
       // every frame is fast enough
       await showAtoms(plugin, BlackWhiteRed, { ...Climbing, targetFps: 1e-3 });
-      const { frame, warmUp } = createTicks(plugin);
-      await warmUp();
+      await createTicks(plugin).warmUp();
+      const loop = createLoop(plugin);
+      await loop.rest();
       const averages = watchAverages(plugin.canvas3d!.graphics);
       const rays = watchRays();
       // the quality from its start
       plugin.renderer.canvas3dContext!.passes.illumination!.resetQuality();
-      await frame(true);
-      for (let i = 1; i < 5; ++i) await frame();
-      expect(rays()).toEqual([1, 2, 3, 4, 4]);
-      // each its rays' share of those so far: 1/1, 2/3, 3/6, 4/10, 4/14
+      plugin.canvas3d!.requestDraw();
+      for (let i = 0; i < 7; ++i) await loop.frame();
+      // more after two that were
+      expect(rays()).toEqual([1, 1, 1, 2, 2, 4, 4]);
+      // each its rays' share of those so far: 1/1, 1/2, 1/3, 2/5, 2/7, 4/11, 4/15
       const traced = averages.filter((a) => a.startsWith('trace'));
-      expect(traced).toEqual(['trace 1', 'trace 0.667', 'trace 0.5', 'trace 0.4', 'trace 0.286']);
-      expect(getSpreadRays(plugin)).toBe(14);
+      const shares = [1, 0.5, 0.333, 0.4, 0.286, 0.364, 0.267];
+      expect(traced).toEqual(shares.map((share) => `trace ${share}`));
+      expect(getSpreadRays(plugin)).toBe(15);
     } finally {
       plugin.dispose();
     }
@@ -424,7 +561,7 @@ describe.skipIf(!WebGPU.module)('illumination on WebGPU', () => {
       const quality = watchQuality();
       await plugin.getImageRaw(Size);
       const { steps, refineSteps } = illumination;
-      const full = { rendersPerFrame: illumination.rendersPerFrame[1], refineSteps, steps };
+      const full = { rendersPerFrame: illumination.rendersPerFrame[1], refineSteps, steps, isQuarter: false };
       expect(quality()).toEqual([full, full, full, full]);
     } finally {
       plugin.dispose();
@@ -484,54 +621,142 @@ describe.skipIf(!WebGPU.module)('illumination on WebGPU', () => {
     }
   });
 
-  it('keeps its quality over a wait, not over a slow frame', async () => {
-    const release = 10;
-    const canvasProps = { ...defaultCanvas3DParams(), userInteractionReleaseMs: release };
-    const plugin = await createWebGPUPlugin(DefaultPluginSpec(), Size, { canvas: canvasProps });
+  it('waits for the GPU at rest, and shows a view taken over next', async () => {
+    const plugin = await createWebGPUPlugin(DefaultPluginSpec(), Size);
     try {
-      await showAtoms(plugin, BlackWhiteRed, { ...Climbing, targetFps: 30 });
       const canvas = plugin.canvas3d!;
-      const { tick, frame, warmUp } = createTicks(plugin);
-      await warmUp();
-      // the clock of the frame times (`now`)
-      vi.useFakeTimers({ toFake: ['hrtime'], now: 1000 });
+      await showAtoms(plugin, BlackWhiteRed, { ...Climbing, targetFps: 30 });
+      await createTicks(plugin).warmUp();
+      await canvas.graphics.waitForGpuCommandsComplete();
+      const loop = createLoop(plugin, true);
       const rays = watchRays();
-      /** the rays of the iteration drawn `ms` after the last */
-      const after = async (ms: number) => {
-        const drawn = rays().length;
-        vi.advanceTimersByTime(ms);
-        await frame();
-        expect(rays().length).toBe(drawn + 1);
-        return rays().at(-1);
+      /** the frames traced by `n` ticks of the loop */
+      const drawn = (n: number) => {
+        const before = rays().length;
+        for (let i = 0; i < n; ++i) loop.tick();
+        return rays().length - before;
       };
-      await frame(true);
-      for (let i = 0; i < 4; ++i) await after(10);
+      const move = () => {
+        const { position } = canvas.camera.state;
+        canvas.camera.setState({ position: Vec3.create(position[0] + 1, position[1], position[2]) }, 0);
+      };
+
+      canvas.requestDraw();
+      expect(drawn(1)).toBe(1);
+      // the next iteration once that frame ended
+      expect(drawn(3)).toBe(0);
+      expect(canvas.wantsFrames).toBe(true);
+      await loop.end();
+      expect(drawn(3)).toBe(1);
+
+      // a view that moves does not wait for the iteration, but for all but one of its own frames
+      move();
+      expect(drawn(1)).toBe(1);
+      move();
+      expect(drawn(3)).toBe(0);
+      // no move is lost: drawn once there is room
+      await loop.end();
+      expect(drawn(3)).toBe(1);
+      await loop.end();
+      await loop.end();
+
+      // a view moved by a host in a frame is a new one
+      const sub = canvas.frameStarted.subscribe(() => {
+        sub.unsubscribe();
+        move();
+        canvas.camera.update();
+      });
+      expect(drawn(3)).toBe(2);
+      // a drawing buffer sized anew is empty: drawn at once
+      (canvas.graphics as WebGPUContext).setDrawingBufferSize(48, 48);
+      canvas.handleResize();
+      expect(drawn(1)).toBe(1);
+      while (loop.unfinished) await loop.end();
+
+      // a loop whose ticks are synchronous says that they may wait
+      canvas.requestDraw();
+      expect(drawn(1)).toBe(1);
+      const before = rays().length;
+      loop.tick({ isSynchronous: true, mayWait: true });
+      expect(rays().length).toBe(before);
+      // a caller that does not has every frame, one without a frame rate to reach too
+      for (let i = 0; i < 3; ++i) loop.tick({ isSynchronous: true });
+      expect(rays().length - before).toBe(3);
+      const { illumination } = canvas.props;
+      canvas.setProps({ illumination: { ...illumination, targetFps: 0 } });
+      expect(drawn(3)).toBe(3);
+    } finally {
+      plugin.dispose();
+    }
+  });
+
+  it('traces by the times of its iterations alone, from the start for another model', async () => {
+    const plugin = await createWebGPUPlugin(DefaultPluginSpec(), Size);
+    try {
+      const canvas = plugin.canvas3d!;
+      await showAtoms(plugin, BlackWhiteRed, { ...Climbing, targetFps: 1e-3 });
+      await createTicks(plugin).warmUp();
+      const loop = createLoop(plugin);
+      const rays = watchRays();
+      await loop.rest();
+      expect(rays().at(-1)).toBe(4);
+      // a view that moves goes on with it
+      canvas.requestDraw();
+      await loop.frame();
       expect(rays().at(-1)).toBe(4);
 
-      // held back by an interaction, the canvas ticking on
-      const drawn = rays().length;
-      (canvas.input.interactionEnd as Subject<undefined>).next(undefined);
-      for (let i = 0; i < 5; ++i) {
-        vi.advanceTimersByTime(200);
-        tick();
+      // marks drawn over the image are no iterations
+      await loop.rest();
+      const times = vi.spyOn(getHistory(plugin).quality, 'takeTimer');
+      canvas.mark({ loci: EveryLoci }, MarkerAction.Highlight);
+      await loop.frame();
+      expect(times.mock.results.map((r) => r.value)).toEqual([undefined]);
+
+      await plugin.clear();
+      const before = rays().length;
+      await showAtoms(plugin, BlackWhiteRed, { ...Climbing, targetFps: 1e-3 });
+      await createTicks(plugin).warmUp();
+      expect(rays()[before]).toBe(1);
+    } finally {
+      plugin.dispose();
+    }
+  });
+
+  for (const [name, view, pixels] of ReadViews) {
+    // (one of them in the quick lane: a hover, the most frequent)
+    const tags = name === 'marked at rest' ? [] : ['medium' as const];
+    it(`marks by the depth of what was traced, the scene not drawn again: ${name}`, { tags }, async () => {
+      const plugin = await createWebGPUPlugin(DefaultPluginSpec(), Size);
+      try {
+        expectReadDepth((await traceMarked(plugin, view))!, pixels);
+      } finally {
+        plugin.dispose();
       }
-      expect(rays().length).toBe(drawn);
-      await new Promise((resolve) => setTimeout(resolve, 5 * release));
-      expect(await after(10)).toBe(4);
+    });
+  }
 
-      // the canvas paused
-      canvas.pause(true);
-      vi.advanceTimersByTime(1000);
-      canvas.resume();
-      expect(await after(10)).toBe(4);
+  it('hides no marks behind what is transparent enough, as without illumination', { tags: ['medium'] }, async () => {
+    const plugin = await createWebGPUPlugin(DefaultPluginSpec(), Size);
+    try {
+      expectSeenThrough((await traceMarked(plugin, SeenThrough))!);
+    } finally {
+      plugin.dispose();
+    }
+  });
 
-      // the page hidden or busy, which nobody tells
-      expect(await after(1000)).toBe(4);
-      expect(await after(10)).toBe(4);
+  it('marks an image by the depth of each sample', { tags: ['medium'] }, async () => {
+    const plugin = await createWebGPUPlugin(DefaultPluginSpec(), Size);
+    try {
+      expectImageMarked((await traceMarkedImage(plugin))!);
+    } finally {
+      plugin.dispose();
+    }
+  });
 
-      // slow frames, from the second on
-      expect(await after(100)).toBe(4);
-      expect(await after(100)).toBe(1);
+  it('draws the scene again for marking where the pointer is in its depth', async () => {
+    const plugin = await createWebGPUPlugin(DefaultPluginSpec(), Size);
+    try {
+      expect((await traceMarked(plugin, { pointer: true }))!.isDrawnAgain).toBe(true);
     } finally {
       plugin.dispose();
     }

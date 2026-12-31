@@ -523,6 +523,8 @@ describe('compute wgsl', () => {
     ['trace-ranges', trace_ranges_wgsl, { dOrthographic: 1, dThicknessMode: 'fixed', dPackedDepth: true }],
     ['illumination-denoise', denoise_wgsl, { dOrthographic: 0 }],
     ['illumination-denoise', denoise_wgsl, { dOrthographic: 1 }],
+    ['illumination-denoise', denoise_wgsl, { dOrthographic: 0, dFill: true }],
+    ['illumination-denoise', denoise_wgsl, { dOrthographic: 1, dFill: true }],
     [
       'illumination-compose',
       illumination_compose_wgsl,

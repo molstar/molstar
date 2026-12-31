@@ -97,6 +97,9 @@ export const ComputeShaders: [name: string, shaderCode: ShaderCode, schema: Rend
   ['tone-mapping', toneMapping.ToneMappingShaderCode, toneMapping.ToneMappingSchema],
 ];
 
+/** Those of WGSL alone (`WgslOnlyShaders`) */
+export const WgslOnlyComputeShaders: typeof ComputeShaders = [['hi-z-back', hiZ.HiZBackShaderCode, hiZ.HiZBackSchema]];
+
 /** modules defining shader codes, by path relative to `packages/graphics/src` */
 export const ShaderModules: { [path: string]: object } = {
   'canvas3d/effects/tone-mapping.ts': toneMapping,
