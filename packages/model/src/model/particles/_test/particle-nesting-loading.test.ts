@@ -2,10 +2,11 @@
  * Copyright (c) 2026 mol* contributors, licensed under MIT, See LICENSE file for more info.
  *
  * @author David Sehnal <david.sehnal@gmail.com>
+ * @author Alexander Rose <alexander.rose@weirdbyte.de>
  */
 
 import { readFileSync } from 'node:fs';
-import { dirname, join, relative, resolve } from 'node:path';
+import { dirname, join, relative, resolve, sep } from 'node:path';
 import { describe, expect, it } from 'vitest';
 
 // Every loci names the particle list, so what the list imports is in every program (model.md, Nested lists).
@@ -28,7 +29,7 @@ function reached(entry: string, seen = new Set<string>()) {
 
 describe('a particle list', () => {
   it('does not reach the nesting and tile code', () => {
-    const names = [...reached(join(src, 'model/loci.ts'))].map((f) => relative(src, f));
+    const names = [...reached(join(src, 'model/loci.ts'))].map((f) => relative(src, f).split(sep).join('/'));
     expect(names).toContain('model/particles/particle-list.ts');
     expect(names.filter((n) => /particle-(nesting|tile)/.test(n))).toEqual([]);
   });

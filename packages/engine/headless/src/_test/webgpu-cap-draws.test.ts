@@ -140,7 +140,10 @@ describe.skipIf(!WebGPU.module)('caps of an object culled on the GPU, by draw li
     scene.clear();
   }, 60_000);
 
-  it('draws the caps after a view culled otherwise, another object changed', async () => {
+  it('draws the caps after a view culled otherwise, another object changed', {
+    tags: ['medium'],
+    timeout: 60_000,
+  }, async () => {
     const graphics = plugin.canvas3d!.graphics;
     const scene = Scene.create(graphics);
     // the second row not cut: the first's segments alone are the cap's while the CPU culls
@@ -171,5 +174,5 @@ describe.skipIf(!WebGPU.module)('caps of an object culled on the GPU, by draw li
     expect(graphics.takeErrors()).toEqual([]);
     renderer.dispose();
     scene.clear();
-  }, 60_000);
+  });
 });

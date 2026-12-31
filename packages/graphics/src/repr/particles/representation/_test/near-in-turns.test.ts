@@ -262,7 +262,7 @@ describe("a list's surfaces made as a view nears", () => {
     repr.destroy();
   });
 
-  it('are cut where a clip moved to as some were not drawn yet', async () => {
+  it('are cut where a clip moved to as some were not drawn yet', { tags: ['medium'] }, async () => {
     TargetBatchTimes.turnMs = 0;
     // more than a merged object of them takes
     const { repr, wants, tell } = await create('gaussian-surface', 80);
@@ -467,7 +467,7 @@ describe("a list's cartoons as meshes, made as a view nears", () => {
     return meshes;
   }
 
-  it('are drawn as the meshes of all their grids are at every size, once made', async () => {
+  it('are drawn as the meshes of all their grids are at every size, once made', { tags: ['medium'] }, async () => {
     const { repr, list, structure, near, far, tell, wants, missing } = await create('cartoon');
     const meshes = await whole(structure, list);
     const levels = meshes[0].lodLevels.ref.value;
@@ -505,7 +505,9 @@ describe("a list's cartoons as meshes, made as a view nears", () => {
     repr.destroy();
   });
 
-  it('are made of all their copies, whatever the view, and held at the finest for an export', async () => {
+  it('are made of all their copies, whatever the view, and held at the finest for an export', {
+    tags: ['medium'],
+  }, async () => {
     const { repr, list, structure, near, wants, exported, tell } = await create('cartoon');
     const meshes = await whole(structure, list);
     // a view of the copies about a corner, some made for it

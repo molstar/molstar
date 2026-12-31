@@ -6,12 +6,13 @@
 
 import type { ValueCell } from '@molstar/core/util/value-cell';
 import type { LodLevelsValue } from '@molstar/graphics/geo/geometry/lod-levels';
-import { MergedWantsTimes } from '@molstar/graphics/gl/renderable/merged-wants';
+import type { GraphicsContext } from '@molstar/graphics/gl/context';
 import type { LevelsOnDemand } from '../../../levels-on-demand.js';
 import type { MergeableEntry } from '../../../merged.js';
 import type { TargetVisual } from './common.js';
 import type { LevelWants, TargetEntry } from './representation-entries.js';
 import { FarMakeAhead } from './far-levels.js';
+import { createLateTell } from './late-tell.js';
 import { type createTargetFarStage, FarGroup } from './representation-far.js';
 import type { createTargetNearSlots } from './representation-near.js';
 import { BallsGroup, type createTargetSticksStage } from './representation-sticks.js';
@@ -30,6 +31,7 @@ export interface TargetViewWantsHost {
   readonly near: Pick<ReturnType<typeof createTargetNearSlots>, 'tellNearView' | 'whenLevelsMade'>;
   readonly far: Pick<ReturnType<typeof createTargetFarStage>, 'getFarWants'>;
   readonly sticks: Pick<ReturnType<typeof createTargetSticksStage>, 'getWants'>;
+  getGraphics(): GraphicsContext | undefined;
   getMemberLevels(id: number): LodLevelsValue | undefined;
   getLevelCount(): number;
   getViewLevels(): LodLevelsValue | undefined;
@@ -44,24 +46,14 @@ export interface TargetViewWantsHost {
 export function createTargetViewWants(host: TargetViewWantsHost) {
   const { levelWants, levelsOf, residentRecords, onDemand, resident, near, far, sticks } = host;
 
-  let lateTimer: ReturnType<typeof setTimeout> | undefined;
-  /** a view not looked at for its wants (a moving one's once a while) told again, if no later one is */
-  function retellSoon() {
-    lateTimer ??= setTimeout(() => {
-      lateTimer = undefined;
-      const levelCount = host.getLevelCount();
-      if (host.isDestroyed() || (levelCount < 2 && resident.size === 0)) return;
-      for (const wants of levelWants.values()) wants.version += 1;
-      if (levelCount > 1) host.levelWritten(levelCount - 1);
-      if (resident.size > 0) host.groupWritten(ResidentGroup);
-      host.told();
-    }, MergedWantsTimes.retellMs);
-  }
-
-  function clearLate() {
-    if (lateTimer !== undefined) clearTimeout(lateTimer);
-    lateTimer = undefined;
-  }
+  const late = createLateTell(host.getGraphics, () => {
+    const levelCount = host.getLevelCount();
+    if (host.isDestroyed() || (levelCount < 2 && resident.size === 0)) return;
+    for (const wants of levelWants.values()) wants.version += 1;
+    if (levelCount > 1) host.levelWritten(levelCount - 1);
+    if (resident.size > 0) host.groupWritten(ResidentGroup);
+    host.told();
+  });
 
   /** the members of a merged object of resident surfaces told by a view (`resident-levels.ts`), as `getLevelWants` */
   function getResidentWants(key: string, entries: readonly MergeableEntry<TargetVisual>[]) {
@@ -80,9 +72,9 @@ export function createTargetViewWants(host: TargetViewWantsHost) {
         drawn: true,
         records: residentRecords,
         memberLevels: (i) => getResidentLevels(ids[i]),
-        late: retellSoon,
+        late: late.soon,
         want(members, levels, distances) {
-          clearLate();
+          late.clear();
           items.length = 0;
           for (let i = 0, il = members.length; i < il; ++i) items.push(ids[members[i]] ?? -1);
           resident.tell(items, levels, distances);
@@ -132,10 +124,10 @@ export function createTargetViewWants(host: TargetViewWantsHost) {
         ids,
         used: true,
         memberLevels: (i) => host.getMemberLevels(ids[i]),
-        late: retellSoon,
+        late: late.soon,
         view: near.tellNearView,
         want(members, levels, distances) {
-          clearLate();
+          late.clear();
           items.length = 0;
           for (let i = 0, il = members.length; i < il; ++i) items.push(ids[members[i]] ?? -1);
           onDemand.tell(items, levels, distances);
@@ -157,5 +149,5 @@ export function createTargetViewWants(host: TargetViewWantsHost) {
     return wants;
   }
 
-  return { getLevelWants, clearLate };
+  return { getLevelWants, clearLate: late.clear };
 }

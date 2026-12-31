@@ -13,6 +13,7 @@ import { DefaultPluginSpec } from '@molstar/engine/default-spec';
 import { PluginStateObject } from '@molstar/engine/state/objects';
 import { createWebGPUPlugin } from './webgpu-plugin.js';
 import { WebGPU } from './webgpu-module.js';
+import { stepClock } from './step-clock.js';
 
 const readExample = (name: string) =>
   readFileSync(new URL(`../../../../../data/examples/${name}`, import.meta.url), 'utf8');
@@ -35,11 +36,13 @@ describe.skipIf(!WebGPU.module)('timers after dispose on WebGPU', () => {
     const repr = cell.obj!.data.repr;
     canvas.remove(repr);
     canvas.add(repr);
+    const clock = stepClock();
     canvas.commit(true);
     const plan = vi.spyOn(DrawPass.prototype, 'plan');
     plugin.dispose();
-    // past the warm-up (a timer of 0 ms in Node)
-    await new Promise((resolve) => setTimeout(resolve, 50));
+    // past the warm-up (a timer of 0 ms in Node), and whatever else would come within a second
+    await clock.pass(1000);
+    await clock.stop();
     expect(plan).not.toHaveBeenCalled();
   }, 60_000);
 });

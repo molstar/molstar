@@ -173,7 +173,7 @@ describe.skipIf(!WebGPU.module)('Gaussian surfaces on WebGPU: CPU or GPU', () =>
     }
   });
 
-  it('extracts position sets in a batch as each alone, an empty surface among them', async () => {
+  it('extracts position sets in a batch as each alone, an empty surface among them', { tags: ['medium'] }, async () => {
     const plugin = await createWebGPUPlugin(DefaultPluginSpec(), { width: 16, height: 16 });
     try {
       await plugin.init();
@@ -212,7 +212,9 @@ describe.skipIf(!WebGPU.module)('Gaussian surfaces on WebGPU: CPU or GPU', () =>
     }
   });
 
-  it('makes a large surface in the bricks its atoms touch as over its whole grid, alone and in a batch', async () => {
+  it('makes a large surface in the bricks its atoms touch as over its whole grid, alone and in a batch', {
+    tags: ['medium'],
+  }, async () => {
     const plugin = await createWebGPUPlugin(DefaultPluginSpec(), { width: 16, height: 16 });
     const { slots } = GaussianSurfaceBatchLimits;
     try {
@@ -315,7 +317,9 @@ describe.skipIf(!WebGPU.module)('Gaussian surfaces on WebGPU: CPU or GPU', () =>
     }
   });
 
-  it('makes the surface and wireframe of a large unit and of a whole structure in bricks', async () => {
+  it('makes the surface and wireframe of a large unit and of a whole structure in bricks', {
+    tags: ['medium'],
+  }, async () => {
     const plugin = await createWebGPUPlugin(DefaultPluginSpec(), { width: 16, height: 16 });
     const { slots } = GaussianSurfaceBatchLimits;
     try {
@@ -359,7 +363,9 @@ describe.skipIf(!WebGPU.module)('Gaussian surfaces on WebGPU: CPU or GPU', () =>
     }
   });
 
-  it('reads packed atoms on the GPU as those gathered on the CPU, alone and in a batch, each uploaded once', async () => {
+  it('reads packed atoms on the GPU as those gathered on the CPU, alone and in a batch, each uploaded once', {
+    tags: ['medium'],
+  }, async () => {
     const plugin = await createWebGPUPlugin(DefaultPluginSpec(), { width: 16, height: 16 });
     try {
       await plugin.init();

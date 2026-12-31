@@ -9,15 +9,12 @@ import { mkdirSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { describe, expect, it } from 'vitest';
 import { Vec3 } from '@molstar/core/math/linear-algebra';
-import { now } from '@molstar/core/util/now';
 import { type GraphicsRenderObject, isMergedRenderObject } from '@molstar/graphics/gl/render-object';
 import { ParticlesRepresentation3D } from '@molstar/engine/state/transforms/particles/representation';
 import { ParticleTileSetFromList, ParticleTilesView } from '@molstar/engine/state/transforms/particles/tiles';
 import { WebGPU } from './webgpu-module.js';
 import { png } from './png.js';
-import { Size, Tolerance, ByInstanceMs, RetellMs, createScene, shortenWaits } from './particle-target-scene.js';
-
-shortenWaits();
+import { Size, Tolerance, createScene } from './particle-target-scene.js';
 
 /**
  * The level of each pixel of `data` (RGBA) by the levels' debug tint (`RendererProps.debugLevels`: its hue from red for
@@ -86,22 +83,10 @@ describe.skipIf(!WebGPU.module)("a band between a page store copy's levels on We
     "splits a band copy's pixels between its two levels by the dither, none of them dropped",
     { tags: ['medium'] },
     async () => {
-      const { plugin, errors, withTargets } = await createScene();
+      const { plugin, close, errors, withTargets, settle, frame } = await createScene();
       try {
         const canvas = plugin.canvas3d!;
-        canvas.setProps({
-          multiSample: { ...canvas.props.multiSample, mode: 'off' },
-          renderer: { ...canvas.props.renderer, debugLevels: true },
-        });
-        const passes = plugin.renderer.canvas3dContext!.passes;
-        let time = now();
-        const frame = async () => {
-          canvas.commit(true);
-          canvas.requestDraw();
-          canvas.tick((time += 1000) as now.Timestamp, { isSynchronous: true });
-          await canvas.graphics.resources.pending.whenReady();
-          return Array.from(await canvas.graphics.readRenderTarget(passes.draw.drawTarget, 0, 0, Size, Size));
-        };
+        canvas.setProps({ renderer: { ...canvas.props.renderer, debugLevels: true } });
         // the copies in a page store: a slot view of their tiles (every tile)
         const tiles = await plugin.build().to(withTargets).apply(ParticleTileSetFromList, { cells: 2 }).commit();
         const slots = await plugin
@@ -132,7 +117,7 @@ describe.skipIf(!WebGPU.module)("a band between a page store copy's levels on We
               sizeTheme: { name: 'particle-size', params: { scale: 1, defaultSize: 50 } },
             } as never)
             .commit();
-          for (let k = 0; k < 4; ++k) await frame();
+          await settle();
           const { center, radius } = canvas.boundingSphere;
           const objects = repr.cell!.obj!.data.repr.renderObjects as GraphicsRenderObject[];
           const paged = objects.filter(
@@ -147,16 +132,9 @@ describe.skipIf(!WebGPU.module)("a band between a page store copy's levels on We
               position: Vec3.add(Vec3(), center, Vec3.create(0, -radius * d, radius * d * 0.6)),
               up: Vec3.create(0, 0, 1),
             });
-            // the finer levels its copies want made (told once a while, `MergedWantsTimes`), then drawn alike twice
-            let last: number[] = [];
-            for (let k = 0; k < 20; ++k) {
-              await frame();
-              await new Promise((r) => setTimeout(r, ByInstanceMs + RetellMs + 50));
-              const next = await frame();
-              if (k > 2 && next.every((v, i) => v === last[i])) break;
-              last = next;
-            }
-            images.push(last);
+            // the finer levels its copies want made and drawn
+            await settle();
+            images.push(await frame());
           }
           await plugin.build().delete(repr.ref).commit();
           return { images, paged };
@@ -200,7 +178,7 @@ describe.skipIf(!WebGPU.module)("a band between a page store copy's levels on We
         console.log('band mixed, holes, filled', JSON.stringify(sums));
         expect(errors).toEqual([]);
       } finally {
-        plugin.dispose();
+        await close();
       }
     },
     180_000,
@@ -210,22 +188,10 @@ describe.skipIf(!WebGPU.module)("a band between a page store copy's levels on We
     "takes a large copy's band by its fragments: its near part at one level while its far part is at the other",
     { tags: ['medium'] },
     async () => {
-      const { plugin, errors, withTargets } = await createScene(1);
+      const { plugin, close, errors, withTargets, settle, frame } = await createScene(1);
       try {
         const canvas = plugin.canvas3d!;
-        canvas.setProps({
-          multiSample: { ...canvas.props.multiSample, mode: 'off' },
-          renderer: { ...canvas.props.renderer, debugLevels: true },
-        });
-        const passes = plugin.renderer.canvas3dContext!.passes;
-        let time = now();
-        const frame = async () => {
-          canvas.commit(true);
-          canvas.requestDraw();
-          canvas.tick((time += 1000) as now.Timestamp, { isSynchronous: true });
-          await canvas.graphics.resources.pending.whenReady();
-          return Array.from(await canvas.graphics.readRenderTarget(passes.draw.drawTarget, 0, 0, Size, Size));
-        };
+        canvas.setProps({ renderer: { ...canvas.props.renderer, debugLevels: true } });
         const tiles = await plugin.build().to(withTargets).apply(ParticleTileSetFromList, { cells: 2 }).commit();
         const slots = await plugin
           .build()
@@ -253,7 +219,7 @@ describe.skipIf(!WebGPU.module)("a band between a page store copy's levels on We
               sizeTheme: { name: 'particle-size', params: { scale: 1, defaultSize: 50 } },
             } as never)
             .commit();
-          for (let k = 0; k < 4; ++k) await frame();
+          await settle();
           const { center, radius } = canvas.boundingSphere;
           const images: number[][] = [];
           for (const d of views) {
@@ -263,15 +229,8 @@ describe.skipIf(!WebGPU.module)("a band between a page store copy's levels on We
               position: Vec3.add(Vec3(), center, Vec3.create(0, -radius * d, radius * d * 0.6)),
               up: Vec3.create(0, 0, 1),
             });
-            let last: number[] = [];
-            for (let k = 0; k < 20; ++k) {
-              await frame();
-              await new Promise((r) => setTimeout(r, ByInstanceMs + RetellMs + 50));
-              const next = await frame();
-              if (k > 2 && next.every((v, i) => v === last[i])) break;
-              last = next;
-            }
-            images.push(last);
+            await settle();
+            images.push(await frame());
           }
           await plugin.build().delete(repr.ref).commit();
           return images;
@@ -302,7 +261,7 @@ describe.skipIf(!WebGPU.module)("a band between a page store copy's levels on We
         }
         expect(errors).toEqual([]);
       } finally {
-        plugin.dispose();
+        await close();
       }
     },
     180_000,

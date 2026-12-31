@@ -12,7 +12,6 @@ import { Ray3D } from '@molstar/core/math/geometry/primitives/ray3d';
 import { Task } from '@molstar/core/task';
 import { Asset } from '@molstar/core/util/assets';
 import { Color } from '@molstar/core/util/color';
-import { now } from '@molstar/core/util/now';
 import { ParamDefinition as PD } from '@molstar/core/util/param-definition';
 import type { LodUnit } from '@molstar/graphics/gl/lod-range';
 import { VisualBands } from '@molstar/graphics/repr/visual-bands';
@@ -37,6 +36,7 @@ import type { GraphicsRenderObject } from '@molstar/graphics/gl/render-object';
 import { SegmentTexels } from '@molstar/graphics/gl/renderable/schema';
 import { createWebGPUPlugin } from './webgpu-plugin.js';
 import { WebGPU } from './webgpu-module.js';
+import { drawSettledView } from './settled-view.js';
 
 const readExample = (name: string) => readFileSync(new URL(`../../../../../data/examples/${name}`, import.meta.url));
 
@@ -100,7 +100,7 @@ async function createScene(plugin: PluginContext): Promise<Scene> {
   // the view over the whole list, fixed from here on
   const whole = await add(plugin, list, 'spacefill', 0xffffff, VisualBands.Always, 'auto');
   canvas.requestCameraReset({ durationMs: 0 });
-  await settle(plugin);
+  await drawSettledView(plugin.canvas3d!);
   const center = Vec3.clone(canvas.boundingSphere.center);
   const radius = canvas.boundingSphere.radius;
   // the view three radii off the center: room for a band wholly before the scene and one wholly past it
@@ -128,22 +128,9 @@ function add(plugin: PluginContext, list: { ref: string }, kind: Kind, color: nu
     .commit();
 }
 
-let time = now();
-/** frames until what they make is made: a level on demand, a store's pages */
-async function settle(plugin: PluginContext) {
-  const canvas = plugin.canvas3d!;
-  for (let k = 0; k < 8; ++k) {
-    canvas.commit(true);
-    canvas.requestDraw();
-    canvas.tick((time += 1000) as now.Timestamp, { isSynchronous: true });
-    await canvas.graphics.resources.pending.whenReady();
-    await new Promise((resolve) => setTimeout(resolve, 2));
-  }
-}
-
 /** pixels drawn, those mostly red, those mostly blue; of a viewport of `size` in the frame's corner */
 async function count(plugin: PluginContext, size = Size) {
-  await settle(plugin);
+  await drawSettledView(plugin.canvas3d!);
   const canvas = plugin.canvas3d!;
   const passes = plugin.canvas3dContext!.passes;
   const img = await canvas.graphics.readRenderTarget(passes.draw.drawTarget, 0, 0, size, size);
@@ -467,7 +454,7 @@ describe.skipIf(!WebGPU.module)("a particle list's layers handing over by distan
     scene = undefined;
   });
 
-  it('colors all layers by the levels given once, then by their theme', async () => {
+  it('colors all layers by the levels given once, then by their theme', { tags: ['medium'] }, async () => {
     const { plugin, list, distance, radius } = scene!;
     const canvas = plugin.canvas3d!;
     const k = getScale(plugin);

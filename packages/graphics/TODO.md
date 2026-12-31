@@ -45,7 +45,6 @@
   own (`InstanceStorageLimits`): a wrong prediction compiles at the first draw.
 - Lists of drawn copies grow to their need in up to three frames; an image renders four times at most for it, just
   enough in what was measured.
-- `tiles.test.ts`' camera cases wait by the real clock and fail in a large parallel run: fake timers.
 - With illumination a stereo view is drawn by its middle camera, and picked by an eye's that its frames do not update.
 - A stereo view's samples (multi-sampling) are jittered up and down alone: the eyes' shift replaces what a sample moves
   sideways (`camera/stereo.ts`, `projection[8]`).
@@ -97,12 +96,12 @@
 - Band details: the sphere raster's off-store band by `lodAt` where impostors take `levelRangeFade`; off-store bands not
   clamped before the previous boundary (`LodView.getRange`); `cutMeshLodLevels` and `conformLodLevels` drop `fadeMode`,
   `fadeBy` and `overlap`; the Automatic Detail cartoon discards past 150 Å where its draws are not culled.
-- Band tests: a band's end checked only as positive; the target-levels settle loop on real timers; gaussian, molecular
-  and sites targets' band params, and levels drawn as their own objects off the store, untested.
+- Band tests: a band's end checked only as positive; gaussian, molecular and sites targets' band params, and levels
+  drawn as their own objects off the store, untested.
 - Regions by what is drawn for spheres' levels, and bands by each part's distance: full regions still.
 - The raster's buffers released as a scene shrinks, by a policy (budget, cooldown).
 - The first wait for a full cell's levels takes 6 to 9 s on the store, close up, of the 10 s `whenLevelsMade` waits
-  (`LevelsWaitMs`): on a busy machine it ends before they are made, and says so (false).
+  (`ImageWaitTimes`): on a busy machine it ends before they are made, and says so (false).
 - Lumps by depth against full detail: the headless harness reads no depth; SSIM and blurred luma stand in.
 - A colour by a data column a copy: one read every kind does.
 - No page on levels of detail in `apps/docs`.
@@ -347,21 +346,15 @@
 ## Plugins on one context
 
 - A plugin disposed on a graphics context it shares leaves the surfaces of the representations still shown in their
-  arenas; deleted first, none.
+  arenas; deleted first, none. A representation is destroyed by the state's `removed` event alone
+  (`behavior/static/representation.ts`), not heard once the plugin is disposed.
 
 ## Tests
 
-- A worker crashes (access violation, `webgpu-scene-cells` named) in about half of the full WebGPU runs on Windows; not
-  reproduced by that file or by its worker's files alone.
-- `placed-webgpu.test.ts` (`struct/plugin`) times out in about half of the full WebGPU runs on Windows: the sequence
-  viewer's code not imported after 30 s; alone it passes.
-- Fourteen quick tests fail on Windows alone (`model`, `ui`, `struct`, `seq`, `scripts/workspace`, `apps/docs`,
-  `test-harness`), most for matching `/` in paths; `test-harness`'s `wait-for` by a real timer that takes longer there.
-- `webgpu-merged-arena-surfaces.test.ts` (`engine/headless`, "written alone as the object made of them") fails on a slow
-  machine: it reads the records issued after it waited for the GPU, and 250 ms at rest compact them (`ViewRestTimes`).
-  Shown by a wait of 400 ms. Copy the records before the reads (`draw`, `issued`).
-- `scripts/visual-tests.mjs`: a case whose shader fails fails every case after it on its page (74 for 5). Go on in a new
-  page, as after a case that stalled.
+- Seven tests fail on Windows' software renderer (`pnpm test:native -- webgpu --software`) and pass on CI's: by its
+  driver `webgpu-ladder` (two popping sums, 0.01 over), `webgpu-partial-view` (one pixel for none),
+  `webgpu-image-tiles`' bloom (a line of 10 for 8), `webgpu-splat-light` (0.071 for 0.05) and `webgpu-motion-blur`
+  (channels off by one); for want of the sphere raster `webgpu-level-change`, which counts what it resolves.
 
 ## Splats that add light
 

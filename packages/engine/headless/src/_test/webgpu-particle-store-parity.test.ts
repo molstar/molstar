@@ -24,6 +24,7 @@ import { ParticleSlots } from '@molstar/model/model/particles/particle-slots';
 import { ParticleTiles } from '@molstar/model/model/particles/particle-tiles';
 import { DefaultPluginSpec } from '@molstar/engine/default-spec';
 import { drawSettled } from './level-change.js';
+import { drawSettledView } from './settled-view.js';
 import {
   countDiffering,
   createMolecule,
@@ -97,6 +98,9 @@ const PixelCut = {
 
 const Medium = { timeout: 120_000, tags: ['medium'] };
 
+/** surfaces quick to make, where how fine they are is not what is told */
+const Coarse = { quality: 'low' };
+
 describe.skipIf(!WebGPU.module)('a page store against the list off it on WebGPU', () => {
   let plugin: Awaited<ReturnType<typeof createWebGPUPlugin>>;
   /** the canvas's */
@@ -124,8 +128,7 @@ describe.skipIf(!WebGPU.module)('a page store against the list off it on WebGPU'
   async function draw(o: Options) {
     return withRepr(o, async (repr) => {
       const canvas = plugin.canvas3d!;
-      await canvas.whenLevelsMade();
-      await drawSettled(canvas, 5);
+      await drawSettledView(canvas);
       return { data: await readImage(canvas), onStore: onStore(repr) };
     });
   }
@@ -147,14 +150,17 @@ describe.skipIf(!WebGPU.module)('a page store against the list off it on WebGPU'
   async function expectSame(o: Omit<Options, 'pageStore'>, than: Partial<Options>, seen = 100) {
     const off = await draw({ ...o, pageStore: 'auto' });
     const on = await draw({ ...o, pageStore: 'on' });
-    const without = await draw({ ...o, ...than, pageStore: 'on' });
+    const structure = { ...o.structure, ...than.structure };
+    const without = await draw({ ...o, ...than, structure, pageStore: 'on' });
     expect([off.onStore, on.onStore]).toEqual([false, true]);
     expect(countDiffering(on.data, without.data)).toBeGreaterThan(seen);
     // spheres and surfaces overlapping at one depth: a few pixels either way
     expect(countDiffering(off.data, on.data)).toBeLessThan(40);
   }
 
-  it('changes the level of its copies at once where the spread is set off, the camera still', async () => {
+  it('changes the level of its copies at once where the spread is set off, the camera still', {
+    tags: ['medium'],
+  }, async () => {
     const canvas = plugin.canvas3d!;
     const setRenderer = (props: object) => canvas.setProps({ renderer: { ...canvas.props.renderer, ...props } });
     const image = async () => {
@@ -287,8 +293,7 @@ describe.skipIf(!WebGPU.module)('a page store against the list off it on WebGPU'
               const images = [];
               for (let radius = 120; radius < 420; radius *= 1.06) {
                 canvas.camera.setState(canvas.camera.getFocus(Center, radius), 0);
-                await canvas.whenLevelsMade();
-                await drawSettled(canvas, 5);
+                await drawSettledView(canvas);
                 images.push(new Uint8Array((await (canvas.graphics as WebGPUContext).readDrawingBuffer()).data));
               }
               return images;
@@ -361,7 +366,7 @@ describe.skipIf(!WebGPU.module)('a page store against the list off it on WebGPU'
     'draws a cut %s, a surface capped',
     Medium,
     async (type) => {
-      const o = { type, props: { clip: PixelCut } };
+      const o = { type, props: { clip: PixelCut }, structure: Coarse };
       await expectSame(o, { props: undefined });
       if (type !== 'cartoon') await expectSame(o, { structure: { solidInterior: false } }, 20);
     },
@@ -369,7 +374,7 @@ describe.skipIf(!WebGPU.module)('a page store against the list off it on WebGPU'
 
   it('caps a surface the near plane cuts', Medium, async () => {
     await expectSame(
-      { type: 'gaussian-surface', target: Vec3.create(SheetStep, SheetStep, 0), radius: 5 },
+      { type: 'gaussian-surface', target: Vec3.create(SheetStep, SheetStep, 0), radius: 5, structure: Coarse },
       { structure: { solidInterior: false } },
     );
   });
@@ -592,10 +597,7 @@ describe.skipIf(!WebGPU.module)('a page store against the list off it on WebGPU'
 
   it('exports the finest surfaces made of a list drawn in levels', Medium, async () => {
     const o = { type: 'gaussian-surface', levels: true, radius: 40 } as const;
-    const settle = async () => {
-      await plugin.canvas3d!.whenLevelsMade();
-      await drawSettled(plugin.canvas3d!, 5);
-    };
+    const settle = () => drawSettledView(plugin.canvas3d!);
     const off = await exportFaces({ ...o, pageStore: 'auto' }, settle);
     const on = await exportFaces({ ...o, pageStore: 'on' }, settle);
     expect([off.onStore, on.onStore]).toEqual([false, true]);
@@ -628,10 +630,7 @@ describe.skipIf(!WebGPU.module)('a page store against the list off it on WebGPU'
     Medium,
     async (pageStore) => {
       const o = { type: 'gaussian-surface', pageStore, levels: true, radius: 40 } as const;
-      const settle = async () => {
-        await plugin.canvas3d!.whenLevelsMade();
-        await drawSettled(plugin.canvas3d!, 5);
-      };
+      const settle = () => drawSettledView(plugin.canvas3d!);
       const exportTwo = (goes: boolean) =>
         withRepr(o, (second) =>
           exportFaces(o, settle, {

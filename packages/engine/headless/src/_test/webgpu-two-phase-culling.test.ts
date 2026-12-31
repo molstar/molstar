@@ -6,7 +6,7 @@
  */
 
 import { until } from '@molstar/test-harness/wait';
-import { describe, expect, it, vi } from 'vitest';
+import { describe, expect, it, onTestFinished, vi } from 'vitest';
 import { ColorNames } from '@molstar/core/util/color/names';
 import { ParamDefinition as PD } from '@molstar/core/util/param-definition';
 import { InstanceTransforms } from '@molstar/core/math/geometry/instance-transforms';
@@ -19,7 +19,6 @@ import { Spheres } from '@molstar/graphics/geo/geometry/spheres/spheres';
 import { createPosesTransform, createTransform } from '@molstar/graphics/geo/geometry/transform-data';
 import { BaseGeometry } from '@molstar/graphics/geo/geometry/base';
 import type { OcclusionPyramid } from '@molstar/graphics/gl/compute/cell-cull';
-import { getPoseSetStats } from '@molstar/graphics/gl/compute/pose-sets';
 import { Renderer, type RendererProps } from '@molstar/graphics/gl/renderer';
 import { createFrame } from '@molstar/graphics/gl/renderable';
 import type { GraphicsContext } from '@molstar/graphics/gl/context';
@@ -32,6 +31,8 @@ import { DefaultPluginSpec } from '@molstar/engine/default-spec';
 import { now } from '@molstar/core/util/now';
 import { HiZPass } from '@molstar/graphics/canvas3d/passes/hi-z';
 import { cullByGroups } from './instance-groups.js';
+import { watchPoseSets } from './pose-set-stats.js';
+import { watchRasterPixels } from './raster-pixels.js';
 import { createWebGPUPlugin } from './webgpu-plugin.js';
 import { WebGPU } from './webgpu-module.js';
 
@@ -389,7 +390,7 @@ describe.skipIf(!WebGPU.module)('two-phase GPU culling on WebGPU', () => {
       try {
         await plugin.init();
         const graphics = plugin.canvas3d!.graphics;
-        const compute = graphics.compute!;
+        const getPoseSets = watchPoseSets(graphics.compute!);
         const columns = 12;
         const count = columns * columns;
         const positions = Float32Array.from({ length: count * 3 }, (_, k) =>
@@ -455,7 +456,7 @@ describe.skipIf(!WebGPU.module)('two-phase GPU culling on WebGPU', () => {
             await draw();
             await graphics.resources.pending.whenReady();
           }
-          expect(getPoseSetStats(compute)).toMatchObject([{ holders: 2, parts: 1 }]);
+          expect(getPoseSets()).toMatchObject([{ holders: 2, parts: 1 }]);
           const all = await draw();
           for (let i = 0; i < 2; ++i) {
             expect(await draw(half(++version))).not.toEqual(all);
@@ -550,6 +551,8 @@ describe.skipIf(!WebGPU.module)('two-phase GPU culling on WebGPU', () => {
       camera.setState({ ...camera.getFocus(Vec3.create(0, 2, -44), 90), radius: 120, radiusMax: 120 }, 0);
       camera.update();
       const target = graphics.createRenderTarget(Size, Size, 'depth-stencil');
+      const pixels = watchRasterPixels(graphics);
+      onTestFinished(() => pixels.stop());
       const renderer = Renderer.create(graphics, { sphereRaster: 'only', sphereRasterRadius: 8 });
       renderer.setViewport(0, 0, Size, Size);
       await graphics.resources.preparePipelines(
@@ -569,6 +572,7 @@ describe.skipIf(!WebGPU.module)('two-phase GPU culling on WebGPU', () => {
         await draw();
         await graphics.resources.pending.whenReady();
       }
+      expect(await pixels.count()).toBeGreaterThan(0);
       const item = scene.renderables[0].renderItem;
       const resolve = item.renderFullscreen;
       item.renderFullscreen = () => false;
@@ -686,6 +690,8 @@ describe.skipIf(!WebGPU.module)('two-phase GPU culling on WebGPU', () => {
         ['mesh', false, { sphereRaster: 'off' }],
       ];
       const images = new Map<string, number[]>();
+      const pixels = watchRasterPixels(graphics);
+      onTestFinished(() => pixels.stop());
       for (const [geometry, solidInterior, props] of variants) {
         if (props.sphereRaster !== 'off' && !graphics.capabilities.atomicMinMax64) continue;
         const clip = { clip: ClipPlane, solidInterior };
@@ -724,6 +730,7 @@ describe.skipIf(!WebGPU.module)('two-phase GPU culling on WebGPU', () => {
           if (i > 5 && (await whole()).every((v, k) => v === reference[k])) break;
         }
         expect(new Set(reference).size).toBeGreaterThan(4);
+        expect((await pixels.count()) > 0).toBe(props.sphereRaster !== 'off');
 
         renderer.setOcclusionPyramid(half);
         first();

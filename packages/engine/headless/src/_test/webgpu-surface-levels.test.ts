@@ -9,7 +9,7 @@ import fs from 'node:fs';
 import path from 'node:path';
 import { MarkerAction } from '@molstar/core/util/marker-action';
 import { now } from '@molstar/core/util/now';
-import { afterAll, beforeAll, describe, expect, it, vi } from 'vitest';
+import { describe, expect, it } from 'vitest';
 import { Vec3 } from '@molstar/core/math/linear-algebra';
 import { ArenaTimes, getVertexArenas } from '@molstar/graphics/gl/compute/marching-cubes/arena';
 import { getMergedMembers, isMergedRenderObject } from '@molstar/graphics/gl/render-object';
@@ -25,6 +25,7 @@ import { BlobSurfaceLevels, BlobSurfaceMeshParams } from '@molstar/graphics/repr
 import { ParamDefinition as PD } from '@molstar/core/util/param-definition';
 import { Structure } from '@molstar/model/model/structure';
 import { DefaultPluginSpec } from '@molstar/engine/default-spec';
+import { type StepClock, stepClock } from './step-clock.js';
 import { createWebGPUPlugin, type WebGPUPluginOptions } from './webgpu-plugin.js';
 import { WebGPU } from './webgpu-module.js';
 
@@ -38,23 +39,8 @@ const P53 = new Uint8Array(
 
 type SurfaceType = 'gaussian-surface' | 'molecular-surface' | 'blob-surface';
 
-/**
- * The wall clock's waits shorter: a level no view drew let go after `LetGoMs`, an arena's buffer made smaller after
- * `ArenaIdleMs` without a range freed (the defaults set back after the file)
- */
-const LetGoMs = 500;
-const ArenaIdleMs = 1000;
-/** a wait for what is let go: the cooldown and a turn's frames */
-const letGoWait = () => new Promise((resolve) => setTimeout(resolve, LetGoMs + 300));
-const defaultTimes = { letGo: LevelsOnDemandTimes.letGoCooldownMs, arenaIdle: ArenaTimes.idleMs };
-beforeAll(() => {
-  LevelsOnDemandTimes.letGoCooldownMs = LetGoMs;
-  ArenaTimes.idleMs = ArenaIdleMs;
-});
-afterAll(() => {
-  LevelsOnDemandTimes.letGoCooldownMs = defaultTimes.letGo;
-  ArenaTimes.idleMs = defaultTimes.arenaIdle;
-});
+/** past the time a level no view drew is let go after, and the turn it is let go in */
+const LetGoMs = LevelsOnDemandTimes.letGoCooldownMs + 100;
 
 /** A structure in a plugin drawn by distance, and what the tests of a Gaussian surface's levels read of it */
 async function withSurfaces(
@@ -64,17 +50,20 @@ async function withSurfaces(
   options: WebGPUPluginOptions = {},
 ) {
   const plugin = await createWebGPUPlugin(DefaultPluginSpec(), { width: Size, height: Size }, options);
+  const clock = stepClock();
   try {
-    const scene = await createScene(plugin, type, source);
+    const scene = await createScene(plugin, clock, type, source);
     await run(scene);
     expect(scene.errors).toEqual([]);
   } finally {
     plugin.dispose();
+    await clock.stop();
   }
 }
 
 async function createScene(
   plugin: Awaited<ReturnType<typeof createWebGPUPlugin>>,
+  clock: StepClock,
   type: SurfaceType,
   source: string | Uint8Array,
 ) {
@@ -93,25 +82,8 @@ async function createScene(
   const center = Vec3.clone(bounds.center);
 
   let time = now();
-  /**
-   * frames till the view's levels are made and drawn: a level is made in turns between frames as a view draws its
-   * units, a surface extracted over frames (its count read back)
-   */
-  const frames = async (count: number) => {
-    for (let k = 0; k < count; ++k) {
-      canvas.commit(true);
-      canvas.requestDraw();
-      canvas.tick((time += 1000) as now.Timestamp, { isSynchronous: true });
-      await canvas.graphics.resources.pending.whenReady();
-      await new Promise((resolve) => setTimeout(resolve, 2));
-    }
-  };
-  const image = async () => {
-    await frames(12);
-    await plugin.getImageRaw({ width: Size, height: Size });
-    await canvas.graphics.resources.pending.whenReady();
-    return Array.from((await plugin.getImageRaw({ width: Size, height: Size })).data);
-  };
+  /** the image of the view, its levels made (an image waits for them) */
+  const image = async () => Array.from((await plugin.getImageRaw({ width: Size, height: Size })).data);
   const add = async (typeParams: object) => {
     const surface = await plugin.builders.structure.representation.addRepresentation(structure, {
       type,
@@ -119,7 +91,7 @@ async function createScene(
       typeParams: { quality: 'custom', resolution: Resolution, lodTolerance: 0, ...typeParams },
     } as never);
     // the camera's reset on what was added over, before a test places it
-    await frames(2);
+    for (let k = 0; k < 2; ++k) await frameCovered();
     return { ref: surface.ref, repr: surface.cell!.obj!.data.repr as Representation<Structure> };
   };
   const remove = (ref: string) => plugin.build().delete(ref).commit();
@@ -152,27 +124,24 @@ async function createScene(
     const target = plugin.renderer.canvas3dContext!.passes.draw.drawTarget;
     return covered(Array.from(await canvas.graphics.readRenderTarget(target, 0, 0, Size, Size)));
   };
-  /** the pixels covered by each frame drawn while `run` is pending, or by `count` frames */
-  const coveredWhile = async (run: Promise<unknown> | number) => {
+  /** the pixels covered by each frame drawn while `run` is pending */
+  const coveredWhile = async (run: Promise<unknown>) => {
     const out: number[] = [];
-    if (typeof run === 'number') {
-      for (let k = 0; k < run; ++k) {
-        out.push(await frameCovered());
-        await new Promise((resolve) => setTimeout(resolve, 2));
-      }
-      return out;
-    }
     let done = false;
-    const settled = run.then(
-      () => {
-        done = true;
-      },
-      () => {
-        done = true;
-      },
-    );
+    const settled = run.finally(() => {
+      done = true;
+    });
     for (let k = 0; k < 400 && !done; ++k) out.push(await frameCovered());
     await settled;
+    return out;
+  };
+  /** the pixels covered by each of `count` frames, `ms` apart */
+  const coveredBy = async (count: number, ms: number) => {
+    const out: number[] = [];
+    for (let k = 0; k < count; ++k) {
+      out.push(await frameCovered());
+      await clock.pass(ms);
+    }
     return out;
   };
   /** the representation's type params changed */
@@ -204,6 +173,7 @@ async function createScene(
   const arenas = () => getVertexArenas(canvas.graphics.compute!);
   return {
     plugin,
+    clock,
     errors,
     arenas,
     structure: structure.data as Structure,
@@ -216,6 +186,7 @@ async function createScene(
     differing,
     covered,
     coveredWhile,
+    coveredBy,
     update,
     members,
     distances,
@@ -414,7 +385,7 @@ describe.skipIf(!WebGPU.module)("a Gaussian surface's levels of detail", () => {
 
   it('lets the finer grids go over the memory to keep, marks a grid made later', { tags: ['medium'] }, async () => {
     await withSurfaces('gaussian-surface', Crambin, async (scene) => {
-      const { image, add, remove, look, differing, members, distances, structure } = scene;
+      const { clock, image, add, remove, look, differing, members, distances, structure } = scene;
       // over it with any finer level
       const leveled = await add({ lodTolerance: Tolerance, lodMemory: 0.001 });
       const first = leveled.repr.renderObjects[0];
@@ -427,10 +398,11 @@ describe.skipIf(!WebGPU.module)("a Gaussian surface's levels of detail", () => {
       const fine = await image();
       expect(members(leveled.repr).length).toBe(4);
 
-      // moved off: let go once no view drew them for a while (the wall clock's)
+      // moved off: let go once no view drew them for a while
       look(far);
       await image();
-      await letGoWait();
+      expect(members(leveled.repr).length).toBe(4);
+      await clock.pass(LetGoMs);
       await image();
       expect(members(leveled.repr)).toEqual([1]);
 
@@ -514,21 +486,21 @@ describe.skipIf(!WebGPU.module)("a surface's levels of detail made again", () =>
     tags: ['medium'],
   }, async () => {
     await withSurfaces('gaussian-surface', Crambin, async (scene) => {
-      const { image, remove, look, covered, coveredWhile, members } = scene;
+      const { image, remove, look, covered, coveredBy, members } = scene;
       // over the memory to keep with any finer level
       const { leveled, before, at } = await near(scene, { lodMemory: 0.001 });
       expect(members(leveled.repr).length).toBe(4);
       look(at(3));
       const far = covered(await image());
       expect(far).toBeGreaterThan(20);
-      // let go once no view drew them for a while (the wall clock's), frames drawn meanwhile
-      const going = await coveredWhile(new Promise((resolve) => setTimeout(resolve, LetGoMs + 500)));
+      // let go once no view drew them for a while, frames drawn meanwhile
+      const going = await coveredBy(20, LetGoMs / 10);
       await image();
       expect(members(leveled.repr)).toEqual([1]);
       expect(Math.min(...going)).toBeGreaterThan(far * 0.75);
       // back: made again as the view draws the chain
       look(at(0));
-      const back = await coveredWhile(40);
+      const back = await coveredBy(40, 2);
       expect(covered(await image())).toBeGreaterThan(before * 0.9);
       expect(members(leveled.repr).length).toBe(4);
       expect(Math.min(...back)).toBeGreaterThan(before * 0.75);
@@ -561,7 +533,7 @@ describe.skipIf(!WebGPU.module)("a surface's levels of detail let go", () => {
       'gaussian-surface',
       P53,
       async (scene) => {
-        const { image, add, remove, look, differing, covered, members, bounds, arenas, structure } = scene;
+        const { clock, image, add, remove, look, differing, covered, members, bounds, arenas, structure } = scene;
         const far = Vec3.create(0, 0, bounds.radius * 40);
         const near = Vec3.create(bounds.radius * 0.9, 0, 0);
         // what stays, made first: at the start of the buffers (the chains' coarsest levels alone are made on the CPU,
@@ -588,26 +560,15 @@ describe.skipIf(!WebGPU.module)("a surface's levels of detail let go", () => {
         // moved off: the finer levels let go, then (no range freed for a while) the buffers made smaller
         look(far);
         await image();
-        // the levels made last a turn later than the others
-        for (let k = 0; k < 2; ++k) {
-          await letGoWait();
-          await image();
-        }
+        await clock.pass(LetGoMs);
+        await image();
         // all but what holds next to nothing (an ion's surface: under the memory to keep)
         expect(sum(members(leveled.repr))).toBeLessThan(structure.units.length + 4);
         expect(sum(members(leveled.repr))).toBeLessThan(made);
         const smaller = () => kept.filter(({ arena }, i) => arena.triangleRanges.capacity < held[i]);
-        // what a trim is by, told where none came
-        const state = () =>
-          JSON.stringify(
-            arenas().map(({ triangleRanges: { end, capacity }, reserved, trimTimer }) => ({
-              end,
-              capacity,
-              reserved,
-              timer: trimTimer !== undefined,
-            })),
-          );
-        await vi.waitFor(() => expect(smaller().length, state()).toBeGreaterThan(0), { timeout: 20_000, interval: 50 });
+        expect(smaller()).toEqual([]);
+        await clock.pass(ArenaTimes.idleMs + 100);
+        expect(smaller().length).toBeGreaterThan(0);
         for (const { arena, end } of smaller()) {
           expect(arenas()).toContain(arena);
           expect(arena.triangleRanges.end).toBeLessThanOrEqual(end);
@@ -650,7 +611,7 @@ describe.skipIf(!WebGPU.module)("a surface's levels of detail about a boundary b
   // a molecular surface's coarser levels are drawn out farther, a blob's bounds are by its grid
   const sweep = async (type: SurfaceType, tryUseGpu: boolean) => {
     await withSurfaces(type, Crambin, async (scene) => {
-      const { plugin, image, add, look, covered, coveredWhile, pixel } = scene;
+      const { plugin, image, add, look, covered, coveredBy, pixel } = scene;
       const canvas = plugin.canvas3d!;
       // the boundary at one distance
       canvas.setProps({ renderer: { ...canvas.props.renderer, levelSpread: 0 } });
@@ -683,7 +644,7 @@ describe.skipIf(!WebGPU.module)("a surface's levels of detail about a boundary b
       for (let d = -5; d <= 5; d += 0.5) {
         look(Vec3.create(0, 0, boundary + d));
         // the culls' and the frame after
-        const [, seen] = await coveredWhile(2);
+        const [, seen] = await coveredBy(2, 2);
         expect(seen, `${type} ${d} Å from the boundary`).toBeGreaterThan(at * 0.6);
       }
     });

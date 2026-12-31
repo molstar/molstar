@@ -33,9 +33,6 @@ import { createPrepareBuilder, type PassBuilder, type PrepareCollect } from './p
 import { createTargetCollector } from './passes/pass-targets.js';
 import type { Canvas3DParts } from './parts.js';
 
-/** Longest time `Canvas3D.whenLevelsMade` waits by default: as an image does (`ImageWaitTimes`) */
-export const LevelsWaitMs = 10_000;
-
 /** Longest time frames wait for the work a props change started, see `holdFramesUntilPrepared` */
 export const MaxFrameHoldMs = 1000;
 /**

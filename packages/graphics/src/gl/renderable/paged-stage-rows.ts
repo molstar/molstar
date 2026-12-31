@@ -261,7 +261,7 @@ export function setStageRowsMade(rows: StoreStageRows, made: (m: number, j: numb
 }
 
 /** a page store's stages' times (ms), a module value: a stage not wanted for `letGoCooldownMs` let go */
-export const PagedStageTimes = { letGoCooldownMs: 1000 };
+export const PagedStageTimes = { letGoCooldownMs: 1000 } as const;
 
 /**
  * A page store's stages made by wants (`levels-of-detail.md` §1): a stage made where its instances may be at it (the

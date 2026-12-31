@@ -9,6 +9,7 @@ import { describe, expect, it, vi } from 'vitest';
 import { now } from '@molstar/core/util/now';
 import { MarkerAction } from '@molstar/core/util/marker-action';
 import { PassTargets } from '@molstar/graphics/canvas3d/passes/pass-targets';
+import { TraceQuality } from '@molstar/graphics/canvas3d/passes/trace-quality';
 import { HeadlessPluginContext } from '@molstar/engine-headless/context';
 import { DefaultPluginSpec } from '@molstar/engine/default-spec';
 import { createWebGPUPlugin } from './webgpu-plugin.js';
@@ -38,10 +39,13 @@ async function createScene() {
     releases.set(this, release);
     scheduleRelease.call(this, release, 600_000);
   });
+  // no times of the GPU's told: one kept busy by others traces one pixel in four, into a target of its own (4 B/px)
+  const timer = vi.spyOn(TraceQuality.prototype, 'takeTimer').mockReturnValue(undefined);
   const plugin = await createWebGPUPlugin(DefaultPluginSpec(), { width: Size, height: Size });
   const dispose = () => {
     plugin.dispose();
     spy.mockRestore();
+    timer.mockRestore();
   };
   try {
     await plugin.init();

@@ -9,7 +9,6 @@ import { type RuntimeContext, Task } from '@molstar/core/task';
 import { ValueCell } from '@molstar/core/util/value-cell';
 import type { LodLevelsValue } from '@molstar/graphics/geo/geometry/lod-levels';
 import type { GraphicsContext } from '@molstar/graphics/gl/context';
-import { MergedWantsTimes } from '@molstar/graphics/gl/renderable/merged-wants';
 import type { Theme } from '@molstar/graphics/theme/theme';
 import type { Loci as ModelLoci } from '@molstar/model/model/loci';
 import type { ParticleList, ParticleTarget } from '@molstar/model/model/particles/particle-list';
@@ -22,6 +21,7 @@ import {
   type ParticleTargetRepresentationProps,
   type TargetVisual,
 } from './common.js';
+import { createLateTell } from './late-tell.js';
 import type { TargetLayers } from './layers.js';
 import {
   applyState,
@@ -91,7 +91,9 @@ export function createTargetSticksStage(host: TargetSticksStageHost) {
   >();
   const chunks = createSticksChunks();
   let mapping: unknown;
-  let lateTimer: ReturnType<typeof setTimeout> | undefined;
+  const late = createLateTell(host.getGraphics, () => {
+    if (!host.isDestroyed()) retell();
+  });
 
   const sticksKey = (id: number) => -1 - id;
   function getGroup(id: number) {
@@ -201,12 +203,6 @@ export function createTargetSticksStage(host: TargetSticksStageHost) {
     for (const [key, wants] of levelWants) if (key.endsWith(`|${BallsGroup}`)) wants.version += 1;
     host.told();
   }
-  function retellLater(ms: number) {
-    lateTimer ??= setTimeout(() => {
-      lateTimer = undefined;
-      if (!host.isDestroyed()) retell();
-    }, ms);
-  }
 
   /** where a view wants a target's sticks (level 0) or its balls alone */
   function getLevels(id: number): LodLevelsValue | undefined {
@@ -236,7 +232,7 @@ export function createTargetSticksStage(host: TargetSticksStageHost) {
         used: true,
         // the balls every copy in view is drawn by, at some level: no search of a cell's copies on the CPU
         drawn: true,
-        late: () => retellLater(MergedWantsTimes.retellMs),
+        late: late.soon,
         want(members, levels) {
           const wanted: number[] = [];
           for (let i = 0; i < members.length; ++i) if (levels[i] === 0) wanted.push(ids[members[i]]);
@@ -279,7 +275,7 @@ export function createTargetSticksStage(host: TargetSticksStageHost) {
   }
 
   function clearTimers() {
-    if (lateTimer !== undefined) clearTimeout(lateTimer);
+    late.clear();
     sticks.clearTimers();
   }
 

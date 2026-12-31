@@ -5,6 +5,7 @@
  */
 
 import { afterEach, describe, expect, it } from 'vitest';
+import { until } from '@molstar/test-harness/wait';
 import { Interval } from '@molstar/core/data/int/interval';
 import { InstanceTransforms } from '@molstar/core/math/geometry/instance-transforms';
 import { Ray3D } from '@molstar/core/math/geometry/primitives/ray3d';
@@ -24,12 +25,13 @@ import { ClipGhostParams } from '@molstar/graphics/canvas3d/passes/params';
 import { BaseGeometry } from '@molstar/graphics/geo/geometry/base';
 import { Spheres } from '@molstar/graphics/geo/geometry/spheres/spheres';
 import { createPosesTransform, type TransformData } from '@molstar/graphics/geo/geometry/transform-data';
-import { getPoseSetStats, PoseSetLimits } from '@molstar/graphics/gl/compute/pose-sets';
+import { PoseSetLimits } from '@molstar/graphics/gl/compute/pose-sets';
 import { createMergedRenderObject, createRenderObject } from '@molstar/graphics/gl/render-object';
 import type { WebGPUContext } from '@molstar/graphics/gl/webgpu/context';
 import { Representation } from '@molstar/graphics/repr/representation';
 import { Visual } from '@molstar/graphics/repr/visual';
 import { EveryLoci } from '@molstar/model/model/loci';
+import { watchPoseSets } from './pose-set-stats.js';
 import { WebGPU } from './webgpu-module.js';
 import { createWebGPUPlugin } from './webgpu-plugin.js';
 
@@ -54,6 +56,7 @@ async function createCanvases() {
   // frames by `frame` alone
   canvas.pause(true);
   const graphics = canvas.graphics as WebGPUContext;
+  const getPoseSets = watchPoseSets(graphics.compute!);
   const usage = 0x10 | 0x01; // RENDER_ATTACHMENT | COPY_SRC
   const texture = graphics.device.createTexture({ size: [Size, Size], format: 'rgba8unorm', usage });
   const target = graphics.wrapTarget({ color: texture });
@@ -182,16 +185,15 @@ async function createCanvases() {
   };
   const ray = Ray3D.create(Vec3.add(Vec3(), middle, Vec3.create(0, 0, 100)), Vec3.create(0, 0, -1));
   /** the slots of the one set of poses, and of those in use */
-  const slots = () => getPoseSetStats(graphics.compute!).map((s) => [s.used, s.capacity]);
+  const slots = () => getPoseSets().map((s) => [s.used, s.capacity]);
   /** `o`, on the other canvas, of other ranges, much less: the set of poses made smaller, what lay after them moved */
   const shrink = async (o: ReturnType<typeof createObject>, next: readonly Range[]) => {
     const [[, capacity]] = slots();
     Object.assign(PoseSetLimits, { trimBytes: 1, trimIdleMs: 0 });
     o.place(other, next);
     other.commit(true);
-    await new Promise((resolve) => setTimeout(resolve, 5));
+    await until(() => slots()[0][1] < capacity / 2);
     Object.assign(PoseSetLimits, Limits);
-    expect(slots()[0][1]).toBeLessThan(capacity / 2);
   };
   return {
     canvas,

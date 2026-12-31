@@ -94,7 +94,7 @@ import {
   type PartialCanvas3DAttribs,
   type PartialCanvas3DProps,
 } from './canvas3d-params.js';
-import { ImagePass, type ImageProps } from './passes/image.js';
+import { ImagePass, type ImageProps, ImageWaitTimes } from './passes/image.js';
 import { isMaterialColorMarker } from './passes/marking.js';
 import { createColorSpaceLimiter, createSupportedPropsLimiter } from './passes/supported-props.js';
 import { EffectList } from './effects/effect-list.js';
@@ -113,7 +113,7 @@ import type { Canvas3DLayers } from './layers.js';
 import { type Canvas3DFrame, createCanvas3DFrameEvents } from './frame-events.js';
 import { EnvironmentImages } from './environment-images.js';
 import type { Canvas3DParts } from './parts.js';
-import { createCanvas3DPreparer, getSceneGlobals, LevelsWaitMs, MaxCommitHoldMs, MaxFrameHoldMs } from './prepare.js';
+import { createCanvas3DPreparer, getSceneGlobals, MaxCommitHoldMs, MaxFrameHoldMs } from './prepare.js';
 import { UnfinishedFrames } from './unfinished-frames.js';
 import { logCanvas3DStats } from './console-stats.js';
 import { createCanvas3DRepresentations } from './representations.js';
@@ -366,8 +366,8 @@ interface Canvas3D {
   /**
    * Settles once the finer levels of detail the current view wants are made, the frames from then on drawing them:
    * whether they were, as an image waits by itself (`getImagePass`): given up once none is made for `maxMs` (default
-   * `LevelsWaitMs`). The view is the camera's as it is now: a transition running goes on, what it comes to wanted later.
-   * Needs no frames drawn (`tick`) meanwhile (`levels-of-detail.md §5`).
+   * `ImageWaitTimes.levelsMs`). The view is the camera's as it is now: a transition running goes on, what it comes to
+   * wanted later. Needs no frames drawn (`tick`) meanwhile (`levels-of-detail.md §5`).
    * `anew`: what earlier views had made let go first (coarser levels drawn meanwhile), so that the view is drawn the
    * same however the camera came to it: for images compared, not for a view turned to
    */
@@ -2008,7 +2008,7 @@ namespace Canvas3D {
         imagePasses.add(new WeakRef(pass));
         return pass;
       },
-      whenLevelsMade: async ({ maxMs = LevelsWaitMs, anew = false } = {}) => {
+      whenLevelsMade: async ({ maxMs = ImageWaitTimes.levelsMs, anew = false } = {}) => {
         let lost = false;
         let letGo = anew;
         const settled = await settleLevels(

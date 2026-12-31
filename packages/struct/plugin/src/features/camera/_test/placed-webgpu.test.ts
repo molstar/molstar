@@ -2,6 +2,7 @@
  * Copyright (c) 2026 mol* contributors, licensed under MIT, See LICENSE file for more info.
  *
  * @author David Sehnal <david.sehnal@gmail.com>
+ * @author Alexander Rose <alexander.rose@weirdbyte.de>
  */
 
 // @module-tag medium
@@ -23,6 +24,9 @@ import { Crn, cuedPlugin, mvsj } from '../../../_test/cued-assets.js';
 import { isInFrame } from '../../../load/out-of-view.js';
 import type { StructPluginInternals } from '../../../plugin.js';
 import { camera, part, structure } from '../../mvs/_test/document-kit.js';
+// loaded on demand by the first structure: here with the file, as that takes ten times as long in a full run as alone,
+// and a settle waits 30 s at most
+import '../../sequence/runtime.js';
 
 type WebGPUModule = NonNullable<ExternalModules['webgpu']>;
 

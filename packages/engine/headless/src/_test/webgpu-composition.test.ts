@@ -389,7 +389,10 @@ describe.skipIf(!WebGPU.module)('composition with a host on WebGPU', () => {
     }
   });
 
-  it('tells the afterScene layer it draws under illumination, also after DOF', { timeout: 60_000 }, async () => {
+  it('tells the afterScene layer it draws under illumination, also after DOF', {
+    tags: ['medium'],
+    timeout: 60_000,
+  }, async () => {
     const { canvas, composition, frame, graphics, dispose } = await setup();
     try {
       const told: boolean[] = [];
@@ -411,6 +414,7 @@ describe.skipIf(!WebGPU.module)('composition with a host on WebGPU', () => {
   });
 
   it('tells the afterOpaque layer its target is in linear light in the linear colour space, the others never', {
+    tags: ['medium'],
     timeout: 60_000,
   }, async () => {
     const { canvas, composition, frame, graphics, dispose } = await setup();

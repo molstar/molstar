@@ -2,9 +2,11 @@
  * Copyright (c) 2026 mol* contributors, licensed under MIT, See LICENSE file for more info.
  *
  * @author David Sehnal <david.sehnal@gmail.com>
+ * @author Alexander Rose <alexander.rose@weirdbyte.de>
  */
 
 import { globSync, readFileSync } from 'node:fs';
+import { sep } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { expect, it } from 'vitest';
 
@@ -20,7 +22,7 @@ function calls(files: string, at: RegExp): [where: string, call: string][] {
       let i = m.index + m[0].length;
       for (let open = 1; open && i < source.length; i++)
         open += '([{'.includes(source[i]) ? 1 : ')]}'.includes(source[i]) ? -1 : 0;
-      return [`${file}:${source.slice(0, m.index).split('\n').length}`, source.slice(m.index, i)];
+      return [`${file.split(sep).join('/')}:${source.slice(0, m.index).split('\n').length}`, source.slice(m.index, i)];
     });
   });
 }

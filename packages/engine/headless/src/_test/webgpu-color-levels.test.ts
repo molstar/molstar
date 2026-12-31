@@ -11,7 +11,6 @@ import { Interval, type OrderedSet } from '@molstar/core/data/int';
 import { Color } from '@molstar/core/util/color';
 import { Vec3 } from '@molstar/core/math/linear-algebra/3d/vec3';
 import { Asset } from '@molstar/core/util/assets';
-import { now } from '@molstar/core/util/now';
 import { ParamDefinition as PD } from '@molstar/core/util/param-definition';
 import type { PluginContext } from '@molstar/engine/context';
 import { DefaultPluginSpec } from '@molstar/engine/default-spec';
@@ -36,6 +35,7 @@ import { ParticleIndexColorThemeProvider } from '@molstar/graphics/theme/color/p
 import { HeadlessPluginContext } from '@molstar/engine-headless/context';
 import { createWebGPUPlugin } from './webgpu-plugin.js';
 import { WebGPU } from './webgpu-module.js';
+import { drawSettledView } from './settled-view.js';
 
 const readExample = (name: string) => readFileSync(new URL(`../../../../../data/examples/${name}`, import.meta.url));
 
@@ -63,19 +63,6 @@ interface Level {
 
 let plugin: PluginContext;
 const lists: Record<Source, { ref: string; center?: Vec3 }> = {} as never;
-let time = now();
-
-async function settle() {
-  const canvas = plugin.canvas3d!;
-  for (let k = 0; k < 8; ++k) {
-    canvas.commit(true);
-    canvas.requestDraw();
-    canvas.tick((time += 1000) as now.Timestamp, { isSynchronous: true });
-    await canvas.graphics.resources.pending.whenReady();
-    await new Promise((resolve) => setTimeout(resolve, 2));
-  }
-}
-
 /** the image of the list drawn green with `levels`, from `distance`; its pixels drawn and those not green */
 async function render(
   source: Source,
@@ -102,7 +89,8 @@ async function render(
           ignoreLight: true,
           structure: {
             type: kind,
-            quality: 'medium',
+            // (how fine a surface is made is not what is told: a coarse one, made for each image)
+            quality: 'low',
             siteColor: { name: 'off', params: {} },
             colorLevels: of.map((l) => ({ carbonColor: 'next', ...l })),
             colorLevelOverlap: overlap,
@@ -132,11 +120,11 @@ async function render(
     { target: center, position, up: Vec3.unitY, fov, radius: distance * 0.7, radiusMax: distance * 0.7 },
     0,
   );
-  await settle();
+  await drawSettledView(canvas);
   if (from) {
     // drawn by others first, its surfaces made: changed in place
     await plugin.build().to(repr.ref).update(getParams(levels)).commit();
-    await settle();
+    await drawSettledView(canvas);
   }
   if (painted) {
     // its first particles red
@@ -145,7 +133,7 @@ async function render(
     const { repr: r } = repr.cell!.obj!.data;
     r.setState({ overpaint: { kind: 'particle-loci', layers: [{ loci, color: Color(0xff0000), clear: false }] } });
     canvas.update(r);
-    await settle();
+    await drawSettledView(canvas);
   }
   const { passes } = plugin.canvas3dContext!;
   const pixels = await canvas.graphics.readRenderTarget(passes.draw.drawTarget, 0, 0, Size, Size);
@@ -334,7 +322,8 @@ describe.skipIf(!WebGPU.module)('levels of color on WebGPU', () => {
     const spheres = await render('structure', 'spacefill', 'auto', levels);
     for (const source of ['structure', 'pack'] as const) {
       const own = source === 'structure' ? spheres : await render(source, 'spacefill', 'auto', levels);
-      const surface = await render(source, 'molecular-surface', 'auto', levels);
+      // (0.56 on a coarse one)
+      const surface = await render(source, 'molecular-surface', 'auto', levels, { params: { quality: 'medium' } });
       let same = 0;
       let both = 0;
       for (let i = 0; i < own.pixels.length; i += 4) {
@@ -426,7 +415,7 @@ describe.skipIf(!WebGPU.module)('levels of color on WebGPU', () => {
     }
   });
 
-  it('stay on the copies not overpainted, the paint over the others', async () => {
+  it('stay on the copies not overpainted, the paint over the others', { tags: ['medium'] }, async () => {
     for (const store of ['auto', 'on'] as const) {
       const plain = await render('chains', 'gaussian-surface', store, Near, { distance: 200 });
       const one = await render('chains', 'gaussian-surface', store, Near, { distance: 200, painted: 1 });

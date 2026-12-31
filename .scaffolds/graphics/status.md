@@ -34,6 +34,7 @@ reviewed and merged on the integration branch, each at its last gate: the author
 | illumination of large models | the sphere raster draws what is traced and its thickness, that culled from behind; rays dimmed by the density grid behind what is in front; rays and steps by the GPU's time, the canvas waiting for it, one pixel in four in a turn on a small GPU; marks by the traced depth (`slice-26`) | `_spec/effects.md`, section 4, `_spec/sphere-raster.md`, section 4, `_spec/canvas.md`, section 1, `_spec/marking.md`, section 3; open items in `packages/graphics/TODO.md` |
 | views of part of a target | illumination, ambient occlusion and outlines as on a canvas of the view's size, stereo's eyes among them (`slice-17`) | `_spec/effects.md`, section 5; open items in `packages/graphics/TODO.md` |
 | environment light | the ambient light from a room built in, the skybox or panorama shown, or an image, by direction, mirrored by metal and gloss, on every lit material, with illumination and without; a panorama as the background (`slice-20`) | `_spec/environment.md`; open items in `packages/graphics/TODO.md` |
+| the package's tests | levels, picks and pipelines waited for, not slept for; a stepped clock where time is the subject; one sample an image unless asked; the WebGPU tests' full-size versions in a heavy job of their own; a view told late as quiet pending work (`slice-27`) | the root `AGENTS.md`, "Tests", `_spec/canvas.md`, section 1; open items in `packages/graphics/TODO.md` |
 | designs | the page store and its paged object, the sphere-raster pass, marking, text, the trackball, interaction picks: each as it stands | [design/README.md](design/README.md) |
 
 ## Covered and not covered
@@ -53,6 +54,7 @@ them), the package's `AGENTS.md` (none exists; the scaffold's pointer is the roo
 | `slice-4` (built; last gate) | the store's own transform (G6); interaction picks optional (G7); zoom about the pointer (G9); a value written each frame drawn that frame (G11) | `execution/slice-4/` |
 | `slice-5` (built; last gate) | marking's edges per object and through what is in front (G10): design first | `execution/slice-5/` |
 | `slice-6` (parked before Gate 0: notes) | the object's transform in named parts; a marker layer that counts its own writes; the store's update decided apart; a note on the boundary helper's `'ritter'` mode (core's): design first | `execution/slice-6/` |
+| `slice-27` (built; its last gate: the commit, CI's times) | the package's tests: green on Windows, their time without a GPU, no waits by the clock | `execution/slice-27/` |
 | `slice-7` (at Gate 0) | the canvas and its images as their settings say (G12–G17) | `execution/slice-7/` |
 
 Placed in other scaffolds, by their `status.md`: `@molstar/core`'s `slice-5` (C1 a Ritter mode of the boundary helper, C2 bytes across

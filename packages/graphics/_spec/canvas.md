@@ -144,6 +144,10 @@ takes from it.
   of a frame (illumination: its thickness by the backs of before, its input by the depth) takes the other's place, so
   both are new in every frame: a view at rest was drawn without end. A view read a few times only would rest too, but
   not find what changed after.
+- **What a moving view wants is told once a while, its last by a timer that is quiet work** (`createLateTell`: levels,
+  far targets, sticks). No frame waits for it, but `whenReady` brings it forward: the next cull asks for what that view
+  wants (`whenLevelsMade` and an image wait for that too). Why: untracked, nothing could wait for it: what read the view
+  after a move slept, or took the levels of the view before.
 - **A frame's jittered samples are culled as its unjittered view**, a camera's (`setJitterCullView`) and a stereo one's
   eyes, whose joint view stays (`StereoCamera.update`; a host's own view offset is no sample's, followed). Why: one cull
   for all of them, and a view that is another at every sample is never at rest: its levels were told and its samples

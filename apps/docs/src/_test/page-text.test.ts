@@ -2,6 +2,7 @@
  * Copyright (c) 2026 mol* contributors, licensed under MIT, See LICENSE file for more info.
  *
  * @author David Sehnal <david.sehnal@gmail.com>
+ * @author Alexander Rose <alexander.rose@weirdbyte.de>
  */
 
 import fs from 'node:fs';
@@ -14,7 +15,13 @@ const readme = (of: string) => fs.readFileSync(path.join(root, '../..', readmeFi
 const read = (file: string) => fs.readFileSync(path.join(root, 'node_modules', file), 'utf8');
 const pages = fs
   .globSync('src/content/docs/v[56]/**/*.{md,mdx}', { cwd: root })
-  .map((f) => [f, fs.readFileSync(path.join(root, f), 'utf8').replace(/^---\n[^]*?^---\n/m, '')] as const);
+  .map(
+    (f) =>
+      [
+        f.split(path.sep).join('/'),
+        fs.readFileSync(path.join(root, f), 'utf8').replace(/^---\n[^]*?^---\n/m, ''),
+      ] as const,
+  );
 
 describe('a page as Markdown', () => {
   it('has the code it quotes, and nothing of the site’s own', () => {

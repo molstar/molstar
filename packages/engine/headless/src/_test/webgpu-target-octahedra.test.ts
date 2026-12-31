@@ -86,7 +86,7 @@ function createRepresentation(graphics: WebGPUContext) {
 }
 
 describe.skipIf(!WebGPU.module)("targets' octahedra on WebGPU", () => {
-  it('returned where the representation is destroyed while its list is updated', async () => {
+  it('returned where the representation is destroyed while its list is updated', { tags: ['medium'] }, async () => {
     // its own context: the surfaces held counted to none, which files before may leave some of
     const plugin = await createWebGPUPlugin(DefaultPluginSpec(), { width: 16, height: 16 }, { own: true });
     try {

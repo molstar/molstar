@@ -6,7 +6,7 @@
  */
 
 import { until } from '@molstar/test-harness/wait';
-import { describe, expect, it, vi } from 'vitest';
+import { describe, expect, it, onTestFinished, vi } from 'vitest';
 import { Mat4, Vec3 } from '@molstar/core/math/linear-algebra';
 import { now } from '@molstar/core/util/now';
 import { ParamDefinition as PD } from '@molstar/core/util/param-definition';
@@ -18,6 +18,7 @@ import { ParticlesRegistry } from '@molstar/engine/particles-registry';
 import { PluginStateTransform, PluginStateObject as SO } from '@molstar/engine/state/objects';
 import { ParticlesRepresentation3D } from '@molstar/engine/state/transforms/particles/representation';
 import { ParticleTileSetFromList, ParticleTilesView } from '@molstar/engine/state/transforms/particles/tiles';
+import { watchRasterPixels } from './raster-pixels.js';
 import { createWebGPUPlugin } from './webgpu-plugin.js';
 import { WebGPU } from './webgpu-module.js';
 
@@ -108,6 +109,8 @@ describe.skipIf(!WebGPU.module)('a page store under a transform on WebGPU', () =
         await plugin.init();
         const canvas = plugin.canvas3d!;
         const graphics = canvas.graphics as WebGPUContext;
+        const pixels = watchRasterPixels(graphics);
+        onTestFinished(() => pixels.stop());
         const setRaster = (sphereRaster: 'off' | 'only' | 'on') =>
           canvas.setProps({
             cameraFog: { name: 'off', params: {} },
@@ -174,6 +177,7 @@ describe.skipIf(!WebGPU.module)('a page store under a transform on WebGPU', () =
             },
             { message: `the scaled list never drawn (${mode})` },
           );
+          if (mode !== 'off') expect(await pixels.count(), mode).toBeGreaterThan(100);
 
           // the list as it is placed by a scale (set before the list: kept by the store made again with it)
           repr.setState({ transform: scaled });
@@ -184,6 +188,7 @@ describe.skipIf(!WebGPU.module)('a page store under a transform on WebGPU', () =
             .commit();
           canvas.update(repr);
           const placed = await image();
+          if (mode !== 'off') expect(await pixels.count(), mode).toBeGreaterThan(100);
           // and not placed: a corner of the canvas, or past it
           repr.setState({ transform: Mat4.identity() });
           canvas.update(repr);

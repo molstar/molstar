@@ -2,6 +2,7 @@
  * Copyright (c) 2026 mol* contributors, licensed under MIT, See LICENSE file for more info.
  *
  * @author David Sehnal <david.sehnal@gmail.com>
+ * @author Alexander Rose <alexander.rose@weirdbyte.de>
  */
 
 import { readdirSync, readFileSync } from 'node:fs';
@@ -376,16 +377,17 @@ describe('a part’s code', () => {
 
   it('is named by its own module alone: any other import of it would put it in every start', () => {
     const src = join(import.meta.dirname, '../../..');
+    const own = join(src, 'features/canvas/parts');
     const files = (dir: string): string[] =>
       readdirSync(dir, { withFileTypes: true }).flatMap((e) => {
         const p = join(dir, e.name);
-        if (e.isDirectory()) return e.name === '_test' || p.endsWith('canvas/parts') ? [] : files(p);
+        if (e.isDirectory()) return e.name === '_test' || p === own ? [] : files(p);
         return p.endsWith('.ts') ? [p] : [];
       });
     const coded = new Set(
-      readdirSync(join(src, 'features/canvas/parts'))
+      readdirSync(own)
         .flatMap((n) => [
-          ...readFileSync(join(src, 'features/canvas/parts', n), 'utf8').matchAll(
+          ...readFileSync(join(own, n), 'utf8').matchAll(
             /^import (?!type )[^;]*? from '(@molstar\/graphics\/[^']+)'/gm,
           ),
         ])

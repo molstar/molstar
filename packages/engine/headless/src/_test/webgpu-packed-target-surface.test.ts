@@ -5,6 +5,7 @@
  */
 
 import { afterAll, beforeAll, describe, expect, it, vi } from 'vitest';
+import { until } from '@molstar/test-harness/wait';
 import { Vec3 } from '@molstar/core/math/linear-algebra';
 import { SyncRuntimeContext } from '@molstar/core/task/execution/synchronous';
 import { ParamDefinition as PD } from '@molstar/core/util/param-definition';
@@ -220,11 +221,10 @@ describe.skipIf(!WebGPU.module)("a particle target's surfaces of packed atoms on
       const uploads = made.mock.calls.length;
       late.tell([0, 1], [0, 0]);
       await late.whenMade();
-      await new Promise((resolve) => setTimeout(resolve, 100));
-      expect(begun).toHaveBeenCalled();
       // uploaded for the surface alone
-      expect(made.mock.calls.slice(uploads).map(([, label]) => label)).toContain('gathered atoms');
-      expect(live.size).toBe(0);
+      const isUploaded = () => made.mock.calls.slice(uploads).some(([, label]) => label === 'gathered atoms');
+      await until(() => isUploaded() && live.size === 0, { message: 'atoms not uploaded, or kept' });
+      expect(begun).toHaveBeenCalled();
     } finally {
       for (const list of lists) list.dispose();
       for (const member of members) destroyTargetGeometry(member.geometry);

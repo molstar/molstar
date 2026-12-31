@@ -212,8 +212,9 @@ and, for a particle target, of the copies near the view alone (`repr/particles/r
   an item's finer level before its coarser ones, till under the memory. A while before the view was last told, not
   before now: a still view tells once, and what it drew then it draws still; it is told again once after the while, for
   what it left.
-- **The waits are the wall clock's, in module values** (`LevelsOnDemandTimes`, `MergedWantsTimes`, `ArenaTimes`): a test
-  shortens them and sets them back, not options through every host: they are tuned, not configured.
+- **The waits are the wall clock's, in module values** (`LevelsOnDemandTimes`, `MergedWantsTimes`, `ArenaTimes`), not
+  options through every host: they are tuned, not configured. A test steps the clock past them; one about the levels'
+  own cooldown may set it (`LevelsOnDemandTimes`, writable for that), and sets it back.
 - **A want is of the view told last**: its distance that view's, dropped where no view told it for a while, so what a
   view passed on the way is not made before what it shows. A level is not let go while a finer one of the item is still
   to be made, and one whose coarser level is neither held nor wanted is dropped: no turn makes it.

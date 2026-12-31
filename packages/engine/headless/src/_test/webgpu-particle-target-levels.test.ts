@@ -13,6 +13,7 @@ import { Mat4, Vec3 } from '@molstar/core/math/linear-algebra';
 import { now } from '@molstar/core/util/now';
 import { ValueCell } from '@molstar/core/util/value-cell';
 import type { LodLevelsValue } from '@molstar/graphics/gl/renderable';
+import { MergedWantsTimes } from '@molstar/graphics/gl/renderable/merged-wants';
 import { AutoItemClass } from '@molstar/graphics/gl/compute/cell-cull';
 import { MergedCullerCounts } from '@molstar/graphics/gl/renderable/merged-culler';
 import { PagedShareCounts } from '@molstar/graphics/gl/renderable/merged-paged-culler';
@@ -23,13 +24,12 @@ import {
   GaussianSurfaceTargetGpuLevelGrids,
 } from '@molstar/graphics/repr/particles/representation/target/surface-gpu-levels';
 import { Particle, type ParticleList } from '@molstar/model/model/particles/particle-list';
+import { LevelsOnDemandTimes } from '@molstar/graphics/repr/levels-on-demand';
 import { WebGPU } from './webgpu-module.js';
 import {
   Size,
   Tolerance,
   Part,
-  RetellMs,
-  LetGoMs,
   createScene,
   getHeldSurfaces,
   getSurfaceCount,
@@ -37,17 +37,17 @@ import {
   covered,
   Coarsest,
   KeptGrids,
-  shortenWaits,
 } from './particle-target-scene.js';
 
-shortenWaits();
+/** past the time a level no view drew is let go after, and the turn it is let go in */
+const LetGoMs = LevelsOnDemandTimes.letGoCooldownMs + 100;
 
 describe.skipIf(!WebGPU.module)("a particle target's blob surface with levels of detail on WebGPU", () => {
   it(
     'draws a Gaussian surface target made on the GPU as the one made on the CPU',
     { tags: ['medium'] },
     async () => {
-      const { plugin, errors, draw } = await createScene(Part);
+      const { plugin, close, errors, draw } = await createScene(Part);
       try {
         const views = [2.5, 0.25];
         const structure = { quality: 'custom', resolution: 1, lodTolerance: 0 };
@@ -72,7 +72,7 @@ describe.skipIf(!WebGPU.module)("a particle target's blob surface with levels of
         }
         expect(errors).toEqual([]);
       } finally {
-        plugin.dispose();
+        await close();
       }
     },
     120_000,
@@ -81,17 +81,16 @@ describe.skipIf(!WebGPU.module)("a particle target's blob surface with levels of
     'makes the finer levels of a Gaussian surface target made on the GPU as a view comes near a copy',
     { tags: ['medium'] },
     async () => {
-      const { plugin, errors, draw } = await createScene();
+      const { plugin, close, errors, draw } = await createScene();
       try {
-        const gaussian = (structure: object, distances: number[], rounds = 1, pause = 0) =>
+        const gaussian = (structure: object, distances: number[], pause = 0) =>
           draw(
             { tryUseGpu: true, quality: 'custom', resolution: 1, ...structure },
             distances,
             {},
             [0],
             'gaussian-surface',
-            rounds,
-            pause,
+            { pause },
           );
         // (of another file's on the same device)
         const held = await getHeldSurfaces(plugin);
@@ -101,25 +100,25 @@ describe.skipIf(!WebGPU.module)("a particle target's blob surface with levels of
         const coarse = (await gaussian({ lodTolerance: 0, resolution: grids[grids.length - 1] }, [far, near])).images;
         const fine = (await gaussian({ lodTolerance: 0 }, [far, near])).images;
         // far: the coarsest level alone, each target's octahedron, no grid made
-        const off = await gaussian({ lodTolerance: Tolerance }, [far], 4);
+        const off = await gaussian({ lodTolerance: Tolerance }, [far]);
         expect(off.objects).toEqual(['texture-mesh']);
         expect(off.surfaces).toBe(1);
         // the copies a few pixels across: their octahedra from a pixel on (`lodFarPixels`), their grids before
         const leveled = { lodTolerance: Tolerance, lodFarPixels: 1 };
         // nearer: the levels of the nearest copy's distance on made (a surface each, drawn by the one object of every
         // copy), the copies near at the finer ones; far again as before
-        const { images, objects, surfaces } = await gaussian(leveled, [far, near, far], 6);
+        const { images, objects, surfaces } = await gaussian(leveled, [far, near, far]);
         expect(objects).toEqual(['texture-mesh']);
         expect(surfaces).toBeGreaterThan(1);
         expect(differing(images[1], coarse[1])).toBeGreaterThan(200);
         expect(differing(images[1], fine[1])).toBeLessThan(differing(coarse[1], fine[1]) / 2);
         expect(differing(images[2], images[0])).toBeLessThan(20);
         // over the memory to keep: the finer levels let go once no view drew them for a while, the image as before
-        const kept = await gaussian({ ...leveled, gaussianLodMemory: 0.001 }, [near, far], 6, LetGoMs + 300);
+        const kept = await gaussian({ ...leveled, gaussianLodMemory: 0.001 }, [near, far], LetGoMs);
         expect(kept.surfaces).toBe(1);
         expect(differing(kept.images[1], images[0])).toBeLessThan(20);
         // at a copy: every level made, the copy as at the finest grid alone
-        const at = await gaussian(leveled, [], 6);
+        const at = await gaussian(leveled, []);
         const atFine = await gaussian({ lodTolerance: 0 }, []);
         const atCoarse = await gaussian({ lodTolerance: 0, resolution: grids[grids.length - 1] }, []);
         expect(at.surfaces).toBe(KeptGrids + 1);
@@ -129,13 +128,13 @@ describe.skipIf(!WebGPU.module)("a particle target's blob surface with levels of
           differing(atCoarse.images[0], atFine.images[0]) / 4,
         );
         // with the quality by the targets' size: not to the finest grid
-        const auto = await gaussian({ ...leveled, quality: 'auto' }, [], 6);
+        const auto = await gaussian({ ...leveled, quality: 'auto' }, []);
         expect(auto.surfaces).toBe(KeptGrids - grids.indexOf(GaussianSurfaceTargetGpuAutoGrid) + 1);
         // every level's surface returned once its list is removed
         expect(await getHeldSurfaces(plugin)).toBe(held);
         expect(errors).toEqual([]);
       } finally {
-        plugin.dispose();
+        await close();
       }
     },
     120_000,
@@ -145,19 +144,14 @@ describe.skipIf(!WebGPU.module)("a particle target's blob surface with levels of
     'draws blob surface targets made on the GPU as the CPU ones, finer near, on the page store as off it',
     { tags: ['medium'] },
     async () => {
-      const { plugin, errors, draw } = await createScene();
+      const { plugin, close, errors, draw } = await createScene();
       try {
         const held = await getHeldSurfaces(plugin);
         const views = [8, 0.15];
-        const blob = (structure: object, params = {}, rounds = 1) =>
-          draw(
-            { quality: 'custom', resolution: 1, blobSize: 12, ...structure },
-            views,
-            params,
-            [0],
-            'blob-surface',
-            rounds,
-          );
+        const blob = (structure: object, params = {}) =>
+          draw({ quality: 'custom', resolution: 1, blobSize: 12, ...structure }, views, params, [0], 'blob-surface', {
+            samplesFrom: 8,
+          });
         // at one grid: the surface of the CPU's, but for its clusters (others to the atom) and its edges
         const cpu = await blob({ lodTolerance: 0, tryUseGpu: false });
         const gpu = await blob({ lodTolerance: 0, tryUseGpu: true });
@@ -170,18 +164,18 @@ describe.skipIf(!WebGPU.module)("a particle target's blob surface with levels of
         });
         // in levels: one object of every copy, its octahedra far, its finest grid near
         const leveled = { lodTolerance: Tolerance, tryUseGpu: true, lodFarPixels: 1 };
-        const off = await blob(leveled, {}, 6);
+        const off = await blob(leveled);
         expect(off.objects).toEqual(['texture-mesh']);
         expect(off.surfaces).toBeGreaterThan(1);
         expect(differing(off.images[1], gpu.images[1])).toBeLessThan(covered(gpu.images[1]) * 0.1);
-        const on = await blob(leveled, { pageStore: 'on' }, 6);
+        const on = await blob(leveled, { pageStore: 'on' });
         expect(on.objects).not.toContain('mesh');
         expect(Math.abs(covered(on.images[0]) - covered(off.images[0]))).toBeLessThan(covered(off.images[0]) * 0.1);
         expect(differing(on.images[1], off.images[1])).toBeLessThan(covered(off.images[1]) * 0.1);
         expect(await getHeldSurfaces(plugin)).toBe(held);
         expect(errors).toEqual([]);
       } finally {
-        plugin.dispose();
+        await close();
       }
     },
     120_000,
@@ -191,7 +185,7 @@ describe.skipIf(!WebGPU.module)("a particle target's blob surface with levels of
     'draws an untiled list of surfaces made on the GPU by the page store where it is on, as off it',
     { tags: ['medium'] },
     async () => {
-      const { plugin, errors, draw, picking, withTargets } = await createScene();
+      const { close, errors, draw, picking, withTargets } = await createScene();
       try {
         const gaussian = (params: object) =>
           draw(
@@ -200,7 +194,6 @@ describe.skipIf(!WebGPU.module)("a particle target's blob surface with levels of
             params,
             [0],
             'gaussian-surface',
-            6,
           );
         const off = await gaussian({});
         const on = await gaussian({ pageStore: 'on' });
@@ -233,7 +226,7 @@ describe.skipIf(!WebGPU.module)("a particle target's blob surface with levels of
         }
         expect(errors).toEqual([]);
       } finally {
-        plugin.dispose();
+        await close();
       }
     },
     120_000,
@@ -243,7 +236,7 @@ describe.skipIf(!WebGPU.module)("a particle target's blob surface with levels of
     'makes a finer level with the clip of now, a clip object moved since the coarsest was made',
     { tags: ['medium'] },
     async () => {
-      const { plugin, errors, draw } = await createScene();
+      const { close, errors, draw } = await createScene();
       try {
         // a plane far off the list (nothing cut), moved: the clip alone set on what is drawn then
         const clipAt = (x: number) => ({
@@ -266,18 +259,17 @@ describe.skipIf(!WebGPU.module)("a particle target's blob surface with levels of
           { clip: clipAt(-1e5) },
           [0],
           'gaussian-surface',
-          6,
-          0,
-          undefined,
-          async (representation, i) => {
-            clips.push(
-              representation.renderObjects.map(
-                (o) =>
-                  (o as { values: { clipObjects: { ref: { value: { position: number[] } } } } }).values.clipObjects.ref
-                    .value.position[0],
-              ),
-            );
-            if (i === 1) await representation.createOrUpdate({ clip: clipAt(-2e5) }).run();
+          {
+            onView: async (representation, i) => {
+              clips.push(
+                representation.renderObjects.map(
+                  (o) =>
+                    (o as { values: { clipObjects: { ref: { value: { position: number[] } } } } }).values.clipObjects
+                      .ref.value.position[0],
+                ),
+              );
+              if (i === 1) await representation.createOrUpdate({ clip: clipAt(-2e5) }).run();
+            },
           },
         );
         // far: the coarsest alone, of the clip it was made with; near: every level of the moved clip, the object's
@@ -286,7 +278,7 @@ describe.skipIf(!WebGPU.module)("a particle target's blob surface with levels of
         expect(clips[2]).toEqual([-2e5]);
         expect(errors).toEqual([]);
       } finally {
-        plugin.dispose();
+        await close();
       }
     },
     120_000,
@@ -296,7 +288,7 @@ describe.skipIf(!WebGPU.module)("a particle target's blob surface with levels of
     "makes a surface's levels as views want them by what the GPU culled, as by the CPU's search, at rest once made",
     { tags: ['medium'] },
     async () => {
-      const { plugin, errors, draw } = await createScene();
+      const { plugin, clock, close, errors, draw } = await createScene();
       const canvas = plugin.canvas3d!;
       try {
         const views = [8, 0.5, 0.15, 8];
@@ -310,32 +302,30 @@ describe.skipIf(!WebGPU.module)("a particle target's blob surface with levels of
             { gpuCulling },
             [0],
             'gaussian-surface',
-            6,
-            0,
-            undefined,
-            async (representation, i) => {
-              const objects = representation.renderObjects as GraphicsRenderObject[];
-              for (const o of objects) {
-                const { gpuCulling: culled } = o.values as { gpuCulling?: ValueCell<boolean> };
-                onGpu.add(!!culled?.ref.value);
-              }
-              if (i > 0) surfaces.push(getSurfaceCount(objects));
-              if (i !== 3) return;
-              // left alone in real time, longer than a view is told again after: no frame asked for
-              let frames = 0;
-              const sub = canvas.didDraw.subscribe(() => (frames += 1));
-              const run = async (ms: number) => {
-                const end = now() + ms;
-                while (now() < end) {
-                  canvas.tick(now(), { isSynchronous: true });
-                  await new Promise((resolve) => setTimeout(resolve, 10));
+            {
+              onView: async (representation, i) => {
+                const objects = representation.renderObjects as GraphicsRenderObject[];
+                for (const o of objects) {
+                  const { gpuCulling: culled } = o.values as { gpuCulling?: ValueCell<boolean> };
+                  onGpu.add(!!culled?.ref.value);
                 }
-              };
-              await run(10 * RetellMs);
-              frames = 0;
-              await run(10 * RetellMs);
-              idle = frames;
-              sub.unsubscribe();
+                if (i > 0) surfaces.push(getSurfaceCount(objects));
+                if (i !== 3) return;
+                // left alone, longer than a view is told again after: no frame asked for
+                let frames = 0;
+                const sub = canvas.didDraw.subscribe(() => (frames += 1));
+                const run = async (ms: number) => {
+                  for (let t = 0; t < ms; t += 10) {
+                    canvas.tick(now(), { isSynchronous: true });
+                    await clock.pass(10);
+                  }
+                };
+                await run(10 * MergedWantsTimes.retellMs);
+                frames = 0;
+                await run(10 * MergedWantsTimes.retellMs);
+                idle = frames;
+                sub.unsubscribe();
+              },
             },
           );
           return { surfaces, idle, images: drawn.images, onGpu: [...onGpu] };
@@ -353,7 +343,7 @@ describe.skipIf(!WebGPU.module)("a particle target's blob surface with levels of
         views.forEach((_, v) => expect(differing(read.images[v], searched.images[v])).toBeLessThan(50));
         expect(errors).toEqual([]);
       } finally {
-        plugin.dispose();
+        await close();
       }
     },
     120_000,
@@ -365,7 +355,7 @@ describe.skipIf(!WebGPU.module)("a particle target's blob surface with levels of
       tags: ['medium'],
     },
     async () => {
-      const { plugin, errors, draw, filled } = await createScene();
+      const { close, errors, draw, filled } = await createScene();
       try {
         // the copies a few pixels across: their octahedra from a pixel on (`lodFarPixels`), their grids before
         const structure = {
@@ -379,21 +369,13 @@ describe.skipIf(!WebGPU.module)("a particle target's blob surface with levels of
         // close enough for most copies in view at a finer level whatever their factor (`LevelSpread`)
         const near = 0.05;
         const counts: number[] = [];
-        const { images, surfaces } = await draw(
-          structure,
-          [far, near, near],
-          {},
-          [0],
-          'gaussian-surface',
-          6,
-          0,
-          undefined,
-          (representation, index) => {
+        const { images, surfaces } = await draw(structure, [far, near, near], {}, [0], 'gaussian-surface', {
+          onView: (representation, index) => {
             counts.push(getSurfaceCount(representation.renderObjects as GraphicsRenderObject[]));
             if (index === 0) representation.setLevelsHeld(true);
             if (index === 2) representation.setLevelsHeld(false);
           },
-        );
+        });
         // held, near the copies: no level made since (the coarser ones drawn in their place)
         expect(counts).toEqual([counts[0], counts[0], counts[0]]);
         expect(filled(images[1])).toBeGreaterThan(1000);
@@ -402,14 +384,14 @@ describe.skipIf(!WebGPU.module)("a particle target's blob surface with levels of
         expect(differing(images[2], images[1])).toBeGreaterThan(200);
         expect(errors).toEqual([]);
       } finally {
-        plugin.dispose();
+        await close();
       }
     },
     120_000,
   );
 
   it("is its far octahedron, and a mesh of its surface's levels once a view drew it near", async () => {
-    const { plugin, errors, draw } = await createScene();
+    const { close, errors, draw } = await createScene();
     try {
       // the far start nearer than by default (more pixels): the region of the near copies smaller than the list
       const { levels, images, objects, settled, counts } = await draw(
@@ -418,9 +400,7 @@ describe.skipIf(!WebGPU.module)("a particle target's blob surface with levels of
         {},
         [0],
         'blob-surface',
-        1,
-        0,
-        0,
+        { jump: 0 },
       );
       // far: its far octahedron alone, standing in before its far level (its own start)
       expect(levels.length).toBe(1);
@@ -437,12 +417,12 @@ describe.skipIf(!WebGPU.module)("a particle target's blob surface with levels of
       expect(covered(images[0])).toBeGreaterThan(0);
       expect(errors).toEqual([]);
     } finally {
-      plugin.dispose();
+      await close();
     }
   });
 
   it('lets its surface go again over its memory once no view drew it near for a while, its octahedron back', async () => {
-    const { plugin, errors, draw } = await createScene();
+    const { close, errors, draw } = await createScene();
     try {
       // a byte's memory: every surface made over it
       const { levels, objects, settled } = await draw(
@@ -451,12 +431,10 @@ describe.skipIf(!WebGPU.module)("a particle target's blob surface with levels of
         {},
         [0],
         'blob-surface',
-        1,
-        0,
-        0,
-        undefined,
-        // far enough out for no copy drawn near
-        40,
+        {
+          jump: 0,
+          leave: 40, // far enough out for no copy drawn near
+        },
       );
       expect(settled).toBeDefined();
       // back far: its surface let go, its octahedron standing in again (in place)
@@ -464,12 +442,12 @@ describe.skipIf(!WebGPU.module)("a particle target's blob surface with levels of
       expect(levels[0][0][2]).toBeGreaterThan(0);
       expect(errors).toEqual([]);
     } finally {
-      plugin.dispose();
+      await close();
     }
   });
 
   it('draws a Gaussian surface target at the level of its distance', { tags: ['medium'] }, async () => {
-    const { plugin, errors, draw } = await createScene(Part);
+    const { close, errors, draw } = await createScene(Part);
     try {
       const gaussian = (structure: object, distances: number[]) =>
         draw({ tryUseGpu: false, ...structure }, distances, {}, [0], 'gaussian-surface');
@@ -489,12 +467,12 @@ describe.skipIf(!WebGPU.module)("a particle target's blob surface with levels of
       expect(differing(images[1], fine[1])).toBeLessThan(differing(coarse[1], fine[1]));
       expect(errors).toEqual([]);
     } finally {
-      plugin.dispose();
+      await close();
     }
   });
 
   it('draws a molecular surface target at the level of its distance', { tags: ['medium'] }, async () => {
-    const { plugin, errors, draw } = await createScene(Part);
+    const { close, errors, draw } = await createScene(Part);
     try {
       const molecular = (structure: object, distances: number[]) =>
         draw(
@@ -520,7 +498,7 @@ describe.skipIf(!WebGPU.module)("a particle target's blob surface with levels of
       expect(differing(images[0], fine[0])).toBeGreaterThan(0);
       expect(errors).toEqual([]);
     } finally {
-      plugin.dispose();
+      await close();
     }
   });
 
@@ -531,8 +509,8 @@ describe.skipIf(!WebGPU.module)("a particle target's blob surface with levels of
       type Scene = Awaited<ReturnType<typeof createScene>>;
       const surface =
         ({ draw }: Scene) =>
-        (structure: object, distances: number[], rounds = 1) =>
-          draw({ quality: 'custom', resolution: 1, ...structure }, distances, {}, [0], 'molecular-surface', rounds);
+        (structure: object, distances: number[]) =>
+          draw({ quality: 'custom', resolution: 1, ...structure }, distances, {}, [0], 'molecular-surface');
       // made two ways, on a part of the list: the CPU's mesh at every copy is most of a frame
       const part = await createScene(Part);
       try {
@@ -556,11 +534,11 @@ describe.skipIf(!WebGPU.module)("a particle target's blob surface with levels of
         });
         expect(part.errors).toEqual([]);
       } finally {
-        part.plugin.dispose();
+        await part.close();
       }
       // the levels on the whole list: which of them a view makes goes by the copies around it
       const scene = await createScene();
-      const { plugin, errors } = scene;
+      const { close, errors } = scene;
       try {
         const molecular = surface(scene);
         const far = 8;
@@ -573,12 +551,12 @@ describe.skipIf(!WebGPU.module)("a particle target's blob surface with levels of
         // the coarsest grid still a surface of the target
         expect(covered(coarse[0])).toBeGreaterThan(covered(fine[0]) * 0.5);
         // far, the copies under a pixel across: their octahedra alone (the coarsest level), no grid made
-        const off = await molecular({ lodTolerance: Tolerance, lodFarPixels: 1 }, [far], 4);
+        const off = await molecular({ lodTolerance: Tolerance, lodFarPixels: 1 }, [far]);
         expect(off.objects).toEqual(['texture-mesh']);
         expect(off.surfaces).toBe(1);
         expect(covered(off.images[0])).toBeGreaterThan(0);
         // at a copy: every level made, the copy as at the finest grid alone
-        const at = await molecular({ lodTolerance: Tolerance, lodFarPixels: 1 }, [], 6);
+        const at = await molecular({ lodTolerance: Tolerance, lodFarPixels: 1 }, []);
         const atFine = await molecular({ lodTolerance: 0 }, []);
         const atCoarse = await molecular({ lodTolerance: 0, resolution: grids[grids.length - 1] }, []);
         expect(at.surfaces).toBe(KeptGrids + 1);
@@ -587,7 +565,7 @@ describe.skipIf(!WebGPU.module)("a particle target's blob surface with levels of
         );
         expect(errors).toEqual([]);
       } finally {
-        plugin.dispose();
+        await close();
       }
     },
     120_000,
@@ -597,7 +575,7 @@ describe.skipIf(!WebGPU.module)("a particle target's blob surface with levels of
     'makes a finer level of the copies near the view alone, of others as the view moves on: a copy as from there alone',
     { tags: ['medium'] },
     async () => {
-      const { plugin, errors, draw, list, filled } = await createScene();
+      const { close, errors, draw, list, filled } = await createScene();
       try {
         const count = list.cell!.obj!.data.count;
         const gaussian = (particles: number[], jump?: number) =>
@@ -607,9 +585,7 @@ describe.skipIf(!WebGPU.module)("a particle target's blob surface with levels of
             {},
             particles,
             'gaussian-surface',
-            8,
-            0,
-            jump,
+            { jump },
           );
         // from inside a copy, then from inside others (the last far off the first)
         const views = [0, Math.floor(count / 2), count - 1];
@@ -635,7 +611,7 @@ describe.skipIf(!WebGPU.module)("a particle target's blob surface with levels of
         expect(filled(jumped.first!)).toBeGreaterThan(filled(jumped.settled!) * 0.9);
         expect(errors).toEqual([]);
       } finally {
-        plugin.dispose();
+        await close();
       }
     },
     120_000,
@@ -647,7 +623,7 @@ describe.skipIf(!WebGPU.module)("a particle target's blob surface with levels of
     async () => {
       // (a surface made on the GPU is often in the image without the wait too: the image is drawn again while the work
       // a render started is pending, the extraction among it)
-      const { plugin, errors, atOnce, list } = await createScene();
+      const { close, errors, atOnce, list } = await createScene();
       try {
         const particle = Math.floor(list.cell!.obj!.data.count / 2);
         const structure = { quality: 'custom', resolution: 1, lodTolerance: Tolerance, tryUseGpu: true };
@@ -658,14 +634,14 @@ describe.skipIf(!WebGPU.module)("a particle target's blob surface with levels of
         expect(differing(waited.first, waited.settled)).toBeLessThan(drawn * 0.02);
         expect(errors).toEqual([]);
       } finally {
-        plugin.dispose();
+        await close();
       }
     },
     120_000,
   );
 
   it('draws the same with larger surfaces drawn together by size, none made again', { tags: ['medium'] }, async () => {
-    const { plugin, errors, draw } = await createScene();
+    const { close, errors, draw } = await createScene();
     try {
       const read = (objects: readonly GraphicsRenderObject[]) =>
         objects
@@ -686,13 +662,12 @@ describe.skipIf(!WebGPU.module)("a particle target's blob surface with levels of
         {},
         particles,
         'gaussian-surface',
-        6,
-        0,
-        undefined,
-        async (representation, index, update) => {
-          // the view before as it was drawn, then another limit
-          if (index > 0) at.push(read(representation.renderObjects as GraphicsRenderObject[]));
-          if (index > 0) await update({ lodClassTriangles: [2048, 0, 128, 'auto'][index - 1] });
+        {
+          onView: async (representation, index, update) => {
+            // the view before as it was drawn, then another limit
+            if (index > 0) at.push(read(representation.renderObjects as GraphicsRenderObject[]));
+            if (index > 0) await update({ lodClassTriangles: [2048, 0, 128, 'auto'][index - 1] });
+          },
         },
       );
       expect(at.map((a) => [...new Set(a.map((m) => m.classTriangles))])).toEqual([['auto'], [2048], [0], [128]]);
@@ -702,14 +677,14 @@ describe.skipIf(!WebGPU.module)("a particle target's blob surface with levels of
       expect(images[0].some((v, k) => k % 4 === 0 && v < 250)).toBe(true);
       expect(errors).toEqual([]);
     } finally {
-      plugin.dispose();
+      await close();
     }
   });
 
   it('draws the same on the page store with its small surfaces drawn together by size', {
     tags: ['medium'],
   }, async () => {
-    const { plugin, errors, draw } = await createScene();
+    const { close, errors, draw } = await createScene();
     try {
       const at = async (lodClassTriangles: number) => {
         let classed = 0;
@@ -719,12 +694,11 @@ describe.skipIf(!WebGPU.module)("a particle target's blob surface with levels of
           { pageStore: 'on' },
           [0],
           'gaussian-surface',
-          6,
-          0,
-          undefined,
-          (_, index) => {
-            // the stages of the first view's rows, settled, drawn by class
-            if (index === 1) classed = PagedShareCounts.classed;
+          {
+            onView: (_, index) => {
+              // the stages of the first view's rows, settled, drawn by class
+              if (index === 1) classed = PagedShareCounts.classed;
+            },
           },
         );
         return { image: images[1], classed };
@@ -738,22 +712,25 @@ describe.skipIf(!WebGPU.module)("a particle target's blob surface with levels of
       expect(alone.image.some((v, k) => k % 4 === 0 && v < 250)).toBe(true);
       expect(errors).toEqual([]);
     } finally {
-      plugin.dispose();
+      await close();
     }
   });
 
   it('draws the same on the page store and off it with its spheres drawn together by size', {
     tags: ['medium'],
   }, async () => {
-    const { plugin, errors, draw } = await createScene();
+    const { close, errors, draw } = await createScene();
     const before = AutoItemClass.members;
     try {
       const at = async (classes: boolean, params: { pageStore: string }) => {
         // of too few members for classes, but where they are lowered
         AutoItemClass.members = classes ? 1 : before;
         let classed = 0;
-        const { images } = await draw({}, [3, 3], params, [0], 'spacefill', 6, 0, undefined, (_, index) => {
-          if (index === 1) classed = params.pageStore === 'on' ? PagedShareCounts.classed : MergedCullerCounts.classes;
+        const { images } = await draw({}, [3, 3], params, [0], 'spacefill', {
+          onView: (_, index) => {
+            if (index === 1)
+              classed = params.pageStore === 'on' ? PagedShareCounts.classed : MergedCullerCounts.classes;
+          },
         });
         return { image: images[1], classed };
       };
@@ -771,14 +748,14 @@ describe.skipIf(!WebGPU.module)("a particle target's blob surface with levels of
       expect(errors).toEqual([]);
     } finally {
       AutoItemClass.members = before;
-      plugin.dispose();
+      await close();
     }
   });
 
   it('draws the same on the page store and off it with its tubes drawn together by size', {
     tags: ['medium'],
   }, async () => {
-    const { plugin, errors, draw, useMirrored } = await createScene();
+    const { close, errors, draw, useMirrored } = await createScene();
     // two targets, the second's trace shorter: a copy's points from its own target's first
     await useMirrored();
     const before = AutoItemClass.members;
@@ -787,8 +764,11 @@ describe.skipIf(!WebGPU.module)("a particle target's blob surface with levels of
         // of too few members for classes, but where they are lowered
         AutoItemClass.members = classes ? 1 : before;
         let classed = 0;
-        const { images } = await draw({}, [3, 3], params, [0], 'cartoon', 6, 0, undefined, (_, index) => {
-          if (index === 1) classed = params.pageStore === 'on' ? PagedShareCounts.classed : MergedCullerCounts.classes;
+        const { images } = await draw({}, [3, 3], params, [0], 'cartoon', {
+          onView: (_, index) => {
+            if (index === 1)
+              classed = params.pageStore === 'on' ? PagedShareCounts.classed : MergedCullerCounts.classes;
+          },
         });
         return { image: images[1], classed };
       };
@@ -805,13 +785,13 @@ describe.skipIf(!WebGPU.module)("a particle target's blob surface with levels of
       expect(errors).toEqual([]);
     } finally {
       AutoItemClass.members = before;
-      plugin.dispose();
+      await close();
     }
   });
 
   it('lets go of the finer levels a lowered quality no longer makes', { tags: ['medium'] }, async () => {
     // a view inside a copy makes every level: the whole list
-    const { plugin, errors, draw } = await createScene();
+    const { close, errors, draw } = await createScene();
     try {
       const grids = GaussianSurfaceTargetGpuLevelGrids;
       let before: number | undefined;
@@ -822,13 +802,12 @@ describe.skipIf(!WebGPU.module)("a particle target's blob surface with levels of
         {},
         [0, 0],
         'gaussian-surface',
-        6,
-        0,
-        undefined,
-        async (representation, index, update) => {
-          if (index !== 1) return;
-          before = getSurfaceCount(representation.renderObjects as GraphicsRenderObject[]);
-          await update({ resolution: grids[2] });
+        {
+          onView: async (representation, index, update) => {
+            if (index !== 1) return;
+            before = getSurfaceCount(representation.renderObjects as GraphicsRenderObject[]);
+            await update({ resolution: grids[2] });
+          },
         },
       );
       // a level a surface: every level and the octahedra, then those from the new finest on
@@ -836,7 +815,7 @@ describe.skipIf(!WebGPU.module)("a particle target's blob surface with levels of
       expect(surfaces).toBe(KeptGrids - 2 + 1);
       expect(errors).toEqual([]);
     } finally {
-      plugin.dispose();
+      await close();
     }
   });
 
@@ -844,7 +823,7 @@ describe.skipIf(!WebGPU.module)("a particle target's blob surface with levels of
     'has no level finer than its quality makes, on the page store and off it: drawn as made so by a change of it',
     { tags: ['medium'] },
     async () => {
-      const { plugin, errors, draw } = await createScene();
+      const { close, errors, draw } = await createScene();
       try {
         const grids = GaussianSurfaceTargetGpuLevelGrids;
         const read = (objects: readonly GraphicsRenderObject[]) => {
@@ -867,12 +846,11 @@ describe.skipIf(!WebGPU.module)("a particle target's blob surface with levels of
               params,
               qualities.map(() => 0),
               'gaussian-surface',
-              6,
-              0,
-              undefined,
-              async (representation, index, update) => {
-                if (index > 0) await update(qualities[index]);
-                levels.push(read(representation.renderObjects as GraphicsRenderObject[]));
+              {
+                onView: async (representation, index, update) => {
+                  if (index > 0) await update(qualities[index]);
+                  levels.push(read(representation.renderObjects as GraphicsRenderObject[]));
+                },
               },
             );
           // the grids from the quality's on and the octahedra
@@ -889,19 +867,19 @@ describe.skipIf(!WebGPU.module)("a particle target's blob surface with levels of
         }
         expect(errors).toEqual([]);
       } finally {
-        plugin.dispose();
+        await close();
       }
     },
     120_000,
   );
 
   it('makes a surface that had no room beside its octahedron again once there is', { tags: ['medium'] }, async () => {
-    const { plugin, errors, draw } = await createScene(Part);
+    const { plugin, close, errors, draw } = await createScene(Part);
     try {
       const { compute } = plugin.canvas3d!.graphics as GraphicsContext;
       const structure = { quality: 'custom', resolution: 1, lodTolerance: Tolerance, tryUseGpu: true };
       const run = (distances: number[], onView?: (index: number) => void) =>
-        draw(structure, distances, {}, undefined, 'gaussian-surface', 6, 0, undefined, (_, i) => onView?.(i));
+        draw(structure, distances, {}, undefined, 'gaussian-surface', { onView: (_, i) => onView?.(i) });
       // far: nothing finer than the octahedra made
       await run([20]);
       const [far, near] = (await run([20, 0.2])).images;
@@ -909,6 +887,9 @@ describe.skipIf(!WebGPU.module)("a particle target's blob surface with levels of
       const full = 2 ** 30;
       let blocked: { reserved: number; maxPages: number }[] = [];
       const held: number[] = [];
+      const getHeld = () => getVertexArenas(compute!).reduce((n, arena) => n + arena.surfaces, 0);
+      // (others' in the worker's context)
+      const before = getHeld();
       const { images } = await run([20, 0.2, 0.2], (i) => {
         if (i === 1) {
           blocked = [...getVertexArenas(compute!)];
@@ -917,7 +898,7 @@ describe.skipIf(!WebGPU.module)("a particle target's blob surface with levels of
             arena.maxPages -= full;
           }
         } else if (i === 2) {
-          held.push(getVertexArenas(compute!).reduce((n, arena) => n + arena.surfaces, 0));
+          held.push(getHeld() - before);
           for (const arena of blocked) {
             arena.reserved -= full;
             arena.maxPages += full;
@@ -930,7 +911,7 @@ describe.skipIf(!WebGPU.module)("a particle target's blob surface with levels of
       expect(differing(images[2], near)).toBe(0);
       expect(errors).toEqual([]);
     } finally {
-      plugin.dispose();
+      await close();
     }
   });
 
@@ -938,24 +919,24 @@ describe.skipIf(!WebGPU.module)("a particle target's blob surface with levels of
     'draws the octahedron over the range of a grid the surface is empty at, on the page store and off it',
     { tags: ['medium'] },
     async () => {
-      const { plugin, errors, draw, useCorners, filled } = await createScene(Part);
+      const { plugin, close, errors, draw, useCorners, filled } = await createScene(Part);
       try {
         // as thick as the coarsest grid, of points too far apart for a surface at it
         await useCorners(80);
         for (const params of [{}, { pageStore: 'on' }]) {
           const label = JSON.stringify(params);
           const held: number[] = [];
+          const before = await getHeldSurfaces(plugin);
           const { images } = await draw(
             { lodTolerance: 4, lodFarPixels: 1, tryUseGpu: true },
             [1.5, 0.75],
             params,
             undefined,
             'gaussian-surface',
-            6,
-            0,
-            undefined,
-            async () => {
-              held.push(await getHeldSurfaces(plugin));
+            {
+              onView: async () => {
+                held.push((await getHeldSurfaces(plugin)) - before);
+              },
             },
           );
           // a surface made beside the octahedron
@@ -964,7 +945,7 @@ describe.skipIf(!WebGPU.module)("a particle target's blob surface with levels of
         }
         expect(errors).toEqual([]);
       } finally {
-        plugin.dispose();
+        await close();
       }
     },
     120_000,
@@ -977,7 +958,7 @@ describe.skipIf(!WebGPU.module)("a particle target's blob surface with levels of
     },
     async () => {
       // a copy's frames while its target's levels are made again: a part of the list around it
-      const { plugin, errors, updating } = await createScene(30);
+      const { plugin, close, errors, updating } = await createScene(30);
       try {
         const held = await getHeldSurfaces(plugin);
         const gpu = { quality: 'custom', resolution: 1, lodTolerance: Tolerance, tryUseGpu: true };
@@ -1005,14 +986,14 @@ describe.skipIf(!WebGPU.module)("a particle target's blob surface with levels of
         }
         expect(errors).toEqual([]);
       } finally {
-        plugin.dispose();
+        await close();
       }
     },
     120_000,
   );
 
   it('caps the copy the near plane cuts, with levels as without', { tags: ['medium'] }, async () => {
-    const { plugin, errors, draw } = await createScene();
+    const { close, errors, draw } = await createScene();
     try {
       // merged and culled on the GPU, as a list of many targets: the cap drawn by the copies the cull draws
       const merged = { gpuCulling: true };
@@ -1029,12 +1010,12 @@ describe.skipIf(!WebGPU.module)("a particle target's blob surface with levels of
       expect(differing(byCut, solid)).toBe(0);
       expect(errors).toEqual([]);
     } finally {
-      plugin.dispose();
+      await close();
     }
   });
 
   it('caps the copies cut as the view moves, by draw lists as without', { tags: ['medium'] }, async () => {
-    const { plugin, errors, frames } = await createScene();
+    const { close, errors, frames } = await createScene();
     try {
       const merged = { gpuCulling: true };
       const levels = { lodTolerance: Tolerance, solidInterior: true };
@@ -1049,14 +1030,14 @@ describe.skipIf(!WebGPU.module)("a particle target's blob surface with levels of
       }
       expect(errors).toEqual([]);
     } finally {
-      plugin.dispose();
+      await close();
     }
   });
 
   it("draws a copy at the level of its distance: far ones at the coarsest grid's, near ones finer", {
     tags: ['medium'],
   }, async () => {
-    const { plugin, errors, draw } = await createScene();
+    const { close, errors, draw } = await createScene();
     try {
       // from the list's middle (copies at every level) and from three radii off (all at the coarsest)
       const views = [0.3, 3];
@@ -1087,17 +1068,9 @@ describe.skipIf(!WebGPU.module)("a particle target's blob surface with levels of
           }
         }
       };
-      const forced = await draw(
-        { tryUseGpu: false, lodTolerance: Tolerance },
-        [3],
-        {},
-        [0],
-        'blob-surface',
-        1,
-        0,
-        undefined,
-        (r) => forceCoarsest(r),
-      );
+      const forced = await draw({ tryUseGpu: false, lodTolerance: Tolerance }, [3], {}, [0], 'blob-surface', {
+        onView: (r) => forceCoarsest(r),
+      });
       expect(differing(leveled.images[1], forced.images[0])).toBeLessThan(apart / 20);
       // its offset: as large on screen as the finest, the coarsest grid alone not
       const size = (image: number[]) => covered(image) / covered(plain.images[1]);
@@ -1111,7 +1084,7 @@ describe.skipIf(!WebGPU.module)("a particle target's blob surface with levels of
       expect(differing(leveled.images[0], plain.images[0])).toBeGreaterThan(0);
       expect(errors).toEqual([]);
     } finally {
-      plugin.dispose();
+      await close();
     }
   });
 });

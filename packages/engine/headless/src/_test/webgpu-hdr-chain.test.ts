@@ -216,6 +216,7 @@ describe.skipIf(!WebGPU.module)('the HDR colour chain on WebGPU', () => {
   });
 
   it('keeps the traced light above 1 under illumination: rolled off by tone mapping, not clipped', {
+    tags: ['medium'],
     timeout: 60_000,
   }, async () => {
     const { graphics, passes, frame, screen, dispose } = await setup();
@@ -359,6 +360,7 @@ describe.skipIf(!WebGPU.module)('the HDR colour chain on WebGPU', () => {
   });
 
   it('shows the light above 1 in the extended range, to the drawing buffer; exports and reads standard', {
+    tags: ['medium'],
     timeout: 60_000,
   }, async () => {
     const { plugin, graphics, passes, frame, screen, dispose } = await setup();

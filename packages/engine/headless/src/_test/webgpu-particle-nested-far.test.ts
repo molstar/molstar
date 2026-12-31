@@ -28,6 +28,7 @@ import { ParticlesRepresentation3D } from '@molstar/engine/state/transforms/part
 import { createList, createNestedGrid, GridSite } from './target-sheet.js';
 import { createWebGPUPlugin } from './webgpu-plugin.js';
 import { WebGPU } from './webgpu-module.js';
+import { identifyRead } from './settled-view.js';
 
 // A list with templates' far copies (`ParticleNesting.getTemplateLevels`): a copy whose template's particles are a few
 // pixels apart drawn at a coarse level (a sample, larger), chosen on the GPU by its distance; near, its template whole.
@@ -271,12 +272,8 @@ describe.skipIf(!WebGPU.module)("a list with templates' far copies on WebGPU", (
         let picked: { top: number; local: number } | undefined;
         for (let y = 2; y < Size && !picked; y += 3) {
           for (let x = 2; x < Size && !picked; x += 3) {
-            let hit = canvas.identify(Vec2.create(x, y));
-            for (let i = 0; i < 50 && hit === 'pending'; ++i) {
-              await new Promise((resolve) => setTimeout(resolve, 10));
-              hit = canvas.identify(Vec2.create(x, y));
-            }
-            if (!hit || hit === 'pending') continue;
+            const hit = await identifyRead(canvas, Vec2.create(x, y));
+            if (!hit) continue;
             const loci = r.getLoci(hit.id) as Particle.Loci;
             if (!Particle.isLoci(loci) || !loci.partial) continue;
             const top = loci.partial.tops[0];
