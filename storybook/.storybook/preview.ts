@@ -26,6 +26,7 @@ const preview: Preview = {
             'A lesson about vitamin A, one request at a time',
             'Send it, or put it on the web',
             'Only what the app needs',
+            'Your own data beside a structure',
             'More examples',
             ['Places in a protein', 'A story in steps'],
           ],
@@ -35,12 +36,19 @@ const preview: Preview = {
             'Viewer',
             [
               'Docs',
-              ['Introduction', 'Principles', 'Features', 'Concepts', 'Extending', 'Embedding', 'Performance'],
+              ['Introduction', 'Principles', 'Features', 'Concepts', 'Extending', 'Embedding', 'Size', 'Performance'],
               'Design',
             ],
             // the ways to embed, the smallest first
             'Embedding',
-            ['Canvas alone', 'The viewer in a page', 'Fewer tabs', 'Your own panel', 'Your own look'],
+            [
+              'Canvas alone',
+              'The viewer in a page',
+              'Fewer tabs',
+              'Only what you use',
+              'Your own panel',
+              'Your own look',
+            ],
           ],
           // Seq*: the docs pages first (in reading order), then the design pages
           'Seq*',

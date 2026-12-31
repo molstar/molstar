@@ -19,7 +19,6 @@ import {
   AddressingProvider,
   type Archive,
   archiveReader,
-  BuiltInRenderRegistry,
   checkSeqSpec,
   createSeqSpec,
   createSeqViewer,
@@ -28,6 +27,7 @@ import {
   type EditRunOptions,
   type EditStep,
   HoverProvider,
+  LettersRegistry,
   linkStructure,
   MotionPart,
   NavigateProvider,
@@ -56,6 +56,7 @@ import { codeMessage } from '../../reporting/codes.js';
 import { codedError } from '../../reporting/errors.js';
 import { policyReader } from '../../security/assets.js';
 import { pickingLevel, pickTarget } from '../../selection/pick.js';
+import type { StructIssue } from '../../reporting/log.js';
 import type { StructFeatureContext } from '../../spec.js';
 import { formatsOf } from '../data-loads/index.js';
 import { addressName, readScopeOf, securityPartOf } from '../security/index.js';
@@ -72,6 +73,8 @@ import { defaultBand, type SequenceBand } from './band.js';
 import { NumberingWords } from '../../selection/words.js';
 import { bandCells, bandWhere, trackCells } from './cells.js';
 import { BandBindings, BandSelect } from './clicks.js';
+import { drawnWith, isLazySequencePart, type AnySequencePart, partsOf, type SequencePart } from './part.js';
+import { SequencePartLoading } from './part-loading.js';
 import { structureSide, untellFocus } from './structure-side.js';
 import { type Described, editsAfter, sameComplex, sameUnits, unitsOf, withEdits } from './description.js';
 import { identityOf } from '../../selection/identity.js';
@@ -135,6 +138,10 @@ export class SequenceRuntime {
   #stored: BandEdits | undefined;
   /** The tracks with data: their layers, reads and failures, and how they follow the structure. */
   readonly #tracks: TrackRuntime;
+  /** The composition's lazy parts (plugin › Sequence › Parts). */
+  readonly #parts: SequencePartLoading;
+  /** The names said to be missing, once each. */
+  readonly #missed = new Set<string>();
   readonly #offs: (() => void)[] = [];
   #disposed = false;
 
@@ -145,6 +152,7 @@ export class SequenceRuntime {
     state: SequenceState,
     bump: () => void,
     changeEdits: (s: EditedStructure, edits: BandEdits) => void,
+    parts: readonly AnySequencePart[],
   ) {
     this.#changeEdits = changeEdits;
     this.#ctx = ctx;
@@ -183,7 +191,9 @@ export class SequenceRuntime {
     // the headless composition (plugin › Sequence, Viewer): the seq runtime and the core's layer types, the models'
     // behaviors and the editing commands; no UI, no story; its jumps ease with the camera's; the plugin's stack
     this.viewer = createSeqViewer({
-      registry: [{ kind: 'format-runtime', runtime: SeqRuntime }, ...BuiltInRenderRegistry],
+      registry: [{ kind: 'format-runtime', runtime: SeqRuntime }, ...LettersRegistry],
+      // the composition's parts past the band's own (plugin › Sequence › Parts); its lazy ones join as a spec asks
+      extensions: parts.filter((p): p is SequencePart => !isLazySequencePart(p)),
       behaviors: [
         { provider: HoverProvider },
         { provider: NavigateProvider },
@@ -220,6 +230,9 @@ export class SequenceRuntime {
         [viewerItem('view.keys'), { 'selection.clear': [], 'lens.close': [] }],
       ],
     });
+    this.#parts = new SequencePartLoading(parts.filter(isLazySequencePart), (p) => this.viewer.extend(p));
+    // what a change of the spec asks for (an edit, an extension's track), drawn when it is there
+    this.#offs.push(this.viewer.spec.root.listen((root) => this.#partsFor(root)));
     this.viewer.hostReducedMotion = () =>
       (ctx.settings.device as { reducedMotion?: boolean } | undefined)?.reducedMotion === true;
     // the link follows its structure: a frame rebinds the table, a new structure builds one, a structure gone unlinks
@@ -524,6 +537,43 @@ export class SequenceRuntime {
     this.viewer.setRulerNumbering(author ? NumberingWords.auth : undefined);
   }
 
+  // ---- the parts (plugin › Sequence › Parts) ----
+
+  #partsFor(root: Node) {
+    // a load of the plugin's own that says what is missing in its result: not twice
+    if (this.#loadsSpec) return;
+    const missing = this.#missing(root, this.#missed);
+    if (missing) this.#ctx.report(missing);
+    const ready = this.#parts.ready(root, false);
+    if (!ready) return;
+    this.#loading++;
+    void ready
+      .then((failed) => {
+        if (!this.#disposed) for (const issue of failed) this.#ctx.report(issue);
+      })
+      .finally(() => this.#loading--);
+  }
+
+  /** While `loadSvs` sets its root. */
+  #loadsSpec = false;
+
+  /** What a spec asks for that no part of the composition draws, those in `said` left out (and added). */
+  #missing(root: Node, said?: Set<string>): StructIssue | undefined {
+    const { types, layouts } = this.viewer.context;
+    const asked = drawnWith(root);
+    const known = (name: string, params: Record<string, string>) =>
+      // one on its way, or that failed to load, is said by its own issue
+      partsOf({ kind: 'spec', children: [{ kind: 'layer', params }] }, this.#parts.parts).length > 0 || said?.has(name);
+    const names = [
+      ...[...asked.layers].filter((type) => !types[type] && !known(type, { type })),
+      ...[...asked.layouts].filter((layout) => !layouts[layout] && !known(layout, { type: layout })),
+    ];
+    if (!names.length) return undefined;
+    for (const n of names) said?.add(n);
+    const code = 'struct.sequence.part-missing';
+    return { code, severity: 'warning', message: codeMessage(code, { names: [...new Set(names)].join(', ') }) };
+  }
+
   // ---- SeqViewSpec (plugin › Sequence, Loading) ----
 
   async loadSvs(args: LoadSvsArgs, run: { signal: AbortSignal; options: StructRunOptions; assets?: AssetManager }) {
@@ -573,6 +623,8 @@ export class SequenceRuntime {
           { file: label, signal: run.signal },
         );
       }
+      // the parts it is drawn with first: never drawn without them for a moment
+      const partIssues = (await this.#parts.ready(root, true)) ?? [];
       // set before the root, whose sources open with it; a failure after restores the checkpoint's (the level's)
       this.#setDocument(archive ? { archive, scope: reads } : { scope: reads });
       // a show in flight sets nothing after this root (`#shown`)
@@ -581,14 +633,26 @@ export class SequenceRuntime {
       this.#described = undefined;
       this.#unlink();
       // in the load's run: the root a commit of this step, never a change outside the history
-      await this.#quietly(() => this.viewer.load(root));
-      // the spec's issues are the load's (F-LOAD-8)
-      issues = [...checkSeqSpec(root), ...this.viewer.modelIssues.value].map((i) => ({
+      await this.#quietly(() => {
+        this.#loadsSpec = true;
+        try {
+          return this.viewer.load(root);
+        } finally {
+          this.#loadsSpec = false;
+        }
+      });
+      const missing = this.#missing(root);
+      if (missing) partIssues.push(missing);
+      // the spec's issues are the load's (F-LOAD-8), its sources' that did not open too: a picture without its data
+      // says why
+      const unread = this.viewer.store.issues.value;
+      const own = [...checkSeqSpec(root), ...this.viewer.modelIssues.value, ...unread].map((i) => ({
         code: 'struct.svs.issue' as const,
         severity: i.severity === 'error' ? ('error' as const) : ('warning' as const),
         message: codeMessage('struct.svs.issue', { code: i.code, message: i.message }),
         source: label,
       }));
+      issues = [...own, ...partIssues.map((i) => ({ ...i, source: label }))];
       this.#bump();
       this.#state.source.set('svs');
       this.#state.structure.set(undefined);

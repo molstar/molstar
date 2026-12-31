@@ -83,6 +83,7 @@ export default defineConfig({
               items: [
                 { slug: 'v6/viewers/struct', label: 'Struct*' },
                 { slug: 'v6/viewers/embedding-struct', label: 'Embedding Struct*' },
+                { slug: 'v6/viewers/viewer-size', label: 'Viewer size' },
                 { slug: 'v6/viewers/seq', label: 'Seq*' },
                 { label: 'UI Storybook', link: 'https://molstar.org/ui-storybook/', attrs: { target: '_blank' } },
               ],

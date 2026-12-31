@@ -1,0 +1,77 @@
+<!DOCTYPE html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>What p53 switches on</title>
+    <style>
+      .page {
+        box-sizing: border-box;
+        display: flex;
+        flex-direction: column;
+        gap: 14px;
+        min-height: 100vh;
+        padding: 24px 28px;
+        background: #f4f6fa;
+        color: #1c2433;
+        font: 16px / 1.55 'Avenir Next', 'Segoe UI', system-ui, sans-serif;
+      }
+      .page h1 {
+        margin: 0;
+        font-size: 24px;
+        font-weight: 650;
+      }
+      .page p {
+        margin: 0;
+        max-width: 46em;
+        color: #4c5870;
+      }
+      .page #genes {
+        display: flex;
+        flex-wrap: wrap;
+        gap: 6px;
+      }
+      .page #genes button {
+        padding: 3px 11px;
+        border: 1px solid #d5dbe7;
+        border-radius: 99px;
+        background: #fff;
+        color: var(--effect);
+        font: 600 14px / 1.5 inherit;
+        font-family: inherit;
+        cursor: pointer;
+      }
+      .page #genes button:hover {
+        border-color: currentColor;
+      }
+      .page #genes button[aria-pressed='true'] {
+        border-color: var(--effect);
+        background: var(--effect);
+        color: #fff;
+      }
+      .page #about {
+        min-height: 1.55em;
+      }
+      .page #viewer {
+        height: 820px;
+        overflow: hidden;
+        border: 1px solid #d5dbe7;
+        border-radius: 12px;
+        background: #fff;
+      }
+    </style>
+  </head>
+  <body style="margin: 0">
+    <main class="page">
+      <h1>What p53 switches on</h1>
+      <p>
+        When DNA is damaged, p53 binds it (below, three copies of the protein on one site, PDB 1TUP) and switches on
+        genes that stop the cell, repair it or end it. The ring shows where in the genome eleven of them are.
+      </p>
+      <div id="genes" role="group" aria-label="Genes"></div>
+      <p id="about" aria-live="polite"></p>
+      <div id="viewer"></div>
+    </main>
+    <script type="module" src="./index.js"></script>
+  </body>
+</html>

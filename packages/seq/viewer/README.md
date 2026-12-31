@@ -13,12 +13,13 @@ if (!ok) console.warn(issues);
 
 ## You need this, use that
 
-| You need                                                | Use                                                                                      |
-| ------------------------------------------------------- | ---------------------------------------------------------------------------------------- |
-| letters, or a view described as a SeqViewSpec           | `mountSequence` of `/mount-sequence`; `view.update(…)` shows another                     |
-| the sequence of a structure in the page, linked with it | `mountSequence('app', view)` of `@molstar/struct-viewer/mount-sequence`, or of `molstar` |
-| a viewer you compose, its commands and models           | `createSeqViewer`                                                                        |
-| a SeqViewSpec written in code, or its picture as SVG    | `createSeqSpec` of `@molstar/seq-core/lang`, `exportSvg` of `@molstar/seq-core/render`   |
+| You need                                                | Use                                                                                                          |
+| ------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------ |
+| letters, or a view described as a SeqViewSpec           | `mountSequence` of `/mount-sequence`; `view.update(…)` shows another                                         |
+| the sequence of a structure in the page, linked with it | `mountSequence('app', view)` of `@molstar/struct-viewer/mount-sequence`, or of `molstar`                     |
+| a viewer you compose, its commands and models           | `createSeqViewer`                                                                                            |
+| only some of what it draws                              | `LettersRegistry` of `/headless` as its `registry`, `RingsPart` and others of `/parts/…` in its `extensions` |
+| a SeqViewSpec written in code, or its picture as SVG    | `createSeqSpec` of `@molstar/seq-core/lang`, `exportSvg` of `@molstar/seq-core/render`                       |
 
 The Seq* viewer, composed from an explicit spec of registry entries, behaviours, bindings and ports. Interaction state
 lives in DOM-free models on `@molstar/core/reactive`; it draws `@molstar/seq-core`'s draw lists on a Canvas2D, and its

@@ -16,12 +16,27 @@ import partsCode from '@molstar/double-helix-example/app/parts.js?raw';
 import readyMadeCode from '@molstar/double-helix-example/app/ready-made.js?raw';
 import tourCode from '@molstar/gramicidin-tour-example/app/app.js?raw';
 import variantsCode from '@molstar/p53-variants-example/app/app.js?raw';
+import ownFormat from '@molstar/struct-own-build-example/src/targets-format.ts?raw';
+import ownRing from '@molstar/struct-own-build-example/src/ring.ts?raw';
+import ownStart from '@molstar/struct-own-build-example/src/start.ts?raw';
+import ownViewer from '@molstar/struct-own-build-example/src/viewer.ts?raw';
 import lessonCode from '@molstar/vitamin-a-lesson-example/app/app.js?raw';
 import lessonWords from '@molstar/vitamin-a-lesson-example/app/lesson.js?raw';
 
-const Codes = [variantsCode, tourCode, lessonCode, lessonWords, canvasCode, stillCode, partsCode, readyMadeCode].join(
-  '\n',
-);
+const Codes = [
+  variantsCode,
+  tourCode,
+  lessonCode,
+  lessonWords,
+  canvasCode,
+  stillCode,
+  partsCode,
+  readyMadeCode,
+  ownViewer,
+  ownRing,
+  ownFormat,
+  ownStart,
+].join('\n');
 
 const Names =
   /(\/\/[^\n]*|\/\*[\s\S]*?\*\/)|('[^']*'|"[^"]*"|`[^`]*`)|\b(mount|structure|show|color|label|focus|background|on|distance|angle|words|update|mountSequence)\b(?=[(,\]])|\b(import|from|const|async|await|return|type)\b/g;

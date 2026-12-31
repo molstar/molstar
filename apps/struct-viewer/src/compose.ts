@@ -61,6 +61,9 @@ import {
   LazyShadow,
   LazySharpening,
 } from '@molstar/struct-plugin/features/canvas/parts/lazy';
+import { Sequence } from '@molstar/struct-plugin/features/sequence';
+import { FilesPart } from '@molstar/struct-plugin/features/sequence/parts/files';
+import { AllLazySequenceParts } from '@molstar/struct-plugin/features/sequence/parts/lazy';
 import { FullStructPluginSpec } from '@molstar/struct-plugin/spec-full';
 import { State } from '@molstar/core/reactive';
 import {
@@ -130,7 +133,7 @@ export interface AppPluginOptions {
  * until first use).
  */
 export function appPluginSpec(options: AppPluginOptions = {}): StructPluginSpec {
-  const spec = FullStructPluginSpec(AppCanvas);
+  const spec = FullStructPluginSpec(AppCanvas, Sequence.with({ parts: [FilesPart, ...AllLazySequenceParts] }));
   return {
     ...spec,
     extensions: [

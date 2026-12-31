@@ -39,7 +39,7 @@ import type {
   ValuesPositions,
 } from './protocol.js';
 import { isAbortError } from './protocol.js';
-import type { SeqData, SeqPair } from './seq-format.js';
+import { extentOf, type SeqData, type SeqPair, wholeLevel, withRows } from './seq-format.js';
 import { openSeq, SourceOpenError } from './seq-runtime.js';
 import { DefaultMaxBlockValues, DefaultMaxColumnLength } from './tables.js';
 
@@ -941,13 +941,28 @@ export function readRecords(
         answer: { ok: true, tables },
       });
     }
+    // ranges alone over systems longer than a tile: the same rows at the level whose one tile holds the longest too, so a
+    // view of a whole genome reads that tile, not the genome's tiles at level 1 (as inline data, `inlineSeq`, and a BED)
+    const lists = pairs.every(({ request: { shapes: s } }) => s.length === 1 && s[0] === 'ranges');
+    const whole = lists ? wholeLevel(pairs.reduce((end, p) => Math.max(end, extentOf(tablesOf(p))), 0)) : 1;
+    if (whole > 1)
+      for (const p of [...pairs]) {
+        // an explicit row each, so an item is the same one at both levels
+        const tables = withRows(tablesOf(p));
+        const answer = { ok: true as const, tables };
+        pairs[pairs.indexOf(p)] = { request: p.request, answer };
+        pairs.push({ request: { ...p.request, level: whole }, answer });
+      }
     issues.push(...causes.issues());
-    return { data: { coverage: { systems: systemInfo, shapes, levels: [1] }, pairs }, issues };
+    const levels = whole > 1 ? [1, whole] : [1];
+    return { data: { coverage: { systems: systemInfo, shapes, levels }, pairs }, issues };
   } catch (e) {
     if (e instanceof Refused) return { issues: [...issues, e.issue] };
     throw e;
   }
 }
+
+const tablesOf = ({ answer }: SeqPair): Tables => (answer.ok ? answer.tables : {});
 
 function shapesOf(tables: Tables): Shape[] {
   return (['letters', 'ranges', 'values'] as const).filter((s) => tables[s] !== undefined);

@@ -25,14 +25,15 @@ and the theme. For app authors embedding Struct*.
 
 ## You need this, use that
 
-| You need                                                                | Use                                                                                                             |
-| ----------------------------------------------------------------------- | --------------------------------------------------------------------------------------------------------------- |
-| a scene you describe (structures, colors, labels), updated, with clicks | `mount` of `@molstar/struct-viewer/mount`                                                                       |
-| a structure shown as Mol\* shows it, or loaded by commands              | `createStructCanvas` of `@molstar/struct-viewer/canvas`                                                         |
-| a story told by a page of your own: the steps' bar, the narration's     | `StoryPlaybackBar`, `NarrationBar` of `@molstar/struct-viewer/story`, with `createMarkdownHost` of `…/markdown` |
-| one panel of the viewer, its menus or its sequence, over either         | `createStructUi` and others of `@molstar/struct-viewer/ui`                                                      |
-| one slider, one color                                                   | `plugin.value`, and `ui.control` of `@molstar/struct-viewer/ui`                                                 |
-| the whole viewer                                                        | `createStructViewerHost` of `@molstar/struct-viewer/host`                                                       |
+| You need                                                                | Use                                                                                                                         |
+| ----------------------------------------------------------------------- | --------------------------------------------------------------------------------------------------------------------------- |
+| a scene you describe (structures, colors, labels), updated, with clicks | `mount` of `@molstar/struct-viewer/mount`                                                                                   |
+| a structure shown as Mol\* shows it, or loaded by commands              | `createStructCanvas` of `@molstar/struct-viewer/canvas`                                                                     |
+| a story told by a page of your own: the steps' bar, the narration's     | `StoryPlaybackBar`, `NarrationBar` of `@molstar/struct-viewer/story`, with `createMarkdownHost` of `…/markdown`             |
+| one panel of the viewer, its menus or its sequence, over either         | `createStructUi` and others of `@molstar/struct-viewer/ui`                                                                  |
+| one slider, one color                                                   | `plugin.value`, and `ui.control` of `@molstar/struct-viewer/ui`                                                             |
+| the whole viewer                                                        | `createStructViewerHost` of `@molstar/struct-viewer/host`                                                                   |
+| a smaller one, with only the features you name                          | `createStructViewer` over a `createStructPlugin` of yours ([Viewer size](https://molstar.org/docs/v6/viewers/viewer-size/)) |
 
 ## A scene in a page
 

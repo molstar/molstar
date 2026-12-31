@@ -13,6 +13,10 @@ entries of `examples/hemoglobin-exhibit`, packed into the Storybook's guide. `1h
 and `1stp.bcif` (streptavidin with biotin), as above: the entries of `molstar-app new`'s two templates, packed there
 too.
 
+`p53-targets.tsv`: twelve human genes, p53's and eleven it switches on, with their places in GRCh38 (Ensembl REST,
+release 116, recorded 2026-12-31) and a few words each of our own; `grch38.chrom.sizes`: the lengths of chromosomes 1 to
+22 and X of GRCh38.p14 (equal to Ensembl's). The data of `examples/struct-own-build`.
+
 `3cwh-xul-glu181.cif`: the atom_site rows of GLU A 181 and XUL 401 of PDB 3CWH (wwPDB CC0 1.0), recorded 2026-12-28 from
 `https://files.rcsb.org/download/3CWH.cif`: a neutron structure, the protein's hydrogens on carbon typed H and its
 exchangeable ones D, the ligand's all D (5 H, 10 D); the deuterium cases of the chemistry, interaction and selection

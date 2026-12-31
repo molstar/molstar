@@ -952,6 +952,7 @@ export function layoutView(input: LayoutInput, state = new LayoutState(), again 
         report: sectionReport,
         figure: input.figure ? true : undefined,
         fillHeight: input.fillHeight,
+        mostHeight: input.mostHeight,
         textDensity: input.textDensity,
         rulerNumbering: input.rulerNumbering,
         windows: input.windows ? true : undefined,

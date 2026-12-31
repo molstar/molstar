@@ -107,6 +107,9 @@
       "path": "./examples/struct-less-tabs"
     },
     {
+      "path": "./examples/struct-own-build"
+    },
+    {
       "path": "./examples/struct-parts"
     },
     {

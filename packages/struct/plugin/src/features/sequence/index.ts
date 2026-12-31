@@ -32,7 +32,7 @@ import { codeMessage } from '../../reporting/codes.js';
 import { codedError } from '../../reporting/errors.js';
 import type { StructIssue } from '../../reporting/log.js';
 import type { Target } from '../../selection/types.js';
-import type { StructFeature, StructFeatureContext } from '../../spec.js';
+import { type BuiltInFeature, featureWithOptions, type StructFeature, type StructFeatureContext } from '../../spec.js';
 import {
   type BandEdits,
   changeEdits,
@@ -45,6 +45,7 @@ import {
 } from './edits.js';
 import { identityOf } from '../../selection/identity.js';
 import type { Numbering } from '../../selection/words.js';
+import type { AnySequencePart } from './part.js';
 import type { SequenceRuntime } from './runtime.js';
 import {
   type BandKind,
@@ -82,6 +83,7 @@ export {
   type SequenceStyle,
 } from './band.js';
 export type { Numbering };
+export type { AnySequencePart, LazySequencePart, SequencePart } from './part.js';
 
 /** `data.load-svs`: exactly one source (EC-244). */
 export type LoadSvsArgs =
@@ -414,6 +416,7 @@ class SequenceModel implements StructSequenceModel {
   #making: Promise<SequenceRuntime> | undefined;
   readonly #chunk = lazyChunk(() => import('./runtime.js'));
   readonly #ctx: StructFeatureContext;
+  readonly #parts: readonly AnySequencePart[];
   #disposed = false;
 
   /**
@@ -425,8 +428,9 @@ class SequenceModel implements StructSequenceModel {
   readonly shownChains = this.#shownChains.asReadonly;
   readonly #offs: (() => void)[] = [];
 
-  constructor(ctx: StructFeatureContext) {
+  constructor(ctx: StructFeatureContext, parts: readonly AnySequencePart[]) {
     this.#ctx = ctx;
+    this.#parts = parts;
     this.state.numbering.set(ctx.config.sequence.numbering);
     this.isWanted = !ctx.config.sequence.onDemand;
     // the lists follow the engine's data and the structure shown (the list is cached by the structure's data: the same
@@ -594,7 +598,13 @@ class SequenceModel implements StructSequenceModel {
         .then((m) => {
           // disposed while its chunk loaded: no runtime
           if (this.#disposed) throw new Error('The plugin is disposed');
-          this.runtime = new m.SequenceRuntime(this.#ctx, this.state, () => this.revision++, this.changeEdits);
+          this.runtime = new m.SequenceRuntime(
+            this.#ctx,
+            this.state,
+            () => this.revision++,
+            this.changeEdits,
+            this.#parts,
+          );
           return this.runtime;
         })
         .finally(() => this.pending.set(this.pending.value - 1));
@@ -754,15 +764,22 @@ function sequenceCommands(ctx: StructFeatureContext): StructCommand[] {
   return [loadSvs, show, edit, fit, ...bandCommands(ctx, () => modelOf(ctx))];
 }
 
-/** The `sequence` feature (plugin › Sequence): in the default spec, never the minimal one. */
-export const Sequence: StructFeature = {
+/**
+ * The sequence's options: `parts`, what a SeqViewSpec may be drawn with past the band's own (plugin › Sequence › Parts):
+ * each as the part, as its lazy loader, or not named.
+ */
+export interface SequenceOptions {
+  readonly parts?: readonly AnySequencePart[];
+}
+
+const sequenceFeature = ({ parts = [] }: SequenceOptions = {}): StructFeature => ({
   id: 'sequence',
   title: 'Sequence',
   depends: ['data-loads', 'scene', 'selection', 'focus'],
   formats: SvsFormats,
   groups: [SequenceGroup],
   behaviors: [FollowBehavior],
-  models: (ctx) => ({ sequence: new SequenceModel(ctx) }),
+  models: (ctx) => ({ sequence: new SequenceModel(ctx, parts) }),
   commands: sequenceCommands,
   init(ctx) {
     const model = modelOf(ctx);
@@ -851,4 +868,14 @@ export const Sequence: StructFeature = {
       return model.dispose();
     };
   },
-};
+});
+
+/**
+ * The `sequence` feature (plugin › Sequence): in the default spec, never the minimal one. As it is: the band, with no
+ * parts; `with({ parts })` names them.
+ */
+export const Sequence: BuiltInFeature<SequenceOptions> = featureWithOptions<SequenceOptions>(
+  sequenceFeature(),
+  { parts: optional(PD.Value<readonly AnySequencePart[]>([])) },
+  (_, o) => sequenceFeature(o),
+);

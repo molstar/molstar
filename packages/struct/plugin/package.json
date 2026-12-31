@@ -127,6 +127,11 @@
       "types": "./lib/features/canvas/parts/*.d.ts",
       "import": "./lib/features/canvas/parts/*.js"
     },
+    "./features/sequence/parts/*": {
+      "molstar-src": "./src/features/sequence/parts/*.ts",
+      "types": "./lib/features/sequence/parts/*.d.ts",
+      "import": "./lib/features/sequence/parts/*.js"
+    },
     "./features/canvas/backends/*": {
       "molstar-src": "./src/features/canvas/backends/*.ts",
       "types": "./lib/features/canvas/backends/*.d.ts",

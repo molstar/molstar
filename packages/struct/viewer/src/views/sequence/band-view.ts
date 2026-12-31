@@ -12,6 +12,7 @@
 // mounted (the plugin composes Seq* headless, without it). The legend (the band's colors, while the Sequence node's
 // Legend is on) is a row under the tracks, in the same ink; its lens is `band-lens.ts`'s. Loaded at the band's first show.
 
+import type { ReadonlyState } from '@molstar/core/reactive';
 import { markRoot } from '@molstar/ui/styles/root';
 import { ScrollArea } from '@molstar/ui/components/scroll-area/scroll-area';
 import { createRoot, render } from '@molstar/ui/dom';
@@ -201,14 +202,15 @@ function bandMenus(host: StageMenuHost, rows: HTMLElement): () => void {
 
 /**
  * Mounts the band into `host`: Seq*'s canvas of the plugin's sequence viewer; with a stage, on its color and in its
- * ink (the band is the canvas's, not a panel); `menus`: what its menus are over, in a viewer the viewer's. Returns its
- * unmount.
+ * ink (the band is the canvas's, not a panel); `menus`: what its menus are over, in a viewer the viewer's; `most`: the
+ * most it may be tall, which a ring in it fits. Returns its unmount.
  */
 export function mountBand(
   plugin: StructPlugin,
   host: HTMLElement,
   stage?: StageModel,
   menus: StageMenuHost = aloneMenuHost(plugin),
+  most?: ReadonlyState<number | undefined>,
 ): () => void {
   const el = host.ownerDocument.createElement('div');
   el.setAttribute(BandAttribute, '');
@@ -264,14 +266,20 @@ export function mountBand(
       // `setFillHeight`: its lines wrap across the width and scroll inside past it, one scrollbar)
       roomChanged = () => {
         const room = host.clientHeight;
-        viewer.setFillHeight(room > 0 ? Math.max(0, room - inset - lens - left - legend) : undefined);
+        const rest = inset + lens + left + legend;
+        viewer.setFillHeight(room > 0 ? Math.max(0, room - rest) : undefined);
+        // a ring fits the most the band may be, not what it is: the band follows it
+        viewer.setMostHeight(most?.value === undefined ? undefined : most.value - rest);
       };
       const resized = typeof ResizeObserver === 'function' ? new ResizeObserver(() => roomChanged()) : undefined;
       resized?.observe(host);
+      const told = most?.subscribe(() => roomChanged());
       roomChanged();
       offs.push(() => {
         resized?.disconnect();
+        told?.unsubscribe();
         viewer.setFillHeight(undefined);
+        viewer.setMostHeight(undefined);
       });
       // its picture's own inset with it: its tracks' wells in line with the band's
       const lensRow = bandRow(rows, LensAttribute, '0 2px 4px', LensRowPx, (px) => {

@@ -43,6 +43,7 @@
     "@molstar/struct-canvas-example": "workspace:^",
     "@molstar/struct-in-page-example": "workspace:^",
     "@molstar/struct-less-tabs-example": "workspace:^",
+    "@molstar/struct-own-build-example": "workspace:^",
     "@molstar/struct-own-look-example": "workspace:^",
     "@molstar/struct-own-words-example": "workspace:^",
     "@molstar/struct-density-example": "workspace:^",

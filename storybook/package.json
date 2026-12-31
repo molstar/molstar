@@ -28,6 +28,7 @@
     "@molstar/struct-plugin": "workspace:^",
     "@molstar/struct-query-language": "workspace:^",
     "@molstar/ui": "workspace:^",
+    "@molstar/struct-own-build-example": "workspace:^",
     "@molstar/vitamin-a-lesson-example": "workspace:^"
   },
   "devDependencies": {

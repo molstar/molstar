@@ -415,6 +415,7 @@ export function createStructUi(plugin: StructPlugin, given: StructUiSpec = {}): 
       around: {
         inFront: () => onScreen(root.element),
         commands: new State(undefined).asReadonly,
+        mostHeight: new State(undefined).asReadonly,
         changedLabel: (label) => label,
       },
     };

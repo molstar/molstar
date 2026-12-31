@@ -187,6 +187,17 @@ export const DataCodes = {
     message: 'The track "{track}" is left out: {message}',
     when: 'an extension’s sequence track whose layer threw, whose data or part could not be read, or that no part provides: once a structure and model (a warning, with Retry; EC-123)',
   },
+  'struct.sequence.part-failed': {
+    class: 'issue',
+    message: 'The sequence’s part "{part}" could not be loaded: {message}',
+    when: 'a lazy sequence part a SeqViewSpec asks for whose chunk failed: the rest of it is drawn, and the next load fetches the part again',
+  },
+  'struct.sequence.part-missing': {
+    class: 'issue',
+    message:
+      'The sequence cannot draw {names}: the composition leaves out the parts that do (`Sequence.with({ parts })`)',
+    when: 'a SeqViewSpec with layer types or layouts no part of the composition draws: an issue of the load',
+  },
   'struct.sequence.edit-refused': {
     class: 'failed',
     message: 'The sequence edit was not made: {message}',

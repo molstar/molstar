@@ -586,6 +586,9 @@ code: `@molstar/struct-plugin/testing-picks`).
   a plain vertical wheel over it is the page's otherwise (Seq\*'s `pointer.verticalWheel: page`, the plugin's viewer's
   config), the horizontal and Shift wheels pan it, the modified zoom. Why: a band that fits never takes the page's wheel
   (the author: scroll past a height only).
+- **A ring** (a SeqViewSpec's) fits the most the band may be tall, its cap or the size the person keeps
+  (`ViewSurroundings.mostHeight`, Seq\*'s `setMostHeight`), so it is always seen whole: a larger window or band shows it
+  larger. Why: past the cap it was cut at its foot.
 - **Text** (the Sequence node's Style: Tracks, Text; the row's "…" Style too): the text wraps whole groups of 10 across
   the band's width, its column centred, and fills the band's height as it is resized (its pane's height less its inset
   and legend, Seq\*'s `setFillHeight`, read at a resize): past it its lines scroll inside, one scrollbar, Seq\*'s; a

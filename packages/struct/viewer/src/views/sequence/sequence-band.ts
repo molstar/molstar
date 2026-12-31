@@ -124,14 +124,17 @@ export function shownLeftOut(plugin: StructPlugin): ReadonlyState<readonly Track
 }
 
 /** The band's view, its code loaded at the first mount: one that does not load says so, with a Retry. */
-const LazyBand: ViewRenderer<{ readonly plugin: StructPlugin; readonly viewer?: StructViewContext['viewer'] }> =
-  lazyView(
-    () =>
-      loadSequenceBand().then((m) => ({
-        mount: (host, { plugin, viewer }) => m.mountBand(plugin, host, viewer?.stage, viewer && viewerMenuHost(viewer)),
-      })),
-    { what: 'The sequence' },
-  );
+interface BandContext extends Partial<Pick<StructViewContext, 'viewer' | 'around'>> {
+  readonly plugin: StructPlugin;
+}
+const LazyBand: ViewRenderer<BandContext> = lazyView(
+  () =>
+    loadSequenceBand().then((m) => ({
+      mount: (host, { plugin, viewer, around }) =>
+        m.mountBand(plugin, host, viewer?.stage, viewer && viewerMenuHost(viewer), around?.mostHeight),
+    })),
+  { what: 'The sequence' },
+);
 
 /** The band as a part (`core.top.sequence`). */
 export const SequenceBandView: ViewRenderer<StructViewContext> = LazyBand;

@@ -62,7 +62,8 @@ defineStructViewerElement();
 The viewer fills the element it is given, and several viewers on one page each have their own plugin.
 
 [Embedding Struct\*](/docs/v6/viewers/embedding-struct/) has the other ways, each with its code: the canvas alone, fewer
-tabs, a panel of your own in plain DOM or React, your own colors.
+tabs, a panel of your own in plain DOM or React, your own colors. The viewer in one file is 12 MB because it has nearly
+everything; [Viewer size](/docs/v6/viewers/viewer-size/) says what is in it and how to have less.
 
 ### Clicks and keys on the canvas
 

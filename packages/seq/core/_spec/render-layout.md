@@ -78,8 +78,9 @@ way, over a straight axis and a box, in every layout; a layout knows strips, ban
   `setFillHeight`): a text with no `height` is its content up to that page height below its top instead, its lines
   scrolling inside past it (a band filling its pane as it is resized). **A host's density**
   (`FrameInput.textDensity: compact`, the viewer's `setTextDensity`): a text's bands at 70 % of their height (never
-  under a letter's cell), 1 px between them, 4 px between lines; its breaking unchanged. Both are the host's, never the
-  spec's, and part of the frame's key.
+  under a letter's cell), 1 px between them, 4 px between lines; its breaking unchanged. **The most a host has**
+  (`FrameInput.mostHeight`, the viewer's `setMostHeight`): what the view may grow to in a host that follows its height;
+  a ring fits it (Rings layout). All three are the host's, never the spec's, and part of the frame's key.
 - **Tracks**: its leading ruler tracks (`headOf`: tracks of ruler layers alone) are a fixed head; the tracks below
   scroll under it by the viewport's `top` (`TracksNav` clamps it to `[0, content − box]`), clipped to the scrolled area
   (`scrollY` to `scrollEnd`, else the box's foot): wells, data, labels, tints, the rails of its bands. A band, a header
@@ -424,15 +425,17 @@ over a place of another view draws, by the navigator pictures' contract: spec tr
 
 - **Rings outside in** (EC-108): the first track the outermost ring, each its track's height (scaled down together to
   keep a hole of at least `rings.hole` of the radius), round the section's whole axis; the diameter fits the box's width
-  less the labels' room (`height` when the section has one), capped at `rings.maxDiameter`; the origin at `rotation`
-  (degrees clockwise from the top, a spec param, 0), display units clockwise (a reversed section's positions run
-  counterclockwise). **A ruler's ring** is deep enough for its widest label lying along the radius (`ringRulerHeight`; a
-  track's `height` wins) and is not scaled (it would have no room for its labels): what it takes past a line's ruler
-  comes from the hole first (`HoleGive`, a quarter of its radius), then from the other rings down to a third of their
-  heights (`DataShare`); on a smaller ring it gives its labels' room back over the next 15% of the depth (`GiveBack`),
-  to a line's ruler scaled with the others, the labels that do not fit skipped. Every ring's height is continuous in the
-  radius: a resize moves no ring by a step. Why the hole first: a ring of data a few px thinner drops a lane, and its
-  items' names.
+  less the labels' room (`height` when the section has one), capped at `rings.maxDiameter`, and, a written `height` too,
+  at what is left of the host's `mostHeight` below the section's top (at least 48 px): a circle cut off by its host is
+  no picture, and not the room as it is now, which follows the ring, so it would never grow again; the origin at
+  `rotation` (degrees clockwise from the top, a spec param, 0), display units clockwise (a reversed section's positions
+  run counterclockwise). **A ruler's ring** is deep enough for its widest label lying along the radius
+  (`ringRulerHeight`; a track's `height` wins) and is not scaled (it would have no room for its labels): what it takes
+  past a line's ruler comes from the hole first (`HoleGive`, a quarter of its radius), then from the other rings down to
+  a third of their heights (`DataShare`); on a smaller ring it gives its labels' room back over the next 15% of the
+  depth (`GiveBack`), to a line's ruler scaled with the others, the labels that do not fit skipped. Every ring's height
+  is continuous in the radius: a resize moves no ring by a step. Why the hole first: a ring of data a few px thinner
+  drops a lane, and its items' names.
 - **A strip a block, one warp**: the unrolled frame is the outer circumference wide (so a layer reduces per angular
   column at the outer ring; inner rings are finer than their pixels, never coarser), x the arc length from the origin,
   so every strip shares one `PolarWarp`. Blocks are arcs with gaps between them by the share rule (Blocks: at most

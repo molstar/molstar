@@ -1,0 +1,139 @@
+import { Meta, Source } from '@storybook/addon-docs/blocks';
+import viewerSource from '@molstar/struct-own-build-example/src/viewer.ts?raw';
+import { DocsCss } from './docs-style';
+
+<Meta title="Viewer/Docs/Size" />
+
+<style>{DocsCss}</style>
+
+# Size
+
+**The viewer in one file, `struct-viewer.js`, is 12.0 MB, and 3.9 MB as it travels (gzipped). That is nearly everything
+Mol\* has**: every feature, every extension, both graphics backends, the sequence viewer. It is that large because it is
+one file: nothing in it can be fetched later. You rarely need all of it, and there are two ways to have less.
+
+- **Serve it as modules.** The hosted app has the same parts in some 400 files and fetches about 1.9 MB (gzipped) to
+  start; a volume, an export or a genome ring comes when somebody first asks for it.
+- **Compose your own.** A viewer is a list of features. What the list does not name is not in your bundle, hosted or in
+  one file.
+
+## What typical pages weigh
+
+Each is one file with all it can do in it, the most it can weigh:
+
+<div className="docs-scroll">
+
+| What the page has                                | One file | As it travels (gzipped) |
+| ------------------------------------------------ | -------- | ----------------------- |
+| the app: every feature and extension             | 12.0 MB  | 3.9 MB                  |
+| the viewer with every feature, no extension      | 11.0 MB  | 3.6 MB                  |
+| a viewer of your own, with a genome ring (below) | 9.1 MB   | 3.0 MB                  |
+| one panel of the viewer over the canvas          | 8.2 MB   | 2.6 MB                  |
+| a scene in a page (`mount`)                      | 6.8 MB   | 2.2 MB                  |
+| the canvas alone (`createStructCanvas`)          | 5.8 MB   | 1.8 MB                  |
+
+</div>
+
+## What is in the 12.0 MB
+
+<div className="docs-scroll">
+
+| Part                                                             | MB, in one file |
+| ---------------------------------------------------------------- | --------------- |
+| graphics: WebGPU 1.1, WebGL 0.6, how structures are drawn, light | 3.2             |
+| the sequence viewer (Seq\*)                                      | 1.8             |
+| the UI: panels, forms, menus                                     | 1.5             |
+| the plugin: commands, history, sessions, the state               | 1.5             |
+| structures and file formats                                      | 0.9             |
+| the base library                                                 | 0.8             |
+| extensions 0.4 and video export 0.3                              | 0.7             |
+| particles                                                        | 0.5             |
+| selection and command languages                                  | 0.4             |
+| volumes                                                          | 0.3             |
+| MolViewSpec and stories                                          | 0.3             |
+
+</div>
+
+## A viewer of your own
+
+This one shows a structure and a genome ring. It starts from what loads and draws a structure and names four features
+more. It runs, with the ring's data, in
+[Only what you use](?path=/story/struct-embedding-only-what-you-use--only-what-you-use) (`examples/struct-own-build`):
+
+<Source code={viewerSource.replace(/^(\/\*\*[\s\S]*?\*\/\s*)+/, '')} language="ts" dark />
+
+A panel whose feature is not there is not shown. What each feature adds to such a viewer, all of it, also what a hosted
+page fetches later:
+
+<div className="docs-scroll">
+
+| Feature                               | Adds, gzipped | For                                                 |
+| ------------------------------------- | ------------- | --------------------------------------------------- |
+| `Mvs`                                 | 177 kB        | MolViewSpec scenes and stories                      |
+| `Particles`                           | 176 kB        | particle lists, large packed scenes                 |
+| `Volume`                              | 55 kB         | density maps                                        |
+| `Animation`, `Trajectory`             | 37 kB         | playing frames, spinning                            |
+| `QueryLanguages`                      | 34 kB         | selections in PyMOL's, VMD's and Jmol's words       |
+| `Clipping`                            | 27 kB         | cuts through the picture                            |
+| `Move`, `Tools`                       | 21 kB         | dragging parts of a scene                           |
+| `Superposition`                       | 16 kB         | one structure put on another                        |
+| `Snapshots`                           | 14 kB         | saved views                                         |
+| `Tools`, `Measurement`                | 8 kB          | distances and angles                                |
+| `PairsPart`, a part of the sequence's | 29 kB         | arcs, chords and ribbons between positions; bridges |
+| `RowsPart`                            | 25 kB         | alignment rows, logos                               |
+| `GridPart`                            | 20 kB         | contact maps, matrices                              |
+| `RingsPart`                           | 12 kB         | genome and plasmid rings                            |
+| `RegionsPart`                         | 4 kB          | chromosome bands, frames, variants                  |
+| `FilesPart`                           | 68 kB         | the files a SeqViewSpec points to                   |
+
+</div>
+
+The guide [Your own data beside a structure](?path=/story/guides-your-own-data-beside-a-structure--guide) goes through
+this page: what each library does in it, and how its table of genes gets in.
+
+## The sequence's parts
+
+The band over the picture draws letters, a ruler, secondary structure, ranges and values. What a SeqViewSpec file may
+show besides (rings, links, matrices, alignments) are **parts**, and the composition says what becomes of each:
+
+<div className="docs-scroll">
+
+| You write                                        | The part's code                                                                                                          |
+| ------------------------------------------------ | ------------------------------------------------------------------------------------------------------------------------ |
+| `Sequence.with({ parts: [RingsPart] })`          | with your page's own code                                                                                                |
+| `Sequence.with({ parts: [LazyRings] })`          | fetched when a SeqViewSpec with a ring opens                                                                             |
+| `Sequence.with({ parts: AllLazySequenceParts })` | the same for all five                                                                                                    |
+| `Sequence`                                       | not there; a file that asks for one says so                                                                              |
+| `Sequence.with({ parts: [FilesPart] })`          | reads the files a SeqViewSpec points to (TSV, CSV, JSON, BED, GFF3, FASTA, VCF, bigWig …), each reader fetched when used |
+
+</div>
+
+The app and the default spec have `[FilesPart, ...AllLazySequenceParts]`. Each part is in
+`@molstar/struct-plugin/features/sequence/parts/`: `rings`, `pairs`, `grid`, `rows`, `regions`, `files`, and `lazy` with
+their loaders. A Seq\* extension of another package is a part too: name it, or
+`{ id: 'rondo', title: 'Genome ring', load: async () => (await import('…')).rondo }` to have it fetched when a file asks
+for its `rondo:` layers.
+
+The canvas's effects go by the same rule: `Canvas.with({ parts: [OcclusionPart, LazyShadow] })`
+([Concepts](?path=/docs/struct-viewer-docs-concepts--docs)).
+
+## What to expect
+
+- **In one file, lazy saves nothing**: what could be fetched later is in the file. Only what you do not name is left
+  out.
+- **A viewer of your own still has the sequence viewer and both graphics backends in one file**, because the default
+  list of panels and the canvas name them. A hosted page fetches them only when it uses them. For one file without them,
+  a page that needs a picture and no viewer has the ready-made `molstar-view.light.global.js` of `molstar`: 2.2 MB
+  gzipped, with no sequence viewer, particles or WebGPU.
+- Import a feature where the page uses it, not `DefaultStructPluginSpec()`: that one names them all.
+
+The numbers are from `node packages/struct/_measure/compositions.mjs` (`--features` for what each adds).
+
+Specs: `packages/struct/plugin/_spec/architecture.md › Composition`,
+`packages/struct/plugin/_spec/loading.md › Sequence`,
+`packages/struct/plugin/_spec/events-and-canvas.md › Canvas › Parts`.
+
+## Where next
+
+- [Performance](?path=/docs/struct-viewer-docs-performance--docs): the budgets, and what is lazy.
+- [Extending](?path=/docs/struct-viewer-docs-extending--docs): adding what the viewer does not have.

@@ -742,7 +742,8 @@ mountCanvasMenus(plugin, document.getElementById('canvas')!); // a right click, 
   page's. Why: a panel's button works alone, and a page keeps ⌘K.
 - **What panels share** (a picked row, a view's model) is the host's, by id (`viewer.shared.of(id, make)`,
   `shared-models.ts`), never a view's: a panel mounted again finds it. A built-in view asks what it is in through
-  `ViewSurroundings` (`around`: in front or not, the menu's button, a changed control's name), never the shell.
+  `ViewSurroundings` (`around`: in front or not, the menu's button, a changed control's name, the most a band may be
+  tall), never the shell.
 - **Dispose, in any order.** A panel, the `ui`, the canvas and the plugin each may go first, twice is once: the `ui`
   takes its panels; the plugin's end disposes the `ui`, its elements left empty; a focus inside goes to the panel's
   element, not to the page's start; without a canvas Export says why it cannot, and works at the next. An export under

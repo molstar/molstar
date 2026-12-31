@@ -412,11 +412,31 @@ and SeqViewSpec loading work with no UI (a host, a test).
 
 - **Viewer**: the plugin imports `@molstar/seq-viewer/headless` only (Seq\*'s headless entry: the viewer made with no
   target, the ports' types, the structure link, the core's entries a headless spec lists), never its views or its
-  default spec (which lists the UI's parts). The composition is the plugin's: the seq runtime and the core's layer
-  types; the hover, navigate, select, addressing and editing behaviors; no story; its assets read as Loading says. Its
-  jumps (a focus, the way back at its end, Fit) ease over the camera's `transition.durationMs`, a cut under reduced
-  motion (the platform's or the device setting's). Why: a focus is one act, and a band that jumped while the camera
-  eased read as two.
+  default spec (which lists the UI's parts). The composition is the plugin's: the seq runtime, what the band draws with
+  (`LettersRegistry`) and the composition's parts (Parts); the hover, navigate, select, addressing and editing
+  behaviors; no story; its assets read as Loading says. Its jumps (a focus, the way back at its end, Fit) ease over the
+  camera's `transition.durationMs`, a cut under reduced motion (the platform's or the device setting's). Why: a focus is
+  one act, and a band that jumped while the camera eased read as two.
+- **Parts** (`Sequence.with({ parts })`, by the canvas's rule: plugin › Canvas › Parts): the layer types and layouts of
+  Seq\*'s past the band's own, for a SeqViewSpec that asks for them, named as the part (`features/sequence/parts/`
+  `rings`, `pairs` with the bridges, `grid` with matrices, `rows` with logos, `regions`: its code in the start; `all`),
+  as its lazy loader (`lazy`, `AllLazySequenceParts`) or not at all. A part is a `SeqExtension`, so another package's is
+  one too; a loader has the extension's id, its title and the names it `draws`. The default spec has every one lazy (a
+  few SeqViewSpecs need one, and all are 75 kB gzipped); the feature as it is has none, so a bundle that names none has
+  none.
+  - **Files** (`parts/files`, `FilesPart`): the readers of what a spec's `source` points to (records, BED, GFF, FASTA,
+    VCF, bigWig, …), always named as the part: the names of its formats are in the start and each reader is fetched at
+    the first source of its format. Why: a context's formats are set as it is made, so no format can come late. A page's
+    own format is a part beside it (`examples/struct-own-build`).
+  - **A source not read** (refused, not found) is the load's issue once Seq\* says it before the load ends, and Seq\*'s
+    own (`viewer.store.issues`) after.
+  - **When**: a spec asks by a layer's type, a view's or section's layout, a bridge, a name in the extension's namespace
+    or its id in the spec's `extensions`. `data.load-svs` waits for its parts before it sets the root (never drawn
+    without them for a moment); any other change of the spec (an edit, an extension's track) loads them as it is made
+    and is drawn again when they are there (`viewer.extend`), `settle()` waiting.
+  - **A failure** (`struct.sequence.part-failed`) is the load's issue, or in the log, and the rest is drawn; the next
+    load fetches the part again. **One left out** (`struct.sequence.part-missing`) names what cannot be drawn and
+    `Sequence.with`: Seq\* says it only as it lays out, which no headless load does.
 - **The band's structure** (F-SEQ-2): `sequence.show { structure | null }` (`view`, safe) describes a structure to
   Seq\*: each polymer entity a sequence (position `p` is `label_seq_id` `p + 1`; an id the entity lacks an `X`), each
   polymer chain a unit of the complex `/data/structure` (its `label_asym_id`, author chain, operator when the chain has

@@ -147,6 +147,8 @@ export interface PlaceContext {
   readonly figure?: boolean;
   /** The page height a text of `height: fill` fills, px (`FrameInput.fillHeight`); absent: `section.maxPx` caps it. */
   readonly fillHeight?: number;
+  /** The most the view may take of its host, px (`FrameInput.mostHeight`): a ring fits it below its top. */
+  readonly mostHeight?: number;
   /** A text's density (`FrameInput.textDensity`). */
   readonly textDensity?: 'regular' | 'compact';
   /** The numbering a text's numbers print where no layer names one, the host's (`FrameInput.rulerNumbering`). */

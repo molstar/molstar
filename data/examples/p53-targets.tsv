@@ -1,0 +1,13 @@
+gene	chromosome	start	end	effect	about
+TP53	chr17	7661779	7687546	p53	is p53 itself
+GADD45A	chr1	67685048	67691165	repair	slows the cell down while DNA is repaired
+TP53I3	chr2	24077433	24085861	end	makes reactive oxygen, a step towards the cell's end
+XPC	chr3	14145145	14178767	repair	finds damaged DNA
+CCNG1	chr5	163437569	163457635	switch off	helps to switch p53 off again
+CDKN1A	chr6	36676441	36688042	stop	stops the cell from dividing (p21)
+TNFRSF10B	chr8	23020133	23069121	end	a receptor that tells the cell to end itself (DR5)
+FAS	chr10	88953813	89029605	end	a receptor that tells the cell to end itself
+DDB2	chr11	47214435	47240555	repair	finds DNA damaged by ultraviolet light
+MDM2	chr12	68808141	68845544	switch off	marks p53 for removal
+PMAIP1	chr18	59899644	59904305	end	disarms the proteins that keep the cell alive (NOXA)
+BAX	chr19	48954815	48961806	end	opens the mitochondria, and the cell ends

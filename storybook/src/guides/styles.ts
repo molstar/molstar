@@ -6,10 +6,10 @@
 
 /** The guide's and its app's styles. The guide follows the Storybook's theme; the app has its own look, as an app does. */
 export const Styles = `
-lesson-slides, variants-slides, publish-slides, export-slides, needs-slides, example-page { display: block; --ink: #14212b; --dim: #55646f; --paper: #fff; --line: #d9dfe3; --lift: #f1f4f5;
+lesson-slides, variants-slides, publish-slides, export-slides, needs-slides, own-data-slides, example-page { display: block; --ink: #14212b; --dim: #55646f; --paper: #fff; --line: #d9dfe3; --lift: #f1f4f5;
   --accent: #14695f; --s: #9a4d08; --n: #14695f; --k: #6b4fa0;
   --serif: 'Iowan Old Style', 'Palatino Linotype', Palatino, Georgia, serif; --mono: ui-monospace, 'SF Mono', Menlo, Consolas, monospace; }
-[data-msui-theme='dark'] :is(lesson-slides, variants-slides, publish-slides, export-slides, needs-slides, example-page) { --ink: #e9eef1; --dim: #a3b1bb; --paper: #10181e; --line: #2b3942; --lift: #1a252d;
+[data-msui-theme='dark'] :is(lesson-slides, variants-slides, publish-slides, export-slides, needs-slides, own-data-slides, example-page) { --ink: #e9eef1; --dim: #a3b1bb; --paper: #10181e; --line: #2b3942; --lift: #1a252d;
   --accent: #7fe0cf; --s: #ffc27a; --n: #7fe0cf; --k: #c3adf0; }
 .gt { position: relative; height: 100vh; height: 100dvh; display: grid; grid-template-rows: minmax(0, 1fr) auto auto; overflow: hidden;
   background: var(--paper); color: var(--ink); font: 400 clamp(16px, 1.25vw, 22px)/1.5 ui-sans-serif, system-ui, sans-serif; }
@@ -18,7 +18,7 @@ lesson-slides, variants-slides, publish-slides, export-slides, needs-slides, exa
 .gt-stage { position: relative; min-height: 0; }
 .gt-slide { position: absolute; inset: 0; display: flex; flex-direction: column; justify-content: safe center; gap: 2em; padding: 4vh 5vw; overflow: auto; }
 .gt-slide > * { flex: none; }
-.gt h2 { font: 600 clamp(26px, 3.4vw, 60px)/1.08 var(--serif); letter-spacing: -0.015em; text-wrap: balance; outline: none; }
+.gt-slide h2 { font: 600 clamp(26px, 3.4vw, 60px)/1.08 var(--serif); letter-spacing: -0.015em; text-wrap: balance; outline: none; }
 .gt h3 { font: 600 1.2em/1.25 var(--serif); margin-bottom: 0.4em; }
 .gt code { font-family: var(--mono); font-size: 0.9em; }
 .gt-lead { font-size: 1.25em; color: var(--dim); max-width: 44ch; text-wrap: pretty; } .gt-cover .gt-lead { max-width: 32ch; text-wrap: balance; }
@@ -49,7 +49,7 @@ lesson-slides, variants-slides, publish-slides, export-slides, needs-slides, exa
 .gt-text .gt-app { visibility: hidden; }
 .gt-cover .gt-app { left: 38%; }
 .gt-cover .gt-slide { right: 45%; z-index: 1; pointer-events: none; }
-.gt-cover h2 { font-size: clamp(38px, 6vw, 108px); line-height: 1; }
+.gt-cover .gt-slide h2 { font-size: clamp(38px, 6vw, 108px); line-height: 1; }
 
 /* a whole page of its own, in a window: as wide as on a desk, scaled to its place */
 .gt-window { position: relative; height: 100%; border: 1px solid var(--line); border-radius: 12px; overflow: hidden; background: var(--lift); }
