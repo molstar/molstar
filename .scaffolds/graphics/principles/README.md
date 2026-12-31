@@ -77,13 +77,15 @@ them.
   builds compared get an even number of runs (the script swaps their order), the longest frame looked at beside the
   mean, the card before and after; what appears after a jump is timed without waiting for the levels. A difference
   within the spread of one build's runs gets four runs a build, or is written as not told apart. What a frame waits for
-  is shown by changing it or by a trace, not by its share of the time. Memory is read by `scripts/memory-use.mjs`: at
-  rest, at its peak while loading, and after a tour. What a view starts (made on demand) or keeps a copy is measured in
-  the largest pack too, the card free: the time the page is blocked at each new place, and the memory. Why: four other
-  ways of timing each gave a wrong figure that was reported; frame times were right while a cell blocked its page for
-  seconds; the second page a browser opens, 5 to 15 % slower, read as a loss, and another program's stall as a build
-  three times slower; two runs a build showed a loss that four more did not; 5.5 ms of CPU time, reported as a frame's
-  limit and then halved, left it as long.
+  is shown by changing it or by a trace, not by its share of the time. A time read in a browser says whether the
+  display's sync was on; under some 25 ms it is read with it off, at most two frames unfinished. Memory is read by
+  `scripts/memory-use.mjs`: at rest, at its peak while loading, and after a tour. What a view starts (made on demand) or
+  keeps a copy is measured in the largest pack too, the card free: the time the page is blocked at each new place, and
+  the memory. Why: four other ways of timing each gave a wrong figure that was reported; frame times were right while a
+  cell blocked its page for seconds; the second page a browser opens, 5 to 15 % slower, read as a loss, and another
+  program's stall as a build three times slower; two runs a build showed a loss that four more did not; 5.5 ms of CPU
+  time, reported as a frame's limit and then halved, left it as long; the sync made 17.5 ms of 12.2, and with it off
+  alone frames piled up and spoiled the next figure.
 - **An odd figure or a flaky test is explained first** {#graphics-explain-first}: its cause found (one change undone at
   a time, what it shares counted), or it is written down as unexplained; it is called neither noise nor the product's
   fault before that. A test's limit is raised, or a failure set aside, only with its cause named. Why: a real defect was
@@ -100,9 +102,12 @@ them.
   copies missing from a first frame.
 - **A bound states the figures it stands between** {#graphics-bound-figures}: a test's threshold has beside it the
   figure measured with the change and the one without; a figure of error names its reference, and the reference goes
-  through nothing that is judged. Why: three bounds had their passing figure nowhere (one set to 20 measured 1); a later
-  failure then cannot be told from a narrow margin. A reference that was denoised hid the denoise's blur, and one traced
-  with more steps of the same march hid two errors, one too bright and one too dark.
+  through nothing that is judged, nor has a limit of its method (a ray's reach, its steps): where one is kept, the
+  figure without it stands beside. Today's picture is no reference. Why: three bounds had their passing figure nowhere
+  (one set to 20 measured 1); a later failure then cannot be told from a narrow margin. A reference that was denoised
+  hid the denoise's blur, and one traced with more steps of the same march hid two errors, one too bright and one too
+  dark. One whose rays ended where the renderer's do showed a gain of 4.7 levels that is 1.0 without, and a thickness
+  was judged by its nearness to a picture 16 levels off itself.
 - **On and off the page store alike** {#graphics-store-parity}: a change to how particle targets are drawn is made and
   tested on both paths: the same features, comparable cost; a difference is explained and inherent to the method, or a
   defect (the author); inherent only with its cause named and what undoing it would cost. A new kind's test draws two

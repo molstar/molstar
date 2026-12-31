@@ -117,8 +117,18 @@ export class TraceRanges {
     this.evenTarget.setSize(Math.max(1, evenX), Math.ceil(height / 4));
   }
 
-  /** Plans the levels of `surfaces` as `camera` sees them within `bounds` (a `bounds` window rect of the depth) */
-  plan(b: PassBuilder, surfaces: TraceSurfaces, camera: ICamera, bounds: Vec4, props: TracingProps) {
+  /**
+   * Plans the levels of `surfaces` as `camera` sees them within `bounds` (a `bounds` window rect of the depth);
+   * `frontThickness`: `TraceSchema`'s
+   */
+  plan(
+    b: PassBuilder,
+    surfaces: TraceSurfaces,
+    camera: ICamera,
+    bounds: Vec4,
+    props: TracingProps,
+    frontThickness: number,
+  ) {
     const { graphics, renderable, target, evenTarget } = this;
     const { values } = renderable;
     ValueCell.updateIfChanged(values.tDepth, surfaces.depth);
@@ -132,6 +142,7 @@ export class TraceRanges {
     ValueCell.updateIfChanged(values.uMinThickness, props.minThickness);
     ValueCell.updateIfChanged(values.uThicknessFactor, props.thicknessFactor);
     ValueCell.updateIfChanged(values.uThickness, props.thickness);
+    ValueCell.updateIfChanged(values.uFrontThickness, frontThickness);
     ValueCell.update(values.uBounds, Vec4.copy(values.uBounds.ref.value, bounds));
 
     for (const { level, toEven, origin, width, height, source } of this.draws) {
@@ -190,6 +201,7 @@ export const TraceRangesSchema = {
   uMinThickness: UniformSpec('f'),
   uThicknessFactor: UniformSpec('f'),
   uThickness: UniformSpec('f'),
+  uFrontThickness: UniformSpec('f'),
 
   /** the level drawn, 0 for a copy of the level before */
   uLevel: UniformSpec('i'),
@@ -225,6 +237,7 @@ function getTraceRangesRenderable(
     uMinThickness: ValueCell.create(0.5),
     uThicknessFactor: ValueCell.create(1),
     uThickness: ValueCell.create(4),
+    uFrontThickness: ValueCell.create(0),
 
     uLevel: ValueCell.create(1),
     uOrigin: ValueCell.create(Vec2()),

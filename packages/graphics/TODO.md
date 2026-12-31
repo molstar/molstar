@@ -232,6 +232,8 @@
 
 ## WebGPU backend
 
+- A sphere whose center is past the far plane and whose front is not is drawn by the sphere raster and not as an
+  impostor, whose quad is clipped with its center (14 pixels of a small orthographic view).
 - Layers and textures updated between two passes of one submission are written in place: the draws recorded before show
   them too (their vertices, indices and counts don't, `_spec/webgpu.md` §1).
 - A canvas texture a host takes itself and wraps (`wrapTarget`) before the context's first pass of a frame is not known
@@ -251,14 +253,44 @@
   to a third more time.
 - The denoise blurs the lights' shadows while turning; a channel of their own takes a target more. `denoiseTolerance`'s
   upper end was chosen without shadows: with them 1.5 leaves 1 to 7% less error than 2 while turning.
+- The wall that a bounced ray meets behind a front (`effects.md` §4) takes the black lines around atoms, and light by
+  the ambient light alone is nearer to exact (the difference in 0–255 levels, two views: 12.6 and 14.6 without it, 9.2
+  and 10.0 with). By the default lights a whole molecule seen from afar is 2 to 4 levels darker for it, and further from
+  exact: 1cbs as spacefill 8.4 without and 9.0 with, as a surface 8.5 and 10.2.
+- A soft dark halo stays around what stands in front of something: a front counts as solid down to the farthest back
+  face behind it (`thicknessMode` `auto`), so rays that would pass between the two are stopped.
+- What glows inside a larger atom, both capped by a slanted cut, glows through its cap in part or whole (WebGPU): the
+  caps are ordered by 1e-7 of depth, and the rays of two quads differ by more, as do the raster's from both. Rays
+  through the pixels' centers for the impostors too would settle it, and the margin of `sphere-raster.md` §4 with it.
+- With `sphereRaster` `on` or `only`, the copies of an object not merged that come into view are missing from a
+  multi-sampled image's first sample, as each frame's opaque pass tests them against the one before (read in the code,
+  not measured; `auto`, the default, draws no such object by the raster).
+- The thickness (`thicknessMode` `auto`) is still much of what a large model without a density grid takes to illuminate,
+  culled from behind (`canvas.md`): a yeast cell turns in 42 to 65 ms a frame with it, with a fixed one in 23 to 35 (RTX
+  4070 Ti, 2560 × 1440). On WebGL, and in an image, it draws all of the view. Half the resolution shows. Leaving out
+  what is farther behind the front than a ray goes was tried and dropped: a crowded cell lost its depth.
+- Light by the density grid (`effects.md §4`):
+  - A cell seen from farther off is still too bright, by 15 to 27 %: shadows between molecules are weak. A thicker front
+    (48 Å) helps there and costs a little close up.
+  - The grid's cells show no single gap: in a yeast cell (690 Å each) the middle distances are too dark, the far ones
+    too bright.
+  - `HiddenDensity` was fitted to two models of packed proteins; one of other sizes or packing may take another. A front
+    as thick as its own molecule would need its size at each pixel.
+  - WebGL has none of it, nor has a content without a grid. A pack that is moved or made transparent goes back to the
+    thickness drawn, and its light changes with it.
 - What a metal mirrors of its room (`environment.md`) is dimmed by how open its surface is to all sides, not by what
   stands in the mirrored direction, and its neighbors are not seen in it: that takes rays by the material's lobe.
-- Slow on a small GPU while the view turns. On an integrated one of 2 compute units (WebGPU, 1920 × 1080, 1cbs, a
-  frame): a cartoon 3 ms without illumination and 35 with, spacefill 17 and 94, 57 of them the trace, with the quality
-  at its least already. An idea for later, not built: where `targetFps` is missed at that quality, trace one pixel in
-  four while turning and fill in the others along surfaces, as the denoise finds them; at rest and in images every
-  pixel. Expected about 50 ms (spacefill) and 18 (cartoon), estimated from a frame of half the width and height. How it
-  looks is open.
+- Still slow on a small GPU while the view turns, one pixel in four traced (`effects.md` §4). On an integrated one of 2
+  compute units (1920 × 1080, 1cbs, a frame): spacefill 60 ms on both backends, 28 of them without illumination; a
+  cartoon 25 on WebGPU and 27 on WebGL, 14 without. Half of it is the scene, a sixth the denoise: fewer pixels traced
+  would gain little more.
+- A view that zooms in fast on such a GPU shows its move up to 0.6 s late once: its frames get several times longer
+  within a few, and less is traced only after two that took too long.
+- What is left on the largest models is the tracing input, 60 % of the GPU's time of a turning frame on a yeast cell (23
+  of 35 ms, WebGPU, RTX 4070 Ti, 2560 × 1440) and 90 % on four of it (120 of 130). About half of it is the culling,
+  which a view without illumination takes too.
+- WebGL's image of a turning view close to a large model is one of a few from run to run, with nothing marked too: up to
+  604 of 3.7 M pixels off by more than 13 levels of 255, scattered. The cause is not known; not seen on WebGPU.
 
 ## Environment light
 
@@ -267,6 +299,7 @@
 - Glass (transmission) does not mirror it.
 - Not tried in a headset: that a room turns with the head, and the skybox's light with the skybox, is tested by the
   matrices alone.
+- No photograph read as an `.hdr` file yet, as light or as background: the ones tried were all generated.
 - Idea: a panorama from an `.hdr` file shown brighter than white. It is made into bytes, so it ends at white on an HDR
   screen as well, and with tone mapping as a flat patch of false colors at its edge. A prototype with half floats, on
   WebGPU, without blur: a sun of 2.97 for white's 1 (display values extended; about 12 times its light), its color kept
@@ -289,10 +322,11 @@
   reproduced by that file or by its worker's files alone.
 - `placed-webgpu.test.ts` (`struct/plugin`) times out in about half of the full WebGPU runs on Windows: the sequence
   viewer's code not imported after 30 s; alone it passes.
-- Thirteen quick tests fail on Windows alone (`model`, `ui`, `struct`, `seq`, `scripts/workspace`, `apps/docs`), most
-  for matching `/` in paths.
-- `page-leftovers` (`ui`) fails by timing: an announcement's frame after the last root is gone puts the announcer's
-  region back on the page (`announce.ts`, `write`).
+- Fourteen quick tests fail on Windows alone (`model`, `ui`, `struct`, `seq`, `scripts/workspace`, `apps/docs`,
+  `test-harness`), most for matching `/` in paths; `test-harness`'s `wait-for` by a real timer that takes longer there.
+- `webgpu-merged-arena-surfaces.test.ts` (`engine/headless`, "written alone as the object made of them") fails on a slow
+  machine: it reads the records issued after it waited for the GPU, and 250 ms at rest compact them (`ViewRestTimes`).
+  Shown by a wait of 400 ms. Copy the records before the reads (`draw`, `issued`).
 
 ## Splats that add light
 

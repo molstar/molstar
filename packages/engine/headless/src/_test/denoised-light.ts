@@ -58,13 +58,16 @@ function packNormal(n: Vec3) {
   return [x >> 4, ((x & 15) << 4) | (y >> 8), y & 255].map((v) => v / 255);
 }
 
-/** The light of the pixels of `camera`'s view denoised; `surface`: what each sees, undefined the background */
+/**
+ * The light of the pixels of `camera`'s view denoised, by `tolerance`, or filled in from that of the first of each 2 x 2;
+ * `surface`: what each sees, undefined the background
+ */
 async function denoise(
   graphics: GraphicsContext,
   camera: Camera,
   surface: OfPixel<Plane | undefined>,
   light: OfPixel<number>,
-  tolerance: number,
+  tolerance: number | 'fill',
 ): Promise<OfPixel<number>> {
   const { x: left, width, height } = View;
   // WebGPU's rows go from the top
@@ -82,18 +85,29 @@ async function denoise(
       normals.set(packNormal(plane.normal), i);
     }
   }
-  const [tLight, tNormal, tDepth] = [lights, normals, depths].map((array) => {
+  const half = Math.ceil(Size / 2);
+  const quarter = new Float32Array(half * half * 4);
+  for (let i = 0; i < half * half; ++i) {
+    const first = (Math.floor(i / half) * Size + (i % half)) * 2 * 4;
+    quarter.set(lights.subarray(first, first + 4), i * 4);
+  }
+  const [tLight, tNormal, tDepth, tQuarter] = [lights, normals, depths, quarter].map((array) => {
     const texture = graphics.resources.texture('image-float32', 'rgba', 'float', 'nearest');
-    texture.load({ array, width: Size, height: Size });
+    const size = array === quarter ? half : Size;
+    texture.load({ array, width: size, height: size });
     return texture;
   });
   const targets = new PassTargets(graphics);
-  const pass = new DenoisePass(graphics, targets, tLight, tNormal, tDepth);
+  const pass = new DenoisePass(graphics, targets, tLight, tNormal, tDepth, tQuarter);
+  const filled = targets.createRenderTarget(Size, Size, 'none', 'float32');
   try {
     const draw = () => {
       graphics.setViewport(left, View.y, width, height);
       graphics.setScissor(left, View.y, width, height);
-      return pass.render(createRenderBuilder(graphics), camera, tLight, tolerance);
+      const b = createRenderBuilder(graphics);
+      if (tolerance !== 'fill') return pass.render(b, camera, tLight, tolerance);
+      pass.fill(b, camera, filled);
+      return filled.texture;
     };
     // drawn again once its programs are compiled
     draw();
@@ -103,7 +117,7 @@ async function denoise(
   } finally {
     pass.destroy();
     targets.destroyAll();
-    for (const t of [tLight, tNormal, tDepth]) t.destroy();
+    for (const t of [tLight, tNormal, tDepth, tQuarter]) t.destroy();
   }
 }
 
@@ -158,4 +172,32 @@ export async function expectDenoised(graphics: GraphicsContext, mode: Camera.Mod
   const kept = await denoise(graphics, camera, () => slanted, shadow, 0.2);
   // 0.0005; 0.47 with taps of any light
   expect(getDifference(kept, shadow)).toBeLessThan(0.01);
+}
+
+/** The light of one pixel in four is filled in along a surface, slanted as it may be, and nothing past it */
+export async function expectFilled(graphics: GraphicsContext, mode: Camera.Mode) {
+  const camera = new Camera({ mode }, { ...View });
+  camera.update();
+  const point = Vec3.create(0, 0, -Distance);
+  const slanted: Plane = { point, normal: Vec3.normalize(Vec3(), Vec3.create(0.3, -0.4, 0.85)) };
+
+  // light that changes evenly: each pixel's own, but for where the traced ones lie to one side
+  const even = (x: number, y: number) => 0.01 * x + 0.02 * y;
+  const along = await denoise(graphics, camera, () => slanted, even, 'fill');
+  expect(getDifference(along, even, 3)).toBeLessThan(0.02);
+  // none past the view's border, whose is far brighter
+  expect(getDifference(along, even)).toBeLessThan(0.05);
+
+  // two surfaces less than three pixels apart, and the background, without light
+  const facing = (z: number): Plane => ({ point: Vec3.create(0, 0, z), normal: Vec3.create(0, 0, 1) });
+  const surfaces = [facing(-Distance), facing(-Distance - 2.7 / getScale(camera)), undefined];
+  const region = (x: number, y: number) => (y < Bottom + 18 ? 0 : x < 30 ? 1 : 2);
+  const surface = (x: number, y: number) => surfaces[(region(x, y) + 2) % 3];
+  const apart = await denoise(graphics, camera, surface, region, 'fill');
+  expect(getDifference(apart, region)).toBeLessThan(0.01);
+
+  // surfaces too small for a traced pixel: the light of what is around, none of the background's
+  const small = (x: number, y: number) => (x % 7 === 3 && y % 5 === 2 ? surfaces[1] : surfaces[0]);
+  const ones = await denoise(graphics, camera, small, () => 1, 'fill');
+  expect(getDifference(ones, () => 1)).toBeLessThan(0.001);
 }

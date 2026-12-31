@@ -87,7 +87,7 @@ import {
 } from './volume.js';
 import type { GeometryUtils } from '@molstar/graphics/geo/geometry/geometry';
 
-import { isTargetBeads, type ParticleTargetProps } from './params.js';
+import { getTargetStandIn, type ParticleTargetProps } from './params.js';
 import { Cylinders } from '@molstar/graphics/geo/geometry/cylinders/cylinders';
 import { createTargetSticks, getSticksEnd, isTargetSticks } from './sticks.js';
 
@@ -567,7 +567,7 @@ export function targetMustRecreate(
       return (
         structureTargetMustRecreate(oldProps as StructureTargetProps, newProps as StructureTargetProps) ||
         // another material
-        isTargetBeads(oldProps) !== isTargetBeads(newProps) ||
+        getTargetStandIn(oldProps) !== getTargetStandIn(newProps) ||
         // another kind of geometry: a mesh or a surface in the vertex arena
         !!(oldProps as GaussianSurfaceTargetProps).tryUseGpu !== !!(newProps as GaussianSurfaceTargetProps).tryUseGpu ||
         // its far level alone or its surface (`TargetFarOnly`)

@@ -4,7 +4,7 @@
  * @author Alexander Rose <alexander.rose@weirdbyte.de>
  */
 
-import { expect } from 'vitest';
+import { expect, vi } from 'vitest';
 import { arraySum } from '@molstar/core/util/array';
 import { now } from '@molstar/core/util/now';
 import { Color } from '@molstar/core/util/color';
@@ -13,6 +13,7 @@ import type { ParamDefinition as PD } from '@molstar/core/util/param-definition'
 import { DefaultCanvas3DParams } from '@molstar/graphics/canvas3d/canvas3d';
 import type { TracingPass } from '@molstar/graphics/canvas3d/passes/tracing';
 import type { IlluminationProps } from '@molstar/graphics/canvas3d/passes/params';
+import { TraceQuality } from '@molstar/graphics/canvas3d/passes/trace-quality';
 import type { TextureData } from '@molstar/graphics/gl/context';
 import { getDisplayLight, type RendererProps } from '@molstar/graphics/gl/renderer';
 import type { SpacefillParams } from '@molstar/graphics/repr/structure/representation/spacefill';
@@ -134,8 +135,9 @@ export async function showAtoms(
   await addAtoms(plugin, atoms, typeParams);
   const canvas = plugin.canvas3d!;
   // (of what these change, nothing that a test before left: several may share a plugin)
-  const { cameraFog, renderer, illumination } = DefaultCanvas3DParams;
+  const { cameraFog, renderer, illumination, userInteractionReleaseMs } = DefaultCanvas3DParams;
   canvas.setProps({
+    userInteractionReleaseMs,
     viewport: view ? { name: 'relative-frame', params: view } : { name: 'canvas', params: {} },
     camera: { ...canvas.props.camera, mode: 'perspective' },
     cameraFog,
@@ -186,8 +188,8 @@ export function createTicks(plugin: HeadlessPluginContext) {
   return { tick, frame, warmUp };
 }
 
-/** A ray a pixel an iteration, of 24 steps and a refinement: no frame is fast enough for the quality to climb */
-const Quality: Partial<IlluminationProps> = { rendersPerFrame: [1, 1], steps: 64, targetFps: 1e5 };
+/** A ray a pixel an iteration, however long that takes */
+const Quality: Partial<IlluminationProps> = { rendersPerFrame: [1, 1], steps: 24, refineSteps: 1, targetFps: 0 };
 
 /**
  * The light of each of `atoms` by its pixels, after `rays` rays a pixel; undefined where the backend cannot trace.
@@ -463,8 +465,7 @@ const LevelLights: RendererProps['light'] = [
 /** The light of atoms far apart, by rays of `steps` steps, for `expectHiddenFromLights` */
 export function traceApart(plugin: HeadlessPluginContext, steps: number) {
   const lighting = { lights: LevelLights, ambientIntensity: 0, shadowEnable: true, shadowSoftness: 0.01, bounces: 1 };
-  // (three of eight in the first iterations, `Quality`)
-  return traceAtoms(plugin, Apart, { rays: 64, steps: Math.floor((steps * 8) / 3), ...lighting });
+  return traceAtoms(plugin, Apart, { rays: 64, steps, ...lighting });
 }
 
 /**
@@ -609,7 +610,7 @@ const FrontLight: RendererProps['light'] = [{ inclination: 180, azimuth: 0, colo
 
 /** The light in a bowl of atoms, for `expectReflected`: by few looks at a ray, and none closer at where it hits */
 export function traceBowl(plugin: HeadlessPluginContext) {
-  const quality = { rays: 64, steps: 24, refineSteps: 0 };
+  const quality = { rays: 64, steps: 9, refineSteps: 0 };
   return traceAtoms(plugin, Bowl, { ...quality, closer: true, lights: SideLights, shadowEnable: true });
 }
 
@@ -709,8 +710,10 @@ export function comeCloser(plugin: HeadlessPluginContext, share = 0.5) {
 }
 
 /** The cup of atoms filling `plugin`'s canvas */
-async function showCup(plugin: HeadlessPluginContext, props: Partial<IlluminationProps>) {
-  await showAtoms(plugin, Cup, { ...Quality, maxIterations: 8, ...props });
+async function showCup(plugin: HeadlessPluginContext, props: Partial<IlluminationProps>, view?: ViewShare) {
+  await showAtoms(plugin, Cup, { ...Quality, maxIterations: 8, ...props }, { view });
+  // (the camera's move no interaction that holds the iterations back)
+  plugin.canvas3d!.setProps({ userInteractionReleaseMs: 0 });
   comeCloser(plugin);
   return plugin.canvas3d!;
 }
@@ -772,6 +775,95 @@ export function expectSpread(noise: Noise) {
   expect(noise.rays).toBeLessThan(0.8);
   // 0.71; random rays 0.93 on WebGPU, 0.83 on WebGL
   expect(noise.pixels).toBeLessThan(0.8);
+}
+
+/** The light of a cup of atoms where one pixel in four is traced in a view that moves */
+export interface Filled {
+  /** how far each pixel's light is from what it goes to, as the root mean square: of the first frame, a ray a pixel */
+  readonly traced: number;
+  readonly filled: number;
+  /** and how much brighter they are in the mean */
+  readonly brighter: number;
+  /** the pixels of the background with light, and those of atoms without any: none of either */
+  readonly stray: number;
+  /** the rays a pixel in the average, after that frame and after the next iteration: the first counts no more */
+  readonly rays: readonly [number, number];
+  /** the size of what is traced */
+  readonly size: string;
+  readonly expectedSize: string;
+}
+
+/** One pixel in four of a cup of atoms traced, the others filled in; undefined where the backend cannot trace */
+export async function traceFilled(plugin: HeadlessPluginContext, view?: ViewShare): Promise<Filled | undefined> {
+  let isQuarter = false;
+  const next = vi.spyOn(TraceQuality.prototype, 'next').mockImplementation((_, isMoving) => {
+    return { rendersPerFrame: 1, refineSteps: 1, steps: 24, isQuarter: isMoving && isQuarter };
+  });
+  // (asked where there is a frame rate to reach)
+  const quality = { bounces: 1, shadowEnable: false, targetFps: 30 };
+  try {
+    const canvas = await showCup(plugin, quality, view);
+    const { frame, warmUp } = createTicks(plugin);
+    await warmUp();
+    const tracing = getTracingPass(plugin);
+    if (!tracing) return;
+    const read = async () => {
+      const { array } = await canvas.graphics.readTextureData(tracing.accumulateTarget.texture);
+      return Float32Array.from({ length: array.length / 4 }, (_, i) => array[i * 4 + 3]);
+    };
+    await frame(true);
+    const traced = await read();
+    for (let i = 1; i < 256; ++i) await frame();
+    const all = await read();
+    isQuarter = true;
+    await frame(true);
+    const filled = await read();
+    const { rays } = tracing;
+    await frame();
+
+    const color = await canvas.graphics.readTextureData(tracing.colorTextureOpaque);
+    const { x, y, width, height } = canvas.camera.viewport;
+    const isWebGPU = canvas.graphics.capabilities.backend === 'webgpu';
+    const background = Color.toVec3Normalized(Vec3(), Background);
+    const off = { traced: 0, filled: 0, brighter: 0 };
+    let stray = 0;
+    let pixels = 0;
+    for (let i = 0; i < all.length; ++i) {
+      const [px, row] = [i % color.width, Math.floor(i / color.width)];
+      const py = isWebGPU ? row : color.height - 1 - row;
+      if (px < x || py < y || px >= x + width || py >= y + height) continue;
+      const onAtom = Vec3.distance(texel(color, i), background) > 0.01;
+      if (onAtom !== filled[i] > 0) stray += 1;
+      if (!onAtom) continue;
+      pixels += 1;
+      off.traced += (traced[i] - all[i]) ** 2;
+      off.filled += (filled[i] - all[i]) ** 2;
+      off.brighter += filled[i] - all[i];
+    }
+    expect(pixels).toBeGreaterThan(300);
+    return {
+      traced: Math.sqrt(off.traced / pixels),
+      filled: Math.sqrt(off.filled / pixels),
+      brighter: off.brighter / pixels,
+      stray,
+      rays: [rays, tracing.rays],
+      size: `${tracing.quarterTarget.getWidth()} ${tracing.quarterTarget.getHeight()}`,
+      expectedSize: `${Math.ceil(color.width / 2)} ${Math.ceil(color.height / 2)}`,
+    };
+  } finally {
+    next.mockRestore();
+  }
+}
+
+/** Those filled in are as good as traced ones for a frame, and no part of the image at rest */
+export function expectFilledIn({ traced, filled, brighter, stray, rays, size, expectedSize }: Filled) {
+  // 0.44 and 0.51 on WebGPU, 0.42 and 0.59 on WebGL (in part of the canvas)
+  expect(filled / traced).toBeLessThan(0.75);
+  // 0.007 at the most on WebGPU, 0.025 on WebGL
+  expect(Math.abs(brighter)).toBeLessThan(0.05);
+  expect(stray).toBe(0);
+  expect(rays).toEqual([1, 1]);
+  expect(size).toBe(expectedSize);
 }
 
 /**

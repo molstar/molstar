@@ -30,6 +30,8 @@ Written at the end of a session (and at a compaction or handoff) from the work f
 | slice-21 | [preset.md](slice-21/preset.md) |
 | slice-22 | [faster-cull.md](slice-22/faster-cull.md) |
 | slice-23 | [cartoon-as-the-mesh.md](slice-23/cartoon-as-the-mesh.md) |
+| slice-26 | [close-to-spheres.md](slice-26/close-to-spheres.md) |
 
 `slice-9` and `slice-10` were built as `slice-7` and `slice-8`, renumbered where `master` had works of those names: their
 commits, branches and test names say the old ones (and `G12` to `G19` for `G36` to `G43`).
+`slice-26` was built as `slice-24`, for the same reason: its commits say the old number.

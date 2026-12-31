@@ -53,7 +53,8 @@ fn hiZProjectSphere(p: vec3<f32>, r: f32, P: mat4x4<f32>) -> vec4<f32> {
 }
 
 fn hiZDepth(x: i32, y: i32) -> f32 {
-    return hiZViewZ(textureLoad(tHiZ, vec2<i32>(x, y), 0).r);
+    // (those of the backs negated)
+    return hiZViewZ(abs(textureLoad(tHiZ, vec2<i32>(x, y), 0).r));
 }
 
 /**
@@ -67,7 +68,15 @@ fn occludedIn(sphere: vec4<f32>, view: mat4x4<f32>, projection: mat4x4<f32>, x0:
     if (-z < uParams.uHiZDepthRange.x) {
         return false;
     }
-    let rect = hiZProjectSphere(vp, r, projection);
+    var rect = hiZProjectSphere(vp, r, projection);
+    if (uParams.uHiZBack != 0u) {
+        // of the backs its part in view: close to the camera most of what is before them reaches past the border. Not
+        // the fronts' in one phase (stereo): what the camera brings into view would show a frame late
+        rect = vec4<f32>(max(rect.xy, vec2<f32>(0.0)), min(rect.zw, vec2<f32>(0.99999)));
+        if (rect.x > rect.z || rect.y > rect.w) {
+            return false;
+        }
+    }
     // within the view: its rectangle not reaching into the other view's levels
     if (rect.x < 0.0 || rect.y < 0.0 || rect.z >= 1.0 || rect.w >= 1.0) {
         return false;
@@ -106,6 +115,12 @@ fn occludedIn(sphere: vec4<f32>, view: mat4x4<f32>, projection: mat4x4<f32>, x0:
     var offset = 0;
     for (var i = minLevel; i < lod; i++) {
         offset += 1 << u32(levels - 1 - i);
+    }
+    if (uParams.uHiZBack != 0u) {
+        // seen from behind: its farthest point nearer than all of the backs
+        let b = vp.z - r;
+        return b >= hiZDepth(x0t + offset, y0t) && b >= hiZDepth(x1t + offset, y0t) &&
+            b >= hiZDepth(x0t + offset, y1t) && b >= hiZDepth(x1t + offset, y1t);
     }
     return z <= hiZDepth(x0t + offset, y0t) && z <= hiZDepth(x1t + offset, y0t) && z <= hiZDepth(x0t + offset, y1t) &&
         z <= hiZDepth(x1t + offset, y1t);

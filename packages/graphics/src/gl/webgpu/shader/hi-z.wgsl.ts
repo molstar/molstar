@@ -5,7 +5,8 @@
  */
 
 import { quad_vert_wgsl } from './chunks/quad.wgsl.js';
-import { clip_storage_wgsl } from './chunks/clip.wgsl.js';
+import { occluder_grid_wgsl } from './chunks/occluder-grid.wgsl.js';
+import { packing_wgsl } from './chunks/packing.wgsl.js';
 
 /**
  * A level of the hierarchical depth buffer: the min (the farthest, depth is reversed) of the texels of the previous
@@ -36,6 +37,33 @@ fn fragmentMain(in: VertexOutput) -> @location(0) vec4<f32> {
 `;
 
 /**
+ * The first level of the farthest back faces (`HiZBackSchema`): the nearest of the packed depths the texel covers,
+ * negated, so that the levels after it are `hi_z_wgsl`'s; where nothing is drawn the near plane, which hides nothing
+ */
+export const hi_z_back_wgsl = /* wgsl */ `
+${quad_vert_wgsl}
+${packing_wgsl}
+
+@fragment
+fn fragmentMain(in: VertexOutput) -> @location(0) vec4<f32> {
+    let size = vec2<i32>(textureDimensions(tPreviousLevel));
+    let s = vec2<f32>(size);
+    let start = ((in.position.xy - 0.5) * uObject.uInvSize + uObject.uRect.xy) * s;
+    let end = ((in.position.xy + 0.5) * uObject.uInvSize + uObject.uRect.xy) * s;
+    let lo = clamp(vec2<i32>(floor(start)), vec2<i32>(0), size - 1);
+    let hi = clamp(vec2<i32>(ceil(end)) - 1, lo, min(lo + 2, size - 1));
+
+    var depth = 1.0;
+    for (var y = lo.y; y <= hi.y; y++) {
+        for (var x = lo.x; x <= hi.x; x++) {
+            depth = min(depth, -unpackRGBAToDepth(textureLoad(tPreviousLevel, vec2<i32>(x, y), 0)));
+        }
+    }
+    return vec4<f32>(depth);
+}
+`;
+
+/**
  * The first level primed from an occluder grid (`HiZOccluderSchema`): the depth texture's farthest (as `hi_z_wgsl`), the
  * nearer (larger, depth reversed) where the texel's center ray through the grid reaches `uOpticalDepth`: at the far end
  * of the step it is reached in (a density a lower bound, so a depth not nearer than the content's statistically); the
@@ -45,18 +73,10 @@ fn fragmentMain(in: VertexOutput) -> @location(0) vec4<f32> {
 const MaxClipObjects = 16;
 
 export const hi_z_occluder_wgsl = /* wgsl */ `
-
 ${quad_vert_wgsl}
-${clip_storage_wgsl('uObject.uClipData', '0u', 'uObject.uClipCount')}
+${occluder_grid_wgsl}
 
-/** the optical density of grid cell \`c\` (its slices along z side by side in \`tGrid\`) */
-fn gridDensity(c: vec3<i32>) -> f32 {
-    let n = vec3<i32>(uObject.uGridDims);
-    let columns = i32(uObject.uGridColumns);
-    return textureLoad(tGrid, vec2<i32>(c.x + (c.z % columns) * n.x, c.y + (c.z / columns) * n.y), 0).r;
-}
-
-/** the depth where the ray through the texel at \`position\` reaches the threshold in the grid, 0 (the farthest) where not */
+/** the depth where the ray through the texel at \`position\` reaches the threshold in the grid, 0 where not */
 fn gridDepth(position: vec2<f32>) -> f32 {
     // its center in the drawing buffer's uv, then the viewport's normalized device coordinates (y up)
     let uv = position * uObject.uInvSize + uObject.uRect.xy;
@@ -125,9 +145,10 @@ fn gridDepth(position: vec2<f32>) -> f32 {
 
     var sum = 0.0;
     for (var k = 0; k < steps; k++) {
-        let t = tn + f32(k) * step;
+        let done = f32(k) * step;
         // the last one to the end alone: what is past it is not drawn
-        let part = min(step, tf - t);
+        let part = min(step, tf - tn - done);
+        let t = tn + done;
         let p = origin + dir * (t + 0.5 * part);
         // what the clip objects remove hides nothing, as the object draws it: within an object's interval (outside an
         // inverted one's)

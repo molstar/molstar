@@ -491,6 +491,9 @@ describe("a page store's objects", () => {
     const range = (min: number) => ({ uLod: ValueCell.create([min, 300, 0.4]) });
     expect(getStoreObjectKey('mesh', range(0))).not.toBe(getStoreObjectKey('mesh', range(100)));
     expect(getStoreObjectKey('mesh', range(100))).toBe(getStoreObjectKey('mesh', range(100)));
+    // of a material density: a cartoon's stand-ins are denser
+    const density = (value: number) => ({ uDensity: ValueCell.create(value) });
+    expect(getStoreObjectKey('mesh', density(0.1))).not.toBe(getStoreObjectKey('mesh', density(0.5)));
     expect(MaxStoreTypeObjects).toBeGreaterThan(1);
   });
 

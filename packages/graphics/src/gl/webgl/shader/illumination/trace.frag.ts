@@ -31,6 +31,9 @@ ${dither_glsl}
 
 //
 
+// of the pixel traced, in the full size where the target has the first of each 2 x 2 pixels alone (uQuarter)
+vec2 fragCoord;
+
 // after a hit, it moves the ray this far along the normal away from a surface.
 // Helps prevent incorrect intersections when rays bounce off of objects.
 #define RayPosNormalNudge 0.0001
@@ -90,7 +93,7 @@ ${dither_glsl}
 
     float randomFloat(inout float state) {
         state += 0.06711056;
-        return 1.0 - hash14(vec4(gl_FragCoord.xy + uFrameOffset, float(uFrameNo), state));
+        return 1.0 - hash14(vec4(fragCoord + uFrameOffset, float(uFrameNo), state));
     }
 #else
     #define StateType uint
@@ -602,7 +605,7 @@ void trace(in vec3 rayPos, in vec3 rayDir, const in vec2 slope, const in bool bo
 // from \`position\`, the pixel's, along its surface by \`offset\` in uv: to the pixel there or from the one opposite, by
 // which is more along the surface of \`normal\` (past an edge there is another)
 vec3 getFacetSide(const in vec3 position, const in vec3 normal, const in vec2 offset) {
-    vec2 coords = gl_FragCoord.xy / uTexSize;
+    vec2 coords = fragCoord / uTexSize;
     vec3 next = getTexelPosition(clampToRead(coords + offset)) - position;
     vec3 last = position - getTexelPosition(clampToRead(coords - offset));
     // (at the border there is but one)
@@ -701,7 +704,7 @@ vec4 lightForRay(const in RayHitInfo surface, const in vec3 facet, const in vec3
     vec3 ambientShare = vec3(1.0);
     #if defined(dShadowEnable) && dLightCount != 0
         // (none of an unlit surface's shading is the lights')
-        vec4 shaded = readTexture(tShaded, gl_FragCoord.xy / uTexSize);
+        vec4 shaded = readTexture(tShaded, fragCoord / uTexSize);
         if (shaded.a < 1.0) share = getShadowShare(surface, facet, shaded.a, firstUnitVector, rngState, ambientShare);
     #endif
 
@@ -780,7 +783,8 @@ vec4 lightForRay(const in RayHitInfo surface, const in vec3 facet, const in vec3
 }
 
 void main() {
-    vec2 coords = gl_FragCoord.xy / uTexSize;
+    fragCoord = uQuarter ? floor(gl_FragCoord.xy) * 2.0 + 0.5 : gl_FragCoord.xy;
+    vec2 coords = fragCoord / uTexSize;
     float depth = getDepth(coords);
 
     if (isBackground(depth)) {
@@ -807,7 +811,7 @@ void main() {
     #else
         // initialize a random number state based on the frame's pixel (uFrameOffset: a tile of an image's offset in
         // it) and uFrameNo
-        vec2 framePixel = gl_FragCoord.xy + uFrameOffset;
+        vec2 framePixel = fragCoord + uFrameOffset;
         uint rngState = uint(uint(framePixel.x) * 1973u + uint(framePixel.y) * 9277u + uint(uFrameNo) * 26699u) | 1u;
     #endif
 
@@ -815,7 +819,10 @@ void main() {
     vec4 light = vec4(0.0);
     for (int index = 0; index < MaxRendersPerFrame; ++index) {
         if (index == uRendersPerFrame) break;
-        vec3 firstUnitVector = spreadUnitVector(gl_FragCoord.xy + uFrameOffset, index);
+        vec2 pixel = fragCoord + uFrameOffset;
+        // (evenly over those traced: by their place among them)
+        if (uQuarter) pixel = floor(pixel * 0.5) + 0.5;
+        vec3 firstUnitVector = spreadUnitVector(pixel, index);
         light += lightForRay(surface, facet, firstUnitVector, rngState) / float(uRendersPerFrame);
     }
 

@@ -50,6 +50,8 @@ export interface StoreObject {
   /** the values the members share (a copy of a target member's: defines, uniforms, props, clip), the object's */
   readonly shared: MergeableValues;
   readonly fillKeys: readonly string[];
+  /** its members' material (`getTargetMaterialId`): the uniforms of one are of all its objects of a shader */
+  readonly materialId: number;
   /** its first member's state: the render object's a copy (disposed when dropped, the members and later objects not) */
   readonly state: RenderableState;
   /**

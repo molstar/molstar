@@ -399,7 +399,7 @@ fn sphereSize(i: u32, group: u32, e: vec4<u32>, slot: u32) -> f32 {
 
 /**
  * Writes the point sphere \`id\` (at view-space \`c\` of \`radius\`) shows at pixel \`px\`, if any: its front, or with
- * \`clipPixels\` its cap, its back or none (\`clipExit\`)
+ * \`clipPixels\` its cap, its back or none (\`clipExit\`); with \`uDepthBack\` the farthest point no clip object removes
  */
 fn rasterPixel(px: vec2<i32>, c: vec3<f32>, radius: f32, id: u32, flag: i32, clipPixels: bool, fade: u32) {
     let projection = uParams.uProjection;
@@ -430,7 +430,20 @@ fn rasterPixel(px: vec2<i32>, c: vec3<f32>, radius: f32, id: u32, flag: i32, cli
     let hits = raySphere(ray, c - origin, radius);
     if (hits.x < 0.0) { return; }
     var t = hits.y;
-    if (clipPixels) {
+    if (uParams.uDepthBack != 0) {
+        // as the fragments' back depth (\`sphereImpostor\`, \`uDepthBack\`)
+        t = hits.z;
+        if (clipPixels) {
+            let back = clipModel(origin + ray * hits.z);
+            if (uParams.uSolidInterior != 0) {
+                let s = clipExit(back, clipModel(origin + ray * hits.y), 0.0, flag);
+                if (s < 0.0) { return; }
+                t = mix(hits.z, hits.y, s);
+            } else if (clipTest(back, flag)) {
+                return;
+            }
+        }
+    } else if (clipPixels) {
         let front = clipModel(origin + ray * hits.y);
         if (clipTest(front, flag)) {
             let back = clipModel(origin + ray * hits.z);
@@ -452,7 +465,10 @@ fn rasterPixel(px: vec2<i32>, c: vec3<f32>, radius: f32, id: u32, flag: i32, cli
     // clipped (a negative depth's bits would win)
     let depth = clip.z / clip.w;
     if (depth <= 0.0 || depth > 1.0) { return; }
-    atomicStoreMax(&vis[u32(px.y) * u32(viewport.x) + u32(px.x)], vec2<u32>(id, bitcast<u32>(depth)));
+    var order = bitcast<u32>(depth);
+    // the farthest kept: turned around, above none's still (below infinity's bits)
+    if (uParams.uDepthBack != 0) { order = 0x7f800000u - order; }
+    atomicStoreMax(&vis[u32(px.y) * u32(viewport.x) + u32(px.x)], vec2<u32>(id, order));
 }
 
 /** Spheres covering more pixels than this are drawn one after another, each strided over the threads */

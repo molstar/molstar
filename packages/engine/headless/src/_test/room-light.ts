@@ -454,7 +454,7 @@ export async function expectReflectedOutdoors(plugin: HeadlessPluginContext) {
   const ambientIntensity = 0.7;
   const pixels = await traceAtoms(plugin, Bowl, {
     rays: 64,
-    steps: 24,
+    steps: 9,
     refineSteps: 0,
     closer: true,
     lights: [],
