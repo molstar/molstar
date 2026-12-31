@@ -6,75 +6,113 @@
 
 import { printJson } from '@molstar/core/repr/codecs/json';
 import { align } from '@molstar/model/model/sequence/alignment/alignment';
-import { createSeqSpec, measure, theme } from '@molstar/seq-core/lang';
-import { Colors, type Format, type Formats, type Origin, partOf } from './formats.js';
+import { createSeqSpec, theme } from '@molstar/seq-core/lang';
+import { Colors, type Formats, type Kind, Kinds, type Origin, type Part, partOf } from './formats.js';
 
-export type Kind = 'VH' | 'VL';
+const lettersOf = ({ chain, domain }: Part) => chain.sequence.slice(domain.from - 1, domain.to);
 
-/** A row of the alignment: one format's domain, a letter or a gap for each residue of the reference's. */
-export interface Row {
-  readonly name: string;
-  readonly format: Format;
-  readonly chain: string;
-  readonly letters: string;
-  /** The residue in the chain at each column (from 1); none at a gap. */
-  readonly residues: readonly (number | undefined)[];
-}
-
-// #region rows
-/** Every format's domain by the reference's. What has no place in the reference would be left out: here nothing has. */
-export function rowsOf({ formats, reference }: Formats, kind: Kind): Row[] {
-  const lead = formats.find((f) => f.id === reference)!;
-  const letters = (format: Format, of: Origin) => {
-    const part = partOf(format, kind, of);
-    return part && { ...part, text: part.chain.sequence.slice(part.domain.from - 1, part.domain.to) };
-  };
-  const wanted = letters(lead, 'trastuzumab')!.text;
-  const row = (format: Format, of: Origin, name: string): Row[] => {
-    const own = letters(format, of);
-    if (!own) return [];
-    const { aliA, aliB } = align([...wanted], [...own.text], { substMatrix: 'blosum62' });
-    let at = own.domain.from;
-    const residues = [...aliB].map((letter) => (letter === '-' ? undefined : at++));
-    const kept = [...aliA].flatMap((letter, i) => (letter === '-' ? [] : [i]));
-    const take = <T>(all: readonly T[]) => kept.map((i) => all[i]);
-    return [{ name, format, chain: own.chain.id, letters: take([...aliB]).join(''), residues: take(residues) }];
-  };
-  const other = formats.find((f) => partOf(f, kind, 'pertuzumab'))!;
-  return [...formats.flatMap((f) => row(f, 'trastuzumab', f.name)), ...row(other, 'pertuzumab', 'Pertuzumab')];
+// #region pair
+/** Where a domain lies on another: runs with no gap in them, and the letters that differ (positions from 0). */
+export function pair(domain: string, reference: string) {
+  const { aliA, aliB } = align([...domain], [...reference], { substMatrix: 'blosum62' });
+  const runs = { from: [] as number[], to: [] as number[], length: [] as number[] };
+  const differs: number[] = [];
+  let [here, there, open] = [0, 0, false];
+  for (let i = 0; i < aliA.length; i++) {
+    const paired = aliA[i] !== '-' && aliB[i] !== '-';
+    if (paired && !open) {
+      runs.from.push(here);
+      runs.to.push(there);
+      runs.length.push(0);
+    }
+    open = paired;
+    if (paired) runs.length[runs.length.length - 1]++;
+    if (paired && aliA[i] !== aliB[i]) differs.push(here);
+    if (aliA[i] !== '-') here++;
+    if (aliB[i] !== '-') there++;
+  }
+  return { runs, differs };
 }
 // #endregion
 
-/** The alignment as a SeqViewSpec: the loops over the rows, and in the rows only what differs from the reference. */
-export function alignmentSpec(formats: Formats, kind: Kind): string {
-  const rows = rowsOf(formats, kind);
-  const b = createSeqSpec({ title: `The ${kind} domain in ${rows.length} rows` });
+/** A domain in the spec: what is hovered or clicked is a place on it. */
+export const systemOf = (of: Origin, kind: Kind) => `/data/${of}-${kind}`;
+/** The format whose track a layer is in. */
+export const formatOf = (all: Formats, layer = '') => all.formats.find(({ id }) => layer.includes(`/shift/${id}/`));
+
+/** The site as a SeqViewSpec: its two domains side by side on one axis, and all that is known of them under it. */
+export function siteSpec(all: Formats): string {
+  const { formats, reference, loops, buried } = all;
+  const lead = formats.find((f) => f.id === reference)!;
+  const other = formats.find((f) => partOf(f, 'VH', 'pertuzumab'))!;
+  const b = createSeqSpec({ title: 'The binding site, residue by residue' });
+
+  // #region data
+  // the axis: the two domains as one complex
+  const domain = (of: Origin, kind: Kind) => lettersOf(partOf(of === 'trastuzumab' ? lead : other, kind, of)!);
+  for (const of of ['trastuzumab', 'pertuzumab'] as const)
+    for (const kind of Kinds) b.data.sequence(`${of}-${kind}`, { alphabet: 'protein', letters: domain(of, kind) });
+  const site = b.data.complex('site', { name: 'The binding site' }, (complex) => {
+    complex.unit('VH', { of: systemOf('trastuzumab', 'VH'), label: 'Heavy domain' });
+    complex.unit('VL', { of: systemOf('trastuzumab', 'VL'), label: 'Light domain' });
+  });
+
+  // a map puts pertuzumab's domains on that axis, and with them whatever else is said of them
+  const pairs = Kinds.map((kind) => pair(domain('pertuzumab', kind), domain('trastuzumab', kind)));
+  Kinds.forEach((kind, i) => {
+    const [from, to] = [systemOf('pertuzumab', kind), systemOf('trastuzumab', kind)];
+    b.data.map(`on-${kind}`, { from, to, method: 'segments', segments: pairs[i].runs });
+  });
+  // #endregion
+
   // #region view
-  const domain = b.data.alignment('domain', {
-    alphabet: 'protein',
-    rows: { label: rows.map((r) => r.name), letters: rows.map((r) => r.letters) },
-    reference: rows[0].name,
-  });
-  const loopsOf = formats.loops[kind];
-  const places = Object.values(loopsOf);
-  const loops = b.data.ranges('loops', {
-    target: domain,
-    rows: { start: places.map(([from]) => from - 1), end: places.map(([, to]) => to), label: Object.keys(loopsOf) },
-  });
-  const same = theme.rule([theme.eq(measure.matchesReference(), 1)], '#e9edf4', 'as in the Fab');
   b.views.view('main', (view) => {
-    const section = view.section('rows', { of: domain });
-    section.track('loops', { label: 'Loops' }).layer('loops', { type: 'ranges', data: loops, color: Colors.loops });
-    section.track('rows', { label: '' }).layer('rows', {
-      type: 'rows',
-      data: domain,
-      height: rows.length,
-      color: theme.rules([same], '#ffbf5e'),
-      columns: [
-        { field: 'label', title: 'Format', width: 104 },
-        { field: 'identity', title: 'Identity', side: 'right', as: 'number', width: 74 },
-      ],
-      numbers: 'none',
+    const section = view.section('site', { of: site });
+    const tracks = {
+      loops: section.track('loops', { label: 'Loops' }),
+      buried: section.track('buried', { label: 'Covered by HER2', height: 30 }),
+      trastuzumab: section.track('trastuzumab', { label: 'Trastuzumab' }),
+      pertuzumab: section.track('pertuzumab', { label: 'Pertuzumab' }),
+    };
+    const shift = section.group('shift', { label: 'Moved from the Fab, Å' });
+    const moved = formats.filter((f) => f !== lead);
+    const shifts = moved.map(({ id, name }) => shift.track(id, { label: name, height: 18 }));
+
+    Kinds.forEach((kind, i) => {
+      const target = systemOf('trastuzumab', kind);
+      const places = Object.values(loops[kind]);
+      const start = places.map(([from]) => from - 1);
+      const end = places.map(([, to]) => to);
+      const named = b.data.ranges(`loops-${kind}`, { target, rows: { start, end, label: Object.keys(loops[kind]) } });
+      tracks.loops.layer(kind, { type: 'ranges', data: named, color: Colors.loops });
+
+      const covered = b.data.values(`buried-${kind}`, { target, values: Float32Array.from(buried[kind]) });
+      tracks.buried.layer(kind, { type: 'values', data: covered, color: Colors.covered, domain: [0, 80] });
+
+      const same = '#e9edf4';
+      tracks.trastuzumab.layer(kind, { type: 'letters', data: target, color: same });
+      const { differs } = pairs[i];
+      const own = systemOf('pertuzumab', kind);
+      const others = b.data.ranges(`differs-${kind}`, {
+        target: own,
+        rows: { start: differs, end: differs.map((at) => at + 1) },
+      });
+      const color = theme.rules([theme.rule([theme.in(others)], Colors.differs, "differs from trastuzumab's")], same);
+      tracks.pertuzumab.layer(kind, { type: 'letters', data: own, color });
+
+      // the loops' bars in the loops' color: a layer for them, and one for the rest
+      moved.forEach(({ id, site }, j) => {
+        const inLoop = (at: number) => start.some((from, k) => at >= from && at < end[k]);
+        for (const [part, wanted] of [
+          ['loops', true],
+          ['rest', false],
+        ] as const) {
+          const values = Float32Array.from(site[kind].shift!, (d, at) => (inLoop(at) === wanted ? (d ?? NaN) : NaN));
+          const data = b.data.values(`shift-${id}-${kind}-${part}`, { target, values });
+          const color = wanted ? Colors.loops : Colors.shift;
+          shifts[j].layer(`${kind}-${part}`, { type: 'values', data, color, domain: [0, 5] });
+        }
+      });
     });
   });
   // #endregion

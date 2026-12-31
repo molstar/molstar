@@ -4,12 +4,14 @@
  * @author David Sehnal <david.sehnal@gmail.com>
  */
 
+import type { Hit } from '@molstar/seq-core/render';
+import { projectRanges } from '@molstar/seq-core/resolve';
 import { createStructCanvas } from '@molstar/struct-viewer/canvas';
 import { mountSequenceBand } from '@molstar/struct-viewer/ui';
-import { alignmentSpec, type Kind, type Row, rowsOf } from './alignment.js';
+import { formatOf, siteSpec, systemOf } from './alignment.js';
 import { diagram } from './diagram.js';
 import { features } from './features.js';
-import type { Format, Formats, Part } from './formats.js';
+import { type Format, type Formats, Kinds, type Part, siteOf } from './formats.js';
 import { Molecules } from './molecules.js';
 
 const Folder = '../../../data/examples/antibody';
@@ -26,7 +28,10 @@ export async function start(folder = Folder) {
   const all: Formats = await (await fetch(`${folder}/formats.json`)).json();
 
   // #region place
-  const { plugin, dispose: end } = await createStructCanvas('molecule', { spec: { features }, scroll: 'page' });
+  const { plugin, dispose: end } = await createStructCanvas('molecule', {
+    spec: { features, config: { sequence: { trackNames: true } } },
+    scroll: 'page',
+  });
   const band = mountSequenceBand(plugin, byId('alignment'));
   // #endregion
   const { run } = plugin.commands;
@@ -110,37 +115,35 @@ export async function start(folder = Folder) {
   byId('reset').onclick = () => void reset();
 
   // #region alignment
-  let rows: Row[] = [];
-  const kinds = { VH: byId<HTMLButtonElement>('heavy'), VL: byId<HTMLButtonElement>('light') };
-  const alignment = async (kind: Kind) => {
-    for (const [k, button] of Object.entries(kinds)) button.ariaPressed = `${k === kind}`;
-    rows = rowsOf(all, kind);
-    await run('data.load-svs', { data: alignmentSpec(all, kind) });
-  };
-  kinds.VH.onclick = () => void alignment('VH');
-  kinds.VL.onclick = () => void alignment('VL');
-  await alignment('VH');
-  // the rows are short enough to be read as they are
-  await run('sequence.set-lens', { on: false });
-
+  await run('data.load-svs', { data: siteSpec(all) });
   const viewer = await plugin.models.sequence.viewer();
-  const pointed = ({ position = -1, yPosition = -1 }: { position?: number; yPosition?: number }) => {
-    // (a loop's name has no row of its own: the row of the format shown)
-    const row = rows[yPosition] ?? rows.find((r) => r.format === format);
-    return { row, residue: row?.residues[position] };
+  /** What a mark of the picture is in the format shown: every format has the site's residues, one for one. */
+  const residuesAt = ({ extent, system = '', position = -1 }: Partial<Pick<Hit, 'extent' | 'system' | 'position'>>) => {
+    // a letter and a loop have an extent; a bar is a position
+    const part = extent?.parts[0] ?? { system, ranges: [position, position + 1] };
+    if (part.ranges[0] < 0) return;
+    for (const kind of Kinds) {
+      const { path } = viewer.view.model.value.path(part.system, systemOf('trastuzumab', kind));
+      const on = path && projectRanges(path, part.ranges);
+      if (!on?.length) continue;
+      const { chain, domain } = siteOf(format, kind);
+      return { chain: chain.id, from: domain.from + on[0], to: domain.from + on[on.length - 1] - 1 };
+    }
   };
   const hovers = viewer.hover.version.listen(() => {
-    const { row, residue } = pointed(viewer.hover.current);
-    void point(row?.format === format && residue ? row.chain : undefined, residue);
+    const at = residuesAt(viewer.hover.current);
+    void point(at?.chain, at?.from, at?.to);
   });
   byId('alignment').addEventListener('click', async (e) => {
     // (what is under the click itself: a finger points at nothing before it)
     const { left, top } = byId('alignment').querySelector('canvas')!.getBoundingClientRect();
     const hit = viewer.hit(e.clientX - left, e.clientY - top);
-    const { row, residue } = hit ? pointed(hit) : {};
-    if (!row || !residue) return;
-    if (row.format !== format) await show(row.format);
-    await run('selection.set', { target: (await molecules.get(format)).at(row.chain, residue) });
+    if (!hit) return;
+    // in a format's track: that format is shown
+    const of = formatOf(all, hit.layer);
+    if (of && of !== format) await show(of);
+    const at = residuesAt(hit);
+    if (at) await run('selection.set', { target: (await molecules.get(format)).at(at.chain, at.from, at.to) });
   });
   // #endregion
 

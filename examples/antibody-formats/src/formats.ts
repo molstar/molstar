@@ -40,14 +40,25 @@ export interface Format {
   /** The chain of a HER2 of its own. */
   readonly own?: string;
   readonly chains: readonly Chain[];
+  /**
+   * The chains of its site (where it has two, of the one laid on the reference's), and how far each residue then is from
+   * its place in the reference, Å; none where the model lacks it.
+   */
+  readonly site: Readonly<Record<Kind, { readonly chain: string; readonly shift?: readonly (number | null)[] }>>;
 }
+
+/** The two domains of a site. */
+export const Kinds = ['VH', 'VL'] as const;
+export type Kind = (typeof Kinds)[number];
 
 /** The table the whole page is made from: a format added to it is drawn, aligned and laid on the others. */
 export interface Formats {
   /** The format that the others are laid on, with HER2 in it. */
   readonly reference: string;
   readonly target: { readonly name: string; readonly chain: string };
-  readonly loops: Readonly<Record<'VH' | 'VL', Readonly<Record<string, readonly [number, number]>>>>;
+  readonly loops: Readonly<Record<Kind, Readonly<Record<string, readonly [number, number]>>>>;
+  /** What the target covers of each residue of the reference, Å². */
+  readonly buried: Readonly<Record<Kind, readonly number[]>>;
   /** The side they are seen from. */
   readonly view: {
     readonly position: [number, number, number];
@@ -70,6 +81,12 @@ export const partsOf = (format: Format): Part[] =>
 export const partOf = (format: Format, kind: Domain['kind'], of: Origin) =>
   partsOf(format).find(({ domain }) => domain.kind === kind && domain.of === of);
 
+/** A domain of the site that is laid on the reference's. */
+export const siteOf = (format: Format, kind: Kind) =>
+  partsOf(format).find(
+    ({ chain, domain }) => domain.kind === kind && domain.of === 'trastuzumab' && chain.id === format.site[kind].chain,
+  )!;
+
 export const isModelled = ({ chain, domain }: Part) =>
   chain.modelled.some(([from, to]) => from <= domain.to && to >= domain.from);
 
@@ -80,7 +97,10 @@ export const Colors = {
   other: '#c3cad7',
   mask: '#ec8a2f',
   loops: '#d6286e',
+  differs: '#ffbf5e',
   target: '#e8d6b4',
+  covered: '#b98f45',
+  shift: '#8492ab',
 };
 
 export function colorOf({ kind, of }: Domain): string {

@@ -20,7 +20,9 @@ release 116, recorded 2026-12-31) and a few words each of our own; `grch38.chrom
 `antibody/`: the entries of `examples/antibody-formats` (1FVC, 1N8Z, 7KBP, 6ZQK, 7PKL, 8FFJ; wwPDB CC0 1.0), recorded
 2026-12-31 from RCSB's ModelServer, `https://models.rcsb.org/v1/<id>/full?encoding=bcif&copy_all_categories=false`;
 `formats.json`: the sequences and the residues modelled, from those files, with each format's domains, drawing and words
-of our own; the loops as IMGT bounds them (equal to SAbDab's).
+of our own; the loops as IMGT bounds them (equal to SAbDab's). Computed for it from those files: `buried`, the surface
+of each residue that HER2 covers in 1N8Z (Å², Shrake and Rupley, a probe of 1.4 Å), and each format's `site`, how far
+each Cα lies from the Fab's once the heavy domains are superposed (Å).
 
 `3cwh-xul-glu181.cif`: the atom_site rows of GLU A 181 and XUL 401 of PDB 3CWH (wwPDB CC0 1.0), recorded 2026-12-28 from
 `https://files.rcsb.org/download/3CWH.cif`: a neutron structure, the protein's hydrogens on carbon typed H and its
