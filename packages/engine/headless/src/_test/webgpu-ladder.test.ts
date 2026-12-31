@@ -477,7 +477,9 @@ async function measure(scene: Scene, timed: boolean) {
     const triangles: number[] = [];
     for (let i = 0; i < scene.frames; ++i) {
       setView(scene.distance(i));
-      await drawSettled(canvas);
+      // (by the levels, not by a picture: a frame that has them)
+      await canvas.whenLevelsMade();
+      await drawSettled(canvas, 1);
       const c = countPrimitives(canvas, objects(), list);
       spheres.push(c.spheres);
       triangles.push(c.triangles);

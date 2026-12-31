@@ -2,6 +2,7 @@
  * Copyright (c) 2026 mol* contributors, licensed under MIT, See LICENSE file for more info.
  *
  * @author David Sehnal <david.sehnal@gmail.com>
+ * @author Alexander Rose <alexander.rose@weirdbyte.de>
  */
 
 // Every `msui-*` class the viewer's code names is defined by `@molstar/ui`'s compiled stylesheets or the viewer's own
@@ -11,7 +12,7 @@
 // stylesheets are read where the viewer's dependency is installed (its compiled modules carry the CSS text).
 
 import { existsSync, readdirSync, readFileSync, realpathSync } from 'node:fs';
-import { join } from 'node:path';
+import { join, sep } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { describe, expect, it } from 'vitest';
 import { ViewerCss } from '../theme.js';
@@ -31,11 +32,11 @@ const walk = (dir: string, out: string[] = []): string[] => {
 const defined = new Set<string>();
 const ui = realpathSync(fileURLToPath(new URL('../../node_modules/@molstar/ui', import.meta.url)));
 const uiStyles = existsSync(join(ui, 'src')) ? join(ui, 'src') : join(ui, 'lib');
-for (const f of walk(uiStyles).filter((f) => f.includes('/_generated/') && /\.css\.[jt]s$/.test(f))) {
+for (const f of walk(uiStyles).filter((f) => f.split(sep).includes('_generated') && /\.css\.[jt]s$/.test(f))) {
   for (const m of readFileSync(f, 'utf8').matchAll(/\.(msui-[\w-]+)/g)) defined.add(m[1]);
 }
 for (const m of ViewerCss.matchAll(/\.(msui-[\w-]+)/g)) defined.add(m[1]);
-const sources = walk(src).filter((f) => /\.tsx?$/.test(f) && !f.includes('/_generated/'));
+const sources = walk(src).filter((f) => /\.tsx?$/.test(f) && !f.split(sep).includes('_generated'));
 // a view's own stylesheet: the CSS text of its `defineStyles(id, `…`)`
 for (const f of sources) {
   for (const css of readFileSync(f, 'utf8').matchAll(/\bdefineStyles\(\s*['"][^'"]*['"],\s*`([^`]*)`/g))

@@ -6,6 +6,7 @@
  */
 
 import { afterEach, afterAll, describe, expect, it, vi } from 'vitest';
+import { until } from '@molstar/test-harness/wait';
 import { Mat4, Vec2, Vec3 } from '@molstar/core/math/linear-algebra';
 import { StructureUnitTransforms } from '@molstar/model/model/structure/structure/util/unit-transforms';
 import { setTimingMode } from '@molstar/core/util/debug';
@@ -81,6 +82,7 @@ import { type AddMeshInput, MeshExporter } from '@molstar/geo-export-extension/m
 import type { RenderObjectExportData } from '@molstar/geo-export-extension/render-object-exporter';
 import { createWebGPUPlugin } from '@molstar/engine-headless/testing/webgpu-plugin';
 import { WebGPU } from '@molstar/engine-headless/testing/webgpu-module';
+import { identifyRead } from '@molstar/engine-headless/testing/settled-view';
 
 const Size = 96;
 
@@ -1102,10 +1104,11 @@ describe.skipIf(!WebGPU.module)('surfaces in the vertex arena merged', () => {
             if (lists[0]?.indirect) break;
             await graphics.resources.pending.whenReady();
           }
+          // before the reads: at rest for a while (`ViewRestTimes`) the lists are written again, of fewer
+          const issued = lists.map((l) => Array.from(l.indirect!.records!.subarray(0, l.count)));
           const pixels = Array.from(await graphics.readRenderTarget(target, 0, 0, Size, Size));
           const bytes = (classBase + 2 * IsoClasses.length * 4) * 4;
           const args = new Uint32Array(await (lists[0].indirect!.buffer as StorageBuffer).readAsync(0, bytes));
-          const issued = lists.map((l) => Array.from(l.indirect!.records!.subarray(0, l.count)));
           return { pixels, args: Array.from(args), issued };
         };
         const close = () => {
@@ -1937,12 +1940,8 @@ describe.skipIf(!WebGPU.module)('surfaces in the vertex arena merged', () => {
       const atom = Vec3();
       for (let y = 2; y < Size; y += 4) {
         for (let x = 2; x < Size; x += 4) {
-          let hit = canvas.identify(Vec2.create(x, y));
-          for (let i = 0; i < 50 && hit === 'pending'; ++i) {
-            await new Promise((resolve) => setTimeout(resolve, 10));
-            hit = canvas.identify(Vec2.create(x, y));
-          }
-          if (!hit || hit === 'pending' || hit.id.objectId !== object.id) continue;
+          const hit = await identifyRead(canvas, Vec2.create(x, y));
+          if (!hit || hit.id.objectId !== object.id) continue;
           const loci = repr.getLoci(hit.id);
           expect(StructureElement.Loci.is(loci)).toBe(true);
           const location = StructureElement.Loci.getFirstLocation(loci as StructureElement.Loci)!;
@@ -2150,8 +2149,7 @@ describe.skipIf(!WebGPU.module)('surfaces in the vertex arena merged', () => {
     // a finer resolution beyond the arenas' memory: surfaces extracted again in other arenas or drawn incomplete
     budget.bytes = getVertexArenaStats(graphics.compute)!.byteCount + 2 * 2 ** 20;
     const fine = await update(0.3);
-    await new Promise((r) => setTimeout(r, 600));
-    expect(reports.some((m) => /^Not enough GPU memory/.test(m))).toBe(true);
+    await until(() => reports.some((m) => /^Not enough GPU memory/.test(m)), { message: 'no report of the memory' });
     // every unit in its object's arena (the objects by arena), its table its own: complete or flagged incomplete
     for (const unit of fine) {
       expect(unit).toBeDefined();

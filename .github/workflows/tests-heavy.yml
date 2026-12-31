@@ -56,3 +56,47 @@ jobs:
         run: pnpm exec playwright install-deps chromium
       - name: Test
         run: pnpm test:heavy
+
+  # the heavy tests of the files that can reach Dawn (`--mode webgpu-heavy`, vitest.config.ts), which skip in the job
+  # above: rendered on the CPU, as the WebGPU jobs of the checks (node.yml), of whose tests these are the full-size
+  # versions
+  webgpu:
+    name: Heavy WebGPU tests (Dawn)
+    if: >-
+      github.event_name != 'pull_request' || (contains(github.event.pull_request.labels.*.name, 'heavy tests') &&
+      (github.event.action != 'labeled' || github.event.label.name == 'heavy tests'))
+    runs-on: ubuntu-latest
+    timeout-minutes: 60
+    steps:
+      - uses: actions/checkout@v7
+      - uses: pnpm/action-setup@v6
+        with:
+          version: 12.15.0
+      - uses: actions/setup-node@v7
+        with:
+          # the native backends' install stays on Node 22, as in node.yml
+          node-version: 22
+          cache: pnpm
+      - name: Install workspace dependencies
+        run: pnpm install --frozen-lockfile
+      - name: Install a software Vulkan
+        run: sudo apt-get update && sudo apt-get install -y mesa-vulkan-drivers xvfb
+      - name: Cache the native backends
+        uses: actions/cache@v6
+        with:
+          path: .cache/native
+          key: native-webgpu-${{ runner.os }}-node22-${{ hashFiles('scripts/native.mjs') }}
+      - name: Install Dawn's Node.js bindings
+        run: pnpm native:install -- --webgpu
+      # not the bounds of a GPU's times, by hand on one: rendered on the CPU the ladder's frames take 2 to 20 times
+      # their bound, and a cull by members' ranges 15 % more than by the view's for the 10 allowed
+      - name: Test
+        run: >-
+          xvfb-run --auto-servernum pnpm test:native -- webgpu-heavy --hookTimeout=180000 --reporter=verbose
+          --reporter=json --outputFile.json=heavy-webgpu.json --exclude '**/webgpu-ladder.test.ts' --exclude
+          '**/webgpu-paged-stages-time.test.ts'
+      # Vitest passes where the tags leave out every test
+      - name: Check that heavy tests ran
+        run: >-
+          node -e "if (!(require('./heavy-webgpu.json').numPassedTests > 0)) throw new Error('no heavy WebGPU test
+          ran')"

@@ -488,6 +488,7 @@ export function ParticleTargetRepresentation(
     near,
     far,
     sticks,
+    getGraphics: () => graphics,
     getMemberLevels,
     getLevelCount: () => levelCount,
     getViewLevels: () => viewLevels,

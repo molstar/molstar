@@ -16,7 +16,6 @@ import type { Clip } from '@molstar/core/util/clip';
 import { BaseGeometry } from '@molstar/graphics/geo/geometry/base';
 import type { GraphicsContext } from '@molstar/graphics/gl/context';
 import type { LodView } from '@molstar/graphics/gl/renderable';
-import { MergedWantsTimes } from '@molstar/graphics/gl/renderable/merged-wants';
 import type { LodLevelsValue } from '@molstar/graphics/geo/geometry/lod-levels';
 import type { Theme } from '@molstar/graphics/theme/theme';
 import type { ParticleList, ParticleTarget } from '@molstar/model/model/particles/particle-list';
@@ -32,6 +31,7 @@ import {
   type TargetVisual,
 } from './common.js';
 import { createWantedLevels, getNearProps, isCartoon } from './far-levels.js';
+import { createLateTell } from './late-tell.js';
 import type { TargetLayers } from './layers.js';
 import { createNearChunks, getNearBytes, isNearGroup } from './near-chunks.js';
 import {
@@ -698,14 +698,9 @@ export function createTargetFarStage(host: TargetFarStageHost) {
       }
     })();
   }
-  let farLateTimer: ReturnType<typeof setTimeout> | undefined;
-  /** a view not looked at for the far-only targets' wants (a moving one's once a while) told again */
-  function retellFarSoon() {
-    farLateTimer ??= setTimeout(() => {
-      farLateTimer = undefined;
-      if (!host.isDestroyed()) retellFar();
-    }, MergedWantsTimes.retellMs);
-  }
+  const farLate = createLateTell(host.getGraphics, () => {
+    if (!host.isDestroyed()) retellFar();
+  });
   function retellFar() {
     for (const [key, wants] of levelWants) if (key.endsWith(`|${FarGroup}`)) wants.version += 1;
     farWritten();
@@ -727,7 +722,7 @@ export function createTargetFarStage(host: TargetFarStageHost) {
         ids,
         used: true,
         memberLevels: (i) => getFarLevels(ids[i]),
-        late: retellFarSoon,
+        late: farLate.soon,
         view: tellFarView,
         want(members, levels, distances) {
           wanted.length = 0;
@@ -837,6 +832,7 @@ export function createTargetFarStage(host: TargetFarStageHost) {
   }
 
   function clearTimers() {
+    farLate.clear();
     if (farLetGoSoon !== undefined) clearTimeout(farLetGoSoon);
     if (farLetGoTimer !== undefined) clearTimeout(farLetGoTimer);
   }

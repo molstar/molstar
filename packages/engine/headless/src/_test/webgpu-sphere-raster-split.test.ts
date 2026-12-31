@@ -42,6 +42,7 @@ import type { MergedWants } from '@molstar/graphics/gl/renderable/merged-wants';
 import { HeadlessPluginContext } from '@molstar/engine-headless/context';
 import { DefaultPluginSpec } from '@molstar/engine/default-spec';
 import { cullByGroups } from './instance-groups.js';
+import { watchRasterPixels } from './raster-pixels.js';
 import { createWebGPUPlugin } from './webgpu-plugin.js';
 import { WebGPU } from './webgpu-module.js';
 
@@ -236,6 +237,7 @@ describe.skipIf(!WebGPU.module)('sphere raster split per instance on WebGPU', ()
   // layout (`takeLevelsChange`), the regions with room for every copy and not
   it.each([false, true])(
     'draws spheres of another class where the levels change alone (regions packed %s)',
+    { tags: ['medium'] },
     async (packed) => {
       const plugin = await shared();
       const graphics = plugin.canvas3d!.graphics;
@@ -349,6 +351,8 @@ describe.skipIf(!WebGPU.module)('sphere raster split per instance on WebGPU', ()
         { minDistance: 45, maxDistance: 75, stride: 2, scaleBias: 1 },
         { minDistance: 75, maxDistance: 1e7, stride: 5, scaleBias: 1 },
       ];
+      const written = watchRasterPixels(graphics);
+      onTestFinished(() => written.stop());
       // the culler's regions, made again as they grow
       const { compute } = graphics as GraphicsContext & { compute: ComputeContext };
       let regions: StorageBuffer | undefined;
@@ -370,7 +374,7 @@ describe.skipIf(!WebGPU.module)('sphere raster split per instance on WebGPU', ()
           : undefined;
         scene.add(createMergedRenderObject(members, { gpuCulling: true, wants }));
         scene.commit();
-        const renderer = Renderer.create(graphics, { sphereRaster, sphereRasterRadius: 2 });
+        const renderer = Renderer.create(graphics, { sphereRaster, sphereRasterRadius: 8 });
         renderer.setStillViews(isImage);
         await graphics.resources.preparePipelines(
           renderer.collect({ name: 'opaque' }, scene, graphics.describeTarget(target)),
@@ -382,7 +386,14 @@ describe.skipIf(!WebGPU.module)('sphere raster split per instance on WebGPU', ()
           lists = list ?? [];
           render(variant, globals, list);
         };
-        const frames: { pixels: number[]; copies: number[]; spilled: number; raster: number; slots: number }[] = [];
+        const frames: {
+          pixels: number[];
+          copies: number[];
+          spilled: number;
+          /** the pixels the raster wrote */
+          rastered: number;
+          slots: number;
+        }[] = [];
         for (let i = 0; i < 12; ++i) {
           renderer.setViewport(0, 0, Size, Size);
           renderer.update(camera, scene, createFrame());
@@ -401,20 +412,24 @@ describe.skipIf(!WebGPU.module)('sphere raster split per instance on WebGPU', ()
             const regionCount = (sphereRaster === 'on' ? 2 : 1) * levels.length;
             const copies = new Set<number>();
             let spilled = 0;
-            let raster = 0;
             // the classes' after the regions', as many words (spheres')
             const classes = AutoItemClass.members <= members.length ? levels.length * StoreClasses : 0;
             for (let r = 0; r < regionCount * members.length + classes; ++r) {
               const count = records[r * words + 1];
               const first = records[r * words + words - 1];
-              if (r >= levels.length * members.length && r < regionCount * members.length) raster += count;
               for (let k = 0; k < count; ++k) {
                 const index = indices[first + k];
                 if (index >= CulledRegionAnyLevel) spilled += 1;
                 copies.add(index % CulledRegionAnyLevel);
               }
             }
-            frames.push({ pixels, copies: [...copies].sort((a, b) => a - b), spilled, raster, slots: indices.length });
+            frames.push({
+              pixels,
+              copies: [...copies].sort((a, b) => a - b),
+              spilled,
+              rastered: await written.count(),
+              slots: indices.length,
+            });
           }
           await graphics.resources.pending.whenReady();
         }
@@ -426,7 +441,7 @@ describe.skipIf(!WebGPU.module)('sphere raster split per instance on WebGPU', ()
       const reference = roomy[roomy.length - 1];
       expect(reference.copies.length).toBeGreaterThan(20);
       expect(reference.spilled).toBe(0);
-      if (sphereRaster === 'on') expect(reference.raster).toBeGreaterThan(0);
+      if (sphereRaster === 'on') expect(reference.rastered).toBeGreaterThan(400);
       const { regionSlots, regionLeast } = MergedCullerLimits;
       const { grown } = MergedCullerCounts;
       const itemClass = AutoItemClass.members;
@@ -650,9 +665,9 @@ describe.skipIf(!WebGPU.module)('sphere raster split per instance on WebGPU', ()
     expect(graphics.takeErrors?.() ?? []).toEqual([]);
   });
 
-  // the chunks of a merged object follow what its views use (`offerChunkCounts`): more than it starts with here, 3,000
-  // spheres an instance by 4,000 instances near (8 far, what it starts with room for), drawn coarser in a frame or so,
-  // then all as they are
+  // the chunks of a merged object follow what its views use (`offerChunkCounts`): more than it starts with here, 47
+  // chunks (3,000 spheres) an instance by 1,600 instances near, 75,200, where it starts with room for 65,536; drawn
+  // coarser in a frame or so, then all as they are
   it('grows its chunks where a view needs more than it started with', async () => {
     const plugin = await shared();
     const graphics = plugin.canvas3d!.graphics;
@@ -661,10 +676,10 @@ describe.skipIf(!WebGPU.module)('sphere raster split per instance on WebGPU', ()
     const centers = new Float32Array(n * 3);
     for (let i = 0; i < n * 3; ++i) centers[i] = (((i * 2654435761) >>> 0) / 4294967296 - 0.5) * 6;
     const spheres = Spheres.create(centers, new Float32Array(n), n);
-    const count = 4000;
+    const count = 1600;
     const transforms = new Float32Array(count * 16);
     for (let i = 0; i < count; ++i) {
-      const t = Vec3.create((i % 63) * 8 - 248, (Math.floor(i / 63) % 64) * 8 - 252, 0);
+      const t = Vec3.create((i % 40) * 8 - 156, Math.floor(i / 40) * 8 - 156, 0);
       Mat4.toArray(Mat4.fromTranslation(Mat4(), t), transforms, i * 16);
     }
     const props = { ...PD.getDefaultValues(Spheres.Params), cellSize: 16, batchSize: 64, sizeFactor: 2 };
@@ -689,7 +704,7 @@ describe.skipIf(!WebGPU.module)('sphere raster split per instance on WebGPU', ()
     scene.commit();
     const camera = new Camera();
     Viewport.set(camera.viewport, 0, 0, Size, Size);
-    camera.setState({ ...camera.getFocus(Vec3(), 300), position: Vec3.create(0, 0, 600), radiusMax: 1000 }, 0);
+    camera.setState({ ...camera.getFocus(Vec3(), 300), position: Vec3.create(0, 0, 400), radiusMax: 1000 }, 0);
     camera.update();
     const target = graphics.createRenderTarget(Size, Size, 'depth-stencil');
     const whole = camera.getSnapshot();

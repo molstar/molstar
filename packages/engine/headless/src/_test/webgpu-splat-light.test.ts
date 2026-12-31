@@ -2,6 +2,7 @@
  * Copyright (c) 2026 mol* contributors, licensed under MIT, See LICENSE file for more info.
  *
  * @author David Sehnal <david.sehnal@gmail.com>
+ * @author Alexander Rose <alexander.rose@weirdbyte.de>
  */
 
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
@@ -216,7 +217,9 @@ describe.skipIf(!WebGPU.module)('gaussian splats that add light on WebGPU', () =
       expect(sum(values) / pxPerUnit ** 2 / totalOf(list[0])).toBeCloseTo(1, 1);
       peaks.push(Math.max(...values));
     }
-    expect(peaks[1] / peaks[0]).toBeCloseTo(2.5 / 0.7, 1);
+    // 3.57, by the pixel's center and the dilation 3.53: 195.7 to 55.5 of 255, which 8 bits make 3.50 or 3.56 (the
+    // rounding of 55.5 is the driver's); a length not counted: 1
+    expect(Math.abs(peaks[1] / peaks[0] - 2.5 / 0.7)).toBeLessThan(0.1);
   });
 
   it('a needle end on is as bright as it is long', async () => {

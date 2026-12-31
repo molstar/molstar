@@ -62,12 +62,14 @@ them.
   case, the fewest cases; a change to a shader written for both (GLSL and WGSL) is drawn on both before its commit, and
   timed on both where it is timed; before a commit, a param of the canvas or the renderer, new or changed, runs
   `packages/struct` too, and a change to what illumination takes or gives runs `webgpu-hdr-chain`; a new picture case
-  runs once on every profile (`scripts/visual-tests.mjs --all --filter <the case>`) before its commit; the rest in the
+  runs once on every profile (`scripts/visual-tests.mjs --all --filter <the case>`) before its commit; a drawing test new
+  or changed runs once without a GPU too, on a software renderer (`pnpm test:native -- webgpu --software <its file>`), before it is called done; the rest in the
   quick lane; a time is `itWithin` (heavy with its bound). Why: a fresh device compiles its pipelines, a third of a second for
   one, so a drawing case is medium unless one case is its quick representative; a change to a normal passed on WebGL and
   failed on WebGPU; fixes that took no time on WebGPU took up to 39% more on WebGL; Struct\* has a row for every param,
   and three of its tests failed for a new one; emitters ended at white under tone mapping for want of the other; five
-  picture cases did not say what they need and failed 74 on a profile that neither the default run nor CI has.
+  picture cases did not say what they need and failed 74 on a profile that neither the default run nor CI has; CI has no
+  GPU, and four faults of tests passed on one every time (a view taken for settled while its pipelines compiled).
 - **A leak's test counts what it holds** {#graphics-counted-resources}: a fix of a leak of GPU resources proves it by
   the device's creations minus destructions returning to their baseline over N cycles, on the backend that leaked.
   Why: a pass's resources are released by state another part sets; only the count shows a path that forgets it.
@@ -81,13 +83,15 @@ them.
   within the spread of one build's runs gets four runs a build, or is written as not told apart. What a frame waits for
   is shown by changing it or by a trace, not by its share of the time. A time read in a browser says whether the
   display's sync was on; under some 25 ms it is read with it off, at most two frames unfinished. Memory is read by
-  `scripts/memory-use.mjs`: at rest, at its peak while loading, and after a tour. What a view starts (made on demand) or
+  `scripts/memory-use.mjs`: at rest, at its peak while loading, and after a tour. What a test costs is read without a
+  GPU, on CI or a software renderer, never on one: a trim is judged by that. What a view starts (made on demand) or
   keeps a copy is measured in the largest pack too, the card free: the time the page is blocked at each new place, and
   the memory. Why: four other ways of timing each gave a wrong figure that was reported; frame times were right while a
   cell blocked its page for seconds; the second page a browser opens, 5 to 15 % slower, read as a loss, and another
   program's stall as a build three times slower; two runs a build showed a loss that four more did not; 5.5 ms of CPU
   time, reported as a frame's limit and then halved, left it as long; the sync made 17.5 ms of 12.2, and with it off
-  alone frames piled up and spoiled the next figure.
+  alone frames piled up and spoiled the next figure; samples and pixels, next to nothing on a GPU, are much of a test's
+  time on CI.
 - **An odd figure or a flaky test is explained first** {#graphics-explain-first}: its cause found (one change undone at
   a time, what it shares counted), or it is written down as unexplained; it is called neither noise nor the product's
   fault before that. A test's limit is raised, or a failure set aside, only with its cause named. Why: a real defect was

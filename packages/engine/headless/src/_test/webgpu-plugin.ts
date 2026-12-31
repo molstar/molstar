@@ -7,11 +7,26 @@
 
 import { createWebGPUContext, requestWebGPUDevice, type WebGPUContext } from '@molstar/graphics/gl/contexts/webgpu';
 import { HeadlessPluginContext } from '@molstar/engine-headless/context';
-import type { HeadlessScreenshotHelperOptions } from '@molstar/engine-headless/screenshot';
+import { defaultImagePassParams, type HeadlessScreenshotHelperOptions } from '@molstar/engine-headless/screenshot';
 import { DefaultPluginSpec } from '@molstar/engine/default-spec';
 import type { PluginSpec } from '@molstar/engine/spec';
+import { ImageWaitTimes } from '@molstar/graphics/canvas3d/passes/image';
+import { releaseIdleVertexArenas } from '@molstar/graphics/gl/compute/marching-cubes/arena';
+import { releaseScratchBuffers } from '@molstar/graphics/gl/compute/scratch';
 import type { PendingWork } from '@molstar/graphics/gl/pending-work';
 import { WebGPU } from './webgpu-module.js';
+
+/**
+ * How long an image, and `Canvas3D.whenLevelsMade`, of a file with a plugin here wait for the levels a view wants (ms):
+ * past the default they go on with coarser ones, on a software renderer (CI's) another picture. The default again after
+ * the file (`vitest.setup.ts`)
+ */
+const LevelsMs = 120_000;
+const { levelsMs: defaultLevelsMs } = ImageWaitTimes;
+const TestResets = Symbol.for('molstar.test.resets');
+(globalThis as Record<symbol, Set<() => void> | undefined>)[TestResets]?.add(() => {
+  ImageWaitTimes.levelsMs = defaultLevelsMs;
+});
 
 /**
  * `graphics`' pending work settled within `ms`, else an error naming `what` and the work tracked last (a wait that
@@ -68,6 +83,11 @@ export interface WebGPUPluginOptions extends Omit<HeadlessScreenshotHelperOption
    * context compiles, or whose context takes options (`webgpu`, which give one of its own as well)
    */
   readonly own?: boolean;
+  /**
+   * images of 16 samples, as the image pass' default: for a test of what they do (the scene is drawn once each, most of a
+   * test's time on a software renderer). One without, as `imagePass` says where given
+   */
+  readonly multiSample?: boolean;
 }
 
 /**
@@ -79,7 +99,10 @@ export async function createWebGPUPlugin(
   size: { width: number; height: number } = { width: 64, height: 64 },
   options: WebGPUPluginOptions = {},
 ) {
-  const { own, ...rest } = options;
+  const { own, multiSample, ...rest } = options;
+  ImageWaitTimes.levelsMs = LevelsMs;
+  const imagePass = defaultImagePassParams();
+  if (!multiSample) imagePass.multiSample = { ...imagePass.multiSample!, mode: 'off' };
   const graphics = own || rest.webgpu ? undefined : await getSharedContext();
   if (graphics) {
     if (live) {
@@ -87,12 +110,18 @@ export async function createWebGPUPlugin(
         'a plugin on the shared WebGPU context is not disposed yet: one at a time (its drawing buffer), else `own`',
       );
     }
-    // what an earlier plugin left: its work done, its errors not this one's
+    // what an earlier plugin left: its work done, its errors not this one's, what it left idle released now and not
+    // seconds later, in the middle of what this one's test counts
     await whenReadyWithin(graphics, "an earlier plugin's work on the shared context");
+    if (graphics.compute) {
+      releaseScratchBuffers(graphics.compute);
+      releaseIdleVertexArenas(graphics.compute);
+    }
     graphics.takeErrors();
   }
   const plugin = await HeadlessPluginContext.create({ webgpu: WebGPU.module! }, spec, size, {
     ...rest,
+    imagePass: { ...imagePass, ...rest.imagePass },
     backend: 'webgpu',
     ...(graphics ? { graphics } : {}),
   });
@@ -110,25 +139,6 @@ export async function createWebGPUPlugin(
     roots()?.add(root);
   }
   return plugin;
-}
-
-/**
- * A frame of the plugin's image pass drawn for what it makes, not read: pipelines compile in the background, and a
- * frame drawn before they are ready skips draws. At one sample, not the pass' own (16 by default, the scene drawn once
- * each): on a software renderer (CI's) the frames are a test's time, and this one is half of them otherwise
- */
-export async function warmImagePass(
-  plugin: Awaited<ReturnType<typeof createWebGPUPlugin>>,
-  size: { width: number; height: number },
-) {
-  const { imagePass } = plugin.renderer;
-  const { multiSample } = imagePass.props;
-  imagePass.setProps({ multiSample: { ...multiSample, mode: 'off' } });
-  try {
-    await plugin.getImageRaw(size);
-  } finally {
-    imagePass.setProps({ multiSample });
-  }
 }
 
 /** The pipelines `graphics` compiles from here on held back until the returned function is called */

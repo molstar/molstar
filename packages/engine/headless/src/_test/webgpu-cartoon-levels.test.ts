@@ -13,6 +13,7 @@ import { SortedArray } from '@molstar/core/data/int';
 import { Vec2, Vec3 } from '@molstar/core/math/linear-algebra';
 import { MarkerAction } from '@molstar/core/util/marker-action';
 import { ImagePass, ImageWaitTimes } from '@molstar/graphics/canvas3d/passes/image';
+import { LevelsOnDemandTimes } from '@molstar/graphics/repr/levels-on-demand';
 import type { LodLevelsValue } from '@molstar/graphics/geo/geometry/lod-levels';
 import type { Representation } from '@molstar/graphics/repr/representation';
 import { DefaultQualityThresholds } from '@molstar/graphics/repr/util';
@@ -25,6 +26,7 @@ import { type Structure, StructureElement, StructureProperties } from '@molstar/
 import { DefaultPluginSpec } from '@molstar/engine/default-spec';
 import { createWebGPUPlugin } from './webgpu-plugin.js';
 import { WebGPU } from './webgpu-module.js';
+import { stepClock } from './step-clock.js';
 
 // a small structure's levels made as a view wants them too
 const { minResidues } = MeshLevelsOnDemand;
@@ -76,9 +78,6 @@ async function expectLevelsAsBuilt(levels: readonly number[], marks: boolean, on
           canvas.tick((time += 1000) as now.Timestamp, { isSynchronous: true });
         }
       }
-      // pipelines compile in the background: frames drawn before they are ready skip draws
-      await plugin.getImageRaw({ width: Size, height: Size });
-      await canvas.graphics.resources.pending.whenReady();
       return Array.from((await plugin.getImageRaw({ width: Size, height: Size })).data);
     };
     const add = async (typeParams: object) => {
@@ -242,8 +241,6 @@ async function expectOnDemandAsMade(gpuCulling: 'on' | 'off') {
         quiet = next === count ? quiet + 1 : 0;
         count = next;
       }
-      await plugin.getImageRaw({ width: Size, height: Size });
-      await canvas.graphics.resources.pending.whenReady();
       return Array.from((await plugin.getImageRaw({ width: Size, height: Size })).data);
     };
     // from within (few pixels: a level is fine only close by), then from further and from far
@@ -406,6 +403,7 @@ async function expectDrawnThroughout() {
 
 async function expectLevelsLetGo() {
   const plugin = await createWebGPUPlugin(DefaultPluginSpec(), { width: Size, height: Size });
+  const clock = stepClock();
   try {
     await plugin.init();
     const canvas = plugin.canvas3d!;
@@ -435,18 +433,22 @@ async function expectLevelsLetGo() {
       }
       return count;
     };
-    /** drawn until its geometry stands for `wait` ms, then the image */
+    /** drawn until its geometry stands, again once `wait` ms passed, then the image */
     const image = async (repr: Representation<Structure>, wait = 0) => {
-      for (let quiet = 0, count = -1, since = now(); quiet < 3 || now() - since < wait; ) {
-        frame();
-        await new Promise((resolve) => setImmediate(resolve));
-        const next = getDrawCount(repr);
-        if (next !== count) since = now();
-        quiet = next === count ? quiet + 1 : 0;
-        count = next;
+      const stand = async () => {
+        for (let quiet = 0, count = -1; quiet < 3; ) {
+          frame();
+          await new Promise((resolve) => setImmediate(resolve));
+          const next = getDrawCount(repr);
+          quiet = next === count ? quiet + 1 : 0;
+          count = next;
+        }
+      };
+      await stand();
+      if (wait > 0) {
+        await clock.pass(wait);
+        await stand();
       }
-      await plugin.getImageRaw({ width: Size, height: Size });
-      await canvas.graphics.resources.pending.whenReady();
       return Array.from((await plugin.getImageRaw({ width: Size, height: Size })).data);
     };
     const near = Vec3.create(0, 0, radius * 0.15);
@@ -466,7 +468,7 @@ async function expectLevelsLetGo() {
       const fine = getDrawCount(repr);
       // off, and for a while: no level of the near view needed
       look(far);
-      const farImage = await image(repr, 1500);
+      const farImage = await image(repr, LevelsOnDemandTimes.letGoCooldownMs + 100);
       const left = getDrawCount(repr);
       const room = getVertexCount(repr);
       look(near);
@@ -493,6 +495,7 @@ async function expectLevelsLetGo() {
     expect(canvas.graphics.takeErrors?.() ?? []).toEqual([]);
   } finally {
     plugin.dispose();
+    await clock.stop();
   }
 }
 
@@ -569,6 +572,7 @@ async function expectImageWaits(gpuCulling: 'on' | 'off') {
  */
 async function expectFinestHeld(type: 'cartoon' | 'gaussian-surface') {
   const plugin = await createWebGPUPlugin(DefaultPluginSpec(), { width: Size, height: Size });
+  const clock = stepClock();
   try {
     await plugin.init();
     const canvas = plugin.canvas3d!;
@@ -580,11 +584,11 @@ async function expectFinestHeld(type: 'cartoon' | 'gaussian-surface') {
     const { center, radius } = (structure.data as Structure).boundary.sphere;
     let time = now();
     const frames = async (ms: number) => {
-      for (const start = now(); now() - start < ms; ) {
+      for (let t = 0; t < ms; t += 100) {
         canvas.commit(true);
         canvas.requestDraw();
         canvas.tick((time += 1000) as now.Timestamp, { isSynchronous: true });
-        await new Promise((resolve) => setTimeout(resolve, 20));
+        await clock.pass(100);
       }
     };
     /** the triangles of the finest level each unit has: what is exported */
@@ -659,6 +663,7 @@ async function expectFinestHeld(type: 'cartoon' | 'gaussian-surface') {
     releaseBefore();
   } finally {
     plugin.dispose();
+    await clock.stop();
   }
 }
 

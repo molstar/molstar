@@ -126,7 +126,10 @@ describe.skipIf(!WebGPU.module)('a page store culled on the GPU', () => {
   });
   afterAll(() => plugin?.dispose());
 
-  it("tests no particle of a group outside the object's distance range, those in it all drawn", async () => {
+  it("tests no particle of a group outside the object's distance range, those in it all drawn", {
+    tags: ['medium'],
+    timeout: 120_000,
+  }, async () => {
     const graphics = plugin.canvas3d!.graphics;
     const store = new ParticlePageStore();
     // a page's groups one behind the other from a camera at 250
@@ -164,7 +167,7 @@ describe.skipIf(!WebGPU.module)('a page store culled on the GPU', () => {
     expect(await drawn([0, 100])).toEqual({ distances: [], groups: 0 });
     culler.destroy();
     expect(graphics.takeErrors?.() ?? []).toEqual([]);
-  }, 120_000);
+  });
 
   it('counts the visible instances by member and level and writes their poses into their regions', async () => {
     const graphics = plugin.canvas3d!.graphics;

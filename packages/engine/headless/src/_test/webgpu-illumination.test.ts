@@ -160,7 +160,11 @@ function createLoop(plugin: HeadlessPluginContext, held = false) {
     tick,
     frame,
     rest: async () => {
-      for (let i = 0; i < 200 && canvas.wantsFrames; ++i) await frame();
+      for (let i = 0; i < 200 && canvas.wantsFrames; ++i) {
+        // a frame that waits for what compiles draws nothing: some hundred of them passed before a slow machine had it
+        await graphics.resources.pending.whenReady();
+        await frame();
+      }
     },
     get unfinished() {
       return sent.length;
@@ -180,7 +184,9 @@ afterEach(() => {
 
 describe.skipIf(!WebGPU.module)('illumination on WebGPU', () => {
   for (const shadowEnable of [false, true]) {
-    it(`does not occlude a lone atom by itself, shadows ${shadowEnable ? 'on' : 'off'}`, async () => {
+    it(`does not occlude a lone atom by itself, shadows ${shadowEnable ? 'on' : 'off'}`, {
+      tags: ['medium'],
+    }, async () => {
       const plugin = await createWebGPUPlugin(DefaultPluginSpec(), Size);
       try {
         const atom = { position: [0, 0, 0], color: Color(0x804020) } as const;
@@ -204,7 +210,7 @@ describe.skipIf(!WebGPU.module)('illumination on WebGPU', () => {
     }
   });
 
-  it('casts a shadow on a coarse mesh as on what it stands for', async () => {
+  it('casts a shadow on a coarse mesh as on what it stands for', { tags: ['medium'] }, async () => {
     const plugin = await createWebGPUPlugin(DefaultPluginSpec(), Size);
     try {
       expectHiddenByRidge(plugin, (await traceRidge(plugin))!);
@@ -225,7 +231,7 @@ describe.skipIf(!WebGPU.module)('illumination on WebGPU', () => {
 
   for (const view of [undefined, PartOfCanvas]) {
     const where = view ? ', in a view of part of the canvas' : '';
-    it(`lights a surface by each light that reaches it${where}`, async () => {
+    it(`lights a surface by each light that reaches it${where}`, { tags: ['medium'] }, async () => {
       const plugin = await createWebGPUPlugin(DefaultPluginSpec(), Size);
       try {
         const options = { rays: 64, closer: true, lights: SideLights, shadowEnable: true, bounces: 1, view };
@@ -236,7 +242,9 @@ describe.skipIf(!WebGPU.module)('illumination on WebGPU', () => {
     });
   }
 
-  it('takes the shadows of strong lights off the light, not off what is shown of it', async () => {
+  it('takes the shadows of strong lights off the light, not off what is shown of it', {
+    tags: ['medium'],
+  }, async () => {
     const plugin = await createWebGPUPlugin(DefaultPluginSpec(), Size);
     try {
       const options = { rays: 64, closer: true, lights: StrongLights, shadowEnable: true, bounces: 1 };
@@ -246,7 +254,7 @@ describe.skipIf(!WebGPU.module)('illumination on WebGPU', () => {
     }
   });
 
-  it('keeps what a ray hits beside an outline', async () => {
+  it('keeps what a ray hits beside an outline', { tags: ['medium'] }, async () => {
     const plugin = await createWebGPUPlugin(DefaultPluginSpec(), Size);
     try {
       expectLitScattered(plugin, (await traceScattered(plugin))!);
@@ -332,7 +340,7 @@ describe.skipIf(!WebGPU.module)('illumination on WebGPU', () => {
     });
   }
 
-  it('casts no shadow of a light on what is drawn unlit', async () => {
+  it('casts no shadow of a light on what is drawn unlit', { tags: ['medium'] }, async () => {
     const plugin = await createWebGPUPlugin(DefaultPluginSpec(), Size);
     try {
       const options = { rays: 64, closer: true, lights: SideLights, shadowEnable: true, typeParams: Unlit };
@@ -342,7 +350,7 @@ describe.skipIf(!WebGPU.module)('illumination on WebGPU', () => {
     }
   });
 
-  it('reflects as much light onto a surface as paths cast at the others bring', async () => {
+  it('reflects as much light onto a surface as paths cast at the others bring', { tags: ['medium'] }, async () => {
     const plugin = await createWebGPUPlugin(DefaultPluginSpec(), Size);
     try {
       expectReflected(plugin, (await traceBowl(plugin))!);
@@ -360,7 +368,7 @@ describe.skipIf(!WebGPU.module)('illumination on WebGPU', () => {
     }
   });
 
-  it('takes no light off the sides of surfaces that the image does not show', async () => {
+  it('takes no light off the sides of surfaces that the image does not show', { tags: ['medium'] }, async () => {
     const plugin = await createWebGPUPlugin(DefaultPluginSpec(), Size);
     try {
       expectDarkSides(plugin, (await traceLayers(plugin))!);
@@ -378,7 +386,7 @@ describe.skipIf(!WebGPU.module)('illumination on WebGPU', () => {
     }
   });
 
-  it('shows what a surface gives off once, however much covers it', async () => {
+  it('shows what a surface gives off once, however much covers it', { tags: ['medium'] }, async () => {
     const plugin = await createWebGPUPlugin(DefaultPluginSpec(), Size);
     try {
       expectEmittedOnce(plugin, (await traceEmitter(plugin))!);
@@ -459,7 +467,9 @@ describe.skipIf(!WebGPU.module)('illumination on WebGPU', () => {
   });
 
   for (const view of [undefined, PartOfCanvas]) {
-    it(`traces one pixel in four for a view that moves${view ? ' in part of the canvas' : ''}`, async () => {
+    it(`traces one pixel in four for a view that moves${view ? ' in part of the canvas' : ''}`, {
+      tags: ['medium'],
+    }, async () => {
       // (of odd sizes both ways)
       const plugin = await createWebGPUPlugin(DefaultPluginSpec(), { width: 61, height: 63 }, { own: true });
       try {

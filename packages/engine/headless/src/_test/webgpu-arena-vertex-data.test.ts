@@ -184,7 +184,10 @@ async function draw(graphics: GraphicsContext, objects: GraphicsRenderObject[], 
 }
 
 describe.skipIf(!WebGPU.module)('data by vertex of arena surfaces (WebGPU)', () => {
-  it('reads a vertex by its index in its surface: drawn as by its group, alone and merged, written on the GPU too', async () => {
+  it('reads a vertex by its index in its surface: drawn as by its group, alone and merged, written on the GPU too', {
+    tags: ['medium'],
+    timeout: 60_000,
+  }, async () => {
     const plugin = await createWebGPUPlugin(DefaultPluginSpec(), { width: Size, height: Size }, { own: true });
     try {
       await plugin.init();
@@ -235,9 +238,12 @@ describe.skipIf(!WebGPU.module)('data by vertex of arena surfaces (WebGPU)', () 
     } finally {
       plugin.dispose();
     }
-  }, 60_000);
+  });
 
-  it('samples smoothed colors again where the surface is extracted again, at its larger capacity', async () => {
+  it('samples smoothed colors again where the surface is extracted again, at its larger capacity', {
+    tags: ['medium'],
+    timeout: 60_000,
+  }, async () => {
     const plugin = await createWebGPUPlugin(DefaultPluginSpec(), { width: Size, height: Size }, { own: true });
     try {
       await plugin.init();
@@ -296,7 +302,7 @@ describe.skipIf(!WebGPU.module)('data by vertex of arena surfaces (WebGPU)', () 
     } finally {
       plugin.dispose();
     }
-  }, 60_000);
+  });
 
   it('keeps no grid: the data of a surface never drawn read with its grid made again, as at first', async () => {
     const plugin = await createWebGPUPlugin(DefaultPluginSpec(), { width: Size, height: Size }, { own: true });

@@ -19,6 +19,7 @@ import { createMolecule, createNestedGrid, drawToRest, isOnStore, withTargetRepr
 import { createTicks, getTracingPass, PartOfCanvas } from './traced-light.js';
 import { createWebGPUPlugin } from './webgpu-plugin.js';
 import { WebGPU } from './webgpu-module.js';
+import { stepClock } from './step-clock.js';
 
 // Illumination's thickness, the farthest back faces of everything in view, culled on the GPU by what the view hides seen
 // from behind, held against the same drawn whole.
@@ -309,19 +310,20 @@ describe.skipIf(!WebGPU.module)('the thickness culled from behind on WebGPU', ()
     const look = (radius: number) =>
       camera.setState(camera.getFocus(Vec3(), radius, Vec3.unitY, Vec3.create(0, 0, -1)), 0);
     const o = { list: createNestedGrid(), type: 'spacefill', pageStore: 'on', target: Vec3(), levels: true } as const;
+    const clock = stepClock();
     await withTargetRepr(canvas, o, async (repr) => {
       expect(isOnStore(repr)).toBe(true);
       look(1500);
-      expect(await drawToRest(canvas)).toBeDefined();
+      expect(await drawToRest(canvas, clock)).toBeDefined();
       // (what a commit clears: the levels of both sides)
       await plugin.clear();
       look(26);
-      expect(await drawToRest(canvas)).toBeDefined();
+      expect(await drawToRest(canvas, clock)).toBeDefined();
       const still = await readThickness();
       await createTicks(plugin).warmUp();
       await createTicks(plugin).frame(true);
       expect(countDrawn(still)).toBeGreaterThan(200);
       expect(countDrawn(still)).toBe(countDrawn(await readThickness()));
-    });
+    }).finally(() => clock.stop());
   });
 });

@@ -8,6 +8,7 @@
 import { Subject } from 'rxjs';
 import { isMergedRenderObject } from '@molstar/graphics/gl/render-object';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import { until } from '@molstar/test-harness/wait';
 import { GridPositions } from '@molstar/core/math/geometry/grid-positions';
 import { Vec3 } from '@molstar/core/math/linear-algebra/3d/vec3';
 import { Mat4 } from '@molstar/core/math/linear-algebra/3d/mat4';
@@ -33,6 +34,7 @@ import { ParticleIndexColorThemeProvider } from '@molstar/graphics/theme/color/p
 import { PluginStateTransform, PluginStateObject as SO } from '@molstar/engine/state/objects';
 import { ParticlesRepresentation3D } from '@molstar/engine/state/transforms/particles/representation';
 import {
+  isParticleTilesViewBehind,
   ParticleTileSetFromList,
   ParticleTileSetFromPack,
   ParticleTilesView,
@@ -971,13 +973,13 @@ describe('particle tiles in the state', () => {
       ParticleTileView.of(c.data!)!.tiles.some((id) => Math.floor(id / 16) === 0);
     expect(lastShown(withOcclusion)).toBe(false);
     // the full pick: once the drawings settled (while they change the coarser one)
-    await new Promise((resolve) => setTimeout(resolve, ParticleTileDrawings.SettleMs + 20));
+    await until(() => !ParticleTileDrawings.isChanging(tiles.data!.set));
     // what draws a set's views picks every view of it (a following one again as it changes: the behavior's)
     const holed = await plugin.build().to(tiles.ref).apply(ParticleTilesView, view(true)).commit();
     expect(lastShown(holed)).toBe(true);
     // the representation gone: its clip objects too, the front hiding again
     await plugin.build().delete(repr.ref).commit();
-    await new Promise((resolve) => setTimeout(resolve, ParticleTileDrawings.SettleMs + 20));
+    await until(() => !ParticleTileDrawings.isChanging(tiles.data!.set));
     const whole = await plugin.build().to(tiles.ref).apply(ParticleTilesView, view(true)).commit();
     expect(n(whole)).toBe(3);
     expect(lastShown(whole)).toBe(false);
@@ -1033,10 +1035,6 @@ describe('particle tile views following the camera', () => {
       },
     };
   }
-  const settled = async (done: () => boolean) => {
-    for (let i = 0; i < 100 && !done(); ++i) await new Promise((r) => setTimeout(r, 10));
-  };
-
   it('picks a following view again as a cut moves by its representation alone (a gizmo drag), coarser while it moves', async () => {
     const plugin = new PluginContext({
       behaviors: [PluginSpec.Behavior(ParticleTilesFollowCamera, { intervalMs: 0 })],
@@ -1083,7 +1081,7 @@ describe('particle tile views following the camera', () => {
       // the last tile (z 0 to 22.5, behind) shown
       const lastShown = () => ParticleTileView.of(view.cell!.obj!.data)!.tiles.some((id) => Math.floor(id / 16) === 0);
       const shown = () => ParticleTileView.of(view.cell!.obj!.data)!.tiles.length;
-      await settled(() => shown() === 3 && !ParticleTileDrawings.isChanging(tiles.data!.set));
+      await until(() => shown() === 3 && !ParticleTileDrawings.isChanging(tiles.data!.set));
       expect(shown()).toBe(3);
       expect(lastShown()).toBe(false);
       // a hole through the column down to z 20 where the view looks, set as a gizmo's drag sets it: on the
@@ -1100,13 +1098,21 @@ describe('particle tile views following the camera', () => {
           },
         ],
       };
+      const get = vi.spyOn(ParticleTileVisibility, 'get');
+      const resolutions = () => get.mock.calls.map(([, , options]) => options?.resolution ?? 0);
       await r.createOrUpdate({ ...r.props, clip: hole }).run();
       expect(ParticleTileDrawings.isChanging(tiles.data!.set)).toBe(true);
-      await settled(lastShown);
+      await until(lastShown);
       expect(lastShown()).toBe(true);
       // settled: picked again in full (the behavior's pass after it settled), still seen
-      await settled(() => !ParticleTileDrawings.isChanging(tiles.data!.set));
-      await new Promise((resolve) => setTimeout(resolve, 100));
+      await until(() => resolutions().at(-1)! > resolutions()[0]);
+      // and the view stepped to that pick, a pass after it
+      const isBehind = () => {
+        const { obj, transform, cache } = view.cell!;
+        return isParticleTilesViewBehind(tiles.data!, transform.params as never, obj!.data, plugin, cache, true);
+      };
+      await until(() => !isBehind() && !plugin.behaviors.state.isUpdating.value);
+      get.mockRestore();
       expect(lastShown()).toBe(true);
     } finally {
       plugin.dispose();
@@ -1158,11 +1164,11 @@ describe('particle tile views following the camera', () => {
       // a pick that keeps the tiles shown and brings others: those loaded (the loader given the new pick), the view
       // stepping to them
       canvas.lookAt(45, 45);
-      await settled(() => corners(following).length === 4);
+      await until(() => corners(following).length === 4);
       expect(corners(following).sort()).toEqual(['00', '01', '10', '11']);
 
       canvas.lookAt(75, 75);
-      await settled(() => corners(following).join() === '11');
+      await until(() => corners(following).join() === '11');
       expect(corners(following)).toEqual(['11']);
       // a camera given, or following off: as made
       expect(corners(fixed)).toEqual(['00']);
@@ -1213,7 +1219,7 @@ describe('particle tile views following the camera', () => {
         })
         .commit();
       canvas.lookAt(45, 45);
-      await settled(() => live > 0);
+      await until(() => live > 0);
       expect(live).toBe(1);
       await plugin.build().delete(tiles.ref).commit();
       expect(live).toBe(0);
@@ -1253,7 +1259,7 @@ describe('particle tile views following the camera', () => {
         if (e.ref === view.ref) seen.add(ParticleTileView.of(e.obj.data)!.tiles.length);
       });
       try {
-        await settled(() => shown() === picked.length);
+        await until(() => shown() === picked.length);
       } finally {
         steps.unsubscribe();
       }
@@ -1292,7 +1298,7 @@ describe('particle tile views following the camera', () => {
         if (e.ref === view.ref) canvas.drift(0.01);
       });
       try {
-        await settled(() => shown() === picked);
+        await until(() => shown() === picked);
       } finally {
         steps.unsubscribe();
       }
@@ -1301,7 +1307,7 @@ describe('particle tile views following the camera', () => {
       // the camera's change told: picked again for it
       const before = get.mock.calls.length;
       canvas.lookAt(45.5, 45);
-      await settled(() => get.mock.calls.length > before);
+      await until(() => get.mock.calls.length > before);
       expect(get.mock.calls.length).toBe(before + 1);
       get.mockRestore();
     } finally {
@@ -1329,10 +1335,10 @@ describe('particle tile views following the camera', () => {
       const resolutions = () => get.mock.calls.map(([, , options]) => options?.resolution);
       // moved: picked again with a quarter of the rays
       canvas.lookAt(45.5, 45);
-      await settled(() => get.mock.calls.length > 0);
+      await until(() => get.mock.calls.length > 0);
       expect(resolutions()).toEqual([32]);
       // still for longer than it takes to settle: picked again in full
-      await settled(() => get.mock.calls.length > 1);
+      await until(() => get.mock.calls.length > 1);
       expect(resolutions()).toEqual([32, 64]);
       get.mockRestore();
     } finally {
@@ -1375,7 +1381,7 @@ describe('particle tile views following the camera', () => {
       });
       // another view: its tiles picked, then stepped toward
       canvas.lookAt(75, 75);
-      await settled(() => shown() !== before);
+      await until(() => shown() !== before);
       tree.mockRestore();
       expect(picked).toBe(true);
       expect(updates.length).toBeGreaterThan(0);
@@ -1408,7 +1414,7 @@ describe('particle tile views following the camera', () => {
       expect(picked).toBeGreaterThan(2);
       const view = await plugin.build().to(tiles.ref).apply(ParticleTilesView, params).commit();
       const shown = () => ParticleTileView.of(view.cell!.obj!.data)!.tiles.length;
-      await settled(() => shown() === picked);
+      await until(() => shown() === picked);
       expect(shown()).toBe(picked);
       // the set of other params (it has no update: made again, a new loader), the view its first step of it
       await plugin
@@ -1417,7 +1423,7 @@ describe('particle tile views following the camera', () => {
         .update(ParticleTileSetFromList, (p) => ({ ...p, delay: 20 }))
         .commit();
       expect(shown()).toBeLessThan(picked);
-      await settled(() => shown() === picked);
+      await until(() => shown() === picked);
       expect(shown()).toBe(picked);
     } finally {
       plugin.dispose();
@@ -1459,7 +1465,7 @@ describe('particle tile views following the camera', () => {
       canvas.lookAt(75, 75);
       let least = first.length;
       try {
-        await settled(() => {
+        await until(() => {
           least = Math.min(least, shown().length);
           return shown().some((id) => !first.includes(id));
         });
@@ -1507,7 +1513,7 @@ describe('particle tile views following the camera', () => {
       ]) {
         const before = shown().join();
         canvas.lookAt(x, y);
-        await settled(() => shown().join() !== before);
+        await until(() => shown().join() !== before);
         for (const id of shown()) passed.add(id);
       }
       // more passed than kept: the loader within twice the cap and what the view shows and wants

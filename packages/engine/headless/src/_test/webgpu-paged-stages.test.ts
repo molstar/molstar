@@ -57,10 +57,12 @@ import {
 } from '@molstar/graphics/gl/renderable/merged-paged-culler';
 import type { MergedCuller } from '@molstar/graphics/gl/renderable/merged-culler';
 import type { MultiDrawBaseData } from '@molstar/graphics/gl/render-item';
+import { ViewRestTimes } from '@molstar/graphics/gl/compute/view-rest';
 import { HeadlessPluginContext } from '@molstar/engine-headless/context';
 import { DefaultPluginSpec } from '@molstar/engine/default-spec';
 import { createWebGPUPlugin } from './webgpu-plugin.js';
 import { WebGPU } from './webgpu-module.js';
+import { stepClock } from './step-clock.js';
 
 // A page store's members' stages (`paged-stages.ts`): each instance in exactly one stage row's region, the one the
 // CPU's model of the cull picks (`getPickedStage`) by its member's ranges; a stage not made
@@ -742,8 +744,7 @@ describe.skipIf(!WebGPU.module)("a page store's stages", () => {
     const { frustum } = createView();
     const cameraPlane = Plane3D.create(Vec3.create(0, 0, -1), plane);
     const view = { ...lod, version: numberOf(Float64Array.of(lod.depthScale, plane), 0) };
-    for (let i = 0; i < 500 && !culler.dispatch(cameraPlane, frustum, view); ++i)
-      await new Promise((r) => setTimeout(r, 10));
+    await until(() => culler.dispatch(cameraPlane, frustum, view), { timeout: 60_000 });
   }
 
   /**
@@ -792,8 +793,8 @@ describe.skipIf(!WebGPU.module)("a page store's stages", () => {
   }, 120_000);
 
   it("lets go of an object's stages only while it predicts, another object's view moving", async () => {
-    const cooldown = PagedStageTimes.letGoCooldownMs;
-    PagedStageTimes.letGoCooldownMs = 100;
+    const clock = stepClock();
+    const step = PagedStageTimes.letGoCooldownMs / 5;
     // member 0 object A's, member 1 object B's; each frees the geometry of a stage let go
     const { cullers, sources } = createObjects(
       2,
@@ -804,13 +805,12 @@ describe.skipIf(!WebGPU.module)("a page store's stages", () => {
     const freed: number[][] = [[], []];
     sources.forEach((paged, i) => setPagedStageHooks(paged, { free: (m) => freed[i].push(m) }));
     const far = { ...lod, depthScale: lod.depthScale * 50, version: 2 };
-    const wait = (ms: number) => new Promise((r) => setTimeout(r, ms));
     try {
       await dispatch(a, lod);
       await dispatch(b, lod);
       // A's view moving far for three cooldowns, B not dispatched: A's near stages let go, B's kept
       for (let i = 1; i <= 15; ++i) {
-        await wait(20);
+        await clock.pass(step);
         await dispatch(a, far, i * 1e-3);
       }
       expect(freed[0].length).toBeGreaterThan(0);
@@ -818,14 +818,14 @@ describe.skipIf(!WebGPU.module)("a page store's stages", () => {
       // B dispatched again: its stages its wants', let go
       await dispatch(b, far, 0.5);
       for (let i = 1; i <= 10; ++i) {
-        await wait(20);
+        await clock.pass(step);
         await dispatch(a, far, 0.5 + i * 1e-3);
       }
       expect(freed[1].length).toBeGreaterThan(0);
       expect(freed[1].every((m) => m === 1)).toBe(true);
     } finally {
-      PagedStageTimes.letGoCooldownMs = cooldown;
       for (const c of cullers) c.destroy();
+      await clock.stop();
     }
   }, 120_000);
 
@@ -844,8 +844,8 @@ describe.skipIf(!WebGPU.module)("a page store's stages", () => {
   ])(
     "never lets go of a member's last stage, made by wants while it had more (now %i levels)",
     async (n, view) => {
-      const cooldown = PagedStageTimes.letGoCooldownMs;
-      PagedStageTimes.letGoCooldownMs = 100;
+      const clock = stepClock();
+      const step = PagedStageTimes.letGoCooldownMs / 5;
       const { cullers, sources, setLevels } = createObjects(2, [() => compact], createCluster(100, 2));
       const [a] = cullers;
       const made: string[] = [];
@@ -857,7 +857,6 @@ describe.skipIf(!WebGPU.module)("a page store's stages", () => {
         },
         free: (m, j) => freed.push(`${m}:${j}`),
       });
-      const wait = (ms: number) => new Promise((r) => setTimeout(r, ms));
       try {
         // the stages made by their wants, a view each; then member 0 with the first levels alone
         for (const scale of [1 / 50, 1 / 4, 1, 4, 50])
@@ -866,15 +865,15 @@ describe.skipIf(!WebGPU.module)("a page store's stages", () => {
         expect(made).toEqual(expect.arrayContaining([`0:${last}`, `1:${last}`]));
         setLevels[0](0, firstOf(compact, n));
         for (let i = 1; i <= 15; ++i) {
-          await wait(20);
+          await clock.pass(step);
           await dispatch(a, { ...lod, depthScale: lod.depthScale * view }, i * 1e-3);
         }
         // the other member's, not its last
         expect(freed).toContain(`1:${last}`);
         expect(freed).not.toContain(`0:${last}`);
       } finally {
-        PagedStageTimes.letGoCooldownMs = cooldown;
         for (const c of cullers) c.destroy();
+        await clock.stop();
       }
     },
     120_000,
@@ -942,7 +941,7 @@ describe.skipIf(!WebGPU.module)("a page store's stages", () => {
     const listed = () =>
       a.getLists(levels, false).map((l) => Array.from(l.indirect!.records!.subarray(0, l.count)).sort((x, y) => x - y));
     const count = (of: number[][]) => of.reduce((n, l) => n + l.length, 0);
-    const wait = (ms: number) => new Promise((r) => setTimeout(r, ms));
+    const clock = stepClock();
     try {
       await dispatch(a, lod);
       const predicted = listed();
@@ -953,11 +952,10 @@ describe.skipIf(!WebGPU.module)("a page store's stages", () => {
       expect(listed()).toEqual(predicted);
       expect(a.recordsVersion).toBe(version);
       // at rest: those without instances left out
-      for (let i = 0; i < 200 && !a.recordsCompact; ++i) {
+      await until(async () => {
         await dispatch(a, lod, 1e-3);
-        await wait(10);
-      }
-      expect(a.recordsCompact).toBe(true);
+        return a.recordsCompact;
+      });
       expect(count(listed())).toBeLessThan(count(predicted));
       // moved again, the same predicted: all of them, written
       const compacted = a.recordsVersion;
@@ -965,6 +963,8 @@ describe.skipIf(!WebGPU.module)("a page store's stages", () => {
       expect(listed()).toEqual(predicted);
       expect(a.recordsVersion).toBeGreaterThan(compacted);
       // and nothing drawn of that view again (marks over it alone, a pick): left out once it rested
+      expect(a.recordsCompact).toBe(false);
+      await clock.pass(ViewRestTimes.restMs);
       await until(() => a.recordsCompact);
       expect(count(listed())).toBeLessThan(count(predicted));
       // from far away the coarser levels alone predicted: written
@@ -973,6 +973,7 @@ describe.skipIf(!WebGPU.module)("a page store's stages", () => {
       expect(count(listed())).toBeLessThan(count(predicted));
     } finally {
       a.destroy();
+      await clock.stop();
     }
   }, 60_000);
 

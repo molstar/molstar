@@ -16,7 +16,7 @@ import { type Structure, StructureElement, StructureProperties } from '@molstar/
 import { DefaultPluginSpec } from '@molstar/engine/default-spec';
 import { describe, expect, it } from 'vitest';
 import { WebGPU } from './webgpu-module.js';
-import { createWebGPUPlugin, warmImagePass } from './webgpu-plugin.js';
+import { createWebGPUPlugin } from './webgpu-plugin.js';
 
 // A polymer's trace drawn from its control points against the built mesh of the same segments: a feature a case, the
 // two images' difference the measure (where their coverage differs, and how far the shades are apart where both
@@ -43,12 +43,12 @@ interface Case {
   readonly shade: number;
 }
 
-async function expectParity(file: string, cases: readonly Case[]) {
+async function expectParity(file: string, cases: readonly Case[], multiSample = false) {
   const errors: string[] = [];
   const source = file.endsWith('.bcif')
     ? new Uint8Array(fs.readFileSync(path.join(Examples, file)))
     : fs.readFileSync(path.join(Examples, file), 'utf8');
-  const plugin = await createWebGPUPlugin(DefaultPluginSpec(), { width: Size, height: Size });
+  const plugin = await createWebGPUPlugin(DefaultPluginSpec(), { width: Size, height: Size }, { multiSample });
   try {
     await plugin.init();
     const canvas = plugin.canvas3d!;
@@ -61,14 +61,11 @@ async function expectParity(file: string, cases: readonly Case[]) {
     const s = structure.data as Structure;
 
     let time = now();
-    /** a frame of the canvas and one of the image pass, for what they make (the camera's reset, the pipelines) */
+    /** a frame of the canvas: the camera's reset, marks */
     const settle = async () => {
       canvas.commit(true);
       canvas.requestDraw();
       canvas.tick((time += 1000) as now.Timestamp, { isSynchronous: true });
-      await canvas.graphics.resources.pending.whenReady();
-      // pipelines compile in the background: frames drawn before they are ready skip draws
-      await warmImagePass(plugin, { width: Size, height: Size });
       await canvas.graphics.resources.pending.whenReady();
     };
     const image = async () => {
@@ -182,19 +179,22 @@ async function expectParity(file: string, cases: readonly Case[]) {
   }
 }
 
-describe.skipIf(!WebGPU.module)('a polymer trace drawn from its control points against the built mesh', () => {
-  it('draws helices, sheets and coils as the mesh does', async () => {
-    await expectParity('1crn.cif', [
+/** the cases by the file they are of: a test each, and one of finer images in the heavy lane */
+const Traces: readonly { name: string; file: string; tags?: readonly string[]; cases: readonly Case[] }[] = [
+  {
+    name: 'draws helices, sheets and coils as the mesh does',
+    file: '1crn.cif',
+    cases: [
       { name: 'default', coverage: 3.5, shade: 10 },
       // the coils on to the helices' axes, the caps within their spans
       { name: 'round caps', params: { tubularHelices: true, roundCap: true }, coverage: 1, shade: 2.2 },
-    ]);
-  });
-
-  it("draws the mesh's profiles, sizes, segments, clipping, caps, transparency and marking", {
+    ],
+  },
+  {
+    name: "draws the mesh's profiles, sizes, segments, clipping, caps, transparency and marking",
+    file: '1crn.cif',
     tags: ['medium'],
-  }, async () => {
-    await expectParity('1crn.cif', [
+    cases: [
       { name: 'close', view: 'close', coverage: 3.5, shade: 8 },
       { name: 'rounded helices', view: 'close', params: { helixProfile: 'rounded' }, coverage: 3.5, shade: 9 },
       { name: 'square helices', view: 'close', params: { helixProfile: 'square' }, coverage: 3.5, shade: 8 },
@@ -294,11 +294,13 @@ describe.skipIf(!WebGPU.module)('a polymer trace drawn from its control points a
         coverage: 1,
         shade: 2,
       },
-    ]);
-  });
-
-  it('draws nucleic strands as the mesh does', { tags: ['medium'] }, async () => {
-    await expectParity('1tup.bcif', [
+    ],
+  },
+  {
+    name: 'draws nucleic strands as the mesh does',
+    file: '1tup.bcif',
+    tags: ['medium'],
+    cases: [
       { name: 'default', coverage: 1.5, shade: 5 },
       { name: 'nucleic', view: 'nucleic', coverage: 1.2, shade: 5 },
       // the coarser grids of a flat-sided profile: its faces, no shade between two of them
@@ -306,18 +308,30 @@ describe.skipIf(!WebGPU.module)('a polymer trace drawn from its control points a
       { name: 'nucleic, 4 along, 8 around, near', view: 'near', segments: [4, 8, 2], coverage: 1.7, shade: 5.7 },
       { name: 'elliptical', view: 'nucleic', params: { nucleicProfile: 'elliptical' }, coverage: 1.2, shade: 5 },
       { name: 'chains clipped whole', params: { clip: 'chains' }, coverage: 1.5, shade: 5 },
-    ]);
-  });
-
-  it('draws a long chain, made in pieces, as the mesh does', { tags: ['medium'] }, async () => {
-    await expectParity('AF-P04637-F1-model_v6.bcif', [
+    ],
+  },
+  {
+    name: 'draws a long chain, made in pieces, as the mesh does',
+    file: 'AF-P04637-F1-model_v6.bcif',
+    tags: ['medium'],
+    cases: [
       { name: 'default', coverage: 1.5, shade: 6 },
       { name: 'close', view: 'close', coverage: 2, shade: 7 },
       { name: 'capped', params: { clip: 'front', solidInterior: true }, coverage: 2, shade: 7 },
-    ]);
-  });
+    ],
+  },
+  {
+    name: 'draws coarse chains as the mesh does',
+    file: 'ihm-coarse-8zzh.cif',
+    tags: ['medium'],
+    cases: [{ name: 'default', coverage: 1, shade: 3 }],
+  },
+];
 
-  it('draws coarse chains as the mesh does', { tags: ['medium'] }, async () => {
-    await expectParity('ihm-coarse-8zzh.cif', [{ name: 'default', coverage: 1, shade: 3 }]);
-  });
+describe.skipIf(!WebGPU.module)('a polymer trace drawn from its control points against the built mesh', () => {
+  for (const { name, file, cases, tags } of Traces) {
+    it(name, { tags: [...(tags ?? [])] }, () => expectParity(file, cases));
+    // what covers a part of a pixel, too: a gap between two pieces, an edge off by less than one
+    it(`${name}: 16 samples an image`, { tags: ['heavy'] }, () => expectParity(file, cases, true));
+  }
 });

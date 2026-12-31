@@ -2,15 +2,17 @@
  * Copyright (c) 2026 mol* contributors, licensed under MIT, See LICENSE file for more info.
  *
  * @author David Sehnal <david.sehnal@gmail.com>
+ * @author Alexander Rose <alexander.rose@weirdbyte.de>
  */
 
 import { createServer } from 'node:http';
 import type { AddressInfo } from 'node:net';
 import { mkdir, mkdtemp, readdir, readFile, rm, symlink, writeFile } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
-import { dirname, join } from 'node:path';
+import { dirname, join, sep } from 'node:path';
 import { runInNewContext } from 'node:vm';
 import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it } from 'vitest';
+import { canSymlink } from '@molstar/test-harness/platform';
 import { type Opened, whatAndWhere } from '../check.js';
 import { changesOf, checkWords, helpOf, main } from '../cli.js';
 import { findData } from '../data.js';
@@ -32,6 +34,9 @@ const put = async (files: Record<string, string>, under = 'app') => {
   }
 };
 const read = (path: string) => readFile(join(folder, path), 'utf8');
+/** Everything under a folder, named with `/` */
+const all = async (under: string) =>
+  (await readdir(join(folder, under), { recursive: true })).map((f) => f.split(sep).join('/')).sort();
 const packIt = (o: Partial<PackOptions> = {}) =>
   pack({ app: join(folder, 'app'), out: join(folder, 'out'), molstar: join(folder, 'mol/view'), entries, ...o });
 
@@ -108,9 +113,9 @@ describe('pack', () => {
   it('as modules: the files where the code reads them, Mol* in its chunks', async () => {
     await put(App);
     await packIt({ layout: 'modules', source: false });
-    const all = (await readdir(join(folder, 'out'), { recursive: true })).sort();
-    expect(all).toEqual(expect.arrayContaining(['rows.json', 'molstar/chunks/x.js', 'data/1tup.bcif', '.nojekyll']));
-    expect(all.some((f) => /global|source/.test(f))).toBe(false);
+    const there = await all('out');
+    expect(there).toEqual(expect.arrayContaining(['rows.json', 'molstar/chunks/x.js', 'data/1tup.bcif', '.nojekyll']));
+    expect(there.some((f) => /global|source/.test(f))).toBe(false);
     expect(await read('out/app.js')).toMatch(/from\s*"\.\/molstar\/molstar-view\.js"/);
   });
 
@@ -267,8 +272,6 @@ describe('what an app names on the network', () => {
 });
 
 describe('files of somebody', () => {
-  const all = async (under: string) => (await readdir(join(folder, under), { recursive: true })).sort();
-
   it('are never written over nor removed: beside a package, in it, or the app itself', async () => {
     await put(App);
     await packIt();
@@ -295,13 +298,26 @@ describe('files of somebody', () => {
     await put({ 'logo.png': 'secret', 'logo.json': '{}' }, '');
     await put({ 'index.html': `<img src="../logo.png">${Page}`, 'main.ts': `document.title = '../logo.json'` });
     await expect(packIt()).rejects.toThrow('outside the app');
-    await put({ 'index.html': `<img src="l.png">${Page}` });
-    await symlink(join(folder, 'logo.png'), join(folder, 'app/l.png'));
-    await expect(packIt()).rejects.toThrow('outside the app');
     await put({ 'index.html': Page });
     const report = await packIt();
     expect(report.data).toEqual([]);
     expect(report.notes.join()).toContain('../logo.json');
+  });
+
+  it('nor by a link in its folder to another', async () => {
+    await put({ 'logo.png': 'secret' }, 'beside');
+    await put({ 'index.html': `<img src="l/logo.png">${Page}`, 'main.ts': '' });
+    // a junction: Windows lets anyone make one
+    await symlink(join(folder, 'beside'), join(folder, 'app/l'), 'junction');
+    await expect(packIt()).rejects.toThrow('outside the app');
+  });
+
+  // links to files need a right Windows gives only in Developer Mode or to an administrator
+  it.skipIf(!canSymlink())('nor by a link to a file', async () => {
+    await put({ 'logo.png': 'secret' }, '');
+    await put({ 'index.html': `<img src="l.png">${Page}`, 'main.ts': '' });
+    await symlink(join(folder, 'logo.png'), join(folder, 'app/l.png'));
+    await expect(packIt()).rejects.toThrow('outside the app');
   });
 
   it('of a page alone, only what it uses goes in; keys and settings never', async () => {
@@ -384,8 +400,6 @@ describe('usual pages', () => {
     expect((await open()).said).toEqual(['late']);
     expect(await read('out/app.css')).toContain('.late');
   });
-  const all = async (under: string) => readdir(join(folder, under), { recursive: true });
-
   it('every file that the page and its code name is there, or is told', async () => {
     const pictures = Object.fromEntries(['s1', 's2', 'post', 'bg', 'st', '100%', 'js'].map((n) => [`p/${n}.png`, n]));
     await put({

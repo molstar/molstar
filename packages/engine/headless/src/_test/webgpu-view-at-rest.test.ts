@@ -30,6 +30,7 @@ import {
 } from './target-sheet.js';
 import { WebGPU } from './webgpu-module.js';
 import { createWebGPUPlugin } from './webgpu-plugin.js';
+import { type StepClock, stepClock } from './step-clock.js';
 
 // A still view keeps what its last cull on the GPU found: it draws no frames of its own and culls nothing again, but
 // where what is drawn changes. What hid others goes with the camera still: they are drawn, as with nothing before them.
@@ -150,10 +151,12 @@ type Expected = { readonly idleMs?: number; readonly noise?: number };
 describe.skipIf(!WebGPU.module)('a view at rest on WebGPU', () => {
   let plugin: Awaited<ReturnType<typeof createWebGPUPlugin>>;
   let canvas: Canvas3D;
+  let clock: StepClock;
   beforeAll(async () => {
     stubImageData();
     plugin = await createWebGPUPlugin(DefaultPluginSpec(), { width: Size, height: Size });
     await plugin.init();
+    clock = stepClock();
     canvas = plugin.canvas3d!;
     const { camera, multiSample, postprocessing } = canvas.props;
     canvas.setProps({
@@ -167,7 +170,10 @@ describe.skipIf(!WebGPU.module)('a view at rest on WebGPU', () => {
       },
     });
   });
-  afterAll(() => plugin?.dispose());
+  afterAll(async () => {
+    plugin?.dispose();
+    await clock?.stop();
+  });
 
   async function withMode<T>(mode: Mode, f: () => Promise<T>) {
     const { camera, hiZ, illumination, multiSample, renderer } = canvas.props;
@@ -191,7 +197,7 @@ describe.skipIf(!WebGPU.module)('a view at rest on WebGPU', () => {
   /** the canvas drawn to rest from a frame asked for; the frames it drew */
   const draw = async (idleMs?: number) => {
     canvas.requestDraw();
-    const frames = await drawToRest(canvas, idleMs);
+    const frames = await drawToRest(canvas, clock, idleMs);
     expect(frames, 'comes to rest').toBeDefined();
     return frames!;
   };
@@ -250,7 +256,7 @@ describe.skipIf(!WebGPU.module)('a view at rest on WebGPU', () => {
         await settle(idleMs);
         const covered = await readImage(canvas);
         await Changes[change](canvas, wallRepr, list);
-        const frames = await drawToRest(canvas, idleMs);
+        const frames = await drawToRest(canvas, clock, idleMs);
         return { bare, covered, uncovered: await readImage(canvas), frames };
       }),
     );
@@ -268,7 +274,7 @@ describe.skipIf(!WebGPU.module)('a view at rest on WebGPU', () => {
 
   it('draws copies whole once what hid them is hidden', async () => {
     for (const pageStore of Stores) await expectUncovered('spacefill', pageStore, 'hidden', { idleMs: 0 });
-  }, 30_000);
+  }, 120_000);
 
   it.each(Object.keys(Changes) as Change[])('draws copies whole once what hid them is %s', Medium, async (change) => {
     await withLittleRoom(async () => {
@@ -364,12 +370,12 @@ describe.skipIf(!WebGPU.module)('a view at rest on WebGPU', () => {
             await draw();
             expect(takeCulls(), `${type}, ${pageStore}`).toEqual([]);
             canvas.mark({ loci: EveryLoci }, MarkerAction.Highlight);
-            await drawToRest(canvas);
+            await drawToRest(canvas, clock);
             await draw();
             expect(takeCulls(), `${type}, ${pageStore}, marked`).toEqual([]);
             repr.setState({ transform: Mat4.fromTranslation(Mat4(), Vec3.create(1, 0, 0)) });
             canvas.update(repr);
-            await drawToRest(canvas);
+            await drawToRest(canvas, clock);
             expect(takeCulls().length, `${type}, ${pageStore}, moved`).toBeGreaterThan(0);
             canvas.mark({ loci: EveryLoci }, MarkerAction.RemoveHighlight);
           });

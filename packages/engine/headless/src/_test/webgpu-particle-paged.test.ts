@@ -41,6 +41,7 @@ import { ParticlesRepresentation3D } from '@molstar/engine/state/transforms/part
 import { ParticleTileSetFromList, ParticleTilesView } from '@molstar/engine/state/transforms/particles/tiles';
 import { createWebGPUPlugin } from './webgpu-plugin.js';
 import { WebGPU } from './webgpu-module.js';
+import { identifyRead } from './settled-view.js';
 
 // A slot view of particle tiles as a page store's object (`paged.ts`): its instances culled
 // and composed on the GPU (`merged-paged-culler.ts`), drawn by pose region; its frames the flat view's of the same
@@ -356,12 +357,8 @@ describe.skipIf(!WebGPU.module)('a slot view of particle tiles as a page store o
         let picked: Particle.Loci | undefined;
         for (let y = 2; y < Size && !picked; y += 4) {
           for (let x = 2; x < Size && !picked; x += 4) {
-            let hit = canvas.identify(Vec2.create(x, y));
-            for (let i = 0; i < 50 && hit === 'pending'; ++i) {
-              await new Promise((r) => setTimeout(r, 10));
-              hit = canvas.identify(Vec2.create(x, y));
-            }
-            if (!hit || hit === 'pending' || hit.id.objectId !== object.id) continue;
+            const hit = await identifyRead(canvas, Vec2.create(x, y));
+            if (!hit || hit.id.objectId !== object.id) continue;
             const l = r.getLoci(hit.id);
             if (Particle.isLoci(l)) picked = l;
           }

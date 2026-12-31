@@ -208,7 +208,10 @@ describe.skipIf(!WebGPU.module)("the page stores of a list's layers", () => {
     };
   }
 
-  it('draws each layer its copies, at the versions they are at, through what the others take and let go', async () => {
+  it('draws each layer its copies, at the versions they are at, through what the others take and let go', {
+    tags: ['medium'],
+    timeout: 60_000,
+  }, async () => {
     const { compute, live } = countBuffers();
     const { graphics } = plugin.canvas3d!;
     const random = createRandom(11);
@@ -259,7 +262,7 @@ describe.skipIf(!WebGPU.module)("the page stores of a list's layers", () => {
     for (const l of layers) l.dispose();
     expect(live.size).toBe(0);
     expect(graphics.takeErrors?.() ?? []).toEqual([]);
-  }, 60_000);
+  });
 
   it('holds a page once for a layer made after the targets had other tables', async () => {
     const { compute } = countBuffers();
@@ -442,7 +445,7 @@ describe.skipIf(!WebGPU.module)('two representations of a list on the page store
     }
   }
 
-  it('draws both as with poses of their own', async () => {
+  it('draws both as with poses of their own', { tags: ['medium'], timeout: 60_000 }, async () => {
     const shared = await draw();
     vi.spyOn(StoreNumbers, 'forPages').mockImplementation(() => new StoreNumbers());
     const own = await draw();
@@ -451,5 +454,5 @@ describe.skipIf(!WebGPU.module)('two representations of a list on the page store
     expect(countDiffering(shared.images[0], shared.images[1])).toBeGreaterThan(200);
     expect(countDiffering(shared.images[0], shared.images[2])).toBe(0);
     expect((plugin.canvas3d!.graphics as WebGPUContext).takeErrors()).toEqual([]);
-  }, 60_000);
+  });
 });

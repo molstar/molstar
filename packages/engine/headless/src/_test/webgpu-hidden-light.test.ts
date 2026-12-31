@@ -154,7 +154,7 @@ describe.skipIf(!WebGPU.module)('light by a density grid on WebGPU', () => {
 
   const Always = [0, Infinity] as const;
 
-  it('stops the rays behind a front as the density along their way does', async () => {
+  it('stops the rays behind a front as the density along their way does', { tags: ['medium'] }, async () => {
     const plugin = await createWebGPUPlugin(DefaultPluginSpec(), Size);
     try {
       const shares: number[] = [];
@@ -192,7 +192,7 @@ describe.skipIf(!WebGPU.module)('light by a density grid on WebGPU', () => {
     }
   });
 
-  it('takes each place for as dense as its cell', async () => {
+  it('takes each place for as dense as its cell', { tags: ['medium'] }, async () => {
     const plugin = await createWebGPUPlugin(DefaultPluginSpec(), Size);
     try {
       // the right side dense, the upper back too: all axes told apart, the slices in rows of three
@@ -268,7 +268,7 @@ describe.skipIf(!WebGPU.module)('light by a density grid on WebGPU', () => {
     return { canvas, setCrowded: (is: boolean) => setOccluderGrid(state, is ? createEven(density) : undefined) };
   }
 
-  it('draws no thickness then, and all as before where `occluderGrid` is off', async () => {
+  it('draws no thickness then, and all as before where `occluderGrid` is off', { tags: ['medium'] }, async () => {
     const plugin = await createWebGPUPlugin(DefaultPluginSpec(), Size);
     try {
       const { canvas, setCrowded } = await showCrowded(plugin);

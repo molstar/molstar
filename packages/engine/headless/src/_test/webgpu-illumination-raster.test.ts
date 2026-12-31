@@ -24,6 +24,7 @@ import type { Texture } from '@molstar/graphics/gl/texture';
 import { ShapeRepresentation } from '@molstar/graphics/repr/shape/representation';
 import { Clipping } from '@molstar/graphics/theme/clipping';
 import { StructureElement } from '@molstar/model/model/structure';
+import { watchRasterPixels } from './raster-pixels.js';
 import { countDiffering, createSheet, getSheetCenter, isOnStore, withTargetRepr } from './target-sheet.js';
 import { createTicks, getTracingPass, PartOfCanvas } from './traced-light.js';
 import { createWebGPUPlugin } from './webgpu-plugin.js';
@@ -107,8 +108,9 @@ const Views: readonly (readonly [name: string, view: View])[] = [
   ['instances hidden by a copy culled on the GPU', Hidden],
   ['copies culled on the GPU in two phases', { typeParams: Merged, copies: 6 }],
   ['copies culled on the GPU in one phase', { typeParams: Merged, copies: 6, onePhase: true }],
-  ['copies, the larger as impostors', { typeParams: Merged, copies: 6, radius: 3 }],
-  ['atoms, the larger as impostors', { typeParams: Plain, copies: 6, radius: 3 }],
+  // (smaller, so the copies behind, the raster's, show beside those in front)
+  ['copies, the larger as impostors', { typeParams: { ...Merged, sizeFactor: 0.5 }, copies: 6, radius: 2.5 }],
+  ['atoms, the larger as impostors', { typeParams: { ...Plain, sizeFactor: 0.5 }, copies: 6, radius: 2.5 }],
   ['copies, orthographic', { typeParams: Merged, copies: 6, orthographic: true }],
   ['atoms, orthographic', { typeParams: Plain, orthographic: true }],
   ['copies in part of the canvas', { typeParams: Merged, copies: 6, inPart: true }],
@@ -146,11 +148,16 @@ const unpackDepth = (packed: ArrayLike<number>, i: number) =>
 
 describe.skipIf(!WebGPU.module)('illumination by the sphere raster on WebGPU', () => {
   let plugin: HeadlessPluginContext;
+  let pixels: ReturnType<typeof watchRasterPixels>;
   beforeAll(async () => {
     plugin = await createWebGPUPlugin(DefaultPluginSpec(), { width: Size, height: Size });
     await plugin.init();
+    pixels = watchRasterPixels(plugin.canvas3d!.graphics);
   });
-  afterAll(() => plugin?.dispose());
+  afterAll(() => {
+    pixels?.stop();
+    plugin?.dispose();
+  });
 
   const setRaster = (sphereRaster: RendererProps['sphereRaster'], sphereRasterRadius = 64) => {
     const canvas = plugin.canvas3d!;
@@ -158,7 +165,7 @@ describe.skipIf(!WebGPU.module)('illumination by the sphere raster on WebGPU', (
     canvas.setProps({ renderer: { ...canvas.props.renderer, sphereRaster, sphereRasterRadius } });
   };
 
-  /** What a view's input holds, and how often the raster was resolved in its frame */
+  /** What a view's input holds, how often the raster was resolved in its frame and the pixels it wrote last */
   async function drawInput(sphereRaster: RendererProps['sphereRaster'], radius?: number) {
     setRaster(sphereRaster, radius);
     await createTicks(plugin).warmUp();
@@ -170,12 +177,14 @@ describe.skipIf(!WebGPU.module)('illumination by the sphere raster on WebGPU', (
     const { graphics } = plugin.canvas3d!;
     const { frame } = createTicks(plugin);
     const before = graphics.stats.sphereRasterResolves;
+    await pixels.count();
     await frame(true);
     const resolves = graphics.stats.sphereRasterResolves - before;
     const tracing = getTracingPass(plugin)!;
     const read = async (texture: Texture) => (await graphics.readTextureData(texture)).array;
     return {
       resolves,
+      rastered: await pixels.count(),
       color: await read(tracing.colorTextureOpaque),
       normal: await read(tracing.normalTextureOpaque),
       shaded: await read(tracing.shadedTextureOpaque),
@@ -193,6 +202,7 @@ describe.skipIf(!WebGPU.module)('illumination by the sphere raster on WebGPU', (
     expect(plugin.canvas3d!.graphics.takeErrors()).toEqual([]);
     expect(impostors.resolves).toBe(0);
     expect(raster.resolves).toBe(2 * phases * objects);
+    expect(raster.rastered).toBeGreaterThan(0);
 
     const { near, far, state } = plugin.canvas3d!.camera;
     /** the distance of the farthest back face of pixel `i` */
@@ -218,6 +228,8 @@ describe.skipIf(!WebGPU.module)('illumination by the sphere raster on WebGPU', (
     }
     expect(count.drawn, JSON.stringify(count)).toBeGreaterThan(400);
     expect(count.drawn, JSON.stringify(count)).toBeLessThan(Size * Size);
+    // some left to the impostors
+    if (radius) expect(raster.rastered).toBeLessThan(count.drawn * 0.9);
     for (const k of ['color', 'shaded', 'normal', 'thickness'] as const) {
       expect(count[k], JSON.stringify(count)).toBeLessThanOrEqual(Differing);
     }
@@ -476,7 +488,7 @@ describe.skipIf(!WebGPU.module)('illumination by the sphere raster on WebGPU', (
       setRaster(sphereRaster);
       const { stats } = plugin.canvas3d!.graphics;
       const before = stats.sphereRasterResolves;
-      const { data, grid } = await imagePass.getPixels(SyncRuntimeContext, 240, 240, { maxTargetSize: 128 });
+      const { data, grid } = await imagePass.getPixels(SyncRuntimeContext, 160, 160, { maxTargetSize: 128 });
       return { data, tiles: grid.tiles.length, resolves: stats.sphereRasterResolves - before };
     };
     const impostors = await draw('off');

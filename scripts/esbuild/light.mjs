@@ -2,6 +2,7 @@
  * Copyright (c) 2026 mol* contributors, licensed under MIT, See LICENSE file for more info.
  *
  * @author David Sehnal <david.sehnal@gmail.com>
+ * @author Alexander Rose <alexander.rose@weirdbyte.de>
  */
 
 // The light plain scripts (`molstar-view.light.global.js`, `mvs-story.light.global.js`): the same names as the full ones,
@@ -27,6 +28,8 @@ const LeftOut = [
 ];
 
 const Stub = 'molstar-light';
+/** A path as the patterns here say it, on Windows too. */
+const slashed = (file) => file.split(path.sep).join('/');
 const only = ({ kind, importer, namespace, resolveDir }) => ({ kind, importer, namespace, resolveDir });
 
 function leaveOut(full) {
@@ -37,7 +40,9 @@ function leaveOut(full) {
       build.onResolve({ filter: /\/canvas\/backends\/(?:all|lazy)$|\/backends\/(?:all|lazy)\.js$/ }, async (args) => {
         if (args.pluginData === Stub) return undefined;
         const { path: at } = await build.resolve(args.path, { ...only(args), pluginData: Stub });
-        return /\/features\/canvas\/backends\//.test(at) ? { path: at, namespace: `${Stub}-backends` } : undefined;
+        return /\/features\/canvas\/backends\//.test(slashed(at))
+          ? { path: at, namespace: `${Stub}-backends` }
+          : undefined;
       });
       build.onLoad({ filter: /.*/, namespace: `${Stub}-backends` }, ({ path: at }) => ({
         contents: /all\.ts$/.test(at)
@@ -49,14 +54,14 @@ export { LazyWebGL, LazyWebGL as LazyWebGPU }; export const AllLazyBackends = [L
       }));
       // (named by the real `lazy.ts`, which nothing asks for it any more)
       build.onResolve({ filter: /^\.\/webgpu\.js$/ }, ({ path: at, importer }) =>
-        /\/features\/canvas\/backends\//.test(importer)
+        /\/features\/canvas\/backends\//.test(slashed(importer))
           ? { path: at, namespace: Stub, pluginData: 'WebGPU' }
           : undefined,
       );
       build.onResolve({ filter: /.*/ }, async (args) => {
         if (args.kind !== 'dynamic-import' || args.pluginData === Stub) return undefined;
         const found = await build.resolve(args.path, { ...only(args), pluginData: Stub });
-        const left = LeftOut.find((l) => l.file.test(found.path));
+        const left = LeftOut.find((l) => l.file.test(slashed(found.path)));
         return left ? { path: found.path, namespace: Stub, pluginData: left.what } : found;
       });
       build.onLoad({ filter: /.*/, namespace: Stub }, ({ pluginData: what }) => ({

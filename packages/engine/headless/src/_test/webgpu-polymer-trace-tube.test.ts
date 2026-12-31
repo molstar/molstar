@@ -20,7 +20,7 @@ import type { Representation } from '@molstar/graphics/repr/representation';
 import { DefaultQualityThresholds } from '@molstar/graphics/repr/util';
 import { type Structure, StructureElement, StructureProperties } from '@molstar/model/model/structure';
 import { DefaultPluginSpec } from '@molstar/engine/default-spec';
-import { createWebGPUPlugin, warmImagePass } from './webgpu-plugin.js';
+import { createWebGPUPlugin } from './webgpu-plugin.js';
 import { WebGPU } from './webgpu-module.js';
 
 const Size = 128;
@@ -50,9 +50,6 @@ async function expectTube(levels: readonly number[], marks: boolean) {
     };
     const image = async () => {
       await frame();
-      // pipelines compile in the background: frames drawn before they are ready skip draws
-      await warmImagePass(plugin, { width: Size, height: Size });
-      await canvas.graphics.resources.pending.whenReady();
       return Array.from((await plugin.getImageRaw({ width: Size, height: Size })).data);
     };
     /** the pixels that are not the background's (the first pixel's) */
@@ -205,8 +202,6 @@ async function expectLevelsByDistance(
       canvas.requestDraw();
       canvas.tick((time += 1000) as now.Timestamp, { isSynchronous: true });
       await canvas.graphics.resources.pending.whenReady();
-      await warmImagePass(plugin, { width: Size, height: Size });
-      await canvas.graphics.resources.pending.whenReady();
       return Array.from((await plugin.getImageRaw({ width: Size, height: Size })).data);
     };
     const add = async (typeParams: object) => {
@@ -351,13 +346,11 @@ async function expectSwitched() {
     const model = await plugin.builders.structure.createModel(trajectory);
     const structure = await plugin.builders.structure.createStructure(model);
     let time = now();
-    /** a frame of the canvas and one of the image pass, for what they make (the camera's reset, the pipelines) */
+    /** a frame of the canvas: the camera's reset */
     const settle = async () => {
       canvas.commit(true);
       canvas.requestDraw();
       canvas.tick((time += 1000) as now.Timestamp, { isSynchronous: true });
-      await canvas.graphics.resources.pending.whenReady();
-      await warmImagePass(plugin, { width: Size, height: Size });
       await canvas.graphics.resources.pending.whenReady();
     };
     const image = async () => {

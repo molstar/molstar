@@ -143,16 +143,8 @@ describe.runIf(!!WebGPU.module).each(Paths)('ball & stick targets %s (WebGPU)', 
       radius: 3,
       radiusMax: 3,
     });
-    let time = performance.now();
-    let pixels = new Uint8Array(0) as ArrayLike<number>;
-    for (let k = 0; k < 8; ++k) {
-      canvas.commit(true);
-      canvas.requestDraw();
-      canvas.tick((time += 1000) as never, { isSynchronous: true });
-      await canvas.graphics.resources.pending.whenReady();
-      await new Promise((resolve) => setTimeout(resolve, 60));
-      pixels = (await plugin.getImageRaw({ width: Size, height: Size })).data;
-    }
+    canvas.commit(true);
+    const pixels = (await plugin.getImageRaw({ width: Size, height: Size })).data;
     return points.map(([x, y]) => {
       const o = (Math.round(Size / 2 - y / pixel(distance)) * Size + Math.round(Size / 2 + x / pixel(distance))) * 4;
       return [pixels[o], pixels[o + 1], pixels[o + 2]];

@@ -2,6 +2,7 @@
  * Copyright (c) 2026 mol* contributors, licensed under MIT, See LICENSE file for more info.
  *
  * @author David Sehnal <david.sehnal@gmail.com>
+ * @author Alexander Rose <alexander.rose@weirdbyte.de>
  */
 
 import { until } from '@molstar/test-harness/wait';
@@ -65,7 +66,7 @@ async function focusStructure(plugin: PluginContext) {
     plugin.state.data.select(StateSelection.Generators.root.subtree().withTag(tag));
   // the behavior builds the focus representations asynchronously
   await until(() => !(select(StructureFocusRepresentationTags.SurrRepr).length === 0));
-  await new Promise((resolve) => setTimeout(resolve, 100));
+  await until(() => !plugin.behaviors.state.isUpdating.value);
   return select;
 }
 
