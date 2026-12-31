@@ -8,7 +8,7 @@ import { afterAll, beforeAll, beforeEach, describe, expect, it } from 'vitest';
 import type { LoadResult } from '../../../load/types.js';
 import type { StructPluginInternals } from '../../../plugin.js';
 import { testStructPlugin } from '../../../testing.js';
-import { Volume } from '../index.js';
+import { Volume, volumeCommands } from '../index.js';
 import { ccp4Map } from './fixtures.js';
 
 // What the viewer's volume rows and inspectors read and run (plugin › Volumes): the rows' summaries in
@@ -95,5 +95,17 @@ describe('volume.get-streaming', () => {
       p.commands.run('volume.get-streaming', { structure: loaded.structures[0] }) as never,
     );
     expect(s).toMatchObject({ offered: false, on: false, state: 'off', channels: [] });
+  });
+
+  it('a structure gone while the read is on its way: off, no error; one that never was: an error', async () => {
+    const structure = 'gone-meanwhile';
+    let node: object | undefined = { id: structure, kind: 'structure' };
+    const ctx = { config: p.config, models: { scene: { get: () => node } } };
+    const def = volumeCommands(ctx as never).find((c) => c.id === 'volume.get-streaming')!;
+    const read = def.run({ structure }, {} as never, new AbortController().signal, {});
+    node = undefined;
+    expect((await read)?.data).toMatchObject({ structure, offered: false, on: false, state: 'off' });
+    const never = await p.commands.run('volume.get-streaming', { structure });
+    expect(never).toMatchObject({ ok: false, code: 'not-found' });
   });
 });

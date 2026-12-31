@@ -20,6 +20,7 @@ import genomeRing from '@molstar/p53-genome-example/src/ring.ts?raw';
 import genomeStart from '@molstar/p53-genome-example/src/start.ts?raw';
 import genomeFormat from '@molstar/p53-genome-example/src/targets-format.ts?raw';
 import variantsCode from '@molstar/p53-variants-example/app/app.js?raw';
+import practical from '@molstar/struct-practical-example/src/start.ts?raw';
 import lessonCode from '@molstar/vitamin-a-lesson-example/app/app.js?raw';
 import lessonWords from '@molstar/vitamin-a-lesson-example/app/lesson.js?raw';
 
@@ -36,10 +37,11 @@ const Codes = [
   genomeRing,
   genomeFormat,
   genomeStart,
+  practical,
 ].join('\n');
 
 const Names =
-  /(\/\/[^\n]*|\/\*[\s\S]*?\*\/)|('[^']*'|"[^"]*"|`[^`]*`)|\b(mount|structure|show|color|label|focus|background|on|distance|angle|words|update|mountSequence)\b(?=[(,\]])|\b(import|from|const|async|await|return|type)\b/g;
+  /((?<!:)\/\/[^\n]*|\/\*[\s\S]*?\*\/)|('[^']*'|"[^"]*"|`[^`]*`)|\b(mount|structure|show|color|label|focus|background|on|distance|angle|words|update|mountSequence)\b(?=[(,\]])|\b(import|from|const|async|await|return|type)\b/g;
 
 export function Code(props: { children: string }) {
   const out: Child[] = [];
@@ -60,8 +62,8 @@ export function Code(props: { children: string }) {
 
 /** A region of an app's own source, as it is, its indent taken off. */
 function regionOf(name: string): string {
-  const m = new RegExp(`// #region ${name}\\n([\\s\\S]*?)\\n[ \\t]*// #endregion`).exec(Codes);
-  if (!m) throw new Error(`No region '${name}' in the apps' sources`);
+  const [m, other] = Codes.matchAll(new RegExp(`// #region ${name}\\n([\\s\\S]*?)\\n[ \\t]*// #endregion`, 'g'));
+  if (!m || other) throw new Error(`${m ? 'More than one' : 'No'} region '${name}' in the apps' sources`);
   const lines = m[1].split('\n');
   const indent = Math.min(...lines.filter((l) => l.trim()).map((l) => l.search(/\S/)));
   return lines.map((l) => l.slice(indent)).join('\n');

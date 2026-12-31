@@ -109,8 +109,8 @@ chunks with the Viewer, and an `import-map.json` that maps their package names. 
 The repository's [`examples/`](https://github.com/molstar/molstar/tree/master/examples) folder has small apps on the v6
 packages, among them `parts-in-page` (a lesson whose picture is said in parts), `script-in-page` (a practical whose
 picture is PyMOL commands), `view-in-page` (a described scene beside a table), `struct-canvas`, `struct-in-page`,
-`struct-less-tabs`, `struct-own-build`, `p53-genome`, `antibody-formats`, `struct-own-words`, `struct-panel`,
-`struct-mutants`, `struct-notebook`, `struct-density`, `struct-react-panel` and `struct-own-look` (Struct\* in a page, a
-project a way), and for the classic plugin `slim-plugin` (a plugin with only what an SDF ligand needs), `basic-wrapper`
-(a plugin wrapped in an API of its own), `react` (the plugin and its UI in a React app), `canvas-host` (Mol\* next to
-another renderer) and `image-renderer` (screenshots in Node).
+`struct-practical`, `struct-less-tabs`, `struct-own-build`, `p53-genome`, `antibody-formats`, `struct-own-words`,
+`struct-panel`, `struct-mutants`, `struct-notebook`, `struct-density`, `struct-react-panel` and `struct-own-look`
+(Struct\* in a page, a project a way), and for the classic plugin `slim-plugin` (a plugin with only what an SDF ligand
+needs), `basic-wrapper` (a plugin wrapped in an API of its own), `react` (the plugin and its UI in a React app),
+`canvas-host` (Mol\* next to another renderer) and `image-renderer` (screenshots in Node).

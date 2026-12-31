@@ -12,7 +12,7 @@
 import genes from '../../../data/examples/p53-targets.tsv?raw';
 import { Code, Prompt, Source } from './code.js';
 import type { OwnDataSlide } from './own-data-page.js';
-import { GuideLink } from './words.js';
+import { GuideLink, Page } from './words.js';
 
 /** The first rows of the page's table, its columns side by side. */
 const rows = genes
@@ -28,12 +28,6 @@ const table = rows
       .trimEnd(),
   )
   .join('\n');
-
-const Page = (props: { to: string; children: string }) => (
-  <a href={`./?path=/${props.to}`} target="_top">
-    {props.children}
-  </a>
-);
 
 export const OwnDataSlides: readonly OwnDataSlide[] = [
   {

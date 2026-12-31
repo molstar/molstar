@@ -104,6 +104,9 @@
       "path": "./examples/p53-genome"
     },
     {
+      "path": "./examples/struct-practical"
+    },
+    {
       "path": "./examples/struct-canvas"
     },
     {

@@ -247,6 +247,12 @@
       "private": true
     },
     {
+      "name": "@molstar/struct-practical-example",
+      "path": "examples/struct-practical",
+      "kind": "example",
+      "private": true
+    },
+    {
       "name": "@molstar/struct-react-panel-example",
       "path": "examples/struct-react-panel",
       "kind": "example",

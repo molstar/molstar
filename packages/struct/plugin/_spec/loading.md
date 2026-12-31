@@ -788,7 +788,8 @@ and wireframe) and their eyes. A view switched to starts from the engine's own d
   region, none before the first). A region is read for a new view, box, radius or detail only: a level, color or eye
   edit updates the behavior cell, whose query is answered by the engine's cache (25 entries) for the same box and
   detail, the visuals made again locally. It returns `plugin.models.density`'s value (committed ⊕ pending, Models ›
-  Overlay).
+  Overlay). A structure gone while the command's code loaded reads as off, no error (a page that clears the scene right
+  after a load).
 - **`volume.boxify-streaming { structure }`** (a commit; v5's Boxify): the box the around-the-focus view holds now
   (`selection`), grown by its radius, becomes the view `box` (`get-streaming`'s `view`): the density stays where it is
   while the focus moves. Refused, `struct.volume.not-boxable`, when the density is not streamed, is not around the focus

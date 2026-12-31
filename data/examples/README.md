@@ -11,7 +11,7 @@ parser case.
 `2dn1.bcif` and `2dn2.bcif` (hemoglobin with oxygen and without): PDBe's BinaryCIF as above, recorded 2026-12-30; the
 entries of `examples/hemoglobin-exhibit`, packed into the Storybook's guide. `1hew.bcif` (lysozyme with three sugars)
 and `1stp.bcif` (streptavidin with biotin), as above: the entries of `molstar-app new`'s two templates, packed there
-too.
+too. `1hew.bcif` and `2dn1.bcif` are also questions of `examples/struct-practical`, with `1tup.bcif`.
 
 `p53-targets.tsv`: twelve human genes, p53's and eleven it switches on, with their places in GRCh38 (Ensembl REST,
 release 116, recorded 2026-12-31) and a few words each of our own; `grch38.chrom.sizes`: the lengths of chromosomes 1 to

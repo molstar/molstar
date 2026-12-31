@@ -25,6 +25,7 @@
     "@molstar/gramicidin-tour-example": "workspace:^",
     "@molstar/hemoglobin-exhibit-example": "workspace:^",
     "@molstar/p53-genome-example": "workspace:^",
+    "@molstar/struct-practical-example": "workspace:^",
     "@molstar/p53-variants-example": "workspace:^",
     "@molstar/struct-plugin": "workspace:^",
     "@molstar/struct-query-language": "workspace:^",
