@@ -6,6 +6,7 @@
  * @author Kim Juho <juho_kim@outlook.com>
  * @author Ryan DiRisio <rjdiris@gmail.com>
  * @author Paul Pillot <paul.pillot@tandemai.com>
+ * @author 0G-Bhqc <3472741086@qq.com>
  */
 
 import { CifField } from '@molstar/io/reader/cif';
@@ -49,7 +50,6 @@ export class LabelAsymIdHelper {
     private asymIds: Column<string>,
     private modelNums: string[],
     private terIndices: Set<number>,
-    private hasAssemblies: boolean,
   ) {}
 
   private asymIdCounts = new Map<string, number>();
@@ -60,16 +60,17 @@ export class LabelAsymIdHelper {
   clear() {
     this.asymIdCounts.clear();
     this.currModelNum = undefined;
+    this.currAsymId = '';
+    this.currLabelAsymId = '';
   }
 
   get(i: number) {
     const asymId = this.asymIds.value(i);
-    if (this.hasAssemblies) return asymId;
-
     const modelNum = this.modelNums[i];
     if (modelNum !== this.currModelNum) {
       this.asymIdCounts.clear();
       this.currModelNum = modelNum;
+      this.currAsymId = asymId;
       this.currLabelAsymId = asymId;
     } else if (this.currAsymId !== asymId) {
       this.currAsymId = asymId;
@@ -78,8 +79,6 @@ export class LabelAsymIdHelper {
     if (this.asymIdCounts.has(asymId)) {
       // only change the chains name if there are TER records
       // otherwise assume repeated chain name use is from interleaved chains
-      // also don't change the chains name if there are assemblies
-      // as those require the original chain name
       if (this.terIndices.has(i)) {
         const asymIdCount = this.asymIdCounts.get(asymId)! + 1;
         this.asymIdCounts.set(asymId, asymIdCount);
@@ -200,7 +199,7 @@ function initialLabelSeqId(alignment: number[] | undefined, seqId: number, useLi
 export function getAtomSite(
   sites: AtomSiteTemplate,
   labelAsymIdHelper: LabelAsymIdHelper,
-  options: { hasAssemblies: boolean; seqresMap?: Map<string, string[]> },
+  options: { seqresMap?: Map<string, string[]> },
 ): { [K in keyof mmCIF_Schema['atom_site'] | 'partial_charge']?: CifField } {
   labelAsymIdHelper.clear();
 

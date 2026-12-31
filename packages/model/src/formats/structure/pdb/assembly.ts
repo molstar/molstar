@@ -1,7 +1,8 @@
 /**
- * Copyright (c) 2019 mol* contributors, licensed under MIT, See LICENSE file for more info.
+ * Copyright (c) 2019-2026 mol* contributors, licensed under MIT, See LICENSE file for more info.
  *
  * @author David Sehnal <david.sehnal@gmail.com>
+ * @author 0G-Bhqc <3472741086@qq.com>
  */
 
 import { CifCategory, CifField } from '@molstar/io/reader/cif';
@@ -197,6 +198,51 @@ export function parseRemark350(lines: Tokens, lineStart: number, lineEnd: number
     CifCategory.ofFields('pdbx_struct_assembly_gen', pdbx_struct_assembly_gen),
     CifCategory.ofFields('pdbx_struct_oper_list', pdbx_struct_oper_list),
   ];
+}
+
+export function remapAssemblyAsymIds(category: CifCategory, authToLabelAsymIds: Map<string, Set<string>>): CifCategory {
+  const asymIdList = category.getField('asym_id_list');
+  if (!asymIdList) return category;
+
+  let changed = false;
+  const remapped: string[] = [];
+  for (let i = 0, il = asymIdList.rowCount; i < il; i++) {
+    const raw = asymIdList.str(i);
+    if (!raw) {
+      remapped.push(raw);
+      continue;
+    }
+    const out: string[] = [];
+    const seen = new Set<string>();
+    const chains = raw.split(',');
+    for (let j = 0, jl = chains.length; j < jl; j++) {
+      const auth = chains[j];
+      const labels = authToLabelAsymIds.get(auth);
+      if (labels) {
+        for (const label of labels) {
+          if (!seen.has(label)) {
+            seen.add(label);
+            out.push(label);
+          }
+        }
+      } else if (!seen.has(auth)) {
+        seen.add(auth);
+        out.push(auth);
+      }
+    }
+    const joined = out.join(',');
+    if (joined !== raw) changed = true;
+    remapped.push(joined);
+  }
+
+  if (!changed) return category;
+
+  const fields: Partial<CifCategory.Fields<mmCIF_Schema['pdbx_struct_assembly_gen']>> = {
+    assembly_id: category.getField('assembly_id')!,
+    oper_expression: category.getField('oper_expression')!,
+    asym_id_list: CifField.ofStrings(remapped),
+  };
+  return CifCategory.ofFields('pdbx_struct_assembly_gen', fields);
 }
 
 export function parseMtrix(lines: Tokens, lineStart: number, lineEnd: number): CifCategory[] {

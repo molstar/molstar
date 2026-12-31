@@ -6,6 +6,7 @@
  * @author Paul Pillot <paul.pillot@tandemai.com>
  * @author David Sehnal <david.sehnal@gmail.com>
  * @author LucaCardoni <80883026+LucaCardoni@users.noreply.github.com>
+ * @author 0G-Bhqc <3472741086@qq.com>
  */
 
 import { describe, expect, it, vi } from 'vitest';
@@ -17,6 +18,7 @@ import { PdbFile } from '@molstar/io/reader/pdb/schema';
 import { trajectoryFromPDB } from '../pdb.js';
 import { ModelSecondaryStructure } from '../property/secondary-structure.js';
 import { SecondaryStructureType } from '@molstar/model/model/structure/model/types';
+import { ModelSymmetry } from '../property/symmetry.js';
 import { Task } from '@molstar/core/task';
 
 /** Helper: build a PdbFile from a raw PDB string. */
@@ -560,5 +562,102 @@ describe('PDB secondary structure', () => {
     expect(struct_conf.getField('end_auth_asym_id')!.str(0)).toBe('B');
     expect(struct_conf.getField('end_auth_seq_id')!.int(0)).toBe(1012);
     expect(struct_sheet_range.getField('end_label_comp_id')!.str(0)).toBe('THR');
+  });
+});
+
+describe('PDB TER records with REMARK 350 assemblies', () => {
+  const remark350 = (chains: string) => [
+    'REMARK 350 BIOMOLECULE: 1                                                       ',
+    `REMARK 350 APPLY THE FOLLOWING TO CHAINS: ${chains.padEnd(30)}        `,
+    'REMARK 350   BIOMT1   1  1.000000  0.000000  0.000000        0.00000            ',
+    'REMARK 350   BIOMT2   1  0.000000  1.000000  0.000000        0.00000            ',
+    'REMARK 350   BIOMT3   1  0.000000  0.000000  1.000000        0.00000            ',
+  ];
+
+  it('splits post-TER polymer-like HETATM into its own chain and entity and updates assembly_gen', async () => {
+    const pdb = makePdb(
+      [
+        'COMPND    2 MOLECULE: TEST;                                                     ',
+        'COMPND    3 CHAIN: A;                                                           ',
+        ...remark350('A'),
+        'ATOM      1  N   ALA A   1       0.000   0.000   0.000  1.00  0.00           N  ',
+        'ATOM      2  CA  ALA A   1       1.458   0.000   0.000  1.00  0.00           C  ',
+        'TER       3      ALA A   1                                                      ',
+        'HETATM    4  N   PHE A 101      10.000   0.000   0.000  1.00  0.00           N  ',
+        'HETATM    5  CA  PHE A 101      11.458   0.000   0.000  1.00  0.00           C  ',
+        'END                                                                             ',
+      ].join('\n'),
+    );
+
+    const cif = await pdbToMmCif(pdb);
+    const atomSite = cif.categories['atom_site'];
+    const labelAsymId = atomSite.getField('label_asym_id')!;
+    const labelEntityId = atomSite.getField('label_entity_id')!;
+    const authAsymId = atomSite.getField('auth_asym_id')!;
+
+    expect(Array.from({ length: 4 }, (_, i) => authAsymId.str(i))).toEqual(['A', 'A', 'A', 'A']);
+    expect(Array.from({ length: 4 }, (_, i) => labelAsymId.str(i))).toEqual(['A', 'A', 'A_1', 'A_1']);
+    expect(labelEntityId.str(0)).toBe('1');
+    expect(labelEntityId.str(2)).toBe('2');
+
+    const asmGen = cif.categories['pdbx_struct_assembly_gen'];
+    expect(asmGen.getField('asym_id_list')!.str(0)).toBe('A,A_1');
+
+    const trajectory = await trajectoryFromPDB(pdb).run();
+    const model = await Task.resolveInContext(trajectory.getFrameAtIndex(0));
+    expect(model.atomicHierarchy.chains._rowCount).toBe(2);
+    expect(model.atomicHierarchy.chains.label_asym_id.toArray()).toEqual(['A', 'A_1']);
+    const sym = ModelSymmetry.Provider.get(model);
+    expect(sym?.assemblies[0].operatorGroups[0].asymIds).toEqual(['A', 'A_1']);
+  });
+
+  it('splits post-TER non-polymer ligand and keeps unsplit chains intact in assembly_gen', async () => {
+    const pdb = makePdb(
+      [
+        ...remark350('A, B'),
+        'ATOM      1  CA  ALA A   1       0.000   0.000   0.000  1.00  0.00           C  ',
+        'TER       2      ALA A   1                                                      ',
+        'HETATM    3  C1  LIG A 101      10.000   0.000   0.000  1.00  0.00           C  ',
+        'HETATM    4  O   HOH A 201      12.000   0.000   0.000  1.00  0.00           O  ',
+        'ATOM      5  CA  GLY B   1      20.000   0.000   0.000  1.00  0.00           C  ',
+        'CONECT    1    3                                                                ',
+        'END                                                                             ',
+      ].join('\n'),
+    );
+
+    const cif = await pdbToMmCif(pdb);
+    const labelAsymId = cif.categories['atom_site'].getField('label_asym_id')!;
+    expect(Array.from({ length: 4 }, (_, i) => labelAsymId.str(i))).toEqual(['A', 'A_1', 'A_1', 'B']);
+    expect(cif.categories['pdbx_struct_assembly_gen'].getField('asym_id_list')!.str(0)).toBe('A,A_1,B');
+
+    const conn = cif.categories['struct_conn'];
+    expect(conn.getField('ptnr1_label_asym_id')!.str(0)).toBe('A');
+    expect(conn.getField('ptnr2_label_asym_id')!.str(0)).toBe('A_1');
+  });
+
+  it('resets TER chain suffixes per model and unions them in assembly_gen', async () => {
+    const pdb = makePdb(
+      [
+        ...remark350('A'),
+        'MODEL        1                                                                  ',
+        'ATOM      1  CA  ALA A   1       0.000   0.000   0.000  1.00  0.00           C  ',
+        'TER       2      ALA A   1                                                      ',
+        'HETATM    3  C1  LIG A 101      10.000   0.000   0.000  1.00  0.00           C  ',
+        'TER       4      LIG A 101                                                      ',
+        'HETATM    5  O   HOH A 201      12.000   0.000   0.000  1.00  0.00           O  ',
+        'ENDMDL                                                                          ',
+        'MODEL        2                                                                  ',
+        'ATOM      6  CA  ALA A   1       0.000   0.000   0.000  1.00  0.00           C  ',
+        'TER       7      ALA A   1                                                      ',
+        'HETATM    8  C1  LIG A 101      10.000   0.000   0.000  1.00  0.00           C  ',
+        'ENDMDL                                                                          ',
+        'END                                                                             ',
+      ].join('\n'),
+    );
+
+    const cif = await pdbToMmCif(pdb);
+    const labelAsymId = cif.categories['atom_site'].getField('label_asym_id')!;
+    expect(Array.from({ length: 5 }, (_, i) => labelAsymId.str(i))).toEqual(['A', 'A_1', 'A_2', 'A', 'A_1']);
+    expect(cif.categories['pdbx_struct_assembly_gen'].getField('asym_id_list')!.str(0)).toBe('A,A_1,A_2');
   });
 });
