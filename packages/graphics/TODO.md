@@ -351,10 +351,10 @@
 
 ## Tests
 
-- Seven tests fail on Windows' software renderer (`pnpm test:native -- webgpu --software`) and pass on CI's: by its
-  driver `webgpu-ladder` (two popping sums, 0.01 over), `webgpu-partial-view` (one pixel for none),
-  `webgpu-image-tiles`' bloom (a line of 10 for 8), `webgpu-splat-light` (0.071 for 0.05) and `webgpu-motion-blur`
-  (channels off by one); for want of the sphere raster `webgpu-level-change`, which counts what it resolves.
+- Six tests fail on Windows' software renderer (`pnpm test:native -- webgpu --software`) and pass on CI's: by its driver
+  `webgpu-ladder` (two popping sums, 0.01 over), `webgpu-partial-view` (one pixel for none), `webgpu-image-tiles`' bloom
+  (a line of 10 for 8) and `webgpu-motion-blur` (channels off by one); for want of the sphere raster
+  `webgpu-level-change`, which counts what it resolves.
 
 ## Splats that add light
 

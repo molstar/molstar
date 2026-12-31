@@ -304,10 +304,18 @@ describe('files of somebody', () => {
     expect(report.notes.join()).toContain('../logo.json');
   });
 
-  // links need a right Windows gives only in Developer Mode or to an administrator
-  it.skipIf(!canSymlink())('nor by a link in its folder', async () => {
+  it('nor by a link in its folder to another', async () => {
+    await put({ 'logo.png': 'secret' }, 'beside');
+    await put({ 'index.html': `<img src="l/logo.png">${Page}`, 'main.ts': '' });
+    // a junction: Windows lets anyone make one
+    await symlink(join(folder, 'beside'), join(folder, 'app/l'), 'junction');
+    await expect(packIt()).rejects.toThrow('outside the app');
+  });
+
+  // links to files need a right Windows gives only in Developer Mode or to an administrator
+  it.skipIf(!canSymlink())('nor by a link to a file', async () => {
     await put({ 'logo.png': 'secret' }, '');
-    await put({ 'index.html': `<img src="l.png">${Page}` });
+    await put({ 'index.html': `<img src="l.png">${Page}`, 'main.ts': '' });
     await symlink(join(folder, 'logo.png'), join(folder, 'app/l.png'));
     await expect(packIt()).rejects.toThrow('outside the app');
   });
