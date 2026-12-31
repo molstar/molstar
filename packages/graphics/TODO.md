@@ -293,3 +293,10 @@
   for matching `/` in paths.
 - `page-leftovers` (`ui`) fails by timing: an announcement's frame after the last root is gone puts the announcer's
   region back on the page (`announce.ts`, `write`).
+
+## Splats that add light
+
+- A window moved draws the splats again (`_spec/geometry.md` §8): keep the sums of a view at rest, if large volumes ask
+  for it.
+- A pick through light onto a surface behind it is the surface's, however bright the light.
+- The scale of splats read in place (SOG) is 1, not estimated: their scales are not on the CPU.

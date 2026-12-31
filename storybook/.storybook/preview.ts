@@ -58,6 +58,16 @@ const preview: Preview = {
             ],
             'Design',
           ],
+          'Graphics',
+          [
+            'Overview',
+            'Geometries',
+            'Transparency',
+            'Light and effects',
+            'Clipping',
+            'Marking and picking',
+            'Gaussian splats',
+          ],
           'UI',
           [
             'Introduction',

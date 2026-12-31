@@ -16,6 +16,7 @@
   "packages/struct/plugin/src/extensions/host.ts",
   "packages/struct/plugin/src/features/canvas/parts/bloom.ts",
   "packages/struct/plugin/src/features/canvas/parts/occlusion.ts",
+  "packages/struct/plugin/src/features/canvas/parts/splat-light.ts",
   "packages/struct/plugin/src/features/canvas/parts/volume.ts",
   "packages/struct/plugin/src/features/canvas/parts/wboit.ts",
   "packages/struct/plugin/src/features/canvas/view-props.ts",
