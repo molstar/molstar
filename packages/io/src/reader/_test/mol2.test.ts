@@ -4,6 +4,7 @@
  * @author Zepei Xu <xuzepei19950617@gmail.com>
  * @author Alexander Rose <alexander.rose@weirdbyte.de>
  * @author David Sehnal <david.sehnal@gmail.com>
+ * @author dayfarer <256912981+dayfarer@users.noreply.github.com>
  */
 
 import { describe, expect, it } from 'vitest';
@@ -844,6 +845,42 @@ describe('mol2 reader', () => {
     expect(atoms.atom_name.value(0)).toBe('Ó');
     expect(atoms.x.toArray()).toEqual(reference.result.structures[0].atoms.x.toArray());
     expect(atoms.atom_type.toArray()).toEqual(reference.result.structures[0].atoms.atom_type.toArray());
+  });
+
+  describe('sections a molecule leaves out', () => {
+    const atoms = '@<TRIPOS>ATOM\n1 C1 1.0 2.0 3.0 C.3\n2 C2 4.0 5.0 6.0 C.3\n';
+    const bonds = '@<TRIPOS>BOND\n1 1 2 1\n';
+    const substructures = '@<TRIPOS>SUBSTRUCTURE\n1 LIG1 1\n';
+    const crysin = '@<TRIPOS>CRYSIN\n10.0 11.0 12.0 90.0 90.0 90.0 19 1\n';
+    const mol = (name: string, counts: string, sections: string) =>
+      `@<TRIPOS>MOLECULE\n${name}\n${counts}\nSMALL\nNO_CHARGES\n${sections}`;
+    const last = mol('last', '2 1 1 0 0', atoms + bonds + substructures);
+
+    /** The name, bonds, substructures and cell length of each molecule read. */
+    async function read(text: string) {
+      const parsed = await parseMol2(text, '').run();
+      if (parsed.isError) throw new Error(parsed.message);
+      return parsed.result.structures.map((s) => [
+        s.molecule.mol_name,
+        s.bonds.count,
+        s.substructures?.count,
+        s.crysin?.a,
+      ]);
+    }
+
+    it.each([
+      ['no number of substructures', '2 1', atoms + bonds, [1, undefined, undefined]],
+      ['no number of bonds', '2', atoms, [0, undefined, undefined]],
+      ['no bonds', '2 0 0 0 0', atoms, [0, undefined, undefined]],
+      ['no bonds, but substructures', '2 0 1 0 0', atoms + substructures, [0, 1, undefined]],
+      ['no substructures', '2 1 1 0 0', atoms + bonds, [1, undefined, undefined]],
+      ['no substructures, but a cell', '2 1 1 0 0', atoms + bonds + crysin, [1, undefined, 10]],
+    ])('%s', async (_, counts, sections, expected) => {
+      expect(await read(mol('first', counts, sections) + last)).toEqual([
+        ['first', ...expected],
+        ['last', 1, 1, undefined],
+      ]);
+    });
   });
 
   it('says what a file that is none lacks', async () => {
