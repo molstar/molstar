@@ -79,8 +79,8 @@ import type { HeadlessPluginContext } from '@molstar/engine-headless/context';
 import { DefaultPluginSpec } from '@molstar/engine/default-spec';
 import { type AddMeshInput, MeshExporter } from '@molstar/geo-export-extension/mesh-exporter';
 import type { RenderObjectExportData } from '@molstar/geo-export-extension/render-object-exporter';
-import { createWebGPUPlugin } from './webgpu-plugin.js';
-import { WebGPU } from './webgpu-module.js';
+import { createWebGPUPlugin } from '@molstar/engine-headless/testing/webgpu-plugin';
+import { WebGPU } from '@molstar/engine-headless/testing/webgpu-module';
 
 const Size = 96;
 

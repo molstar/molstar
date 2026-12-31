@@ -2,6 +2,7 @@
  * Copyright (c) 2026 mol* contributors, licensed under MIT, See LICENSE file for more info.
  *
  * @author Alexander Rose <alexander.rose@weirdbyte.de>
+ * @author David Sehnal <david.sehnal@gmail.com>
  */
 
 import { afterAll, beforeAll, describe, expect, it, vi } from 'vitest';
@@ -23,7 +24,7 @@ import { ParticleNesting } from '@molstar/model/model/particles/particle-nesting
 import { ParticleSlots } from '@molstar/model/model/particles/particle-slots';
 import { ParticleTiles } from '@molstar/model/model/particles/particle-tiles';
 import { DefaultPluginSpec } from '@molstar/engine/default-spec';
-import { drawSettled } from './level-change.js';
+import { drawSettled } from '@molstar/engine-headless/testing/level-change';
 import {
   countDiffering,
   createMolecule,
@@ -37,9 +38,9 @@ import {
   type TargetRepr,
   type TargetReprOptions,
   withTargetRepr,
-} from './target-sheet.js';
-import { WebGPU } from './webgpu-module.js';
-import { createWebGPUPlugin } from './webgpu-plugin.js';
+} from '@molstar/engine-headless/testing/target-sheet';
+import { WebGPU } from '@molstar/engine-headless/testing/webgpu-module';
+import { createWebGPUPlugin } from '@molstar/engine-headless/testing/webgpu-plugin';
 
 // What a page store's list shares with one off it beyond its plain picture (particle-store.md §5): the layers of a loci,
 // the caps of cut surfaces, its copies as the geometry export and the debug helpers read them.

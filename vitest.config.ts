@@ -52,7 +52,7 @@ const Mocks = /\bvi\.(mock|doMock|unmock|resetModules)\(/;
 // The door to Dawn (the `webgpu` module): `@molstar/engine-headless`'s test helpers, or the module loaded by name. Only
 // a file that names one can hold a headless WebGPU test, so `--mode webgpu` (CI's WebGPU job, rendered on the CPU)
 // imports those files alone: every other file runs the same with and without Dawn, and already in the other jobs.
-const Dawn = /webgpu-(?:module|plugin)\.js['"]|\b(?:import|resolve)\(\s*['"]webgpu['"]/;
+const Dawn = /webgpu-(?:module|plugin)(?:\.js)?['"]|\b(?:import|resolve)\(\s*['"]webgpu['"]/;
 const DomEnvironment = /^\s*(?:\/\/|\/?\*+)\s*@vitest-environment\s+(?:jsdom|happy-dom)\b/m;
 const files = globSync(include, {
   exclude: (p: string) => skipDirs.has(basename(p)) || skipRoots.has(p.replaceAll('\\', '/')),

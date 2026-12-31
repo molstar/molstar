@@ -357,9 +357,9 @@
   viewer's code not imported after 30 s; alone it passes.
 - Fourteen quick tests fail on Windows alone (`model`, `ui`, `struct`, `seq`, `scripts/workspace`, `apps/docs`,
   `test-harness`), most for matching `/` in paths; `test-harness`'s `wait-for` by a real timer that takes longer there.
-- `webgpu-merged-arena-surfaces.test.ts` (`engine/headless`, "written alone as the object made of them") fails on a slow
-  machine: it reads the records issued after it waited for the GPU, and 250 ms at rest compact them (`ViewRestTimes`).
-  Shown by a wait of 400 ms. Copy the records before the reads (`draw`, `issued`).
+- `webgpu-merged-arena-surfaces.test.ts` (`tests/src/webgpu`, "written alone as the object made of them") fails on a
+  slow machine: it reads the records issued after it waited for the GPU, and 250 ms at rest compact them
+  (`ViewRestTimes`). Shown by a wait of 400 ms. Copy the records before the reads (`draw`, `issued`).
 - `scripts/visual-tests.mjs`: a case whose shader fails fails every case after it on its page (74 for 5). Go on in a new
   page, as after a case that stalled.
 
