@@ -131,6 +131,14 @@ describe('ANVIL (Struct* plugin part)', () => {
     expect([row(p, structure).shown, steps(p)]).toEqual([false, before]);
   });
 
+  it('a row read before a compute has the thickness after it (no engine update tells it)', async () => {
+    const { plugin: p, structure } = await setup();
+    await p.extensions.load('anvil');
+    expect(row(p, structure).thickness).toBeUndefined();
+    expect((await run(p, 'anvil.compute', { structure })).ok).toBe(true);
+    expect(row(p, structure).thickness).toBeGreaterThan(10);
+  });
+
   it("looks as asked (v5's params), one step a change; neither planes nor rims refused", async () => {
     const { plugin: p, structure } = await setup();
     expect((await run(p, 'anvil.show', { structure })).ok).toBe(true);
