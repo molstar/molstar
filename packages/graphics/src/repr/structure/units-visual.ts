@@ -27,6 +27,7 @@ import { type Loci, isEveryLoci, EmptyLoci } from '@molstar/model/model/loci';
 import { Interval } from '@molstar/core/data/int';
 import type { IntMap } from '@molstar/core/data/int/map';
 import { type LocationCallback, VisualUpdateState } from '../util.js';
+import { Sphere3D } from '@molstar/core/math/geometry/primitives/sphere3d';
 import { ColorTheme } from '@molstar/graphics/theme/color';
 import { createMarkers } from '@molstar/graphics/geo/geometry/marker-data';
 import { type BaseGeometry, resolveInstanceGranularity } from '@molstar/graphics/geo/geometry/base';
@@ -404,8 +405,20 @@ export function updateUnitsValues<P extends StructureParams & Geometry.Params<G>
     }
   }
 
+  const gridRebuilt = updateState.updateMatrix || updateState.updateGrid;
+  const rebuildGridIfBoundsChanged = (prev: Sphere3D) => {
+    if (gridRebuilt || Sphere3D.equals(prev, values.invariantBoundingSphere.ref.value)) return;
+    updateTransformData(values, values.invariantBoundingSphere.ref.value, newProps.cellSize, newProps.batchSize);
+    if ('lodLevels' in values) {
+      // to trigger `uLod` update in `renderable.cull`
+      ValueCell.update(values.lodLevels, values.lodLevels.ref.value);
+    }
+  };
+
   if (updateState.updateTransform || updateState.createGeometry) {
+    const prevSphere = values.invariantBoundingSphere.ref.value;
     updateBoundingSphere(values, newGeometry || geometry);
+    rebuildGridIfBoundsChanged(prevSphere);
     its.positionIt = createPositionIterator(newGeometry || geometry, values);
   }
 
@@ -437,7 +450,9 @@ export function updateUnitsValues<P extends StructureParams & Geometry.Params<G>
       (newProps as { sizeFactor?: number }).sizeFactor !== (currentProps as { sizeFactor?: number }).sizeFactor ||
       (updateState.updateSize && 'uSize' in values)
     ) {
+      const prevSphere = values.invariantBoundingSphere.ref.value;
       updateBoundingSphere(values, newGeometry || geometry);
+      rebuildGridIfBoundsChanged(prevSphere);
     }
     return true;
   }
