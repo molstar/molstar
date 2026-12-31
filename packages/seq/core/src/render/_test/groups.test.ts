@@ -10,6 +10,7 @@
 // header's hit; text drawing every group open; a folded member's layers laid only in their summary form.
 
 import type { Node } from '@molstar/core/repr/tree';
+import { createSeqSpec } from '@molstar/seq-core/lang';
 import { describe, expect, it } from 'vitest';
 import { groupsSpec } from '../../view/_test/groups-spec.js';
 import { BuiltInLayerTypes, BuiltInLayouts } from '../built-ins.js';
@@ -74,6 +75,31 @@ describe('track groups in the tracks layout', () => {
     expect(s.groups![1].count).toBe('2 tracks');
     expect(s.groups![1].label).toBe('Variants');
   });
+
+  it.each(['row', 'stack'] as const)(
+    'over blocks (%s) a group’s header line and gaps have their room',
+    async (arrange) => {
+      const b = createSeqSpec();
+      const a = b.data.sequence('a', { alphabet: 'protein', letters: 'MKVLAAGIVG' });
+      const c = b.data.sequence('c', { alphabet: 'protein', letters: 'GIVGMKVLAA' });
+      b.views.view('v', (v) => {
+        const s = v.section('p53', { arrange });
+        s.block('a', { of: a });
+        s.block('c', { of: c });
+        s.track('letters').layer('l', { type: 'letters' });
+        const g = s.group('g');
+        g.track('one').layer('l', { type: 'letters' });
+        g.track('two').layer('l', { type: 'letters' });
+        s.track('last').layer('l', { type: 'letters' });
+      });
+      const s = (await lay(b.build())).sections[0];
+      const [letters, one, two, last] = s.tracks.map((t) => t.well);
+      expect(s.groups![0].box.y - (letters.y + letters.height)).toBe(config.groupGap);
+      expect(one.y - s.groups![0].box.y).toBe(config.header.groupPx);
+      expect(two.y - (one.y + one.height)).toBe(config.trackGap);
+      expect(last.y - (two.y + two.height)).toBe(config.groupGap);
+    },
+  );
 
   it('EC-103: a group’s authored summary track is drawn only while it is folded', async () => {
     const open = await lay(groupsSpec(), []);

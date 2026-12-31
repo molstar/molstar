@@ -205,16 +205,15 @@ export class SequenceRuntime {
       history: () => history,
       motion: MotionPart,
       bindings: BandBindings,
-      // no label column: the band is only the sequences (its tracks are named in the Sequence node's inspector); the
-      // chains named on the ruler's line, one compact row of names and numbers; the rail, its range brush, shown
+      // no label column unless asked for (`trackNames`): the band is only the sequences (its tracks are named in the
+      // Sequence node's inspector); the chains named on the ruler's line, one compact row of names and numbers; the rail, its range brush, shown
       // at the fit as at any zoom; a plain vertical wheel the page's (the band scrolls only past its height); a chain's
       // unobserved residues on the no-data grey (they read as residues, never as a gap)
       config: [
         [
           SeqCoreConfig.render,
           {
-            labelWidth: 0,
-            labelGap: 0,
+            ...(ctx.config.sequence.trackNames ? {} : { labelWidth: 0, labelGap: 0 }),
             blocks: { labels: 'ruler' },
             navigator: { rail: { atFit: 'shown' } },
             letters: { unobserved: 'missing' },

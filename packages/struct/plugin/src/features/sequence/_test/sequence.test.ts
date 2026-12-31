@@ -892,6 +892,21 @@ HETATM 2 C C2 BEN A 1 . 1.4 0 0
   });
 });
 
+describe('track names (plugin › Sequence, Track names)', () => {
+  it('no column of them beside the band, unless it is asked for', async () => {
+    const width = async (sequence?: object) => {
+      await p?.dispose();
+      const features = [Selection, Focus, Hover, Sequence];
+      p = (await testStructPlugin({ features, config: { sequence } } as never)) as StructPluginInternals;
+      await load1tup(p);
+      await p.settle();
+      return p.models.sequence.current!.context.renderConfig.labelWidth;
+    };
+    expect(await width()).toBe(0);
+    expect(await width({ trackNames: true })).toBeGreaterThan(0);
+  });
+});
+
 describe('on demand (plugin › Sequence, On demand)', () => {
   const waiting = async () => {
     await p?.dispose();

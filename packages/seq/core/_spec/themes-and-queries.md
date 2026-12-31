@@ -17,6 +17,12 @@ layout per token table, held domains and the reader's substitution (`LayerChanne
   `ne`, `lt`, `le`, `gt`, `ge`, `one-of`, `in`, `within`. Measures: `field`, `value`, `letter`, and the measures a host
   registers (a column's share, a reference row) offered only where registered. Why words for clauses: a kind is a word
   in the description.
+- **`in` and `within`** read a mark's place (`render/theme-locations.ts`): the address is resolved as an overlay's is,
+  on the layer's own system, or carried onto it by the static maps between the two; `in` where the two overlap, `within`
+  where the mark lies inside. A mark has a place in `letters`, `ranges`, `variants`, `secondary`, `bands`, `logo` and
+  `rows` (its column). `values`, `pairs`, `grid` and `matrix` have none; that, and rows still to be read or no path, is
+  `seq.render.theme.measure` and the clause does not hold. Why: a place is said once, on its own sequence, and colors
+  whatever stands there.
 - **A layer with no color takes the next categorical color** (a ranges layer whose spec gives no `color`): the theme's
   `seq-cat-<n>` by its order in the view (`LayoutContext.colorIndex`), counted by what it shows: one data node shown in
   two sections (a ring and its detail) one color, a template's instances one, and over every ranges layer, coloured or

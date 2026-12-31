@@ -27,6 +27,7 @@ import {
 } from './layer-type.js';
 import type { SectionLayoutType } from './layout/types.js';
 import type { TextMetrics } from './text.js';
+import { themeLocations } from './theme-locations.js';
 import type { SeqTokens } from './tokens.js';
 import { drawView, type HeldDomains, type LayoutInput, LayoutState, layoutView, type ViewLayout } from './tracks.js';
 
@@ -397,9 +398,13 @@ export class Renderer {
         this.options.view,
         { ...this.options.theme, cvdSafe: this.parts.cvdSafe },
         d ? (key) => d.state.domains.get(d.map(key)) : (key) => this.state.domains.get(key),
+        undefined,
+        themeLocations(this.options.model, this.overlay),
       ),
     );
   }
+  /** What the sources had brought by its last frame. */
+  private overlay: Overlay = EmptyOverlay;
   private readonly config: RenderConfig;
   /** The shared image cache of its frames (every layer's image tiles, one budget). */
   readonly images: ImageCache;
@@ -479,6 +484,7 @@ export class Renderer {
     const { model, view } = this.options;
     const dpr = input.dpr ?? 1;
     const overlay = input.overlay ?? EmptyOverlay;
+    this.overlay = overlay;
     const parts = this.parts;
     if (this.layout && parts.equals(this, input) && this.readsHold()) {
       // the tints under the data are in the background pass: a changed selection or highlight draws the base again

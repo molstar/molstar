@@ -261,9 +261,9 @@ the bands, never a warm frame's work).
   identity).
 - **Open**: a header line `header.groupPx` (20) above the group's first track, in the label column (a chevron ▾ and its
   label; nothing across the data); its tracks' labels indented `header.groupIndentPx` (12); `trackGap` (4) within it and
-  `groupGap` (8) before and after it. The room before a band is the layout's `leads` (`PlaceContext.leads`, px past
-  `trackGap`), so the header line and the gaps never grow a track's well. An open group's authored summary track is left
-  out (EC-103).
+  `groupGap` (8) before and after it. The room before a band, over blocks too, is the layout's `leads`
+  (`PlaceContext.leads`, px past `trackGap`), so the header line and the gaps never grow a track's well. An open group's
+  authored summary track is left out (EC-103).
 - **Kept across layouts**: a section's folding (by its resolved section, its folds and its shown tracks) and its headers
   (by the folding, the wells' places, the scroll) are kept, so a pan allocates nothing for them; held by
   `_test/groups.quick.ts` (a warm frame and hover 0 B, a pan bounded).

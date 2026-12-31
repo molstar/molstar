@@ -27,6 +27,11 @@ export interface SequenceConfig {
      * picture that may never have a sequence beside it. Default false: as a load lands.
      */
     onDemand: boolean;
+    /**
+     * Name the band's tracks in a column beside them: a page that shows a SeqViewSpec of its own, whose rows are told
+     * apart by their names. Default false: a structure's chains are named on the ruler's line.
+     */
+    trackNames: boolean;
     syncLimits: {
       /** Seq*'s hover gate: 2,000 runs, 20,000 positions, whole chains past it. */
       hover: SequenceSyncLimits;
@@ -43,6 +48,7 @@ export function SequenceConfigDefaults(): SequenceConfig {
     sequence: {
       numbering: 'label',
       onDemand: false,
+      trackNames: false,
       syncLimits: {
         hover: { maxRuns: 2_000, maxLength: 20_000, over: 'units' },
         select: { maxRuns: 20_000, maxLength: 200_000, over: 'units' },

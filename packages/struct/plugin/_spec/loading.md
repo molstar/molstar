@@ -457,6 +457,8 @@ and SeqViewSpec loading work with no UI (a host, a test).
   `mountSequenceBand`, `mountSequence`); it shows then what the follow would have shown last, and follows from there on.
   A command that shows one, or a reader of the viewer, makes it wanted too. Why: every page with a picture loaded 0.5 MB
   for a band that few of them show.
+- **Track names** (`config.sequence.trackNames`, off): Seq\*'s label column beside the band. Why off: the band is the
+  structure's chains, named on the ruler's line; on, for a page's own view, whose rows are told apart by their names.
 - **Link** (`describe.ts`, the side `structure-side.ts`): a `StructureSide` per linked structure over Seq\*'s
   `linkStructure`. A table from Seq\*'s units and positions to the engine's units and elements is joined once per
   structure (by `label_asym_id`, and the operator when the unit names one; a unit's position `i` is `label_seq_id`

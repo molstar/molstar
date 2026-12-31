@@ -191,6 +191,7 @@ export class SectionCache {
       get cvdSafe() {
         return self.sinks.theme.cvdSafe;
       },
+      locate: (a, s) => self.sinks.theme.locate?.(a, s),
       scale: (a) => self.sinks.theme.scale(a),
       domain: (k) => self.sinks.theme.domain(k),
       extent: (k, lo, hi) => {

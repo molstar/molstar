@@ -15,9 +15,9 @@ import { ExitCode, Failure } from './failure.js';
 
 const Libraries = ['core', 'model', 'io', 'graphics'];
 
-/** The rows of the README's map, a need each. */
+/** The rows of a README's map, a need each. */
 export function needsOf(readme: string): AreaEntry[] {
-  const [, map = ''] = readme.split('## What to use for what');
+  const [, map = ''] = readme.split(/^## (?:What to use for what|You need this, use that)$/m);
   const rows = map
     .split('\n## ')[0]
     .split('\n')
@@ -127,13 +127,16 @@ export async function find(need: string): Promise<string> {
     });
   const here = dirname(own.resolve('../package.json'));
   const plugin = folderOf(here, 'struct-plugin');
-  const [readme, reference, ...libraries] = await Promise.all([
+  const sequences = join(folderOf(folderOf(plugin, 'seq-viewer'), 'seq-core'), 'README.md');
+  const [readme, sequence, reference, ...libraries] = await Promise.all([
     text('README.md'),
+    readFile(sequences, 'utf8').catch(() => ''),
     text('build/view/molstar-view.md'),
     ...Libraries.map((name) => libraryEntries(name, folderOf(plugin, name))),
   ]);
   const inPage = askedInWords(need, [
     { name: 'needs', about: 'what to use for what', entries: needsOf(readme) },
+    { name: 'sequences', about: 'what a SeqViewSpec says, of `@molstar/seq-core/lang`', entries: needsOf(sequence) },
     {
       name: 'reference',
       about: "parts, words and commands: commands.run('<id>', args)",
