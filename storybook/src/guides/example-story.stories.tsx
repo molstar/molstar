@@ -11,7 +11,7 @@ import packed from 'virtual:packed-app/streptavidin-story';
 import { mountExample } from './example-element.js';
 
 const meta: Meta = {
-  title: 'Guides/More examples/A story in steps',
+  title: 'Build with Mol*/Templates/A story in steps',
   parameters: { layout: 'fullscreen' },
 };
 export default meta;

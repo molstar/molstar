@@ -23,7 +23,7 @@ class ExportGuide extends UiElement<true> {
 defineElements([ExportGuide]);
 
 const meta: Meta = {
-  title: 'Guides/From the viewer to an app',
+  title: 'Build with Mol*/Making an app/From the viewer to an app',
   parameters: { layout: 'fullscreen' },
 };
 export default meta;

@@ -19,14 +19,23 @@ export const Link = (props: { to: string; children: string }): Child => (
   </a>
 );
 
+/** The guides that others lead to, and the folder of the sidebar each is in (its story's `title`). */
+const Folders: Readonly<Record<string, string>> = {
+  'An app of your own around a molecule': 'making-an-app',
+  'Send it, or put it on the web': 'publishing',
+  'Only what the app needs': 'publishing',
+};
+
 /** To another guide, by its title. */
 export const GuideLink = (props: { children: string }): Child => {
+  const folder = Folders[props.children];
+  if (!folder) throw new Error(`No folder is known for the guide "${props.children}"`);
   const id = props.children
     .toLowerCase()
     .replace(/[^a-z0-9]+/g, '-')
     .replace(/^-|-$/g, '');
   return (
-    <a href={`./?path=/story/guides-${id}--guide`} target="_top">
+    <a href={`./?path=/story/build-with-mol-${folder}-${id}--guide`} target="_top">
       {props.children}
     </a>
   );

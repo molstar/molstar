@@ -11,7 +11,7 @@ import packed from 'virtual:packed-app/lysozyme-places';
 import { mountExample } from './example-element.js';
 
 const meta: Meta = {
-  title: 'Guides/More examples/Places in a protein',
+  title: 'Build with Mol*/Templates/Places in a protein',
   parameters: { layout: 'fullscreen' },
 };
 export default meta;

@@ -23,7 +23,7 @@ class LessonGuide extends UiElement<true> {
 defineElements([LessonGuide]);
 
 const meta: Meta = {
-  title: 'Guides/A lesson about vitamin A, one request at a time',
+  title: 'Build with Mol*/Making an app/A lesson about vitamin A, one request at a time',
   parameters: { layout: 'fullscreen' },
 };
 export default meta;

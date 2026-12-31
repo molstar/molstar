@@ -22,7 +22,7 @@ class OwnDataGuide extends UiElement<true> {
 defineElements([OwnDataGuide]);
 
 const meta: Meta = {
-  title: 'Guides/Your own data beside a structure',
+  title: 'Build with Mol*/Making an app/Your own data beside a structure',
   parameters: { layout: 'fullscreen' },
 };
 export default meta;

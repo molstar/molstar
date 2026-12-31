@@ -197,7 +197,9 @@ to an agent and what came of it.
 | **Only what the app needs** | a small picture in a page that has to be quick | one scene made three ways (`molstar`, the parts, a canvas), each with its size and what it cannot do |
 | **From the viewer to an app** | a scene with steps, made by hand | exported; opened; its steps by buttons of one's own; a part laid over it |
 
-- **"More examples"** beside them, no slides: each template of `new`, live, with the line that writes it, the files to change
+- **In the sidebar** under "Build with Mol\*": "Making an app", "Publishing" and "Templates". A guide goes by what its
+  reader is doing; "Guides" said only what the pages are.
+- **"Templates"** beside them, no slides: each template of `new`, live, with the line that writes it, the files to change
   first and a request to begin with. The templates are written and packed as Storybook is built.
 - **What a slide shows is real**: its code the example's own source, its size read from the build, its package made by the CLI as
   Storybook is built and there to be downloaded. So a guide cannot say what the command no longer does.

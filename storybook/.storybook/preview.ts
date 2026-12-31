@@ -19,15 +19,19 @@ const preview: Preview = {
         order: [
           // the Mol* introduction opens the Storybook
           'Introduction',
-          'Guides',
+          // guides in slides, the simplest first, then the pages that `molstar-app new` writes
+          'Build with Mol*',
           [
-            'An app of your own around a molecule',
-            'From the viewer to an app',
-            'A lesson about vitamin A, one request at a time',
-            'Send it, or put it on the web',
-            'Only what the app needs',
-            'Your own data beside a structure',
-            'More examples',
+            'Making an app',
+            [
+              'An app of your own around a molecule',
+              'From the viewer to an app',
+              'A lesson about vitamin A, one request at a time',
+              'Your own data beside a structure',
+            ],
+            'Publishing',
+            ['Send it, or put it on the web', 'Only what the app needs'],
+            'Templates',
             ['Places in a protein', 'A story in steps'],
           ],
           // Struct*: the viewer's docs pages first (in reading order), then the design pages and the stories

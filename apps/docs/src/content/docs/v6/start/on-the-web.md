@@ -88,15 +88,17 @@ be able to read, and ask before you upload it anywhere.
 
 ## More
 
-The guides in the [UI Storybook](https://molstar.org/ui-storybook/) each go through one with a live app:
+The guides under "Build with Mol\*" in the [UI Storybook](https://molstar.org/ui-storybook/) each go through one with a
+live app:
 
-| Guide                                           | What it is about                                                          |
-| ----------------------------------------------- | ------------------------------------------------------------------------- |
-| An app of your own around a molecule            | a page with a table and a picture that answer each other                  |
-| From the viewer to an app                       | a scene made in Struct\*, saved as a web page and changed from there      |
-| A lesson about vitamin A, one request at a time | a page made with an agent, and what was asked for after its first version |
-| Send it, or put it on the web                   | which form for whom, and where it goes                                    |
-| Only what the app needs                         | a page made smaller by what it imports                                    |
+| Guide                                           | What it is about                                                             |
+| ----------------------------------------------- | ---------------------------------------------------------------------------- |
+| An app of your own around a molecule            | a page with a table and a picture that answer each other                     |
+| From the viewer to an app                       | a scene made in Struct\*, saved as a web page and changed from there         |
+| A lesson about vitamin A, one request at a time | a page made with an agent, and what was asked for after its first version    |
+| Your own data beside a structure                | a genome ring, a structure and a table in one page, and how the data gets in |
+| Send it, or put it on the web                   | which form for whom, and where it goes                                       |
+| Only what the app needs                         | a page made smaller by what it imports                                       |
 
-"More examples" there has the two pages that `new` writes. Every option is in the
+"Templates" there has the two pages that `new` writes. Every option is in the
 [command's README](https://github.com/molstar/molstar/tree/master/cli/app#readme).

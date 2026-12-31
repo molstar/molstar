@@ -23,7 +23,7 @@ class VariantsGuide extends UiElement<true> {
 defineElements([VariantsGuide]);
 
 const meta: Meta = {
-  title: 'Guides/An app of your own around a molecule',
+  title: 'Build with Mol*/Making an app/An app of your own around a molecule',
   parameters: { layout: 'fullscreen' },
 };
 export default meta;

@@ -23,7 +23,7 @@ class NeedsGuide extends UiElement<true> {
 defineElements([NeedsGuide]);
 
 const meta: Meta = {
-  title: 'Guides/Only what the app needs',
+  title: 'Build with Mol*/Publishing/Only what the app needs',
   parameters: { layout: 'fullscreen' },
 };
 export default meta;

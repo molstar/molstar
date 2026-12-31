@@ -23,7 +23,7 @@ class PublishGuide extends UiElement<true> {
 defineElements([PublishGuide]);
 
 const meta: Meta = {
-  title: 'Guides/Send it, or put it on the web',
+  title: 'Build with Mol*/Publishing/Send it, or put it on the web',
   parameters: { layout: 'fullscreen' },
 };
 export default meta;
