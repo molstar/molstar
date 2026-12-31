@@ -342,6 +342,8 @@ export interface Renderable<T extends RenderableValues> {
    * (`levels-of-detail.md §5`)
    */
   whenViewMade?: () => Promise<boolean> | undefined;
+  /** how many of them were made so far, where that takes long (`MergedWants.madeCount`): whether making goes on */
+  getViewMadeCount?: () => number;
   /**
    * What views wanted made let go, once the last cull is told (nothing told till then wanted any more): settles once
    * it is, coarser levels drawn in its place; what a view primed after it wants is made by that view alone

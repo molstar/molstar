@@ -61,11 +61,13 @@ them.
   `packages/engine/headless/src/_test/webgpu-*.test.ts`, the package that holds the `webgpu` peer) or a native GL
   case, the fewest cases; a change to a shader written for both (GLSL and WGSL) is drawn on both before its commit, and
   timed on both where it is timed; before a commit, a param of the canvas or the renderer, new or changed, runs
-  `packages/struct` too, and a change to what illumination takes or gives runs `webgpu-hdr-chain`; the rest in the quick
-  lane; a time is `itWithin` (heavy with its bound). Why: a fresh device compiles its pipelines, a third of a second for
+  `packages/struct` too, and a change to what illumination takes or gives runs `webgpu-hdr-chain`; a new picture case
+  runs once on every profile (`scripts/visual-tests.mjs --all --filter <the case>`) before its commit; the rest in the
+  quick lane; a time is `itWithin` (heavy with its bound). Why: a fresh device compiles its pipelines, a third of a second for
   one, so a drawing case is medium unless one case is its quick representative; a change to a normal passed on WebGL and
   failed on WebGPU; fixes that took no time on WebGPU took up to 39% more on WebGL; Struct\* has a row for every param,
-  and three of its tests failed for a new one; emitters ended at white under tone mapping for want of the other.
+  and three of its tests failed for a new one; emitters ended at white under tone mapping for want of the other; five
+  picture cases did not say what they need and failed 74 on a profile that neither the default run nor CI has.
 - **A leak's test counts what it holds** {#graphics-counted-resources}: a fix of a leak of GPU resources proves it by
   the device's creations minus destructions returning to their baseline over N cycles, on the backend that leaked.
   Why: a pass's resources are released by state another part sets; only the count shows a path that forgets it.
@@ -94,9 +96,12 @@ them.
 - **A fix is seen where its defect was seen** {#graphics-fix-seen}: its test fails with the fix undone, and the
   defect's own view (an app, a real frame) is looked at again; a fix without such a proof says so. A visual updated by
   a prop, a theme or a state is compared with the same made at once (bounds, grid, counts, levels), each changed in
-  turn, once with units moved by a state. A random test draws the area's own special values too: never, always, 0, the
+  turn, once with units moved by a state. Work cut into turns or commits lists the states left between them, and for
+  each what an update, one that fails, a clip, letting go, an image and an export find and do: a test each where that is
+  not nothing. A random test draws the area's own special values too: never, always, 0, the
   largest. A change to what is culled, or to the room of its lists, has its first frames after a jump compared, on a
   freshly loaded page, with later ones of the same view. Why: a fix passed its tests and changed nothing in the app;
+  "made, not drawn yet", which no other update knew of, was most of what two reviews of work cut into turns found;
   three rounds of review each found one more update that left bounds or a grid behind; 1,200 random sets of ranges
   passed while one never drawn left a hole; a page that had shown every view once kept the room that made, and hid
   copies missing from a first frame.

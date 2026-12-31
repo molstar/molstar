@@ -61,8 +61,8 @@
 
 ## Poses shared by a list's layers
 
-- The full yeast cell off the store holds 2.6 GB on the GPU at its whole view and 3.1 after a tour in and out: what the
-  tour made or grew is kept.
+- After a tour in and out the full yeast cell holds 3.1 GB on the GPU off the store (2.6 at its whole view) and 3.8 on
+  it (3.4): what the tour made or grew is kept.
 - WebGL holds an object's rows of its own: its memory was not measured.
 - Off the store, an object of 60 % of a list, one of the other 40 %, then one of all of it hold 1.4 times its poses: the
   last joins a set only where that holds about half of what it needs, and none is put together with another later.
@@ -125,7 +125,17 @@
 - A list's cartoon culled by the CPU (WebGL, or as meshes) draws a grid's cell whole: a few copies of long chains out of
   view cost up to 27 ms a frame (`isg_mature` from inside, before tubes were culled on the GPU). A structure's units:
   not measured.
-- Packs open slowly without WebGPU, a cartoon a mesh made on the CPU for each molecule (`MG_1184` 39 s on WebGL2).
+- Without WebGPU a list is culled on the CPU at each frame: `MG_1184`'s surfaces, drawn while its cartoons are made, are
+  a second of the 6 it opens in.
+- Without WebGPU, a list's near surfaces are of all their copies after any full update (alpha, a theme), not of those
+  near the view, and a view that jumps draws copies outside the region missing till they are made again.
+- Without WebGPU, near surfaces and cartoons of a list: `setLevelsHeld` does not hold them; a changed quality or theme
+  makes all those made again without a pause; a merge packs the normals of what it held already again (1.6 s of a 24 s
+  jump in `MG_1184`), and one of many groups at once is a long frame (0.66 s for 33).
+- Without WebGPU, one large molecule's surface is made without a pause: 1.7 s for each of the largest in `isg_mature`,
+  most of it marching cubes.
+- Opening a slab with WebGPU is 4.5 s of many small parts, none over a tenth: tubes' bounding spheres 0.37 s, their
+  render objects 0.33, atoms' radii fitted to each surface grid 0.47, spheres of instances 0.24, the first commit 0.6.
 - A streamed pack ordered by tiles does not draw its particles without a target.
 - A target of a trace and no atoms shows as beads in ball & stick over its own cartoon: a layer's fallback range is one
   for all its targets, not by what the other layers draw of each.
@@ -134,6 +144,8 @@
 - A pack's bonds are by distance, as a search finds them: the converter could write the source's (metals, alternate
   locations; none where chains overlap).
 - `sticksUntil` near its most (2), and an ordinary structure's cylinders as quads: not timed.
+- Not looked at: the switch from sticks to spheres in motion, the clip ghosts of a structure's ball & stick with levels.
+  Picking a thin stick is untested (the tests pick atoms).
 - A stick started at its thinner atom reads one size, not two (0.2 ms a frame).
 - A stick's padding is of the sizes before after a change of sizes alone.
 - Without `EXT_clip_control`, an emitter some angstroms behind an object thousands away glows through it
@@ -157,10 +169,18 @@
   random scales, distances and levels.
 - A representation updated after its canvas is detached keeps coarse levels.
 - A tube's shading is by half where a round profile blends into a rectangle in one chain (no such chain seen).
+- A built cartoon set to two radial segments with `doubleSided` shows patches of the interior's gray: its two sides lie
+  back to back, and the back faces of one are drawn over the other. A level of two segments draws none (`flat`); a mesh
+  without levels does. Tubes are right.
+- The full yeast cell on the store with color levels by its list's themes was not timed (the card's memory was full).
+- The test packs' traces, nucleotides, secondary structure and bonds were added by scripts that are not in the
+  repository, guessed from the atoms. The converter makes traces from mmCIF alone (`--traces`): of a pack without them a
+  molecule has no cartoon.
 - The nucleotides' own visuals keep the structure's quality up close in large structures.
 - A residue of size 0 beside a cap: the tube draws nothing up to the cap, the built mesh goes on to half the neighbor's
   size (no size theme gives 0 unless told to).
-- Cyclic polymers' cartoons are held by made-up rings alone: no example has one.
+- Cyclic polymers' cartoons are held by made-up rings alone: no example has one. Of a ring of two residues the tube
+  draws nothing where both are at one place (a strand, a tubular helix), the built mesh a disc.
 
 ## Vertex arenas
 
@@ -203,6 +223,10 @@
 - Gaussian surfaces at the default quality near in the yeast cell: 31 to 37 ms of the CPU a frame turning.
 - Batches of units of 20 to 50 atoms at 0.4 to 0.5 Å may run short of bricks: extracted again.
 - Sites not quantized (mmCIF) are gathered on the CPU.
+- Without WebGPU a target's surface has no level coarser than a 4 Å grid before its octahedron (four levels a mesh, the
+  octahedron one of them; the GPU's go to 32 Å): the largest targets are finely bumpy in a whole view (`isg_mature`'s
+  ribosomes, 6 Å a pixel) and of more triangles than the pixels tell apart. Coarser grids in place of 2 and 4 Å for
+  large targets, or more levels a mesh.
 
 ## Switching representations
 
@@ -238,12 +262,17 @@
   them too (their vertices, indices and counts don't, `_spec/webgpu.md` §1).
 - A canvas texture a host takes itself and wraps (`wrapTarget`) before the context's first pass of a frame is not known
   as the canvas's: not saved by `setPreserveDrawingBuffer`.
+- The sphere raster's two pipelines take 1.3 to 1.5 s to compile, 0.7 to 0.9 without the branch of the farthest backs
+  (`uDepthBack`), which illumination alone draws; the finer levels of a pack that opens wait for them (0.5 s later, a
+  new Chrome profile). A pipeline of its own for the backs, compiled with illumination.
 
 ## Geometry export
 
 - All copies of a page store's objects are written out on the CPU at once, twice for a moment: not measured on a large
   pack.
 - A surface made on the GPU and extracted again during an export is written as it is at its turn.
+- An export of a list's surfaces made on the CPU has those a view wanted, their copies near it a second time as
+  octahedra, the others as octahedra alone (its cartoons are all made first, each copy once).
 - WebGL's surface textures read at the start, and an export from an app's menu: untested.
 
 ## Illumination
@@ -311,6 +340,10 @@
 - Past 800 lines: `passes/illumination.ts` (1,238), `passes/ssao.ts` (1,128), `illumination.wgsl.ts` (947),
   `trace.frag.ts` (821).
 
+## Canvas
+
+- The stats display (`canvas3d/helper/stats-display.ts`) is part of the canvas: an extension of its own in its place.
+
 ## Plugins on one context
 
 - A plugin disposed on a graphics context it shares leaves the surfaces of the representations still shown in their
@@ -327,6 +360,8 @@
 - `webgpu-merged-arena-surfaces.test.ts` (`engine/headless`, "written alone as the object made of them") fails on a slow
   machine: it reads the records issued after it waited for the GPU, and 250 ms at rest compact them (`ViewRestTimes`).
   Shown by a wait of 400 ms. Copy the records before the reads (`draw`, `issued`).
+- `scripts/visual-tests.mjs`: a case whose shader fails fails every case after it on its page (74 for 5). Go on in a new
+  page, as after a case that stalled.
 
 ## Splats that add light
 

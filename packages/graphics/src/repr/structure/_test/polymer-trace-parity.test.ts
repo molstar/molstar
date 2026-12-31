@@ -572,7 +572,11 @@ describe("a polymer's trace from its control points against the built mesh", () 
         for (const props of [Ribbons, Tubular]) {
           for (const [name, surface] of Object.entries(createSurfaces(structure, props))) {
             const message = `${n} ${kind}, ${JSON.stringify(props)}, ${name}`;
-            expect(surface.vertexCount, message).toBeGreaterThan(0);
+            // (of two residues a helix's axis and a strand's trace have both at one place: a tube of no length, nothing
+            // of it drawn)
+            const isPoint = name === 'tube' && n === 2 && (kind === 'E' || (kind === 'H' && props === Tubular));
+            if (isPoint) expect(surface.triangleCount, message).toBe(0);
+            else expect(surface.triangleCount, message).toBeGreaterThan(0);
             expect(
               Array.from(surface.positions)
                 .slice(0, surface.vertexCount * 3)

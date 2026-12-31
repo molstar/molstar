@@ -40,7 +40,7 @@ export const LinesSchema = {
   tLine: DataSpec('rgb32f-i32', undefined, 2),
   /** what a line's size is in (`Lines.Params.lineSizeUnit`) */
   dLineSizeUnit: DefineSpec('string', ['pixel', 'angstrom']),
-  uDoubleSided: UniformSpec('b', 'material'),
+  uDoubleSided: UniformSpec('b'),
   dFlipSided: DefineSpec('boolean'),
   /**
    * the lines of an isosurface in pages of the vertex arena instead of `tLine` (WebGPU, `extractArenaIsosurface`

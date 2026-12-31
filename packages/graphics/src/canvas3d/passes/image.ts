@@ -95,7 +95,8 @@ export type ImageProps = PD.Values<typeof ImageParams>;
 const MaxRerenders = 3;
 /**
  * The times an image waits (ms): `levelsMs`, for the finer levels of detail its view wants (`Scene.whenViewMade`), at
- * most, before it is rendered (`primeLevels`). Shorter in a test that waits for it (and set back after)
+ * most, before it is rendered (`primeLevels`): since one was last made, where that is told
+ * (`Scene.getViewMadeCount`). Shorter in a test that waits for it (and set back after)
  */
 export const ImageWaitTimes = { levelsMs: 10_000 };
 /** context changes (`setContext`) a render or read starts over for, before it gives up */
@@ -385,6 +386,7 @@ export class ImagePass {
       async () => {
         if (runtime.shouldUpdate) await runtime.update({ message: 'Making levels of detail...' });
       },
+      () => this.scene.getViewMadeCount(),
     );
     if (!settled && isDebugMode) console.warn('ImagePass: the levels of detail its view wants not made in time');
   }

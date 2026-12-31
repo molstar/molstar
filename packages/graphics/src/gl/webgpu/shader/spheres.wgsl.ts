@@ -452,7 +452,7 @@ fn sphereImpostor(radius: f32, point: vec3<f32>, pointViewPosition: vec3<f32>, c
     #if defined(dSolidInterior)
         let backFaces = true;
     #else
-        let backFaces = uMaterial.uDoubleSided != 0u;
+        let backFaces = uObject.uDoubleSided != 0u;
     #endif
     if (backFaces) {
         h.viewPosition = rayDirection * posT + rayOrigin;

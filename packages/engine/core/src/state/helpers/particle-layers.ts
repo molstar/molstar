@@ -4,7 +4,7 @@
  * @author Alexander Rose <alexander.rose@weirdbyte.de>
  */
 
-import { StateSelection, StateTree, type StateTransform } from '@molstar/core/state';
+import { type StateBuilder, StateSelection, StateTree, type StateTransform } from '@molstar/core/state';
 import { smoothstep } from '@molstar/core/math/interpolate';
 import { Vec3 } from '@molstar/core/math/linear-algebra/3d/vec3';
 import type { LodUnit } from '@molstar/graphics/gl/lod-range';
@@ -79,6 +79,12 @@ export interface ParticleLayersSpec {
   };
   /** the page store for all of them (`pageStore`) */
   readonly pageStore?: 'auto' | 'on';
+  /**
+   * The layer shown before the others are made, where the list has none yet: its index in `getParticleLayerBands`' order
+   * (the hand-over's near to far, then the overlays). None: all at once. Why: a large list is seen sooner, a surface
+   * from afar; layers there already are always set together, their bands meet only so
+   */
+  readonly first?: number;
 }
 
 /** The tag of the representations `setParticleLayers` makes, by default */
@@ -312,18 +318,54 @@ export function getParticleRepresentationCells(plugin: PluginContext, parent: St
   return data.select(tag === undefined ? all : all.withTag(tag)).filter((cell) => cell.transform.parent === root);
 }
 
-/** The representations of `parent` that `setParticleLayers` made */
+/** The tag of layer `index`'s representation, beside the layers' `tag`: the tree's order is that they were made in */
+function getLayerTag(tag: string, index: number) {
+  return `${tag}-${index}`;
+}
+
+/** The representations of `parent` that `setParticleLayers` made, in the layers' order (`getParticleLayerBands`) */
 export function getParticleLayerCells(plugin: PluginContext, parent: StateTransform.Ref, tag = ParticleLayersTag) {
-  return getParticleRepresentationCells(plugin, parent, tag);
+  const prefix = getLayerTag(tag, 0).slice(0, -1);
+  const indexOf = ({ tags }: StateTransform) => {
+    const own = tags?.find((t) => t.startsWith(prefix));
+    return own ? Number(own.slice(prefix.length)) : Infinity;
+  };
+  const cells = getParticleRepresentationCells(plugin, parent, tag).map((cell) => ({
+    cell,
+    index: indexOf(cell.transform),
+  }));
+  // (a stable sort: ones without an index last, in the tree's order)
+  return cells.sort((a, b) => (a.index === b.index ? 0 : a.index - b.index)).map((c) => c.cell);
+}
+
+/** the layers being set, by plugin and what they are of (`setParticleLayers`) */
+const settingLayers = new WeakMap<PluginContext, Map<string, Promise<unknown>>>();
+
+/** `run` once those before it of the same `key` are done, failed or not */
+async function inTurn<T>(plugin: PluginContext, key: string, run: () => Promise<T>): Promise<T> {
+  let setting = settingLayers.get(plugin);
+  if (!setting) settingLayers.set(plugin, (setting = new Map()));
+  const before = setting.get(key);
+  const task = (async () => {
+    await before?.catch(() => {});
+    return run();
+  })();
+  setting.set(key, task);
+  try {
+    return await task;
+  } finally {
+    if (setting.get(key) === task) setting.delete(key);
+  }
 }
 
 /**
  * Shows a particle list (`parent`: the list, or its tile view) as the layers of `spec`: its representations tagged
- * `tag` made one a layer, in one update: the first ones it has updated in place, the rest removed or added. Returns
- * their refs, in `getParticleLayerBands`' order. Why in place: a representation updated draws its copies until its new
+ * `tag` made one a layer, in one update (`ParticleLayersSpec.first` before the others where it has none): each layer's
+ * it has updated in place, the rest removed or added. Returns their refs, in `getParticleLayerBands`' order, none where
+ * the list was removed meanwhile. Why in place: a representation updated draws its copies until its new
  * objects are made, one removed and another added leave the scene without them meanwhile (seconds a first build on a
  * page store), and a scene emptied resets the camera. A layer updated keeps its cell's state and children (hidden by
- * hand, a transform under it)
+ * hand, a transform under it). A call while another of the same layers is under way waits for it: it is to find them
  */
 export async function setParticleLayers(
   plugin: PluginContext,
@@ -333,19 +375,38 @@ export async function setParticleLayers(
 ): Promise<StateTransform.Ref[]> {
   const layers = getParticleLayerBands(spec);
   const pageStore = spec.pageStore ?? 'auto';
-  const update = plugin.build();
-  const kept = getParticleLayerCells(plugin, parent, tag);
-  for (let i = layers.length; i < kept.length; ++i) update.delete(kept[i].transform.ref);
-  const refs = layers.map((band, i) => {
-    const params = representationParams(band, pageStore, getLayerColorLevels(spec, band.layer)) as never;
-    if (i < kept.length) {
-      update.to(kept[i].transform.ref).update(params);
-      return kept[i].transform.ref;
+  // refuses what cannot be shown before anything is
+  const params = layers.map((b) => representationParams(b, pageStore, getLayerColorLevels(spec, b.layer)) as never);
+  const { first } = spec;
+  if (first !== undefined && !layers[first]) throw new Error(`the layer shown first (${first}) not one of them`);
+
+  const add = (update: StateBuilder.Root, i: number) =>
+    update.to(parent).apply(ParticlesRepresentation3D, params[i], { tags: [tag, getLayerTag(tag, i)] }).ref;
+  return inTurn(plugin, `${parent} ${tag}`, async () => {
+    /** the first one's, made just now: not again with the others, where it failed too */
+    let firstRef: StateTransform.Ref | undefined;
+    if (first !== undefined && layers.length > 1 && getParticleLayerCells(plugin, parent, tag).length === 0) {
+      const update = plugin.build();
+      firstRef = add(update, first);
+      await update.commit();
+      if (!plugin.state.data.cells.has(parent)) return [];
     }
-    return update.to(parent).apply(ParticlesRepresentation3D, params, { tags: [tag] }).ref;
+    const update = plugin.build();
+    const cells = new Set(getParticleLayerCells(plugin, parent, tag));
+    const refs = layers.map((_, i) => {
+      for (const cell of cells) {
+        if (!cell.transform.tags?.includes(getLayerTag(tag, i))) continue;
+        cells.delete(cell);
+        const { ref } = cell.transform;
+        if (ref !== firstRef) update.to(ref).update(params[i]);
+        return ref;
+      }
+      return i === first && firstRef !== undefined && plugin.state.data.cells.has(firstRef) ? firstRef : add(update, i);
+    });
+    for (const cell of cells) update.delete(cell.transform.ref);
+    await update.commit();
+    return refs;
   });
-  await update.commit();
-  return refs;
 }
 
 /** Removes the representations `setParticleLayers` made under `parent` */

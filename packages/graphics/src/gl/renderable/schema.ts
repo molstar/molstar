@@ -206,7 +206,8 @@ type UniformVariant = 'material' | 'buffered';
 /**
  * On WebGL2, uniforms in a block are backed by uniform buffer objects:
  * - 'global': one buffer per renderer, updated by the renderer
- * - 'material': one buffer per materialId, updated on material change
+ * - 'material': one buffer per materialId, updated on material change; for what all objects of a material have alike
+ *   (another's value written last is read by all)
  * - 'object': one buffer per render item, updated on value change
  *
  * On WebGL1 they are set as classic uniforms.

@@ -206,13 +206,13 @@ export const ParticleTargetStructureParams = {
       },
     ),
   }),
-  ...forType(['blob-surface', 'gaussian-surface', 'molecular-surface'], {
+  ...forType(['cartoon', 'blob-surface', 'gaussian-surface', 'molecular-surface'], {
     lodNearMemory: PD.Numeric(
       256,
       { min: 0, max: 4096, step: 32 },
       {
         description:
-          "With levels of detail of a surface made on the CPU: the MiB of the targets' surfaces made for near copies, with those copies, kept; over them the ones no view drew near lately are let go, their octahedra standing in again. 0: all kept.",
+          "With levels of detail of a surface made on the CPU, or of a cartoon drawn as a mesh (without WebGPU): the MiB of the targets' surfaces made for near copies, with those copies, kept; over them the ones no view drew near lately are let go, a surface's octahedron or a cartoon's coarsest mesh standing in again. 0: all kept.",
         hideIf: (p: { lodTolerance: number }) => !p.lodTolerance,
       },
     ),

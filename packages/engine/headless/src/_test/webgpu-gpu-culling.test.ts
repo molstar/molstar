@@ -1623,6 +1623,8 @@ describe.skipIf(!WebGPU.module)('GPU culling of merged render objects', () => {
           told.push(last);
         }
         const camera = cameraAt(0, 150);
+        // told by this draw, as above
+        wants.version += 1;
         await draw(camera);
         await scene.renderables[0].whenViewMade!();
         const moved = count;

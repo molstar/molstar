@@ -89,6 +89,9 @@
   wired to the places model's `open`, `close`, `active`, `grouped`.
 - **A particle list can't be renamed** (PARTICLES, 2026-11-27): the engine's list cell has no label param; a rename
   needs one there first.
+- **Automatic Detail of a list that is open**: a particle pack opens with it, but no command shows a list that way later
+  (its layers removed, or changed one by one). The engine has it as an action, `ShowParticleDetail`
+  (`packages/engine/core/src/state/formats/particles/detail.ts`).
 - **`LazyStructExtension.preload` not built** (EXTHOST removed the unused field from the code; the design keeps it as a
   configuration item): load after `ready`, idle.
 - **`selection.set-granularity`'s other gestures** with the toolbar's level sets (FIX-B: `select` only now).
