@@ -53,8 +53,8 @@ import { createVolumeRepresentationParams } from '@molstar/engine/state/helpers/
 import { VolumeRepresentation3D } from '@molstar/engine/state/transforms/volume/representation';
 import { type AddMeshInput, MeshExporter } from '@molstar/geo-export-extension/mesh-exporter';
 import type { RenderObjectExportData } from '@molstar/geo-export-extension/render-object-exporter';
-import { createWebGPUPlugin } from './webgpu-plugin.js';
-import { WebGPU } from './webgpu-module.js';
+import { createWebGPUPlugin } from '@molstar/engine-headless/testing/webgpu-plugin';
+import { WebGPU } from '@molstar/engine-headless/testing/webgpu-module';
 
 /** A density falling off from `c`, `n` minus the distance (`sign` −1 negated): a sphere of radius `r` at `n − r` */
 function sphereValues(n: number, c: Vec3, sign = 1) {

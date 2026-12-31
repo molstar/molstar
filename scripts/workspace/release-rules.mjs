@@ -31,12 +31,7 @@ import { DependencyFields, RuntimeFields } from './package-graph.mjs';
 export const ExactPins = {};
 
 /** Dev dependencies on a package above, each with its reason: no cycle is looked for through them. */
-export const DevCycles = {
-  '@molstar/engine-headless': {
-    '@molstar/debug-helpers-extension': "the WebGPU tests' fixtures are the headless engine's, which exports no tests",
-    '@molstar/geo-export-extension': "the WebGPU tests' fixtures are the headless engine's, which exports no tests",
-  },
-};
+export const DevCycles = {};
 
 export const InternalRange = 'workspace:^';
 export const NodeEngine = '>=22.13.0';
