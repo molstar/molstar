@@ -21,7 +21,7 @@ import { createRenderBuilder, type PassBuilder } from './pass-builder.js';
 export const ReleaseDelayMs = 1000;
 
 /** A texture or renderbuffer of the targets */
-type TargetResource = Texture | Renderbuffer;
+export type TargetResource = Texture | Renderbuffer;
 
 /** Calls `add` with the textures and renderbuffers `target` draws into (no allocation: begun every pass) */
 function forEachTargetResource(target: RenderPassTarget, add: (resource: TargetResource) => void) {
@@ -59,6 +59,13 @@ export class PassTargets {
    */
   generationOf(texture: Texture): number {
     return this.generations.get(texture) ?? 0;
+  }
+
+  /** The newest generation of `resources` (`generationOf`): another once the storage of any of their textures changed */
+  newestGenerationOf(resources: Iterable<TargetResource>): number {
+    let newest = 0;
+    for (const r of resources) newest = Math.max(newest, this.generations.get(r as Texture) ?? 0);
+    return newest;
   }
 
   /**
@@ -156,14 +163,7 @@ export class PassTargets {
 
   /** A render builder (`createRenderBuilder`) that records the targets it begins, see `releaseUnused` */
   createRenderBuilder(): PassBuilder {
-    const builder = createRenderBuilder(this.graphics);
-    return {
-      ...builder,
-      begin: (target, options) => {
-        forEachTargetResource(target, this.addDrawn);
-        builder.begin(target, options);
-      },
-    };
+    return recordTargets(createRenderBuilder(this.graphics), this.addDrawn);
   }
 
   /**
@@ -224,6 +224,17 @@ export class PassTargets {
     for (const renderbuffer of this.renderbuffers.values()) count += renderbuffer.getByteCount();
     return count;
   }
+}
+
+/** `b`, with `add` called for the textures and renderbuffers of the targets it begins */
+export function recordTargets(b: PassBuilder, add: (resource: TargetResource) => void): PassBuilder {
+  return {
+    ...b,
+    begin: (target, options) => {
+      forEachTargetResource(target, add);
+      b.begin(target, options);
+    },
+  };
 }
 
 /**

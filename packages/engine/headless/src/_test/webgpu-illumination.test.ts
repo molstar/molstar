@@ -281,7 +281,12 @@ describe.skipIf(!WebGPU.module)('illumination on WebGPU', () => {
     const plugin = await createWebGPUPlugin(DefaultPluginSpec(), Size);
     try {
       const canvas = plugin.canvas3d!;
-      await showAtoms(plugin, BlackWhiteRed, { maxIterations: 5, ignoreOutline: false });
+      await showAtoms(plugin, BlackWhiteRed, {
+        maxIterations: 5,
+        ignoreOutline: false,
+        rendersPerFrame: [1, 1],
+        targetFps: 0,
+      });
       const { postprocessing } = canvas.props;
       const outline = { name: 'on' as const, params: PD.getDefaultValues(OutlineParams) };
       const bloom = {
@@ -290,17 +295,27 @@ describe.skipIf(!WebGPU.module)('illumination on WebGPU', () => {
       };
       canvas.setProps({ postprocessing: { ...postprocessing, enabled: true, outline, bloom } });
       const { frame, warmUp } = createTicks(plugin);
+      // as the canvas does while idle, at any time; other props than drawn
+      const prepareOthers = () => canvas.prepare({ props: { postprocessing } });
+      await prepareOthers();
       await warmUp();
       const passes = [OutlinePass, BloomPass].map((pass) => vi.spyOn(pass.prototype, 'render'));
       /** how often each drew in `iterations` from here on, the first of a new image where `anew` */
-      const draws = async (iterations: number, anew: boolean) => {
+      const draws = async (iterations: number, anew: boolean, isPreparing = false) => {
         for (const pass of passes) pass.mockClear();
-        for (let i = 0; i < iterations; ++i) await frame(anew && i === 0);
+        for (let i = 0; i < iterations; ++i) {
+          if (isPreparing) await prepareOthers();
+          await frame(anew && i === 0);
+        }
         return passes.map((pass) => pass.mock.calls.filter(([b]) => b.drawing).length);
       };
+      const read = async () =>
+        Array.from((await canvas.graphics.readTextureData(getTracingPass(plugin)!.composeTarget.texture)).array);
       expect(await draws(4, true)).toEqual([1, 1]);
+      const image = await read();
       expect(await draws(4, false)).toEqual([0, 0]);
-      expect(await draws(2, true)).toEqual([1, 1]);
+      expect(await draws(4, true, true)).toEqual([1, 1]);
+      expect(await read()).toEqual(image);
     } finally {
       plugin.dispose();
     }

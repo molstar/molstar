@@ -344,9 +344,11 @@ surface is lit with, so a surface nothing occludes looks as it is shaded.
   first rays, the noisiest, most; and denoising and composing cost more than a ray a pixel. A canvas shows the first
   sample as it refines, then the complete ones; an image its first iteration, then the complete ones.
 - **Outlines and bloom are drawn once for the iterations of one input**, not in each (`ComposeProducers.plan`,
-  `ComposeIO.input`): anew with an input drawn again, other props, targets of another size, or after any other plan of
-  the producers, whose results they hold. Why: they read what the input drew, not the traced light, and took 0.2 of an
-  iteration's 1.7 ms (1cbs as spacefill, 1920 × 1080).
+  `ComposeIO.input`): anew with an input drawn again, other props, targets of another size or whose storage was
+  released, or after any other plan that drew them. Why: they read what the input drew, not the traced light, and took
+  0.2 of an iteration's 1.7 ms (1cbs as spacefill, 1920 × 1080). A preparing plan draws nothing but binds what it is of,
+  so they are bound again after one, not drawn. Why: the canvas prepares whenever it is idle, and what is drawn must not
+  depend on when that is.
 - **The quality follows the time the GPU takes for an iteration** (`TraceQuality`, `canvas.md §1`), not the time from
   frame to frame. Why: a browser takes frames ahead of a busy GPU, so frames came fast while they waited, and the
   quality rose until it swung. Timed is an iteration whose image was composed and that no unfinished frame was before,
