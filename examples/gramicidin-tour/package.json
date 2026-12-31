@@ -30,5 +30,8 @@
     "@molstar/struct-plugin": "workspace:^",
     "@molstar/struct-viewer": "workspace:^",
     "playwright": "catalog:"
+  },
+  "molstar": {
+    "builder": "molstar-app"
   }
 }

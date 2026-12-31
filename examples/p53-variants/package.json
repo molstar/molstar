@@ -21,5 +21,8 @@
   },
   "devDependencies": {
     "@molstar/app-cli": "workspace:^"
+  },
+  "molstar": {
+    "builder": "molstar-app"
   }
 }

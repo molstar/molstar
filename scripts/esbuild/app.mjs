@@ -114,7 +114,10 @@ const pkgInfo = (p) => {
   const manifest = JSON.parse(fs.readFileSync(path.join(root, p.path, 'package.json'), 'utf8'));
   return { ...p, ...manifest, config: manifest.molstar ?? {} };
 };
-/** the browser apps and examples by how they build: esbuild here, or their own builder (`molstar.builder`) */
+/**
+ * the browser apps and examples by how they build: esbuild here, or their own builder (`molstar.builder`: `vite`, or
+ * `molstar-app` for a page it packs)
+ */
 const browserPackages = (builder) =>
   (inventory.packages ?? []).filter((p) => {
     if (kind && p.kind !== kind) return false;
