@@ -25,6 +25,8 @@
   stage): from reading, not profiled again.
 - A view needing more than all the room the store keeps for copies leaves some out for a frame; a group of copies
   dropped by a cull's first run alone may be drawn twice for a frame (suspected).
+- The surfaces a target was drawn by before its props now (`TargetLevels.before`) are kept while no view draws it, past
+  `lodNearMemory`: one set of them at most.
 - The copies counted by class (`readDrawnLevels`) are more than drawn where the index slots run out.
 - A tile set's sphere depends on whether its list's boundary was computed before: looser where not.
 - Marks and loci are the list before's while an untiled list's first order by tile is pending.
@@ -71,6 +73,17 @@
 
 ## Levels of detail
 
+- A particle visual's instance grid keeps the bounds of its first geometry where that is made again with the placements
+  as they were: culled and switched by them (a volume's visual: `updateTransformData`, `levels-of-detail.md` §12).
+- A volume's values and levels in GPU buffers made again after its `customProperties` were disposed (a particle list
+  made anew, the view moved while its volumes load) are let go with the volume by the garbage collector, by nothing
+  before.
+- A volume's surface whose count is read back while an update runs that then fails, or that two canvases draw, is not
+  updated in the scene (of the other canvas) till the next update (`setObjectsChanged`, one listener; by reading).
+- An object made see-through in the middle of its representation's update (x-ray shading, an opacity below 1) is in no
+  frame till the update ends: its values say another pass, the scene's lists do not yet. With or without levels.
+- Dots of a volume drawn along an axis of its grid cover up to 3.6 times as much at their levels: measured along that
+  view they would be too small for all others.
 - Spacefill's instance grid keeps its cells as `sizeFactor` alone is raised (the object's sphere follows), till its
   geometry is made again: a copy can be culled at the view's edge while a part of its larger atoms is in view. Made
   again it would cost the geometry a step of the slider.
@@ -216,9 +229,9 @@
 - Coarse models drawn with larger radii, at the model layer: a coarse-grained or Cα model's beads are drawn at an atom's
   radius (thin chains, beads apart). An offset or radius of its own for every surface and spacefill representation;
   where it is set (the model, the size theme, the representations' defaults) is open.
-- Caps (`solidInterior`) close up cost 1.2 ms a frame more off the store than on it (the full yeast cell): the
-  vertices', as the surface's own draw; why not found. XR eyes turned against each other are culled by one plane, a cap
-  only the second eye's near cuts missed; a Simularium list's particles out of their box not capped (from reading).
+- Caps (`solidInterior`): XR eyes turned against each other are culled by one near plane, out past both eyes' corners: a
+  cap one eye's near plane alone cuts is missed, either's; a Simularium list's particles out of their box not capped
+  (from reading).
 - Gaussian surfaces at the default quality near in the yeast cell: 31 to 37 ms of the CPU a frame turning.
 - Batches of units of 20 to 50 atoms at 0.4 to 0.5 Å may run short of bricks: extracted again.
 - Sites not quantized (mmCIF) are gathered on the CPU.

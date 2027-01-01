@@ -23,6 +23,8 @@ import { OrderedSet } from '@molstar/core/data/int';
 import { Spheres } from '@molstar/graphics/geo/geometry/spheres/spheres';
 import type { SizeValues } from '@molstar/graphics/gl/renderable/schema';
 import { ColorTheme } from '@molstar/graphics/theme/color';
+import type { SizeTheme } from '@molstar/graphics/theme/size';
+import { UniformSizeTheme } from '@molstar/graphics/theme/size/uniform';
 import { Color } from '@molstar/core/util/color';
 import { createStructureTargetSizes } from './structure.js';
 import { createSitesTargetSizes, getSitesBoundary, setSitesTargetSiteColor } from './sites.js';
@@ -38,6 +40,7 @@ import { isTargetColorConstant } from '@molstar/graphics/theme/color/particle-pa
 import { type SiteColorValues, setSiteColorOff } from '@molstar/graphics/gl/renderable/site-color';
 
 import { type ParticleTargetProps } from './params.js';
+import { getVolumeDotStrideStep } from './volume.js';
 
 /**
  * The theme for the values' first colors (`createValues`): uniform where its color is constant over the target's
@@ -138,9 +141,14 @@ export function setTargetSiteColor(
 
 /**
  * The props a target's geometry is drawn by: a cartoon's tubes (or their mesh) without the solid interior (thin tubes: a cut one's cap
- * is next to nothing to see, and its passes draw every cut copy's twice more)
+ * is next to nothing to see, and its passes draw every cut copy's twice more); a volume's dots with levels down to as
+ * many whatever their count (`getVolumeDotStrideStep`)
  */
 export function getTargetDrawProps(geom: Geometry, props: ParticleTargetProps): ParticleTargetProps {
+  if (geom.kind === 'spheres' && (props as { type?: string }).type === 'dot') {
+    const { sizeFactor = 1 } = props as { sizeFactor?: number };
+    return { ...props, lodStrideStep: getVolumeDotStrideStep(geom.sphereCount, sizeFactor) } as ParticleTargetProps;
+  }
   if (!isCartoonTargetGeometry(geom) || !(props as { solidInterior?: boolean }).solidInterior) return props;
   return { ...props, solidInterior: false } as ParticleTargetProps;
 }
@@ -153,6 +161,18 @@ export function siteColorPropsChanged(a: ParticleTargetProps, b: ParticleTargetP
     !PD.areEqual(SiteColorParams, { siteColor: pa }, { siteColor: pb }) ||
     colorLevelPropsChanged(a as unknown as Partial<ColorLevelsProps>, b as unknown as Partial<ColorLevelsProps>)
   );
+}
+
+/** Whether a volume target is rendered as dots rather than as an isosurface. */
+export function isVolumeDot(target: ParticleTarget, props: ParticleTargetProps): boolean {
+  return target.kind === 'volume' && (props as { type?: string }).type === 'dot';
+}
+
+let _dotSizeTheme: SizeTheme<any> | undefined;
+/** The dots of a volume are of one size, their size factor's: the representation's size theme is not theirs */
+export function getDotSizeTheme(): SizeTheme<any> {
+  if (!_dotSizeTheme) _dotSizeTheme = UniformSizeTheme({} as any, { value: 1 });
+  return _dotSizeTheme;
 }
 
 /**

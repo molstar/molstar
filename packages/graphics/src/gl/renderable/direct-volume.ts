@@ -5,8 +5,8 @@
  * @author Tadej Satler <tadej.satler@gmail.com>
  */
 
-import { type Renderable, type RenderableState, createRenderable } from '../renderable.js';
-import type { GraphicsContext } from '../context.js';
+import { createRenderable, type Renderable, type RenderableState, type ViewLevels } from '../renderable.js';
+import type { GraphicsContext, GraphicsResources, PipelineRequest } from '../context.js';
 import type { Transparency } from '../render-item.js';
 import {
   AttributeSpec,
@@ -28,6 +28,11 @@ import {
 } from './schema.js';
 import { DirectVolumeShaderCode } from '../shader-code.js';
 import { ValueCell } from '@molstar/core/util';
+import {
+  createDirectVolumeLevels,
+  DirectVolumeLevelsSchema,
+  type DirectVolumeLevelsValues,
+} from './direct-volume-levels.js';
 
 export const DirectVolumeSchema = {
   ...BaseSchema,
@@ -48,6 +53,8 @@ export const DirectVolumeSchema = {
   tPreIntegratedTex: TextureSpec('image-uint8', 'r', 'ubyte', 'linear', undefined, { usedIf: ['dPreIntegration'] }),
   dPreIntegration: DefineSpec('boolean'),
   uTransferScale: UniformSpec('f', 'material'),
+  /** the pixels a cell of a coarser level may cover, 0: no levels (`direct-volume-levels.ts`) */
+  lodTolerance: ValueSpec('number'),
   /** the opacity at which the marking and pick variants put the volume's surface */
   uSurfaceOpacity: UniformSpec('f'),
   /** `renderMode`: composite blends the samples of a ray, maximum keeps its brightest one, attenuated its brightest
@@ -89,7 +96,49 @@ export const DirectVolumeRenderableSchema = {
   ...GlobalDefineSchema,
   ...InternalSchema,
   ...DirectVolumeSchema,
+  ...DirectVolumeLevelsSchema,
 };
+
+/**
+ * Selects (`select`) the program of the levels or the one without, as `isWanted`, to draw `getRequests` of the selected
+ * with; the other meanwhile, where that is compiled and the wanted one is not: no frame waits for it. `isDrawn`: the one
+ * selected now
+ */
+export function selectCompiled(
+  resources: GraphicsResources,
+  isWanted: boolean,
+  isDrawn: boolean,
+  select: (levels: boolean) => void,
+  getRequests: () => readonly PipelineRequest[],
+) {
+  const isReady = () => resources.arePipelinesReady(getRequests());
+  if (isWanted === isDrawn && isReady()) return;
+  let isCompiled = false;
+  const plan = () => {
+    select(isWanted);
+    isCompiled = isReady();
+    if (!isCompiled) void resources.preparePipelines(getRequests());
+  };
+  if (resources.isCollecting) {
+    plan();
+    return;
+  }
+  // as a job: a program made for a frame holds the frames till it is linked (WebGL)
+  const jobs = resources.collectCompiles(plan);
+  // (and to it again: what is made while collecting no frame is known to draw with)
+  select(!isWanted);
+  if (isCompiled) {
+    select(isWanted);
+  } else if (isReady()) {
+    if (jobs.length === 0) return;
+    const compiled = Promise.all(jobs.map((j) => j.start()));
+    void resources.pending.track(compiled, 'levels of a direct volume', { holdsFrames: false, compiles: true });
+  } else {
+    for (const job of jobs) job.drop();
+    select(isWanted);
+    void resources.preparePipelines(getRequests());
+  }
+}
 
 export function DirectVolumeRenderable(
   ctx: GraphicsContext,
@@ -101,10 +150,13 @@ export function DirectVolumeRenderable(
   globals: GlobalDefines,
 ): Renderable<DirectVolumeValues> {
   const schema = DirectVolumeRenderableSchema;
-  const renderValues: DirectVolumeValues & InternalValues & GlobalDefineValues = {
+  const globalValues = createGlobalDefineValues(globals);
+  const levels = createDirectVolumeLevels(ctx, values, globalValues.dLinearColor);
+  const renderValues: DirectVolumeValues & DirectVolumeLevelsValues & InternalValues & GlobalDefineValues = {
     ...values,
+    ...levels.values,
     uObjectId: ValueCell.create(id),
-    ...createGlobalDefineValues(globals),
+    ...globalValues,
   };
   const shaderCode = DirectVolumeShaderCode;
   const renderItem = ctx.createGraphicsRenderItem(
@@ -115,5 +167,24 @@ export function DirectVolumeRenderable(
     materialId,
     transparency,
   );
-  return createRenderable(renderItem, renderValues, state);
+  const renderable = createRenderable(renderItem, renderValues, state, { sync: () => {}, destroy: levels.destroy });
+  const setLevels = (value: boolean) => {
+    if (renderValues.dLevels.ref.value === value) return;
+    ValueCell.update(renderValues.dLevels, value);
+    renderable.update();
+  };
+  const viewLevels: ViewLevels = {
+    prepare: (camera, groupView, scale, isDrawing) => {
+      const { isMade, isChanged } = levels.prepare(camera, groupView, scale, isDrawing);
+      if (isChanged) renderable.update();
+      // what is collected next is of the program the view wants
+      if (!isDrawing) setLevels(levels.isWanted);
+      return isMade;
+    },
+    selectProgram: (getRequests) => {
+      const isDrawn = renderValues.dLevels.ref.value;
+      if (levels.isWanted || isDrawn) selectCompiled(ctx.resources, levels.isWanted, isDrawn, setLevels, getRequests);
+    },
+  };
+  return Object.assign(renderable, { viewLevels });
 }

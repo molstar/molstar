@@ -17,6 +17,7 @@ import type { Frustum3D } from '@molstar/core/math/geometry/primitives/frustum3d
 import type { Plane3D } from '@molstar/core/math/geometry/primitives/plane3d';
 import type { ComputeContext, ComputeKernel, StorageBuffer } from '../compute.js';
 import type { GraphicsResources } from '../context.js';
+import { hasSolidInteriorCaps } from '../draw-table.js';
 import {
   getIsoClassTriangles,
   AutoItemClass,
@@ -108,7 +109,8 @@ import {
 // kernel writes from the regions (`paged-cull-args`). The poses a page store's `CulledData` (`CulledPagedFlag`: its
 // header and segments, then a pose a store index), what the culled programs (`dCulledPaged`, a pose by the index at
 // `instance_index`) and the sphere raster read, as the merged culler's. The records' blocks: the levels',
-// the raster's (the levels' again, with its split), the ghost's. Nothing of the instances on the CPU: a view of its
+// the raster's (the levels' again, with its split), the ghost's, the cut copies' (the levels' again: what a solid
+// interior's caps draw). Nothing of the instances on the CPU: a view of its
 // own culled on the GPU too (`Renderable.prepareCullView`), into the same buffers (the next frame's view culled again).
 
 /**
@@ -137,6 +139,8 @@ interface SharePart extends StageRowsPart {
   levelCount: number;
   /** its last dispatch asked for the raster's split */
   raster: boolean;
+  /** it draws solid interior caps (`hasCaps`): the copies cut in regions of their own */
+  readonly hasCaps: () => boolean;
   front: Uint32Array | undefined;
   readonly dataVersion: () => number;
   /** advanced where a member's levels or padding may have changed (`Merged.memberChanges`), not by a page written */
@@ -200,6 +204,8 @@ interface PagedShare {
   objectsVersion: number;
   raster: boolean;
   ghost: boolean;
+  /** the copies cut in regions of their own too (`PagedCullView.cut`): an object draws caps */
+  cut: boolean;
   shapeVersion: number;
   /** advanced by a cull */
   generation: number;
@@ -439,6 +445,7 @@ function createPagedShare(
     objectsVersion: 0,
     raster: false,
     ghost: false,
+    cut: false,
     shapeVersion: 0,
     generation: 0,
     view: 0,
@@ -462,8 +469,10 @@ function createPagedShare(
     setShape() {
       let levels = 0;
       for (const p of parts) levels = Math.max(levels, p.levelCount);
-      if (levels === share.levels) return;
+      const cut = parts.some((p) => p.hasCaps()) || companions.some((p) => p.hasCaps());
+      if (levels === share.levels && cut === share.cut) return;
       share.levels = levels;
+      share.cut = cut;
       share.shapeVersion += 1;
     },
     setFront(part, front, range) {
@@ -507,8 +516,9 @@ function createPagedShare(
             raster: share.raster ? shared?.raster : undefined,
             ghost: shared?.ghost === undefined ? lastGhost : shared.ghost && share.ghost,
             classObjects,
+            cut: share.cut,
           }
-        : { ...own, coarse, levelCount: share.levels, classObjects };
+        : { ...own, coarse, levelCount: share.levels, classObjects, cut: share.cut };
       // one range for the share, the objects' together: a representation's of two (a cartoon's and its fallbacks'), each
       // cull by its own, culled again an object, the copies of all left out by the last one's
       const band = getBandsUnion([...parts, ...companions].map((p) => p.bandOf(lod)));
@@ -619,6 +629,8 @@ function makePagedMergedCuller(
   itemLevels?: { readonly patterns: readonly ItemIndexPattern[]; readonly level: ValueCell<number> },
 ): MergedCuller {
   const { values, segments, source } = merged;
+  /** it draws solid interior caps (`DrawFact.SolidInterior`) */
+  const hasCaps = () => hasSolidInteriorCaps(values);
   const getItemLevel = () =>
     itemLevels ? Math.max(0, Math.min(itemLevels.patterns.length - 1, Math.round(itemLevels.level.ref.value))) : 0;
   /** the pattern the records were laid out by (`ItemLevelsSchema.itemLevel`): another lays them out again */
@@ -642,6 +654,7 @@ function makePagedMergedCuller(
     offsets: paged.offsets,
     levelCount: 0,
     raster: false,
+    hasCaps: () => hasCaps(),
     front: undefined,
     dataVersion: () => dataVersion,
     // the members' changes as the object's sync counted them (a member's levels among them), and their count
@@ -880,6 +893,9 @@ function makePagedMergedCuller(
     uClassRegion: ValueCell.create(0),
     uClassWords: ValueCell.create(0),
     uClassStride: ValueCell.create(4),
+    uCutBlock: ValueCell.create(-1),
+    uCutBase: ValueCell.create(0),
+    uCutClassRegion: ValueCell.create(-1),
     counts: ValueCell.create(culler.counts),
     bases: ValueCell.create(culler.bases),
     prior: ValueCell.create(culler.secondCounts),
@@ -941,10 +957,15 @@ function makePagedMergedCuller(
   let rasterDispatched = false;
   let ghostRegion = false;
   let ghostDispatched = false;
-  /** the blocks of records (a segment's each): the levels', the raster's, the ghost's */
+  /** and the cut copies' (`PagedShare.cut`) */
+  let cutRegion = false;
+  /** the blocks of records (a segment's each): the levels', the raster's, the ghost's, the cut copies' by level */
   const levelBlocks = () => Math.max(1, shared.levels);
   const ghostBlock = () => levelBlocks() * (rasterRegion ? 2 : 1);
-  const recordBlocks = () => ghostBlock() + (ghostRegion ? 2 : 0);
+  const cutBlock = () => ghostBlock() + (ghostRegion ? 2 : 0);
+  const recordBlocks = () => cutBlock() + (cutRegion ? levelBlocks() : 0);
+  /** the class records: the levels', then the cut copies' */
+  const allClassRecords = () => classRecordCount() * (cutRegion ? 2 : 1);
   /**
    * the ghost's level (`getGhostLevel`): of the object's own levels, the store's other objects may have more
    * (`levelBlocks`)
@@ -954,13 +975,14 @@ function makePagedMergedCuller(
     return far ? levels - 1 : getGhostLevel(itemLevels?.patterns, levels);
   };
   /**
-   * the level of block `k` of a member of `levels` (a raster block its level's, the ghost's two its ghost's levels,
-   * `getGhostLevels`, of items their lists')
+   * the level of block `k` of a member of `levels` (a raster block its level's and a cut copies', the ghost's two its
+   * ghost's levels, `getGhostLevels`, of items their lists')
    */
   const blockLevel = (k: number, levels: LodLevelsValue | undefined) => {
     const blocks = levelBlocks();
     if (k < blocks) return k;
     if (k < ghostBlock()) return k - blocks;
+    if (k >= cutBlock()) return k - cutBlock();
     const far = k > ghostBlock();
     if (itemLevels || !levels?.length) return ghostLevel(far);
     const ghost = getGhostLevels(levels);
@@ -989,13 +1011,15 @@ function makePagedMergedCuller(
   function layoutRecords() {
     const blocks = recordBlocks();
     // the class records after the members' (`classLists`)
-    const size = blocks * segmentCount * words + classRecordCount() * classWords;
+    const size = blocks * segmentCount * words + allClassRecords() * classWords;
+    const shape = ((blocks * 16 + levelCount) * 2 + (rasterRegion ? 1 : 0)) * 2 + (cutRegion ? 1 : 0);
+    const firstCut = cutBlock();
     const itemLevel = getItemLevel();
     const memberItems = items ? merged.values.drawCountMax.ref.value / items.pattern.length : 0;
     const sizes = getClassSizes();
     const all =
       size !== writtenRecords.length ||
-      seenBlocks !== blocks * 16 + levelCount ||
+      seenBlocks !== shape ||
       seenItemLevel !== itemLevel ||
       seenObjects !== shared.objectsVersion ||
       seenClassSizes !== sizes;
@@ -1062,12 +1086,13 @@ function makePagedMergedCuller(
         }
         if (k < levelBlocks()) levelDraws[k * segmentCount + s] = records[o];
         // a companion's of its object's finest stage alone: none of the ghost's, drawn at a coarser one
-        if (isCompanion && (j > 0 || k >= ghostBlock())) records[o] = 0;
-        // drawn by its object's class draw (a level's block): its copies there, its own record draws none
+        if (isCompanion && (j > 0 || (k >= ghostBlock() && k < firstCut))) records[o] = 0;
+        // drawn by its object's class draw (a level's block, a cut copies'): its copies there, its own record draws none
         if (
           rows &&
           s < rows.members.length / PagedMemberRowWords &&
-          (getStageRowObject(rows, s, j) !== self || (k < levelBlocks() && getStageRowClass(rows, s, j) >= 0))
+          (getStageRowObject(rows, s, j) !== self ||
+            ((k < levelBlocks() || k >= firstCut) && getStageRowClass(rows, s, j) >= 0))
         )
           records[o] = 0;
       }
@@ -1076,16 +1101,17 @@ function makePagedMergedCuller(
       // a class's draws its triangles' vertices (a surface's past its own degenerate), items' its level's pattern's
       // indices of its items, its instances the kernel's
       const o = blocks * segmentCount * words;
-      for (let k = 0, n = classRecordCount(); k < n; ++k) {
+      for (let k = 0, n = allClassRecords(); k < n; ++k) {
+        const level = Math.floor(k / StoreClasses) % levelBlocks();
         // (a companion's of the finest stage alone)
-        const size = isCompanion && k >= StoreClasses ? 0 : (sizes[k % StoreClasses] ?? 0);
+        const size = isCompanion && level > 0 ? 0 : (sizes[k % StoreClasses] ?? 0);
         records[o + k * classWords] = hasItemClasses
-          ? getPatternDrawCount(getLevelPattern(Math.floor(k / StoreClasses), memberItems), size)
+          ? getPatternDrawCount(getLevelPattern(level, memberItems), size)
           : size;
       }
     }
     if (!changed) return false;
-    seenBlocks = blocks * 16 + levelCount;
+    seenBlocks = shape;
     let grown = false;
     if (args.ref.value.byteLength < records.byteLength) {
       args.ref.value.destroy();
@@ -1541,6 +1567,8 @@ function makePagedMergedCuller(
         levels: levelBlocks(),
         hasRaster: rasterRegion,
         ghostBlock: ghostRegion ? ghostBlock() : -1,
+        cutBlock: cutRegion && hasCaps() ? cutBlock() : -1,
+        isClipped: getCullClipCount(values) > 0,
         rows: shared.rows,
         ranges: shared.stageRanges,
         mapped: shared.mappedRanges,
@@ -1579,9 +1607,11 @@ function makePagedMergedCuller(
     setListRecords(first, lists, 0);
     setListRecords(first, rasterLists, levels);
     setListRecords(first, ghostLists, ghostBlock());
+    setListRecords(first, cutLists, cutBlock());
     if (!first || second) {
       setListRecords(second, secondLists, 0);
       setListRecords(second, secondRasterLists, levels);
+      setListRecords(second, secondCutLists, cutBlock());
     }
   }
   /**
@@ -1729,6 +1759,7 @@ function makePagedMergedCuller(
     seenShape = shared.shapeVersion;
     rasterRegion = shared.raster;
     ghostRegion = shared.ghost;
+    cutRegion = shared.cut;
     if (seenChanges.length !== segmentCount) {
       seenChanges = new Uint32Array(segmentCount);
       seenOffsets = new Float64Array(segmentCount).fill(NaN);
@@ -1784,9 +1815,13 @@ function makePagedMergedCuller(
   const isoClassOn = ValueCell.create(1);
   /**
    * the class lists of `levels` over `buffer`'s class records (a level's `StoreClasses` after the members'): a list
-   * a level, a surface's unindexed, items' indexed (`particle-store.md` §2)
+   * a level, a surface's unindexed, items' indexed (`particle-store.md` §2); the cut copies' with `cut`
    */
-  const classListsOf = (levels: readonly MultiDrawBaseData[], buffer: StorageBuffer): MultiDrawBaseData[] =>
+  const classListsOf = (
+    levels: readonly MultiDrawBaseData[],
+    buffer: StorageBuffer,
+    cut = false,
+  ): MultiDrawBaseData[] =>
     classRecordCount() === 0
       ? []
       : levels.slice(0, levelBlocks()).map(
@@ -1801,7 +1836,9 @@ function makePagedMergedCuller(
             uniforms: [...level.uniforms, ['uIsoClass', isoClassOn]],
             indirect: {
               buffer,
-              byteOffset: recordBlocks() * segmentCount * stride + j * StoreClasses * classWords * 4,
+              byteOffset:
+                recordBlocks() * segmentCount * stride +
+                (j * StoreClasses + (cut ? classRecordCount() : 0)) * classWords * 4,
               indexed: hasItemClasses,
             },
             itemList: j,
@@ -1812,10 +1849,13 @@ function makePagedMergedCuller(
   /** the levels' lists and the raster's (the impostors drawing its instances where the raster does not) */
   let lists: MultiDrawBaseData[] = [];
   let rasterLists: MultiDrawBaseData[] = [];
+  /** the cut copies' (`getCutLists`), by level and by class */
+  let cutLists: MultiDrawBaseData[] = [];
+  let cutClassLists: MultiDrawBaseData[] = [];
   let listsLevels: readonly MultiDrawBaseData[] | undefined;
   let listsKey = '';
   function buildLists(levels: readonly MultiDrawBaseData[]) {
-    const key = `${segmentCount},${levelCount},${args.ref.value.id},${rasterRegion},${recordBlocks()},${classRecordCount()},${getClassSizes().length}`;
+    const key = `${segmentCount},${levelCount},${args.ref.value.id},${rasterRegion},${cutRegion},${recordBlocks()},${classRecordCount()},${getClassSizes().length}`;
     if (levels === listsLevels && key === listsKey) return;
     listsLevels = levels;
     listsKey = key;
@@ -1823,13 +1863,18 @@ function makePagedMergedCuller(
     lists = blockLists(levels, args.ref.value, 0);
     classLists = classListsOf(levels, args.ref.value);
     rasterLists = rasterRegion ? blockLists(levels, args.ref.value, levelBlocks()) : [];
+    cutLists = cutRegion ? blockLists(levels, args.ref.value, cutBlock()) : [];
+    cutClassLists = cutRegion ? classListsOf(levels, args.ref.value, true) : [];
     setListRecords(undefined, lists, 0);
     setListRecords(undefined, rasterLists, levelBlocks());
+    setListRecords(undefined, cutLists, cutBlock());
     combined.clear();
   }
   /** the second phase's lists: over its records (its instances after the first's in the same regions) */
   let secondLists: MultiDrawBaseData[] = [];
   let secondRasterLists: MultiDrawBaseData[] = [];
+  let secondCutLists: MultiDrawBaseData[] = [];
+  let secondCutClassLists: MultiDrawBaseData[] = [];
   let secondKey = '';
   function buildSecondLists(levels: readonly MultiDrawBaseData[]) {
     const key = `${secondArgs.id},${listsKey}`;
@@ -1838,8 +1883,11 @@ function makePagedMergedCuller(
     secondLists = blockLists(levels, secondArgs, 0);
     secondClassLists = classListsOf(levels, secondArgs);
     secondRasterLists = rasterRegion ? blockLists(levels, secondArgs, levelBlocks()) : [];
+    secondCutLists = cutRegion ? blockLists(levels, secondArgs, cutBlock()) : [];
+    secondCutClassLists = cutRegion ? classListsOf(levels, secondArgs, true) : [];
     setListRecords(undefined, secondLists, 0);
     setListRecords(undefined, secondRasterLists, levelBlocks());
+    setListRecords(undefined, secondCutLists, cutBlock());
     combined.clear();
   }
   /** the lists drawn, by what they are of (the same array while none is made again) */
@@ -1926,6 +1974,7 @@ function makePagedMergedCuller(
     addBlocks(() => {
       rasterRegion = shared.raster;
       ghostRegion = shared.ghost;
+      cutRegion = shared.cut;
     });
     // predicted for the blocks as they are now at the next dispatch, whatever its view
     dispatchedOf = [];
@@ -1957,8 +2006,13 @@ function makePagedMergedCuller(
     ValueCell.updateIfChanged(argsValues.uClassRegion, classRegion);
     ValueCell.updateIfChanged(argsValues.uClassWords, recordCount * words);
     ValueCell.updateIfChanged(argsValues.uClassStride, classWords);
+    // the cut copies' blocks after the ghost's, their class regions after their rows' (`uCutBase`)
+    ValueCell.updateIfChanged(argsValues.uCutBlock, cutRegion ? cutBlock() : -1);
+    ValueCell.updateIfChanged(argsValues.uCutBase, culler.cutBase);
+    const cutClasses = culler.cutBase + culler.memberCount * levels - culler.classRegion(0);
+    ValueCell.updateIfChanged(argsValues.uCutClassRegion, classRegion < 0 ? -1 : cutClasses + classRegion);
     compute.beginComputePass({ label: 'paged draw records' });
-    dispatchItems(argsKernel!, recordCount + classRecords);
+    dispatchItems(argsKernel!, recordCount + allClassRecords());
     compute.endComputePass();
     seenGeneration = shared.generation;
     secondDispatched = false;
@@ -2238,7 +2292,7 @@ function makePagedMergedCuller(
       ValueCell.updateIfChanged(argsValues.uFirstsBase, culler.firstsBase);
       ValueCell.updateIfChanged(argsValues.uRoomsBase, culler.roomsBase);
       compute.beginComputePass({ label: 'paged draw records, second phase' });
-      dispatchItems(argsKernel, argsValues.uRecordCount.ref.value + argsValues.uClassRecords.ref.value);
+      dispatchItems(argsKernel, argsValues.uRecordCount.ref.value + allClassRecords());
       compute.endComputePass();
       ValueCell.updateIfChanged(argsValues.uSecond, 0);
       ValueCell.update(argsValues.counts, culler.counts);
@@ -2280,6 +2334,17 @@ function makePagedMergedCuller(
             secondRasterLists,
           ])
         : getCombined('both', () => [lists, classLists, secondLists, secondClassLists]);
+    },
+    getCutLists(levels, second = false) {
+      // (with a clipping layer the cull clips by no clip object: which copies one cuts it does not know)
+      const isClipUnread = !!values.dClipObjects.ref.value && getCullClipCount(values) === 0;
+      if (!cutRegion || isClipUnread) return undefined;
+      buildLists(levels);
+      if (second || secondDispatched) buildSecondLists(levels);
+      if (second) return getCombined('second cut', () => [secondCutLists, secondCutClassLists]);
+      return secondDispatched
+        ? getCombined('both cut', () => [cutLists, cutClassLists, secondCutLists, secondCutClassLists])
+        : getCombined('cut', () => [cutLists, cutClassLists]);
     },
     getClassCounts(list) {
       const j = classLists.indexOf(list);

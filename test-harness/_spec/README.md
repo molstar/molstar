@@ -111,3 +111,5 @@ measurement moves on a new Node is measured again before it changes.
   it: `create` gives one instance per list of options, held to the end of the process. Why: Dawn frees an instance once
   what `create` gave is collected, though a device of it may still have work pending (a device destroyed under its
   probes' reads); the process then crashes or hangs, whichever test is running at that collection.
+- **Its adapter is the high-performance one**, unless a request names a preference. Why: over a remote desktop Windows'
+  default is its software renderer, though the GPU is there: kernels compile for minutes and the tests time out.

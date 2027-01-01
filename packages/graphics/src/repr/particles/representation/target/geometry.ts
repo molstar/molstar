@@ -17,9 +17,10 @@ import {
   capTargetSurfaceLevel,
   dropTargetFarLevel,
   getTargetFarStart,
+  setFarLevels,
   setTargetFarLevels,
 } from './surface-levels.js';
-import { getSitesSurfacePoints, getStructureSurfacePoints } from './surface-points.js';
+import { getSitesSurfacePoints, getStructureSurfacePoints, type SurfacePoints } from './surface-points.js';
 import type { GraphicsContext } from '@molstar/graphics/gl/context';
 import { Geometry } from '@molstar/graphics/geo/geometry/geometry';
 import type { LodLevelsValue } from '@molstar/graphics/gl/renderable';
@@ -80,10 +81,14 @@ import {
 import { createShapeTargetGeometry } from './shape.js';
 import {
   createVolumeTargetGeometry,
+  createVolumeTargetTextureMesh,
+  getVolumeSurfacePoints,
+  getVolumeTargetFarStart,
   type VolumeTargetProps,
   volumeTargetGeometryPropsChanged,
   volumeTargetMustRecreate,
   volumeTargetSizeFactorChanged,
+  volumeTargetUseGpu,
   volumeTargetUseImpostor,
 } from './volume.js';
 import type { GeometryUtils } from '@molstar/graphics/geo/geometry/geometry';
@@ -119,6 +124,7 @@ export type TargetGeometryChoice =
   | 'cartoon'
   | 'cartoon-mesh'
   | 'volume-isosurface'
+  | 'volume-isosurface-gpu'
   | 'volume-dot-spheres'
   | 'volume-dot-mesh'
   | 'shape';
@@ -169,7 +175,11 @@ export function getTargetGeometryChoice(
     case 'shape':
       return 'shape';
     case 'volume':
-      if ((props as VolumeTargetProps).type !== 'dot') return 'volume-isosurface';
+      if ((props as VolumeTargetProps).type !== 'dot') {
+        return volumeTargetUseGpu(target.volume, props as VolumeTargetProps, graphics)
+          ? 'volume-isosurface-gpu'
+          : 'volume-isosurface';
+      }
       return volumeTargetUseImpostor(props as VolumeTargetProps, graphics) ? 'volume-dot-spheres' : 'volume-dot-mesh';
     case 'particles':
       return templateNotDrawn();
@@ -199,7 +209,37 @@ export function getTargetFarOnly(props: ParticleTargetProps) {
 
 /** Whether `choice` is a surface made on the CPU (of levels in one mesh), its far level an octahedron */
 function isMeshSurfaceChoice(choice: TargetGeometryChoice) {
-  return choice === 'blob-surface' || choice === 'gaussian-surface' || choice === 'molecular-surface';
+  return (
+    choice === 'blob-surface' ||
+    choice === 'gaussian-surface' ||
+    choice === 'molecular-surface' ||
+    choice === 'volume-isosurface'
+  );
+}
+
+/**
+ * What a target's far octahedron is of, and where its far level starts by: its atoms or sites, what a volume's
+ * isosurface encloses; none of a target without such a level
+ */
+export function getTargetSurfacePoints(target: ParticleTarget, props: ParticleTargetProps): SurfacePoints | undefined {
+  switch (target.kind) {
+    case 'structure':
+      return getStructureSurfacePoints(target.structure);
+    case 'sites':
+      return getSitesSurfacePoints(target.sites);
+    case 'volume':
+      return (props as VolumeTargetProps).type === 'dot'
+        ? undefined
+        : getVolumeSurfacePoints(target.volume, props as VolumeTargetProps);
+    default:
+      return undefined;
+  }
+}
+
+/** The groups of the surface a target's far octahedron stands for */
+function getSurfaceGroupCount(target: ParticleTarget) {
+  if (target.kind === 'volume') return target.volume.grid.cells.data.length;
+  return target.kind === 'structure' ? target.structure.elementCount : target.kind === 'sites' ? target.sites.count : 1;
 }
 
 /**
@@ -221,7 +261,12 @@ export function isFarOnlyTarget(
 
 /** Whether `choice` is a surface made on the GPU (a level a geometry of its own), its far level an octahedron */
 export function isGpuSurfaceChoice(choice: TargetGeometryChoice) {
-  return choice === 'blob-surface-gpu' || choice === 'gaussian-surface-gpu' || choice === 'molecular-surface-gpu';
+  return (
+    choice === 'blob-surface-gpu' ||
+    choice === 'gaussian-surface-gpu' ||
+    choice === 'molecular-surface-gpu' ||
+    choice === 'volume-isosurface-gpu'
+  );
 }
 
 /** The utils of the geometry `choice` makes for `target` (a shape's own geometry's) */
@@ -235,6 +280,7 @@ export function getTargetGeometryUtils(target: ParticleTarget, choice: TargetGeo
     case 'blob-surface-gpu':
     case 'gaussian-surface-gpu':
     case 'molecular-surface-gpu':
+    case 'volume-isosurface-gpu':
       return TextureMesh.Utils;
     case 'cartoon':
       return Tubes.Utils;
@@ -268,33 +314,24 @@ export function createTargetGeometry(
   // One made on the GPU the same: its coarsest level the octahedron, a grid's level ended at its far start
   const far = (props as { [TargetFarOnly]?: unknown })[TargetFarOnly];
   const gpu = isGpuSurfaceChoice(choice);
-  if (
-    gpu &&
-    graphics?.compute &&
-    (props as { [TargetArenaOctahedron]?: boolean })[TargetArenaOctahedron] &&
-    (target.kind === 'structure' || target.kind === 'sites')
-  ) {
-    const points =
-      target.kind === 'structure' ? getStructureSurfacePoints(target.structure) : getSitesSurfacePoints(target.sites);
-    const groups = target.kind === 'structure' ? target.structure.elementCount : target.sites.count;
+  const isArenaOctahedron = !!(props as { [TargetArenaOctahedron]?: boolean })[TargetArenaOctahedron];
+  const points =
+    (isArenaOctahedron && gpu) || (far !== undefined && (isMeshSurfaceChoice(choice) || gpu))
+      ? getTargetSurfacePoints(target, props)
+      : undefined;
+  if (gpu && graphics?.compute && isArenaOctahedron && points) {
     return createTargetOctahedronTextureMesh(
       graphics as GraphicsContext & { compute: NonNullable<GraphicsContext['compute']> },
       points,
-      groups,
+      getSurfaceGroupCount(target),
       undefined,
       existing?.kind === 'texture-mesh' ? (existing as TextureMesh) : undefined,
       (props as GaussianSurfaceTargetProps).lodArena?.(),
       (props as { lodReach?: number }).lodReach,
     );
   }
-  if (
-    far !== undefined &&
-    (isMeshSurfaceChoice(choice) || gpu) &&
-    (target.kind === 'structure' || target.kind === 'sites')
-  ) {
+  if (points) {
     if (far === 'near' && gpu) {
-      const points =
-        target.kind === 'structure' ? getStructureSurfacePoints(target.structure) : getSitesSurfacePoints(target.sites);
       const start = getTargetFarStart(points, (props as { lodFarPixels?: number }).lodFarPixels);
       const made = createTargetGeometry(
         ctx,
@@ -319,10 +356,13 @@ export function createTargetGeometry(
       );
       return Promise.resolve(made).then((g) => (g.kind === 'mesh' ? dropTargetFarLevel(g as Mesh) : g));
     }
-    const points =
-      target.kind === 'structure' ? getStructureSurfacePoints(target.structure) : getSitesSurfacePoints(target.sites);
     const tolerance = (props as { lodTolerance?: number }).lodTolerance ?? 0;
-    return setTargetFarLevels(createTargetOctahedron(points), points, tolerance, far === true, props as never);
+    const octahedron = createTargetOctahedron(points);
+    if (target.kind === 'volume') {
+      const start = getVolumeTargetFarStart(target.volume, props as VolumeTargetProps);
+      return setFarLevels(octahedron, start, tolerance, far === true, props as never);
+    }
+    return setTargetFarLevels(octahedron, points, tolerance, far === true, props as never);
   }
   if (choice === 'cartoon' || choice === 'cartoon-mesh') {
     const { [TargetNearLevel]: level = 0 } = props as { [TargetNearLevel]?: number };
@@ -451,6 +491,14 @@ export function createTargetGeometry(
     case 'shape':
       return createShapeTargetGeometry(target.shape, existing);
     case 'volume':
+      if (choice === 'volume-isosurface-gpu') {
+        return createVolumeTargetTextureMesh(
+          graphics as GraphicsContext & { compute: NonNullable<GraphicsContext['compute']> },
+          target.volume,
+          props as VolumeTargetProps,
+          existing?.kind === 'texture-mesh' ? (existing as TextureMesh) : undefined,
+        );
+      }
       return createVolumeTargetGeometry(ctx, target.volume, theme, props as VolumeTargetProps, graphics, spheresOrMesh);
     case 'particles':
       return templateNotDrawn();
@@ -582,6 +630,20 @@ export function targetGeometryPropsChanged(
   }
 }
 
+/** Whether a target's surface is another object by the props */
+function surfaceMustRecreate(oldProps: ParticleTargetProps, newProps: ParticleTargetProps) {
+  return (
+    // another kind of geometry: a mesh or a surface in the vertex arena
+    !!(oldProps as GaussianSurfaceTargetProps).tryUseGpu !== !!(newProps as GaussianSurfaceTargetProps).tryUseGpu ||
+    // its far level alone or its surface (`TargetFarOnly`)
+    (getTargetFarOnly(oldProps) === 'near') !== (getTargetFarOnly(newProps) === 'near') ||
+    (getTargetFarOnly(oldProps) === undefined) !== (getTargetFarOnly(newProps) === undefined) ||
+    // its octahedron or a grid's surface, both of the vertex arena
+    (oldProps as { [TargetArenaOctahedron]?: boolean })[TargetArenaOctahedron] !==
+      (newProps as { [TargetArenaOctahedron]?: boolean })[TargetArenaOctahedron]
+  );
+}
+
 export function targetMustRecreate(
   target: ParticleTarget,
   oldProps: ParticleTargetProps,
@@ -594,19 +656,17 @@ export function targetMustRecreate(
         structureTargetMustRecreate(oldProps as StructureTargetProps, newProps as StructureTargetProps) ||
         // another material
         getTargetStandIn(oldProps) !== getTargetStandIn(newProps) ||
-        // another kind of geometry: a mesh or a surface in the vertex arena
-        !!(oldProps as GaussianSurfaceTargetProps).tryUseGpu !== !!(newProps as GaussianSurfaceTargetProps).tryUseGpu ||
-        // its far level alone or its surface (`TargetFarOnly`)
-        (getTargetFarOnly(oldProps) === 'near') !== (getTargetFarOnly(newProps) === 'near') ||
-        (getTargetFarOnly(oldProps) === undefined) !== (getTargetFarOnly(newProps) === undefined) ||
-        // its octahedron or a grid's surface, both of the vertex arena
-        (oldProps as { [TargetArenaOctahedron]?: boolean })[TargetArenaOctahedron] !==
-          (newProps as { [TargetArenaOctahedron]?: boolean })[TargetArenaOctahedron]
+        surfaceMustRecreate(oldProps, newProps)
       );
     case 'shape':
       return false;
     case 'volume':
-      return volumeTargetMustRecreate(oldProps as VolumeTargetProps, newProps as VolumeTargetProps);
+      return (
+        volumeTargetMustRecreate(oldProps as VolumeTargetProps, newProps as VolumeTargetProps) ||
+        // floodfilled on the CPU alone
+        (oldProps as VolumeTargetProps).floodfill !== (newProps as VolumeTargetProps).floodfill ||
+        surfaceMustRecreate(oldProps, newProps)
+      );
     case 'particles':
       return templateNotDrawn();
   }
@@ -644,12 +704,25 @@ export function targetSizeThemeAffectsGeometry(
   return isElementTarget(target) && !structureTargetUseImpostor(props as StructureTargetProps, graphics);
 }
 
+/** how many own a geometry besides its first owner (`shareTargetGeometry`) */
+const otherOwners = new WeakMap<Geometry, number>();
+/** `geometry` of one owner more: each destroys it (`destroyTargetGeometry`), the last one for good */
+export function shareTargetGeometry(geometry: Geometry) {
+  otherOwners.set(geometry, (otherOwners.get(geometry) ?? 0) + 1);
+  return geometry;
+}
+
 /**
  * What a target's geometry holds on the GPU returned: a surface made there its pages, table and triangles of the
  * vertex arena (`TextureMesh.destroy`; twice is once). By who made the geometry, once nothing draws it
  */
 export function destroyTargetGeometry(geometry: Geometry) {
   if (geometry.kind !== 'texture-mesh') return;
+  const others = otherOwners.get(geometry);
+  if (others) {
+    otherOwners.set(geometry, others - 1);
+    return;
+  }
   const mesh = geometry as TextureMesh;
   mesh.vertexTexture.ref.value.destroy();
   mesh.groupTexture.ref.value.destroy();

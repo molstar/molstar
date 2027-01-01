@@ -1,5 +1,5 @@
 /**
- * Copyright (c) 2026 mol* contributors, licensed under MIT, See LICENSE file for more info.
+ * Copyright (c) 2026-2027 mol* contributors, licensed under MIT, See LICENSE file for more info.
  *
  * @author Alexander Rose <alexander.rose@weirdbyte.de>
  */
@@ -56,13 +56,15 @@ function createBatched(ids: readonly number[]) {
   const released: unknown[] = [];
   const state = { live: true, open: false, batches: 0 };
   let turns: Promise<void> = Promise.resolve();
-  const createMember = () => ({
+  const vertexArena = {};
+  /** `surface`: of the arena's surface, e.g. when its count is read back (`extracted`) */
+  const createMember = (surface?: object) => ({
     renderObject: {
       values: {
         drawCount: ValueCell.create(300),
         drawIndirect: ValueCell.create({ count: 300, firstIndex: 0 }),
         uIsoTableBase: ValueCell.create(0),
-        meta: ValueCell.create({ arena: { vertexArena: {}, active: ValueCell.create(undefined) } }),
+        meta: ValueCell.create({ arena: { vertexArena, active: ValueCell.create(surface), ...surface } }),
       },
     },
     geometry: {},
@@ -98,11 +100,11 @@ function createBatched(ids: readonly number[]) {
     state,
     add,
     createMember,
-    /** the targets' coarsest grid wanted, the turn that makes them started */
-    async want() {
+    /** the targets' coarsest grid wanted, or the `finer` ones before it too, the turn that makes them started */
+    async want(finer = 0) {
       levels.tell(
         ids,
-        ids.map(() => coarsest - 1),
+        ids.map(() => coarsest - 1 - finer),
         ids.map((id) => id),
       );
       await vi.advanceTimersByTimeAsync(1);
@@ -149,6 +151,112 @@ describe("a turn's surfaces", () => {
     expect(levels.getSurfaces(1).map((s) => s.member)).toEqual([again]);
     expect(levels.getSurfaces(2).map((s) => s.member)).toEqual([member]);
     expect(released).toEqual([]);
+    levels.dispose();
+  });
+
+  it("draw another store's target till the first of its own does, then each store's let go", async () => {
+    const before = createBatched([1]);
+    await before.want();
+    const member = before.createMember();
+    before.making[0].resolve(member);
+    await before.turn();
+    const drawn = before.levels.getDrawn(1)!;
+    expect(drawn.filter((m) => m)).toEqual([member]);
+
+    const { levels, making, want, turn, createMember, released } = createBatched([1]);
+    expect(levels.getDrawn(1)).toBe(undefined);
+    expect(levels.getLevelProps(1)).toHaveLength(drawn.length);
+    levels.setBefore(1, [...drawn]);
+    expect(levels.getSurfaces(1).map((s) => s.member)).toEqual([member]);
+    // handed on again, none of its own made yet
+    expect(levels.getDrawn(1)).toEqual(drawn);
+    await want();
+    expect(released).toEqual([]);
+    const own = createMember();
+    making[0].resolve(own);
+    await turn();
+    expect(levels.getSurfaces(1).map((s) => s.member)).toEqual([own]);
+    expect(released).toEqual([member]);
+    levels.dispose();
+    before.levels.dispose();
+  });
+
+  /**
+   * A target whose two coarsest grids are wanted, drawn by its props before (`before`, a surface of each): the coarser
+   * one's own surface draws, the finer one's is made and its count not read back
+   */
+  async function createHalfDrawn() {
+    const { levels, making, want, turn, createMember, released } = createBatched([1]);
+    const before = [createMember(), createMember()];
+    const grids = levels.getLevelProps(1)!.length;
+    levels.setBefore(1, [...new Array(grids - 2).fill(undefined), ...before] as any);
+    await want(1);
+    let read = () => {};
+    const extracted = new Promise<void>((resolve) => (read = resolve));
+    const own = [createMember({ extracted }), createMember()];
+    // a target's coarser grid first, in the turn of the finer one or one before it
+    for (let k = 0; k < 2; ++k) {
+      making[k].resolve(own[1 - k]);
+      if (making.length === k + 1) {
+        await turn();
+        await vi.advanceTimersByTimeAsync(1);
+      }
+    }
+    await vi.advanceTimersByTimeAsync(1);
+    const names = new Map<unknown, string>([
+      [before[0], 'finer before'],
+      [before[1], 'coarser before'],
+      [own[0], 'finer'],
+      [own[1], 'coarser'],
+    ]);
+    return {
+      levels,
+      read,
+      released: () => released.map((m) => names.get(m)),
+      drawn: () => levels.getSurfaces(1).map((s) => names.get(s.member)),
+      handedOn: () => levels.getDrawn(1)!.flatMap((m) => names.get(m) ?? []),
+    };
+  }
+
+  it('leave a finer level to what drew it before till its own is read back, not to a coarser one', async () => {
+    const { levels, read, released, drawn } = await createHalfDrawn();
+    expect(drawn()).toEqual(['finer before', 'coarser']);
+    expect(released()).toEqual([]);
+    read();
+    await vi.advanceTimersByTimeAsync(1);
+    expect(drawn()).toEqual(['finer', 'coarser']);
+    expect(released()).toEqual(['finer before', 'coarser before']);
+    levels.dispose();
+  });
+
+  it('are handed on alone once one of them draws, not with what drew before', async () => {
+    const { levels, handedOn } = await createHalfDrawn();
+    // (props changed step by step: the near copies would stay as at the first step)
+    expect(handedOn()).toEqual(['coarser']);
+    levels.dispose();
+  });
+
+  it('end what drew before where no finer one is to come', async () => {
+    // as many as take two turns, one of them divided between both
+    const ids = Array.from({ length: 200 }, (_, i) => i + 1);
+    const { levels, making, want, turn, createMember, released } = createBatched(ids);
+    const grids = levels.getLevelProps(1)!.length;
+    const before = ids.map(() => createMember());
+    ids.forEach((id, i) => levels.setBefore(id, [...new Array(grids - 1).fill(undefined), before[i]] as any));
+    const wanted = 3;
+    await want(wanted - 1);
+    const divided = making.at(-1)!.id;
+    const ofDivided = () => making.filter((m) => m.id === divided).length;
+    expect(ofDivided()).toBeLessThan(wanted);
+    // with parts missing: no finer one is made over them
+    for (let k = 0, resolved = 0; k < 3; ++k) {
+      for (; resolved < making.length; ++resolved) making[resolved].resolve(createMember({ incomplete: true }));
+      await turn();
+      await vi.advanceTimersByTimeAsync(1);
+    }
+    expect(making.at(-1)!.id).toBe(ids.length);
+    expect(ofDivided()).toBeLessThan(wanted);
+    expect(before.filter((member) => !released.includes(member))).toEqual([]);
     levels.dispose();
   });
 

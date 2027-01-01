@@ -629,7 +629,7 @@ describe.skipIf(!WebGPU.module)('poses held once by the objects that place the s
         return { members, object: createMergedRenderObject(members, { gpuCulling: true }) };
       };
 
-      /** `prepared`: culled on the GPU, else on the CPU */
+      /** `prepared`: the view culled on the GPU for them, else not: nothing drawn of them, their marks alone */
       const draw = async (others: boolean, drawLists: boolean, prepared: boolean) => {
         const scene = Scene.create(graphics);
         onTestFinished(() => scene.clear());
@@ -712,8 +712,10 @@ describe.skipIf(!WebGPU.module)('poses held once by the objects that place the s
         [true, false],
       ]) {
         const alone = await draw(false, drawLists, prepared);
-        for (const image of alone) expect(new Set(image).size).toBeGreaterThan(1);
-        expect(alone[2]).not.toEqual(alone[0]);
+        // the caps with what they are of, not alone
+        const isDrawn = (image: number[]) => image.some((v, i) => i % 4 < 3 && v > 0);
+        expect(alone.map(isDrawn)).toEqual([prepared, true, prepared]);
+        if (prepared) expect(alone[2]).not.toEqual(alone[0]);
         expect(await draw(true, drawLists, prepared)).toEqual(alone);
       }
       expect(graphics.takeErrors()).toEqual([]);

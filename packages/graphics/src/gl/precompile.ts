@@ -152,7 +152,7 @@ export function getObjectSignature(renderable: GraphicsRenderable): ObjectSignat
     type: kind.type,
     merged: kind.merged,
     defines,
-    linearTextures: [...(renderable.renderItem.getLinearTextures?.() ?? [])].sort(),
+    linearTextures: getUsedTextures(source.schema, defines, renderable.renderItem.getLinearTextures?.() ?? []).sort(),
     doubleSided: !!renderable.values.uDoubleSided?.ref.value,
     hasReflection: !!renderable.values.hasReflection?.ref.value,
     ...getDrawFlags(renderable.values as { [k: string]: ValueCell<unknown> | undefined }),
@@ -167,20 +167,31 @@ export function getObjectSignature(renderable: GraphicsRenderable): ObjectSignat
 
 type DefineValue = string | number | boolean;
 
-/** The textures read with linear filtering: linear in `schema` and used with `defines` (see `isUsed`) */
-export function getSchemaLinearTextures(schema: RenderableSchema, defines: { readonly [k: string]: DefineValue }) {
+/** Those of `textures` used with `defines` (see `isUsed`) */
+function getUsedTextures(
+  schema: RenderableSchema,
+  defines: { readonly [k: string]: DefineValue },
+  textures: readonly string[],
+) {
   const names: string[] = [];
   for (const [k, v] of Object.entries(defines)) {
     if (typeof v === 'string') names.push(`${k}_${v}`);
     else if (v !== false) names.push(k);
   }
   const lookup = getDefineLookup(names);
-  const linear: string[] = [];
-  for (const k of Object.keys(schema)) {
+  return textures.filter((k) => {
     const spec = schema[k];
-    if (spec.type === 'texture' && spec.filter === 'linear' && isUsed(spec, lookup)) linear.push(k);
-  }
-  return linear.sort();
+    return spec?.type === 'texture' && isUsed(spec, lookup);
+  });
+}
+
+/** The textures read with linear filtering: linear in `schema` and used with `defines` (see `isUsed`) */
+export function getSchemaLinearTextures(schema: RenderableSchema, defines: { readonly [k: string]: DefineValue }) {
+  const linear = Object.keys(schema).filter((k) => {
+    const spec = schema[k];
+    return spec.type === 'texture' && spec.filter === 'linear';
+  });
+  return getUsedTextures(schema, defines, linear).sort();
 }
 
 /** per program schema its defines a signature takes (`getDefines`), once: a schema has hundreds of keys */
@@ -200,6 +211,7 @@ function getSignatureDefineKeys(schema: RenderableSchema) {
         k !== 'dLevelBand' &&
         k !== 'dCopyMarkers' &&
         k !== 'dCopyLayers' &&
+        k !== 'dLevels' &&
         k !== 'dIsoClasses' &&
         k !== 'dItemClasses' &&
         k !== InstanceStorageDefine,
@@ -354,13 +366,13 @@ export function createSignatureProgramItem(
     // a page store's culled programs (`dCulledPaged`) and a list's copies' markers and layers (`dCopyMarkers`,
     // `dCopyLayers`) not of params: its objects compile theirs as they come; splats in the order of the GPU's sort
     // where it runs in this context (its kernels prepared with them, `Canvas3DPreparer.precompile`), not as recorded
-    // (before their first sort)
+    // (before their first sort); a direct volume's coarser levels (`dLevels`) by a view
     const value =
       k === 'dCulled'
         ? !!signature.gpuCulled && canCullOnGpu(graphics)
         : k === 'dSplatGpuOrder'
           ? !signature.defines.dSplatLight && !!graphics.compute && isSplatSortSupported(graphics.compute)
-          : k === 'dCulledPaged' || k === 'dCopyMarkers' || k === 'dCopyLayers'
+          : k === 'dCulledPaged' || k === 'dCopyMarkers' || k === 'dCopyLayers' || k === 'dLevels'
             ? false
             : k === 'dLevelBand'
               ? !!signature.levelBand

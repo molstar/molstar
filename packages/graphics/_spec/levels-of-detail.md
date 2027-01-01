@@ -39,6 +39,14 @@ and, for a particle target, of the copies near the view alone (`repr/particles/r
   are let go, every target's at once where the count changes (`StoreSurfaceLevelsHost.dropAll`). Why: the levels are
   made one after another, a finer one made again draws nothing till read, and the coarsest before it still left that
   range to it; an update that threw leaves the levels as far as they were made, read as any.
+- **A target's surfaces of its props before draw the levels whose own do not yet** (`TargetLevels.before`: the same
+  target by other props), till none of its own is being made (`LevelsOnDemand.isMaking`), let go earlier only where no
+  view wants a finer level of it or they hold the room the new ones need. Why: an iso value or a resolution moved step
+  by step would else show octahedra for as long as it is moved. Why not till its first is: a target's coarser surfaces
+  draw first, a turn or a read-back before the finer ones, and near copies would flash coarse. Once one of its own
+  draws, only its own are handed on to the next props, else the near copies stay as at the first step. The page store is
+  made again beside the one drawn for any props changed, an opacity too: the new one takes the surfaces the other draws
+  (`drawAsBefore`), their geometry of two owners (`shareTargetGeometry`), its values by the new props.
 - **In the page store a stage not made is drawn by another** (`drawnStage`, its stage rows' flags): the next coarser
   made one where it may stand in, else the next finer made one, else that coarser one (the anchor, the coarsest, always
   made). Why: never a hole; a coarse shape that may not stand in for a near one (a blob for a cartoon) leaves the finer
@@ -365,6 +373,29 @@ and, for a particle target, of the copies near the view alone (`repr/particles/r
     molecules with a trace are few beside a cell's lipids. Without a backend, with one grid or without levels it is made
     whole at load. Why: a whole view draws no cartoon, and their meshes at every grid were 12 of 15 s of a load. Why the
     far stage, not levels each a visual of its own: a level's object merges all its meshes again for each one made.
+- **A volume target's isosurface has levels as a structure's surface does** (`target/volume.ts`): with WebGPU in the
+  vertex arena, made as a view tells what it wants, one member of all of them; on the CPU by the far stage above; both
+  on the page store and off it. Why: a list of a map's copies is as long as one of a structure's.
+  - **Its grids are one chain, each the mean over a step of the finer one** (`core/math/geometry/grid-levels.ts`,
+    `gl/compute/grid-levels.ts`, `VolumeLevelBuffers`), kept by the volume and let go with it, made once whatever its
+    iso value. The finest is the volume's own grid, whatever the quality. A value that is no number is the grid's mean
+    in the coarser ones. Why: a mean over one is none, and the holes grow a step a level.
+  - **Each grid has an iso value of its own, that covers the area the finest does** (`getGridLevelIsoValue`), found by
+    counts of the grids' cells made with them. Why: means flatten what is a few cells thick. At the one iso value a
+    crystal's map loses 99 % of what it encloses at the first level; by volume a ribosome's withers to a stub, by area
+    it stays within 5 % at every level, its hollows filled.
+  - **What an iso value encloses is the side with fewer points on the box's faces** (`isGridRegionBelow`), of an even
+    count the sign's. Why not by the sign alone: a dark particle in a map of positive values is below its iso value.
+  - **Its octahedron is of the region the iso value encloses** (`measureGridRegion`): along its principal axes, of the
+    area it covers, found in one pass over the grid without a surface. Why area: by volume a map's is a sliver, as its
+    levels.
+  - **As many levels for every volume** (`VolumeTargetSlots`), those of a small one that are none of no range; in a list
+    with structures' surfaces theirs as many too (`lodSlots`), padded with ones of no range. Why: a merged object's
+    members have one count of levels.
+  - **Its levels start by its largest copy** where copies are of sizes (`scaleByRadius`, `lodScale`). Why: a level is
+    picked by distance, a copy's scale unknown to the pick; the smaller copies are finer than they need be. The scale is
+    rounded up, by quarters of a doubling. Why: the surfaces are made again where it changes. The page store does not
+    draw volumes scaled so: a list on it alone (a slot list) shows none.
 - **A template copy's coarse level by halvings of its spacing** (`getSpacingHalvings`, `spacingHalvings` in WGSL): level
   `l`, of a spacing its template's times `2^l`, from where that spacing is `PagedCoarsePixels` pixels (4: a level's
   spacing, not its error; a tolerance to tune, nothing depends on its value); none under `getLodBase` (an atom the pixel
@@ -393,6 +424,31 @@ and, for a particle target, of the copies near the view alone (`repr/particles/r
   items' volume kept). Why: judged by eye on mesoscale packs and measured against full detail, the chain's own biases
   (overcover 1) covered up to 1.8× the volume at mid distance and looked lumpy, overcover 0 within 1 %; step 7 against
   10 is less lumpy and pops less for about 10 % more spheres. Both are parameters (`lodStrideStep`, `lodOvercover`).
+- **A volume's dots thin to about 700 whatever their count**: their step is by it (`getVolumeDotStrideStep`: the count
+  over 700, times the size factor's cube, in three equal steps), 7 the least, as a structure's; no option. Why: strides
+  by 7 end at every 343rd, 30,000 dots a copy of a volume of ten million, for as many copies as a list has. Why 700:
+  100,000 copies of so many took 5 ms on WebGPU and 17 on WebGL2 (a large desktop GPU); down to 8, a far copy was a
+  cluster of balls and only WebGL2 faster. Why not more levels: a sphere's data and both backends' shaders hold four.
+  The price: a larger dot at a switch (3.2 times as large where the step is 32, 1.9 at 7).
+- **The dots of a volume alone are as large as covers as much of a view as all of them do** (`LodCover`), not as keeps
+  their volume: measured on the CPU where they have levels (`lodPixelSize` above 0; off by default), along at most
+  27,648 lines of sight in three oblique directions (one direction for over two million dots), again for another size. A
+  level's radius is the distance that as many lines have at most to one of its dots as all dots cover. Why: the cube
+  root keeps the area only where dots hide each other. Dots of half a cell lost 10 to 44 % at every 49th and 21 to 65 %
+  at every 343rd on maps and a tomogram, now 2 % at most over those directions, up to 8 % in others, 16 % in a tomogram.
+  **Along an axis of the grid, or near one, they cover up to 3.6 times as much**: there all dots stand behind each
+  other, a level's do not. It takes 6 to 210 ms for up to 580,000 dots, the most for dots of many cells. Each level
+  starts where the finer one's dots, as large as they are, are the pixel size across (§6): by the cube root's distances
+  the larger ones were balls of several pixels.
+  - **Their strides are the chain's whatever the size factor.** Why: they are measured as large as they are; the longer
+    strides of a small factor (§7's, for the size of large items) were balls of up to 250 pixels at the first switch.
+  - **Only dots of one size are measured** (`LodLevelsValue.covering`); of sizes of their own (a theme's by value) the
+    levels keep the volume. Why: measured as the largest, a level covered less than by the cube root.
+  - **Where under 300 lines are covered, none counts as hidden** (`sqrt` of what a dot stands for), and a dot stands for
+    no more than there are. Why: of fewer lines a level's share is chance, and one dot alone grew with the distance.
+- **A target's dots keep their volume** (the cube root). Why: what covers more is more pixels to fill, which are most of
+  the time of many copies: 103,823 of a ribosome's map took 22 ms for 14 on WebGL2, and 35 to 41 for 26 zoomed in, for 7
+  to 13 % of its area. And measured sizes are each target's own, so are the distances: no two would merge.
 - **`kept` is the items a sphere is drawn for**, the level's drawn stride of a coarse read's `base` (at most the whole),
   not the stride asked; `o` by that count among the levels' strides, interpolated in the log of the stride
   (`getKeptOvercover`). Why: a level a coarse read rounds, or one finer than its base, draws as densely as a level of
@@ -513,21 +569,22 @@ and, for a particle target, of the copies near the view alone (`repr/particles/r
 ## 9. Setting them, and reading what a view draws
 
 A particle list drawn by its targets (the `target` representation) has its options in two places: its own props, and
-`structure`'s, the props of the targets that are structures or sites. **One `structure.type` draws every target of a
-list**: spheres here and surfaces there are two representations, each of its own list. An option of another kind than
-the type drawn changes nothing.
+`structure`'s, the props of the targets that are structures or sites, or `volume`'s, of those that are volumes ("both
+groups" below; a surface is an isosurface there). **One `structure.type` draws every target of a list**: spheres here
+and surfaces there are two representations, each of its own list. An option of another kind than the type drawn changes
+nothing. The levels of a list of both kinds are kept within the memory of both together (`getListLodMemory`).
 
 | Option              | In          | Draws                  | What it sets                                                                                                                              | Default    | Off        |
 | ------------------- | ----------- | ---------------------- | ----------------------------------------------------------------------------------------------------------------------------------------- | ---------- | ---------- |
 | `lodPixelSize`      | props       | `spacefill`            | CSS pixels a finer level's sphere is across where the next starts; larger: coarser                                                        | 3          | 0          |
 | `lodStrideStep`     | `structure` | `spacefill`            | a level has every this-many-th sphere of the finer one (§7)                                                                               | 7          | -          |
 | `lodOvercover`      | `structure` | `spacefill`            | how far a level's spheres grow past keeping the volume, 0 to 1                                                                            | 0          | 0          |
-| `lodTolerance`      | `structure` | surfaces, `cartoon`    | pixels a level may be off the finest where it starts; larger: coarser                                                                     | 4          | 0: 1 level |
-| `lodFarPixels`      | `structure` | surfaces, `cartoon`    | pixels a target's bounding radius covers where it becomes one octahedron (§6)                                                             | 6          | -          |
-| `lodFade`           | `structure` | surfaces, `cartoon`    | the share of a level's start it is dithered in over (§1)                                                                                  | 0.1        | 0          |
+| `lodTolerance`      | both groups | surfaces, `cartoon`    | pixels a level may be off the finest where it starts; larger: coarser                                                                     | 4          | 0: 1 level |
+| `lodFarPixels`      | both groups | surfaces, `cartoon`    | pixels a target's bounding radius covers where it becomes one octahedron (§6)                                                             | 6          | -          |
+| `lodFade`           | both groups | surfaces, `cartoon`    | the share of a level's start it is dithered in over (§1)                                                                                  | 0.1        | 0          |
 | `lodFadeBy`         | props       | all                    | levels' bands and the `lod` range by the copy (`instance`; the range in meshes, tubes, spheres, cylinders) or by `fragment` (`group` too) | `instance` | -          |
-| `*LodMemory`        | `structure` | surfaces, GPU          | MiB of a type's finer levels kept (§4): `blob`, `gaussian`, `molecular`                                                                   | 256        | 0: all     |
-| `lodNearMemory`     | `structure` | surfaces, cartoon, CPU | MiB of the meshes made for near copies kept                                                                                               | 256        | 0: all     |
+| `*LodMemory`        | `structure` | surfaces, GPU          | MiB of a type's finer levels kept (§4): `blob`, `gaussian`, `molecular`; `isosurface` in `volume`                                         | 256        | 0: all     |
+| `lodNearMemory`     | both groups | surfaces, cartoon, CPU | MiB of the meshes made for near copies kept                                                                                               | 256        | 0: all     |
 | `cartoonLodMemory`  | `structure` | `cartoon`              | MiB of a grid's shared indices; a target of more points starts at a coarser grid                                                          | 32         | 0: all     |
 | `gpuCulling`        | props       | all                    | who culls and picks the levels, not which: `auto`, `true`, `false`                                                                        | `auto`     | `false`    |
 | `pageStore`         | props       | all                    | whether the GPU's page store draws the list, not at which levels                                                                          | `auto`     | -          |
@@ -661,3 +718,110 @@ near the camera, up to 4 levels, then its particles' colors by the representatio
   group no table of those either. `uSiteColorSources` tells each level's place; with none by the list the shaders are
   those of the levels by group alone.
 - **In place of `siteColor`** where any is given: two measures would mix.
+
+## 11. Levels within a ray: direct volumes
+
+A direct volume has no levels to switch between: its rays read, at each step, the mip level of the cells a pixel covers
+there (`gl/renderable/direct-volume-levels.ts`, the shaders `direct-volume` and `volume-levels`).
+
+- **The level goes by the depth of the sample**: as many cells across as a pixel covers, blended with the next; a step
+  is as long as its cells, its opacity that of as many. The grid blends into its first level from 1.5 cells a pixel to
+  2: not from 1, where the grid's picture is as good and reading both takes up to half as long again. Why: nothing
+  changes at once as a view zooms, and a volume near and far at once has each part at its own level.
+- **By the pixels of the picture, not those marched** (`volumeResolutionScale`): `lodTolerance` is the cells' size in
+  pixels at most, 1 by default. Why: at half the resolution the picture is scaled up again, and the detail is judged
+  there.
+- **Not past a thin volume**: a step is at most a quarter of the ray's way through the box (`MinSamples`), its level as
+  before. Why: one of sixteen cells hits or misses four by its jitter, which drew a slab as noise.
+- **A level holds averaged opacity**, not averaged values: values averaged first lose 45 to 48 % of it in maps of
+  crystals at the first level. So the levels are made again for another transfer function or grid: a pass a slice of the
+  first and the mips of it, 3 ms (WebGL2) and 5 (WebGPU) for 256³ cells.
+- **The first level halves evenly to the last** (`getDirectVolumeLevelDim`): a texel for up to two cells an axis, as
+  many as are a multiple of the halvings, each weighing its part of the cells. Why: a mip of an odd size skips a slice,
+  and a membrane in 300³ cells was gone four levels on.
+- **Colored by value, the colors are averaged too**, by their opacity (`tLevelColorsTex`, a second target of the same
+  pass; made again with the palette; in linear light where samples are blended in it). Why: the color of the mean value
+  is that of what is hidden beside what shows, by up to a fifth of the palette, and between two peaks one that nothing
+  has. It is as large again: 2.3 bytes a cell of the grid in all, and 0 to 1 ms more to make for 256³.
+- **It is read between the cells** (0.21 of a cell to either side along each axis), as a ray reads it: noise at the
+  cells themselves is stronger than in between, and a transfer function of the high values alone made a tomogram 74 %
+  too opaque.
+- **Beside it the value, the opacity of what is lit and the slope of the values** (`rgba` half floats, an eighth of the
+  cells and its mips: 1.1 bytes a cell of the grid). The value gives the gradient; samples of under 0.01 opacity are not
+  lit near, so as much of a level is not; and where the values are steeper than the level's own gradient, it has lost
+  detail, whose normals point to all sides: that part (what `shownDetail` leaves) has the same light from any side, a
+  quarter of it (`MeanCosine`), the mean of an environment and no highlight. Why not by a mean normal: one toward the
+  camera was a third as bright by a light from the side.
+- **A thin shell of full opacity gets fainter** (a tenth of the ribosome by a narrow peak): averaged opacity spreads it
+  over its neighbors. Averaging what it absorbs instead would keep a shell and make noise too opaque, where maps are 0
+  to 6 % above already.
+- **The coarsest level has 16 cells across** (`MinLevelCells`): of fewer a volume is a blur, 28 % too opaque.
+- **Empty bricks are skipped still**: the bricks next to a visible one are marked too (128 of 255), as the cells of the
+  first levels reach into them; past the second level none is skipped.
+- **Drawing by levels is a program of its own** (`dLevels`), picked as a view is drawn (`Renderable.viewLevels`), where
+  a pixel covers a cell and a half at the volume's far side. Why: one loop for both made the views that read no level a
+  fifth to a third slower, two loops in one program two to three times as long to compile for every volume. Till it is
+  compiled and the levels are made, in the background, the grid itself is drawn: the program is asked for as a job
+  (`collectCompiles`, `selectCompiled`), as WebGL holds the frames for any made for one. It is no part of a signature
+  (`precompile.ts`): most views never need it.
+- **`composite` and `additive` alone**, of a grid in a 3d texture: the brightest sample of a ray (`maximum`,
+  `attenuated`) is not that of a mean. Picks and marking read the grid. Without 3d textures or half-float targets there
+  are no levels.
+- **On WebGL the levels' program reads every texture at an explicit level**: a read by derivatives in a branch is always
+  made there, which took twice as long.
+
+**A large one is drawn from its first frame by a placeholder** (`repr/volume/direct-volume.ts`): a grid of about 64³ of
+its cells (more of one thinner than it is coarsened) in the same box, by the same shader, without bricks or levels. The
+grid's texture is filled and its bricks read in the background, a few milliseconds at a time, and drawn in its place
+once all is there; an image waits for it (`pending`). Not its smallest level: that one is made on the GPU from the grid,
+which is not there yet. A grid of up to 2^20 cells is filled at once, as is one already drawn another way: what was
+there stays till then. Why: reading the bricks and filling the texture is about 10 ms a million cells, before which
+nothing was drawn.
+
+## 12. An isosurface alone
+
+- **No levels by default** (`lodTolerance` 0). Why: a level saves nothing a large desktop GPU shows (4v5a's map, 13.2 M
+  points: 0.6 ms far away on WebGPU and 1.0 on WebGL2, with levels and without), and its light is smoother than that of
+  the full surface. It is there for weaker GPUs, which are not measured.
+- **With it, the levels of a volume target's surface** (the same coarser grids, each with the iso value at which its
+  surface covers as much; `repr/volume/levels.ts`), each from where half its cell is `lodTolerance` pixels; no
+  octahedron (nothing to stand in for: one surface is made at once, not as a view nears). On maps a level covers within
+  2.1 % of the averaged picture of the full surface; of a tomogram's noise the second level covers 21 % more, the full
+  surface drawn as small 7.
+- **A level is a visual and a render object of its own** (a key of `VolumeRepresentation`), drawn in the range its
+  geometry has (`lodLevels` with `ranges`), not ranges of one mesh. Why: the finest is the surface as without levels,
+  made by the same path on either backend and not again as they are turned on, and the coarser ones are made by compute
+  kernels where there are any (WebGPU), else on the CPU (WebGL2, where the finest still is made on the GPU).
+- **The ranges are written together**, once every level is made (`relate`), and a level made again keeps its range till
+  then. Why: a level with another's range for a frame is a hole, or two surfaces at once.
+- **All have the finest's bounding sphere**: it tells the level (§1), and two spheres would leave a distance drawn by
+  neither. A new one is every object's before the first surface by it is made (`prepare`), not each level's as its own
+  is: made one after another, they left such a distance for as long as the update took.
+- **A count read back tells the representation** (`whenComplete`), a surface made on the GPU having its own later; while
+  an update runs its end tells. Why: a cull does not draw by values newer than the object's render item, so till the
+  next update every level was drawn at every distance. Not by an update of the one object before a frame: in the middle
+  of the representation's update that gave it a program not compiled yet, and the surface was gone till it was.
+- **Till the item is updated, an object of ranges of up to 64 copies, or of any number without an instance grid, draws
+  them all by its own counts** (`keepUntilUpdate`): the vertex stage tells the level. Why: the last lists lack the level
+  a view reaches meanwhile. Of more copies the last lists are kept, and a level reached within an update is missing till
+  its end: every level of 100,000 copies would be billions of triangles.
+- **The instance grid follows the surface made last**, also where the placements are as they were. Why: the grid's
+  bounds tell the level and the cull, and an iso value lowered left those of the small surface: none drawn at some
+  distances.
+- **Every level is picked and marked by instance or by cell as the finest is** (`getKeyProps`), not each by its own
+  count of cells.
+- **A level covers a line at least where anything is enclosed**, and has no surface where nothing is. Why: a point of a
+  large grid meets none of the lines counted, and a constant volume's rounded means are on either side of its value.
+- **In perspective a level starts up to a third farther out than the tolerance says**: its distance is scaled by how far
+  apart the placements are drawn (`getLevelSpread`), as every object's.
+- **Marks set before levels are turned on are not on the coarser ones** till marked again; an iso value changed clears
+  them all, with levels or without.
+- **A level picks and is colored by the volume's cell nearest to its own, and is marked where a marked cell's nearest
+  is** (`getVolumeLevelCell`, `applyToVolumeLevel`): a cell picked far away is the volume's, marked at every level.
+- **Colored by position, a level has the color of the finest surface beside it** (`getDrawnTheme`,
+  `createVolumeSurfaceFinder`: along the normal to the iso value, up to a cell of the level away). Why: by the volume's
+  own value the finest is of one color all over, and a level, a little beside it, was of the values there: a ribosome
+  turned from white to red as it got small.
+- **The wireframe has no levels**: the finest's lines at any distance. Why: lines have no ranges of their own, so each
+  level would be an object by distance with lines from its own grid, for the same picture: where a level starts at one
+  pixel its cells are two pixels across, and lines three wide.

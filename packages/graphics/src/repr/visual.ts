@@ -91,6 +91,8 @@ import {
 export interface VisualContext {
   readonly runtime: RuntimeContext;
   readonly graphics?: GraphicsContext;
+  /** called where a visual's render object changed once its update was done: what was left to do then (a placeholder) */
+  readonly changed?: () => void;
 }
 
 export { Visual };

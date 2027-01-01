@@ -2,6 +2,7 @@
  * Copyright (c) 2026 mol* contributors, licensed under MIT, See LICENSE file for more info.
  *
  * @author David Sehnal <david.sehnal@gmail.com>
+ * @author Alexander Rose <alexander.rose@weirdbyte.de>
  */
 
 import type { Vec3 } from '@molstar/core/math/linear-algebra';
@@ -51,8 +52,14 @@ function createTexture(graphics: GraphicsContext, type: GridTextureType) {
   }
 }
 
-/** About the cells converted between two looks at the time: a few milliseconds of them */
-const FillCells = 1 << 20;
+/** Whether `acquireGridTexture` has the texture already, filled */
+export function hasGridTexture(graphics: GraphicsContext, grid: Grid, type: GridTextureType) {
+  const entry = contextEntries.get(graphics)?.get(grid)?.get(type);
+  return !!entry && !entry.filling;
+}
+
+/** About the cells converted between two looks at the time: about a millisecond of them */
+const FillCells = 1 << 18;
 
 /** Writes the grid's values a few layers at a time, yielding between them; no array of the whole grid is made */
 async function fill(runtime: RuntimeContext, texture: Texture, grid: Grid, type: GridTextureType) {

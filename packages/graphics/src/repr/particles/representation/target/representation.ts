@@ -1,5 +1,5 @@
 /**
- * Copyright (c) 2026 mol* contributors, licensed under MIT, See LICENSE file for more info.
+ * Copyright (c) 2026-2027 mol* contributors, licensed under MIT, See LICENSE file for more info.
  *
  * @author Alexander Rose <alexander.rose@weirdbyte.de>
  * @author David Sehnal <david.sehnal@gmail.com>
@@ -51,7 +51,8 @@ import {
 } from './surface-gpu-levels.js';
 import type { LodLevelsValue } from '@molstar/graphics/geo/geometry/lod-levels';
 import { Visual } from '../../../visual.js';
-import { getTargetLodMemory } from './params.js';
+import { getListLodMemory, getVolumeTargetLod } from './params.js';
+import { getMaxParticleRadius } from './particle-transform.js';
 import { canCullOnGpu } from '@molstar/graphics/gl/renderable/merged';
 import {
   ParticleTargetRepresentationParams,
@@ -333,7 +334,7 @@ export function ParticleTargetRepresentation(
         | { readonly [k: string]: unknown }
         | undefined,
     getCost: (level) => getSurfaceLevelCost({ resolution: levelGrids[level] }),
-    getMemory: () => getTargetLodMemory(_props.structure),
+    getMemory: () => getListLodMemory(_props, drawn?.targetMapping),
     getFinest: (id) => leveled.get(id)?.finest ?? levelCount - 1,
     async update(changed, added, runtime) {
       const list = drawn;
@@ -407,7 +408,7 @@ export function ParticleTargetRepresentation(
       told();
     },
     run: (turn) => serialize(Task.create('ParticleTargetRepresentation levels', (runtime) => turn(runtime))).run(),
-    getMemory: () => getTargetLodMemory(_props.structure),
+    getMemory: () => getListLodMemory(_props, drawn?.targetMapping),
     isLive: () => !destroyed && !!drawn,
   });
 
@@ -684,13 +685,14 @@ export function ParticleTargetRepresentation(
           : particles === _particles
             ? _theme
             : getSlotsTheme(_theme, particles);
-        const before = slots;
+        // of a context lost since: nothing of it is drawn, or kept, by this one
+        const before = slots?.graphics === graphics ? slots : undefined;
         if (!before || !(await before.update({ graphics, runtime }, particles, theme, _props, false))) {
           // another beside what is drawn (that store or the visuals), which draws till this one's objects do
           const made = createSlots();
           makingSlots = made;
           try {
-            await made.update({ graphics, runtime }, particles, theme, _props);
+            await made.update({ graphics, runtime }, particles, theme, _props, true, before);
           } catch (e) {
             made.destroy();
             throw e;
@@ -754,7 +756,14 @@ export function ParticleTargetRepresentation(
 
         // Grouping by target id is computed once per particle list and cached on it.
         const groups = getParticleTargetGroups(particles);
-        const targetProps = createParticleTargetPropsProvider(_props, getTargetLodFirst(_props, targets));
+        const lodFirst = getTargetLodFirst(_props, targets);
+        const list = particles;
+        const volumeLod = getVolumeTargetLod(_props, targets, () => getMaxParticleRadius(list));
+        // a GPU surface's levels drawn by one member, but with colors by vertex (a surface's own)
+        const isResident = !/vertex/i.test(_theme.color.granularity);
+        // of a volume then as a mesh: no level of a volume's is a visual of its own
+        const shownProps = isResident ? _props : { ..._props, volume: { ..._props.volume, tryUseGpu: false } };
+        const targetProps = createParticleTargetPropsProvider(shownProps, lodFirst, volumeLod);
 
         const instanced: { targetId: number; target: ParticleTarget; indices: OrderedSet<number> }[] = [];
 
@@ -777,12 +786,12 @@ export function ParticleTargetRepresentation(
         const levelProps = new Map<ParticleTargetProps, ParticleTargetProps[] | undefined>();
         const getLevels = (target: ParticleTarget, props: ParticleTargetProps) => {
           const choice = getTargetGeometryChoice(target, props, graphics);
-          if (!isGpuSurfaceChoice(choice)) return undefined;
+          if (target.kind === 'volume' || !isGpuSurfaceChoice(choice)) return undefined;
           let levels = levelProps.get(props);
           if (!levels && !levelProps.has(props)) {
-            levels = getSurfaceTargetGpuLevels(props as unknown as GaussianSurfaceTargetProps) as
-              | ParticleTargetProps[]
-              | undefined;
+            // a visual a level here: none past its grids (`lodSlots`), a list's volumes are meshes then
+            const own = { ...(props as unknown as GaussianSurfaceTargetProps), lodSlots: undefined };
+            levels = getSurfaceTargetGpuLevels(own) as ParticleTargetProps[] | undefined;
             levelProps.set(props, levels);
           }
           return levels;
@@ -823,8 +832,12 @@ export function ParticleTargetRepresentation(
           return all;
         };
         let count = 1;
-        // a GPU surface's levels drawn by one member, but with colors by vertex (a surface's own)
-        const isResident = !/vertex/i.test(_theme.color.granularity);
+        /** whether `target` is drawn by one member of all its levels */
+        const isLeveled = (target: ParticleTarget, props: ParticleTargetProps) => {
+          if (!isResident) return false;
+          if (target.kind !== 'volume') return !!getLevels(target, props);
+          return !!props.lodTolerance && isGpuSurfaceChoice(getTargetGeometryChoice(target, props, graphics));
+        };
         const residents = new Set<number>();
         for (const { target } of instanced) {
           if (isResident) break;
@@ -869,13 +882,14 @@ export function ParticleTargetRepresentation(
         let newSurfaces = 0;
         for (const { targetId, target } of instanced) {
           if (targetVisuals.get(targetId)?.renderObject?.type === 'texture-mesh') continue;
-          if (getLevels(target, targetProps(target))) newSurfaces += 1;
+          const props = targetProps(target);
+          if (isLeveled(target, props) || getLevels(target, props)) newSurfaces += 1;
         }
         if (newSurfaces > 1) releaseExpected = expectVertexArenaSurfaces(graphics!.compute!, newSurfaces);
 
         for (const { targetId, target, indices } of instanced) {
           const base = targetProps(target);
-          let ofGpu = isResident && getLevels(target, base) ? resident.add(targetId, target, base) : undefined;
+          let ofGpu = isLeveled(target, base) ? resident.add(targetId, target, base) : undefined;
           // culled on the GPU whatever the count but where set off: all its data is there, and its levels' wants read
           // back (`MergedWants.drawn`), not searched for
           if (ofGpu?.gpuCulling === 'auto') ofGpu = { ...ofGpu, gpuCulling: true };
@@ -1040,7 +1054,6 @@ export function ParticleTargetRepresentation(
    */
   async function updateExpanded(runtime: RuntimeContext, list: ParticleList) {
     drawn = list;
-    const targetProps = createParticleTargetPropsProvider(_props);
     const present = new Set<number>();
     const entries: { visual: TargetVisual; renderObject: GraphicsRenderObject }[] = [];
     const expandedObjects: GraphicsRenderObject[] = [];
@@ -1055,6 +1068,8 @@ export function ParticleTargetRepresentation(
     ) => {
       const groups = getParticleTargetGroups(leaves);
       const targets = leaves.targetMapping;
+      const volumeLod = targets && getVolumeTargetLod(_props, targets, () => getMaxParticleRadius(leaves));
+      const targetProps = createParticleTargetPropsProvider(_props, undefined, volumeLod);
       for (let g = 0; g < groups.targetIds.length; g++) {
         // destroyed while a surface was awaited: no visual made that nothing destroys
         if (destroyed) return;

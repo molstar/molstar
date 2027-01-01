@@ -36,6 +36,7 @@ import * as hiZ from '../compute/hi-z.js';
 import * as activeVoxels from '../webgl/compute/marching-cubes/active-voxels.js';
 import * as isosurface from '../webgl/compute/marching-cubes/isosurface.js';
 import * as computeUtil from '../compute/util.js';
+import * as volumeLevels from '../renderable/direct-volume-levels.js';
 import type { RenderableSchema } from '../renderable/schema.js';
 import * as graphicsShaderCode from '../shader-code.js';
 import type { ShaderCode } from '../shader-code.js';
@@ -94,6 +95,7 @@ export const ComputeShaders: [name: string, shaderCode: ShaderCode, schema: Rend
   ['active-voxels', activeVoxels.ActiveVoxelsShaderCode, activeVoxels.ActiveVoxelsSchema],
   ['isosurface', isosurface.IsosurfaceShaderCode, isosurface.IsosurfaceSchema],
   ['copy', computeUtil.CopyShaderCode, computeUtil.CopySchema],
+  ['volume-levels', volumeLevels.VolumeLevelsShaderCode, volumeLevels.VolumeLevelsSchema],
   ['tone-mapping', toneMapping.ToneMappingShaderCode, toneMapping.ToneMappingSchema],
 ];
 
@@ -133,6 +135,7 @@ export const ShaderModules: { [path: string]: object } = {
   'gl/webgl/compute/marching-cubes/active-voxels.ts': activeVoxels,
   'gl/webgl/compute/marching-cubes/isosurface.ts': isosurface,
   'gl/compute/util.ts': computeUtil,
+  'gl/renderable/direct-volume-levels.ts': volumeLevels,
   'gl/shader-code.ts': graphicsShaderCode,
 };
 

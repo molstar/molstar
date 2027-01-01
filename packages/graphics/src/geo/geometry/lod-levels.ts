@@ -6,6 +6,7 @@
 
 import { ParamDefinition as PD } from '@molstar/core/util/param-definition';
 import { BaseGeometry } from './base.js';
+import type { LodCover } from './lod-cover.js';
 import { type LodFadeBy, type LodFadeMode, LodNominalRadius } from '../../gl/lod-pixels.js';
 
 /**
@@ -96,6 +97,10 @@ export type LodLevelsValue = [
   readonly base?: number;
   /** the dimension of the items' layout its strides and scales are by (`getDimensionStrides`), none for the chain's own */
   readonly dimension?: number;
+  /** what its items cover by level (`LodCover`), none for the items' volume kept */
+  readonly cover?: LodCover;
+  /** whether the scales are by `cover`: of items of one size; those of several are none of them as large as the largest */
+  readonly covering?: boolean;
   /**
    * the size factor its strides are adjusted for (`getLodLevelsValue`): what a member's levels are compared to, not the
    * size factor uniform (a merged units visual's shared values: written by its first segment's update)
@@ -161,7 +166,11 @@ export function getLodPixelBoundary(level: LodLevels[0], pixelSize: number, radi
  * `base`, a coarse read), each level drawn as its stride of the whole is, a level finer than `base` as the first one
  * that is not (its scale; its items all, its stride 1). Its levels' ranges as the whole's: a coarse member merges with
  * whole ones (`getMergeKey` compares the ranges), its own counts, scales and strides by member. `dimension`: the
- * strides and scales by the items' layout (`getDimensionStrides`, `getDimensionScale`), the ranges as without
+ * strides and scales by the items' layout (`getDimensionStrides`, `getDimensionScale`), the ranges as without. `cover`,
+ * where `covering`: the scales as measured in place of the layout's, times the levels' overcover (of a whole alone, not
+ * of a `base`), and the ranges by them: a level of larger items from farther away. The strides then whatever the size
+ * factor, whose items are measured as large as they are: small ones' longer strides, for the size of large ones, would
+ * be balls of many pixels
  */
 export function getLodLevelsValue(
   prop: LodLevels,
@@ -171,14 +180,19 @@ export function getLodLevelsValue(
   radius: number,
   base = 1,
   dimension?: number,
+  cover?: LodCover,
+  covering = true,
 ): LodLevelsValue {
   const pixel = pixelSize > 0;
   const d = dimension === undefined ? undefined : clampDimension(dimension);
-  const strides = d === undefined ? getNestedStrides(prop, sizeFactor) : getDimensionStrides(prop, sizeFactor, d);
+  const measured = covering && base <= 1 ? cover : undefined;
+  const strideFactor = measured ? 1 : sizeFactor;
+  const strides = d === undefined ? getNestedStrides(prop, strideFactor) : getDimensionStrides(prop, strideFactor, d);
   // a level from where the finer level's spheres of the whole (its stride unclamped, its scale and the size factor) are
   // the pixel size across
-  const ranges = pixel ? getLodPixelRanges(prop, strides, sizeFactor, pixelSize, radius, d) : undefined;
   base = Math.max(1, base);
+  const scales = measured?.getScales(strides, radius * sizeFactor).map((s, i) => s * getLevelOvercover(prop[i]));
+  const ranges = pixel ? getLodPixelRanges(prop, strides, sizeFactor, pixelSize, radius, d, scales) : undefined;
   const whole = count * base;
   // the scale of a level finer than `base`: the first not finer's, else the coarsest's
   let coarse = strides.findIndex((s) => s >= base);
@@ -189,8 +203,9 @@ export function getLodLevelsValue(
     const scaleOf = prop[strides[i] >= base ? i : coarse];
     // by a dimension one sphere for the items the level draws one of (its stride of the coarse ones), not the stride
     // asked for; its overcover by that count among the levels' (`getKeptOvercover`)
-    const scale =
-      d === undefined
+    const scale = scales
+      ? scales[i]
+      : d === undefined
         ? Math.pow(Math.min(whole, of), 1 / scaleOf.scaleBias)
         : getKeptOvercover(prop, strides, stride * base) * Math.pow(Math.min(whole, stride * base), 1 / d);
     return [
@@ -204,6 +219,7 @@ export function getLodLevelsValue(
   const extra = {
     ...(base > 1 ? { base } : undefined),
     ...(d === undefined ? undefined : { dimension: d }),
+    ...(cover ? { cover, covering } : undefined),
     sizeFactor,
   };
   return pixel ? Object.assign(value, { pixelSize, radius }, extra) : Object.assign(value, extra);
@@ -212,8 +228,8 @@ export function getLodLevelsValue(
 /**
  * The levels' ranges (Å a pixel covers): level `i` from where its error, the diameter of the finer level's spheres,
  * `2 r sizeFactor s_{i−1}`, `s` the scale of a level of the whole (its stride unclamped by the count: a target's ranges
- * are its layout's, not its size's, so targets of one layout merge), is the pixel size, never before a finer level's.
- * A level whose start is the next's draws nothing (a stride the size factor made the finer one's)
+ * are its layout's, not its size's, so targets of one layout merge) or as measured (`scales`), is the pixel size, never
+ * before a finer level's. A level whose start is the next's draws nothing (a stride the size factor made the finer one's)
  */
 function getLodPixelRanges(
   prop: LodLevels,
@@ -222,11 +238,14 @@ function getLodPixelRanges(
   pixelSize: number,
   radius: number,
   d: number | undefined,
+  scales?: readonly number[],
 ) {
   const scale = (i: number) =>
-    d === undefined
-      ? Math.pow(strides[i], 1 / prop[i].scaleBias)
-      : getKeptOvercover(prop, strides, strides[i]) * Math.pow(strides[i], 1 / d);
+    scales
+      ? scales[i]
+      : d === undefined
+        ? Math.pow(strides[i], 1 / prop[i].scaleBias)
+        : getKeptOvercover(prop, strides, strides[i]) * Math.pow(strides[i], 1 / d);
   const errors = prop.map((_, i) => (i === 0 ? 0 : 2 * radius * sizeFactor * scale(i - 1)));
   // each level from its own distance: where the finer level's spheres are `pixelSize` across (`error ≤ pixelSize · y`),
   // never before a finer level's; not snapped to shared boundaries, which would hold a finer level up to a boundary's
@@ -450,7 +469,7 @@ export function getLodSticksLevelsValue(
  * the levels' value (empty without levels). The items keep their order: a level draws every stride-th. `radius`: the
  * sphere radius the pixel boundaries assume (`getLodPixelBoundary`); `base`: the items every `base`-th of a whole's
  * (`getLodLevelsValue`); `dimension`: their layout's, the strides and scales by it (`getDimensionStrides`), compact
- * by default
+ * by default; `cover`: what they cover, the scales by it where `covering`
  */
 export function getLodPixelLevelsValue(
   count: number,
@@ -460,6 +479,8 @@ export function getLodPixelLevelsValue(
   base = 1,
   dimension: number = LodCompactDimension,
   chain?: LodChain,
+  cover?: LodCover,
+  covering = true,
 ): LodLevelsValue {
   if (chain?.balls && pixelSize > 0) {
     const { balls, ballsUntil = LodBallsUntil, bare, strideStep, overcover } = chain;
@@ -471,7 +492,7 @@ export function getLodPixelLevelsValue(
   }
   const lodLevels = getLodPixelLevels(pixelSize, chain);
   if (lodLevels.length > 0) {
-    const value = getLodLevelsValue(lodLevels, sizeFactor, count, pixelSize, radius, base, dimension);
+    const value = getLodLevelsValue(lodLevels, sizeFactor, count, pixelSize, radius, base, dimension, cover, covering);
     const strideStep = chain?.strideStep ?? LodChainDefaults.strideStep;
     const overcover = chain?.overcover ?? LodChainDefaults.overcover;
     // the chain kept with the value: an update compares it (as the pixel size)
@@ -481,6 +502,10 @@ export function getLodPixelLevelsValue(
   }
   // none, its base and dimension kept (coarse sites, every `base`-th of a whole): levels on again are of the whole still
   const d = clampDimension(dimension);
-  if (base <= 1 && d === LodCompactDimension) return [];
-  return Object.assign([], { ...(base > 1 ? { base } : undefined), dimension: d });
+  if (base <= 1 && d === LodCompactDimension && !cover) return [];
+  return Object.assign([], {
+    ...(base > 1 ? { base } : undefined),
+    dimension: d,
+    ...(cover ? { cover } : undefined),
+  });
 }

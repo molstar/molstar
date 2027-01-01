@@ -58,6 +58,10 @@ describe('merged signatures', () => {
     expect(of('texture-mesh', AutoItemClass.members)).toEqual([[true, false]]);
     const [s] = withMergedSignatures([textureMesh(true)], { gpuCulling: true }, undefined, true);
     expect(getSignatureKey({ ...s, itemClasses: true })).not.toBe(getSignatureKey(s));
+    // surfaces whose levels are made as a view wants them: another program, of culled objects only
+    expect(getSignatureKey({ ...s, isoClasses: true })).not.toBe(getSignatureKey(s));
+    const unculled = { ...s, gpuCulled: false };
+    expect(getSignatureKey({ ...unculled, isoClasses: true })).toBe(getSignatureKey(unculled));
   });
 
   it('give smoothed layers their per-vertex type whatever the theme prefers, as the layers smooth', () => {

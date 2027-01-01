@@ -71,6 +71,10 @@ export const apply_light_color = `
     // by the room around the scene where there is one, else the same from everywhere
     #if defined(dEnvironment_diffuse) || defined(dEnvironment_mirrored)
         vec3 ambient = uAmbientColor * environmentLight(-normal);
+        #ifdef dLevels
+            // (the first is the mean over all directions)
+            ambient = mix(uAmbientColor * uEnvironmentLight[0], ambient, shownDetail);
+        #endif
     #else
         vec3 ambient = uAmbientColor;
     #endif
@@ -85,8 +89,15 @@ export const apply_light_color = `
             directLight.direction = uLightDirection[i];
             directLight.color = uLightColor[i] * PI; // * PI for punctual light
 
-            celDiffuse = RECIPROCAL_PI * max(dot(geometry.normal, directLight.direction), 0.0) * (1.0 - metalness);
-            celSpecular = luminance(saturate(dot(geometry.normal, directLight.direction)) * BRDF_GGX(directLight.direction, geometry.viewDir, geometry.normal, physicalMaterial.specularColor, physicalMaterial.specularF90, roughness));
+            float celCosine = saturate(dot(geometry.normal, directLight.direction));
+            #ifdef dLevels
+                celCosine *= shownDetail;
+            #endif
+            celSpecular = luminance(celCosine * BRDF_GGX(directLight.direction, geometry.viewDir, geometry.normal, physicalMaterial.specularColor, physicalMaterial.specularF90, roughness));
+            #ifdef dLevels
+                celCosine += MeanCosine * (1.0 - shownDetail);
+            #endif
+            celDiffuse = RECIPROCAL_PI * celCosine * (1.0 - metalness);
 
             celIntensity = celDiffuse + celSpecular;
             celIntensity = ceil(celIntensity * uCelSteps) / uCelSteps;

@@ -211,6 +211,11 @@ function getTypeSize(type: TextureType): number {
 
 const NullTextures = new WeakSet<Texture>();
 
+/** The bytes of a texture of `byteCount` with its mip levels, each half the one before along every axis */
+export function getMipmapByteCount(byteCount: number, is3d: boolean): number {
+  return Math.round(byteCount * (is3d ? 8 / 7 : 4 / 3));
+}
+
 export function isNullTexture(texture: Texture) {
   return NullTextures.has(texture);
 }

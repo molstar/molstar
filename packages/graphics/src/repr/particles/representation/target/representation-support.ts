@@ -40,6 +40,7 @@ import {
   ParticleTargetRepresentationParams,
   type ParticleTargetRepresentationProps,
 } from './common.js';
+import { getTargetKinds } from './params.js';
 import { getTargetGeometryChoice, getTargetGeometryUtils, isFarOnlyTarget, isGpuSurfaceChoice } from './geometry.js';
 import { hasSurfaceTargetGpuLevels } from './surface-gpu-levels.js';
 import { getTargetGpuCulling, isPosesGeometry } from './particle-transform.js';
@@ -114,6 +115,8 @@ function computeParticleTargetSignatures(
   };
   const targetProps = createParticleTargetPropsProvider(props);
   const uniformSize = ctx.size.types.length === 1 && ctx.size.types[0] === 'uniform';
+  // with colors by vertex no surface's levels are made on the GPU, a volume's isosurface is a mesh
+  const isByVertex = ctx.color.types.some((t) => /vertex/i.test(t));
   // per geometry type: the signatures, the objects (a target each), their particles, and those of the least and the most
   const byType = new Map<
     string,
@@ -136,7 +139,11 @@ function computeParticleTargetSignatures(
     if (!target || count === 0) continue;
     const baseProps = targetProps(target);
     // marking is per particle (see `createTargetVisual`)
-    const tProps = { ...baseProps, instanceGranularity: true };
+    const tProps = {
+      ...baseProps,
+      instanceGranularity: true,
+      ...(target.kind === 'volume' && isByVertex ? { tryUseGpu: false } : {}),
+    } as ParticleTargetProps;
     const choice = getTargetGeometryChoice(target, tProps, ctx.graphics);
     const size: SignatureContext['size'] =
       choice === 'volume-dot-spheres' || choice === 'volume-dot-mesh'
@@ -185,7 +192,7 @@ function computeParticleTargetSignatures(
     // a surface made on the GPU in levels (`createResidentSurfaceLevels`): drawn by class, culled there whatever its count
     const isResident =
       isGpuSurfaceChoice(choice) &&
-      !ctx.color.types.some((t) => /vertex/i.test(t)) &&
+      !isByVertex &&
       hasSurfaceTargetGpuLevels(tProps as { lodTolerance?: number; tryUseGpu?: boolean });
     const memoKey = `${choice}|${shapeKind}|${size.types.join()}|${visualDefines ? JSON.stringify(visualDefines) : ''}`;
     let byKey = memo.get(baseProps);
@@ -260,13 +267,7 @@ const ParticleTargetParamsByKinds = new Map<number, typeof ParticleTargetReprese
 
 export function getParticleTargetParams(ctx: RepresentationContext, particles: ParticleList | undefined) {
   if (!particles?.targetMapping?.size) return ParticleTargetRepresentationParams;
-  let kinds = 0;
-  for (const target of particles.targetMapping.values()) {
-    if (target.kind === 'structure' || target.kind === 'sites') kinds |= 1;
-    else if (target.kind === 'volume') kinds |= 2;
-    else if (target.kind === 'shape') kinds |= 4;
-    if (kinds === 7) break;
-  }
+  const kinds = getTargetKinds(particles.targetMapping);
   let params = ParticleTargetParamsByKinds.get(kinds);
   if (!params) {
     params = PD.clone(ParticleTargetRepresentationParams);

@@ -7,6 +7,7 @@
  */
 
 import { Grid, Volume } from '@molstar/model/model/volume';
+import type { RuntimeContext } from '@molstar/core/task';
 import type { Loci } from '@molstar/model/model/loci';
 import { equalEps } from '@molstar/core/math/linear-algebra/3d/common';
 import { Vec3 } from '@molstar/core/math/linear-algebra/3d/vec3';
@@ -302,6 +303,22 @@ export function getStridedGrid(cells: Tensor): { data: ArrayLike<number>; sx: nu
  * `createVolumeTexture3d`), of a brick's cells and the next cell along each axis, times 255 and rounded outwards
  */
 export function createVolumeBrickRange(volume: Volume): BrickRange {
+  const { addLayer, getRange } = createBrickRangeReader(volume);
+  for (let z = 0, nz = volume.grid.cells.space.dimensions[2]; z < nz; ++z) addLayer(z);
+  return getRange();
+}
+
+/** As `createVolumeBrickRange`, yielding between layers */
+export async function readVolumeBrickRange(runtime: RuntimeContext, volume: Volume): Promise<BrickRange> {
+  const { addLayer, getRange } = createBrickRangeReader(volume);
+  for (let z = 0, nz = volume.grid.cells.space.dimensions[2]; z < nz; ++z) {
+    addLayer(z);
+    if (runtime.shouldUpdate) await runtime.update({ message: 'Reading volume bricks', current: z + 1, max: nz });
+  }
+  return getRange();
+}
+
+function createBrickRangeReader(volume: Volume) {
   const {
     cells,
     stats: { max, min },
@@ -319,7 +336,7 @@ export function createVolumeBrickRange(volume: Volume): BrickRange {
   const lows = new Float64Array(count).fill(Infinity);
   const highs = new Float64Array(count).fill(-Infinity);
 
-  for (let z = 0; z < nz; ++z) {
+  const addLayer = (z: number) => {
     const ez = z > 0 && z % BrickSize === 0;
     for (let y = 0; y < ny; ++y) {
       const ey = y > 0 && y % BrickSize === 0;
@@ -354,16 +371,41 @@ export function createVolumeBrickRange(volume: Volume): BrickRange {
         }
       }
     }
-  }
+  };
 
-  const scale = max > min ? 255 / (max - min) : 0;
-  const array = new Uint8Array(count * 2);
-  for (let b = 0; b < count; ++b) {
-    // a little wider than the values: half-float data rounds
-    array[2 * b] = clamp(Math.floor(Math.fround((lows[b] - min) * scale) - 0.01), 0, 255);
-    array[2 * b + 1] = clamp(Math.ceil(Math.fround((highs[b] - min) * scale) + 0.01), 0, 255);
+  const getRange = (): BrickRange => {
+    const scale = max > min ? 255 / (max - min) : 0;
+    const array = new Uint8Array(count * 2);
+    for (let b = 0; b < count; ++b) {
+      // a little wider than the values: half-float data rounds
+      array[2 * b] = clamp(Math.floor(Math.fround((lows[b] - min) * scale) - 0.01), 0, 255);
+      array[2 * b + 1] = clamp(Math.ceil(Math.fround((highs[b] - min) * scale) + 0.01), 0, 255);
+    }
+    return { array, dim: Vec3.create(bx, by, bz) };
+  };
+  return { addLayer, getRange };
+}
+
+/**
+ * `grid` of about `maxCells` cells (more of one thinner than it is coarsened: an axis keeps a cell), each the value of
+ * one at its middle, over the same extent: a placeholder of it (as noisy as the grid, so that a transfer function shows as much of it), made in milliseconds
+ */
+export function createCoarseGrid(grid: Grid, maxCells: number): Grid {
+  const { space, data } = grid.cells;
+  const size = space.dimensions as Vec3;
+  const factor = Math.cbrt((size[0] * size[1] * size[2]) / maxCells);
+  const [nx, ny, nz] = size.map((n) => Math.max(1, Math.min(n, Math.round(n / factor))));
+  const coarse = Tensor.Space([nx, ny, nz], [2, 1, 0], Float32Array);
+  const values = coarse.create();
+  const cellAt = (i: number, n: number, axis: number) => Math.floor(((i + 0.5) * size[axis]) / n);
+  for (let z = 0, i = 0; z < nz; ++z) {
+    const cz = cellAt(z, nz, 2);
+    for (let y = 0; y < ny; ++y) {
+      const cy = cellAt(y, ny, 1);
+      for (let x = 0; x < nx; ++x, ++i) values[i] = data[space.dataOffset(cellAt(x, nx, 0), cy, cz)];
+    }
   }
-  return { array, dim: Vec3.create(bx, by, bz) };
+  return { ...grid, cells: Tensor.create(coarse, values) };
 }
 
 /**

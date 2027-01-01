@@ -141,6 +141,7 @@ function getRandomOffsetFromBasis({ x, y, z, maxScale }: Basis): Vec3 {
   return offset;
 }
 
+/** `isCoverKept`: the levels' dots as large as covers as much of a view as all do (`LodCover`), else by their volume */
 export function createVolumeSphereImpostor(
   ctx: VisualContext,
   volume: Volume,
@@ -148,6 +149,7 @@ export function createVolumeSphereImpostor(
   theme: Theme,
   props: VolumeSphereProps,
   spheres?: Spheres,
+  isCoverKept = true,
 ): Spheres {
   const {
     cells: { space, data },
@@ -221,7 +223,7 @@ export function createVolumeSphereImpostor(
     }
   }
 
-  const s = builder.getSpheres();
+  const s = builder.getSpheres(undefined, undefined, isCoverKept && useMortonOrder);
   s.setBoundingSphere(
     Grid.getIsosurfaceBoundingSphere(
       volume.grid,

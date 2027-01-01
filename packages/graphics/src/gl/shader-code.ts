@@ -98,6 +98,15 @@ function ignoreDefineImage(name: string, variant: string, defines: ShaderDefines
   return ignoreDefineUnlit(name, variant, defines);
 }
 
+function ignoreDefineVolume(name: string, variant: string, defines: ShaderDefines): boolean {
+  // the coarser levels are of what blends or sums opacities, not of what looks for a sample
+  if (name === 'dLevels') {
+    const mode = defines.dRenderMode?.ref.value;
+    return !variant.startsWith('color') || mode === 'maximum' || mode === 'attenuated';
+  }
+  return ignoreDefine(name, variant, defines);
+}
+
 export const PointsShaderCode = ShaderCode('points', { drawBuffers: 'optional' }, ignoreDefineUnlit, QuadItems);
 export const GaussianSplatsShaderCode = ShaderCode(
   'gaussian-splats',
@@ -139,6 +148,6 @@ export const MeshShaderCode = ShaderCode(
 export const DirectVolumeShaderCode = ShaderCode(
   'direct-volume',
   { fragDepth: 'optional', drawBuffers: 'optional' },
-  ignoreDefine,
+  ignoreDefineVolume,
 );
 export const ImageShaderCode = ShaderCode('image', { drawBuffers: 'optional' }, ignoreDefineImage);

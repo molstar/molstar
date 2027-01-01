@@ -28,6 +28,7 @@ export function create(options = []) {
     }
     return adapter;
   };
-  Object.defineProperty(gpu, 'requestAdapter', { value: requestAdapter });
+  // configurable: the tests' helper wraps it again (`keepWebGPUInstances`)
+  Object.defineProperty(gpu, 'requestAdapter', { value: requestAdapter, configurable: true });
   return gpu;
 }

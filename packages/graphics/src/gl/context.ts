@@ -496,6 +496,8 @@ export interface GraphicsContext {
    */
   prepareClear?: (target: TargetDescriptor, values: ClearValues) => void;
   endRenderPass: () => void;
+  /** The attachment formats of the open render pass's target (`describeTarget`) */
+  getRenderPassTarget: () => TargetDescriptor;
   /** Whether the target of the open render pass has a stencil buffer */
   hasRenderPassStencil: () => boolean;
 

@@ -5,9 +5,11 @@
  * @author David Sehnal <david.sehnal@gmail.com>
  */
 
+import type { RenderCamera } from './camera.js';
 import { MaxCullLevels, type OcclusionPyramid } from './compute/cell-cull.js';
 import type { MergedRasterInput, MergedRasterParams } from './renderable/merged-culler.js';
 import type { KernelRequest, StorageBuffer } from './compute.js';
+import type { PipelineRequest } from './context.js';
 import type { RenderableValues, Values, RenderableSchema, BaseValues } from './renderable/schema.js';
 import type {
   ComputeRenderItem,
@@ -100,6 +102,11 @@ const CellByInstanceMax = 4096;
  * larger cell's levels by their random factors take more draw entries than the cell whole nearly always, rolled back
  */
 const SpreadCellPerLevel = 4;
+/**
+ * Up to as many instances an object of ranges is drawn at every level while its item is older than its values
+ * (`keepUntilUpdate`): about as much as all of them close up. Of 100,000 it would be billions of triangles
+ */
+const EveryLevelInstances = 64;
 
 const cutSphere = Sphere3D();
 const cutCenter = Vec3();
@@ -304,6 +311,20 @@ export namespace RenderableState {
   }
 }
 
+/** Coarser levels an object is drawn by where a view wants them, with a program of their own (`direct-volume-levels.ts`) */
+export interface ViewLevels {
+  /**
+   * For `camera`'s view, drawn at `scale` of its resolution: makes the levels it wants, no pass open; where not
+   * `isDrawing` (preparing) has what makes and draws them compiled. Whether a pass was drawn
+   */
+  prepare(camera: RenderCamera, groupView: Mat4, scale: number, isDrawing: boolean): boolean;
+  /**
+   * Selects the program for the view prepared, with the levels or without, of the pass whose pipelines `getRequests`
+   * tells for the one selected: the other meanwhile where it is being compiled, which this asks for
+   */
+  selectProgram(getRequests: () => readonly PipelineRequest[]): void;
+}
+
 export interface Renderable<T extends RenderableValues> {
   readonly id: number;
   readonly materialId: number;
@@ -362,6 +383,8 @@ export interface Renderable<T extends RenderableValues> {
   getDrawnLists?: () => readonly MultiDrawBaseData[] | undefined;
   /** a merged object's: the level each of its members draws, its lists' theirs together */
   readonly drawnSegments?: DrawnSegments;
+  /** of a direct volume: its coarser levels, as a view wants them */
+  readonly viewLevels?: ViewLevels;
   /** the kernels its culling on the GPU dispatches (`prepareCull`), compiled ahead by preparing (`Renderer.collect`) */
   readonly cullKernels?: readonly KernelRequest[];
   /**
@@ -451,12 +474,18 @@ export interface Renderable<T extends RenderableValues> {
    * filled where none is cut
    */
   readonly cutsCopies?: (cut: InstanceCut) => boolean;
+  /**
+   * Draws the instances that the near plane or a clip object may cut, told apart by the GPU's cull: what a
+   * solid-interior cap draws in place of all drawn; `second` those the second phase found (`renderSecond`). Undefined
+   * while the GPU does not cull the object
+   */
+  readonly renderCut?: (variant: GraphicsRenderVariant, globals: GlobalBindings, second: boolean) => void;
   /** The bounding spheres of the objects drawn together (merged render objects), unscaled; none where not known */
   getSegmentSpheres?: () => readonly Sphere3D[];
   /**
    * Draws a solid-interior cap's instances: of the listed objects of those drawn together (`getSegmentSpheres`,
    * ascending indices; all where none is listed) those its surface `cut` cuts, each at its level. Undefined while the
-   * GPU culls the object: its caps are then of all it draws (`render`, `renderSecond`)
+   * GPU culls the object: its caps are then of what the cull told apart (`renderCut`)
    */
   readonly renderSegments?: (
     variant: GraphicsRenderVariant,
@@ -1763,7 +1792,7 @@ export function createSegmentedMdbList(): SegmentedMdbList {
     const sf = exact && levelsSpread && spreads ? spreads() : undefined;
     const byPart = hasLevelBandByPart(lodLevels);
     // a member's own grid: its slots' instances (`MemberGrid.order`), else the slots are the instances
-    const order = own && !clipObjects ? own.order : undefined;
+    const order = own?.order;
     const cutInstance = (slot: number) => {
       const k = order ? order[slot] : slot;
       const i = k * 4;
@@ -1806,33 +1835,37 @@ export function createSegmentedMdbList(): SegmentedMdbList {
         emit(list[0], first, offset, drawCount, 1, instanceBase + k);
       }
     };
-    // the near plane's cut in a grid: by its batches and cells (their spheres hold their instances', which are
-    // consecutive), those at the plane (`inView`: and in the frustum); every level's object of a list walks its
-    // copies; a grid not built yet (a member culled on the GPU keeps its pending one) holds no batches: every instance
-    const grid = clipObjects ? undefined : (own?.grid ?? (hasInstanceCells(values) ? getCullGrid(values) : undefined));
+    /** whether the surface may cut an instance in the sphere (a batch's, a cell's) that is drawn */
+    const cutsWithin = (x: number, y: number, z: number, r: number) => {
+      if (clipObjects) {
+        Vec3.set(cutSphere.center, x, y, z);
+        cutSphere.radius = r;
+        if (!Clip.canIntersectSphere(clipObjects, clipIndex, cutSphere)) return false;
+      } else {
+        const d = px * x + py * y + pz * z + pw;
+        if (d - r >= distance || d + r < distance) return false;
+      }
+      return !inView || intersectsCullFrustum(x, y, z, r);
+    };
+    // the cut in a grid: by its batches and cells (their spheres hold their instances', which are consecutive), those
+    // at the surface (`inView`: and in the frustum); every level's object of a list walks its copies; a grid not built
+    // yet (a member culled on the GPU keeps its pending one) holds no batches: every instance
+    const grid = own?.grid ?? (hasInstanceCells(values) ? getCullGrid(values) : undefined);
     if (grid && grid.batchCount > 0) {
       const { cellOffsets, cellSpheres, batchOffsets, batchSpheres, batchCount } = grid;
       for (let b = 0; b < batchCount; ++b) {
         const cBegin = batchOffsets[b];
         const cEnd = batchOffsets[b + 1];
         if (cEnd === cBegin) continue;
-        const bx = batchSpheres[b * 4];
-        const by = batchSpheres[b * 4 + 1];
-        const bz = batchSpheres[b * 4 + 2];
-        const br = batchSpheres[b * 4 + 3];
-        const bd = px * bx + py * by + pz * bz + pw;
-        if (bd - br >= distance || bd + br < distance || (inView && !intersectsCullFrustum(bx, by, bz, br))) continue;
+        const o = b * 4;
+        if (!cutsWithin(batchSpheres[o], batchSpheres[o + 1], batchSpheres[o + 2], batchSpheres[o + 3])) continue;
         for (let c = cBegin; c < cEnd; ++c) {
           const begin = cellOffsets[c];
           const end = cellOffsets[c + 1];
           if (end === begin) continue;
           if (cEnd - cBegin > 1) {
-            const x = cellSpheres[c * 4];
-            const y = cellSpheres[c * 4 + 1];
-            const z = cellSpheres[c * 4 + 2];
-            const r = cellSpheres[c * 4 + 3];
-            const d = px * x + py * y + pz * z + pw;
-            if (d - r >= distance || d + r < distance || (inView && !intersectsCullFrustum(x, y, z, r))) continue;
+            const e = c * 4;
+            if (!cutsWithin(cellSpheres[e], cellSpheres[e + 1], cellSpheres[e + 2], cellSpheres[e + 3])) continue;
           }
           for (let k = begin; k < end; ++k) cutInstance(k);
         }
@@ -2265,9 +2298,23 @@ export function createRenderable<T extends GraphicsRenderableValues>(
   const itemVersions = itemCells.map(() => -1);
   /** whether its levels then were ranges of its indices */
   let itemRanges = false;
+  /** the counts and levels then, of a list for its buffers while its values are newer (`keepUntilUpdate`) */
+  const itemValues = {
+    ...cullValues,
+    drawCount: ValueCell.create(0),
+    instanceCount: ValueCell.create(0),
+    lodLevels: ValueCell.create<unknown>(undefined),
+  } satisfies CullValues;
+  /** whether few enough instances to draw at every level (`EveryLevelInstances`), or none told apart by cells */
+  let isEveryLevel = false;
   function setItemValues() {
     for (let i = 0, il = itemCells.length; i < il; ++i) itemVersions[i] = itemCells[i]?.ref.version ?? -1;
     itemRanges = hasLevelRanges();
+    if (!itemRanges) return;
+    isEveryLevel = cullValues.instanceCount.ref.value <= EveryLevelInstances || !hasInstanceCells(cullValues);
+    ValueCell.updateIfChanged(itemValues.drawCount, cullValues.drawCount.ref.value);
+    ValueCell.updateIfChanged(itemValues.instanceCount, cullValues.instanceCount.ref.value);
+    ValueCell.updateIfChanged(itemValues.lodLevels, cullValues.lodLevels!.ref.value);
   }
   setItemValues();
   function isItemCurrent() {
@@ -2278,11 +2325,20 @@ export function createRenderable<T extends GraphicsRenderableValues>(
   }
   /**
    * `set` until the item is updated: drawn whole, by its own counts; where only lists draw it (the poses of an expanded
-   * object, a level's range of indices) by the last ones, made for its buffers
+   * object, a level's range of indices) by the last ones, made for its buffers. Of few instances by the ranges of every
+   * level, as `uncull`: the view may reach another level meanwhile (an isosurface's are objects of their own, each made
+   * after the other), which the last lists lack
    */
-  function keepUntilUpdate() {
+  function keepUntilUpdate(lod: LodView) {
     set.cullView.invalidate();
-    if (!expanded && !itemRanges) set.cullEnabled = false;
+    if (expanded) return;
+    if (!itemRanges) {
+      set.cullEnabled = false;
+    } else if (isEveryLevel) {
+      const lodLevels = set.mdb.prepare(itemValues.lodLevels, 1, false, lod);
+      set.mdb.fullSegment(itemValues, ZeroCullSegment, lodLevels);
+      set.cullEnabled = true;
+    }
   }
 
   /** the poses `set`'s lists draw: culled by its view (all of them without one, `frustum` undefined) */
@@ -2533,7 +2589,7 @@ export function createRenderable<T extends GraphicsRenderableValues>(
         return;
       }
       if (isItemCurrent()) cull(cameraPlane, frustum, isOccluded, stats, frame, lod, clipGhost);
-      else keepUntilUpdate();
+      else keepUntilUpdate(lod);
       set.drawVersion = getDrawVersion();
     },
     uncull: (lod: LodView, clipGhost = false) => {
@@ -2542,7 +2598,7 @@ export function createRenderable<T extends GraphicsRenderableValues>(
       set.cullView.invalidate();
       if (!clipGhost) markedLod = undefined;
       if (!isItemCurrent()) {
-        keepUntilUpdate();
+        keepUntilUpdate(lod);
         set.drawVersion = getDrawVersion();
         return;
       }

@@ -116,10 +116,23 @@ void computeMultiscattering(const in vec3 normal, const in vec3 viewDir, const i
     multiScatter += Fms * Ems;
 }
 
+#ifdef dLevels
+    // how much of its detail a sample of a direct volume's level shows (\`direct-volume-levels.ts\`): what is too fine has
+    // normals to all sides, lit the same by a light from anywhere, by \`MeanCosine\`, and no highlight
+    float shownDetail = 1.0;
+    const float MeanCosine = 0.25;
+#endif
+
 void RE_Direct_Physical(const in IncidentLight directLight, const in GeometricContext geometry, const in PhysicalMaterial material, inout ReflectedLight reflectedLight) {
     float dotNL = saturate(dot(geometry.normal, directLight.direction));
+    #ifdef dLevels
+        dotNL *= shownDetail;
+    #endif
     vec3 irradiance = dotNL * directLight.color;
     reflectedLight.directSpecular += irradiance * BRDF_GGX(directLight.direction, geometry.viewDir, geometry.normal, material.specularColor, material.specularF90, material.roughness);
+    #ifdef dLevels
+        irradiance += MeanCosine * (1.0 - shownDetail) * directLight.color;
+    #endif
     reflectedLight.directDiffuse += irradiance * BRDF_Lambert(material.diffuseColor);
 }
 

@@ -396,6 +396,50 @@ describe('culling a segment', () => {
     expect(drawn[0].length + drawn[1].length).toBeLessThan(reference.flat().length + both.length / 2);
   });
 
+  it('draws the instances a clip object cuts, found by the cells as one by one', () => {
+    const { frustum, cameraPlane } = view(Vec3.create(60, 80, -40), Vec3.create(95, 95, 95));
+    const count = grid.cellOffsets[grid.cellCount];
+    const spheres = new Float32Array(count * 4);
+    for (let k = 0; k < count; ++k) {
+      spheres.set(
+        [grid.cellTransform[k * 16 + 12], grid.cellTransform[k * 16 + 13], grid.cellTransform[k * 16 + 14], 2],
+        k * 4,
+      );
+    }
+    const object = (type: 'plane' | 'sphere', scale: number) => ({
+      type,
+      invert: false,
+      position: Vec3.create(95, 95, 95),
+      rotation: { axis: Vec3.create(1, 0, 0), angle: 20 },
+      scale: Vec3.create(scale, scale, scale),
+      transform: Mat4.identity(),
+    });
+    const clipObjects = Clip.getClip({
+      variant: 'pixel',
+      objects: [object('plane', 1), object('sphere', 90)],
+    } as Clip.Props).objects;
+    for (const clipIndex of [0, 1]) {
+      for (const inView of [true, false]) {
+        const cut = { plane: cameraPlane, frustum, distance: -1, clipObjects, clipIndex, frame: {} as never };
+        const draw = (batchCount: number) => {
+          const mdb = createSegmentedMdbList();
+          const of = { ...values, instanceGrid: ValueCell.create({ ...grid, batchCount }) };
+          mdb.cutSegment(of, ZeroCullSegment, mdb.prepare(undefined, 1, true, LodView()), spheres, cut, inView);
+          const [l] = mdb.list;
+          const out: number[] = [];
+          for (let i = 0; i < l.count; ++i) {
+            for (let k = 0; k < l.instanceCounts[i]; ++k) out.push(l.baseInstances[i] + k);
+          }
+          return out;
+        };
+        const byCells = draw(grid.batchCount);
+        expect(byCells).toEqual(draw(0));
+        expect(byCells.length).toBeGreaterThan(0);
+        expect(byCells.length).toBeLessThan(count / 4);
+      }
+    }
+  });
+
   it("draws the instances a cap's plane cuts without cells, in view alone where asked", () => {
     const { frustum, cameraPlane } = view(Vec3.create(0, 0, -100), Vec3.create(0, 0, 0));
     const distance = Plane3D.distanceToPoint(cameraPlane, Vec3.create(0, 0, 0));
