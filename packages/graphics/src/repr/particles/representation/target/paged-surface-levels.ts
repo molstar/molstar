@@ -82,8 +82,9 @@ interface TargetLevels {
   /** in place of the values of a level that is the coarsest's surface, or whose own got no room (`NoRoom`) */
   readonly stubs: (LevelValues | undefined)[];
   /**
-   * the surfaces that drew the target by its props before (`add`'s `keep`, `setBefore`), drawn till the first of these
-   * does; none then
+   * the surfaces that drew the target by its props before (`add`'s `keep`, `setBefore`), by level: they draw the levels
+   * whose own does not yet, till none of it is being made. Why not till its first is: its coarser ones draw first (made
+   * in turns before the finer ones', or read back sooner), and would draw near copies meanwhile
    */
   before?: (TargetMember | undefined)[];
 }
@@ -154,7 +155,7 @@ export interface StoreSurfaceLevels {
   /**
    * `target`'s levels by its props, none without (no tolerance): the props of its member, the coarsest level's
    * surface (`setMember` once made). `keep`: of the same target by other props, the surfaces made of it before drawn on
-   * till the first of the new ones is
+   * till the new ones are, at the levels theirs are not yet
    */
   add(
     id: number,
@@ -169,7 +170,7 @@ export interface StoreSurfaceLevels {
   /** the props of the surfaces of `id`'s levels finer than the coarsest, by level */
   getLevelProps(id: number): readonly ParticleTargetProps[] | undefined;
   /**
-   * `before`, by level, drawn till the first surface of `id` by its props is, as by `add`'s `keep`: surfaces of another
+   * `before`, by level, drawn till the surfaces of `id` by its props are, as by `add`'s `keep`: surfaces of another
    * store's (`TargetSlotsObject.update`), this one's from then on; `id`'s just added
    */
   setBefore(id: number, before: (TargetMember | undefined)[]): void;
@@ -446,11 +447,15 @@ export function createStoreSurfaceLevels(host: StoreSurfaceLevelsHost): StoreSur
     {
       setDrawn(values, range) {
         const e = byValues.get(values);
-        if (!e || e.of.drawn[e.level] === range) return false;
-        e.of.drawn[e.level] = range;
-        if (range) dropBefore(e.of);
-        dirty.add(e.id);
-        return true;
+        if (!e) return false;
+        // no surface of its own to come: what it was drawn by before in place of none
+        let changed = !!e.of.before && !onDemand.isMaking(e.id) && dropBefore(e.of);
+        if (e.of.drawn[e.level] !== range) {
+          e.of.drawn[e.level] = range;
+          changed = true;
+        }
+        if (changed) dirty.add(e.id);
+        return changed;
       },
       getToken: (values) => values,
       whenReady(values) {
@@ -523,26 +528,46 @@ export function createStoreSurfaceLevels(host: StoreSurfaceLevelsHost): StoreSur
     t.before = undefined;
     return true;
   }
-  /** the surface made for `t`'s level `k` that draws (its count read back, some), by its props before while those do */
-  function getDrawnAt(t: TargetLevels, k: number) {
-    const member = (t.before ?? t.made)[k];
-    if (!member || !(t.before || t.drawn[k])) return undefined;
-    return hasTriangles(member.renderObject.values as unknown as ArenaValues) ? member : undefined;
+  /**
+   * the surface that draws `t`'s level `j` (read back, some triangles, of an arena `isDrawn`) and the level it is made
+   * for; none: the coarsest's. Its own, else the finest by its props before, else its own of the next coarser level
+   */
+  function getDrawnAt(t: TargetLevels, j: number, isDrawn?: (arena: number) => boolean) {
+    const end = Math.min(t.cap, count - 1);
+    for (const before of t.before && !t.drawn[j] ? [true, false] : [false]) {
+      for (let k = j; k < end; ++k) {
+        const member = before ? t.before![k] : t.drawn[k] ? t.made[k] : undefined;
+        const values = member?.renderObject.values as unknown as ArenaValues | undefined;
+        if (!values || !hasTriangles(values) || (isDrawn && !isDrawn(getArenaKey(values as never)))) continue;
+        return { member: member!, level: k };
+      }
+    }
+    return undefined;
+  }
+  /**
+   * the levels whose own surfaces draw `t`; none: it is drawn by those of its props before. Handed on are the former
+   * alone where there are any. Why: of props changed step by step, faster than the finer ones are made, the near copies
+   * would stay as they were at the first step
+   */
+  function getOwnDrawn(t: TargetLevels) {
+    const own: number[] = [];
+    for (let j = 0; j < count - 1; ++j) if (t.made[j] && t.drawn[j]) own.push(j);
+    return own;
   }
   /** the surfaces that draw `t`, no longer its own; none: its coarsest alone */
   function takeDrawn(t: TargetLevels) {
-    if (t.before) {
+    const own = getOwnDrawn(t);
+    if (own.length === 0) {
       const { before } = t;
       t.before = undefined;
       return before;
     }
     const drawn: (TargetMember | undefined)[] = [];
-    for (let j = 0; j < count - 1; ++j) {
-      if (!t.made[j] || !t.drawn[j]) continue;
+    for (const j of own) {
       drawn[j] = t.made[j];
       t.made[j] = undefined;
     }
-    return drawn.length > 0 ? drawn : undefined;
+    return drawn;
   }
 
   /** a target's finer surfaces returned (its coarsest the member's: its owner's) */
@@ -623,16 +648,22 @@ export function createStoreSurfaceLevels(host: StoreSurfaceLevelsHost): StoreSur
       const t = targets.get(id);
       const surfaces: { member: TargetMember; arena: number }[] = [];
       if (!t) return surfaces;
-      for (let k = 0; k < t.cap && k < count - 1; ++k) {
-        const member = getDrawnAt(t, k);
-        if (member) surfaces.push({ member, arena: getArenaKey(member.renderObject.values as never) });
+      for (let j = 0; j < t.cap && j < count - 1; ++j) {
+        const member = getDrawnAt(t, j)?.member;
+        if (!member || surfaces.some((s) => s.member === member)) continue;
+        surfaces.push({ member, arena: getArenaKey(member.renderObject.values as never) });
       }
       return surfaces;
     },
     getDrawn(id) {
       const t = targets.get(id);
-      const drawn = t && Array.from({ length: count - 1 }, (_, k) => getDrawnAt(t, k));
-      return drawn?.some((member) => member) ? drawn : undefined;
+      if (!t) return undefined;
+      const own = getOwnDrawn(t);
+      const drawn = Array.from({ length: count - 1 }, (_, k) => {
+        const member = own.length === 0 ? t.before?.[k] : own.includes(k) ? t.made[k] : undefined;
+        return member && hasTriangles(member.renderObject.values as unknown as ArenaValues) ? member : undefined;
+      });
+      return drawn.some((member) => member) ? drawn : undefined;
     },
     getLevelProps: (id) => targets.get(id)?.props.slice(0, -1).map(levelMemberProps),
     setBefore(id, before) {
@@ -649,18 +680,11 @@ export function createStoreSurfaceLevels(host: StoreSurfaceLevelsHost): StoreSur
       const value: LodLevelsValue[0][] = [];
       const isoBases: number[] = [];
       for (let j = 0; j < count; ++j) {
-        let values = coarsest;
+        const by = getDrawnAt(t, j, isDrawn);
+        const values = (by?.member.renderObject.values as ArenaValues | undefined) ?? coarsest;
         // the level whose surface draws level `j` (the debug tint's, `LodLevelsValue` `level`): the coarsest's where
         // no finer one is made
-        let drawnLevel = count - 1;
-        for (let k = j; k < t.cap && k < count - 1; ++k) {
-          const v = getDrawnAt(t, k)?.renderObject.values as ArenaValues | undefined;
-          // and of an arena an object draws
-          if (!v || !isDrawn(getArenaKey(v as never))) continue;
-          values = v;
-          drawnLevel = k;
-          break;
-        }
+        const drawnLevel = by?.level ?? count - 1;
         const args = values.drawIndirect?.ref.value;
         const [min, max] = t.props[j].lodRange!;
         const ofArena = getArenaKey(values as never) === arena;
@@ -694,9 +718,16 @@ export function createStoreSurfaceLevels(host: StoreSurfaceLevelsHost): StoreSur
         const t = targets.get(ids[i]);
         if (t?.before && levels[i] >= t.cap && dropBefore(t)) dirty.add(ids[i]);
       }
-      flush();
       // no distance of a copy known: the finer the level, the nearer
       onDemand.tell(ids, levels, distances ?? levels);
+      // nor one whose levels this view wants are made, those wanted on the way to it not (held, none is told)
+      if (!held) {
+        for (const id of ids) {
+          const t = targets.get(id);
+          if (t?.before && !onDemand.isMaking(id) && dropBefore(t)) dirty.add(id);
+        }
+      }
+      flush();
       retryLater();
     },
     delete(id) {

@@ -39,12 +39,14 @@ and, for a particle target, of the copies near the view alone (`repr/particles/r
   are let go, every target's at once where the count changes (`StoreSurfaceLevelsHost.dropAll`). Why: the levels are
   made one after another, a finer one made again draws nothing till read, and the coarsest before it still left that
   range to it; an update that threw leaves the levels as far as they were made, read as any.
-- **A target's surfaces of its props before are drawn till the first by its new ones is** (`TargetLevels.before`: the
-  same target by other props), let go earlier only where no view wants a finer level of it or they hold the room the new
-  ones need. Why: an iso value or a resolution moved step by step would else show octahedra for as long as it is moved.
-  The page store is made again beside the one drawn for any props changed, an opacity too: the new one takes the
-  surfaces the other draws (`drawAsBefore`), their geometry of two owners (`shareTargetGeometry`), its values by the new
-  props.
+- **A target's surfaces of its props before draw the levels whose own do not yet** (`TargetLevels.before`: the same
+  target by other props), till none of its own is being made (`LevelsOnDemand.isMaking`), let go earlier only where no
+  view wants a finer level of it or they hold the room the new ones need. Why: an iso value or a resolution moved step
+  by step would else show octahedra for as long as it is moved. Why not till its first is: a target's coarser surfaces
+  draw first, a turn or a read-back before the finer ones, and near copies would flash coarse. Once one of its own
+  draws, only its own are handed on to the next props, else the near copies stay as at the first step. The page store is
+  made again beside the one drawn for any props changed, an opacity too: the new one takes the surfaces the other draws
+  (`drawAsBefore`), their geometry of two owners (`shareTargetGeometry`), its values by the new props.
 - **In the page store a stage not made is drawn by another** (`drawnStage`, its stage rows' flags): the next coarser
   made one where it may stand in, else the next finer made one, else that coarser one (the anchor, the coarsest, always
   made). Why: never a hole; a coarse shape that may not stand in for a near one (a blob for a cartoon) leaves the finer
