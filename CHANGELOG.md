@@ -5,6 +5,8 @@ Note that since we don't clearly distinguish between a public and private interf
 
 ## [Unreleased]
 
+- Fix the blank frame when resizing the viewer (#2138)
+
 ## [v5.14.0] - 2026-12-11
 
 - ModelServer and VolumeServer: add `idNormalization` config prop (`pdb-extended`, `pdb-legacy`) to serve requests by legacy (`1abc`) and extended (`pdb_00001abc`) PDB ids from the same storage

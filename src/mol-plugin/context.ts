@@ -3,6 +3,7 @@
  *
  * @author David Sehnal <david.sehnal@gmail.com>
  * @author Alexander Rose <alexander.rose@weirdbyte.de>
+ * @author Ivan Niukanen <57656076+niukanen1@users.noreply.github.com>
  */
 
 import { produce } from '../mol-util/produce';
@@ -345,12 +346,14 @@ export class PluginContext {
     }
 
     handleResize = () => {
+        if (this.disposed) return;
         const canvas = this.canvas3dContext?.canvas;
         const container = this.layout.root;
         if (container && canvas) {
             resizeCanvas(canvas, container, this.canvas3dContext.pixelScale);
             this.canvas3dContext.syncPixelScale();
-            this.canvas3d?.requestResize();
+            // Resizing clears the drawing buffer. Repaint it before the browser can display it.
+            this.canvas3d?.requestResize(canvas.width > 0 && canvas.height > 0);
         }
     };
 
