@@ -371,6 +371,11 @@ export function updateUnitsValues<P extends StructureParams & Geometry.Params<G>
     }
   }
 
+  const gridSphere =
+    (updateState.updateMatrix || updateState.updateGrid) && newGeometry?.boundingSphere
+      ? newGeometry.boundingSphere
+      : values.invariantBoundingSphere.ref.value;
+
   if (updateState.updateMatrix) {
     createUnitsTransform(
       newStructureGroup,
@@ -405,20 +410,8 @@ export function updateUnitsValues<P extends StructureParams & Geometry.Params<G>
     }
   }
 
-  const gridRebuilt = updateState.updateMatrix || updateState.updateGrid;
-  const rebuildGridIfBoundsChanged = (prev: Sphere3D) => {
-    if (gridRebuilt || Sphere3D.equals(prev, values.invariantBoundingSphere.ref.value)) return;
-    updateTransformData(values, values.invariantBoundingSphere.ref.value, newProps.cellSize, newProps.batchSize);
-    if ('lodLevels' in values) {
-      // to trigger `uLod` update in `renderable.cull`
-      ValueCell.update(values.lodLevels, values.lodLevels.ref.value);
-    }
-  };
-
   if (updateState.updateTransform || updateState.createGeometry) {
-    const prevSphere = values.invariantBoundingSphere.ref.value;
     updateBoundingSphere(values, newGeometry || geometry);
-    rebuildGridIfBoundsChanged(prevSphere);
     its.positionIt = createPositionIterator(newGeometry || geometry, values);
   }
 
@@ -450,9 +443,15 @@ export function updateUnitsValues<P extends StructureParams & Geometry.Params<G>
       (newProps as { sizeFactor?: number }).sizeFactor !== (currentProps as { sizeFactor?: number }).sizeFactor ||
       (updateState.updateSize && 'uSize' in values)
     ) {
-      const prevSphere = values.invariantBoundingSphere.ref.value;
       updateBoundingSphere(values, newGeometry || geometry);
-      rebuildGridIfBoundsChanged(prevSphere);
+    }
+    const curSphere = values.invariantBoundingSphere.ref.value;
+    if (gridSphere !== curSphere && !Sphere3D.equals(gridSphere, curSphere)) {
+      updateTransformData(values, curSphere, newProps.cellSize, newProps.batchSize);
+      if ('lodLevels' in values) {
+        // to trigger `uLod` update in `renderable.cull`
+        ValueCell.update(values.lodLevels, values.lodLevels.ref.value);
+      }
     }
     return true;
   }
