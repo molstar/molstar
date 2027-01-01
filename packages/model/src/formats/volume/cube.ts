@@ -2,6 +2,7 @@
  * Copyright (c) 2020-2026 mol* contributors, licensed under MIT, See LICENSE file for more info.
  *
  * @author David Sehnal <david.sehnal@gmail.com>
+ * @author Andrej Lisal <211375156+andrejlisal@users.noreply.github.com>
  */
 
 import type { CubeFile } from '@molstar/io/reader/cube/parser';
@@ -24,12 +25,12 @@ export function volumeFromCube(
     if (header.dataSetIds.length === 0) {
       values = sourceValues;
     } else {
-      // get every nth value from the source values
+      // the values of a grid point are next to each other, one per data set: get those at `dataIndex`
       const [h, k, l] = header.dim;
-      const nth = (params?.dataIndex || 0) + 1;
+      const nth = header.dataSetIds.length;
 
       let o = 0,
-        s = 0;
+        s = params?.dataIndex || 0;
 
       values = new Float64Array(h * k * l);
       for (let u = 0; u < h; u++) {
