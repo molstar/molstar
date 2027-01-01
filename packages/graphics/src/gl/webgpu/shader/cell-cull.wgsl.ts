@@ -453,6 +453,25 @@ fn copyInstance(i: u32, t: u32) {
     indices[t] = i;
 }
 
+/**
+ * Whether the near plane (the frustum's last, a little more: its caps test the camera's) or a clip object may cut an
+ * instance drawn: it goes into the cut regions too (\`uCutBase\`)
+ */
+fn isCut(sphere: vec4<f32>) -> bool {
+    return dot(uParams.uPlane5.xyz, sphere.xyz) + uParams.uPlane5.w < sphere.w * 1.001 ||
+        (uParams.uClipObjectCount > 0 && clipSphereClass(sphere.xyz, sphere.w, 0) == 1u);
+}
+
+/** the instance of slot \`i\` into the cut region of counter \`k\`: past its room counted alone (\`cull_args_wgsl\`) */
+fn copyCut(i: u32, k: u32) {
+    let slot = atomicAdd(&counters[u32(uParams.uCutCounters) + k], 1u);
+    let v = bitcast<vec4<u32>>(segmentData[u32(uParams.uCutBase) + k / 2u]);
+    let region = select(v.xy, v.zw, (k & 1u) != 0u);
+    if (slot < region.y) {
+        copyInstance(i, region.x + slot);
+    }
+}
+
 @compute @workgroup_size(WorkgroupSizeX)
 fn main(
     @builtin(global_invocation_id) id: vec3<u32>,
@@ -542,6 +561,7 @@ fn main(
     var o = own;
     // a region it has no room in: into the coarsest level's, the last (\`CulledRegionAnyLevel\`)
     var full = false;
+    let cut = uParams.uCutBase != 0 && mask != 0u && isCut(sphere);
     // the segment's nearest instance drawn (\`nearest\`): the workgroup's first segment's by one global atomic
     if (uParams.uNearest != 0) {
         var near = 0u;
@@ -620,6 +640,9 @@ fn main(
             }
             if (slot < regionRoom(copyTo.x)) {
                 copyInstance(o, copyTo.y + slot);
+                if (cut) {
+                    copyCut(o, copyTo.x);
+                }
             } else {
                 full = true;
             }
@@ -631,7 +654,8 @@ fn main(
 
 /**
  * Per (level, segment) record, and (level, class) after them, the instances drawn as its instance count. The second
- * phase (\`uPhase\`): those of the first phase's on in a record of \`second\`, the record the sum for the frame's later passes
+ * phase (\`uPhase\`): those of the first phase's on in a record of \`second\`, the record the sum for the frame's later passes.
+ * With each its record of the cut copies (\`uCutBase\`), past their region's room all of the record's
  */
 export const cull_args_wgsl = /* wgsl */ `
 @compute @workgroup_size(WorkgroupSizeX)
@@ -651,11 +675,29 @@ fn main(@builtin(global_invocation_id) id: vec3<u32>, @builtin(num_workgroups) g
     if (uParams.uCapacityBase != 0) {
         count = min(count, bitcast<vec4<u32>>(segmentData[u32(uParams.uCapacityBase) + k / 4u])[k % 4u]);
     }
+    let start = args[o + words - 1u];
+    let first = args[o + 1u];
     if (uParams.uPhase != 0) {
-        let first = args[o + 1u];
         second[o + 1u] = count - first;
-        second[o + words - 1u] = args[o + words - 1u] + first;
+        second[o + words - 1u] = start + first;
     }
     args[o + 1u] = count;
+
+    if (uParams.uCutBase == 0) {
+        return;
+    }
+    let v = bitcast<vec4<u32>>(segmentData[u32(uParams.uCutBase) + k / 2u]);
+    let region = select(v.xy, v.zw, (k & 1u) != 0u);
+    let c = o + u32(uParams.uCutWords);
+    let cut = counters[u32(uParams.uRecordCount) + k];
+    let isShort = cut > region.y;
+    if (uParams.uPhase != 0) {
+        // (one short in the first phase is in the second: the counters go on)
+        let before = select(args[c + 1u], first, isShort);
+        second[c + 1u] = select(cut, count, isShort) - before;
+        second[c + words - 1u] = select(region.x, start, isShort) + before;
+    }
+    args[c + 1u] = select(cut, count, isShort);
+    args[c + words - 1u] = select(region.x, start, isShort);
 }
 `;

@@ -4,6 +4,7 @@
  * @author David Sehnal <david.sehnal@gmail.com>
  * @author Alexander Rose <alexander.rose@weirdbyte.de>
  * @author Panagiotis Tourlas <panagiot_tourlov@hotmail.com>
+ * @author SuhrudhC <152193534+SuhrudhC@users.noreply.github.com>
  */
 
 import { describe, expect, it } from 'vitest';
@@ -115,6 +116,30 @@ const MolStringWithAPOProperty = `
 M  APO  1   2   1
 M  END`;
 
+// Glycine as a zwitterion: a V3000 file has its counts in the CTAB, its counts line says 0 atoms
+const MolStringV3000 = `glycine
+  Mrv2211 12312026152D
+
+  0  0  0     0  0            999 V3000
+M  V30 BEGIN CTAB
+M  V30 COUNTS 5 4 0 0 0
+M  V30 BEGIN ATOM
+M  V30 1 N -2.31 -0.77 0 0 CHG=1
+M  V30 2 C -0.9763 0 0 0
+M  V30 3 C 0.3574 -0.77 0.5 0
+M  V30 4 O 1.6911 0 0 0 CHG=-1
+M  V30 5 O 0.3574 -2.31 0 0
+M  V30 END ATOM
+M  V30 BEGIN BOND
+M  V30 1 1 1 2
+M  V30 2 1 2 3
+M  V30 3 1 3 4
+M  V30 4 2 3 5
+M  V30 END BOND
+M  V30 END CTAB
+M  END
+`;
+
 describe('mol reader', () => {
   it('basic', async () => {
     const parsed = await parseMol(MolString).run();
@@ -135,6 +160,25 @@ describe('mol reader', () => {
     expect(bonds.atomIdxA.value(20)).toBe(13);
     expect(bonds.atomIdxB.value(20)).toBe(20);
     expect(bonds.order.value(20)).toBe(1);
+  });
+  it('V3000', async () => {
+    const parsed = await parseMol(MolStringV3000).run();
+    if (parsed.isError) {
+      throw new Error(parsed.message);
+    }
+    const { title, atoms, bonds } = parsed.result;
+
+    expect(title).toBe('glycine');
+    expect(atoms.count).toBe(5);
+    expect(Array.from(atoms.type_symbol.toArray())).toEqual(['N', 'C', 'C', 'O', 'O']);
+    expect(atoms.x.value(2)).toBeCloseTo(0.3574, 4);
+    expect(atoms.y.value(2)).toBeCloseTo(-0.77, 4);
+    expect(atoms.z.value(2)).toBeCloseTo(0.5, 4);
+
+    expect(bonds.count).toBe(4);
+    expect(Array.from(bonds.atomIdxA.toArray())).toEqual([1, 2, 3, 3]);
+    expect(Array.from(bonds.atomIdxB.toArray())).toEqual([2, 3, 4, 5]);
+    expect(Array.from(bonds.order.toArray())).toEqual([1, 1, 1, 2]);
   });
   it('property block charges', async () => {
     const parsed = await parseMol(MolStringWithPropertyBlockCharge).run();
@@ -225,6 +269,7 @@ describe('mol reader', () => {
       MolStringWithPropertyBlockCharge,
       MolStringWithMultipleChargeLines,
       MolStringWithAPOProperty,
+      MolStringV3000,
     ];
     for (const text of texts) {
       const fromString = await parseMol(text).run();

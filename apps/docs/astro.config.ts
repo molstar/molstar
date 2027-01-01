@@ -73,6 +73,7 @@ export default defineConfig({
               items: [
                 { slug: 'v6/start/installation', label: 'Installation' },
                 { slug: 'v6/start/in-a-page', label: 'A structure in a page' },
+                { slug: 'v6/start/on-the-web', label: 'Send it, or put it on the web' },
                 { slug: 'v6/start/first-plugin', label: 'A first viewer' },
                 { slug: 'v6/start/migrating-from-v5', label: 'Migrating from v5' },
               ],
@@ -82,6 +83,7 @@ export default defineConfig({
               items: [
                 { slug: 'v6/viewers/struct', label: 'Struct*' },
                 { slug: 'v6/viewers/embedding-struct', label: 'Embedding Struct*' },
+                { slug: 'v6/viewers/viewer-size', label: 'Viewer size' },
                 { slug: 'v6/viewers/seq', label: 'Seq*' },
                 { label: 'UI Storybook', link: 'https://molstar.org/ui-storybook/', attrs: { target: '_blank' } },
               ],

@@ -756,10 +756,8 @@ async function expectFlatLevel(drawn: readonly Drawn[], backend: Backend = 'webg
 }
 
 describe.skipIf(!WebGPU.module)("a mesh's levels of detail", () => {
-  it(
-    'draws a level of flat pieces by its sides towards the eye',
-    () => expectFlatLevel(['unmerged', 'merged']),
-    60_000,
+  it('draws a level of flat pieces by its sides towards the eye', { tags: ['medium'], timeout: 60_000 }, () =>
+    expectFlatLevel(['unmerged', 'merged']),
   );
 
   it('draws the level of its distance', () => expectLevelsByDistance(['unmerged']), 60_000);

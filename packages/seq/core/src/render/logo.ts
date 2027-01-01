@@ -117,7 +117,7 @@ export const LogoType: LayerType<LogoPrep, LogoLay> = {
     return {
       ...(src ? { src } : {}),
       alphabet: system?.alphabet ?? 'protein',
-      channels: channelForms(layer.theme),
+      channels: channelForms(layer.theme, src?.dataSystem),
       scale: p.logo_scale === 'probability' ? 'probability' : 'bits',
       correction: p.correction === 'small-sample' ? 'small-sample' : 'none',
       gaps: p.gaps === 'count' ? 'count' : 'ignore',

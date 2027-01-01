@@ -88,7 +88,10 @@ const on = (params: Partial<GlowLightProps> = {}): GlowLightValue => ({
 });
 
 describe.skipIf(!WebGPU.module)('glow light on WebGPU', () => {
-  it('lights a grey atom beside an emissive one, in its colour, not the background', { timeout: 60_000 }, async () => {
+  it('lights a grey atom beside an emissive one, in its colour, not the background', {
+    tags: ['medium'],
+    timeout: 60_000,
+  }, async () => {
     const { graphics, image, dispose } = await setup({ emitter: 1, receiver: 1 });
     try {
       const off = await image({ name: 'off', params: {} });
@@ -105,7 +108,10 @@ describe.skipIf(!WebGPU.module)('glow light on WebGPU', () => {
     }
   });
 
-  it('a transparent emitter lights the grey atom with transparency on, not off', { timeout: 60_000 }, async () => {
+  it('a transparent emitter lights the grey atom with transparency on, not off', {
+    tags: ['medium'],
+    timeout: 60_000,
+  }, async () => {
     const { graphics, image, dispose } = await setup({ emitter: 0.5, receiver: 1 });
     try {
       const [r0] = pixel(await image({ name: 'off', params: {} }), Receiver);

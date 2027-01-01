@@ -19,6 +19,14 @@ export interface SurfacePoints {
   readonly of?: object;
   /** the same as a pack holds them, read in place */
   readonly packed?: PointData;
+  /** of what has no points of its own to read (what a volume's isosurface encloses): measured by who gives it */
+  readonly region?: SurfaceRegion;
+}
+
+/** What stands for points not read: their octahedron as it is drawn, how far they reach from its center */
+export interface SurfaceRegion {
+  readonly octahedron: Axes3D;
+  readonly reach: number;
 }
 
 /** Points as numbers: x, y, z and an index of `radii` (its bits of `mask`) each, a position `origin + q * scale` */
@@ -90,11 +98,19 @@ const measures = new WeakMap<object, SurfacePointMeasures>();
 
 /** The measures of `points`, kept by what they are of: a list asks for them several times a target */
 export function measureSurfacePoints(points: SurfacePoints): SurfacePointMeasures {
+  if (points.region) return measureRegion(points.region);
   const kept = points.of && measures.get(points.of);
   if (kept) return kept;
   const measured = measurePoints(getPointData(points));
   if (points.of) measures.set(points.of, measured);
   return measured;
+}
+
+function measureRegion({ octahedron, reach }: SurfaceRegion): SurfacePointMeasures {
+  const mean = octahedron.origin;
+  const r = Vec3.create(reach, reach, reach);
+  const [min, max] = [Vec3.sub(Vec3(), mean, r), Vec3.add(Vec3(), mean, r)];
+  return { mean, min, max, radii: 0, cubes: 0, maxRadius: 0, reach, boxAxes: octahedron };
 }
 
 /** The measures of every `step`-th of `points` */
@@ -176,6 +192,7 @@ export function getSurfacePointsFill(
 
 /** How far the spheres of `points` reach from `center` */
 export function getSurfacePointsReach(points: SurfacePoints, center: Vec3) {
+  if (points.region) return points.region.reach + Vec3.distance(center, points.region.octahedron.origin);
   const { data, origin, scale, radii, mask } = getPointData(points);
   const cx = center[0] - origin[0];
   const cy = center[1] - origin[1];

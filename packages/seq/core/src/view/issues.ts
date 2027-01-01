@@ -71,7 +71,7 @@ export const ViewIssues = defineIssues('seq.view', {
   'seq.view.layer.unplaced': {
     severity: 'warning',
     description: 'A layer’s data is on a system no static path joins to its section’s; it is not drawn',
-    hint: 'Add a map between the systems, or show the data in a section of its own system',
+    hint: 'Add a map between the systems (`b.data.map`), or show the data in a section of its own system; an alignment’s columns are a system of their own: over a sequence or a complex, draw a track of `letters` a sequence, each with its map',
   },
   'seq.view.via.conflict': {
     severity: 'warning',

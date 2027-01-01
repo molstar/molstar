@@ -17,7 +17,7 @@ import {
   type Values,
 } from '@molstar/graphics/gl/renderable/schema';
 import type { Texture } from '@molstar/graphics/gl/texture';
-import type { GraphicsContext, RenderTargetType } from '@molstar/graphics/gl/context';
+import type { GraphicsContext, PipelineRequest, RenderTargetType } from '@molstar/graphics/gl/context';
 import { RenderState } from '@molstar/graphics/gl/render-state';
 import { ValueCell } from '@molstar/core/util';
 import { isTimingMode } from '@molstar/core/util/debug';
@@ -77,6 +77,8 @@ export class TracingHistory implements ViewHistoryEntry {
    * none: how far back everything reaches (`TracingPass.renderThickness`)
    */
   occluder?: FrameOccluder;
+  /** whether it is traced by the program that reads a grid's cells (`TracingPass.isGridAwaited`: not yet) */
+  readsGrid = false;
   /** how much its frames trace, adapted to the times of its iterations */
   readonly quality = new TraceQuality();
   /** the pass's generation that is of (`TracingPass.resetQuality`) */
@@ -306,6 +308,57 @@ export class TracingPass {
     return changed;
   }
 
+  /**
+   * Whether the program that reads a grid's cells was drawn with: kept from then on. Without a grid its uniforms leave it
+   * out (`uFrontThickness`), so no frame waits for another program as grids come and go
+   */
+  private isGridDrawn = false;
+
+  /** Selects the program that reads a grid's cells, or the one without; returns whether it changed */
+  private setDensityGrid(readsGrid: boolean) {
+    return setDefine(this.traceRenderable.values.dDensityGrid, readsGrid);
+  }
+
+  /**
+   * Whether a view that may have a grid is drawn as if it had none, its input too, the defines set (`setDefines`): a
+   * grid that comes to a traced view finds its program compiling, for a second, which the program without traces, where
+   * that is compiled. The view is traced anew once the other is there (`PendingWork.settled`)
+   */
+  private isGridAwaited() {
+    if (this.isGridDrawn) return false;
+    const { resources } = this.graphics;
+    const request: PipelineRequest = {
+      item: this.traceRenderable.renderItem,
+      variant: 'compute',
+      state: RenderState.Constant,
+      target: this.graphics.describeTarget(this.accumulateTarget),
+    };
+    const isReady = (readsGrid: boolean) => {
+      if (this.setDensityGrid(readsGrid)) this.traceRenderable.update();
+      return resources.arePipelinesReady([request]);
+    };
+    this.traceRenderable.update();
+    if (isReady(true)) {
+      this.isGridDrawn = true;
+      return false;
+    }
+    void resources.preparePipelines([request]);
+    return isReady(false);
+  }
+
+  /** What selects the trace's program, but for a grid (`setDensityGrid`); returns whether it changed */
+  private setDefines(camera: Camera, renderer: Renderer, props: TracingProps) {
+    const { values } = this.traceRenderable;
+    let changed = setDefine(values.dOrthographic, camera.state.mode === 'orthographic' ? 1 : 0);
+    changed = setDefine(values.dLightCount, renderer.light.count) || changed;
+    // (what its normal gets of the room; not what a bounce mirrors)
+    changed = setDefine(values.dEnvironment, renderer.environment ? 'diffuse' : 'off') || changed;
+    changed = setDefine(values.dBounces, props.bounces) || changed;
+    changed = setDefine(values.dThicknessMode, props.thicknessMode) || changed;
+    changed = setDefine(values.dShadowEnable, props.shadowEnable) || changed;
+    return changed;
+  }
+
   private getContextRanges() {
     this.contextRanges ??= new TraceRanges(this.graphics, this.drawPass.targets, this.surfaces);
     return this.contextRanges;
@@ -410,6 +463,8 @@ export class TracingPass {
       // the sphere raster of this view, resolved in both parts of the input
       renderer.prepareSphereRaster(scene.primitives, camera, 'input');
     }
+    // the direct volumes' coarser levels, drawn at the full resolution there
+    renderer.prepareVolumes(scene, camera, 1, b.drawing);
     this.inputTarget.depth = this.drawPass.depthTextureOpaque;
     b.begin(this.inputTarget, { label: 'tracing input' });
     if (b.drawing) renderer.clear(true);
@@ -521,11 +576,24 @@ export class TracingPass {
     const { renderer, camera, scene, frame } = ctx;
     const { x, y, width, height } = camera.viewport;
 
+    const [w, h] = values.uTexSize.ref.value;
+    let needsUpdateTrace = this.setContext(camera, w, h);
+    if (this.setDefines(camera, renderer, props)) needsUpdateTrace = true;
+    let readsGrid = this.h.readsGrid;
+    if (inputDrawn || !b.drawing) {
+      readsGrid = props.thicknessMode === 'auto' && (!!ctx.occluder || !!ctx.mayHaveOccluder?.());
+      if (b.drawing) {
+        if (readsGrid && this.isGridAwaited()) readsGrid = false;
+        this.h.readsGrid = readsGrid;
+        this.h.occluder = readsGrid ? ctx.occluder : undefined;
+      }
+    }
+    if (this.setDensityGrid(readsGrid || this.isGridDrawn)) needsUpdateTrace = true;
+
     if (inputDrawn) {
       // render color & depth
       renderer.setTransparentBackground(transparentBackground);
       if (b.drawing) {
-        this.h.occluder = props.thicknessMode === 'auto' ? ctx.occluder : undefined;
         this.h.occluder?.load();
         renderer.setDrawingBufferSize(this.composeTarget.getWidth(), this.composeTarget.getHeight());
         renderer.setPixelRatio(ctx.helper.screen.pixelRatio);
@@ -535,8 +603,6 @@ export class TracingPass {
       this.renderInput(b, renderer, camera, scene, props, ctx, clipGhost);
     }
 
-    const orthographic = camera.state.mode === 'orthographic' ? 1 : 0;
-    const [w, h] = this.traceRenderable.values.uTexSize.ref.value;
     const v = camera.viewport;
 
     // the renderer's, in its colour space (decoded to linear light where linear)
@@ -544,7 +610,6 @@ export class TracingPass {
 
     Vec4.set(values.uBounds.ref.value, v.x / w, v.y / h, (v.x + v.width) / w, (v.y + v.height) / h);
     ValueCell.update(values.uBounds, values.uBounds.ref.value);
-    let needsUpdateTrace = this.setContext(camera, w, h);
     if (b.drawing && this.setOccluder(camera, props)) needsUpdateTrace = true;
     if (inputDrawn || this.rangesOf !== this.h) {
       this.planRanges(b, camera, props);
@@ -583,48 +648,22 @@ export class TracingPass {
     ValueCell.update(values.uInvProjection, Mat4.invert(values.uInvProjection.ref.value, projection));
     ValueCell.updateIfChanged(this.traceRenderable.values.uNear, camera.near);
     ValueCell.updateIfChanged(this.traceRenderable.values.uFar, camera.far);
-    if (this.traceRenderable.values.dOrthographic.ref.value !== orthographic) {
-      ValueCell.update(this.traceRenderable.values.dOrthographic, orthographic);
-      needsUpdateTrace = true;
-    }
     ValueCell.update(this.traceRenderable.values.uLightDirection, renderer.light.direction);
     ValueCell.update(this.traceRenderable.values.uLightColor, renderer.light.color);
-    if (this.traceRenderable.values.dLightCount.ref.value !== renderer.light.count) {
-      ValueCell.update(this.traceRenderable.values.dLightCount, renderer.light.count);
-      needsUpdateTrace = true;
-    }
     ValueCell.update(this.traceRenderable.values.uAmbientColor, ambientColor);
     const { environment } = renderer;
-    // (what its normal gets of the room; not what a bounce mirrors)
-    const environmentMode = environment ? 'diffuse' : 'off';
-    if (this.traceRenderable.values.dEnvironment.ref.value !== environmentMode) {
-      ValueCell.update(this.traceRenderable.values.dEnvironment, environmentMode);
-      needsUpdateTrace = true;
-    }
     if (environment) {
       ValueCell.update(this.traceRenderable.values.uEnvironmentLight, environment.light);
       const { uEnvironmentTransform } = this.traceRenderable.values;
       ValueCell.update(uEnvironmentTransform, environment.getTransform(uEnvironmentTransform.ref.value, camera));
     }
     ValueCell.updateIfChanged(this.traceRenderable.values.uExposure, renderer.props.exposure);
-    if (this.traceRenderable.values.dBounces.ref.value !== props.bounces) {
-      ValueCell.update(this.traceRenderable.values.dBounces, props.bounces);
-      needsUpdateTrace = true;
-    }
     ValueCell.updateIfChanged(this.traceRenderable.values.uSteps, steps);
     ValueCell.updateIfChanged(this.traceRenderable.values.uRefineSteps, refineSteps);
     ValueCell.updateIfChanged(this.traceRenderable.values.uRayDistance, props.rayDistance);
-    if (this.traceRenderable.values.dThicknessMode.ref.value !== props.thicknessMode) {
-      ValueCell.update(this.traceRenderable.values.dThicknessMode, props.thicknessMode);
-      needsUpdateTrace = true;
-    }
     ValueCell.updateIfChanged(this.traceRenderable.values.uMinThickness, props.minThickness);
     ValueCell.updateIfChanged(this.traceRenderable.values.uThicknessFactor, props.thicknessFactor);
     ValueCell.updateIfChanged(this.traceRenderable.values.uThickness, props.thickness);
-    if (this.traceRenderable.values.dShadowEnable.ref.value !== props.shadowEnable) {
-      ValueCell.update(this.traceRenderable.values.dShadowEnable, props.shadowEnable);
-      needsUpdateTrace = true;
-    }
     ValueCell.updateIfChanged(this.traceRenderable.values.uShadowSoftness, props.shadowSoftness);
     ValueCell.updateIfChanged(this.traceRenderable.values.uShadowThickness, props.shadowThickness);
     if (needsUpdateTrace) this.traceRenderable.update();
@@ -654,6 +693,13 @@ export class TracingPass {
 }
 
 //
+
+/** Returns whether it changed */
+function setDefine<T extends string | number | boolean>(cell: ValueCell<T>, value: T) {
+  if (cell.ref.value === value) return false;
+  ValueCell.update(cell, value);
+  return true;
+}
 
 const WholeTarget = Vec4.create(0, 0, 1, 1);
 
@@ -738,6 +784,8 @@ export const TraceSchema = {
    * front a surface blocks every ray, times its material's density
    */
   uFrontThickness: UniformSpec('f'),
+  /** the grid's cells are read (WGSL's alone, `TracingPass.setDensityGrid`) */
+  dDensityGrid: DefineSpec('boolean'),
   ...OccluderGridSchema,
   /** from view space into the grid's */
   uGridTransform: UniformSpec('m4'),
@@ -814,6 +862,7 @@ function getTraceRenderable(
     uThicknessFactor: ValueCell.create(1),
     uThickness: ValueCell.create(4),
     uFrontThickness: ValueCell.create(0),
+    dDensityGrid: ValueCell.create(false),
     ...createOccluderGridValues(contextDepth),
     uGridTransform: ValueCell.create(Mat4.identity()),
 

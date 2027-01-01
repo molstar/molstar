@@ -1,0 +1,5 @@
+[
+  { "name": "R175H", "residue": 175, "effect": "loosens the fold at the zinc" },
+  { "name": "R248Q", "residue": 248, "effect": "loses a contact with the DNA" },
+  { "name": "R273H", "residue": 273, "effect": "loses a contact with the DNA" }
+]

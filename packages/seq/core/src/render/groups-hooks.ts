@@ -14,8 +14,8 @@ import type { Node } from '@molstar/core/repr/tree';
 import { withViewKind } from '@molstar/seq-core/resolve';
 import { holdsGroup } from '@molstar/seq-core/view';
 
-/** The chevron's room before a group's label, px (here: the label column's measure reads it without the chunk). */
-export const ChevronPx = 14;
+/** The chevron's room after a group's label, px (here: the label column's measure reads it without the chunk). */
+export const ChevronPx = 17;
 /** The gap between a group's label and its count, px. */
 export const CountGapPx = 6;
 

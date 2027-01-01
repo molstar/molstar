@@ -3,6 +3,7 @@
  *
  * @author David Sehnal <david.sehnal@gmail.com>
  * @author Panagiotis Tourlas <panagiot_tourlov@hotmail.com>
+ * @author SuhrudhC <152193534+SuhrudhC@users.noreply.github.com>
  */
 
 import { Column } from '@molstar/core/data/db';
@@ -14,9 +15,10 @@ import {
   TextByteTokenizer as Tokenizer,
 } from '../common/text/text-byte-tokenizer.js';
 import { ReaderResult as Result } from '../result.js';
+import { handleAtomsV3, handleBondsV3, handleCountsV3, isV3 } from '../sdf/parser-v3-util.js';
 import type { ReadonlyUint8Array } from '@molstar/core/util/type-helpers';
 
-/** Subset of the MolFile V2000 format */
+/** Subset of the MolFile V2000 and V3000 formats */
 export interface MolFile {
   readonly title: string;
   readonly program: string;
@@ -250,6 +252,19 @@ function parseInternal(data: ReadonlyUint8Array): Result<MolFile> {
   const comment = Tokenizer.readLine(tokenizer).trim();
 
   const counts = Tokenizer.readLine(tokenizer);
+
+  if (isV3(counts)) {
+    const { atomCount, bondCount } = handleCountsV3(tokenizer);
+    return Result.success({
+      title,
+      program,
+      comment,
+      atoms: handleAtomsV3(tokenizer, atomCount),
+      bonds: handleBondsV3(tokenizer, bondCount),
+      // as in SDF files, the charges of V3000 atoms are not read
+      formalCharges: { atomIdx: Column.ofIntArray([]), charge: Column.ofIntArray([]) },
+    });
+  }
 
   const atomCount = +counts.substr(0, 3),
     bondCount = +counts.substr(3, 3);

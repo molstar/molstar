@@ -23,38 +23,41 @@ await view.update([structure('1cbs', site(4))]); // the whole picture again: onl
 
 ## You need this, use that
 
-| You need                                         | Use                                                                                                                                                  |
-| ------------------------------------------------ | ---------------------------------------------------------------------------------------------------------------------------------------------------- |
-| an entry of the PDB, of AlphaFold DB, a file     | `structure('1cbs')`, `structure('AF-P04637-F1')`, `structure('./my.cif')`                                                                            |
-| a file whose name does not say its format        | `structure({ url, format: 'pdb' })`; your own text, bytes or a visitor's file: `structure({ data, format })`                                         |
-| the file as it is, not the assembly              | `structure({ entry: '1cbs', type: 'model' })`; another assembly: `structure({ entry: '1cbs', assembly_id: 1 })`                                      |
-| one structure twice                              | `structure({ entry: '1cbs', ref: 'left' })`, and in a place `{ structure: 'left', residue: 111 }`                                                    |
-| Mol\*'s own look                                 | `structure('1cbs')` with no `show` inside; a `show` beside the structure adds to it                                                                  |
-| a picture of a part of it                        | `show('surface', 'chain A', { color: 'gold', opacity: 0.4 })`                                                                                        |
-| to say where                                     | `'ligand'`, `'chain A and resi 45-60'` (PyMOL's words), `{ chain: 'A', residue: 45 }`, a list of those                                               |
-| the same in another program's words              | the language first: `'vmd: resname REA'`, `'chimerax: :REA'`, `'jmol: [REA]'`, `'molscript: (sel.atom.res (= atom.resname REA))'`; PyMOL's need none |
-| a place no text says: rings, a value you compute | MolQL, as `MolScriptBuilder` gives it, wherever a place goes: below                                                                                  |
-| several residues; from one to another            | `{ chain: 'A', residues: [111, 132] }`; `{ chain: 'A', residues: { from: 45, to: 60 } }`, `'A:45-60'`                                                |
-| what is around a place                           | `{ around: 'ligand', radius: 4 }`                                                                                                                    |
-| a color, your own values                         | `color('red', where)`, `rows.map((r) => color(r.color, { residue: r.residue }))`                                                                     |
-| one of Mol\*'s color themes                      | `color({ theme: 'hydrophobicity' })`; with its params: `color({ theme: 'uncertainty', params: { domain: [0, 80] } })`                                |
-| text at a residue                                | `label('Holds it', { chain: 'A', residue: 111 })`; every one: `label({ each: 'residue' }, where)`                                                    |
-| a distance, an angle, a torsion                  | `distance(atom, atom)`, `angle(atom, atom, atom)`, `dihedral(atom, atom, atom, atom)`, an atom `{ chain: 'A', residue: 45, atom: 'CA' }`             |
-| it turning by itself                             | `spin()`; slower, the other way: `spin({ speed: -0.02 })`, turns a second                                                                            |
-| sticks with the carbons in your color            | `show('sticks', 'ligand', { carbons: 'teal' })`                                                                                                      |
-| the side it is seen from, a direction            | `focus('ligand', { radius: 0, from: [0, 0, 1] })`                                                                                                    |
-| to look closely; with the camera alone           | `focus('ligand')`; `focus('ligand', { radius: 0 })`                                                                                                  |
-| words of your own for places                     | `words({ name: 'pocket', select: 'resi 111+132', about: 'Holds the ligand' })`                                                                       |
-| one structure on another                         | `structure('1cbr', superpose('1cbs'))`; by the fold: `superpose('1cbs', { by: 'tm-align' })`                                                         |
-| how well they fit                                | `superpose('1cbs', (r) => label(r.text, 'polymer'))`; the numbers: `r.rmsd`, `r.paired`, `r.pruned`, `r.tmScore`                                     |
-| which chains, a ligand, atoms of your choice     | `superpose('1cbs', { from: 'chain A' })` (`to`: its chain), `superpose('1cbs', { by: 'ligands' })`, `{ by: 'atoms', pairs: [[here, there], …] }`     |
-| structures side by side, one turned              | `structure('1cbr', superpose('1cbs'), translate([50, 0, 0]))`, `rotate('y', 90)`                                                                     |
-| a matrix of your own                             | `transform({ matrix })`, `transform({ rotation, translation })`, MolViewSpec's                                                                       |
-| the crystal around it                            | `structure({ entry: '1cbs', type: 'symmetry_mates', radius: 5 })`                                                                                    |
-| what a Mol\* command does and no part says       | `definePart({ name, make })`, below                                                                                                                  |
-| what the reader clicked                          | `view.on('click', ({ at }) => …)`; `at` is a place: `color('gold', at)`, none on nothing                                                             |
-| it as MolViewSpec                                | `const { data, lost } = await toMVS(view)`                                                                                                           |
-| parts beside another way to say a scene          | `createMount([Parts, MolViewSpec], …)` of `@molstar/struct-viewer/mount`, `Parts` of `@molstar/parts-extension/parts`                                |
+| You need                                         | Use                                                                                                                                                   |
+| ------------------------------------------------ | ----------------------------------------------------------------------------------------------------------------------------------------------------- |
+| an entry of the PDB, of AlphaFold DB, a file     | `structure('1cbs')`, `structure('AF-P04637-F1')`, `structure('./my.cif')`                                                                             |
+| a file whose name does not say its format        | `structure({ url, format: 'pdb' })`; your own text, bytes or a visitor's file: `structure({ data, format })`                                          |
+| the file as it is, not the assembly              | `structure({ entry: '1cbs', type: 'model' })`; another assembly: `structure({ entry: '1cbs', assembly_id: 1 })`                                       |
+| one structure twice                              | `structure({ entry: '1cbs', ref: 'left' })`, and in a place `{ structure: 'left', residue: 111 }`                                                     |
+| Mol\*'s own look                                 | `structure('1cbs')` with no `show` inside; a `show` beside the structure adds to it                                                                   |
+| a picture of a part of it                        | `show('surface', 'chain A', { color: 'gold', opacity: 0.4 })`                                                                                         |
+| to say where                                     | `'ligand'`, `'chain A and resi 45-60'` (PyMOL's words), `{ chain: 'A', residue: 45 }`, a list of those                                                |
+| the same in another program's words              | the language first: `'vmd: resname REA'`, `'chimerax: :REA'`, `'jmol: [REA]'`, `'molscript: (sel.atom.res (= atom.resname REA))'`; PyMOL's need none  |
+| a place no text says: rings, a value you compute | MolQL, as `MolScriptBuilder` gives it, wherever a place goes: below                                                                                   |
+| several residues; from one to another            | `{ chain: 'A', residues: [111, 132] }`; `{ chain: 'A', residues: { from: 45, to: 60 } }`, `'A:45-60'`                                                 |
+| what is around a place                           | `{ around: 'ligand', radius: 4 }`                                                                                                                     |
+| a color, your own values                         | `color('red', where)`, `rows.map((r) => color(r.color, { residue: r.residue }))`                                                                      |
+| one of Mol\*'s color themes                      | `color({ theme: 'hydrophobicity' })`; with its params: `color({ theme: 'uncertainty', params: { domain: [0, 80] } })`                                 |
+| text at a residue                                | `label('Holds it', { chain: 'A', residue: 111 })`; every one: `label({ each: 'residue' }, where)`                                                     |
+| more in the tooltip at a place                   | `tooltip('Holds the acid', { chain: 'A', residue: 111 })`                                                                                             |
+| the tooltip in your own words                    | `tooltip((e) => (e.at?.residue === 111 ? 'Holds the acid' : e.label))`; none at all: `tooltip(false)`; its look: `[data-molstar-tooltip]` in your CSS |
+| a distance, an angle, a torsion                  | `distance(atom, atom)`, `angle(atom, atom, atom)`, `dihedral(atom, atom, atom, atom)`, an atom `{ chain: 'A', residue: 45, atom: 'CA' }`              |
+| it turning by itself                             | `spin()`; slower, the other way: `spin({ speed: -0.02 })`, turns a second                                                                             |
+| sticks with the carbons in your color            | `show('sticks', 'ligand', { carbons: 'teal' })`                                                                                                       |
+| the side it is seen from, a direction            | `focus('ligand', { radius: 0, from: [0, 0, 1] })`                                                                                                     |
+| to look closely; with the camera alone           | `focus('ligand')`; `focus('ligand', { radius: 0 })`                                                                                                   |
+| words of your own for places                     | `words({ name: 'pocket', select: 'resi 111+132', about: 'Holds the ligand' })`                                                                        |
+| one structure on another                         | `structure('1cbr', superpose('1cbs'))`; by the fold: `superpose('1cbs', { by: 'tm-align' })`                                                          |
+| how well they fit                                | `superpose('1cbs', (r) => label(r.text, 'polymer'))`; the numbers: `r.rmsd`, `r.paired`, `r.pruned`, `r.tmScore`                                      |
+| which chains, a ligand, atoms of your choice     | `superpose('1cbs', { from: 'chain A' })` (`to`: its chain), `superpose('1cbs', { by: 'ligands' })`, `{ by: 'atoms', pairs: [[here, there], …] }`      |
+| structures side by side, one turned              | `structure('1cbr', superpose('1cbs'), translate([50, 0, 0]))`, `rotate('y', 90)`                                                                      |
+| a matrix of your own                             | `transform({ matrix })`, `transform({ rotation, translation })`, MolViewSpec's                                                                        |
+| the crystal around it                            | `structure({ entry: '1cbs', type: 'symmetry_mates', radius: 5 })`                                                                                     |
+| what a Mol\* command does and no part says       | `definePart({ name, make })`, below                                                                                                                   |
+| what the reader clicked                          | `view.on('click', ({ at }) => …)`; `at` is a place: `color('gold', at)`, none on nothing                                                              |
+| what was loaded, for your own table or plot      | `await view.residues('chain A')`, `await view.atoms('ligand')`: rows whose `at` is a place                                                            |
+| it as MolViewSpec                                | `const { data, lost } = await toMVS(view)`                                                                                                            |
+| parts beside another way to say a scene          | `createMount([Parts, MolViewSpec], …)` of `@molstar/struct-viewer/mount`, `Parts` of `@molstar/parts-extension/parts`                                 |
 
 - **The biological assembly** is what an entry shows. `show` and `color` are of every copy in it; a label, a focus and a
   measurement of the first; `copy` in a place names another (`{ chain: 'A', residue: 111, copy: 'ASM-2' }`; a function's
@@ -80,6 +83,11 @@ await view.update([structure('1cbs', site(4))]); // the whole picture again: onl
 - **What is there** in words: `await view.describe()` has each structure's `ref`, what it lies on, what is hidden, what
   a person moved, each measurement with its value and its atoms, and the residues a part selects. What there could be:
   `await view.describe({ can: true })`, and of one thing `await view.describe({ can: 'representation' })`.
+- **What was loaded** as plain rows: `await view.residues('chain A')`, each with its `at`, `name`, `code` (its letter),
+  `kind` and how many `atoms`; `await view.atoms('ligand')`, each with its `at`, `element`, `position` as it lies in the
+  picture, `b` and `occupancy`; of everything with no place. `at` goes back into a part:
+  `(await view.residues('ligand')).map((r) => color('red', r.at))`. Everything else is the plugin's:
+  `await view.plugin`.
 - **Files** are read as a file's: your page's own folder and public `https:`. For any other your page can read, say that
   the page wrote the address: `mount('app', parts, { readAs: 'host' })`, and for parts with an address a visitor gave
   you `view.update(parts, { readAs: 'file' })`.

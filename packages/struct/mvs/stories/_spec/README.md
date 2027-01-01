@@ -26,6 +26,15 @@ part of somebody's. The README is the element's contract.
 - **One address**: the whole path at an exact version. jsDelivr answers a bare address in place, so a relative chunk of
   it would miss: `any-address.js` (`jsdelivr` in `package.json`, written by the build) imports the whole path. unpkg
   redirects: its field names the file itself.
+- **One plain script too** (`build/mvs-story.global.js`, `molstar.single` with `format: 'iife'`; 2,587 kB gzipped, its
+  bound in `budgets.json`): the same element, all it draws with in it. Why: a page opened from a disk runs no module and
+  finds no chunk. A page from a server has the module, 10 kB until a story comes near. `mvs-story.light.global.js`
+  (`light: true`) is it without particles and WebGPU (the app builder's `_spec`, Size).
+- **Files packed with the page** (plugin › Security › Packed files) are read by the address the tag and the story say;
+  from a disk `src` is against `PackedBase`, which stands for the page's folder.
+- **A session of the viewer** (`src` ending in `.molsx`, `.molsj`) is a story by its snapshots, from the first whatever
+  step it was saved at; one with none says that `mount` shows it. Known by its address: the canvas gets its features
+  before anything is read.
 - **A canvas only near the window**: drawn within a screen of it, let go of over two away, at its step when it is back,
   its last picture in its place meanwhile; what it told is not told again. Why: a browser keeps about 16 contexts, fewer
   on a phone, and takes the oldest without asking. A story in a hidden tab is far too.
@@ -49,7 +58,8 @@ part of somebody's. The README is the element's contract.
   deck of slides that hears `→` too turns its slide.
 - **The wheel and a finger** are `mount`'s rule (`createStructCanvas`' `scroll: 'page'`).
 - **Under 760 px the text is under the scene, 640 px high**; under 560 px View and Export are in the menu (`⋯`). The
-  height is a rule of `:host`: any of the page's wins.
+  height is a rule of `:host`: any of the page's wins, a stretched one too (`flex: 1`): what is in it is laid out by
+  `inset: 0`, as a height of 100% of a stretched box is none.
 - **Whose reads**: `src` and `story` as `host`; what a document names as `file` under the `embedded` policy, the folder
   of `src` the page's own too (`config.security.folders`). Why: a page at `/lesson/1` and its story at `/data/` would
   fail on localhost and work online.

@@ -22,10 +22,26 @@ describe('util/base64', () => {
     }
     const big = Uint8Array.from({ length: 100_000 }, (_, i) => (i * 7) & 255);
     expect(fromBase64(toBase64(big))).toEqual(big);
+    // (some megabytes, a packed file)
+    expect(fromBase64('AAAA'.repeat(3_000_000))?.length).toBe(9_000_000);
   });
 
   it('reads strictly: padding, no space, the unused bits zero', () => {
-    for (const bad of ['AQ', 'AQ=', 'A Q==', 'AQ==\n', 'AR==', 'AQJ=', 'A===', '-_8=', 'AQ==AQ=='])
+    for (const bad of [
+      'AQ',
+      'AQ=',
+      'A Q==',
+      'AQ==\n',
+      'AR==',
+      'AQJ=',
+      'A===',
+      '-_8=',
+      'AQ==AQ==',
+      '==',
+      '====',
+      'A=Q=',
+      'AQID\n',
+    ])
       expect(fromBase64(bad), bad).toBeUndefined();
   });
 });

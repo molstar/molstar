@@ -20,7 +20,10 @@ export interface CanvasConfig {
   readonly camera: {
     /** The camera history `camera.back` steps through, per view. */
     readonly historySize: number;
-    /** Added to a frame's radius as a fraction of it, on top of v5's margin (0: v5's framing). */
+    /**
+     * Added to a frame's radius as a fraction of it, on top of v5's margin (0: v5's framing); negative goes closer.
+     * `camera.frame`'s own `padding` is used instead of it.
+     */
     readonly framePadding: number;
     /** The size framing uses with no view attached. */
     readonly headlessSize: readonly [width: number, height: number];

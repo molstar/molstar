@@ -368,6 +368,8 @@ export function createMergedValues(
     gpuCullingRasterOnly: ValueCell.create(rasterOnly),
     /** its items drawn by class where the GPU culls it, for its signature (`ObjectSignature.itemClasses`) */
     gpuCullingItemClasses: ValueCell.create(hasItemClasses(type, members.length)),
+    /** its surfaces drawn by class where the GPU culls it, for its signature (`ObjectSignature.isoClasses`) */
+    gpuCullingIsoClasses: ValueCell.create(!!wants?.drawn && 'isoIndices' in shared),
   };
   // the members' geometry is not copied: the render item uploads their arrays as parts (`SegmentedArray`)
   for (const { key, ctor } of vertexAttributes) {
@@ -2402,6 +2404,21 @@ export function MergedRenderable(
     for (let k = 0; k < segments.length; ++k) if (cutKey.segments[k] !== segments[k]) return false;
     return true;
   }
+  /**
+   * Whether the instances the caps cut are looked for on the CPU (`setCutLists`): not where the GPU culls the object,
+   * whose cull tells them apart (`renderCut`), nor where it draws nothing yet (`none`: its kernels compiling, a view not
+   * culled for it), its caps none then. Why: on the CPU it takes the spheres and cells of every copy there is, a block of
+   * seconds for tens of millions, and a look through them each frame
+   */
+  const isCutListed = () => !culler || (!culler.paged && visibleSet.mode !== 'gpu' && visibleSet.mode !== 'none');
+  /** the caps of the instances cut as the GPU's cull told them apart, of all it drew where it does not */
+  function renderCut(variant: GraphicsRenderVariant, globals: GlobalBindings, second: boolean) {
+    if (visibleSet.mode !== 'gpu' || (second && !culler!.secondDispatched)) return;
+    const levels = visibleSet.mdb.list;
+    const cut = culler!.getCutLists!(levels, second);
+    bindLists(true);
+    renderItem.render(variant, globals, cut ?? (second ? culler!.getSecondLists(levels) : culler!.getLists(levels)));
+  }
   function renderSegments(
     variant: GraphicsRenderVariant,
     globals: GlobalBindings,
@@ -2674,13 +2691,13 @@ export function MergedRenderable(
           renderItem.render(variant, globals, culler.getSecondLists(visibleSet.mdb.list, !rasterDrawn));
         }
       : undefined,
-    // culled on the GPU, the caps are of the copies drawn, all of them (the first phase's, then the second's:
-    // `renderSecond`): those a cap cuts would be looked for on the CPU in every copy there is
-    get renderSegments() {
-      return culler?.paged || visibleSet.mode === 'gpu' ? undefined : renderSegments;
+    get renderCut() {
+      return culler?.getCutLists && !isCutListed() ? renderCut : undefined;
     },
-    getSegmentsVersion: (segments, cut) =>
-      culler?.paged || visibleSet.mode === 'gpu' ? visibleSet.drawVersion : getSegmentsVersion(segments, cut),
+    get renderSegments() {
+      return isCutListed() ? renderSegments : undefined;
+    },
+    getSegmentsVersion: (segments, cut) => (isCutListed() ? getSegmentsVersion(segments, cut) : visibleSet.drawVersion),
     getClipInfo: clipInfo.get,
     memberCells: merged.memberCells,
     cutsCopies: culler?.cutsCopies,

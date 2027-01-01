@@ -330,12 +330,7 @@ export function inlineSeq(system: SystemInfo, tables: Tables, nodes?: readonly D
   const list = shapes.length === 1 && tables.ranges?.form === 'list' ? tables.ranges : undefined;
   const whole = list ? wholeLevel(length) : 1;
   const levels = whole > 1 ? [1, whole] : [1];
-  // the same rows at both levels: an explicit row each (else a file's numbering, rows after the pairs before, would
-  // name them again at the second level), so a selection made at one zoom names the same item at another
-  const served =
-    whole > 1 && list && !list.id && !list.row
-      ? { ...tables, ranges: { ...list, row: Int32Array.from({ length: list.start.length }, (_, i) => i) } }
-      : tables;
+  const served = whole > 1 ? withRows(tables) : tables;
   const answer: RegionAnswer = nodes ? { ok: true, tables: served, nodes } : { ok: true, tables: served };
   return {
     coverage: { systems: [{ ...system, length }], shapes: shapeInfo, levels },
@@ -343,7 +338,18 @@ export function inlineSeq(system: SystemInfo, tables: Tables, nodes?: readonly D
   };
 }
 
-function extentOf(tables: Tables): number {
+/**
+ * A list served at two levels, its rows named: an explicit row each (else a file's numbering, rows after the pairs
+ * before, would name them again at the second level), so a selection made at one zoom names the same item at another.
+ */
+export function withRows(tables: Tables): Tables {
+  const list = tables.ranges;
+  if (list?.form !== 'list' || list.id || list.row) return tables;
+  return { ...tables, ranges: { ...list, row: Int32Array.from({ length: list.start.length }, (_, i) => i) } };
+}
+
+/** The end of the furthest thing the tables hold. */
+export function extentOf(tables: Tables): number {
   let end = 0;
   const { letters: l, ranges: r, values: v } = tables;
   if (l) end = Math.max(end, l.start + l.letters.length);

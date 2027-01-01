@@ -20,7 +20,7 @@ import type { SectionLayout } from './tracks-types.js';
 // A section folded to one line (_spec/render-tracks.md "Render", Track groups, A folded section): one band `section.line` px high
 // (F2: its height fixed while folded) holding its first summarized track's layers in their summary forms (a folded
 // group's: a ranges layer in one lane, a values layer as a strip), and over the row's start its header inline: the
-// chevron ▸ (chrome: a figure draws none), the section's name, its range in view and its lit item, muted (F1). Part of
+// section's name, the chevron ▸ (chrome: a figure draws none), its range in view and its lit item, muted (F1). Part of
 // the groups chunk (lazy, `groups-hooks.ts`): a view without a folded section pays nothing for it.
 
 const AnchorStart: number = Anchor.start;
@@ -32,11 +32,11 @@ const PadPx = 6;
 export interface SectionLine extends FoldName {
   /** The row: the data's x and width, `section.line` px high. */
   readonly box: Box;
-  /** The chevron drawn (chrome: an export's figure draws none, the name at the row's start). */
+  /** The chevron drawn (chrome: an export's figure draws none, the rest right after the name). */
   readonly chevron: boolean;
   /** The header's backdrop over the row's data (its text's extent). */
   readonly backdrop: Box;
-  /** After the name (`FoldName`: the chevron's x, the name's x, measure and room), the muted rest (`7.66–7.69 Mb · R175H`). */
+  /** After the name and its chevron (`FoldName`), the muted rest (`7.66–7.69 Mb · R175H`). */
   readonly rest: string;
   readonly restWidth: number;
   /** The header's hit (`section-header`: its menu, its keys) and the chevron's (`section-fold`): made once a layout. */
@@ -125,7 +125,7 @@ const Lines = new WeakMap<
 const Visible: number[] = [];
 
 /**
- * A folded section's header over its row: the chevron, its name (`name`), the positions in view and its lit item, cut
+ * A folded section's header over its row: its name (`name`), the chevron, the positions in view and its lit item, cut
  * to the row; measured once a layout, kept while its text and place hold.
  */
 export function sectionLine(
@@ -160,23 +160,24 @@ export function sectionLine(
   )
     return m.out;
   const chevron = figure ? 0 : ChevronPx;
-  const x = box.x + 4 + chevron;
+  const x = box.x + 4;
   const rest = [range, lit ?? ''].filter(Boolean).join(Sep);
   const nameWidth = measure(name);
   const restWidth = rest ? measure(`${Sep}${rest}`) : 0;
   const size = Number.parseFloat(config.labelFont) || 12;
   const id = section.address.slice(section.address.lastIndexOf('/') + 1);
-  const width = Math.min(box.width, x - box.x + nameWidth + restWidth + PadPx);
+  const width = Math.min(box.width, x - box.x + nameWidth + chevron + restWidth + PadPx);
+  const room = Math.max(0, box.x + width - x - chevron);
   const out: SectionLine = {
     box,
     chevron: !figure,
     backdrop: { x: box.x, y: box.y, width, height: box.height },
     baseline: box.y + box.height / 2 + size * 0.35,
-    cx: box.x + 4,
+    cx: x + Math.min(nameWidth, room),
     x,
     name,
     nameWidth,
-    room: Math.max(0, box.x + width - x),
+    room,
     rest: rest ? `${Sep}${rest}` : '',
     restWidth,
     hit: { layer: section.address, section: id, system: '', target: 'section-header' },
@@ -186,7 +187,7 @@ export function sectionLine(
   return out;
 }
 
-/** A folded section's header in the labels pass: its backdrop over the data, the chevron, the name, the rest muted. */
+/** A folded section's header in the labels pass: its backdrop over the data, the name, the chevron, the rest muted. */
 export function drawSectionLine(out: PassWriter, s: SectionLayout): void {
   const l = s.line!;
   const { tokens, config } = s;
@@ -202,12 +203,12 @@ export function drawSectionLine(out: PassWriter, s: SectionLayout): void {
   g[7] = 0;
   g[8] = 0;
   out.rectArgs();
-  const room = b.x + b.width - l.x;
-  drawFoldName(out, l.chevron ? '▸' : undefined, l, tokens, config);
+  drawFoldName(out, l.chevron ? true : undefined, l, tokens, config);
   if (!l.rest) return;
-  g[0] = l.x + l.nameWidth;
+  const from = l.chevron ? l.cx + ChevronPx : l.cx;
+  g[0] = from;
   g[2] = l.restWidth;
-  g[3] = Math.max(0, room - l.nameWidth);
+  g[3] = Math.max(0, b.x + b.width - from);
   g[4] = tokens.colors['msui-text-muted'];
   out.textArgs(l.rest, AnchorStart, config.labelFont);
 }
@@ -217,6 +218,6 @@ export function hitSectionLine(s: SectionLayout, x: number, y: number): Hit | un
   const l = s.line!;
   const b = l.backdrop;
   if (y < b.y || y >= b.y + b.height || x < b.x || x >= b.x + b.width) return undefined;
-  if (l.fold && x < l.x) return l.fold;
+  if (l.fold && x >= l.cx && x < l.cx + ChevronPx) return l.fold;
   return l.hit;
 }

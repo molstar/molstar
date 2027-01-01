@@ -568,7 +568,12 @@
                     "message": "The plugin is headless: @molstar/ui's headless models only, no views (plugin, Packages)."
                   },
                   {
-                    "group": ["@molstar/seq-viewer", "@molstar/seq-viewer/**", "!@molstar/seq-viewer/headless"],
+                    "group": [
+                      "@molstar/seq-viewer",
+                      "@molstar/seq-viewer/**",
+                      "!@molstar/seq-viewer/headless",
+                      "!@molstar/seq-viewer/parts/*"
+                    ],
                     "message": "Only seq-viewer's headless subpath exports (listed here as exceptions when they land; plugin, Packages)."
                   }
                 ]
@@ -608,7 +613,12 @@
                     "message": "The plugin is headless: @molstar/ui's headless models only, no views (plugin, Packages)."
                   },
                   {
-                    "group": ["@molstar/seq-viewer", "@molstar/seq-viewer/**", "!@molstar/seq-viewer/headless"],
+                    "group": [
+                      "@molstar/seq-viewer",
+                      "@molstar/seq-viewer/**",
+                      "!@molstar/seq-viewer/headless",
+                      "!@molstar/seq-viewer/parts/*"
+                    ],
                     "message": "Only seq-viewer's headless subpath exports (listed here as exceptions when they land; plugin, Packages)."
                   }
                 ]

@@ -2,9 +2,11 @@
  * Copyright (c) 2026 mol* contributors, licensed under MIT, See LICENSE file for more info.
  *
  * @author David Sehnal <david.sehnal@gmail.com>
+ * @author Alexander Rose <alexander.rose@weirdbyte.de>
  */
 
 import { globSync, readFileSync } from 'node:fs';
+import { sep } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { expect, it } from 'vitest';
 
@@ -43,7 +45,7 @@ function made(files: string, commands: RegExp): { at: string; options: string }[
         const given = parts(source, m.index + m[0].length)[m[1] === 'run' ? 2 : 3] ?? '';
         const named = /^\w+$/.test(given) && new RegExp(`const ${given} = \\{`).exec(source);
         return {
-          at: `${file}:${source.slice(0, m.index).split('\n').length}`,
+          at: `${file.split(sep).join('/')}:${source.slice(0, m.index).split('\n').length}`,
           options: named ? `{${parts(source, named.index + named[0].length).join(', ')}}` : given,
         };
       });

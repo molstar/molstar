@@ -31,6 +31,8 @@ import {
   fitTargetInvariantSphere,
   createElementSizes,
   hasElementSizes,
+  getDotSizeTheme,
+  isVolumeDot,
   createElementTargetSizes,
   getTargetDrawProps,
   setTargetSiteColor,
@@ -60,13 +62,15 @@ export async function createTargetMember(
   materialId: number,
   /** awaited once its geometry is made, before its values are: `TargetBatches.turn` (made with others) */
   turn?: () => Promise<void>,
+  /** its geometry where made already (`shareTargetGeometry`), its values by these props and theme */
+  made?: Geometry,
 ): Promise<TargetMember> {
   // made on the GPU (a surface in the vertex arena) where the owner has it so (`tryUseGpu`)
   const props = { ...inputProps, instanceGranularity: true };
   // nothing awaited where nothing is to be: a surface made in the turn asked joins the open batch (`joinComputeBatch`)
   const attached = attachColorLevels(ctx.runtime, target, props as unknown as Partial<ColorLevelsProps>);
   if (attached) await attached;
-  const built = createTargetGeometry(ctx, target, theme, props, graphics);
+  const built = made ?? createTargetGeometry(ctx, target, theme, props, graphics);
   const geometry = isPromiseLike(built) ? await built : built;
   if (turn) await turn();
   const { createValues, createRenderableState } = Geometry.getUtils(geometry);
@@ -80,7 +84,11 @@ export async function createTargetMember(
   } as ColorTheme<any>;
   const elementSizes =
     isElementTarget(target) && hasElementSizes(geometry) ? createElementSizes(target, theme, geometry) : undefined;
-  const size = elementSizes ? UniformSizeTheme({} as any, { value: getMaxSize(elementSizes) }) : theme.size;
+  const size = elementSizes
+    ? UniformSizeTheme({} as any, { value: getMaxSize(elementSizes) })
+    : isVolumeDot(target, props)
+      ? getDotSizeTheme()
+      : theme.size;
   const values = createValues(
     geometry,
     createIdentityTransform(),

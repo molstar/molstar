@@ -31,6 +31,7 @@ import {
   type RenderableSchema,
   type RenderableValues,
   DefineSpec,
+  isUsed,
   splitValues,
   type TextureSpec,
   type UniformSpec,
@@ -65,7 +66,7 @@ import { asWebGPUStorageBuffer, getStorageBufferView, isWebGPUStorageBuffer } fr
 import type { DrawIndirect, StorageBuffer } from '../compute.js';
 import type { RecordingToken, WebGPUDrawContext, WebGPULinkable } from './context.js';
 import { asWebGPUGlobalBindings, getTextureEntries } from './global-bindings.js';
-import type { VertexBufferSlot, WebGPUProgram } from './program.js';
+import { getWgslDefineLookup, getWgslDefines, type VertexBufferSlot, type WebGPUProgram } from './program.js';
 import { getWgslProgram, resolveWgslSource } from './shader/programs.js';
 import { notSupported, WebGPUUnsupportedError } from './errors.js';
 import {
@@ -79,6 +80,39 @@ import { createUniformArena, type UniformArena, type UniformSlot, type UniformSn
 import { getWgslSamplerBinding, WgslSamplers } from './wgsl-declarations.js';
 
 const getNextRenderItemId = idFactory();
+
+/**
+ * The color type of variants that ignore it: they shade with the material as all do, whose transparency they need, and
+ * its color is then read of no texture and no varying
+ */
+const IgnoredColorType = ValueCell.create('uniform');
+
+/**
+ * What the program of a render variant (`getRenderVariant`) depends on of `defineValues`, so that objects apart in the
+ * rest alone share it: without those of no effect in it (`ShaderCode.ignoreDefine`), and of the `linearTextures` those
+ * it reads
+ */
+function getVariantDefines(
+  shaderCode: ShaderCode,
+  schema: RenderableSchema,
+  defineValues: DefineValues,
+  variant: string,
+  linearTextures: readonly string[],
+) {
+  const defines: DefineValues = {};
+  for (const k of Object.keys(defineValues)) {
+    if (!shaderCode.ignoreDefine?.(k, variant, defineValues)) defines[k] = defineValues[k];
+    else if (k === 'dColorType') defines[k] = IgnoredColorType;
+  }
+  defines.dRenderVariant = ValueCell.create(variant);
+  const lookup = getWgslDefineLookup(getWgslDefines(defines));
+  for (const name of linearTextures) {
+    const spec = schema[name];
+    if (spec?.type === 'texture' && !isUsed(spec, lookup)) continue;
+    defines[`dLinear_${name}`] = ValueCell.create(true);
+  }
+  return defines;
+}
 
 /**
  * The program of `variant` of a render item of `shaderCode` and `schema` with `defineValues`, its `linearTextures` read
@@ -99,14 +133,12 @@ function createVariantProgram(
   if (!wgsl.variants.includes(variant)) {
     notSupported(`render variant '${variant}' of '${shaderCode.name}'`);
   }
-  const variantDefines: DefineValues = {
-    ...defineValues,
-    ...Object.fromEntries(linearTextures.map((n) => [`dLinear_${n}`, ValueCell.create(true)])),
-    dRenderVariant: ValueCell.create(getRenderVariant(variant, transparency)),
-    ...(define ? { [define]: ValueCell.create(true) } : {}),
-  };
-  const unsupported = wgsl.getUnsupported?.(variantDefines);
+  const renderVariant = getRenderVariant(variant, transparency);
+  // of all it is given, not of what the variant depends on: an object is drawn in every variant or in none
+  const unsupported = wgsl.getUnsupported?.({ ...defineValues, dRenderVariant: ValueCell.create(renderVariant) });
   if (unsupported) notSupported(`${unsupported} of '${shaderCode.name}'`);
+  const variantDefines = getVariantDefines(shaderCode, schema, defineValues, renderVariant, linearTextures);
+  if (define) variantDefines[define] = ValueCell.create(true);
   const source = resolveWgslSource(wgsl.source, variantDefines);
   return ctx.programs.get(shaderCode.name, source, variantDefines, schema, wgsl.fragmentLines);
 }
@@ -172,9 +204,9 @@ export function createWebGPUProgramItem(
     getProgram: (variant) => ({ id: id * 16, variant, isReady: () => true, link: () => {}, finalize: () => true }),
     destroy: () => programs.clear(),
   };
-  ctx.itemPreparers.set(item, (variant, state, target, define) => {
+  ctx.itemPrograms.set(item, (variant, define) => {
     const program = getProgram(variant, define);
-    if (program) ctx.preparePipeline(program, drawMode, state, target);
+    return program ? { program, drawMode } : undefined;
   });
   return item;
 }
@@ -1458,14 +1490,13 @@ export function createWebGPURenderItem<T extends ProgramVariant>(
     },
   };
   // for `resources.preparePipelines`
-  ctx.itemPreparers.set(item as RenderItem<any>, (variant, state, target, define) => {
-    let program: WebGPUProgram | null;
+  ctx.itemPrograms.set(item as RenderItem<any>, (variant, define) => {
     try {
-      program = getWebGPUProgram(variant as T, define);
+      const program = getWebGPUProgram(variant as T, define);
+      return program ? { program, drawMode } : undefined;
     } catch {
-      return; // reported by the first draw of the variant
+      return undefined; // reported by the first draw of the variant
     }
-    if (program) ctx.preparePipeline(program, drawMode, state, target);
   });
   return item;
 }

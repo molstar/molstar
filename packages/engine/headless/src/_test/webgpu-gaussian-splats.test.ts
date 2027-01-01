@@ -103,12 +103,14 @@ describe.skipIf(!WebGPU.module)('gaussian splats on WebGPU', () => {
   // one context for the tests that draw a representation of their own, removed after
   let shared: Promise<HeadlessPluginContext> | undefined;
   const sharedPlugin = () => {
-    shared ??= createWebGPUPlugin(DefaultPluginSpec(), { width: Size, height: Size }, { own: true }).then(
-      async (plugin) => {
-        await plugin.init();
-        return plugin;
-      },
-    );
+    shared ??= createWebGPUPlugin(
+      DefaultPluginSpec(),
+      { width: Size, height: Size },
+      { own: true, multiSample: true },
+    ).then(async (plugin) => {
+      await plugin.init();
+      return plugin;
+    });
     return shared;
   };
   afterAll(async () => {

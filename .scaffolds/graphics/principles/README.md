@@ -62,12 +62,14 @@ them.
   case, the fewest cases; a change to a shader written for both (GLSL and WGSL) is drawn on both before its commit, and
   timed on both where it is timed; before a commit, a param of the canvas or the renderer, new or changed, runs
   `packages/struct` too, and a change to what illumination takes or gives runs `webgpu-hdr-chain`; a new picture case
-  runs once on every profile (`scripts/visual-tests.mjs --all --filter <the case>`) before its commit; the rest in the
+  runs once on every profile (`scripts/visual-tests.mjs --all --filter <the case>`) before its commit; a drawing test new
+  or changed runs once without a GPU too, on a software renderer (`pnpm test:native -- webgpu --software <its file>`), before it is called done; the rest in the
   quick lane; a time is `itWithin` (heavy with its bound). Why: a fresh device compiles its pipelines, a third of a second for
   one, so a drawing case is medium unless one case is its quick representative; a change to a normal passed on WebGL and
   failed on WebGPU; fixes that took no time on WebGPU took up to 39% more on WebGL; Struct\* has a row for every param,
   and three of its tests failed for a new one; emitters ended at white under tone mapping for want of the other; five
-  picture cases did not say what they need and failed 74 on a profile that neither the default run nor CI has.
+  picture cases did not say what they need and failed 74 on a profile that neither the default run nor CI has; CI has no
+  GPU, and four faults of tests passed on one every time (a view taken for settled while its pipelines compiled).
 - **A leak's test counts what it holds** {#graphics-counted-resources}: a fix of a leak of GPU resources proves it by
   the device's creations minus destructions returning to their baseline over N cycles, on the backend that leaked.
   Why: a pass's resources are released by state another part sets; only the count shows a path that forgets it.
@@ -81,13 +83,15 @@ them.
   within the spread of one build's runs gets four runs a build, or is written as not told apart. What a frame waits for
   is shown by changing it or by a trace, not by its share of the time. A time read in a browser says whether the
   display's sync was on; under some 25 ms it is read with it off, at most two frames unfinished. Memory is read by
-  `scripts/memory-use.mjs`: at rest, at its peak while loading, and after a tour. What a view starts (made on demand) or
+  `scripts/memory-use.mjs`: at rest, at its peak while loading, and after a tour. What a test costs is read without a
+  GPU, on CI or a software renderer, never on one: a trim is judged by that. What a view starts (made on demand) or
   keeps a copy is measured in the largest pack too, the card free: the time the page is blocked at each new place, and
   the memory. Why: four other ways of timing each gave a wrong figure that was reported; frame times were right while a
   cell blocked its page for seconds; the second page a browser opens, 5 to 15 % slower, read as a loss, and another
   program's stall as a build three times slower; two runs a build showed a loss that four more did not; 5.5 ms of CPU
   time, reported as a frame's limit and then halved, left it as long; the sync made 17.5 ms of 12.2, and with it off
-  alone frames piled up and spoiled the next figure.
+  alone frames piled up and spoiled the next figure; samples and pixels, next to nothing on a GPU, are much of a test's
+  time on CI.
 - **An odd figure or a flaky test is explained first** {#graphics-explain-first}: its cause found (one change undone at
   a time, what it shares counted), or it is written down as unexplained; it is called neither noise nor the product's
   fault before that. A test's limit is raised, or a failure set aside, only with its cause named. Why: a real defect was
@@ -100,11 +104,17 @@ them.
   each what an update, one that fails, a clip, letting go, an image and an export find and do: a test each where that is
   not nothing. A random test draws the area's own special values too: never, always, 0, the
   largest. A change to what is culled, or to the room of its lists, has its first frames after a jump compared, on a
-  freshly loaded page, with later ones of the same view. Why: a fix passed its tests and changed nothing in the app;
-  "made, not drawn yet", which no other update knew of, was most of what two reviews of work cut into turns found;
+  freshly loaded page, with later ones of the same view. A change to what is compiled when, or to what waits for it, is
+  looked at frame by frame with the compiles held back past every limit (a second), and its test holds them back
+  (`holdPipelines`) and counts the draws skipped. A change to what is drawn is compared with what it stands for channel
+  by channel, in a theme of many colors, never by brightness or the area covered alone. Why: a fix passed its tests and
+  changed nothing in the app; "made, not drawn yet", which no other update knew of, was most of what two reviews of work
+  cut into turns found;
   three rounds of review each found one more update that left bounds or a grid behind; 1,200 random sets of ranges
   passed while one never drawn left a hole; a page that had shown every view once kept the room that made, and hid
-  copies missing from a first frame.
+  copies missing from a first frame; a first use was timed to its first frame, and
+  that frame was black; two kinds of levels of detail took their color from the wrong values, and figures of the light,
+  or of a scene in one color, said nothing.
 - **A bound states the figures it stands between** {#graphics-bound-figures}: a test's threshold has beside it the
   figure measured with the change and the one without; a figure of error names its reference, and the reference goes
   through nothing that is judged, nor has a limit of its method (a ray's reach, its steps): where one is kept, the
@@ -126,6 +136,10 @@ them.
   value written costs what it touches, not the store's size; the lane's test proves it by a doubling of the store (the
   same call count or bytes touched) in the quick lane, and the time under the heavy lane. Why: a large store makes a
   pass over every slot a long task on every pointer move.
+- **What is done per copy is looked up before it is written** {#graphics-per-copy-lookup}: before a fix or a feature
+  does something for each copy, the spec of the path that does it already (the cull, the page store, the levels) is
+  read, and its way taken, or why not is written down. Why: the copies a plane cuts were looked for on the CPU, 93 ms a
+  million, which an earlier work had moved to the GPU's cull; the author saw it, no test did.
 - **Public API asked first**: a param, an event's field, an exported function or a changed meaning of one is a Gate 0
   question with a recommendation; a v5 API changed is recorded in the migration notes (`.changelogs/`) with the change.
 - **Parameters enable; defaults lean finer**: a new behaviour is a parameter whose default is judged by eye on the
@@ -138,12 +152,14 @@ them.
   puts the contested part on a side branch with its figures and reports; one review a lane, and one of its fixes where
   they touch what is drawn, for what they broke alone (not of tests or notes): an older fault goes to the package's
   TODO, unfixed, and where the fixes made faults still, the work stops, the area being too complex, and a
-  simplification is proposed before anything else; questions batched at the gate; short records (a findings row a lane,
-  a brief under 400 words). A lane still stops for a copy missing, a public API, a loosened check or a refused step.
+  simplification is proposed before anything else; what is written after that and changes what is drawn, or when (a fix
+  from the author's look), gets one review before the last gate; questions batched at the gate; short records (a
+  findings row a lane, a brief under 400 words). A lane still stops for a copy missing, a public API, a loosened check or a refused step.
   Why: the full loop was slow and detailed at the wrong time; this one ran a whole work with no regression traced to
   it. Fix rounds were left out at first: 8 of some 20 defects a work's reviews found were in the fixes before. Reviewed
   till one found nothing, they went on for 13 rounds, each older fault fixed giving the next its findings; one number
-  in place of a dozen answers ended them.
+  in place of a dozen answers ended them. A fix from the author's look passed every lane
+  with three faults in it.
 - **Gates run what their stage reached** (tightens the method's Gates): a gate runs the checks its stage's changes
   reach on the merged tree, widened to the consumers of a changed export; the full set (every package's quick lane,
   the heavy lane, every Dawn file) runs once, at the close, slow suites split into parts run at once, each short of

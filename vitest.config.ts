@@ -21,23 +21,25 @@ const exclude = ['**/node_modules/**', '**/lib/**', '**/build/**', '.pnpm-store/
 // `{ tags: ['heavy'] }` (a `describe` tags its tests), or its file `// @module-tag medium`. `vitest run` is the quick
 // lane, `--mode medium` and `--mode heavy` the others, `--mode pr` quick and medium (what a PR's checks run), `--mode
 // all` every lane. Tags inherit: a heavy test inside a medium `describe` is heavy. `--mode webgpu` is the `pr` lanes of the
-// files that can hold headless WebGPU tests (below), with Dawn required.
+// files that can hold headless WebGPU tests (below), with Dawn required, `--mode webgpu-heavy` their heavy lane.
 const Lanes = {
   quick: ['!medium', '!heavy'],
   medium: ['medium', '!heavy'],
   heavy: ['heavy'],
   pr: ['!heavy'],
   webgpu: ['!heavy'],
+  'webgpu-heavy': ['heavy'],
   all: undefined,
 } satisfies Record<string, string[] | undefined>;
 type Lane = keyof typeof Lanes;
 
-const tags = [
+const getTags = (l: Lane) => [
   { name: 'medium', description: 'larger fixtures, the native GL suite, sweeps: `pnpm test:medium`, its own CI job' },
   {
     name: 'heavy',
     description: 'wall-clock and scaling bounds, full-size fuzz, CLIs, Chrome: `pnpm test:heavy`, nightly or on demand',
-    timeout: 120_000,
+    // (a test's own time wins over it, its `describe`'s and the command line's do not) full size on a software renderer
+    timeout: l === 'webgpu-heavy' ? 600_000 : 120_000,
   },
 ];
 
@@ -52,7 +54,7 @@ const Mocks = /\bvi\.(mock|doMock|unmock|resetModules)\(/;
 // The door to Dawn (the `webgpu` module): `@molstar/engine-headless`'s test helpers, or the module loaded by name. Only
 // a file that names one can hold a headless WebGPU test, so `--mode webgpu` (CI's WebGPU job, rendered on the CPU)
 // imports those files alone: every other file runs the same with and without Dawn, and already in the other jobs.
-const Dawn = /webgpu-(?:module|plugin)\.js['"]|\b(?:import|resolve)\(\s*['"]webgpu['"]/;
+const Dawn = /webgpu-(?:module|plugin)(?:\.js)?['"]|\b(?:import|resolve)\(\s*['"]webgpu['"]/;
 const DomEnvironment = /^\s*(?:\/\/|\/?\*+)\s*@vitest-environment\s+(?:jsdom|happy-dom)\b/m;
 const files = globSync(include, {
   exclude: (p: string) => skipDirs.has(basename(p)) || skipRoots.has(p.replaceAll('\\', '/')),
@@ -86,6 +88,9 @@ const Isolated = new Set([
   'packages/struct/plugin/src/session/_test/kinds.test.ts',
   // lists every registered provider: another file's registrations are listed too
   'cli/state-docs/src/_test/state-docs.test.ts',
+  // compare the registered programs with those the sweep names: an extension's tests register its own
+  'tests/src/shader-variants/_test/webgl-shader-variants.test.ts',
+  'tests/src/shader-variants/_test/webgpu-shader-variants.test.ts',
   // spies on `Vec3.orthogonalize` before `curve-segment.ts` loads and keeps it in a constant
   'packages/graphics/src/repr/structure/visual/util/polymer/_test/cartoon-geometry.test.ts',
 ]);
@@ -177,6 +182,8 @@ function inLane(l: Lane, f: (typeof files)[number]) {
   if (l === 'medium') return f.module === 'medium' || f.medium;
   if (l === 'pr') return f.module !== 'heavy';
   if (l === 'webgpu') return f.module !== 'heavy' && f.webgpu;
+  // every one of them, as the heavy lane: helpers tag its tests
+  if (l === 'webgpu-heavy') return f.webgpu;
   return true;
 }
 
@@ -212,18 +219,18 @@ export default defineConfig(({ mode }) => {
       testTimeout: 120_000,
       hookTimeout: 120_000,
       environmentOptions: { jsdom: { url: 'http://localhost/' } },
-      tags,
+      tags: getTags(l),
       tagsFilter: Lanes[l],
       // a filtered run of the medium or heavy lane may hold none of their tests; the quick lane always has some
       passWithNoTests: l === 'medium' || l === 'heavy',
       // The heavy lane's wall-clock bounds compete for the CPU with the files beside them: on the default pool (one
       // worker a core) a full run passed 1 of 3, one file at a time 3 of 6 (30 s), two workers 5 of 6 (18-20 s).
-      ...(l === 'heavy' ? { maxWorkers: 2 } : {}),
+      ...(l === 'heavy' || l === 'webgpu-heavy' ? { maxWorkers: 2 } : {}),
       // quick, medium and pr bounded by memory as well as cores (above); webgpu as pr
-      ...memoryBounds(l === 'webgpu' ? 'pr' : l),
-      // `--mode webgpu` is for the WebGPU tests: without Dawn or an adapter they fail instead of skipping
-      // (`webgpu-module.ts`), so a run of the mode never passes having run none
-      ...(l === 'webgpu' ? { env: { MOLSTAR_REQUIRE_WEBGPU: '1' } } : {}),
+      ...memoryBounds(l === 'webgpu' ? 'pr' : l === 'webgpu-heavy' ? 'heavy' : l),
+      // `--mode webgpu` (and `webgpu-heavy`) is for the WebGPU tests: without Dawn or an adapter they fail instead of
+      // skipping (`webgpu-module.ts`)
+      ...(l === 'webgpu' || l === 'webgpu-heavy' ? { env: { MOLSTAR_REQUIRE_WEBGPU: '1' } } : {}),
       // The shared files in two projects by environment, Node and jsdom: Vitest keeps a worker (and its module registry
       // and environment) for the next file only if that file's environment is the same, so a project of mixed files
       // ordered by duration threw the worker away at each switch and imported the libraries again in a new one.

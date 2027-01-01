@@ -80,8 +80,9 @@ const LevelParam = () => PD.Value<readonly SessionLevel[]>([...SessionLevels]);
 
 export function sessionCommands(ctx: StructFeatureContext, part: SessionPart): StructCommand[] {
   const { engine, config } = ctx;
+  const story = () => (ctx.models as Partial<typeof ctx.models>).snapshots;
   // the story over an empty scene: no engine update says that the list changed (plugin › Session › Snapshots)
-  const readStory = () => (ctx.models as Partial<typeof ctx.models>).snapshots?.sync();
+  const readStory = () => story()?.sync();
 
   const save: StructCommand<SessionSaveArgs, SavedFile> = {
     id: 'session.save',
@@ -123,7 +124,7 @@ export function sessionCommands(ctx: StructFeatureContext, part: SessionPart): S
     },
     async run(args) {
       // v5's image: the view through the one image path, small (none without a view, said in the message)
-      const file = await (await io()).saveSession(engine, config, part, args);
+      const file = await (await io()).saveSession(engine, config, part, args, story()?.title.value);
       for (const i of file.issues) ctx.report(i);
       const has = (code: string) => file.issues.some((i) => i.code === code);
       const said = [
@@ -159,7 +160,7 @@ export function sessionCommands(ctx: StructFeatureContext, part: SessionPart): S
       // never a tree half applied: after the lane run or group in flight, read at once (the save reads it first)
       await ctx.runs.idle();
       const read = historyMark(ctx.models.history);
-      const file = await saveSession(engine, json, part, { form: 'tree' });
+      const file = await saveSession(engine, json, part, { form: 'tree' }, story()?.title.value);
       const kept = await stores.writeRestore(JSON.parse(new TextDecoder().decode(file.bytes)));
       return { changed: kept, message: kept ? 'Kept for the next visit' : 'Not kept', data: { read } };
     },
@@ -230,6 +231,7 @@ export function sessionCommands(ctx: StructFeatureContext, part: SessionPart): S
           file: args.file?.name ?? args.url,
         })
         .finally(readStory);
+      story()?.named(report.title);
       for (const i of report.issues) ctx.report(i);
       part.lastOpen.set(report);
       // v5's play on load: the story plays once the open is done (a story of two steps or more, with the story's commands)

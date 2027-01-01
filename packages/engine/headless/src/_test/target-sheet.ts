@@ -21,6 +21,7 @@ import { SizeTheme } from '@molstar/graphics/theme/size';
 import { CustomProperties } from '@molstar/model/model/custom-property';
 import { Particle, type ParticleList, type ParticleTarget } from '@molstar/model/model/particles/particle-list';
 import { ParticleNesting } from '@molstar/model/model/particles/particle-nesting';
+import type { StepClock } from './step-clock.js';
 
 // A sheet of copies of two targets, and a representation of a list's targets on a WebGPU canvas, on a page store or off.
 
@@ -264,17 +265,18 @@ export const readImage = async (canvas: Canvas3D) =>
   new Uint8Array((await (canvas.graphics as WebGPUContext).readDrawingBuffer()).data);
 
 /**
- * Ticks `canvas`, which draws the frames it asks for, until it draws none for `idleMs` (what it asks for by a timer comes
- * within the default); the frames drawn, undefined where it never rests
+ * Ticks `canvas`, which draws the frames it asks for, until it draws none, nor once `idleMs` passed (what it asks for by
+ * a timer comes within the default; 0: not waited for); the frames drawn, undefined where it never rests
  */
-export async function drawToRest(canvas: Canvas3D, idleMs = 300): Promise<number | undefined> {
+export async function drawToRest(canvas: Canvas3D, clock: StepClock, idleMs = 300): Promise<number | undefined> {
   const graphics = canvas.graphics as WebGPUContext;
   const { pending } = graphics.resources;
   let frames = 0;
   const sub = canvas.frameDrawn.subscribe(() => void ++frames);
   try {
     let time: number = now();
-    let idleSince = performance.now();
+    // the frames drawn as time last passed
+    let passedAt = -1;
     for (let ticks = 0, idle = 0; ticks < 400; ++ticks) {
       const before = frames;
       canvas.tick((time += 100) as now.Timestamp, { isSynchronous: true });
@@ -283,11 +285,11 @@ export async function drawToRest(canvas: Canvas3D, idleMs = 300): Promise<number
       await pending.whenQuietSettled();
       await pending.whenReady();
       idle = frames === before ? idle + 1 : 0;
-      if (idle === 0) idleSince = performance.now();
-      else if (idle > 2) {
-        if (performance.now() - idleSince >= idleMs) return frames;
-        await new Promise((resolve) => setTimeout(resolve, 10));
-      }
+      if (idle < 3) continue;
+      if (idleMs === 0 || passedAt === frames) return frames;
+      await clock.pass(idleMs);
+      passedAt = frames;
+      idle = 0;
     }
     return undefined;
   } finally {

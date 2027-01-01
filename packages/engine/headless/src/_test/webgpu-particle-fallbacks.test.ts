@@ -128,16 +128,8 @@ describe.runIf(!!WebGPU.module).each(['auto', 'on'] as const)(
         radius: 3,
         radiusMax: 3,
       });
-      let time = performance.now();
-      let pixels = new Uint8Array(0) as ArrayLike<number>;
-      for (let k = 0; k < 8; ++k) {
-        canvas.commit(true);
-        canvas.requestDraw();
-        canvas.tick((time += 1000) as never, { isSynchronous: true });
-        await canvas.graphics.resources.pending.whenReady();
-        await new Promise((resolve) => setTimeout(resolve, 60));
-        pixels = (await plugin.getImageRaw({ width: Size, height: Size })).data;
-      }
+      canvas.commit(true);
+      const pixels = (await plugin.getImageRaw({ width: Size, height: Size })).data;
       const out = { cartoon: 0, sticks: 0, surface: 0 };
       for (let o = 0; o < pixels.length; o += 4) {
         const [r, g, b] = [pixels[o], pixels[o + 1], pixels[o + 2]];
@@ -148,7 +140,7 @@ describe.runIf(!!WebGPU.module).each(['auto', 'on'] as const)(
       return out;
     }
 
-    it('shows its spheres from the surface to ball & stick, not around its sticks', async () => {
+    it('shows its spheres from the surface to ball & stick, not around its sticks', { tags: ['medium'] }, async () => {
       const { culled } = PagedShareCounts;
       const far = await count(Cartoon * 1.5);
       expect(far.surface).toBeGreaterThan(10);

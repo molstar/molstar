@@ -25,7 +25,8 @@ import {
 import { BaseGeometry } from '@molstar/graphics/geo/geometry/base';
 import { InstanceStorageLimits } from '@molstar/graphics/gl/instance-storage';
 import { AutoItemClass } from '@molstar/graphics/gl/compute/cell-cull';
-import { SphereRasterKernels } from '@molstar/graphics/gl/compute/sphere-raster';
+import { getSphereRasterKernels } from '@molstar/graphics/gl/compute/sphere-raster';
+import type { GraphicsContext } from '@molstar/graphics/gl/context';
 import { Renderer } from '@molstar/graphics/gl/renderer';
 import { createFrame, type LodLevelsValue } from '@molstar/graphics/gl/renderable';
 import type { MultiDrawBaseData } from '@molstar/graphics/gl/render-item';
@@ -144,7 +145,7 @@ describe.skipIf(!WebGPU.module)('GPU culling of merged render objects', () => {
     const gpu = createMergedRenderObject(members, { gpuCulling: true });
 
     const createScene = (o: GraphicsRenderObject) => {
-      const scene = Scene.create(graphics);
+      const scene = createTestScene(graphics);
       scene.add(o);
       scene.commit();
       return scene;
@@ -261,7 +262,7 @@ describe.skipIf(!WebGPU.module)('GPU culling of merged render objects', () => {
     camera.setState(camera.getFocus(Vec3.add(Vec3(), center, Vec3.create(-radius * 0.3, 0, 0)), radius * 0.35), 0);
     camera.update();
     const unculled = await frame(gpuScene, false);
-    expect(unculled).toEqual(await frame(Scene.create(graphics), false));
+    expect(unculled).toEqual(await frame(createTestScene(graphics), false));
     // culled on the GPU for the sphere raster alone, which does not take it here (off): the CPU culling's lists from
     // the instances in their own order after the regions (the identity region), its transforms as the rows the
     // regions hold
@@ -305,7 +306,7 @@ describe.skipIf(!WebGPU.module)('GPU culling of merged render objects', () => {
       // on both sides of the view: in it by its bounds alone
       createMember(Vec3(), ColorNames.green, {}, 2, (i) => Vec3.create(i ? 400 : -400, 0, 0)),
     ];
-    const scene = Scene.create(graphics);
+    const scene = createTestScene(graphics);
     scene.add(createMergedRenderObject(members, { gpuCulling: true }));
     scene.commit();
     const camera = new Camera();
@@ -376,7 +377,7 @@ describe.skipIf(!WebGPU.module)('GPU culling of merged render objects', () => {
       const cpu = createMergedRenderObject(members);
       const gpu = createMergedRenderObject(members, { gpuCulling: true });
       const createScene = (o: GraphicsRenderObject) => {
-        const scene = Scene.create(graphics);
+        const scene = createTestScene(graphics);
         scene.add(o);
         scene.commit();
         return scene;
@@ -458,7 +459,7 @@ describe.skipIf(!WebGPU.module)('GPU culling of merged render objects', () => {
     const plugin = await sharedPlugin();
     const graphics = plugin.canvas3d!.graphics;
     const members = [createMember(Vec3.create(0, 0, 0), ColorNames.orange)];
-    const scene = Scene.create(graphics);
+    const scene = createTestScene(graphics);
     scene.add(createMergedRenderObject(members, { gpuCulling: true }));
     scene.commit();
     const camera = new Camera();
@@ -530,7 +531,7 @@ describe.skipIf(!WebGPU.module)('GPU culling of merged render objects', () => {
       ],
     });
     const member = createMember(Vec3.create(0, 0, 0), ColorNames.orange, { clip: clipAt(1000) });
-    const scene = Scene.create(graphics);
+    const scene = createTestScene(graphics);
     scene.add(createMergedRenderObject([member], { gpuCulling: true, rasterOnly: true }));
     scene.commit();
     const camera = new Camera();
@@ -581,7 +582,7 @@ describe.skipIf(!WebGPU.module)('GPU culling of merged render objects', () => {
   it("culls for a view's further passes only what holds none of it: another view culled since (a ray's pick), a change", async () => {
     const plugin = await sharedPlugin();
     const graphics = plugin.canvas3d!.graphics;
-    const scene = Scene.create(graphics);
+    const scene = createTestScene(graphics);
     const member = createMember(Vec3.create(0, 0, 0), ColorNames.orange);
     scene.add(createMergedRenderObject([member], { gpuCulling: true }));
     scene.commit();
@@ -686,7 +687,7 @@ describe.skipIf(!WebGPU.module)('GPU culling of merged render objects', () => {
     expect(await image()).toEqual(plain);
 
     // an object without copies: nothing culled for it, however often asked
-    const empty = Scene.create(graphics);
+    const empty = createTestScene(graphics);
     empty.add(createMergedRenderObject([createMember(Vec3(), ColorNames.blue, {}, 0)], { gpuCulling: true }));
     empty.commit();
     expect(ask(camera, empty)).toBe(0);
@@ -966,7 +967,10 @@ describe.skipIf(!WebGPU.module)('GPU culling of merged render objects', () => {
       expect(other.hasKernels(MergedCullKernels)).toBe(true);
       // the sphere raster's, its resolves planned with the opaque pass (`sphereRaster` 'auto': of objects culled on the GPU)
       const { graphics } = b.canvas3d!;
-      expect(other.hasKernels(SphereRasterKernels)).toBe(graphics.capabilities.atomicMinMax64);
+      expect(other.hasKernels(getSphereRasterKernels(false, false))).toBe(graphics.capabilities.atomicMinMax64);
+      // nothing clipped, nor drawn from behind
+      expect(other.hasKernels(getSphereRasterKernels(false, true))).toBe(false);
+      expect(other.hasKernels(getSphereRasterKernels(true, false))).toBe(false);
     } finally {
       a.dispose();
       b.dispose();
@@ -987,7 +991,7 @@ describe.skipIf(!WebGPU.module)('GPU culling of merged render objects', () => {
       const members = offsets.map((o, i) => createMember(o, colors[i]));
       const baked = offsets.map((o, i) => createMember(Vec3.add(Vec3(), o, move), colors[i]));
       const scene = (o: GraphicsRenderObject) => {
-        const s = Scene.create(graphics);
+        const s = createTestScene(graphics);
         s.add(o);
         s.commit();
         return s;
@@ -1070,7 +1074,7 @@ describe.skipIf(!WebGPU.module)('GPU culling of merged render objects', () => {
     const members = offsets.map((o, i) => createMember(o, colors[i]));
     const baked = offsets.map((o, i) => createMember(Vec3.add(Vec3(), o, move), colors[i]));
     const scene = (o: GraphicsRenderObject) => {
-      const s = Scene.create(graphics);
+      const s = createTestScene(graphics);
       s.add(o);
       s.commit();
       return s;
@@ -1167,7 +1171,7 @@ describe.skipIf(!WebGPU.module)('GPU culling of merged render objects', () => {
       createMember(Vec3.create(2.5, 2.5, 1), ColorNames.green, params),
     ];
     const scene = (o: GraphicsRenderObject) => {
-      const s = Scene.create(graphics);
+      const s = createTestScene(graphics);
       s.add(o);
       s.commit();
       return s;
@@ -1263,7 +1267,7 @@ describe.skipIf(!WebGPU.module)('GPU culling of merged render objects', () => {
         createMember(Vec3.create(2.5, 2.5, 1), ColorNames.green, params),
       ];
       const scene = (o: GraphicsRenderObject) => {
-        const s = Scene.create(graphics);
+        const s = createTestScene(graphics);
         s.add(o);
         s.commit();
         return s;
@@ -1350,7 +1354,7 @@ describe.skipIf(!WebGPU.module)('GPU culling of merged render objects', () => {
       expect(t.instanceGrid.ref.value.cellCount).toBe(0);
     }
     const scene = (objects: GraphicsRenderObject[]) => {
-      const s = Scene.create(graphics);
+      const s = createTestScene(graphics);
       for (const o of objects) s.add(o);
       s.commit();
       return s;
@@ -1451,7 +1455,7 @@ describe.skipIf(!WebGPU.module)('GPU culling of merged render objects', () => {
     const hasKernels = vi.spyOn(graphics.compute!, 'hasKernels').mockReturnValue(false);
     try {
       const pending = createPosedMembers(true);
-      const scene = Scene.create(graphics);
+      const scene = createTestScene(graphics);
       scene.add(createMergedRenderObject(pending.poses, { gpuCulling: true }));
       scene.commit();
       const { center, radius } = scene.boundingSphere;
@@ -1495,7 +1499,7 @@ describe.skipIf(!WebGPU.module)('GPU culling of merged render objects', () => {
         await graphics.resources.pending.whenReady();
         return pixels;
       };
-      const empty = Scene.create(graphics);
+      const empty = createTestScene(graphics);
       renderer.setViewport(0, 0, Size, Size);
       renderer.update(other, empty, createFrame());
       graphics.beginRenderPass(target);
@@ -1577,7 +1581,7 @@ describe.skipIf(!WebGPU.module)('GPU culling of merged render objects', () => {
             last = new Map(ids.map((id, k) => [id, [wanted[k], distances[k]]]));
           },
         };
-        const scene = Scene.create(graphics);
+        const scene = createTestScene(graphics);
         scene.add(createMergedRenderObject(members, { gpuCulling: true, wants }));
         scene.commit();
         await graphics.resources.preparePipelines(
@@ -1692,7 +1696,7 @@ describe.skipIf(!WebGPU.module)('GPU culling of merged render objects', () => {
       const posed = createPosedMembers(true);
       const reference = createPosedMembers(true, shift);
       const scene = (objects: GraphicsRenderObject[]) => {
-        const s = Scene.create(graphics);
+        const s = createTestScene(graphics);
         for (const o of objects) s.add(o);
         s.commit();
         return s;
@@ -1771,7 +1775,7 @@ describe.skipIf(!WebGPU.module)('GPU culling of merged render objects', () => {
       createMergedRenderObject(matrices, { gpuCulling: true }),
       createMergedRenderObject(matrices),
     ].map((o) => {
-      const scene = Scene.create(graphics);
+      const scene = createTestScene(graphics);
       scene.add(o);
       scene.commit();
       return scene;
@@ -1829,7 +1833,7 @@ describe.skipIf(!WebGPU.module)('GPU culling of merged render objects', () => {
     // the sphere raster alone: its kernels and the resolve reading the culler's data, an unmerged object's its own
     if (graphics.capabilities.atomicMinMax64) {
       const unmerged = [poses, matrices].map((members) => {
-        const scene = Scene.create(graphics);
+        const scene = createTestScene(graphics);
         for (const m of members) scene.add(m);
         scene.commit();
         return scene;
@@ -1893,7 +1897,7 @@ describe.skipIf(!WebGPU.module)('instances of poses on WebGPU', () => {
     const graphics = plugin.canvas3d!.graphics;
     const { poses, matrices, poseTransforms, matrixTransforms } = createPosedMembers();
     const createScene = (objects: GraphicsRenderObject[]) => {
-      const scene = Scene.create(graphics);
+      const scene = createTestScene(graphics);
       for (const o of objects) scene.add(o);
       scene.commit();
       return scene;
@@ -2067,6 +2071,13 @@ async function createPlugin(own = true) {
   const plugin = await createWebGPUPlugin(DefaultPluginSpec(), { width: Size, height: Size }, { own });
   await plugin.init();
   return plugin;
+}
+
+/** A scene cleared after its test: what it holds (sets of poses, arenas) would stay in the worker's context for other files */
+function createTestScene(graphics: GraphicsContext) {
+  const scene = Scene.create(graphics);
+  onTestFinished(() => scene.clear());
+  return scene;
 }
 
 // one context for the tests that draw with its graphics alone (their own scenes, renderers and targets): the worker's,

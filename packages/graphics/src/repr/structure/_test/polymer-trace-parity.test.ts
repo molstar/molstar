@@ -202,8 +202,8 @@ function getApart(a: Surface, b: Surface, groupCount: number, isCyclic: boolean)
       for (const { corners, middle, radius } of triangles[isCyclic ? (h + groupCount) % groupCount : h] ?? []) {
         // not nearer than what is found already
         const reach = nearest + radius;
-        const m = sub(p, middle);
-        if (dot(m, m) > reach * reach) continue;
+        const [x, y, z] = [p[0] - middle[0], p[1] - middle[1], p[2] - middle[2]];
+        if (x * x + y * y + z * z > reach * reach) continue;
         const d = sub(p, closestOnTriangle(p, ...corners));
         // (not a triangle without an area: NaN)
         const distance = Math.sqrt(dot(d, d));
@@ -220,7 +220,7 @@ function getOpenResidues(surface: Surface) {
   const { indices, groups, triangleCount } = surface;
   // the same vertex within 5e-4, whatever side of a step of the grid it is on
   const keys = new Map<string, number>();
-  const keyOf = (i: number) => {
+  const findKey = (i: number) => {
     const p = getVertex(surface, i);
     for (let k = 0; k < 8; ++k) {
       const found = keys.get(p.map((x, d) => Math.round(x * 1000 + ((k >> d) & 1 ? 0.25 : -0.25))).join());
@@ -228,6 +228,13 @@ function getOpenResidues(surface: Surface) {
     }
     keys.set(p.map((x) => Math.round(x * 1000)).join(), keys.size);
     return keys.size - 1;
+  };
+  // of each vertex once: some six triangles share it
+  const found = new Map<number, number>();
+  const keyOf = (i: number) => {
+    let key = found.get(i);
+    if (key === undefined) found.set(i, (key = findKey(i)));
+    return key;
   };
   const edges = new Map<string, { count: number; group: number }>();
   for (let t = 0; t < triangleCount; ++t) {
@@ -319,7 +326,9 @@ const Tubular = { tubularHelices: true };
 const RoundCaps = { tubularHelices: true, roundCap: true };
 
 describe("a polymer's trace from its control points against the built mesh", () => {
-  it('is where the mesh is along tubular helices, their ends and what is next to them', async () => {
+  it('is where the mesh is along tubular helices, their ends and what is next to them', {
+    tags: ['medium'],
+  }, async () => {
     for (const [name, secondary] of Object.entries(Traces)) {
       const structure = await createCrambin(secondary);
       for (const props of [Tubular, RoundCaps]) {
@@ -329,7 +338,7 @@ describe("a polymer's trace from its control points against the built mesh", () 
     }
   });
 
-  it('is where the mesh is whatever comes after what', async () => {
+  it('is where the mesh is whatever comes after what', { tags: ['medium'] }, async () => {
     for (let seed = 0; seed < 6; ++seed) {
       const secondary = createRuns('HEC', 46, seed);
       const structure = await createCrambin(secondary);
@@ -338,7 +347,9 @@ describe("a polymer's trace from its control points against the built mesh", () 
     }
   });
 
-  it('goes on halfway to the residue left out wherever a unit cuts its chain, open there, as the mesh', async () => {
+  it('goes on halfway to the residue left out wherever a unit cuts its chain, open there, as the mesh', {
+    tags: ['medium'],
+  }, async () => {
     const model = await load1crn();
     for (let seed = 0; seed < 12; ++seed) {
       const secondary = createRuns('HEC', 46, seed);
@@ -365,6 +376,7 @@ describe("a polymer's trace from its control points against the built mesh", () 
 
   it.each(['1crn.cif', '1bna_confal_pyramids.cif'])(
     'is within its bounding sphere in any part of a chain: %s',
+    { tags: ['medium'] },
     async (name) => {
       const whole = await attach(Structure.ofModel(await parseModel(readExample(name))));
       const unit = whole.units[0] as Unit.Atomic;
@@ -493,7 +505,7 @@ describe("a polymer's trace from its control points against the built mesh", () 
     }
   });
 
-  it('closes a cyclic polymer, whatever is across', async () => {
+  it('closes a cyclic polymer, whatever is across', { tags: ['medium'] }, async () => {
     const n = 36;
     const model = await createRing(n);
     expect(model.atomicRanges.cyclicPolymerMap.size).toBe(2);
@@ -512,7 +524,9 @@ describe("a polymer's trace from its control points against the built mesh", () 
     }
   });
 
-  it('ends a cyclic polymer where residues beside its closure are missing, and closes it as far as they go', async () => {
+  it('ends a cyclic polymer where residues beside its closure are missing, and closes it as far as they go', {
+    tags: ['medium'],
+  }, async () => {
     const n = 14;
     const across = { helix: 'H'.repeat(n), strand: 'EEEEE' + 'CCCC' + 'EEEEE', coil: 'C'.repeat(n) };
     for (const missing of [2, 3, n - 2, n - 1]) {
@@ -532,7 +546,7 @@ describe("a polymer's trace from its control points against the built mesh", () 
     }
   });
 
-  it('is capped at the end of a cyclic polymer whose other end the unit lacks', async () => {
+  it('is capped at the end of a cyclic polymer whose other end the unit lacks', { tags: ['medium'] }, async () => {
     const model = await createRing(36);
     // (both open where a unit cuts a chain within)
     for (const [from, to, cut] of [

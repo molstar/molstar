@@ -11,7 +11,7 @@ import type { Renderer } from '@molstar/graphics/gl/renderer';
 import { Camera, type ICamera } from './camera.js';
 import { StereoCamera } from './camera/stereo.js';
 import type { Canvas3DParts } from './parts.js';
-import { getVisibleOccluder } from './passes/frame-occluder.js';
+import { getVisibleOccluder, sceneMayHaveOccluder } from './passes/frame-occluder.js';
 import { getJitterOffsets, getTemporalSamplesPerFrame } from './passes/jitter.js';
 import { isMaterialColorMarker, SingleSample } from './passes/marking.js';
 import { createRenderBuilder, type PassBuilder } from './passes/pass-builder.js';
@@ -68,6 +68,7 @@ export interface Canvas3DFrameRenderHost {
  */
 export function createCanvas3DFrameRender(host: Canvas3DFrameRenderHost) {
   const { parts, getOcclusionPyramid } = host;
+  const mayHaveOccluder = () => sceneMayHaveOccluder(parts.graphics, parts.scene, parts.hiZ.props);
   /**
    * the pyramid of the frame's views: of the main camera alone, or of stereo's eyes both (`OcclusionPyramid.second`);
    * after a switch between them none, as the next frame builds one
@@ -196,8 +197,8 @@ export function createCanvas3DFrameRender(host: Canvas3DFrameRenderHost) {
   function finishMarking() {
     const { passes, multiSampleHelper, props: p } = parts;
     if (!passes.draw.marking.needsMoreSamples) return;
-    const { illumination, multiSample } = passes;
-    const illuminationEnabled = !!illumination?.supported && p.illumination.enabled;
+    const { multiSample } = passes;
+    const illuminationEnabled = parts.illuminated;
     const multiSampleEnabled = !!multiSample && !!multiSampleHelper && p.multiSample.mode !== 'off';
     const markingOffsets = (illuminationEnabled ? p.multiSample.mode === 'on' : multiSampleEnabled)
       ? getJitterOffsets(p.multiSample.sampleLevel)
@@ -304,7 +305,7 @@ export function createCanvas3DFrameRender(host: Canvas3DFrameRenderHost) {
     /** the scene drawn again: asked for, or an output-only frame that keeps no image to draw over */
     let shouldRender = renderAsked;
 
-    const illuminationEnabled = !!illumination?.supported && p.illumination.enabled && !xrFrame && !plan;
+    const illuminationEnabled = !!illumination && parts.illuminated && !xrFrame && !plan;
     const multiSampleEnabled =
       !!multiSample && !!multiSampleHelper && p.multiSample.mode !== 'off' && !xrFrame && !plan;
 
@@ -390,6 +391,7 @@ export function createCanvas3DFrameRender(host: Canvas3DFrameRenderHost) {
           occlusion,
           backOcclusion: gpuOcclusion ? backOcclusion : undefined,
           occluder: hiZ.frameOccluder,
+          mayHaveOccluder,
           output: parts.output,
           frameId,
           history,

@@ -2,6 +2,7 @@
  * Copyright (c) 2026 mol* contributors, licensed under MIT, See LICENSE file for more info.
  *
  * @author David Sehnal <david.sehnal@gmail.com>
+ * @author Alexander Rose <alexander.rose@weirdbyte.de>
  */
 
 // What the v6 docs and the packages' READMEs name is there (AGENTS.md, Keep the published agent guides true), from the
@@ -142,7 +143,7 @@ export function guideProblems(root) {
   const pages = walk(path.join(root, Docs, 'v6'), (n) => /\.mdx?$/.test(n));
   const readmes = ['packages', 'apps', 'distributions', 'cli', 'servers'].flatMap((d) =>
     walk(path.join(root, d), (n) => n === 'README.md').filter(
-      (f) => !f.includes('/_') && !f.startsWith(path.join(root, 'apps/docs')),
+      (f) => !f.includes(`${path.sep}_`) && !f.startsWith(path.join(root, 'apps/docs')),
     ),
   );
   const commands = new Set(

@@ -1,0 +1,28 @@
+{
+  "name": "@molstar/p53-variants-example",
+  "version": "6.0.0-dev.0",
+  "private": true,
+  "type": "module",
+  "description": "An app of its own around a molecule: p53's variants in a table, a plot and the structure; packed by molstar-app",
+  "license": "MIT",
+  "engines": {
+    "node": ">=22.13.0"
+  },
+  "exports": {
+    "./app/*": "./app/*"
+  },
+  "files": [
+    "app",
+    "scripts"
+  ],
+  "scripts": {
+    "data": "node scripts/variants.mjs",
+    "build": "molstar-app pack app -o build/app"
+  },
+  "devDependencies": {
+    "@molstar/app-cli": "workspace:^"
+  },
+  "molstar": {
+    "builder": "molstar-app"
+  }
+}

@@ -30,6 +30,7 @@ import {
 import type { LettersLay } from './letters.js';
 import type { ThemeContext } from './channels.js';
 import { colorKey, defaultColors, viewTheme } from './layer-color.js';
+import { themeLocations } from './theme-locations.js';
 import { knownVersion, LabelLane } from './sizing.js';
 import type { RangesLay } from './ranges-lay.js';
 import { blockLength, chipText } from './layout/blocks.js';
@@ -226,6 +227,7 @@ export function layoutView(input: LayoutInput, state = new LayoutState(), again 
         if (hi > e[1]) e[1] = hi;
       }
     },
+    themeLocations(input.model, input.overlay ?? EmptyOverlay),
   );
   const dpr = input.dpr ?? 1;
   const types = input.types ?? NoTypes;
@@ -952,6 +954,7 @@ export function layoutView(input: LayoutInput, state = new LayoutState(), again 
         report: sectionReport,
         figure: input.figure ? true : undefined,
         fillHeight: input.fillHeight,
+        mostHeight: input.mostHeight,
         textDensity: input.textDensity,
         rulerNumbering: input.rulerNumbering,
         windows: input.windows ? true : undefined,

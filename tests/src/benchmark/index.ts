@@ -91,6 +91,7 @@ import { DrawOverheadCases } from './draw-overhead.js';
 import { PassCases } from './passes.js';
 import { RepresentationCases } from './representations.js';
 import { VideoCases, VideoSweepCases } from './video.js';
+import { VolumeLevelsCases } from './volume-levels.js';
 import { DefaultPasses } from '@molstar/graphics/canvas3d/passes/default-passes';
 
 /**
@@ -170,6 +171,7 @@ const OnDemandCases: BenchmarkCase<any>[] = [
   ...ClipMeshCases,
   ...CelCases,
   ...DirectVolumeCases,
+  ...VolumeLevelsCases,
   ...VideoCases,
 ];
 

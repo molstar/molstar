@@ -30,6 +30,8 @@ const AnchorMiddle: number = Anchor.middle;
 
 /** A header's icon, 14 px in a 20 px slot: its 24-unit box scaled. */
 const IconPx = 14;
+/** A fold's chevron, the UI's small icon. */
+const FoldPx = 12;
 
 /** Whether a box holds a point. */
 function inBox(b: { x: number; y: number; width: number; height: number }, x: number, y: number): boolean {
@@ -185,6 +187,17 @@ function drawSlot(out: PassWriter, s: HeaderSlotBox, hover: Hit | undefined, tok
   out.textArgs(s.part.label.charAt(0) || '?', AnchorMiddle, config.labelFont);
 }
 
+/** A fold's chevron, the UI's (Lucide `chevron-down`; `chevron-right` folded): one icon in every fold header. */
+const ChevronDown: HeaderIcon = { commands: [0, 1, 1], points: [6, 9, 12, 15, 18, 9] };
+const ChevronRight: HeaderIcon = { commands: [0, 1, 1], points: [9, 18, 15, 12, 9, 6] };
+
+/** A fold's chevron in its `ChevronPx` slot from `args[0]`, its line's text at the baseline `args[1]`, in `args[4]`. */
+export function chevronArgs(out: PassWriter, folded: boolean) {
+  const g = out.args;
+  // (centred on the capitals: they are what the eye lines it up with)
+  iconArgs(out, folded ? ChevronRight : ChevronDown, g[0] + 5, g[1] - 4 - FoldPx / 2, FoldPx / 24, g[4]);
+}
+
 /** An icon's path stroked at `(x, y)` scaled by `k` (its commands and points copied in: nothing allocated once warm). */
 function iconArgs(out: PassWriter, icon: HeaderIcon, x: number, y: number, k: number, ink: number) {
   const cmds = icon.commands;
@@ -240,24 +253,22 @@ export function drawTrackHeader(
 }
 
 /**
- * A section's chevron (`glyph`, ▸ folded or ▾ open; none: a figure's) and its name, as laid out (`FoldName`): the folded
+ * A section's name and its chevron after it (`folded`; absent: a figure's, none), as laid out (`FoldName`): the folded
  * line's and the open header line's.
  */
 export function drawFoldName(
   out: PassWriter,
-  glyph: string | undefined,
+  folded: boolean | undefined,
   f: FoldName,
   tokens: SeqTokens,
   config: RenderConfig,
 ) {
   const g = out.args;
-  if (glyph) {
+  if (folded !== undefined) {
     g[0] = f.cx;
     g[1] = f.baseline;
-    g[2] = ChevronPx;
-    g[3] = ChevronPx;
     g[4] = tokens.colors['msui-text-muted'];
-    out.textArgs(glyph, AnchorStart, config.labelFont);
+    chevronArgs(out, folded);
   }
   g[0] = f.x;
   g[1] = f.baseline;
@@ -275,7 +286,7 @@ export function drawSectionHeader(out: PassWriter, s: SectionLayout, pass: strin
   const line = s.header;
   if (!line) return;
   if (line.fold && pass === 'labels')
-    drawFoldName(out, line.fold.chevron ? '▾' : undefined, line.fold, s.tokens, s.config);
+    drawFoldName(out, line.fold.chevron ? false : undefined, line.fold, s.tokens, s.config);
   if (line.hosted) return;
   if (pass === 'labels') drawStates(out, line, s.tokens, s.config, 0);
   else if (pass === 'tip' && line.actions) {
@@ -345,7 +356,7 @@ export function hitHeaders(
     return (
       hitLine(sh, x, y, mouse || actionsShown(s.section.address, s.id, HoverOnly, config)) ??
       // its chevron folds it (`section-fold`), the rest of the line is the section's header
-      (sh.fold?.hit && x < sh.fold.x ? sh.fold.hit : sh.hit)
+      (sh.fold?.hit && x >= sh.fold.cx && x < sh.fold.cx + ChevronPx ? sh.fold.hit : sh.hit)
     );
   for (let i = 0; i < s.tracks.length; i++) {
     const t = s.tracks[i];

@@ -5,6 +5,7 @@
  */
 
 import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest';
+import { until } from '@molstar/test-harness/wait';
 import { Vec3 } from '@molstar/core/math/linear-algebra';
 import { Scheduler } from '@molstar/core/task';
 import { getVertexArenas } from '@molstar/graphics/gl/compute/marching-cubes/arena';
@@ -26,14 +27,16 @@ import { createWebGPUPlugin } from './webgpu-plugin.js';
 import { WebGPU } from './webgpu-module.js';
 
 const Size = 128;
-const Side = 16;
+/** the targets a side of the grid: some a turn each, more where a store's room for them is what is told */
+const Side = 10;
+const ManySide = 16;
 /** The first turns of an update that last a frame each, a time at most (`drawWhile`) */
 const HeldTurns = 6;
 const HeldMs = 1000;
 
 /** A grid of targets in a plane, a particle of each: one missing is a hole, making them all takes several turns */
-function createList(): ParticleList {
-  const n = Side * Side;
+function createList(side = Side): ParticleList {
+  const n = side * side;
   const mapping = new Map<number, ParticleTarget>();
   for (let id = 1; id <= n; ++id) {
     const count = 400;
@@ -49,7 +52,7 @@ function createList(): ParticleList {
     targetInfo: new Map(Array.from({ length: n }, (_, i) => [i + 1, { name: `${i + 1}` }])),
     coordinates: Float32Array.from({ length: n * 3 }, (_, k) => {
       const i = Math.floor(k / 3);
-      return 30 * [i % Side, Math.floor(i / Side), 0][k % 3];
+      return 30 * [i % side, Math.floor(i / side), 0][k % 3];
     }),
   } as unknown as ParticleList;
 }
@@ -137,7 +140,7 @@ describe.skipIf(!WebGPU.module)('a list switched to another representation', { t
   };
 
   /** Blocks of pixels covered whole in all of `images`: of copies in view */
-  function getCells(images: Float32Array[], least = 50) {
+  function getCells(images: Float32Array[], least: number) {
     const cells: number[][] = [];
     const block = 4;
     for (let y = 0; y < Size; y += block) {
@@ -203,7 +206,8 @@ describe.skipIf(!WebGPU.module)('a list switched to another representation', { t
     canvas.requestCameraReset({ durationMs: 0 });
     const last = await drawSettled(canvas, 6);
     await show([repr], from, pack.pageStore);
-    const cells = getCells([await drawSettled(canvas, 6), last]);
+    // (39 of 100 sparse copies at least)
+    const cells = getCells([await drawSettled(canvas, 6), last], 25);
 
     const before = [...canvas.getRenderObjects()];
     let between = 0;
@@ -220,14 +224,13 @@ describe.skipIf(!WebGPU.module)('a list switched to another representation', { t
     expect(errors).toEqual([]);
     // what was replaced returned
     if (to === 'spacefill') {
-      for (let k = 0; k < 2000 && getSurfaces() > 0; ++k) await new Promise((r) => setTimeout(r, 1));
-      expect(getSurfaces()).toBe(0);
+      await until(() => getSurfaces() === 0, { message: 'surfaces not returned' });
     }
   });
 
   it('a page store given more targets than it has room for: every copy drawn in each frame between', async () => {
     const canvas = plugin.canvas3d!;
-    const all = createList();
+    const all = createList(ManySide);
     // a list of pages whose targets come to be known with them, as it grows: no catalog to make room by
     const first = 20;
     const part = (n: number): ParticleList =>

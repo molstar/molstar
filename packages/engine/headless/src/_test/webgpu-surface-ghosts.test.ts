@@ -7,7 +7,6 @@
 import { readFileSync } from 'node:fs';
 import { describe, expect, it, vi } from 'vitest';
 import { Mat4, Vec3 } from '@molstar/core/math/linear-algebra';
-import { now } from '@molstar/core/util/now';
 import { ParamDefinition as PD } from '@molstar/core/util/param-definition';
 import { ClipGhostParams } from '@molstar/graphics/canvas3d/passes/clip-ghost';
 import type { WebGPUContext } from '@molstar/graphics/gl/webgpu/context';
@@ -19,6 +18,7 @@ import { PluginStateObject as SO, PluginStateTransform } from '@molstar/engine/s
 import { ParticlesRepresentation3D } from '@molstar/engine/state/transforms/particles/representation';
 
 import { WebGPU } from './webgpu-module.js';
+import { drawSettledView } from './settled-view.js';
 import { createWebGPUPlugin } from './webgpu-plugin.js';
 
 // The clip ghosts (`Renderer.renderClipGhost`) of surface targets culled on the GPU, off the page store and on it, as
@@ -96,7 +96,6 @@ async function createScene() {
     transform: Mat4.identity(),
   };
   const graphics = canvas.graphics as WebGPUContext;
-  let time = now();
   /** whether each pixel of the copies cut away whole (the image's upper part) is drawn, by `structureProps` and `props` */
   const ghosts = async (structureProps: object, props: object) => {
     const params = {
@@ -111,17 +110,9 @@ async function createScene() {
       .apply(ParticlesRepresentation3D, { type, colorTheme: { name: 'uniform', params: {} } } as never)
       .commit();
     canvas.commit(true);
-    let image: ArrayLike<number> = [];
-    // till the levels the view wants are made and read back
-    for (let i = 0; i < 30; ++i) {
-      canvas.camera.setState(canvas.camera.getFocus(Middle, 60), 0);
-      canvas.requestDraw();
-      canvas.tick((time += 100) as now.Timestamp, { isSynchronous: true });
-      await graphics.waitForGpuCommandsComplete();
-      await new Promise((resolve) => setTimeout(resolve, 20));
-      await graphics.resources.pending.whenReady();
-    }
-    image = (await graphics.readDrawingBuffer()).data;
+    canvas.camera.setState(canvas.camera.getFocus(Middle, 60), 0);
+    await drawSettledView(canvas);
+    const image = (await graphics.readDrawingBuffer()).data;
     await plugin.build().delete(repr.ref).commit();
     return Array.from({ length: Size * 100 }, (_, i) => image[i * 4] !== image[0]);
   };

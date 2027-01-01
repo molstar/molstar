@@ -1121,6 +1121,9 @@ export class DrawPass {
       // and the sphere raster of this view, resolved in its opaque pass
       renderer.prepareSphereRaster(scene.primitives, camera);
     }
+    // the direct volumes' coarser levels, by the resolution they are drawn at
+    const isScaled = this.passes.get('volume')?.isEnabled(this.volumeScale, this.packedDepth);
+    renderer.prepareVolumes(scene, camera, isScaled ? this.volumeScale : 1, b.drawing);
 
     if (transparentBackground && !spec.chain && !spec.offscreen && !spec.postprocessing) {
       b.begin(this.drawTarget, { label: 'background clear' });

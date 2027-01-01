@@ -13,12 +13,15 @@ import {
   PrecompileRecorder,
 } from '../precompile.js';
 import { createRenderObject, getRenderableProgramSource } from '../render-object.js';
+import { Object3D } from '../object3d.js';
+import { Renderer } from '../renderer.js';
 import { Scene } from '../scene.js';
 import { ValueCell } from '@molstar/core/util/value-cell';
 import { ColorNames } from '@molstar/core/util/color/names';
 import { ParamDefinition as PD } from '@molstar/core/util/param-definition';
+import { Camera } from '@molstar/graphics/canvas3d/camera';
 import { Lines } from '@molstar/graphics/geo/geometry/lines/lines';
-import type { DefineValues } from '../shader-code.js';
+import { type DefineValues, DirectVolumeShaderCode } from '../shader-code.js';
 import { createContext } from '../webgl/context.js';
 import { getDataTextureSchema } from '../webgl/data-textures.js';
 import { createGl } from './gl.shim.js';
@@ -75,6 +78,53 @@ describe('precompile signatures', () => {
     const mesh = getRenderableProgramSource({ type: 'mesh', merged: false })!.schema;
     expect(getSchemaLinearTextures(mesh, { dColorType: 'texture' })).toEqual([]);
     expect(getSchemaLinearTextures(mesh, { dColorType: 'grid' })).toContain('tColorGrid');
+  });
+});
+
+describe('the levels of direct volumes', () => {
+  const getDefines = (dRenderMode: string) => {
+    const { schema } = getRenderableProgramSource({ type: 'direct-volume', merged: false })!;
+    const defines: { [k: string]: string | number | boolean } = {};
+    for (const k of Object.keys(schema)) if (schema[k].type === 'define') defines[k] = false;
+    return { ...defines, dGeometryType: 'directVolume', dGridTexType: '3d', dRenderMode };
+  };
+
+  it('are compiled as a view wants them, not by a list', () => {
+    const { graphics, created } = createRecordingContext();
+    const signature: ObjectSignature = {
+      type: 'direct-volume',
+      merged: false,
+      defines: { ...getDefines('composite'), dLevels: true },
+      linearTextures: [],
+      doubleSided: false,
+      hasReflection: false,
+    };
+    createSignatureProgramItem(graphics, signature, 'blended', {
+      dLightCount: 1,
+      dColorMarker: false,
+      dLinearColor: false,
+    });
+    expect(created[0].dLevels.ref.value).toBe(false);
+  });
+
+  it('make no programs of their own where nothing reads them', () => {
+    const isIgnored = (variant: string, mode: string) =>
+      DirectVolumeShaderCode.ignoreDefine!('dLevels', variant, { dRenderMode: ValueCell.create(mode) });
+    expect(['composite', 'additive'].map((m) => isIgnored('color', m))).toEqual([false, false]);
+    expect(['maximum', 'attenuated'].map((m) => isIgnored('color', m))).toEqual([true, true]);
+    expect(['pick', 'depth', 'marking'].map((v) => isIgnored(v, 'composite'))).toEqual([true, true, true]);
+  });
+
+  it('are not looked for in the scenes a list is planned against, which have counts alone', () => {
+    const ctx = createContext(createGl(32, 32));
+    const renderer = Renderer.create(ctx);
+    const volumes = { ...Object3D.create(), renderables: new Array(2) } as Scene.Group;
+    const scene = { volumes } as Scene;
+    for (const isDrawing of [false, true]) {
+      expect(() => renderer.prepareVolumes(scene, new Camera(), 1, isDrawing)).not.toThrow();
+    }
+    renderer.dispose();
+    ctx.destroy();
   });
 });
 

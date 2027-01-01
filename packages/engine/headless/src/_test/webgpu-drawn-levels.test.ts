@@ -22,9 +22,9 @@ import { Particle, type ParticleTarget } from '@molstar/model/model/particles/pa
 import { DefaultPluginSpec } from '@molstar/engine/default-spec';
 import { now } from '@molstar/core/util/now';
 import type { WebGPUContext } from '@molstar/graphics/gl/webgpu/context';
-import { getPoseSetStats } from '@molstar/graphics/gl/compute/pose-sets';
 import { MergedCullerLimits } from '@molstar/graphics/gl/renderable/merged-culler';
 import { drawSettled, getLuma } from './level-change.js';
+import { watchPoseSets } from './pose-set-stats.js';
 import { createWebGPUPlugin } from './webgpu-plugin.js';
 import { WebGPU } from './webgpu-module.js';
 
@@ -183,7 +183,9 @@ describe.skipIf(!WebGPU.module)("a view's copies by level", () => {
     ['Gaussian surfaces of the CPU', {}, { type: 'gaussian-surface', tryUseGpu: false }, { byCopy: false }],
   ];
   // on a canvas of its own: the others' drew already
-  it('waits for the levels a view wants before anything was drawn, on and off the page store', async () => {
+  it('waits for the levels a view wants before anything was drawn, on and off the page store', {
+    tags: ['medium'],
+  }, async () => {
     const shared = plugin;
     try {
       for (const pageStore of ['off', 'on']) {
@@ -358,6 +360,7 @@ describe.skipIf(!WebGPU.module)("a view's copies by level", () => {
     // order of) the other way
     const reversed = { ...createList(each, (k) => 2 - k), movedFrom: { particles: list, transform: Mat4.identity() } };
     const canvas = plugin.canvas3d!;
+    const getPoseSets = watchPoseSets(canvas.graphics.compute!);
     const surface = { type: 'gaussian-surface' };
     /** what a layer of the second draws, `sets` the sets of poses there are then */
     const count = async (sets: object[]) => {
@@ -369,7 +372,7 @@ describe.skipIf(!WebGPU.module)("a view's copies by level", () => {
           look(600);
           expect(await canvas.whenLevelsMade()).toBe(true);
           await drawSettled(canvas, 5);
-          expect(getPoseSetStats(canvas.graphics.compute!)).toMatchObject(sets);
+          expect(getPoseSets()).toMatchObject(sets);
           counts = (await canvas.readDrawnLevels()).textureMesh;
         },
         reversed,
@@ -392,7 +395,9 @@ describe.skipIf(!WebGPU.module)("a view's copies by level", () => {
     );
   });
 
-  it("counts each target's copies by the poses it has now, once another has more of them", async () => {
+  it("counts each target's copies by the poses it has now, once another has more of them", {
+    tags: ['medium'],
+  }, async () => {
     stubImageData();
     const createList = createMixedLists();
     // each its poses one after another in the order of the targets: as many above a copy's number before and after

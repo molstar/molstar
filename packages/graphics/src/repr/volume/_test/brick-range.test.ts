@@ -8,7 +8,8 @@ import { describe, expect, it } from 'vitest';
 import { Mat4, Tensor } from '@molstar/core/math/linear-algebra';
 import { CustomProperties } from '@molstar/model/model/custom-property';
 import type { Volume } from '@molstar/model/model/volume';
-import { createVolumeBrickRange } from '../util.js';
+import { RuntimeContext } from '@molstar/core/task';
+import { createCoarseGrid, createVolumeBrickRange, readVolumeBrickRange } from '../util.js';
 
 /** a volume of `dim` cells, all 0 but the cells given as [x, y, z, value]; its min 0 and max 1 */
 function createVolume(
@@ -96,5 +97,46 @@ describe('createVolumeBrickRange', () => {
   it('shares a corner cell with the seven bricks before it', () => {
     const { array } = createVolumeBrickRange(createVolume([16, 16, 16], [[8, 8, 8, 1]]));
     for (let i = 0; i < 8; ++i) expect(array[2 * i + 1]).toBe(255);
+  });
+
+  it('is the same read with yields between layers', async () => {
+    const volume = createVolume(
+      [18, 17, 19],
+      [
+        [3, 4, 5, 0.5],
+        [16, 16, 16, 1],
+      ],
+    );
+    let yields = 0;
+    const runtime = { shouldUpdate: true, isSynchronous: false, update: async () => void ++yields } as RuntimeContext;
+    expect(await readVolumeBrickRange(runtime, volume)).toEqual(createVolumeBrickRange(volume));
+    expect(yields).toBe(19);
+  });
+});
+
+describe('createCoarseGrid', () => {
+  it('has the cells at the middles of its own, over the same extent', () => {
+    const { grid } = createVolume([64, 32, 16], []);
+    const { space, data } = grid.cells;
+    for (let z = 0; z < 16; ++z)
+      for (let y = 0; y < 32; ++y) for (let x = 0; x < 64; ++x) space.set(data, x, y, z, x + 100 * y + 10000 * z);
+    const coarse = createCoarseGrid(grid, (64 * 32 * 16) / 8);
+    expect([...coarse.cells.space.dimensions]).toEqual([32, 16, 8]);
+    expect(coarse.stats).toBe(grid.stats);
+    expect(coarse.transform).toBe(grid.transform);
+    for (const [x, y, z] of [
+      [0, 0, 0],
+      [31, 15, 7],
+      [10, 3, 5],
+    ]) {
+      const value = coarse.cells.space.get(coarse.cells.data, x, y, z);
+      expect(value).toBe(2 * x + 1 + 100 * (2 * y + 1) + 10000 * (2 * z + 1));
+    }
+  });
+
+  it('has a cell at least along a flat axis', () => {
+    const coarse = createCoarseGrid(createVolume([128, 128, 1], []).grid, 1 << 10);
+    expect(coarse.cells.space.dimensions[2]).toBe(1);
+    expect(coarse.cells.data.length).toBeLessThanOrEqual(1 << 13);
   });
 });

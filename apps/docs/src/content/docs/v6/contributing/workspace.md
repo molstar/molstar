@@ -58,10 +58,11 @@ pnpm format                      # Biome (code, JSON) and Prettier (Markdown, YA
 pnpm test                        # lint and the quick tests
 npx tsc -b                       # type-check every project
 pnpm check:workspace             # package boundaries, exports, imports, the inventory
+pnpm clean:stale                 # what lib/ folders still have of sources that are gone
 ```
 
 `pnpm clean` removes generated `lib/` and `build/` output; `pnpm rebuild` cleans, then builds. `tsc -b` does not delete
-the output of removed sources, so clean before packing.
+the output of removed sources: `pnpm clean:stale` does, after a pull or a rename.
 
 ## Vulnerable dependencies
 

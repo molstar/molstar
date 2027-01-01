@@ -26,6 +26,8 @@ import { DebugHelpers } from '@molstar/debug-helpers-extension/struct-plugin';
 import { DebugHelpersViews } from '@molstar/debug-helpers-extension/struct-viewer';
 import { Dnatco } from '@molstar/dnatco-extension/struct-plugin';
 import { G3d } from '@molstar/g3d-extension/struct-plugin';
+import { AppExport } from '@molstar/app-builder-extension/struct-plugin';
+import { AppExportViews } from '@molstar/app-builder-extension/struct-viewer';
 import { GeometryExport } from '@molstar/geo-export-extension/struct';
 import { Kinemage } from '@molstar/kinemage-extension/struct-plugin';
 import { KinemageViews } from '@molstar/kinemage-extension/struct-viewer';
@@ -59,6 +61,9 @@ import {
   LazyShadow,
   LazySharpening,
 } from '@molstar/struct-plugin/features/canvas/parts/lazy';
+import { Sequence } from '@molstar/struct-plugin/features/sequence';
+import { FilesPart } from '@molstar/struct-plugin/features/sequence/parts/files';
+import { AllLazySequenceParts } from '@molstar/struct-plugin/features/sequence/parts/lazy';
 import { FullStructPluginSpec } from '@molstar/struct-plugin/spec-full';
 import { State } from '@molstar/core/reactive';
 import {
@@ -112,15 +117,23 @@ const AppCanvas = Canvas.with({
 /** The look's secondary mark tone in the app (red; the engine's default is a brown). */
 const MarkSecondaryColor = 0xe5001a;
 
+export interface AppPluginOptions {
+  /**
+   * The folder, from the page, with Mol*'s files for an exported page (`scripts/deploy.js` puts it beside the app); none:
+   * jsDelivr, at this version (an embedding: what is beside its page is its host's).
+   */
+  readonly pageFiles?: string;
+}
+
 /**
  * The app's plugin spec: the default one, on the app's read policy (plugin › Security › Defaults: `app`), with the
  * geometry export (the geo-export extension's `export.geometry`, its exporters loaded at the first export), the
  * backgrounds (v5's styles: names and addresses), and the assembly symmetry, the command language, Model Archive, video
- * export, the debug helpers, PDBe, RCSB, wwPDB, Zenodo, G3D, ANVIL, DNATCO, SB NCBR and Kinemage (lazy: their stubs only
+ * export, the web page export, the debug helpers, PDBe, RCSB, wwPDB, Zenodo, G3D, ANVIL, DNATCO, SB NCBR and Kinemage (lazy: their stubs only
  * until first use).
  */
-export function appPluginSpec(): StructPluginSpec {
-  const spec = FullStructPluginSpec(AppCanvas);
+export function appPluginSpec(options: AppPluginOptions = {}): StructPluginSpec {
+  const spec = FullStructPluginSpec(AppCanvas, Sequence.with({ parts: [FilesPart, ...AllLazySequenceParts] }));
   return {
     ...spec,
     extensions: [
@@ -130,6 +143,7 @@ export function appPluginSpec(): StructPluginSpec {
       CommandLanguage,
       ModelArchive,
       VideoExport,
+      AppExport.with(options.pageFiles === undefined ? {} : { runtime: options.pageFiles }),
       Backgrounds,
       DebugHelpers,
       PDBe,
@@ -178,6 +192,7 @@ export function appViewerParts(): StructViewerSpec {
     DebugHelpersViews,
     ModelArchiveViews,
     VideoExportViews,
+    AppExportViews,
     ZenodoViews,
     AnvilViews,
     SbNcbrViews,
@@ -205,7 +220,7 @@ export function createViewer(
  */
 export const ThemeStorageKey = 'struct-viewer/theme';
 
-export interface ComposeOptions {
+export interface ComposeOptions extends AppPluginOptions {
   /** Ports a test swaps (the fixture assets, a manual clock); default the page's. */
   readonly ports?: StructPluginOptions;
   /** The canvas host for the stage; default the page's (`domCanvasHost`), `null` none (a test in jsdom). */
@@ -278,7 +293,7 @@ export async function composeApp(
   options: ComposeOptions = {},
 ): Promise<{ plugin: StructPlugin; viewer: StructViewer; loaded: Promise<boolean> }> {
   const url = readUrlOptions(search);
-  const base = appPluginSpec();
+  const base = appPluginSpec(options);
   const pluginSpec: StructPluginSpec = options.keep
     ? { ...base, config: { ...base.config, persist: { ...base.config?.persist, keep: options.keep } } }
     : base;

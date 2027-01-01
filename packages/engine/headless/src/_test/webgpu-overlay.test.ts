@@ -32,7 +32,11 @@ function isRed([r, g, b]: number[]) {
 const plugins = new Map<number, Promise<{ plugin: HeadlessPluginContext; reset: () => void }>>();
 async function createPlugin(size: number) {
   // a context of its own: a plugin a size, kept alive together (one drawing buffer a context, `own`)
-  const plugin = await createWebGPUPlugin(DefaultPluginSpec(), { width: size, height: size }, { own: true });
+  const plugin = await createWebGPUPlugin(
+    DefaultPluginSpec(),
+    { width: size, height: size },
+    { own: true, multiSample: true },
+  );
   await plugin.init();
   const canvas = plugin.canvas3d!;
   const { imagePass } = plugin.renderer;

@@ -214,6 +214,8 @@ export async function saveSession(
   config: StructPluginConfig,
   part: SessionPart,
   args: SessionSaveArgs,
+  /** What its story is called: the session's title where `args` gives none. */
+  story?: string,
 ): Promise<SavedFile> {
   // v5's image: a PNG data URL the caller made, small (checked here, in the chunk: the minimal start carries none of it)
   const t = args.thumbnail;
@@ -236,7 +238,7 @@ export async function saveSession(
   const w = new SessionWriter(config.session);
   const written = writeSession(engine, w, {
     include: args.include ?? config.session.include,
-    ...(args.title ? { title: args.title } : {}),
+    ...((args.title ?? story) ? { title: args.title ?? story } : {}),
     ...(args.thumbnail ? { thumbnail: args.thumbnail } : {}),
     ...(args.durationMs !== undefined ? { durationMs: args.durationMs } : {}),
     ...(args.playOnLoad ? { playOnLoad: true } : {}),
@@ -417,6 +419,7 @@ export async function openSession(
       ...(applied.missing.length ? { missing: applied.missing } : {}),
       issues,
       ...(applied.playOnLoad ? { playOnLoad: true } : {}),
+      ...(applied.title ? { title: applied.title } : {}),
     };
   } finally {
     closeArchives?.();

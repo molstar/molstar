@@ -891,3 +891,55 @@ HETATM 2 C C2 BEN A 1 . 1.4 0 0
     expect(told.filter((t) => t.endsWith('coming'))).toEqual([]);
   });
 });
+
+describe('track names (plugin › Sequence, Track names)', () => {
+  it('no column of them beside the band, unless it is asked for', async () => {
+    const width = async (sequence?: object) => {
+      await p?.dispose();
+      const features = [Selection, Focus, Hover, Sequence];
+      p = (await testStructPlugin({ features, config: { sequence } } as never)) as StructPluginInternals;
+      await load1tup(p);
+      await p.settle();
+      return p.models.sequence.current!.context.renderConfig.labelWidth;
+    };
+    expect(await width()).toBe(0);
+    expect(await width({ trackNames: true })).toBeGreaterThan(0);
+  });
+});
+
+describe('on demand (plugin › Sequence, On demand)', () => {
+  const waiting = async () => {
+    await p?.dispose();
+    p = (await testStructPlugin({
+      features: [Selection, Focus, Hover, Sequence],
+      config: { sequence: { onDemand: true } },
+    } as never)) as StructPluginInternals;
+    return p;
+  };
+
+  it('makes nothing until it is wanted; shows then what it would have, and follows', async () => {
+    const q = await waiting();
+    const { sequence } = q.models;
+    const one = await load1tup(q);
+    await q.settle();
+    expect([sequence.current, sequence.asked.value, sequence.coming.value]).toEqual([undefined, undefined, undefined]);
+    await sequence.want();
+    expect(sequence.structure.value).toBe(one);
+    await ok(q.commands.run('sequence.show', { structure: null }));
+    await sequence.want();
+    expect(sequence.structure.value).toBeUndefined();
+  });
+
+  it('a command that shows one makes it wanted; what was not followed is not shown', async () => {
+    const q = await waiting();
+    const { sequence } = q.models;
+    const one = await load1tup(q);
+    await ok(q.commands.run('sequence.show', { structure: one }));
+    expect(sequence.structure.value).toBe(one);
+    const other = await waiting();
+    await ok(other.commands.run('sequence.follow', { on: false }));
+    await load1tup(other);
+    await other.models.sequence.want();
+    expect(other.models.sequence.structure.value).toBeUndefined();
+  });
+});

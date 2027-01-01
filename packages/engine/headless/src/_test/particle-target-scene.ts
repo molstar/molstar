@@ -10,14 +10,15 @@
 import { getVertexArenas } from '@molstar/graphics/gl/compute/marching-cubes/arena';
 import type { GraphicsContext } from '@molstar/graphics/gl/context';
 import { readFileSync } from 'node:fs';
-import { afterAll, beforeAll, expect } from 'vitest';
+import { expect } from 'vitest';
 import { GridPositions } from '@molstar/core/math/geometry/grid-positions';
 import { Vec2, Vec3, Vec4 } from '@molstar/core/math/linear-algebra';
+import { StateSelection } from '@molstar/core/state';
 import { Asset } from '@molstar/core/util/assets';
 import { now } from '@molstar/core/util/now';
 import { ParamDefinition as PD } from '@molstar/core/util/param-definition';
+import type { PickingId } from '@molstar/graphics/geo/geometry/picking';
 import type { LodLevelsValue } from '@molstar/graphics/gl/renderable';
-import { MergedWantsTimes } from '@molstar/graphics/gl/renderable/merged-wants';
 import { LevelsOnDemandTimes } from '@molstar/graphics/repr/levels-on-demand';
 import { getMergedMembers, type GraphicsRenderObject, isMergedRenderObject } from '@molstar/graphics/gl/render-object';
 import { BlobSurfaceTargetLevelGrids } from '@molstar/graphics/repr/particles/representation/target/blob-surface';
@@ -33,6 +34,7 @@ import { RelionStarParticlesProvider } from '@molstar/engine/state/formats/parti
 import { ParticleListWithTargets } from '@molstar/engine/state/transforms/particles/ops';
 import { ParticlesRepresentation3D } from '@molstar/engine/state/transforms/particles/representation';
 import { defaultImagePassParams } from '@molstar/engine-headless/screenshot';
+import { stepClock } from './step-clock.js';
 import { createWebGPUPlugin } from './webgpu-plugin.js';
 
 const readExample = (name: string) => readFileSync(new URL(`../../../../../data/examples/${name}`, import.meta.url));
@@ -52,33 +54,38 @@ export const Part = 60;
 /** how far a copy of a target's sites is off the one before (Å): `createPack` */
 const CopyStep = 12;
 
-/**
- * The wall clock's waits shorter in a file that calls it at its top (the defaults set back after the file): a moving
- * view's wants told by instance once in `ByInstanceMs` at most, a view not told told again after `RetellMs`, a level no
- * view drew let go after `LetGoMs`. Called by each file, not once here: the files of a worker share this module, whose
- * hooks would be the first file's alone
- */
-export const ByInstanceMs = 50;
-export const RetellMs = 75;
-export const LetGoMs = 500;
-export function shortenWaits() {
-  const defaults = { ...MergedWantsTimes, letGo: LevelsOnDemandTimes.letGoCooldownMs };
-  beforeAll(() => {
-    MergedWantsTimes.byInstanceMs = ByInstanceMs;
-    MergedWantsTimes.retellMs = RetellMs;
-    LevelsOnDemandTimes.letGoCooldownMs = LetGoMs;
-  });
-  afterAll(() => {
-    MergedWantsTimes.byInstanceMs = defaults.byInstanceMs;
-    MergedWantsTimes.retellMs = defaults.retellMs;
-    LevelsOnDemandTimes.letGoCooldownMs = defaults.letGo;
-  });
+/** frames a view settles in, at most (`settle`): from making to drawing its levels about ten */
+const SettleFrames = 60;
+
+export interface DrawOptions {
+  /** the time passed before each view after the first (ms) */
+  readonly pause?: number;
+  /** a copy the view jumps inside after the views: the one frame drawn then (`first`), and one once settled */
+  readonly jump?: number;
+  /** after the jump, the view back at this distance and kept there past the let-go cooldown, settled */
+  readonly leave?: number;
+  /** images from this distance on are of 16 samples: copies under a pixel across there, most missed by one sample */
+  readonly samplesFrom?: number;
+  /**
+   * before the view of each distance (or from inside each copy) is set: with the representation, the view's index and
+   * what updates the state's `structure` params by `change`
+   */
+  onView?(
+    representation: {
+      setLevelsHeld(held: boolean): void;
+      renderObjects: readonly unknown[];
+      createOrUpdate(props: object): { run(): Promise<void> };
+    },
+    index: number,
+    update: (change: object) => Promise<void>,
+  ): void | Promise<void>;
 }
 
 /**
  * 300 particles with crambin as their target, drawn as blob surfaces of `structure` (the target params); the list's
  * first `particles` alone where a test is about a target, not the copies: every frame draws every copy (a tube of 48
- * chains at 300 particles is seconds a frame on a software renderer, as CI's)
+ * chains at 300 particles is seconds a frame on a software renderer, as CI's). Its time passes as told (`stepClock`);
+ * `close` at the end
  */
 export async function createScene(particles?: number) {
   const spec = DefaultPluginSpec();
@@ -92,7 +99,11 @@ export async function createScene(particles?: number) {
   const device = (canvas.graphics as unknown as { device?: GPUDevice }).device;
   device?.addEventListener('uncapturederror', (e) => errors.push((e as GPUUncapturedErrorEvent).error.message));
   // by distance (orthographic: one level for all, by the zoom)
-  canvas.setProps({ camera: { ...canvas.props.camera, mode: 'perspective' } });
+  // a frame its one sample: a view at rest draws no more of them
+  canvas.setProps({
+    camera: { ...canvas.props.camera, mode: 'perspective' },
+    multiSample: { ...canvas.props.multiSample, mode: 'off' },
+  });
   const rows = readExample('particles/relion-subtomo.star').toString().split('\n');
   // the particles' rows: the first of nine columns on
   const first = rows.findIndex((row) => row.split('\t').length === 9);
@@ -119,10 +130,16 @@ export async function createScene(particles?: number) {
    * from here on the list as a pack read back, its target the structure's sites (their atoms, 1.7 Å each) with their
    * polymers' trace (`ParticleSites.trace`)
    */
+  let packed: ReturnType<typeof createPack> | undefined;
   const usePack = async () => {
-    const packed = await createPack();
-    source = packed.list;
-    return packed.count;
+    packed ??= createPack();
+    const { list, count } = await packed;
+    source = list;
+    return count;
+  };
+  /** the list with the structure as its target again */
+  const useStructure = () => {
+    source = withTargets;
   };
   /** `usePack`, every other particle of a second target: the first's mirrored, of half its trace's points */
   const useMirrored = async () => {
@@ -222,54 +239,61 @@ export async function createScene(particles?: number) {
     return { list: (await ParticlePackProvider.parse(plugin, raw)).list, count: trace.count };
   };
 
-  let time = now();
-  const ticks = async () => {
-    for (let k = 0; k < 6; ++k) {
-      canvas.commit(true);
-      canvas.requestDraw();
-      canvas.tick((time += 1000) as now.Timestamp, { isSynchronous: true });
-      await canvas.graphics.resources.pending.whenReady();
-      await new Promise((resolve) => setTimeout(resolve, 2));
-    }
+  const clock = stepClock();
+  const close = async () => {
+    plugin.dispose();
+    await clock.stop();
   };
-  // The image pass' samples (16 by default, the scene drawn once each): all of them for the image a test reads, one
-  // for a frame drawn for what it makes alone. Every frame draws every copy, which a software renderer (CI's) does in
-  // tenths of a second: with every frame at 16 samples a test took minutes there.
-  const multiSample = defaultImagePassParams().multiSample!;
-  const raw = (samples: boolean) => {
-    plugin.renderer.imagePass.setProps({ multiSample: { ...multiSample, mode: samples ? 'on' : 'off' } });
-    return plugin.getImageRaw({ width: Size, height: Size });
-  };
-  /** the view drawn by the canvas and the image pass, until what they make of it is made: no image read */
-  const settle = async () => {
-    await ticks();
-    await raw(false);
-    await raw(false);
-  };
-  const image = async () => {
-    await ticks();
-    await raw(false);
-    return Array.from((await raw(true)).data);
-  };
-  /**
-   * A view just set, drawn once and left for a while: a view that moved is told for its copies' levels once a while at
-   * most, and again by a timer (`MergedWantsTimes`: real time, `ByInstanceMs` and `RetellMs` together), which the
-   * frames after it, a few ms each at one sample, would be through before
-   */
-  const arrive = async () => {
+  let time: number = now();
+  const { pending } = canvas.graphics.resources;
+  /** one frame of the canvas, drawn whatever changed */
+  const drawFrame = () => {
     canvas.commit(true);
     canvas.requestDraw();
     canvas.tick((time += 1000) as now.Timestamp, { isSynchronous: true });
-    await canvas.graphics.resources.pending.whenReady();
-    await new Promise((resolve) => setTimeout(resolve, ByInstanceMs + RetellMs + 50));
+  };
+  /** one frame of the canvas, whatever it makes: its pixels */
+  const frame = async () => {
+    drawFrame();
+    const { drawTarget } = plugin.renderer.canvas3dContext!.passes.draw;
+    return Array.from(await canvas.graphics.readRenderTarget(drawTarget, 0, 0, Size, Size));
+  };
+  /**
+   * The view drawn by the canvas as it asks for frames, till it asks for none: what the view wants made and drawn. A
+   * view that moved is told for its copies' levels once a while at most, one left at once as the work is waited for
+   */
+  const settle = async () => {
+    drawFrame();
+    let drew = true;
+    const sub = canvas.didDraw.subscribe(() => (drew = true));
+    try {
+      // (a level made in a turn after the frame: two without a draw)
+      for (let k = 0, still = 0; still < 2; ++k) {
+        if (k === SettleFrames) throw new Error(`the view not at rest after ${SettleFrames} frames`);
+        await pending.whenReady();
+        await clock.pass(16);
+        drew = false;
+        canvas.commit(true);
+        canvas.tick((time += 1000) as now.Timestamp, { isSynchronous: true });
+        still = drew ? 0 : still + 1;
+      }
+    } finally {
+      sub.unsubscribe();
+    }
+  };
+  /** the image pass' image: waits for the levels its view wants */
+  const raw = async (samples = false) => {
+    const multiSample = defaultImagePassParams().multiSample!;
+    plugin.renderer.imagePass.setProps({ multiSample: { ...multiSample, mode: samples ? 'on' : 'off' } });
+    return Array.from((await plugin.getImageRaw({ width: Size, height: Size })).data);
+  };
+  const image = async (samples = false) => {
+    await settle();
+    return raw(samples);
   };
   let center: Vec3 | undefined;
   let radius = 0;
   /** the view from inside the copy at a particle: the near plane through it */
-  const inside = (particle: number) => {
-    setInside(particle);
-    return image();
-  };
   const setInside = (particle: number) => {
     const at = GridPositions.get(list.cell!.obj!.data.coordinates, particle, Vec3()) as Vec3;
     canvas.camera.setState({
@@ -290,27 +314,7 @@ export async function createScene(particles?: number) {
     params: object = {},
     particles = [0],
     type = 'blob-surface',
-    /** how often a view is drawn: what is made as it draws settled */
-    rounds = 1,
-    /** the time waited before each view after the first (ms) */
-    pause = 0,
-    /** a copy the view jumps inside after the views: the one frame drawn then (`first`), and one once settled */
-    jump?: number,
-    /**
-     * before the view of each distance (or from inside each copy) is set: with the representation, the view's index and
-     * what updates the state's `structure` params by `change`
-     */
-    onView?: (
-      representation: {
-        setLevelsHeld(held: boolean): void;
-        renderObjects: readonly unknown[];
-        createOrUpdate(props: object): { run(): Promise<void> };
-      },
-      index: number,
-      update: (change: object) => Promise<void>,
-    ) => void | Promise<void>,
-    /** after the jump, the view back at this distance and kept there past the let-go cooldown, settled */
-    leave?: number,
+    { pause = 0, jump, onView, leave, samplesFrom = Infinity }: DrawOptions = {},
   ) => {
     // from the first view on, once the list's bounds are known: no frame from the camera's reset (what is made as a
     // view draws made for that one too)
@@ -360,34 +364,23 @@ export async function createScene(particles?: number) {
         const particle = particles[i];
         await onView?.(repr.cell!.obj!.data.repr as never, i, update);
         setInside(particle);
-        if (rounds > 1) await arrive();
-        for (let k = 1; k < rounds; ++k) await settle();
         images.push(await image());
       }
     }
     for (let i = 0; i < distances.length; ++i) {
       const d = distances[i];
       await onView?.(repr.cell!.obj!.data.repr as never, i, update);
-      if (pause > 0 && d !== distances[0]) await new Promise((resolve) => setTimeout(resolve, pause));
+      if (pause > 0 && d !== distances[0]) await clock.pass(pause);
       canvas.camera.setState({
         target: center,
         position: Vec3.add(Vec3(), center, Vec3.create(0, 0, radius * d)),
         up: Vec3.create(0, 1, 0),
       });
-      if (rounds > 1) await arrive();
-      for (let k = 1; k < rounds; ++k) await settle();
-      images.push(await image());
+      images.push(await image(d >= samplesFrom));
     }
     let first: number[] | undefined;
     let settled: number[] | undefined;
     if (jump !== undefined) {
-      const passes = plugin.renderer.canvas3dContext!.passes;
-      const frame = async () => {
-        canvas.commit(true);
-        canvas.requestDraw();
-        canvas.tick((time += 1000) as now.Timestamp, { isSynchronous: true });
-        return Array.from(await canvas.graphics.readRenderTarget(passes.draw.drawTarget, 0, 0, Size, Size));
-      };
       // from outside it: not cut by the near plane (a cut copy is drawn at one level whatever its visuals hold)
       const at = GridPositions.get(list.cell!.obj!.data.coordinates, jump, Vec3()) as Vec3;
       const d = 60;
@@ -399,7 +392,7 @@ export async function createScene(particles?: number) {
         radiusMax: d / 2,
       });
       first = await frame();
-      for (let k = 0; k < 4; ++k) await settle();
+      await settle();
       settled = await frame();
     }
     if (leave !== undefined) {
@@ -410,9 +403,9 @@ export async function createScene(particles?: number) {
         radius: radius * leave,
         radiusMax: radius * leave,
       });
-      for (let k = 0; k < 2; ++k) await settle();
-      await new Promise((resolve) => setTimeout(resolve, LevelsOnDemandTimes.letGoCooldownMs + 300));
-      for (let k = 0; k < 4; ++k) await settle();
+      await settle();
+      await clock.pass(LevelsOnDemandTimes.letGoCooldownMs + 100);
+      await settle();
     }
     // the objects drawn at the end: of a kind, as many
     const objects = (repr.cell!.obj!.data.repr.renderObjects as GraphicsRenderObject[]).map((o) => o.type);
@@ -438,10 +431,7 @@ export async function createScene(particles?: number) {
    * targets drawn with `structure`
    */
   const frames = async (structure: object, params: object, drawLists: boolean, particles: number[]) => {
-    canvas.setProps({
-      multiSample: { ...canvas.props.multiSample, mode: 'off' },
-      renderer: { ...canvas.props.renderer, drawLists },
-    });
+    canvas.setProps({ renderer: { ...canvas.props.renderer, drawLists } });
     const repr = await plugin
       .build()
       .to(withTargets)
@@ -452,10 +442,8 @@ export async function createScene(particles?: number) {
       .commit();
     const passes = plugin.renderer.canvas3dContext!.passes;
     const frame = async () => {
-      canvas.commit(true);
-      canvas.requestDraw();
-      canvas.tick((time += 1000) as now.Timestamp, { isSynchronous: true });
-      await canvas.graphics.resources.pending.whenReady();
+      drawFrame();
+      await pending.whenReady();
       return Array.from(await canvas.graphics.readRenderTarget(passes.draw.drawTarget, 0, 0, Size, Size));
     };
     // settled at the first view (compiled, culled, recorded, replayed), then a frame a view
@@ -508,14 +496,12 @@ export async function createScene(particles?: number) {
       radius: 30,
       radiusMax: 30,
     });
-    for (let k = 0; k < 4; ++k) await settle();
+    await settle();
     const passes = plugin.renderer.canvas3dContext!.passes;
     const frame = async () => {
       // what is compiled for a frame: one waiting for it draws nothing, the canvas showing the one before
-      await canvas.graphics.resources.pending.whenReady();
-      canvas.commit(true);
-      canvas.requestDraw();
-      canvas.tick((time += 1000) as now.Timestamp, { isSynchronous: true });
+      await pending.whenReady();
+      drawFrame();
       const { drawTarget } = passes.draw;
       return filled(
         Array.from(await canvas.graphics.readRenderTarget(drawTarget, Size / 4, Size / 4, Size / 2, Size / 2)),
@@ -534,14 +520,14 @@ export async function createScene(particles?: number) {
     const during: number[] = [];
     for (let k = 0; k < 400 && !done; ++k) during.push(await frame());
     await update;
-    for (let k = 0; k < 4; ++k) await settle();
+    await settle();
     const after = await frame();
     await plugin.build().delete(repr.ref).commit();
     return { before, during, after };
   };
   /**
    * The targets drawn as `type` with `structure`, the copy at `particle` seen from outside: the picks over a grid of
-   * its pixels (their group, the copy picked and where)
+   * its pixels (their group and the copy picked)
    */
   const picking = async (type: string, structure: object, particle: number, params: object = {}) => {
     const repr = await plugin
@@ -561,24 +547,12 @@ export async function createScene(particles?: number) {
       radius: 30,
       radiusMax: 30,
     });
-    for (let k = 0; k < 4; ++k) await settle();
-    const picks: { group: number; loci: unknown; position: Vec3 }[] = [];
-    const data = repr.cell!.obj!.data.repr as { getLoci(id: unknown): unknown };
-    for (let y = 4; y < Size; y += 8) {
-      for (let x = 4; x < Size; x += 8) {
-        const point = Vec2.create(x, y);
-        let hit = canvas.identify(point);
-        // a pick read back: tens of ms on a software renderer
-        for (let i = 0; i < 500 && hit === 'pending'; ++i) {
-          await new Promise((resolve) => setTimeout(resolve, 10));
-          hit = canvas.identify(point);
-        }
-        // failed, not skipped: 64 of them would outlast the test, its plugin left to the ones after it
-        if (hit === 'pending') throw new Error(`${type}: the pick at ${x}, ${y} did not come back`);
-        if (!hit) continue;
-        picks.push({ group: hit.id.groupId, loci: data.getLoci(hit.id), position: Vec3.clone(hit.position) });
-      }
-    }
+    await settle();
+    const points: Vec2[] = [];
+    for (let y = 2; y < Size; y += 4) for (let x = 2; x < Size; x += 4) points.push(Vec2.create(x, y));
+    const data = repr.cell!.obj!.data.repr as { getLoci(id: PickingId): unknown };
+    const ids = (await canvas.queryIds(points)).filter((id) => id !== undefined);
+    const picks = ids.map((id) => ({ group: id.groupId, loci: data.getLoci(id) }));
     await plugin.build().delete(repr.ref).commit();
     return picks;
   };
@@ -597,11 +571,7 @@ export async function createScene(particles?: number) {
       .commit();
     await settle();
     setInside(particle);
-    const first = Array.from((await raw(true)).data);
-    for (let k = 0; k < 4; ++k) {
-      await arrive();
-      await settle();
-    }
+    const first = await raw();
     const settled = await image();
     await plugin.build().delete(repr.ref).commit();
     return { first, settled };
@@ -611,10 +581,15 @@ export async function createScene(particles?: number) {
   const { structure } = firstTarget;
   return {
     plugin,
+    clock,
+    close,
+    settle,
+    frame,
     errors,
     draw,
     frames,
     usePack,
+    useStructure,
     useMirrored,
     useCorners,
     createPack,
@@ -631,7 +606,7 @@ export async function createScene(particles?: number) {
 
 /** the surfaces the vertex arenas hold once what was removed is let go (a timer's turn after) */
 export const getHeldSurfaces = async (plugin: { canvas3d?: { graphics: unknown } }) => {
-  await new Promise((resolve) => setTimeout(resolve, 20));
+  for (let i = 0; i < 2; ++i) await new Promise((resolve) => setTimeout(resolve, 0));
   const { compute } = plugin.canvas3d!.graphics as GraphicsContext;
   return getVertexArenas(compute!).reduce((n, arena) => n + arena.surfaces, 0);
 };
@@ -665,95 +640,92 @@ export const Coarsest = 10;
 /** the grids of its surface made on the GPU: to 8 Å, coarser ones capped to it (`capSurfaceLevels`), not made again */
 export const KeptGrids = GaussianSurfaceTargetGpuLevelGrids.indexOf(8) + 1;
 
+/** Options of a target's surface to be drawn over (`createOptionsScene`) */
+export interface OptionsCase {
+  readonly name: string;
+  readonly structure: object | ((graphics: GraphicsContext) => object);
+  /** of the objects drawn */
+  readonly type: string;
+  /** coarse for the target, its octahedron near too */
+  readonly coarse?: boolean;
+  /** the CPU's by other options */
+  readonly reference?: object;
+}
+
 /**
- * The list with targets drawn as `type` by each of `getCases`' options (with `base`): a structure (`isPacked`: a pack's
- * sites) off the page store, a pack's sites on it. From afar every copy drawn, near one the surface made on the CPU at its one grid (`coarse`: a grid too
- * coarse for the target, its octahedron near too; `reference`: the CPU's by other options), all let go at the end
+ * The list with targets drawn as `type` by a case's options (with `base`): a structure (`isPacked`: a pack's sites) off
+ * the page store, a pack's sites on it. `expectDrawn`: from afar every copy drawn, near one the surface made on the CPU
+ * at its one grid, all let go at the end. One scene for the cases of a file
  */
-export async function drawOverOptions(
-  type: string,
-  base: object,
-  getCases: (graphics: GraphicsContext) => { structure: object; type: string; coarse?: boolean; reference?: object }[],
-  isPacked = false,
-) {
-  const { plugin, errors, draw, list, usePack } = await createScene(Part);
-  try {
-    const { camera, graphics } = plugin.canvas3d!;
+export async function createOptionsScene(type: string, base: object, isPacked = false) {
+  const { plugin, close, errors, draw, list, usePack, useStructure } = await createScene(Part);
+  const { camera, graphics } = plugin.canvas3d!;
+  // the view's center by the first list drawn; its copies' places by the second's camera
+  await draw({}, [2.6], {}, [0], 'spacefill');
+  await draw({}, [2.6], {}, [0], 'spacefill');
+  // set back before each list: the jump's clips the copies about its own
+  const { radius, radiusMax } = camera.state;
+  const { coordinates, count } = list.cell!.obj!.data;
+  const centers = Array.from({ length: count }, (_, i) => {
+    const [x, y] = camera.project(Vec4(), GridPositions.get(coordinates, i, Vec3()) as Vec3);
+    return [Math.floor(x), Math.floor(y)];
+  });
+  /** the list from afar, then jumped to a copy */
+  const drawCase = (structure: object, params = {}) => {
+    camera.setState({ radius, radiusMax });
+    const custom = { quality: 'custom', resolution: 1, tryUseGpu: true, lodTolerance: Tolerance, lodFarPixels: 1 };
+    return draw({ ...custom, ...base, ...structure }, [2.6], params, [0], type, { jump: 0, samplesFrom: 2 });
+  };
+  /** the copies with the background alone about their center */
+  const getMissing = (image: number[]) => {
+    const isDrawn = (x: number, y: number) => {
+      const k = 4 * (y * Size + x);
+      return image[k] !== image[0] || image[k + 1] !== image[1] || image[k + 2] !== image[2];
+    };
+    const around = [-1, 0, 1];
+    return centers.flatMap(([x, y], i) =>
+      around.some((dx) => around.some((dy) => isDrawn(x + dx, y + dy))) ? [] : [i],
+    );
+  };
+  // near views: not the background's shade
+  const getDark = (image: number[]) => {
+    let n = 0;
+    for (let k = 0; k < image.length; k += 4) if (image[k] < 240) n++;
+    return n;
+  };
+  /** what a case that failed left, not the next one's: its list drawn, its errors */
+  const clearFailed = async () => {
+    const drawn = plugin.state.data.select(StateSelection.Generators.ofTransformer(ParticlesRepresentation3D));
+    for (const { transform } of drawn) await plugin.build().delete(transform.ref).commit();
+    errors.length = 0;
+  };
+  let failed = false;
+  const expectDrawn = async (c: OptionsCase) => {
+    // after a failed case alone: else what comes late, the scene's errors and the last case's, fails this one
+    if (failed) await clearFailed();
+    failed = true;
     const held = await getHeldSurfaces(plugin);
-    // the list from afar, then jumped to a copy
-    const drawCase = (structure: object, params = {}, jump?: number) =>
-      draw(
-        {
-          quality: 'custom',
-          resolution: 1,
-          tryUseGpu: true,
-          lodTolerance: Tolerance,
-          lodFarPixels: 1,
-          ...base,
-          ...structure,
-        },
-        [2.6],
-        params,
-        [0],
-        type,
-        3,
-        0,
-        jump,
-      );
-    // the view's center by the first list drawn; its copies' places by the second's camera
-    await drawCase({});
-    await drawCase({});
-    // set back before each list: the jump's clips the copies about its own
-    const { radius, radiusMax } = camera.state;
-    const { coordinates, count } = list.cell!.obj!.data;
-    const centers = Array.from({ length: count }, (_, i) => {
-      const [x, y] = camera.project(Vec4(), GridPositions.get(coordinates, i, Vec3()) as Vec3);
-      return [Math.floor(x), Math.floor(y)];
-    });
-    /** the copies with the background alone about their center */
-    const getMissing = (image: number[]) => {
-      const isDrawn = (x: number, y: number) => {
-        const k = 4 * (y * Size + x);
-        return image[k] !== image[0] || image[k + 1] !== image[1] || image[k + 2] !== image[2];
-      };
-      const around = [-1, 0, 1];
-      return centers.flatMap(([x, y], i) =>
-        around.some((dx) => around.some((dy) => isDrawn(x + dx, y + dy))) ? [] : [i],
-      );
-    };
-    // near views: not the background's shade
-    const getDark = (image: number[]) => {
-      let n = 0;
-      for (let k = 0; k < image.length; k += 4) if (image[k] < 240) n++;
-      return n;
-    };
-    const cases = getCases(graphics as GraphicsContext);
+    const structure = typeof c.structure === 'function' ? c.structure(graphics as GraphicsContext) : c.structure;
+    useStructure();
     // the surface near: the CPU's at its one grid
-    const expected: number[] = [];
-    for (const { structure, coarse, reference } of cases) {
-      const cpu = coarse
-        ? undefined
-        : await drawCase({ ...(reference ?? structure), tryUseGpu: false, lodTolerance: 0 }, {}, 0);
-      expected.push(cpu ? getDark(cpu.settled!) : 0);
-    }
+    const cpu = c.coarse
+      ? undefined
+      : await drawCase({ ...(c.reference ?? structure), tryUseGpu: false, lodTolerance: 0 });
+    const expected = cpu && getDark(cpu.settled!);
     if (isPacked) await usePack();
     for (const params of [{}, { pageStore: 'on' }]) {
-      if ('pageStore' in params && !isPacked) await usePack();
-      for (let i = 0; i < cases.length; ++i) {
-        const { structure, coarse } = cases[i];
-        camera.setState({ radius, radiusMax });
-        const { objects, images, first, settled } = await drawCase(structure, params, 0);
-        const label = JSON.stringify({ ...params, ...structure });
-        expect([...new Set(objects)], label).toEqual([cases[i].type]);
-        expect(getMissing(images[0]), label).toEqual([]);
-        expect(getDark(first!), label).toBeGreaterThan(100);
-        if (coarse) expect(getDark(settled!), label).toBeGreaterThan(1000);
-        else expect(Math.abs(getDark(settled!) / expected[i] - 1), label).toBeLessThan(0.15);
-      }
+      if ('pageStore' in params) await usePack();
+      const { objects, images, first, settled } = await drawCase(structure, params);
+      const label = JSON.stringify({ ...params, ...structure });
+      expect([...new Set(objects)], label).toEqual([c.type]);
+      expect(getMissing(images[0]), label).toEqual([]);
+      expect(getDark(first!), label).toBeGreaterThan(100);
+      if (expected === undefined) expect(getDark(settled!), label).toBeGreaterThan(1000);
+      else expect(Math.abs(getDark(settled!) / expected - 1), label).toBeLessThan(0.15);
     }
     expect(await getHeldSurfaces(plugin)).toBe(held);
     expect(errors).toEqual([]);
-  } finally {
-    plugin.dispose();
-  }
+    failed = false;
+  };
+  return { expectDrawn, close };
 }

@@ -16,5 +16,9 @@ export const around = (shell: ShellModel, view: string): ViewSurroundings => ({
     return !!found && found.group.active === view && !found.group.fold;
   },
   commands: derive(shell.railItems, (items) => items.find((i) => i.id === 'core.rail.commands')),
+  mostHeight: derive([shell.area, shell.layout], () => {
+    const band = shell.bands.of(view);
+    return band && Math.min(band.size ?? Number.POSITIVE_INFINITY, shell.bands.capOf(view));
+  }),
   changedLabel: (label) => shell.labels.changed(label),
 });

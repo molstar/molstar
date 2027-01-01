@@ -69,6 +69,15 @@ function predictPlainly(o: StorePredictObject, v: StorePredictView, blocks: numb
       }
       if (o.levelCount > 0 && !isReached(o.ranges, j)) continue;
       if (isKnown && getStageRowObject(rows, m, j) !== o.self) continue;
+      if (o.cutBlock >= 0 && (!isKnown || getStageRowClass(rows, m, j) < 0)) {
+        // cut by the near plane alone: its sphere reaches it, a copy at most twice its reach behind it
+        const { normal, constant } = v.frustum[Frustum3D.PlaneIndex.Near];
+        const isParallel = Vec3.dot(normal, v.cameraPlane.normal) > 1 - 1e-6;
+        const near = o.isClipped || !isParallel ? Infinity : v.cameraPlane.constant - constant;
+        const reach = Math.max(o.reaches[m], o.stageReaches[m] ?? 0) * o.maxScale * objectScale * 1.001;
+        const lo = o.levelCount > 0 ? (o.ranges[(m * levels + j) * 2] ?? 0) : -Infinity;
+        if (d - r <= near && lo <= (near + 2 * reach) * (1 + v.spread / 2)) set(o.cutBlock + j, m);
+      }
       if (o.isCompanion && o.hasRaster) set(levels + j, m);
       if (v.raster) {
         set(levels + j, m);
@@ -138,6 +147,7 @@ describe('paged-predict', () => {
     let drawn = 0;
     let left = 0;
     let wanted = 0;
+    let cut = 0;
     for (let run = 0; run < 400; ++run) {
       const n = pick(1, 7, 30);
       const stages = pick(1, 3, 6);
@@ -154,6 +164,7 @@ describe('paged-predict', () => {
       const hasRaster = random() < 0.5;
       const isCompanion = random() < 0.2;
       const ghostBlock = random() < 0.4 ? stages * (hasRaster ? 2 : 1) : -1;
+      const cutBlock = run % 2 === 0 ? stages * (hasRaster ? 2 : 1) + (ghostBlock >= 0 ? 2 : 0) : -1;
       const wants: number[][] = [[], []];
       const object: Omit<StorePredictObject, 'want'> = {
         count: n,
@@ -171,6 +182,8 @@ describe('paged-predict', () => {
         levels: stages,
         hasRaster,
         ghostBlock,
+        cutBlock,
+        isClipped: run % 3 === 0,
         rows: hasRows ? rows : undefined,
         ranges: hasRows ? withOddRanges(rows.ranges) : [],
         mapped: hasRows ? withOddRanges(rows.mapped) : [],
@@ -209,18 +222,20 @@ describe('paged-predict', () => {
         spread: pick(0, 0.3),
         band: pick([0, Infinity], [0, 50], [40, 90], [Infinity, 0], [0, 0]),
       };
-      const blocks = stages * (hasRaster ? 2 : 1) + (ghostBlock >= 0 ? 2 : 0);
+      const blocks = stages * (hasRaster ? 2 : 1) + (ghostBlock >= 0 ? 2 : 0) + (cutBlock >= 0 ? stages : 0);
       const out = new Uint8Array(blocks * n);
       predictStoreRecords(out, { ...object, want: (...w) => wants[0].push(...w) }, view);
       const plain = predictPlainly({ ...object, want: (...w) => wants[1].push(...w) }, view, blocks, made);
       expect(Array.from(out), `run ${run}`).toEqual(Array.from(plain));
       expect(wants[0], `run ${run}`).toEqual(wants[1]);
       for (const v of out) v ? (drawn += 1) : (left += 1);
+      if (cutBlock >= 0) for (const v of out.subarray(cutBlock * n)) cut += v;
       wanted += wants[0].length / 3;
     }
     expect(drawn).toBeGreaterThan(1000);
     expect(left).toBeGreaterThan(2000);
     expect(wanted).toBeGreaterThan(200);
+    expect(cut).toBeGreaterThan(200);
   });
 
   it('tells arrays of other bytes or lengths apart, the last ones past a word too', () => {

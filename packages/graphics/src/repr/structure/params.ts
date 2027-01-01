@@ -51,7 +51,11 @@ export type StructureLinesParams = typeof StructureLinesParams;
 export const StructureTextParams = { ...Text.Params };
 export type StructureTextParams = typeof StructureTextParams;
 
-export const StructureDirectVolumeParams = { ...DirectVolume.Params };
+export const StructureDirectVolumeParams = {
+  ...DirectVolume.Params,
+  // colored by their groups, which have no coarser levels
+  lodTolerance: PD.Numeric(0, {}, { isHidden: true }),
+};
 export type StructureDirectVolumeParams = typeof StructureDirectVolumeParams;
 
 export const StructureTextureMeshParams = { ...TextureMesh.Params };

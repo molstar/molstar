@@ -1,0 +1,177 @@
+{
+ "kind": "multiple",
+ "snapshots": [
+  {
+   "root": {
+    "kind": "root",
+    "children": [
+     {
+      "kind": "download",
+      "params": {
+       "url": "./crambin.cif"
+      },
+      "children": [
+       {
+        "kind": "parse",
+        "params": {
+         "format": "mmcif"
+        },
+        "children": [
+         {
+          "kind": "structure",
+          "params": {
+           "type": "model"
+          },
+          "children": [
+           {
+            "kind": "component",
+            "params": {
+             "selector": "polymer"
+            },
+            "children": [
+             {
+              "kind": "representation",
+              "params": {
+               "type": "cartoon"
+              },
+              "children": [
+               {
+                "kind": "color",
+                "params": {
+                 "color": "#7a93b5"
+                }
+               }
+              ]
+             }
+            ]
+           }
+          ]
+         }
+        ]
+       }
+      ]
+     }
+    ]
+   },
+   "metadata": {
+    "key": "fold",
+    "title": "The fold",
+    "description": "## The fold\n\nCrambin is a plant protein of 46 residues.",
+    "linger_duration_ms": 5000,
+    "transition_duration_ms": 800
+   }
+  },
+  {
+   "root": {
+    "kind": "root",
+    "children": [
+     {
+      "kind": "download",
+      "params": {
+       "url": "./crambin.cif"
+      },
+      "children": [
+       {
+        "kind": "parse",
+        "params": {
+         "format": "mmcif"
+        },
+        "children": [
+         {
+          "kind": "structure",
+          "params": {
+           "type": "model"
+          },
+          "children": [
+           {
+            "kind": "component",
+            "params": {
+             "selector": "polymer"
+            },
+            "children": [
+             {
+              "kind": "representation",
+              "params": {
+               "type": "cartoon"
+              },
+              "children": [
+               {
+                "kind": "color",
+                "params": {
+                 "color": "#7a93b5"
+                }
+               }
+              ]
+             }
+            ]
+           },
+           {
+            "kind": "component",
+            "params": {
+             "selector": [
+              {
+               "label_asym_id": "A",
+               "label_seq_id": 3
+              },
+              {
+               "label_asym_id": "A",
+               "label_seq_id": 4
+              },
+              {
+               "label_asym_id": "A",
+               "label_seq_id": 16
+              },
+              {
+               "label_asym_id": "A",
+               "label_seq_id": 26
+              },
+              {
+               "label_asym_id": "A",
+               "label_seq_id": 32
+              },
+              {
+               "label_asym_id": "A",
+               "label_seq_id": 40
+              }
+             ]
+            },
+            "children": [
+             {
+              "kind": "representation",
+              "params": {
+               "type": "ball_and_stick"
+              },
+              "children": [
+               {
+                "kind": "color",
+                "params": {
+                 "color": "#e0a526"
+                }
+               }
+              ]
+             }
+            ]
+           }
+          ]
+         }
+        ]
+       }
+      ]
+     }
+    ]
+   },
+   "metadata": {
+    "key": "bridges",
+    "title": "Three bridges",
+    "description": "## Three bridges\n\nSix cysteines pair up: 3 with 40, 4 with 32, 16 with 26.",
+    "linger_duration_ms": 5000,
+    "transition_duration_ms": 800
+   }
+  }
+ ],
+ "metadata": {
+  "title": "What holds crambin together",
+  "version": "1",
+  "timestamp": "2026-12-30T22:04:22.454Z"
+ }
+}

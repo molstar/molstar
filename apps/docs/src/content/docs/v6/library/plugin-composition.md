@@ -9,6 +9,9 @@ animations. They come from the spec's `registry`, and from behaviors that regist
 
 What the spec imports is what the bundle contains, so a plugin that lists only what it needs is also a small bundle.
 
+This page is about the engine's plugin. Struct\*'s is composed of features:
+[Viewer size](/docs/v6/viewers/viewer-size/).
+
 ## The default specs
 
 For the full built-in set, as a v5 plugin had, start from a default spec:

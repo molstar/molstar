@@ -87,7 +87,7 @@ describe.skipIf(!WebGPU.module)('bloom on WebGPU', () => {
 
   // the emitters are dimmed behind the transparent layer's depth: an opaque scene draws none, and the target still
   // holds that of the last transparent object
-  it('glows the same once a transparent object in front is gone', { timeout: 60_000 }, async () => {
+  it('glows the same once a transparent object in front is gone', { tags: ['medium'], timeout: 60_000 }, async () => {
     const plugin = await createWebGPUPlugin(DefaultPluginSpec(), { width: Size, height: Size });
     if (typeof ImageData === 'undefined') vi.stubGlobal('ImageData', TestImageData);
     try {

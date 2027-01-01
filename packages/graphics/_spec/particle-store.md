@@ -303,10 +303,12 @@ it changes, not the list.
   counts are compared with the rooms; where more copies fit than were written, the regions are laid out one after
   another by the counts and the cull runs once more over the same groups (indirect: none past a room, no workgroups);
   the rooms then grow by the counts read back, as before. The second phase moves only the regions without room, past the
-  first's slots, which the first's records still draw. Why not the coarsest level, as off it: a slot for every copy,
-  held always, is a quarter of a gigabyte a layer for a cell's 31.5 M and past the buffer limit for a grid of cells.
-  Bound: the indices (the rooms and up to `PagedRelayoutSlots` more, all a list of a million copies can take); a view of
-  more, and a dropped copy group's fallback past a room, wait for the read.
+  first's slots, which the first's records still draw. So too where every region has room for all its copies but all
+  together pass the largest buffer of the device: the last ones, the cut copies', would have no slots and draw no caps.
+  Why not the coarsest level, as off it: a slot for every copy, held always, is a quarter of a gigabyte a layer for a
+  cell's 31.5 M and past the buffer limit for a grid of cells. Bound: the indices (the rooms and up to
+  `PagedRelayoutSlots` more, all a list of a million copies can take); a view of more, and a dropped copy group's
+  fallback past a room, wait for the read.
 - **A level made or let go costs its target alone**: its owner advances `MergedWants.records` for every other write of
   the members, so a sync reads the members whose levels or observed cells changed, and the culler writes their rows and
   records, a level's region whole only where a surface's class changed. Why: several a frame while a view moves, each
@@ -348,20 +350,20 @@ it changes, not the list.
   finer level's past it is not drawn, a coarser one in its place.
 - **One cull a store** (`PagedShare`, `merged-paged-culler.ts`): the objects share one culler by their sources'
   `paged.shared` (the store's changes taken once, a member's reach whatever its object). Its regions are of one shape
-  for all (the most stages of any member, the raster's and the ghost's blocks where any asked: an object's records are
-  laid out by it), a member's stages its rows' (below), the poses' front a member's object's (a surface's group offset,
-  another in each object, is read from the object's own `tSegment`, `segmentGroups`; its group count and group-instance
-  offset are the front's: alike in all, a store's layers being by instance). A view is culled once: the first object's
-  dispatch culls, the others' find the view culled and write their records alone. A cull that replaces one other objects
-  wrote records of (a shape or a split asked for after them) writes theirs again (`refresh`) and has their wants read
-  again, of these records (at rest no dispatch of their own follows); after one of another view they hold no lists of
-  theirs (`MergedCuller.view`: dispatched again before drawn). Why: a culler an object held the poses again (32 B a
-  particle) and culled every page again a frame. The shape is the view's at a frame's first dispatch (the raster's and
-  the ghost's blocks where the renderer draws them at all, whatever the object): culls of two shapes in one submission
-  mix their writes of the regions' firsts and rooms. A cull's distance range (`uBand`) is the objects' together
-  (`getBandsUnion`), each object's records predicted by its own: a cartoon and its fallbacks have two. Why: a cull by
-  each object's own ran again for every object (4 ms a frame of a yeast cell), its last one leaving out what the others
-  draw. A list with templates stays one object of spheres.
+  for all (the most stages of any member, the raster's, the ghost's and the cut copies' blocks where any asked: an
+  object's records are laid out by it), a member's stages its rows' (below), the poses' front a member's object's (a
+  surface's group offset, another in each object, is read from the object's own `tSegment`, `segmentGroups`; its group
+  count and group-instance offset are the front's: alike in all, a store's layers being by instance). A view is culled
+  once: the first object's dispatch culls, the others' find the view culled and write their records alone. A cull that
+  replaces one other objects wrote records of (a shape or a split asked for after them) writes theirs again (`refresh`)
+  and has their wants read again, of these records (at rest no dispatch of their own follows); after one of another view
+  they hold no lists of theirs (`MergedCuller.view`: dispatched again before drawn). Why: a culler an object held the
+  poses again (32 B a particle) and culled every page again a frame. The shape is the view's at a frame's first dispatch
+  (the raster's and the ghost's blocks where the renderer draws them at all, whatever the object): culls of two shapes
+  in one submission mix their writes of the regions' firsts and rooms. A cull's distance range (`uBand`) is the objects'
+  together (`getBandsUnion`), each object's records predicted by its own: a cartoon and its fallbacks have two. Why: a
+  cull by each object's own ran again for every object (4 ms a frame of a yeast cell), its last one leaving out what the
+  others draw. A list with templates stays one object of spheres.
 - **A member's row and its stages' rows** (`paged-stages.ts`, the one source of their layout; the cull's WGSL generated
   from it): a member's row is 16 B: its first stage row, its stage count and flags (by its nearest point), its bounding
   sphere's offset from its particle over its reach (`MemberOffset`, snorm16). A stage's row is 32 B: the object that
@@ -376,8 +378,9 @@ it changes, not the list.
   levels). A member of more levels than the regions' stages draws the levels past them at its last stage: coarser there,
   never culled.
 - **Regions by stage row**: a region a stage row, the member's first plus the stage index (`member * stages + stage`), a
-  raster region `uRasterBase` plus the row, the ghost's two a member after them. Why: an object's lists are by stage
-  index (`uLodLevel`), the records name a member's region at that index; the regions grow by the stages used.
+  raster region `uRasterBase` plus the row, the ghost's two a member after them, the cut copies' last. Why: an object's
+  lists are by stage index (`uLodLevel`), the records name a member's region at that index; the regions grow by the
+  stages used.
 - **Draws a list a stage index**: a member's stage `j` is its level `j` (its counts, first index, scale and stride; the
   vertex stage's `segmentLod` by the index), at most `PagedTableStages` a member; an object's lists those of its member
   of the most stages (`Merged.levelsMember`), none conformed to another member's. Why: members of other ranges share an
@@ -471,16 +474,31 @@ it changes, not the list.
   pyramid from it.
 - **A loci's layers** (overpaint and the others) are mapped to store indices; of a list drawn whole the loci is the
   list's, the store's list its tiles' view of the same indices (`ParticleTileView.getWholeList`): both are taken.
-- **Its caps** (`solidInterior`) mark and fill every copy drawn, those of the first cull phase with its part and those
-  of the second with the second part, where a plane may cut a copy: by the pages' boxes grown by the copies' largest
-  reach (`cutsPages`), at a clip object by the boxes' spheres. The boxes are those last synced, not the records: an
-  update moves its pages, then waits for its members' surfaces, the GPU drawing the copies where they were. Why not by
-  its targets' spheres: a target's copies are all over a scene, their box's sphere past its front where no copy is; a
-  full cell seen whole was marked and filled for nothing, as long as drawing it. Off the store the same while the GPU
-  culls the object, by its targets' spheres (of their copies, not of a box); culled on the CPU, the copies cut alone, of
+- **Its caps** (`solidInterior`) mark and fill the copies cut alone, those of the first cull phase with its part and
+  those of the second with the second part, where a plane may cut a copy: by the pages' boxes grown by the copies'
+  largest reach (`cutsPages`), at a clip object by the boxes' spheres. The boxes are those last synced, not the records:
+  an update moves its pages, then waits for its members' surfaces, the GPU drawing the copies where they were. Why not
+  by its targets' spheres: a target's copies are all over a scene, their box's sphere past its front where no copy is; a
+  full cell seen whole was marked and filled for nothing, as long as drawing it. Why the cut ones: a cap's passes draw
+  their copies two or three times more, and close up, where a plane cuts, the copies in view are a frame's triangles:
+  103,823 copies of a surface took three times as long as with the cut ones.
+- **The cull tells the cut copies apart** (`PagedCullView.cut`, asked for where an object of the store draws caps): an
+  instance it draws whose sphere reaches the near plane or a clip object's surface goes into its level's cut region too
+  (`uCutBase`: a region a stage row, then one a class region, after all others), the poses its level's own. Such a
+  region has an eighth of its level's room, grown by what a cull counted as the others are. The records follow in
+  blocks, a stage index each, then the classes'; those of the near plane alone are predicted by the distance
+  (`predictStoreRecords`). `Renderable.renderCut` draws them in the cap's passes. A clipping layer (its clip objects not
+  the cull's) draws every copy, as an object whose culls had no cut regions.
+- **Off the store the cull tells them apart too** (`MergedCullerLimits.cutRegions`, `getCutLists`), where the object
+  draws caps: with each record of a level and target, or class, another of its cut copies, their counters and records
+  after all others, as many, their regions after all others' slots. Such a region is an eighth of the one it is of, all
+  of a small one (`getCutRoom`); short of room, the record is of all the copies of its level (`cull-args`): more drawn,
+  the picture the same. Not grown by what a cull counted, unlike the store's: of n copies in a block a surface cuts
+  about 2 n^(2/3). The records issued are predicted as the store's. Where the CPU culls the object it looks for them
+  (`renderSegments`; not where a view draws nothing of it), each at its level, by the cells of its targets' copies; of
   an object of many instances those in view (of few, all: they stay as the view turns, and the recorded draws with
-  them). Why: which copies a plane cuts takes the spheres of all copies on the CPU, tens of millions, looked through
-  each frame; the copies in view drawn once more cost less.
+  them). Why not on the CPU for an object the GPU culls: that takes the spheres and cells of every copy there is,
+  seconds at once for tens of millions, 20 ms a frame to look through.
 - **Its copies for a CPU reader** (`getMergedMembers`: geometry export, the debug helpers; one that reads surfaces one
   after another holds them, `ArenaSurface.hold`: a level may be let go meanwhile): written out as render objects of
   their own, one a target, when asked for (`paged-members.ts`), a list with templates expanded; kept while in use and

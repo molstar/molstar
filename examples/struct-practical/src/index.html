@@ -1,0 +1,163 @@
+<!DOCTYPE html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>Practical: reading structures</title>
+    <style>
+      .page {
+        container-type: inline-size;
+        height: 100vh;
+        height: 100dvh;
+        background: #fff;
+        color: #1d2a26;
+        font: 15px / 1.5 'Avenir Next', 'Segoe UI', system-ui, sans-serif;
+      }
+      .page * {
+        box-sizing: border-box;
+      }
+      .page :is(h1, h2, p) {
+        margin: 0;
+      }
+      .sheet {
+        display: grid;
+        height: 100%;
+        grid-template: 'head viewer' auto 'task viewer' minmax(0, 1fr) / 312px minmax(0, 1fr);
+      }
+      .head {
+        grid-area: head;
+        padding: 18px 22px 14px;
+        background: #17483c;
+        color: #fff;
+      }
+      .head h1 {
+        font-size: 21px;
+        font-weight: 650;
+        line-height: 1.25;
+      }
+      .head p {
+        color: #c9e0d8;
+      }
+      .side {
+        grid-area: task;
+        display: flex;
+        flex-direction: column;
+        gap: 12px;
+        overflow: auto;
+        padding: 12px 22px 18px;
+        border-right: 1px solid #dfe6e3;
+      }
+      #tasks {
+        display: grid;
+        margin: 0 -12px;
+        counter-reset: task;
+      }
+      #tasks button {
+        display: flex;
+        gap: 10px;
+        padding: 6px 12px;
+        border: 0;
+        border-radius: 8px;
+        background: none;
+        color: inherit;
+        font: inherit;
+        text-align: left;
+        cursor: pointer;
+        counter-increment: task;
+      }
+      #tasks button::before {
+        content: counter(task);
+        color: #5b6f68;
+        font-variant-numeric: tabular-nums;
+      }
+      #tasks button:hover {
+        background: #f0f5f3;
+      }
+      #tasks button[aria-pressed='true'] {
+        background: #e0eee9;
+        font-weight: 600;
+      }
+      #question {
+        font-size: 18px;
+        font-weight: 600;
+        line-height: 1.35;
+      }
+      #hint {
+        color: #4c605a;
+      }
+      #answer {
+        padding: 10px 14px;
+        border-radius: 8px;
+        background: #fdf3da;
+      }
+      #show {
+        align-self: start;
+        padding: 7px 16px;
+        border: 0;
+        border-radius: 8px;
+        background: #17483c;
+        color: #fff;
+        font: inherit;
+        font-weight: 600;
+        cursor: pointer;
+      }
+      #show:hover {
+        background: #226453;
+      }
+      .page :is(button, a):focus-visible {
+        outline: 2px solid #2f8f76;
+        outline-offset: 2px;
+      }
+      .foot {
+        margin-top: auto;
+        color: #4c605a;
+        font-size: 13.5px;
+      }
+      .foot a {
+        color: #17614e;
+      }
+      .page [hidden] {
+        display: none;
+      }
+      #viewer {
+        grid-area: viewer;
+        position: relative;
+        min-width: 0;
+        min-height: 0;
+      }
+      @container (max-width: 760px) {
+        .sheet {
+          height: auto;
+          grid-template: 'head' auto 'viewer' 420px 'task' auto / minmax(0, 1fr);
+        }
+        .side {
+          border: 0;
+        }
+      }
+    </style>
+  </head>
+  <body style="margin: 0">
+    <main class="page">
+      <div class="sheet">
+        <header class="head">
+          <h1>Reading structures</h1>
+          <p>Practical 2, three questions</p>
+        </header>
+        <section class="side">
+          <nav id="tasks" aria-label="Questions"></nav>
+          <p id="about"></p>
+          <h2 id="question"></h2>
+          <p id="hint"></p>
+          <button id="show" type="button">Show the answer</button>
+          <p id="answer" role="status" hidden></p>
+          <p class="foot">
+            To hand in: Export, then Session &amp; state, saves a file with what you made.
+            <a id="own" target="_blank" rel="noreferrer">This structure in a window of its own</a>
+          </p>
+        </section>
+        <div id="viewer"></div>
+      </div>
+    </main>
+    <script type="module" src="./index.js"></script>
+  </body>
+</html>

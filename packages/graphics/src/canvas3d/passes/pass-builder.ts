@@ -103,6 +103,8 @@ export function createRenderBuilder(graphics: GraphicsContext): PassBuilder {
 export interface PrepareBuilder extends PassBuilder {
   /** the requests made so far */
   readonly requests: PipelineRequest[];
+  /** whether what was asked to be `checked` was compiled as it was requested */
+  readonly isCompiled: boolean;
   /** resolves when the requested pipelines (and other pending work) are ready */
   whenReady(): Promise<void>;
 }
@@ -118,10 +120,17 @@ export type PrepareCollect = (
   options: Renderer.CollectOptions,
 ) => PipelineRequest[] | undefined;
 
+/**
+ * What `PrepareBuilder.isCompiled` is of: the passes' own programs and kernels, or the objects' programs too (not their
+ * kernels: without them they are drawn another way)
+ */
+export type PrepareChecked = 'passes' | 'all';
+
 export function createPrepareBuilder(
   graphics: GraphicsContext,
   renderer: Renderer,
   collect?: PrepareCollect,
+  checked?: PrepareChecked,
 ): PrepareBuilder {
   let target: TargetDescriptor | undefined;
   const getTarget = () => {
@@ -129,9 +138,12 @@ export function createPrepareBuilder(
     return target;
   };
   const requests: PipelineRequest[] = [];
-  const request = (r: PipelineRequest[]) => {
+  let isCompiled = true;
+  const request = (r: PipelineRequest[], isChecked: boolean) => {
     for (const x of r) requests.push(x);
     graphics.resources.preparePipelines(r);
+    // (at once: the plan may change the defines of a renderable it draws with again)
+    if (isChecked && isCompiled) isCompiled = graphics.resources.arePipelinesReady(r);
   };
   // the kernels of the renderer passes (the objects' culling, the sphere raster) and of `compute`, each once: their
   // compiling is pending work
@@ -148,6 +160,9 @@ export function createPrepareBuilder(
   return {
     drawing: false,
     requests,
+    get isCompiled() {
+      return isCompiled;
+    },
     whenReady: () => graphics.resources.pending.whenReady(),
     begin: (t, options) => {
       target = graphics.describeTarget(t, types.size > 0 ? { ...options, types } : options);
@@ -159,13 +174,19 @@ export function createPrepareBuilder(
     renderer: (pass, group, _draw, all) => {
       const target = getTarget();
       options.all = !!all;
-      request(collect?.(pass, group, target, options) ?? renderer.collect(pass, group, target, options));
+      request(
+        collect?.(pass, group, target, options) ?? renderer.collect(pass, group, target, options),
+        checked === 'all',
+      );
       for (const k of collected) prepareKernels(k);
       collected.clear();
     },
     quad: (renderable, state) =>
-      request([{ item: renderable.renderItem, variant: 'compute', state, target: getTarget() }]),
+      request([{ item: renderable.renderItem, variant: 'compute', state, target: getTarget() }], !!checked),
     clear: (values) => graphics.prepareClear?.(getTarget(), values),
-    compute: (k) => prepareKernels(k),
+    compute: (k) => {
+      prepareKernels(k);
+      if (checked && isCompiled) isCompiled = graphics.compute?.hasKernels(k) ?? true;
+    },
   };
 }

@@ -1,0 +1,28 @@
+{
+  "name": "@molstar/imatinib-talk-example",
+  "version": "6.0.0-dev.0",
+  "private": true,
+  "type": "module",
+  "description": "A talk in HTML with live molecules on some of its slides, beside charts and drawings: imatinib, the mutation that stops it, and the drug after it; packed by molstar-app",
+  "license": "MIT",
+  "engines": {
+    "node": ">=22.13.0"
+  },
+  "exports": {
+    "./app/*": "./app/*"
+  },
+  "files": [
+    "app"
+  ],
+  "scripts": {
+    "stills": "node scripts/stills.mjs",
+    "build": "molstar-app pack app -o build/app"
+  },
+  "devDependencies": {
+    "@molstar/app-cli": "workspace:^",
+    "playwright": "catalog:"
+  },
+  "molstar": {
+    "builder": "molstar-app"
+  }
+}

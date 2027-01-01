@@ -2,23 +2,28 @@
  * Copyright (c) 2026 mol* contributors, licensed under MIT, See LICENSE file for more info.
  *
  * @author David Sehnal <david.sehnal@gmail.com>
+ * @author Alexander Rose <alexander.rose@weirdbyte.de>
  */
 
-import { afterEach, expect, it, vi } from 'vitest';
-import { WaitBudgetMs } from '../wait.js';
+import { expect, it, vi } from 'vitest';
+import { WaitBudgetMs, withWaitBudget } from '../wait.js';
 
-// `vitest.waits.ts` (_spec §8): on fake timers, which `vi.waitFor` moves itself
-afterEach(() => void vi.useRealTimers());
+// `vitest.waits.ts` (_spec §8). In real time: `vi.waitFor` ends by it on fake timers too
 
-const waited = async (options?: { timeout: number }) => {
-  vi.useFakeTimers();
-  const start = Date.now();
-  await expect(vi.waitFor(() => expect(false).toBe(true), options)).rejects.toThrow();
-  return Date.now() - start;
-};
+it('a wait has the harness budget where no time is given', () => {
+  expect(withWaitBudget(undefined)).toEqual({ timeout: WaitBudgetMs });
+  expect(withWaitBudget({ interval: 5 })).toEqual({ interval: 5, timeout: WaitBudgetMs });
+  expect(withWaitBudget({ timeout: 200 })).toEqual({ timeout: 200 });
+  expect(withWaitBudget(200)).toBe(200);
+});
 
-it('`vi.waitFor` waits the harness budget where no time is given, else the time given', async () => {
-  // (the fake clock moves an interval at a time)
-  expect(await waited()).toBeGreaterThan(WaitBudgetMs * 0.9);
-  expect(await waited({ timeout: 200 })).toBeLessThan(1000);
+it('`vi.waitFor` waits past Vitest’s own second where no time is given', { tags: ['medium'] }, async () => {
+  const start = performance.now();
+  await vi.waitFor(() => expect(performance.now() - start).toBeGreaterThan(1200));
+});
+
+it('`vi.waitFor` waits the time given, not the harness budget', async () => {
+  const start = performance.now();
+  await expect(vi.waitFor(() => expect(false).toBe(true), { timeout: 200 })).rejects.toThrow();
+  expect(performance.now() - start).toBeLessThan(WaitBudgetMs);
 });

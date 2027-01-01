@@ -136,7 +136,7 @@ function counts(graphics: GraphicsContext) {
 // passes made on the context and leaves the context; a replacement of a lost context finishing after it is not
 // installed
 describe.skipIf(!WebGPU.module)('a canvas context on a caller’s WebGPU context', () => {
-  it('frees its passes on dispose, the context kept', { timeout: 60_000 }, async () => {
+  it('frees its passes on dispose, the context kept', { tags: ['medium'], timeout: 60_000 }, async () => {
     const graphics = await createCallerContext();
     try {
       const before = counts(graphics);

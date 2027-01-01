@@ -2,6 +2,7 @@
  * Copyright (c) 2026 mol* contributors, licensed under MIT, See LICENSE file for more info.
  *
  * @author David Sehnal <david.sehnal@gmail.com>
+ * @author Alexander Rose <alexander.rose@weirdbyte.de>
  */
 
 import { mkdirSync, mkdtempSync, readFileSync, rmSync, symlinkSync, writeFileSync } from 'node:fs';
@@ -16,7 +17,7 @@ import { canSymlink } from '@molstar/test-harness/platform';
 describe('seqExampleFixtures', () => {
   it('names the fixture files under /fixtures/ and nothing else', () => {
     const file = fixtureFile('/fixtures/p53/tp53-gene.seq');
-    expect(file?.endsWith('/examples/fixtures/p53/tp53-gene.seq')).toBe(true);
+    expect(file?.endsWith(join('/examples/fixtures/p53/tp53-gene.seq'))).toBe(true);
     expect(fixtureFile('/fixtures/p53/tp53-gene.seq?t=1')).toBe(file);
     expect(fixtureFile('/fixtures/p53/none.seq')).toBeUndefined();
     expect(fixtureFile('/fixtures/p53')).toBeUndefined();

@@ -208,6 +208,13 @@ export function getCullFacts(values: Values): number {
   return f;
 }
 
+/** A surface with a solid interior: its caps are drawn by the stencil, not an impostor's own (`DrawFact.SolidInterior`) */
+export function hasSolidInteriorCaps(values: Values): boolean {
+  const type = values.dGeometryType.ref.value;
+  const isSurface = type === 'mesh' || type === 'textureMesh' || type === 'tubes';
+  return isSurface && !!getValue(values, 'dSolidInterior');
+}
+
 /**
  * The `DrawFact` bits the renderer's pass checks and render states read: of alpha, transparency, markers, emission, the
  * geometry type, its style and faces; also of objects standing in for a kind (only those values, see the renderer's
@@ -245,11 +252,7 @@ export function getCheckFacts(values: Values): number {
   else if (doubleSided !== undefined) f |= DrawFact.SingleSided;
   if (getValue(values, 'dFlipSided')) f |= DrawFact.FlipSided;
   if (getValue(values, 'hasReflection')) f |= DrawFact.HasReflection;
-  // a surface's caps are the stencil's, not an impostor's own
-  const surface = geometryType === 'mesh' || geometryType === 'textureMesh' || geometryType === 'tubes';
-  if (surface && getValue(values, 'dSolidInterior')) {
-    f |= DrawFact.SolidInterior;
-  }
+  if (hasSolidInteriorCaps(values)) f |= DrawFact.SolidInterior;
   if (getValue(values, 'dOverlay') && (getValue(values, 'uOccludedAlpha') as number) < 1) f |= DrawFact.Occludable;
   return f;
 }

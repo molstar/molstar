@@ -36,6 +36,13 @@ fn unpackRGBToInt(rgb: vec3<f32>) -> f32 {
 }
 `;
 
+export const srgb_to_linear_wgsl = /* wgsl */ `
+// an sRGB colour decoded to linear light (\`dLinearColor\`, as GLSL's \`sRGBToLinear\`)
+fn sRGBToLinear3(c: vec3<f32>) -> vec3<f32> {
+    return select(pow(c * 0.9478672986 + vec3<f32>(0.0521327014), vec3<f32>(2.4)), c * 0.0773993808, c <= vec3<f32>(0.04045));
+}
+`;
+
 /** Derived switches, constants and helpers used by most programs */
 export const common_wgsl = /* wgsl */ `
 ${lod_at_wgsl}
@@ -73,10 +80,7 @@ fn luminance(c: vec3<f32>) -> f32 {
     return dot(c, vec3<f32>(0.2125, 0.7154, 0.0721));
 }
 
-// an sRGB colour decoded to linear light (\`dLinearColor\`, as GLSL's \`sRGBToLinear\`)
-fn sRGBToLinear3(c: vec3<f32>) -> vec3<f32> {
-    return select(pow(c * 0.9478672986 + vec3<f32>(0.0521327014), vec3<f32>(2.4)), c * 0.0773993808, c <= vec3<f32>(0.04045));
-}
+${srgb_to_linear_wgsl}
 
 // linear light encoded to sRGB (as GLSL's linearTosRGB)
 fn linearToSRGB3(c: vec3<f32>) -> vec3<f32> {

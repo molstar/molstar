@@ -19,15 +19,41 @@ import { MVSData } from '@molstar/mvs-builder/mvs-data';
 import { loadMVS } from '@molstar/mvs/load';
 import { now } from '@molstar/core/util/now';
 import type { TransparencyMode } from '@molstar/graphics/canvas3d/passes/draw';
+import type { ComputeContext, KernelRequest } from '@molstar/graphics/gl/compute';
 import type { GraphicsContext } from '@molstar/graphics/gl/context';
+import { BlobShDegreeBound, BlobShFitMaxDegree } from '@molstar/graphics/gl/compute/blob-sh-layout';
+import {
+  BlobClusteringKernels,
+  BlobFieldFillSchema,
+  BlobFitShSchema,
+  getBlobShKernels,
+  getBlobShMaxDegree,
+} from '@molstar/graphics/gl/compute/blob-surface';
 import { getColorSmoothingKernels } from '@molstar/graphics/gl/compute/color-smoothing';
-import { LayerSamplingKernels, MeshSmoothingKernels } from '@molstar/graphics/gl/compute/layer-sampling';
-import { GaussianDensityKernels } from '@molstar/graphics/gl/compute/gaussian-density';
-import { getIsosurfaceKernels } from '@molstar/graphics/gl/compute/marching-cubes/compute';
+import {
+  ArenaLayerSamplingKernels,
+  LayerSamplingKernels,
+  MeshLayerSmoothingKernels,
+  MeshSmoothingKernels,
+} from '@molstar/graphics/gl/compute/layer-sampling';
+import { GaussianDensityBrickKernels, GaussianDensityKernels } from '@molstar/graphics/gl/compute/gaussian-density';
+import { GridLevelsKernels } from '@molstar/graphics/gl/compute/grid-levels';
+import { getBatchedIsosurfaceKernels, getIsosurfaceKernels } from '@molstar/graphics/gl/compute/marching-cubes/compute';
+import { MolecularSurfaceDenseKernels, MolecularSurfaceKernels } from '@molstar/graphics/gl/compute/molecular-surface';
+import {
+  GatherAtomPositionsKernels,
+  GatherAtomQuadsKernels,
+  GatherAtomsKernels,
+} from '@molstar/graphics/gl/compute/packed-atoms-gather';
+import { PackedBondsKernel, PackedBondsSchema } from '@molstar/graphics/gl/compute/packed-bonds';
+import { PagedCullKernels } from '@molstar/graphics/gl/compute/paged-cull';
+import { PagedPickKernels } from '@molstar/graphics/gl/compute/paged-pick';
 import { PrefixSumKernels } from '@molstar/graphics/gl/compute/prefix-sum';
+import { SplatSortKernels } from '@molstar/graphics/gl/compute/splat-sort';
 import { MergedCullKernels } from '@molstar/graphics/gl/renderable/merged-culler';
-import { SphereRasterKernels } from '@molstar/graphics/gl/compute/sphere-raster';
+import { getSphereRasterKernels } from '@molstar/graphics/gl/compute/sphere-raster';
 import type { WebGLContext } from '@molstar/graphics/gl/contexts/webgl';
+import { getGlslProgram } from '@molstar/graphics/gl/webgl/program-registry';
 import { getGlslProgramNames } from '@molstar/graphics/gl/webgl/programs';
 import { isWebGPUContext, type WebGPUContext } from '@molstar/graphics/gl/contexts/webgpu';
 import { getWgslKernelNames } from '@molstar/graphics/gl/webgpu/shader/kernels';
@@ -39,12 +65,13 @@ import { getSnapshotsPrecompileList, getTreePrecompileList } from '@molstar/engi
 import { uniqueSignatures as unique } from '@molstar/graphics/repr/signatures';
 import { StructureRepresentation3D } from '@molstar/engine/state/transforms/structure/representation';
 import { VolumeRepresentation3D } from '@molstar/engine/state/transforms/volume/representation';
+import { drawFeatureScene, getFeatureProps, getFeatureSignatures } from './feature-scene.js';
 
 // The variants of the shaders that scenes reach: the precompile lists
-// (object signatures, `getTreePrecompileList`) and the canvas props of three sources, the default presets, the
-// MolViewSpec examples and mesoscale scenes, then each define and each canvas option varied alone; and a walk that
-// compiles them on a plugin's canvas. For Node (the Dawn and native `gl` tests) and the browser (the visual suite):
-// files are read through `ReadFile`.
+// (object signatures, `getTreePrecompileList`) and the canvas props of four sources, the default presets, the
+// MolViewSpec examples, mesoscale scenes and a scene of what those lack (`feature-scene.ts`), then each define and each
+// canvas option varied alone; and a walk that compiles every program once on a plugin's canvas. For Node (the Dawn and
+// native `gl` tests) and the browser (the visual suite): files are read through `ReadFile`.
 
 /** Reads a file of the repository by its path from the root (Node: the file system; the browser: the served files) */
 export type ReadFile = (path: string) => Promise<string>;
@@ -54,6 +81,8 @@ export interface VariantSource {
   readonly name: string;
   readonly list: PrecompileList;
   readonly props: readonly Canvas3DPrecompileProps[];
+  /** draws a scene of its own, for programs no precompile list plans */
+  readonly draw?: () => Promise<void>;
 }
 
 /** The transparency modes a canvas draws in, each a context of its own for the programs */
@@ -212,13 +241,25 @@ export function getMesoscaleSource(plugin: PluginContext, structureRef: string):
   return { name: 'mesoscale', list: { objects: unique(list.objects) }, props };
 }
 
+/** What the other scenes do not draw (`feature-scene.ts`), drawn too: programs no list plans, those of a pass's own */
+export async function getFeatureSource(plugin: PluginContext, structureRef: string): Promise<VariantSource> {
+  return {
+    name: 'features',
+    list: { objects: unique(await getFeatureSignatures()) },
+    props: getFeatureProps().flatMap(withTransparencyModes),
+    draw: () => drawFeatureScene(plugin, structureRef),
+  };
+}
+
 /**
  * Each define of each object kind of `sources` varied alone, from the first signature of the kind: booleans flipped,
  * strings through the values the sources reach for the kind (the derivation enumerates every value data decides, e.g.
  * color and layer types; another option is a variant no object of the kind draws, as a direct-volume color type on a
- * mesh), number defines (counts, sizes) as they are; a palette with a color type per group, clip objects with a count
+ * mesh), number defines (counts, sizes) as they are; a palette with a color type per group, clip objects with a count,
+ * cylinders between sites with the second group they always have. Not what the program of `graphics` never names: of the
+ * other backend's data (`dCylinderSites`), no object has it on here
  */
-export function getDefineAxisSource(sources: readonly VariantSource[]): VariantSource {
+export function getDefineAxisSource(graphics: GraphicsContext, sources: readonly VariantSource[]): VariantSource {
   const baselines = new Map<string, ObjectSignature>();
   // the values each string define takes in the sources, by kind
   const reached = new Map<string, Map<string, Set<string>>>();
@@ -238,11 +279,14 @@ export function getDefineAxisSource(sources: readonly VariantSource[]): VariantS
   }
   const signatures: ObjectSignature[] = [];
   for (const [kind, base] of baselines) {
-    const schema = getRenderableProgramSource(base)?.schema as RenderableSchema | undefined;
-    if (!schema) continue;
+    const source = getRenderableProgramSource(base);
+    if (!source) continue;
+    const schema = source.schema as RenderableSchema;
+    const glsl = isWebGPUContext(graphics) ? undefined : getGlslProgram(source.shaderCode.name);
     for (const [name, value] of Object.entries(base.defines)) {
       const spec = schema[name];
       if (!spec || spec.type !== 'define') continue;
+      if (glsl && !new RegExp(`\\b${name}\\b`).test(glsl.vert + glsl.frag)) continue;
       const values: (string | boolean)[] =
         spec.kind === 'boolean' ? [!value] : spec.kind === 'string' ? [...(reached.get(kind)?.get(name) ?? [])] : [];
       for (const v of values) {
@@ -252,6 +296,9 @@ export function getDefineAxisSource(sources: readonly VariantSource[]): VariantS
         if (name === 'dUsePalette' && v === true && defines.dColorType === 'uniform') defines.dColorType = 'texture';
         // clip objects and their count go together (`dClipObjects` is a count above zero)
         if (name === 'dClipObjects') defines.dClipObjectCount = v ? Math.max(1, Number(defines.dClipObjectCount)) : 0;
+        // cylinders between sites are from one group to another (`Cylinders.fromSites`): no program without
+        if (name === 'dCylinderSites' && v === true) defines.dSecondGroup = true;
+        if (name === 'dSecondGroup' && v === false && defines.dCylinderSites) defines.dCylinderSites = false;
         signatures.push({ ...base, defines });
       }
     }
@@ -323,7 +370,7 @@ export function getCanvasAxisSource(sources: readonly VariantSource[]): VariantS
 }
 
 /** The sources, each a case of its own (`compileSource`), in the order they are built */
-export const SourceNames = ['presets', 'mvs', 'mesoscale', 'define axes', 'canvas axes'] as const;
+export const SourceNames = ['presets', 'mvs', 'mesoscale', 'features', 'define axes', 'canvas axes'] as const;
 export type SourceName = (typeof SourceNames)[number];
 
 /**
@@ -336,9 +383,11 @@ export async function buildSources(plugin: PluginContext, read: ReadFile): Promi
   const mesoscale = getMesoscaleSource(plugin, getStructureRef(plugin));
   const mvs = await getMVSSource(plugin, read);
   Structures.set(plugin, (await loadStructure(plugin, read, ProteinFile)).ref);
-  const sources: VariantSource[] = [presets, mvs, mesoscale];
-  sources.push(getDefineAxisSource(sources), getCanvasAxisSource(sources));
-  await plugin.canvas3d!.graphics.resources.pending.whenReady();
+  const features = await getFeatureSource(plugin, getStructureRef(plugin));
+  const sources: VariantSource[] = [presets, mvs, mesoscale, features];
+  const { graphics } = plugin.canvas3d!;
+  sources.push(getDefineAxisSource(graphics, sources), getCanvasAxisSource(sources));
+  await graphics.resources.pending.whenReady();
   return sources;
 }
 
@@ -425,17 +474,18 @@ export async function prepareFrames(
   return { prepared, drawn: count(), props: [...byMode.values()].reduce((n, l) => n + l.length, 0) };
 }
 
-/** Compiles one source: its precompile list with its props, then its props as frames of the real scene */
+/** Compiles one source: its precompile list with its props, then its props as frames of the real scene, and its own */
 export async function compileSource(plugin: PluginContext, source: VariantSource, count: () => number) {
   const before = count();
   await plugin.canvas3d!.precompile(source.list, source.props);
   await plugin.canvas3d!.graphics.resources.pending.whenReady();
   const precompiled = count();
   const frames = await prepareFrames(plugin, source.props, count);
+  await source.draw?.();
   const n = source.list.objects.length;
   return (
     `${source.name}: ${n} signatures, ${source.props.length} props; precompiled ${precompiled - before}, ` +
-    `prepared ${frames.prepared - precompiled}, drawn ${frames.drawn - frames.prepared}`
+    `prepared ${frames.prepared - precompiled}, drawn ${count() - frames.prepared}`
   );
 }
 
@@ -453,9 +503,21 @@ export interface VariantWalk {
   readonly drawn: number;
 }
 
+/** The first of `objects` of each kind: a program is its kind's, whatever its defines */
+function onePerKind(objects: readonly ObjectSignature[]) {
+  const kinds = new Map<string, ObjectSignature>();
+  for (const o of objects) {
+    const kind = `${o.type}|${o.merged}`;
+    if (!kinds.has(kind)) kinds.set(kind, o);
+  }
+  return [...kinds.values()];
+}
+
 /**
- * Compiles every source (for the coverage of every program): builds them, precompiles each, then prepares the frames
- * of every props (`prepareFrames`). `count` is the caller's record of what was compiled so far (pipelines, programs)
+ * Compiles every program at least once (their coverage): builds the sources, precompiles each, then prepares the frames
+ * of every props (`prepareFrames`) and draws the sources' own scenes. Every variant of a source is its own case's
+ * (`compileSource`): here the canvas options are with one object a kind, and the defines, the same programs again, left
+ * out. `count` is the caller's record of what was compiled so far (pipelines, programs)
  */
 export async function walkVariants(plugin: PluginContext, read: ReadFile, count: () => number): Promise<VariantWalk> {
   const canvas = plugin.canvas3d!;
@@ -463,10 +525,12 @@ export async function walkVariants(plugin: PluginContext, read: ReadFile, count:
   const built = count();
   const summary: string[] = [];
   for (const source of sources) {
+    if (source.name === 'define axes') continue;
     const before = count();
-    await canvas.precompile(source.list, source.props);
+    const objects = source.name === 'canvas axes' ? onePerKind(source.list.objects) : source.list.objects;
+    await canvas.precompile({ objects }, source.props);
     await canvas.graphics.resources.pending.whenReady();
-    const n = source.list.objects.length;
+    const n = objects.length;
     summary.push(`${source.name}: ${n} signatures, ${source.props.length} props, ${count() - before} compiled`);
   }
   const precompiled = count();
@@ -475,11 +539,13 @@ export async function walkVariants(plugin: PluginContext, read: ReadFile, count:
     sources.flatMap((s) => s.props),
     count,
   );
+  for (const source of sources) await source.draw?.();
+  const drawn = count();
   summary.push(
     `prepared frames: ${frames.props} props, ${frames.prepared - precompiled} compiled; ` +
-      `drawn: ${frames.drawn - frames.prepared} more`,
+      `drawn: ${drawn - frames.prepared} more`,
   );
-  return { sources, summary, built, precompiled, prepared: frames.prepared, drawn: frames.drawn };
+  return { sources, summary, built, precompiled, prepared: frames.prepared, drawn };
 }
 
 /** What a graphics context compiled while recorded (`recordCompiles`) */
@@ -488,7 +554,7 @@ export interface CompileRecord {
   readonly count: () => number;
   /** the registered programs (and kernels) that were compiled, among the first `count` compiled from `from` */
   readonly compiledIn: (from: number, to: number) => Set<string>;
-  /** the registered programs (and kernels) never compiled */
+  /** the registered programs (and kernels) never compiled, without the kernels the device can't run */
   readonly uncovered: () => string[];
   /**
    * The compilers' errors and warnings, by message with the programs they were in: WebGPU, Dawn's (Tint's) messages
@@ -564,7 +630,8 @@ function recordWebGPU(graphics: WebGPUContext): CompileRecord {
     compiledIn,
     uncovered: () => {
       const compiled = compiledIn(0, labels.length);
-      return names.filter((name) => !compiled.has(name));
+      const unsupported = getUnsupportedKernels(graphics);
+      return names.filter((name) => !compiled.has(name) && !unsupported.has(name));
     },
     problems: async () => {
       await Promise.all(compiled);
@@ -576,6 +643,9 @@ function recordWebGPU(graphics: WebGPUContext): CompileRecord {
     },
   };
 }
+
+/** Programs WebGL has and never draws: no occluder grid there (`usesOccluderGrid`), its source that of `hi-z` */
+const NotDrawnOnWebGL = new Set(['hi-z-occluder']);
 
 function recordWebGL(graphics: WebGLContext): CompileRecord {
   const { resources, gl } = graphics;
@@ -641,7 +711,7 @@ function recordWebGL(graphics: WebGLContext): CompileRecord {
     compiledIn,
     uncovered: () => {
       const compiled = compiledIn(0, programs.length);
-      return getGlslProgramNames().filter((name) => !compiled.has(name));
+      return getGlslProgramNames().filter((name) => !compiled.has(name) && !NotDrawnOnWebGL.has(name));
     },
     problems: async () => {
       for (const [shader, name] of [...shaders]) checkShader(shader, name);
@@ -658,28 +728,75 @@ function recordWebGL(graphics: WebGLContext): CompileRecord {
   };
 }
 
+/** The blob surfaces' kernels of the spherical harmonics of a degree each, past the default ones', up to `maxDegree` */
+function getBlobShDegreeKernels(maxDegree: number) {
+  const requests: KernelRequest[] = [];
+  for (let degree = BlobShFitMaxDegree + 1; degree <= maxDegree; ++degree) {
+    const { fit, fill } = getBlobShKernels(degree);
+    requests.push({ code: fit, schema: BlobFitShSchema }, { code: fill, schema: BlobFieldFillSchema });
+  }
+  return requests;
+}
+
+/** The sphere raster's of fronts and backs, without clip objects and with */
+const AllSphereRasterKernels = [false, true].flatMap((isBack) => [
+  ...getSphereRasterKernels(isBack, false),
+  ...getSphereRasterKernels(isBack, true),
+]);
+
 /**
- * Prepares every compute kernel of the WebGPU backend the device can run, each request list in each variant (they
- * compile as they first run otherwise); nothing on WebGL, whose GPU paths are programs
+ * Every compute kernel of the WebGPU backend, each request list in each variant: all of them, or those `compute` can run
+ * (the core limits allow fewer storage buffers a stage, and less workgroup memory), as the GPU paths choose
  */
-export async function prepareAllKernels(graphics: GraphicsContext) {
-  if (!isWebGPUContext(graphics) || !graphics.compute) return;
-  const { compute } = graphics;
+export function getKernelRequests(compute?: ComputeContext, atomicMinMax64 = true): KernelRequest[] {
   const requests = [
     ...GaussianDensityKernels,
+    ...GaussianDensityBrickKernels,
     ...getColorSmoothingKernels('group'),
     ...getColorSmoothingKernels('groupInstance'),
     ...MeshSmoothingKernels,
+    ...MeshLayerSmoothingKernels,
     ...LayerSamplingKernels,
+    ...ArenaLayerSamplingKernels,
+    ...GridLevelsKernels,
     ...getIsosurfaceKernels({ kind: 'buffer' }),
     ...(['red', 'alpha'] as const).flatMap((channel) =>
       [false, true].flatMap((packedGroup) => getIsosurfaceKernels({ kind: 'texture', channel, packedGroup })),
     ),
+    ...(['triangles', 'lines'] as const).flatMap((primitive) => getBatchedIsosurfaceKernels(primitive)),
+    ...MolecularSurfaceKernels,
+    ...MolecularSurfaceDenseKernels,
+    ...BlobClusteringKernels,
+    ...getBlobShDegreeKernels(compute ? getBlobShMaxDegree(compute) : BlobShDegreeBound),
+    ...GatherAtomPositionsKernels,
+    ...GatherAtomsKernels,
+    ...GatherAtomQuadsKernels,
     ...PrefixSumKernels,
+    ...SplatSortKernels,
     ...MergedCullKernels,
-    ...(graphics.capabilities.atomicMinMax64 ? SphereRasterKernels : []),
+    ...PagedCullKernels,
+    ...PagedPickKernels,
+    { code: PackedBondsKernel, schema: PackedBondsSchema },
+    ...(atomicMinMax64 ? AllSphereRasterKernels : []),
   ];
-  // those the device can run (the core limits allow fewer storage buffers a stage), as the GPU paths choose
-  await compute.prepareKernels(requests.filter((r) => compute.isKernelSupported(r.code, r.schema)));
+  return compute ? requests.filter((r) => compute.isKernelSupported(r.code, r.schema)) : requests;
+}
+
+const getSupportedKernels = ({ compute, capabilities }: WebGPUContext) =>
+  compute ? getKernelRequests(compute, capabilities.atomicMinMax64) : [];
+
+/** The names of the kernels the device of `graphics` can't run: not compiled there */
+function getUnsupportedKernels(graphics: WebGPUContext) {
+  const supported = new Set(getSupportedKernels(graphics).map((r) => r.code.name));
+  return new Set(getWgslKernelNames().filter((name) => !supported.has(name)));
+}
+
+/**
+ * Prepares every compute kernel of the WebGPU backend the device can run (they compile as they first run otherwise);
+ * nothing on WebGL, whose GPU paths are programs
+ */
+export async function prepareAllKernels(graphics: GraphicsContext) {
+  if (!isWebGPUContext(graphics) || !graphics.compute) return;
+  await graphics.compute.prepareKernels(getSupportedKernels(graphics));
   await graphics.resources.pending.whenReady();
 }

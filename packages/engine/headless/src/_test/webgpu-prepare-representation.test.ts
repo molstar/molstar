@@ -370,7 +370,10 @@ describe.skipIf(!WebGPU.module)('representations prepared while they build on We
 
   // the first emitter switches the colour targets to half-float: the commit prepares the whole scene for them, not only
   // what it added, so that what was drawn before does not drop out while its pipelines of the new formats compile
-  it('prepare the whole scene for the colour targets a commit switches, skipping no draw', async () => {
+  it('prepare the whole scene for the colour targets a commit switches, skipping no draw', {
+    tags: ['medium'],
+    timeout: 120_000,
+  }, async () => {
     const plugin = await createPlugin();
     try {
       const canvas = plugin.canvas3d!;
@@ -407,5 +410,5 @@ describe.skipIf(!WebGPU.module)('representations prepared while they build on We
     } finally {
       plugin.dispose();
     }
-  }, 120_000);
+  });
 });

@@ -44,6 +44,7 @@ pnpm test                  # lint and the quick lane
 pnpm test:medium           # the medium lane; `pnpm test:native -- medium` with the native GL backend
 pnpm test:heavy            # the heavy lane (after `npx tsc -b`: its CLIs run built)
 pnpm check:workspace       # package boundaries, exports, imports, the inventory
+pnpm clean:stale           # what `lib` folders still have of sources that are gone (after a pull or a rename)
 pnpm version:check         # the release rules: versions, ranges, peers, what a published package carries
 pnpm graph                 # the package graph by layer (--all, --mermaid, --dependents <name>, --why <a> <b>)
 pnpm deploy:local          # build, then the GitHub Pages folder in deploy/data (apps, struct-viewer/beta/, ui-storybook/)
@@ -131,6 +132,11 @@ can hold its tests.
   never dropped: medium runs on every PR. Why: the PR checks finish in minutes, and the edit loop in seconds.
 - **A test slow by waste is fixed, not moved**: a fixture computed once per file, not per `describe`; fake timers where
   real ones only wait; no rebuild per test.
+- **A test waits for the thing, not for a time**: `whenLevelsMade` or `drawSettledView` for a view's levels,
+  `identifyRead` for a pick, `until` for a condition (it fails where the condition never holds). Where time is the
+  subject (levels let go, a view at rest, buffers released idle) it passes as the test says: Vitest's fake timers, with
+  Dawn `stepClock` (`engine/headless`'s `_test/step-clock.ts`). Why: a sleep long enough on a laptop is too short on CI,
+  where the test then fails, or checks less and passes.
 - **Tag in the test's own file**, inline or by `@module-tag` on a line of its own: the config reads the files to decide
   what a lane imports (a filtered-out file is still imported, and imports are about half the run). Helpers that tag are
   heavy only (`itWithin`, Seq\*'s smoke stories): the heavy lane imports every file. A test file imported by another
@@ -142,14 +148,21 @@ can hold its tests.
   checkpoints.
 - **WebGPU in CI**: the headless WebGPU tests (skipped without Dawn) run on every push in jobs of their own
   (`WebGPU tests (Dawn, n/4)`, a software Vulkan, in 4 shards: `--mode webgpu`, the quick and medium lanes of the files
-  that can reach Dawn; required: they fail instead of skipping, `MOLSTAR_REQUIRE_WEBGPU`, which the mode sets). A file
-  can reach Dawn only through `@molstar/engine-headless`'s `_test/webgpu-module.ts` or `webgpu-plugin.ts`, or by loading
-  `webgpu` by name (`import('webgpu')`, `require.resolve('webgpu')`): the config finds the mode's files by that, so a
-  test that gets a device another way is skipped in every job. Locally: `pnpm test:native -- webgpu`. They follow the
-  lanes as any test: a fresh device compiles its pipelines (a third of a second for a cartoon), so a test of several
-  scenarios or images is medium and its file keeps a quick representative. The shards are by file, so a file over about
-  two minutes there is split. A test's Dawn instance comes from `WebGPU.module` (one a process, never collected:
-  `test-harness` `_spec` §9), never from the `webgpu` package itself. The visual smoke tests
+  that can reach Dawn; required: they fail instead of skipping, `MOLSTAR_REQUIRE_WEBGPU`, which the mode sets), their
+  heavy tests with the heavy lane (`--mode webgpu-heavy`, a job of its own in `tests-heavy.yml`). A file can reach Dawn
+  only through `@molstar/engine-headless`'s `_test/webgpu-module.ts` or `webgpu-plugin.ts` (from another package
+  `/testing/webgpu-*`, exported in the workspace alone: a WebGPU test that needs an extension above the engine goes in
+  `tests/src/webgpu`), or by loading `webgpu` by name (`import('webgpu')`, `require.resolve('webgpu')`): the config
+  finds the mode's files by that, so a test that gets a device another way is skipped in every job. Locally:
+  `pnpm test:native -- webgpu`, and as CI has it, without a GPU, `pnpm test:native -- webgpu --software <files>`
+  (Windows' software renderer; it has no sphere raster). They follow the lanes as any test: a fresh device compiles its
+  pipelines (a third of a second for a cartoon), so a test of several scenarios or images is medium and its file keeps a
+  quick representative. The shards are by file, so a file over about two minutes there is split. What is drawn is the
+  time there: images are of one sample unless a test asks for more (`createWebGPUPlugin`'s `multiSample`), and one
+  `getImageRaw` waits for its levels and pipelines, no image or frame before it. The plugins of a worker share one
+  context: a test counts what it adds to what is held at its start (others leave surfaces in its arenas; sets of poses
+  by `watchPoseSets`), and clears the scenes it makes. A test's Dawn instance comes from `WebGPU.module` (one a process,
+  never collected: `test-harness` `_spec` §9), never from the `webgpu` package itself. The visual smoke tests
   (`pnpm test:visual --tags smoke`, WebGPU against WebGL2) nightly, by hand and on a PR labelled `visual tests`
   (`visual-tests.yml`).
 - **Not lanes**: the packages' opt-in tiers on the shared harness (`test-harness/`), by hand at checkpoints and never in

@@ -27,6 +27,7 @@ import { MolecularSurfaceCalculationParams } from '@molstar/core/math/geometry/m
 import { getElementCountQuality, getQualityProps } from '../../../util.js';
 import type { VisualQuality } from '@molstar/graphics/geo/geometry/base';
 import { getSurfaceTargetGpuFirst, type SurfaceTargetGpuLevelProps } from './surface-gpu-levels.js';
+import { VolumeTargetSlots } from './volume.js';
 
 // A particle target representation's params, by target kind and geometry type, and the props of a target.
 
@@ -91,6 +92,45 @@ export const ParticleTargetCommonParams = {
   lodUnit: LodUnitParam,
 };
 export type ParticleTargetCommonParams = typeof ParticleTargetCommonParams;
+
+/** The levels of detail of a target's surface: a structure's, a volume's isosurface */
+const SurfaceLevelParams = {
+  lodTolerance: PD.Numeric(
+    4,
+    { min: 0, max: 8, step: 0.5 },
+    {
+      description:
+        "Levels of detail: a target's surface at coarser grids too, an instance drawn at the one that is off the finest by at most this many pixels at its distance. 0: one grid for all.",
+    },
+  ),
+  lodFarPixels: PD.Numeric(
+    FarOctahedronPixels,
+    { min: 1, max: 64, step: 1 },
+    {
+      description:
+        "Levels of detail: the pixels a target's bounding radius covers where it is drawn as one octahedron; nearer, its surface is made, or its cartoon drawn.",
+      hideIf: (p: { lodTolerance: number }) => !p.lodTolerance,
+    },
+  ),
+  lodFade: PD.Numeric(
+    MeshLodFade,
+    { min: 0, max: 0.5, step: 0.01 },
+    {
+      description:
+        "Levels of detail: the share of a level's start before it over which an instance is drawn at both levels, each fragment by one (a dither). 0: levels switch.",
+      hideIf: (p: { lodTolerance: number }) => !p.lodTolerance,
+    },
+  ),
+  lodNearMemory: PD.Numeric(
+    256,
+    { min: 0, max: 4096, step: 32 },
+    {
+      description:
+        "With levels of detail of a surface made on the CPU, or of a cartoon drawn as a mesh (without WebGPU): the MiB of the targets' surfaces made for near copies, with those copies, kept; over them the ones no view drew near lately are let go, a surface's octahedron or a cartoon's coarsest mesh standing in again. 0: all kept.",
+      hideIf: (p: { lodTolerance: number }) => !p.lodTolerance,
+    },
+  ),
+};
 
 /**
  * Params for targets that are structures, rendered as sphere impostors, a sphere mesh, a blob, Gaussian or molecular
@@ -175,47 +215,16 @@ export const ParticleTargetStructureParams = {
     smoothness: BlobSurfaceCoreParams.smoothness,
   }),
   ...forType(['blob-surface', 'gaussian-surface', 'molecular-surface', 'cartoon'], {
-    lodTolerance: PD.Numeric(
-      4,
-      { min: 0, max: 8, step: 0.5 },
-      {
-        description:
-          "Levels of detail: a target's surface at coarser grids too, an instance drawn at the one that is off the finest by at most this many pixels at its distance. 0: one grid for all.",
-      },
-    ),
+    lodTolerance: SurfaceLevelParams.lodTolerance,
   }),
   ...forType(['blob-surface', 'gaussian-surface', 'molecular-surface', 'cartoon'], {
-    lodFarPixels: PD.Numeric(
-      FarOctahedronPixels,
-      { min: 1, max: 64, step: 1 },
-      {
-        description:
-          "Levels of detail: the pixels a target's bounding radius covers where it is drawn as one octahedron; nearer, its surface is made, or its cartoon drawn.",
-        hideIf: (p: { lodTolerance: number }) => !p.lodTolerance,
-      },
-    ),
+    lodFarPixels: SurfaceLevelParams.lodFarPixels,
   }),
   ...forType(['blob-surface', 'gaussian-surface', 'molecular-surface', 'cartoon'], {
-    lodFade: PD.Numeric(
-      MeshLodFade,
-      { min: 0, max: 0.5, step: 0.01 },
-      {
-        description:
-          "Levels of detail: the share of a level's start before it over which an instance is drawn at both levels, each fragment by one (a dither). 0: levels switch.",
-        hideIf: (p: { lodTolerance: number }) => !p.lodTolerance,
-      },
-    ),
+    lodFade: SurfaceLevelParams.lodFade,
   }),
   ...forType(['cartoon', 'blob-surface', 'gaussian-surface', 'molecular-surface'], {
-    lodNearMemory: PD.Numeric(
-      256,
-      { min: 0, max: 4096, step: 32 },
-      {
-        description:
-          "With levels of detail of a surface made on the CPU, or of a cartoon drawn as a mesh (without WebGPU): the MiB of the targets' surfaces made for near copies, with those copies, kept; over them the ones no view drew near lately are let go, a surface's octahedron or a cartoon's coarsest mesh standing in again. 0: all kept.",
-        hideIf: (p: { lodTolerance: number }) => !p.lodTolerance,
-      },
-    ),
+    lodNearMemory: SurfaceLevelParams.lodNearMemory,
   }),
   ...forType(['blob-surface', 'gaussian-surface', 'molecular-surface'], {
     tryUseGpu: PD.Boolean(true, {
@@ -345,6 +354,20 @@ export const ParticleTargetVolumeParams = {
   ...forType('isosurface', {
     wrap: VolumeIsosurfaceParams.wrap,
     floodfill: VolumeIsosurfaceParams.floodfill,
+    ...SurfaceLevelParams,
+    tryUseGpu: PD.Boolean(true, {
+      description:
+        "Make the surface on the GPU where it can (WebGPU, not flood-filled). With levels of detail those of the volumes a view is near, made as it draws them, the volume's own grid the finest.",
+    }),
+    isosurfaceLodMemory: PD.Numeric(
+      256,
+      { min: 0, max: 4096, step: 32 },
+      {
+        description:
+          'With levels of detail of an isosurface made on the GPU: the MiB of the finer levels kept; over them the ones no view drew lately are let go. 0: all kept.',
+        hideIf: (p: { lodTolerance: number; tryUseGpu: boolean }) => !p.lodTolerance || !p.tryUseGpu,
+      },
+    ),
   }),
   ...forType('dot', {
     perturbPositions: PD.Boolean(false),
@@ -434,6 +457,73 @@ export type ParticleTargetProps = PD.Values<ParticleTargetCommonParams> &
 /** Resolves the flat props for a single target, see `createParticleTargetPropsProvider`. */
 export type ParticleTargetPropsProvider = (target: ParticleTarget) => ParticleTargetProps;
 
+/** the kinds of targets of a list, a bit each */
+const TargetKinds = { structure: 1, volume: 2, shape: 4 } as const;
+const targetKinds = new WeakMap<object, number>();
+
+/** The kinds of `targets` (`TargetKinds`), kept: asked for with every view */
+export function getTargetKinds(targets: ReadonlyMap<number, ParticleTarget>) {
+  let kinds = targetKinds.get(targets);
+  if (kinds !== undefined) return kinds;
+  kinds = 0;
+  for (const { kind } of targets.values()) {
+    if (kind === 'structure' || kind === 'sites') kinds |= TargetKinds.structure;
+    else if (kind === 'volume' || kind === 'shape') kinds |= TargetKinds[kind];
+    if (kinds === 7) break;
+  }
+  targetKinds.set(targets, kinds);
+  return kinds;
+}
+
+export function hasTargetKind(targets: ReadonlyMap<number, ParticleTarget>, kind: keyof typeof TargetKinds) {
+  return (getTargetKinds(targets) & TargetKinds[kind]) !== 0;
+}
+
+/**
+ * The memory (MiB) of the levels of detail kept of a list of `targets`: of those made on the GPU, or (`near`) of the
+ * surfaces made on the CPU for near copies. Its structures' and its volumes' together, of the kinds it has with such
+ * levels; 0 (all kept) where one's is
+ */
+export function getListLodMemory(
+  props: Pick<ParticleTargetRepresentationProps, 'structure' | 'volume'>,
+  targets: ReadonlyMap<number, ParticleTarget> | undefined,
+  near = false,
+) {
+  const { structure, volume } = props;
+  const own: number[] = [];
+  const isLeveled = near ? structure.type !== 'spacefill' : `${structure.type}`.match(/surface|cartoon/);
+  if (isLeveled && (!targets || hasTargetKind(targets, 'structure'))) {
+    own.push(near ? (structure.lodNearMemory ?? 0) : getTargetLodMemory(structure));
+  }
+  if (targets && hasTargetKind(targets, 'volume') && volume?.type === 'isosurface') {
+    own.push((near ? volume.lodNearMemory : volume.isosurfaceLodMemory) ?? 0);
+  }
+  return own.some((m) => !(m > 0)) ? 0 : own.reduce((sum, m) => sum + m, 0);
+}
+
+/** What the levels of a list with volume targets are by besides its targets' props */
+export interface VolumeTargetLod {
+  /** how much larger than its volume the largest copy is (`scaleByRadius`), rounded up (`RadiusSteps`) */
+  readonly lodScale: number;
+}
+
+/**
+ * The steps of a doubling the largest copy's radius is rounded up to: the surfaces are of the ranges of their levels,
+ * made again for others, not for each frame of a trajectory whose radii change a little
+ */
+const RadiusSteps = 4;
+
+/** The levels of the volume targets of a list; none: it has none */
+export function getVolumeTargetLod(
+  props: ParticleTargetRepresentationProps,
+  targets: ReadonlyMap<number, ParticleTarget>,
+  maxRadius: () => number = () => 1,
+): VolumeTargetLod | undefined {
+  if (!hasTargetKind(targets, 'volume')) return undefined;
+  const radius = props.volume.scaleByRadius ? maxRadius() : 1;
+  return { lodScale: radius > 0 ? 2 ** (Math.ceil(Math.log2(radius) * RadiusSteps) / RadiusSteps) : 1 };
+}
+
 /** The first grid a list of `targets` has a level of its surfaces made on the GPU at (`getSurfaceTargetGpuFirst`) */
 export function getTargetLodFirst(
   props: ParticleTargetRepresentationProps,
@@ -482,11 +572,13 @@ const SparseDensity = 0.2;
  * would otherwise be repeated for every target on every update.
  *
  * Create one provider per update; it holds the props by value. `lodFirst`: of the list's
- * targets (`getTargetLodFirst`), for what makes or draws its surfaces' levels.
+ * targets (`getTargetLodFirst`), for what makes or draws its surfaces' levels; `volumeLod`: as that, of its volumes'
+ * (`getVolumeTargetLod`).
  */
 export function createParticleTargetPropsProvider(
   props: ParticleTargetRepresentationProps,
   lodFirst?: number,
+  volumeLod?: VolumeTargetLod,
 ): ParticleTargetPropsProvider {
   const { structure, shape, volume, density, ...rest } = props;
   const { colorLevels, colorLevelOverlap } = structure;
@@ -529,11 +621,13 @@ export function createParticleTargetPropsProvider(
     if (!hasTargetAtoms(target)) return beads;
     return type === 'cartoon' ? atoms : balls;
   };
+  // `lodSlots`: as many levels as the volumes' its surfaces are merged with
+  const levels = { lodMemory: getTargetLodMemory(structure), lodFirst, lodSlots: volumeLod && VolumeTargetSlots };
   const bases = {
     // `lodMemory`: its type's own (`getTargetLodMemory`), what the types' geometries read
-    structure: { ...common, ...structure, lodMemory: getTargetLodMemory(structure), lodFirst } as ParticleTargetProps,
+    structure: { ...common, ...structure, ...levels } as ParticleTargetProps,
     // sites drawn as a structure's elements are
-    sites: { ...common, ...structure, lodMemory: getTargetLodMemory(structure), lodFirst } as ParticleTargetProps,
+    sites: { ...common, ...structure, ...levels } as ParticleTargetProps,
     // of the list's levels of color, those by group none of a shape: a page store draws its mesh with the surfaces' in
     // one object
     shape: { ...fallback, ...shape, colorLevels, colorLevelOverlap } as ParticleTargetProps,
@@ -541,6 +635,7 @@ export function createParticleTargetPropsProvider(
     volume: {
       ...fallback,
       ...volume,
+      ...volumeLod,
       colorLevels: colorLevels?.filter((l) => isListColoring(l.coloring)),
       colorLevelOverlap,
     } as ParticleTargetProps,

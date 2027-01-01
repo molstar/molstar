@@ -41,6 +41,9 @@ function getLevelsProps(levels: LodLevelsValue) {
   return { pixelSize, ranges, fade, fadeBy, own, classTriangles };
 }
 
+/** What a target's levels are by of its list (`createParticleTargetPropsProvider`) */
+type ListLevelProps = { readonly lodFirst?: number; readonly lodSlots?: number };
+
 interface Resident {
   readonly target: ParticleTarget;
   readonly props: ParticleTargetProps;
@@ -49,6 +52,8 @@ interface Resident {
   /** its props' `lodClassTriangles`: not of its geometry, written with its levels */
   classTriangles?: LodLevelsValue['classTriangles'];
   values?: Values;
+  /** `values` those of its props before, drawn till its object is told (`setObject`) */
+  isKept?: boolean;
 }
 
 export interface ResidentSurfaceLevelsHost {
@@ -261,7 +266,8 @@ export function createResidentSurfaceLevels(host: ResidentSurfaceLevelsHost) {
         before.target === target &&
         (before.props as { quality?: string }).quality === (targetProps as { quality?: string }).quality &&
         // the list's levels others: made again with it (`createStoreSurfaceLevels`: all of them of one count)
-        (before.props as { lodFirst?: number }).lodFirst === (targetProps as { lodFirst?: number }).lodFirst &&
+        (before.props as ListLevelProps).lodFirst === (targetProps as ListLevelProps).lodFirst &&
+        (before.props as ListLevelProps).lodSlots === (targetProps as ListLevelProps).lodSlots &&
         !targetGeometryPropsChanged(target, before.props, targetProps, graphics) &&
         (!targetSizeThemeAffectsGeometry(target, targetProps, graphics) || SizeTheme.areEqual(before.size, size))
       ) {
@@ -272,11 +278,18 @@ export function createResidentSurfaceLevels(host: ResidentSurfaceLevelsHost) {
         const own = { resolution, lodFinest, lodArena, tryUseGpu, lodTolerance, lodRange, adjustResolution };
         return { ...before.base, ...targetProps, ...own } as ParticleTargetProps;
       }
-      if (before) forget(id);
-      const props = levels.add(id, target, targetProps, host.getTheme());
-      if (!props) return undefined;
+      // by other props the same target: drawn as it was till its first surface by these is, not by its octahedron (an
+      // iso value moved step by step would show nothing else)
+      const keep = before?.target === target && !!before.values;
+      if (before && !keep) forget(id);
+      const props = levels.add(id, target, targetProps, host.getTheme(), keep);
+      if (!props) {
+        if (keep) forget(id);
+        return undefined;
+      }
       const base = { ...props, lodArena: () => getArena(id) } as ParticleTargetProps;
-      residents.set(id, { target, props: targetProps, base, size, classTriangles });
+      const values = keep ? before.values : undefined;
+      residents.set(id, { target, props: targetProps, base, size, classTriangles, values, isKept: keep });
       return base;
     },
     /** the object of `id`'s member as made or updated by the props of `add` */
@@ -284,8 +297,9 @@ export function createResidentSurfaceLevels(host: ResidentSurfaceLevelsHost) {
       const r = residents.get(id);
       if (!r) return;
       const values = object.values as unknown as Values;
-      const made = r.values !== values;
+      const made = r.values !== values || r.isKept;
       r.values = values;
+      r.isKept = false;
       levels.setMember(id, { renderObject: object, geometry: undefined as never });
       write([id]);
       if (made) whenExtracted(id, values);

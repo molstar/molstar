@@ -11,6 +11,7 @@
 
 import { RendererParams } from '@molstar/graphics/gl/renderer';
 import { EasingParamDefinition } from '@molstar/core/math/easing';
+import { deepClone, isPlainObject } from '@molstar/core/util/object';
 import { ParamDefinition as PD } from '@molstar/core/util/param-definition';
 import { StereoCameraParams } from './camera/stereo.js';
 import { TransitionTrajectoryParamDefinition } from './camera/transition-functions.js';
@@ -181,6 +182,21 @@ export type PartialCanvas3DProps = {
 };
 
 /**
+ * All props of `given`: a group left out, or a part of one, is the defaults' (`Canvas3D.create`; `setProps` leaves such
+ * what they were). A choice (`name`, `params`) is taken whole. The values are copies
+ */
+export function completeCanvas3DProps(given: PartialCanvas3DProps): Canvas3DProps {
+  const props = deepClone(DefaultCanvas3DParams) as Record<string, any>;
+  for (const [key, value] of Object.entries(deepClone(given) as Record<string, any>)) {
+    if (value === undefined) continue;
+    const isGroup = isPlainObject(value) && !('name' in value && 'params' in value) && isPlainObject(props[key]);
+    if (!isGroup) props[key] = value;
+    else for (const [k, v] of Object.entries(value)) if (v !== undefined) props[key][k] = v;
+  }
+  return props as Canvas3DProps;
+}
+
+/**
  * The post-processing params of the effects of `effects` (a canvas's, `Canvas3D.effects`), keyed by id: the passes' own
  * (`enabled`, `background`) and the built-in effects listed in the order of `PostprocessingParams`, the others after
  */
@@ -321,6 +337,12 @@ export const DefaultCanvas3DAttribs = {
    * first hover doesn't wait for compiling (`Canvas3D.prepare`)
    */
   warmUp: true,
+  /**
+   * while the canvas is at rest, compile what the props likely next draw with (illumination, the other projection, each
+   * effect, the other transparency modes), so that turning one on doesn't wait for compiling; two at a time, never what
+   * a frame waits for. In browsers with `requestIdleCallback`
+   */
+  idlePrecompile: true,
   /**
    * a camera somebody placed (a view set, a person's own move: `Camera.placements`) stays while anything it was placed
    * over is there, whatever comes or moves; false: new content out of view resets it, as in v5

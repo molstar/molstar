@@ -7,8 +7,8 @@
 
 import { describe, expect, it } from 'vitest';
 import { Vec3 } from '@molstar/core/math/linear-algebra';
-import { HeadlessPluginContext } from '@molstar/engine-headless/context';
 import { DefaultPluginSpec } from '@molstar/engine/default-spec';
+import { watchRasterPixels } from './raster-pixels.js';
 import { createWebGPUPlugin } from './webgpu-plugin.js';
 import { WebGPU } from './webgpu-module.js';
 
@@ -28,20 +28,26 @@ const Size = 64;
 /** What the view holds top to bottom with a `distance` (Å), about the structure's size */
 const ViewHeight = 16;
 
-function createPlugin() {
+async function createPlugin(multiSample = false) {
   // a context of its own (`own`): the shader modules it makes seen (a shared one's made before)
-  return createWebGPUPlugin(DefaultPluginSpec(), { width: Size, height: Size }, { own: true }).then(async (plugin) => {
-    await plugin.init();
-    return plugin;
-  });
+  const plugin = await createWebGPUPlugin(
+    DefaultPluginSpec(),
+    { width: Size, height: Size },
+    { own: true, multiSample },
+  );
+  await plugin.init();
+  return { plugin, raster: watchRasterPixels(plugin.canvas3d!.graphics) };
 }
+
+type Made = Awaited<ReturnType<typeof createPlugin>>;
 
 /**
  * The structure as spacefill colored by element index, its spheres drawn by the raster (`on`) or as impostors; with
  * `distance` seen from that far, its size on screen kept by the field of view; the scene of a render before removed
- * (a test's renders on one plugin: a new one compiles the pipelines again)
+ * (a test's renders on one plugin: a new one compiles the pipelines again). `rasterDrawn`: whether the raster drew any of
+ * the image
  */
-async function render(plugin: HeadlessPluginContext, sphereRaster: 'on' | 'off' | 'auto' | 'only', distance?: number) {
+async function render({ plugin, raster }: Made, sphereRaster: 'on' | 'off' | 'auto' | 'only', distance?: number) {
   await plugin.clear();
   // committed empty: the next scene's camera reset immediate, as on a new canvas (else a transition from the last)
   plugin.canvas3d!.commit(true);
@@ -62,6 +68,9 @@ async function render(plugin: HeadlessPluginContext, sphereRaster: 'on' | 'off' 
   const structure = await plugin.builders.structure.createStructure(model);
   await plugin.builders.structure.representation.addRepresentation(structure, {
     type: 'spacefill',
+    // the structure's spheres as one plain object, split by the raster per sphere: a merged object is split per
+    // instance, its one instance here through the near plane (its impostors draw it)
+    typeParams: { visuals: ['structure-element-sphere'] },
     color: 'element-index',
   });
   // committed whole before the camera is set: the scene's camera reset and its forced draw (whose controls keep the
@@ -94,9 +103,11 @@ async function render(plugin: HeadlessPluginContext, sphereRaster: 'on' | 'off' 
     await resources.pending.whenReady();
     if (settled && i >= 2) break;
   }
+  await raster.count();
   const pixels = Array.from((await image()).data);
+  const rasterDrawn = (await raster.count()) > 0;
   expect(plugin.canvas3d!.graphics.takeErrors?.() ?? []).toEqual([]);
-  return pixels;
+  return { pixels, rasterDrawn };
 }
 
 // the raster's spheres resolved in the opaque pass draw the image the impostors draw
@@ -110,20 +121,23 @@ describe.skipIf(!WebGPU.module)('sphere raster resolve on WebGPU', () => {
       shaders.push(descriptor.code);
       return createShaderModule.call(this, descriptor);
     };
-    let plugin: HeadlessPluginContext | undefined;
+    let made: Made | undefined;
     try {
-      // made after the spy: the shaders of its programs seen
-      plugin = await createPlugin();
-      const impostors = await render(plugin, 'off');
-      if (!impostors) return;
+      // made after the spy: the shaders of its programs seen. Of 16 samples: culled once, rastered each by its own
+      // projection, as the impostors are drawn
+      made = await createPlugin(true);
+      const off = await render(made, 'off');
+      if (!off) return;
+      const impostors = off.pixels;
       expect(shaders.some((c) => c.includes('fn resolveSphere'))).toBe(false);
       expect(new Set(impostors).size).toBeGreaterThan(2);
-      // `auto` leaves objects of few spheres to the impostors (this one, merged and culled on the GPU for the raster
-      // alone where the device has it: by `on` and `only`)
-      expect(await render(plugin, 'auto')).toEqual(impostors);
+      // `auto` leaves objects not culled on the GPU to the impostors
+      expect(await render(made, 'auto')).toEqual({ pixels: impostors, rasterDrawn: false });
       expect(shaders.some((c) => c.includes('fn resolveSphere'))).toBe(false);
       // the raster's spheres with the larger ones as impostors, and all by the raster (`only`, no impostor drawn)
-      for (const raster of [(await render(plugin, 'on'))!, (await render(plugin, 'only'))!]) {
+      for (const sphereRaster of ['on', 'only'] as const) {
+        const { pixels: raster, rasterDrawn } = (await render(made, sphereRaster))!;
+        expect(rasterDrawn, sphereRaster).toBe(true);
         // the resolve's program and the raster's kernels were made
         expect(shaders.some((c) => c.includes('fn resolveSphere'))).toBe(true);
         expect(shaders.some((c) => c.includes('atomicStoreMax'))).toBe(true);
@@ -136,11 +150,12 @@ describe.skipIf(!WebGPU.module)('sphere raster resolve on WebGPU', () => {
           );
           if (d > 8) differ += 1;
         }
-        // but where a pixel's center lies on a sphere's edge (the raster's arithmetic is not the fragment stage's)
+        // but where a pixel's center lies on a sphere's edge (the raster's arithmetic is not the fragment stage's): 1
+        // pixel, 127 with every sample rastered by the unjittered projection (none seen at one sample)
         expect(differ).toBeLessThanOrEqual(Size * Size * 0.01);
       }
     } finally {
-      plugin?.dispose();
+      made?.plugin.dispose();
       device.createShaderModule = createShaderModule;
     }
   });
@@ -151,11 +166,13 @@ describe.skipIf(!WebGPU.module)('sphere raster resolve on WebGPU', () => {
     it(`shades alike from near and far (sphereRaster ${sphereRaster})`, {
       tags: sphereRaster === 'off' ? [] : ['medium'],
     }, async () => {
-      const plugin = await createPlugin();
+      const made = await createPlugin();
       try {
-        const near = await render(plugin, sphereRaster, 400);
-        if (!near) return;
-        const far = (await render(plugin, sphereRaster, 30000))!;
+        const from400 = await render(made, sphereRaster, 400);
+        if (!from400) return;
+        const from30000 = (await render(made, sphereRaster, 30000))!;
+        const [near, far] = [from400.pixels, from30000.pixels];
+        for (const { rasterDrawn } of [from400, from30000]) expect(rasterDrawn).toBe(sphereRaster === 'only');
         expect(new Set(near).size).toBeGreaterThan(2);
         let differ = 0;
         for (let i = 0; i < near.length; i += 4) {
@@ -168,7 +185,7 @@ describe.skipIf(!WebGPU.module)('sphere raster resolve on WebGPU', () => {
         }
         expect(differ).toBeLessThanOrEqual(Size * Size * 0.05);
       } finally {
-        plugin.dispose();
+        made.plugin.dispose();
       }
     });
   }

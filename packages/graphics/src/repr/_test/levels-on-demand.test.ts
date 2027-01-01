@@ -1,5 +1,5 @@
 /**
- * Copyright (c) 2026 mol* contributors, licensed under MIT, See LICENSE file for more info.
+ * Copyright (c) 2026-2027 mol* contributors, licensed under MIT, See LICENSE file for more info.
  *
  * @author Alexander Rose <alexander.rose@weirdbyte.de>
  */
@@ -127,6 +127,21 @@ describe('levels of detail made as a view draws them', () => {
     release();
     await vi.advanceTimersByTimeAsync(5000);
     expect(retold()).toBe(before + 1);
+    onDemand.dispose();
+  });
+
+  it('tells whether an item has a level to come: wanted, or made and not read (isMaking)', async () => {
+    vi.useFakeTimers();
+    const { onDemand, updates, made, settle } = create();
+    // the middle level of 2 with parts missing: its finest, a turn later, is not made over it
+    made.set(21, { partial: true });
+    expect([1, 2, 3].map(onDemand.isMaking)).toEqual([false, false, false]);
+    onDemand.tell([1, 3, 2], [1, 0, 0], [10, 20, 30]);
+    expect([1, 2, 3].map(onDemand.isMaking)).toEqual([true, true, true]);
+    await settle();
+    await settle();
+    expect(updates).toEqual([[11, 31, 30, 21]]);
+    expect([1, 2, 3].map(onDemand.isMaking)).toEqual([false, false, false]);
     onDemand.dispose();
   });
 

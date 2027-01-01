@@ -1,5 +1,5 @@
 /**
- * Copyright (c) 2026 mol* contributors, licensed under MIT, See LICENSE file for more info.
+ * Copyright (c) 2026-2027 mol* contributors, licensed under MIT, See LICENSE file for more info.
  *
  * @author Alexander Rose <alexander.rose@weirdbyte.de>
  */
@@ -73,6 +73,8 @@ export interface LevelsOnDemand {
   reset(): void;
   /** an item no level holds or is wanted at any more: its geometries are another's (the item made again) */
   forget(item: number): void;
+  /** whether a level of `item` is wanted and not made yet, or made and not read as drawing */
+  isMaking(item: number): boolean;
   /** the items a view draws, the level of each by its distance, and their distances */
   tell(items: readonly number[], levels: readonly number[], distances: readonly number[]): void;
   /** every item a finer level holds: its geometry read again where made again, its levels drawn anew */
@@ -499,7 +501,11 @@ export function createLevelsOnDemand(kind: LevelsOnDemandKind, host: LevelsOnDem
       // wanted before a coarser one was found with parts missing, or without any
       let passedOver = false;
       for (let j = level + 1; j < c; ++j) passedOver ||= isPassedOver(j, item);
-      if (passedOver) continue;
+      if (passedOver) {
+        // none to wait for any more (`isMaking`)
+        refresh(item);
+        continue;
+      }
       held[level].set(item, { seen: time, ready: false, partial: false, empty: false, token: undefined });
       // its coarser levels drawn in its place till it is made: wanted as lately (let go after it, `letGo`)
       for (let j = level + 1; j < c; ++j) held[j].get(item)!.seen = time;
@@ -508,7 +514,10 @@ export function createLevelsOnDemand(kind: LevelsOnDemandKind, host: LevelsOnDem
       cost += host.getCost(level, item);
     }
     for (; i < items.length; ++i) pending.set(pendingKey(items[i].level, items[i].item), items[i]);
-    if (changed.size === 0) return;
+    if (changed.size === 0) {
+      if (flushWritten()) host.told();
+      return;
+    }
     flushWritten();
     let updated: boolean;
     try {
@@ -555,6 +564,13 @@ export function createLevelsOnDemand(kind: LevelsOnDemandKind, host: LevelsOnDem
         pending.delete(pendingKey(j, item));
         partials.delete(pendingKey(j, item));
       }
+    },
+    isMaking(item) {
+      for (let j = 0; j < held.length; ++j) {
+        const entry = held[j].get(item);
+        if (entry ? !entry.ready : pending.has(pendingKey(j, item))) return true;
+      }
+      return false;
     },
     tell,
     refreshAll,

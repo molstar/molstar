@@ -28,8 +28,10 @@ without changing them.
 
 **Views, sections, tracks, layers.** A `view` lays out `section`s. A section is one axis: a system, or part of one (a
 range, reversed, its introns collapsed), drawn by a **layout**: `tracks`, `text`, `rings` or `grid`. A section can also
-be made of `block`s, pieces on systems of their own. A section holds `track`s, and a track stacks `layer`s. A layer is
-one way of drawing one piece of data: `letters`, `ranges`, `values`, `ruler`, `secondary`, `variants`, `pairs`, `grid`,
+be made of `block`s, pieces on systems of their own: a section of a `complex` has one for each of its units, so a
+complex's chains stand on one axis ([the complexes](?path=/story/seq-examples-complex-index--views)). What belongs to
+another sequence is drawn over them through a map. A section holds `track`s, and a track stacks `layer`s. A layer is one
+way of drawing one piece of data: `letters`, `ranges`, `values`, `ruler`, `secondary`, `variants`, `pairs`, `grid`,
 `matrix`, `rows`, `logo`, `bands`, `frame`. A section can `follow` another, so a gene scrolls with its protein.
 
 **Themes.** A layer's channels (`color`, `ink`, `size`, `opacity`, `shape`, …) take a value or a theme: one value, a

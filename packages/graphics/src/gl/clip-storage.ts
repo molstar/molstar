@@ -41,6 +41,11 @@ export function getPixelClipCount(values: ClipStorageValues) {
   return values.dClipVariant.ref.value === 'pixel' ? getStorageClipCount(values) : 0;
 }
 
+/** Whether an object has any of those: known by its defines alone too (a signature's, without its clip objects) */
+export function hasPixelClip(values: Partial<Pick<ClipStorageValues, 'dClipObjects' | 'dClipVariant'>>) {
+  return !!values.dClipObjects?.ref.value && values.dClipVariant?.ref.value === 'pixel';
+}
+
 /**
  * Those culling spheres they clip whole (`clipSphereClass`), either variant: none with a clipping
  * layer (its flags exempt groups)

@@ -7,6 +7,7 @@
 import { ValueCell } from '@molstar/core/util';
 import { CylindersSchema } from '../renderable/cylinders.js';
 import { DirectVolumeSchema } from '../renderable/direct-volume.js';
+import { DirectVolumeLevelsSchema } from '../renderable/direct-volume-levels.js';
 import { ImageSchema } from '../renderable/image.js';
 import { LinesSchema } from '../renderable/lines.js';
 import { MeshSchema } from '../renderable/mesh.js';
@@ -32,6 +33,7 @@ import {
   TubesShaderCode,
 } from '../shader-code.js';
 import { preprocessShader } from '../shader-preprocessor.js';
+import { isDefineIgnored } from '../webgl/shader-code.js';
 
 /** test helpers shared by the shader tests, not a test file itself */
 
@@ -45,7 +47,7 @@ export const GraphicsShaders: [name: string, shaderCode: ShaderCode, schema: Ren
     ['lines', LinesShaderCode, LinesSchema, 'lines'],
     ['text', TextShaderCode, TextSchema, 'text'],
     ['image', ImageShaderCode, ImageSchema, 'image'],
-    ['direct-volume', DirectVolumeShaderCode, DirectVolumeSchema, 'directVolume'],
+    ['direct-volume', DirectVolumeShaderCode, { ...DirectVolumeSchema, ...DirectVolumeLevelsSchema }, 'directVolume'],
     ['gaussian-splats', GaussianSplatsShaderCode, GaussianSplatsSchema, 'gaussianSplats'],
   ];
 
@@ -54,7 +56,7 @@ export const WgslOnlyShaders: typeof GraphicsShaders = [['tubes', TubesShaderCod
 
 /**
  * Flattened define names (with values for number defines) as set by `addShaderDefines`,
- * including the shader's `ignoreDefine` filter
+ * including the filter of the defines without effect (`isDefineIgnored`)
  */
 export function getProgramDefines(
   shaderCode: ShaderCode,
@@ -67,7 +69,7 @@ export function getProgramDefines(
   const defines = new Map<string, string>();
   for (const name of prefixDefines) defines.set(name, '');
   for (const [k, v] of Object.entries(defineValues)) {
-    if (shaderCode.ignoreDefine?.(k, variant, cells)) continue;
+    if (isDefineIgnored(shaderCode, k, variant, cells)) continue;
     if (typeof v === 'string') defines.set(`${k}_${v}`, '');
     else if (typeof v === 'number') defines.set(k, `${v}`);
     else if (v) defines.set(k, '');

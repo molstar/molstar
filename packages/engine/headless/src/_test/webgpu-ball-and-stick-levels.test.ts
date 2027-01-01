@@ -105,7 +105,7 @@ describe.runIf(!!WebGPU.module)('levels of ball & stick of a structure (WebGPU)'
     expect(differing(on.pixels, off.pixels)).toBe(0);
   });
 
-  it('draws its sticks at least `stickMinPixels` wide', async () => {
+  it('draws its sticks at least `stickMinPixels` wide', { tags: ['medium'] }, async () => {
     // 0.5 Å a pixel: sticks 0.3 Å thick, thinner than a pixel; the covered pixels grow with the least width
     const covered = async (stickMinPixels: number) => {
       const { pixels } = await draw('ball-and-stick', { ...Levels, stickMinPixels }, 0.5);
@@ -116,7 +116,9 @@ describe.runIf(!!WebGPU.module)('levels of ball & stick of a structure (WebGPU)'
     expect(three).toBeGreaterThan(one * 1.1);
   });
 
-  it('draws them no thinner than a pixel of the target where its resolution is lower', async () => {
+  it('draws them no thinner than a pixel of the target where its resolution is lower', {
+    tags: ['medium'],
+  }, async () => {
     const { graphics, camera } = plugin.canvas3d!;
     graphics.setPixelScale(0.5);
     try {
@@ -137,7 +139,7 @@ describe.runIf(!!WebGPU.module)('levels of ball & stick of a structure (WebGPU)'
     }
   });
 
-  it('is as spacefill past it, its atoms picked', async () => {
+  it('is as spacefill past it, its atoms picked', { tags: ['medium'] }, async () => {
     const at = 1.4;
     const on = await draw('ball-and-stick', Levels, at);
     const off = await draw('ball-and-stick', { ...Levels, lodPixelSize: 0 }, at);

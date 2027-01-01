@@ -103,7 +103,7 @@ function SectionBlock(p: {
     if (f !== section.id) return;
     p.asked.set(undefined);
     open.set(true);
-    queueMicrotask(() => el?.scrollIntoView({ block: 'nearest' }));
+    queueMicrotask(() => el?.scrollIntoView?.({ block: 'nearest' }));
   });
   // a well's header as a host's own wells draw theirs (Home's load actions: `fixedTitle`, the chevron at the row's
   // end), so a built-in section and an extension's are one row (styles §5)

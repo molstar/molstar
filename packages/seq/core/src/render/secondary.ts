@@ -152,7 +152,7 @@ export const SecondaryType: LayerType<SecondaryPrep, SecondaryLay> = {
       owner: layer.data?.address ?? '',
       cyclic: model.systems.get(layer.data?.system ?? '')?.cyclic ?? false,
       ...(itemExtents(model, layer) ? { extents: itemExtents(model, layer) } : {}),
-      channels: channelForms(layer.theme),
+      channels: channelForms(layer.theme, src?.dataSystem),
       themed: layer.theme.color !== undefined,
     };
   },

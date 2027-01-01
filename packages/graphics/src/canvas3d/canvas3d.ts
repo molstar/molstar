@@ -13,7 +13,7 @@ import { BehaviorSubject, type Observable, Subject, debounceTime, merge } from '
 import type { PickingId } from '@molstar/graphics/geo/geometry/picking';
 import type { GraphicsRenderObject } from '@molstar/graphics/gl/render-object';
 import { type Frame, createFrame } from '@molstar/graphics/gl/renderable';
-import { getEnvironmentMode, RendererParams, type RendererStats } from '@molstar/graphics/gl/renderer';
+import { getEnvironmentMode, type RendererStats } from '@molstar/graphics/gl/renderer';
 import { MaxLightCount } from '@molstar/graphics/gl/renderable/schema';
 import { Scene } from '@molstar/graphics/gl/scene';
 import { type PrecompileList, PrecompileRecorder } from '@molstar/graphics/gl/precompile';
@@ -84,17 +84,17 @@ export {
   normalizeCanvas3DProps,
 } from './canvas3d-params.js';
 import {
+  completeCanvas3DProps,
   type Canvas3DAttribs,
   type Canvas3DOptions,
   type Canvas3DPrecompileProps,
   type Canvas3DPrepareOptions,
   type Canvas3DProps,
   DefaultCanvas3DAttribs,
-  DefaultCanvas3DParams,
   type PartialCanvas3DAttribs,
   type PartialCanvas3DProps,
 } from './canvas3d-params.js';
-import { ImagePass, type ImageProps } from './passes/image.js';
+import { ImagePass, type ImageProps, ImageWaitTimes } from './passes/image.js';
 import { isMaterialColorMarker } from './passes/marking.js';
 import { createColorSpaceLimiter, createSupportedPropsLimiter } from './passes/supported-props.js';
 import { EffectList } from './effects/effect-list.js';
@@ -113,7 +113,8 @@ import type { Canvas3DLayers } from './layers.js';
 import { type Canvas3DFrame, createCanvas3DFrameEvents } from './frame-events.js';
 import { EnvironmentImages } from './environment-images.js';
 import type { Canvas3DParts } from './parts.js';
-import { createCanvas3DPreparer, getSceneGlobals, LevelsWaitMs, MaxCommitHoldMs, MaxFrameHoldMs } from './prepare.js';
+import { IdleRestMs } from './idle-precompile.js';
+import { createCanvas3DPreparer, getSceneGlobals, MaxCommitHoldMs, MaxFrameHoldMs } from './prepare.js';
 import { UnfinishedFrames } from './unfinished-frames.js';
 import { logCanvas3DStats } from './console-stats.js';
 import { createCanvas3DRepresentations } from './representations.js';
@@ -366,8 +367,8 @@ interface Canvas3D {
   /**
    * Settles once the finer levels of detail the current view wants are made, the frames from then on drawing them:
    * whether they were, as an image waits by itself (`getImagePass`): given up once none is made for `maxMs` (default
-   * `LevelsWaitMs`). The view is the camera's as it is now: a transition running goes on, what it comes to wanted later.
-   * Needs no frames drawn (`tick`) meanwhile (`levels-of-detail.md §5`).
+   * `ImageWaitTimes.levelsMs`). The view is the camera's as it is now: a transition running goes on, what it comes to
+   * wanted later. Needs no frames drawn (`tick`) meanwhile (`levels-of-detail.md §5`).
    * `anew`: what earlier views had made let go first (coarser levels drawn meanwhile), so that the view is drawn the
    * same however the camera came to it: for images compared, not for a view turned to
    */
@@ -433,7 +434,7 @@ namespace Canvas3D {
 
   export function create(
     ctx: Canvas3DContext,
-    props: Partial<Canvas3DProps> = {},
+    props: PartialCanvas3DProps = {},
     attribs: Partial<Canvas3DAttribs> = {},
     options: Canvas3DOptions = {},
   ): Canvas3D {
@@ -445,7 +446,7 @@ namespace Canvas3D {
      */
     let retiredPasses: Passes | undefined;
     const removeInstance = ctx.addInstance?.(() => requestDraw());
-    const p: Canvas3DProps = { ...deepClone(DefaultCanvas3DParams), ...deepClone(props) };
+    const p = completeCanvas3DProps(props);
     const effects = options.effects instanceof EffectList ? options.effects : new EffectList(options.effects);
     /** the values of the effects not listed (`EffectList.apply`), applied once listed; in `props` as given */
     const keptEffects: Record<string, any> = {};
@@ -493,6 +494,8 @@ namespace Canvas3D {
     // next tick work.
     let idle = false;
     let drewInTick = false;
+    /** when a frame was last drawn */
+    let drawnAt = now();
     /** whether the last frame drawn was a host's (`renderView`'s `plan`) */
     let lastPlanned = false;
     const wake = new Subject<void>();
@@ -512,8 +515,7 @@ namespace Canvas3D {
     updateViewport();
     const scene = Scene.create(graphics, passes.draw.transparency, {
       dColorMarker: isMaterialColorMarker(p.renderer, p.marking),
-      // `props.renderer` may be partial (shallow merge above); the renderer fills in its defaults
-      dLightCount: Math.min(p.renderer.light?.length ?? RendererParams.light.defaultValue.length, MaxLightCount),
+      dLightCount: Math.min(p.renderer.light.length, MaxLightCount),
       dLinearColor: p.renderer.colorSpace === 'linear',
       dEnvironment: getEnvironmentMode(graphics, p.renderer.environment),
     });
@@ -795,6 +797,12 @@ namespace Canvas3D {
         return output;
       },
       props: p,
+      get illuminated() {
+        return isIlluminated();
+      },
+      get illuminationAwaited() {
+        return !!illuminationAwaited;
+      },
       attribs: a,
       get disposed() {
         return canvasDisposed;
@@ -804,7 +812,11 @@ namespace Canvas3D {
       },
     };
     // the recorder made below, read when a prepare plans
-    const preparer = createCanvas3DPreparer(parts, () => precompileRecorder.getList());
+    const preparer = createCanvas3DPreparer(
+      parts,
+      () => precompileRecorder.getList(),
+      () => now() - drawnAt >= IdleRestMs && !wantsFrames() && graphics.resources.pending.isReady(),
+    );
     /** the pointer over the canvas, for the effects reading it (`EffectView.pointer`) */
     const pointer = createEffectPointer();
     const renderFrame = createCanvas3DFrameRender({
@@ -867,6 +879,40 @@ namespace Canvas3D {
       until.then(release, release);
     }
 
+    /** set while illumination is on and compiling, the frames drawn without it: settles once it may be drawn */
+    let illuminationAwaited: Promise<void> | undefined;
+    /** whether the last frame was illuminated; undefined before the context's first */
+    let drawnLit: boolean | undefined;
+
+    function isIlluminated() {
+      return !!passes.illumination?.supported && p.illumination.enabled && !illuminationAwaited;
+    }
+
+    /** What the frames draw with is required: without illumination while that is awaited */
+    function updateRequired() {
+      shaderManager.updateRequired(
+        illuminationAwaited ? { ...p, illumination: { ...p.illumination, enabled: false } } : p,
+      );
+    }
+
+    /**
+     * The frames are drawn without illumination until `ready`, or with it (undefined). Why: a trace or compose skipped
+     * while it compiles is a black image, and holding the frames for seconds a frozen canvas
+     */
+    function awaitIllumination(ready: Promise<void> | undefined) {
+      const wasAwaited = !!illuminationAwaited;
+      illuminationAwaited = ready;
+      if (wasAwaited !== !!ready) updateRequired();
+      ready?.then(() => {
+        // a later change awaits its own
+        if (illuminationAwaited !== ready || canvasDisposed) return;
+        illuminationAwaited = undefined;
+        updateRequired();
+        preparer.scheduleTargetRelease();
+        requestDraw();
+      });
+    }
+
     /** whether the last frame drew the overlay (`OverlayHelper.isEnabled`) */
     let overlayDrawn = false;
     /** whether the frames with and without the overlay were prepared (`prepare`) since the last commit */
@@ -893,8 +939,19 @@ namespace Canvas3D {
       preparer.scheduleWarmUp();
       const { pending } = graphics.resources;
       const trackedCount = pending.trackedCount;
-      preparer.prepare();
+      const unlit = preparer.prepareFrames(!!drawnLit);
       overlayPrepared = true;
+      // without illumination where that shows the scene: the last frame did, or all it draws with is compiled
+      const isAwaited = !!unlit && pending.isCompiling && (drawnLit === false || unlit.isCompiled);
+      awaitIllumination(isAwaited ? pending.whenCompiled() : undefined);
+      if (isAwaited && drawnLit === false) {
+        // the view goes on as it was, held only for what it lacks itself
+        if (unlit.jobs.length > 0) holdFrames(Promise.all(unlit.jobs.map((job) => job.start())));
+        else if (!unlit.isCompiled) holdFrames(pending.whenCompiled(), MaxCommitHoldMs);
+        return;
+      }
+      // (an illuminated one is held first, a short compile would else flash; what else it lacks would delay illumination)
+      if (unlit) for (const job of unlit.jobs) job.drop();
       if (pending.trackedCount === trackedCount && !(inFlight && !pending.isReady())) return;
       // the work pending once prepared (what the props need, requested by the prepare), not what is tracked after:
       // waiting until nothing is pending (`whenReady`) never settled while a trajectory played (each frame's reads),
@@ -936,8 +993,7 @@ namespace Canvas3D {
 
     /** whether frames follow the GPU: with illumination, whose rest is long work, and a frame rate to reach */
     function isPaced() {
-      const { enabled, targetFps } = p.illumination;
-      return enabled && targetFps > 0 && !!passes.illumination?.supported;
+      return p.illumination.targetFps > 0 && isIlluminated();
     }
 
     /**
@@ -987,6 +1043,8 @@ namespace Canvas3D {
           Object.assign(drawnSize, graphics.getDrawingBufferSize());
         }
         drewInTick = true;
+        drawnAt = now();
+        if (!options?.plan && !options?.xrFrame) drawnLit = isIlluminated();
         lastPlanned = !!options?.plan;
         if (notifyDidDraw) didDraw.next((now() - startTime) as now.Timestamp);
         return true;
@@ -1055,7 +1113,7 @@ namespace Canvas3D {
     /** whether the next default frame adds to the image: illumination's iterations or temporal samples left */
     function isAccumulating() {
       const { illumination } = passes;
-      if (!illumination?.supported || !p.illumination.enabled) return isTemporalAccumulating();
+      if (!illumination || !isIlluminated()) return isTemporalAccumulating();
       if (!illumination.shouldRender(p.illumination, history)) return false;
       // past the first iteration the frame draws only with a scene, or with no wait after interacting (`renderFrame`)
       return scene.count > 0 || illumination.getIteration(history) === 0 || p.userInteractionReleaseMs === 0;
@@ -1068,12 +1126,16 @@ namespace Canvas3D {
 
     function wantsFrames() {
       if (isContextLost || graphics.isContextLost) return false;
-      return wantsDraw() || propsPreparing > 0 || commitHolding > 0 || hiZ.isPending || interactionHelper.isPending;
+      if (propsPreparing > 0 || commitHolding > 0) return true;
+      // (a host's frame is not illuminated, whatever compiles)
+      if (illuminationAwaited && !lastPlanned) return true;
+      return wantsDraw() || hiZ.isPending || interactionHelper.isPending;
     }
 
     function getAccumulation() {
       const { illumination } = passes;
       if (illumination?.supported && p.illumination.enabled) {
+        if (illuminationAwaited) return { done: 0, total: illumination.getMaxIterations(p.illumination) };
         // converged: none accumulates (as temporal multi-sampling's samples all in)
         if (!illumination.shouldRender(p.illumination, history)) return undefined;
         const total = illumination.getMaxIterations(p.illumination);
@@ -1222,7 +1284,7 @@ namespace Canvas3D {
       // what representations changed alone since the last commit, synced once (`Canvas3DRepresentations.syncChanged`)
       reprs.syncChanged();
       const allCommited = commitScene(isSynchronous);
-      shaderManager.updateRequired(p);
+      updateRequired();
       // Only reset the camera after the full scene has been commited.
       if (allCommited) {
         cameraReset.resolve();
@@ -1301,7 +1363,8 @@ namespace Canvas3D {
         // added compiles (`holdFramesWhileCompiling`)
         // A commit that switches the colour targets' type (the first emitter: half-float) holds for a prepare of the whole
         // scene too: the objects drawn so far have no pipelines for the targets of the new type
-        if (propsPreparing > 0 || colorTypeChanges()) holdFramesUntilPrepared();
+        // And one while illumination is awaited: that is of the new objects too, planned with it alone
+        if (propsPreparing > 0 || illuminationAwaited || colorTypeChanges()) holdFramesUntilPrepared();
         // what is drawn in place of other objects (a list switched from spheres to surfaces): the last frame stays shown
         // till it can be drawn, as for an update in place, not frames with neither
         else if (replaced && !alone) holdFramesUntilPrepared(true);
@@ -1315,8 +1378,7 @@ namespace Canvas3D {
       const { colorSpace } = renderer.props;
       const next = passes.draw.colorTypeFor(p.postprocessing, scene, colorSpace);
       const { illumination } = passes;
-      const traced = illumination?.supported && p.illumination.enabled;
-      return next !== (traced ? illumination.colorType : passes.draw.colorType);
+      return next !== (illumination && isIlluminated() ? illumination.colorType : passes.draw.colorType);
     }
 
     /** The overlay and screen layers: few objects, out of the scene's bounds, committed at once without its camera reset */
@@ -1443,6 +1505,7 @@ namespace Canvas3D {
     const contextLostSub = contextLost?.subscribe(() => {
       isContextLost = true;
       pickHelper.dirty = true;
+      preparer.cancelIdlePrecompile();
     });
 
     const resized = new BehaviorSubject<any>(0);
@@ -1460,7 +1523,7 @@ namespace Canvas3D {
     const effectsChangedSub = effects.changed.subscribe(() => {
       busy();
       limitToSupported(p);
-      shaderManager.updateRequired(p);
+      updateRequired();
       holdFramesUntilPrepared();
       preparer.scheduleTargetRelease();
       requestDraw();
@@ -1502,6 +1565,7 @@ namespace Canvas3D {
      */
     function setContext(change: Canvas3DContext.ContextChange) {
       const { renderer: rendererProps, hiZ: hiZProps } = getProps();
+      preparer.cancelIdlePrecompile();
       preparer.destroyItems();
       disposeCanvas3DContextParts({ hiZ, renderer, shaderManager, pickHelper, rayHelper, history });
       for (const s of contextSubs) s.unsubscribe();
@@ -1568,10 +1632,12 @@ namespace Canvas3D {
       contextSubs = subscribeContext();
 
       isContextLost = false;
+      illuminationAwaited = undefined;
+      drawnLit = undefined;
       unfinished.clear();
       syncCanvasBackground(canvas, p);
       handleResize(false);
-      shaderManager.updateRequired(p);
+      updateRequired();
       forceDrawAfterAllCommited = true;
       requestDraw();
 
@@ -1952,7 +2018,7 @@ namespace Canvas3D {
           syncCanvasBackground(canvas, p);
         }
 
-        shaderManager.updateRequired(p);
+        updateRequired();
         holdFramesUntilPrepared();
         preparer.scheduleTargetRelease();
         if (!doNotRequestDraw) {
@@ -1964,6 +2030,11 @@ namespace Canvas3D {
         if (attribs.trackball) controls.setAttribs(attribs.trackball);
         if (attribs.xr) xrManager.setAttribs(attribs.xr);
         if (attribs.warmUp !== undefined) a.warmUp = attribs.warmUp;
+        if (attribs.idlePrecompile !== undefined && attribs.idlePrecompile !== a.idlePrecompile) {
+          a.idlePrecompile = attribs.idlePrecompile;
+          if (a.idlePrecompile) preparer.scheduleWarmUp();
+          else preparer.cancelIdlePrecompile();
+        }
         if (attribs.keepPlacedCamera !== undefined) a.keepPlacedCamera = attribs.keepPlacedCamera;
       },
       get output() {
@@ -2009,7 +2080,7 @@ namespace Canvas3D {
         imagePasses.add(new WeakRef(pass));
         return pass;
       },
-      whenLevelsMade: async ({ maxMs = LevelsWaitMs, anew = false } = {}) => {
+      whenLevelsMade: async ({ maxMs = ImageWaitTimes.levelsMs, anew = false } = {}) => {
         let lost = false;
         let letGo = anew;
         const settled = await settleLevels(
@@ -2066,6 +2137,7 @@ namespace Canvas3D {
           trackball: controls.attribs,
           xr: xrManager.attribs,
           warmUp: a.warmUp,
+          idlePrecompile: a.idlePrecompile,
           keepPlacedCamera: a.keepPlacedCamera,
         };
       },

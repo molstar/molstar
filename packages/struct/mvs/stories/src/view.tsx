@@ -30,9 +30,9 @@ import { type ThemeName, ThemeAttribute } from '@molstar/ui/styles/theme';
 import { lazyView, ViewHost } from '@molstar/ui/shell/view-host';
 import { Popover } from '@molstar/ui/components/popover/popover';
 import { type Choices, DefaultChoices } from './choices.js';
-import { createStoryCanvas } from './compose.js';
+import { createStoryCanvas, type StoryPlace } from './compose.js';
 import type { ExportPanelProps } from './export-panel.js';
-import { type StepPlace, type StorySource, StoryReader, type Told } from './reader.js';
+import { isSessionSource, type StepPlace, type StorySource, StoryReader, type Told } from './reader.js';
 import './styles.js';
 import { pageLayout, repeatsName, startsWithHeading } from './words.js';
 
@@ -111,7 +111,10 @@ export function StoryView(props: StoryViewProps) {
     (f, o) => f ?? (o?.kind === 'failed' ? o.why : undefined),
   );
   const { inline } = props;
-  const place = inline ? ({ host: 'embedded', folders: inline.folders ?? [] } as const) : undefined;
+  const place: StoryPlace = {
+    ...(inline ? { host: 'embedded', folders: inline.folders ?? [] } : {}),
+    isSession: isSessionSource(props.source),
+  };
   const isWaiting = derive([told, why], (t, w) => !t && !w);
   if (inline?.waits) {
     const waits = isWaiting.subscribe(inline.waits);
@@ -353,7 +356,9 @@ export function StoryView(props: StoryViewProps) {
               </>
             )}
           </Show>
-          <Show when={reader}>{(r) => <Status reader={r} />}</Show>
+          <Show when={reader}>
+            {(r) => <Status reader={r} {...(inline?.waits ? { isElsewhere: isWaiting } : {})} />}
+          </Show>
         </section>
         <section class="stories-text" aria-label="The story">
           <header class="stories-header">
@@ -578,11 +583,11 @@ function Hover(props: { plugin: StructPlugin; area: () => HTMLElement }) {
 }
 
 /** What runs, once it takes long: over the scene's corner, the rest of the page free; stopped by a press when very long. */
-function Status(props: { reader: StoryReader }) {
-  const { reader } = props;
+function Status(props: { reader: StoryReader; isElsewhere?: ReadonlyState<boolean> }) {
+  const { reader, isElsewhere } = props;
   const words = derive(reader.busy, (b) => b?.words ?? '');
   return (
-    <Show when={derive(reader.busy, (b) => !!b)}>
+    <Show when={derive([reader.busy, isElsewhere ?? new State(false)], (b, is) => !!b && !is)}>
       {() => (
         <div class="stories-status" role="status">
           <span>{words}</span>

@@ -30,6 +30,9 @@
       "types": "./lib/context.d.ts",
       "import": "./lib/context.js"
     },
+    "./testing/*": {
+      "molstar-src": "./src/_test/*.ts"
+    },
     "./_test/*": null
   },
   "files": [
@@ -53,8 +56,6 @@
     "tslib": "catalog:"
   },
   "devDependencies": {
-    "@molstar/debug-helpers-extension": "workspace:^",
-    "@molstar/geo-export-extension": "workspace:^",
     "@molstar/io": "workspace:^",
     "@molstar/model": "workspace:^",
     "@molstar/plugin-ui-v5": "workspace:^",

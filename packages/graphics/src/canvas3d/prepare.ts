@@ -6,9 +6,11 @@
  */
 
 // A canvas's preparation: the pipelines of its frames and first interaction compiled ahead (`prepare`, the warm-up),
-// those of objects not yet built (`precompile`, `prepareObjects`), and the pass targets no frame draws released
+// those of objects not yet built (`precompile`, `prepareObjects`) and of the props likely next (idle time), and the pass
+// targets no frame draws released
 
 import { prepareLayerSampling } from '@molstar/graphics/gl/compute/layer-sampling';
+import type { CompileJob } from '@molstar/graphics/gl/compile-job';
 import { Object3D } from '@molstar/graphics/gl/object3d';
 import {
   createSignatureProgramItem,
@@ -25,16 +27,22 @@ import type { GraphicsContext } from '@molstar/graphics/gl/context';
 import type { Scene } from '@molstar/graphics/gl/scene';
 import { isDebugMode } from '@molstar/core/util/debug';
 import { now } from '@molstar/core/util/now';
+import type { Camera } from './camera.js';
 import type { Canvas3DPrecompileProps, Canvas3DPrepareOptions, Canvas3DProps } from './canvas3d.js';
 import type { Helper } from './helper/helper.js';
+import { createIdlePrecompile } from './idle-precompile.js';
+import { getLikelyProps } from './likely-props.js';
+import { sceneMayHaveOccluder } from './passes/frame-occluder.js';
 import { ShaderManager } from './helper/shader-manager.js';
 import { isMaterialColorMarker, MarkingPass, type MarkingProps } from './passes/marking.js';
-import { createPrepareBuilder, type PassBuilder, type PrepareCollect } from './passes/pass-builder.js';
+import {
+  createPrepareBuilder,
+  type PassBuilder,
+  type PrepareChecked,
+  type PrepareCollect,
+} from './passes/pass-builder.js';
 import { createTargetCollector } from './passes/pass-targets.js';
 import type { Canvas3DParts } from './parts.js';
-
-/** Longest time `Canvas3D.whenLevelsMade` waits by default: as an image does (`ImageWaitTimes`) */
-export const LevelsWaitMs = 10_000;
 
 /** Longest time frames wait for the work a props change started, see `holdFramesUntilPrepared` */
 export const MaxFrameHoldMs = 1000;
@@ -48,6 +56,12 @@ export const MaxCommitHoldMs = 200;
 export interface Canvas3DPreparer {
   /** Compiles the pipelines frames with the props draw (`Canvas3D.prepare`) */
   prepare: (options?: Canvas3DPrepareOptions) => Promise<void>;
+  /**
+   * As `prepare` of the live props, awaited by none; where illumination is on and not compiled, of the frames without it
+   * whether they are, and what they lack that nothing compiles yet: the caller's to start or drop. `isLit`: the last
+   * frame was illuminated, so that only what its passes draw with counts, not an object that compiles
+   */
+  prepareFrames: (isLit: boolean) => { isCompiled: boolean; jobs: readonly CompileJob[] } | undefined;
   /** Compiles the pipelines of a list's objects before they are built (`Canvas3D.precompile`) */
   precompile: (list: PrecompileList, propsList?: readonly Canvas3DPrecompileProps[]) => Promise<void>;
   /** Plans the pipelines of objects being built by `owner` (`Canvas3D.prepareObjects`) */
@@ -58,10 +72,15 @@ export interface Canvas3DPreparer {
   releasePreparedObjects: () => void;
   /** Releases the pass targets frames with the current props and scene don't draw, a while after they last changed */
   scheduleTargetRelease: () => void;
-  /** prepares the frame and the first interaction in idle time, after the scene changed */
+  /**
+   * prepares the frame and the first interaction in idle time, after the scene or the props changed; at rest then what
+   * the props likely next draw with (`Canvas3DAttribs.idlePrecompile`)
+   */
   scheduleWarmUp: () => void;
-  /** the scheduled warm-up cancelled (it would plan a frame on a destroyed context) */
+  /** the scheduled warm-up and idle compiling cancelled (they would plan frames on a destroyed context) */
   cancelWarmUp: () => void;
+  /** the idle compiling stopped until the next `scheduleWarmUp` (turned off, the context lost or replaced) */
+  cancelIdlePrecompile: () => void;
   /** the program items of the last `precompile` and of prepared objects destroyed (a context replaced, disposed) */
   destroyItems: () => void;
 }
@@ -107,6 +126,8 @@ export function createCanvas3DPreparer(
   parts: Canvas3DParts,
   /** the signatures of what the scene drew since the recorder's last reset (`Canvas3D.getPrecompileList`) */
   getSceneSignatures: () => PrecompileList = () => ({ objects: [] }),
+  /** whether nothing is drawn, moves or is awaited, for a while (`IdlePrecompileHost.isAtRest`) */
+  isAtRest: () => boolean = () => false,
 ): Canvas3DPreparer {
   /**
    * The renderer as frames with `props` see it: the live one where `props` has its renderer props, else a view of it
@@ -124,9 +145,23 @@ export function createCanvas3DPreparer(
    * the first stereo frame zero matrices (non-invertible)
    */
   function getCamera(props: Canvas3DProps) {
-    if (props.camera.stereo.name !== 'on') return parts.camera;
+    if (props.camera.stereo.name !== 'on') return getMonoCamera(props);
     parts.stereoCamera.update();
     return parts.stereoCamera;
+  }
+
+  /** the canvas's props with the projection it draws with: that is the camera's (the props have the one it began with) */
+  function getLiveProps(): Canvas3DProps {
+    const { props, camera } = parts;
+    return { ...props, camera: { ...props.camera, mode: camera.state.mode } };
+  }
+
+  /** the camera with the props' projection: a view of the live one where it has the other (the passes read its mode) */
+  function getMonoCamera(props: Canvas3DProps): Camera {
+    const { camera } = parts;
+    const { mode } = props.camera;
+    if (mode === camera.state.mode) return camera;
+    return Object.create(camera, { state: { value: { ...camera.state, mode } } }) as Camera;
   }
 
   /**
@@ -134,13 +169,16 @@ export function createCanvas3DPreparer(
    * `interaction`, hovering
    */
   function planFrame(b: PassBuilder, props: Canvas3DProps, interaction: boolean, helpers: readonly Helper[]) {
-    const { scene, frame, passes, camera, hiZ, pickHelper, multiSampleHelper, history, effects } = parts;
+    const { scene, frame, passes, hiZ, pickHelper, multiSampleHelper, history, effects } = parts;
     const renderer = rendererFor(props);
     const cam = getCamera(props);
+    const camera = getMonoCamera(props);
     const { illumination } = passes;
     const illuminated = !!illumination?.supported && props.illumination.enabled;
+    const mayHaveOccluder = () => sceneMayHaveOccluder(parts.graphics, scene, props.hiZ);
+    const { output } = parts;
     for (const helper of helpers) {
-      const ctx = { renderer, camera: cam, scene, helper, frame, output: parts.output, history, effects };
+      const ctx = { renderer, camera: cam, scene, helper, frame, output, history, effects, mayHaveOccluder };
       if (illuminated) {
         illumination.plan(b, { ...ctx, camera }, props);
       } else if (multiSampleHelper && props.multiSample.mode !== 'off') {
@@ -157,8 +195,37 @@ export function createCanvas3DPreparer(
 
   function prepare(options?: Canvas3DPrepareOptions): Promise<void> {
     if (parts.contextLost) return Promise.resolve();
+    planPrepare(options);
+    return parts.graphics.resources.pending.whenReady();
+  }
+
+  function prepareFrames(isLit: boolean) {
+    if (parts.contextLost) return;
+    const { graphics, renderer, helper, passes } = parts;
+    const props = getLiveProps();
+    if (!passes.illumination?.supported || !props.illumination.enabled) {
+      planPrepare();
+      return;
+    }
+    if (planPrepare(undefined, isLit ? 'passes' : 'all') !== false) return;
+    let isCompiled = false;
+    const jobs = graphics.resources.collectCompiles(() => {
+      const b = createPrepareBuilder(graphics, renderer, undefined, 'all');
+      planFrame(
+        b,
+        { ...props, illumination: { ...props.illumination, enabled: false } },
+        false,
+        getOverlayVariants(helper),
+      );
+      isCompiled = b.isCompiled;
+    });
+    return { isCompiled, jobs };
+  }
+
+  /** `prepare`'s requests, awaited by none; returns whether what is `checked` was compiled (undefined: not known) */
+  function planPrepare(options?: Canvas3DPrepareOptions, checked?: PrepareChecked): boolean | undefined {
     const { graphics, renderer, scene, helper } = parts;
-    const props: Canvas3DProps = options?.props ? { ...parts.props, ...options.props } : parts.props;
+    const props: Canvas3DProps = { ...getLiveProps(), ...options?.props };
     // the variants the props require are linked for every render item when set (`ShaderManager.updateRequired`)
     graphics.resources.linkPrograms(
       ShaderManager.getRequired(graphics, scene, helper.overlay, parts.passes.set, parts.effects, props),
@@ -176,11 +243,11 @@ export function createCanvas3DPreparer(
         interaction: !!options?.interaction,
       });
       for (const [key, item] of previous) if (!propsItems.has(key)) item.destroy();
-      return graphics.resources.pending.whenReady();
+      return;
     }
-    const b = createPrepareBuilder(graphics, renderer);
+    const b = createPrepareBuilder(graphics, renderer, undefined, checked);
     planFrame(b, props, !!options?.interaction, getOverlayVariants(helper));
-    return b.whenReady();
+    return b.isCompiled;
   }
 
   /** the program items of the last `prepare` under other globals than the scene's (`prepare`), kept until the next */
@@ -195,8 +262,10 @@ export function createCanvas3DPreparer(
     const { targets } = parts.passes;
     targets.scheduleRelease(() => {
       if (parts.disposed || parts.contextLost || targets !== parts.passes.targets) return;
+      // the frames drawn without it while it compiles need theirs: asked for again once it is drawn
+      if (parts.illuminationAwaited) return;
       const b = createTargetCollector();
-      planFrame(b, parts.props, true, [parts.helper]);
+      planFrame(b, getLiveProps(), true, [parts.helper]);
       // this view's plan: the targets of other views sharing the passes kept
       targets.releaseUnused(b.used, parts.history);
     });
@@ -227,7 +296,7 @@ export function createCanvas3DPreparer(
     reuse: ReadonlyMap<string, ProgramItem> | undefined,
     options: PlanSignaturesOptions,
   ) {
-    const { graphics, renderer, scene, helper, frame, passes, camera, hiZ, pickHelper, multiSampleHelper } = parts;
+    const { graphics, renderer, scene, helper, frame, passes, hiZ, pickHelper, multiSampleHelper } = parts;
     // objects with a culler (its kernels compiled as it is made, also where it culls on the CPU this frame)
     const gpuCulled = list.objects.some((s) => s.gpuCulled);
     // the passes plan against scenes of the list's objects: groups with their counts (the requests come from the
@@ -235,9 +304,10 @@ export function createCanvas3DPreparer(
     // only opaque, emissive or not); marking as for the first interaction
     const group = (n: number): Scene.Group => ({ ...Object3D.create(), renderables: new Array(n) });
     for (const { transparency: mode, ...overrides } of propsList) {
-      const props: Canvas3DProps = { ...parts.props, ...overrides };
+      const props: Canvas3DProps = { ...getLiveProps(), ...overrides };
       // the Hi-Z's GPU test where objects cull there with these props (for the raster alone only where it takes them)
       const culled = list.objects.some((s) => isCulledOnGpu(s, props.renderer.sphereRaster));
+      const mayHaveOccluder = () => sceneMayHaveOccluder(parts.graphics, scene, props.hiZ, list.objects);
       const transparency = passes.draw.resolveTransparency(mode ?? passes.draw.transparency);
       const globals = getSceneGlobals(parts, props.renderer, props.marking);
       const primitives: Renderer.SignatureItem[] = [];
@@ -304,6 +374,7 @@ export function createCanvas3DPreparer(
 
       const b = createPrepareBuilder(graphics, renderer, collect);
       const cam = getCamera(props);
+      const camera = getMonoCamera(props);
       // the passes with the props' renderer settings (the colour space, the lights)
       const propsRenderer = rendererFor(props);
       passes.draw.withTransparency(transparency, () => {
@@ -318,6 +389,7 @@ export function createCanvas3DPreparer(
               output: parts.output,
               history: parts.history,
               effects: parts.effects,
+              mayHaveOccluder,
             };
             // as `prepare` with the interaction
             const { illumination } = passes;
@@ -410,11 +482,16 @@ export function createCanvas3DPreparer(
     preparingObjects.set(owner, list);
   }
 
+  /** the branches the live scene takes */
+  function addSceneAverages(opacity: Set<number>, emissive: Set<number>) {
+    if (parts.scene.opacityAverage < 1) opacity.add(0.5);
+    if (parts.scene.emissiveAverage > 0) emissive.add(0.5);
+  }
+
   function planPreparedObjects() {
     const requests = preparingObjects;
     preparingObjects = undefined;
     if (!requests || parts.disposed || parts.contextLost) return;
-    const { scene } = parts;
     const objects: ObjectSignature[] = [];
     requests.forEach((l) => objects.push(...l.objects));
     // the branches the objects and the scene they join take (not every one, as `precompile`): the frame's passes
@@ -426,8 +503,7 @@ export function createCanvas3DPreparer(
       if (o.transparent) opacity.add(0.5);
       if (o.emissive) emissive.add(0.5);
     }
-    if (scene.opacityAverage < 1) opacity.add(0.5);
-    if (scene.emissiveAverage > 0) emissive.add(0.5);
+    addSceneAverages(opacity, emissive);
     if (opacity.size === 0) opacity.add(1);
     const reuse = new Map<string, ProgramItem>();
     for (const entry of preparedObjects) entry.items.forEach((item, key) => reuse.set(key, item));
@@ -480,9 +556,51 @@ export function createCanvas3DPreparer(
     preparedObjects.length = 0;
   }
 
+  /** What frames with `likely` lack, its passes made where they were not */
+  function collectLikely({ transparency, ...props }: Canvas3DPrecompileProps) {
+    return parts.graphics.resources.collectCompiles(() => {
+      if (!transparency) {
+        planPrepare({ props });
+        return;
+      }
+      // the live objects have the programs of the mode they are drawn with: their signatures planned, as `precompile`
+      const opacity = new Set([1]);
+      const emissive = new Set([0]);
+      addSceneAverages(opacity, emissive);
+      const items = new Map<string, ProgramItem>();
+      try {
+        planSignatures(getSceneSignatures(), [{ transparency }], items, undefined, {
+          interaction: false,
+          opacity: [...opacity],
+          emissive: [...emissive],
+        });
+      } finally {
+        // the context keeps the programs
+        for (const item of items.values()) item.destroy();
+      }
+    });
+  }
+
+  const idle = createIdlePrecompile({
+    isAtRest: () => !warmUpCancel && !parts.disposed && !parts.contextLost && isAtRest(),
+    *getPlans() {
+      const { graphics, passes, effects } = parts;
+      const { draw } = passes;
+      const likely = getLikelyProps(getLiveProps(), {
+        effects: effects.all.filter((e) => e.programs.every((c) => graphics.isProgramSupported(c))),
+        illumination: !!passes.illumination?.supported,
+        transparency: draw.transparency,
+        transparencies: (['wboit', 'dpoit', 'blended'] as const).filter((m) => draw.resolveTransparency(m) === m),
+      });
+      for (const l of likely) yield () => collectLikely(l);
+    },
+  });
+
   /** the scheduled warm-up, cancelled by `dispose` (it would plan a frame on the destroyed context) */
   let warmUpCancel: (() => void) | undefined;
   function scheduleWarmUp() {
+    // not where a compile blocks (WebGL without the extension)
+    if (parts.attribs.idlePrecompile && !parts.disposed && parts.graphics.capabilities.parallelCompile) idle.restart();
     if (warmUpCancel || !parts.attribs.warmUp || parts.disposed) return;
     const warmUp = () => {
       warmUpCancel = undefined;
@@ -505,6 +623,7 @@ export function createCanvas3DPreparer(
 
   return {
     prepare,
+    prepareFrames,
     precompile,
     prepareObjects,
     markPreparedObjectsAdded,
@@ -514,7 +633,9 @@ export function createCanvas3DPreparer(
     cancelWarmUp: () => {
       warmUpCancel?.();
       warmUpCancel = undefined;
+      idle.stop();
     },
+    cancelIdlePrecompile: idle.stop,
     destroyItems: () => {
       destroyPrecompileItems();
       destroyPreparedObjects();

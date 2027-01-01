@@ -15,6 +15,7 @@ import {
   type CubeLevels,
   getColorTextureKind,
   getCubeSize,
+  getMipmapByteCount,
   isColorTextureType,
   type Texture,
   type TextureAttachment,
@@ -248,6 +249,9 @@ export function createWebGPUTexture(
   /** defined (`define`) without storage yet: allocated by the first write, copy or read (`ensureStorage`) */
   let defined = false;
 
+  const getLevelByteCount = () =>
+    Math.max(1, width) * Math.max(1, height) * Math.max(1, depth) * channelsOf(format) * bytesPerChannel;
+
   function allocate(w: number, h: number, d = 1) {
     if (texture && w === width && h === height && d === depth) return;
     if (texture) release(texture);
@@ -255,7 +259,7 @@ export function createWebGPUTexture(
     height = h;
     depth = d;
     defined = false;
-    account(Math.max(1, w) * Math.max(1, h) * Math.max(1, d) * channelsOf(format) * bytesPerChannel);
+    account(getLevelByteCount());
     texture = env.device.createTexture({
       size: { width: Math.max(1, w), height: Math.max(1, h), depthOrArrayLayers: Math.max(1, d) },
       format: gpuFormat,
@@ -457,17 +461,27 @@ export function createWebGPUTexture(
     getWidth: () => width,
     getHeight: () => height,
     getDepth: () => depth,
-    getByteCount: () => (texture ? width * height * depth * (channelsOf(format) * bytesPerChannel) : 0),
+    getByteCount: () => {
+      if (!texture) return 0;
+      const byteCount = width * height * depth * (channelsOf(format) * bytesPerChannel);
+      return texture.mipLevelCount > 1 ? getMipmapByteCount(byteCount, dimension === '3d') : byteCount;
+    },
 
     define,
     load,
     loadRows,
     loadLayers,
     mipmap: () => {
-      if (!texture || dimension !== '2d' || isDepth || !isFilterableFormat(env.device, gpuFormat)) return;
-      const mipLevelCount = getMipLevelCount(width, height);
+      if (!texture || isDepth || !isFilterableFormat(env.device, gpuFormat)) return;
+      const mipLevelCount = getMipLevelCount(width, height, dimension === '3d' ? depth : 1);
       if (mipLevelCount < 2) return;
       mipmapped = true;
+      if (texture.mipLevelCount === mipLevelCount) {
+        // its chain there already: of its level 0 as drawn into since
+        const chain = texture;
+        env.encode((encoder) => env.generateMipmaps(encoder, chain));
+        return;
+      }
       // recreated with a full mip chain, level 0 copied over
       const source = texture;
       texture = env.device.createTexture({
@@ -477,6 +491,7 @@ export function createWebGPUTexture(
         usage,
         mipLevelCount,
       });
+      account(getMipmapByteCount(getLevelByteCount(), dimension === '3d'));
       const target = texture;
       env.encode((encoder) => {
         encoder.copyTextureToTexture(

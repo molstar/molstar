@@ -127,8 +127,8 @@ const VerticesPerTriangle = 0.6;
  * that its arenas are kept while playing and released when it stops
  */
 const ArenaIdleMs = 3000;
-/** The times arenas wait (`ArenaIdleMs`), shorter in a test that waits for them (and set back after it) */
-export const ArenaTimes = { idleMs: ArenaIdleMs };
+/** The times arenas wait (`ArenaIdleMs`) */
+export const ArenaTimes = { idleMs: ArenaIdleMs } as const;
 
 /** Pages of a context's surfaces in one buffer */
 export interface VertexArena {

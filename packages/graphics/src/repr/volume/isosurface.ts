@@ -1,5 +1,5 @@
 /**
- * Copyright (c) 2018-2026 mol* contributors, licensed under MIT, See LICENSE file for more info.
+ * Copyright (c) 2018-2027 mol* contributors, licensed under MIT, See LICENSE file for more info.
  *
  * @author David Sehnal <david.sehnal@gmail.com>
  * @author Alexander Rose <alexander.rose@weirdbyte.de>
@@ -15,6 +15,11 @@ import {
 } from '@molstar/graphics/gl/compute/marching-cubes/compute';
 import { ParamDefinition as PD } from '@molstar/core/util/param-definition';
 import { Grid, Volume } from '@molstar/model/model/volume';
+import { isPositionLocation, PositionLocation } from '@molstar/model/model/position-location';
+import { MaxMeshLodLevels } from '@molstar/graphics/geo/geometry/mesh/mesh-levels';
+import type { LodLevelsValue } from '@molstar/graphics/geo/geometry/lod-levels';
+import { updateTransformData } from '@molstar/graphics/geo/geometry/transform-data';
+import type { MeshValues } from '@molstar/graphics/gl/renderable/mesh';
 import type { VisualContext } from '../visual.js';
 import type { Theme, ThemeRegistryContext } from '@molstar/graphics/theme/theme';
 import { Mesh } from '@molstar/graphics/geo/geometry/mesh/mesh';
@@ -45,18 +50,30 @@ import {
   extractIsosurface,
   type IsosurfaceExtraction,
 } from '@molstar/graphics/geo/geometry/texture-mesh/compute-isosurface';
-import type { Sphere3D } from '@molstar/core/math/geometry';
+import { Sphere3D } from '@molstar/core/math/geometry';
 import { getAtlasIsosurfaceExtraction } from '@molstar/graphics/gl/compute/marching-cubes/atlas';
 import type { GraphicsContext } from '@molstar/graphics/gl/context';
 import { CustomPropertyDescriptor } from '@molstar/model/model/custom-property';
 import type { Texture } from '@molstar/graphics/gl/texture';
-import { BaseGeometry } from '@molstar/graphics/geo/geometry/base';
+import { BaseGeometry, resolveInstanceGranularity } from '@molstar/graphics/geo/geometry/base';
 import { ValueCell } from '@molstar/core/util/value-cell';
 import { Interval } from '@molstar/core/data/int/interval';
 import { OrderedSet } from '@molstar/core/data/int/ordered-set';
 import { type VolumeKey, VolumeVisual } from './visual.js';
 import { estimateIsosurfaceVertexCount } from '@molstar/core/math/geometry/marching-cubes/estimate';
 import { selectVisual } from '../visual-factory.js';
+import { LocationIterator } from '@molstar/graphics/geo/util/location-iterator';
+import {
+  applyToVolumeLevel,
+  createVolumeSurfaceFinder,
+  createVolumeLevelMesh,
+  createVolumeLevelTextureMesh,
+  getVolumeLevelCell,
+  getVolumeLevelRange,
+  getVolumeLevels,
+  getVolumeLevelsGpuFallbackReason,
+  getVolumeLevelStarts,
+} from './levels.js';
 import { getVolumeTexture2dLayout } from '@molstar/graphics/geo/util';
 
 export const VolumeIsosurfaceParams = {
@@ -79,7 +96,8 @@ export const VolumeIsosurfaceTextureParams = {
 export type VolumeIsosurfaceTextureParams = typeof VolumeIsosurfaceTextureParams;
 export type VolumeIsosurfaceTextureProps = PD.Values<VolumeIsosurfaceTextureParams>;
 
-function shouldWrap(volume: Volume, wrap: VolumeIsosurfaceProps['wrap']) {
+/** Whether the surface goes on around the volume's cell */
+export function isVolumeWrapped(volume: Volume, wrap: VolumeIsosurfaceProps['wrap']) {
   if (wrap === 'on') return true;
   if (wrap === 'off') return false;
   return Volume.isPeriodic(volume);
@@ -100,7 +118,7 @@ function getIsosurfaceFields(volume: Volume, isoLevel: number, props: VolumeIsos
   if (props.floodfill !== 'off') {
     scalarField = Tensor.createFloodfilled(scalarField, isoLevel, props.floodfill);
   }
-  if (shouldWrap(volume, props.wrap)) {
+  if (isVolumeWrapped(volume, props.wrap)) {
     scalarField = createWrappedTensor(scalarField);
     idField = createWrappedTensor(idField);
   }
@@ -119,7 +137,7 @@ function getPropsGpuFallbackReason(
 function getGpuFallbackReason(volume: Volume, props: PD.Values<IsosurfaceMeshParams>, graphics?: GraphicsContext) {
   const reason = getPropsGpuFallbackReason(props, graphics);
   if (reason || !graphics) return reason;
-  if (shouldWrap(volume, props.wrap)) volume = createWrappedVolume(volume);
+  if (isVolumeWrapped(volume, props.wrap)) volume = createWrappedVolume(volume);
   return getVolumeGpuFallbackReason(volume, graphics, Padding, ['floatRenderTarget', 'multipleRenderTargets']);
 }
 
@@ -129,10 +147,76 @@ function useGpu(volume: Volume, props: PD.Values<IsosurfaceMeshParams>, graphics
   return !reason;
 }
 
+// Levels of detail: a visual a level, its key the level (the finest's the key of a surface without levels: its visual
+// stays as they are turned on and off), each an object of its range (`getVolumeLevelRange`)
+
+/** The key of the volume's own surface */
+const FinestKey = -1;
+const isLevel = (key: number) => key > 0;
+
+/** The keys of the solid surface's visuals, the finest first (made first: it has the room, what a near view shows) */
+function getSurfaceKeys(props: PD.Values<IsosurfaceMeshParams>, volume: Volume) {
+  if (!(props.lodTolerance > 0)) return [FinestKey];
+  const { grids } = getVolumeLevels(volume, props.wrap);
+  return grids.slice(0, MaxMeshLodLevels).map((_, j) => (j === 0 ? FinestKey : j));
+}
+
+function setSurfaceRanges(
+  values: ReadonlyMap<number, object>,
+  { lodTolerance, wrap }: PD.Values<IsosurfaceMeshParams>,
+  volume: Volume,
+) {
+  const starts = values.size > 1 ? getVolumeLevelStarts(getVolumeLevels(volume, wrap).cells, lodTolerance) : undefined;
+  starts?.splice(values.size);
+  values.forEach((v, key) => {
+    const { lodLevels } = v as { lodLevels: ValueCell<LodLevelsValue> };
+    if (starts) ValueCell.update(lodLevels, getVolumeLevelRange(starts, Math.max(0, key), lodTolerance));
+    else if (lodLevels.ref.value.length > 0) ValueCell.update(lodLevels, [] as unknown as LodLevelsValue);
+  });
+}
+
+/** The bounds of the finest surface, every level's: a view tells its level by them */
+function getSurfaceBoundingSphere(volume: Volume, props: PD.Values<IsosurfaceMeshParams>, graphics?: GraphicsContext) {
+  if (!getGpuFallbackReason(volume, props, graphics)) {
+    return Grid.getBoundingSphere((isVolumeWrapped(volume, props.wrap) ? createWrappedVolume(volume) : volume).grid);
+  }
+  const { absoluteValue } = Volume.IsoValue.toAbsolute(props.isoValue, volume.grid.stats);
+  return Grid.getIsosurfaceBoundingSphere(volume.grid, absoluteValue);
+}
+
+/**
+ * Every level's object bounded as the surfaces to come are, before the first is made: made one after another, each with
+ * its own bounds till then, they would leave a distance drawn by none
+ */
+function setSurfaceBounds(
+  values: ReadonlyMap<number, object>,
+  props: PD.Values<IsosurfaceMeshParams>,
+  volume: Volume,
+  graphics?: GraphicsContext,
+) {
+  if (values.size < 2) return;
+  const boundingSphere = getSurfaceBoundingSphere(volume, props, graphics);
+  values.forEach((v) => {
+    const surface = v as MeshValues;
+    if (Sphere3D.equals(surface.invariantBoundingSphere.ref.value, boundingSphere)) return;
+    updateTransformData(surface, boundingSphere, props.cellSize, props.batchSize);
+    // (of a mesh or a texture mesh: by its bounds alone)
+    Mesh.Utils.updateBoundingSphere(surface, { boundingSphere } as Mesh);
+    // to trigger `uLod` update in `renderable.cull`
+    ValueCell.update(surface.lodLevels, surface.lodLevels.ref.value);
+  });
+}
+
+/** whether the surface of `key` is made on the GPU: a coarser level's by compute kernels alone */
+function useGpuForKey({ volume, key }: VolumeKey, props: PD.Values<IsosurfaceMeshParams>, graphics?: GraphicsContext) {
+  if (!useGpu(volume, props, graphics)) return false;
+  return !isLevel(key) || !getVolumeLevelsGpuFallbackReason(volume, props, graphics);
+}
+
 export const IsosurfaceVisual = selectVisual(
   { gpu: IsosurfaceTextureMeshVisual, cpu: IsosurfaceMeshVisual },
-  ({ volume }: VolumeKey, props: PD.Values<IsosurfaceMeshParams>, graphics?: GraphicsContext) =>
-    useGpu(volume, props, graphics) ? 'gpu' : 'cpu',
+  (data: VolumeKey, props: PD.Values<IsosurfaceMeshParams>, graphics?: GraphicsContext) =>
+    useGpuForKey(data, props, graphics) ? 'gpu' : 'cpu',
   (props, graphics) => (getPropsGpuFallbackReason(props, graphics) ? ['cpu'] : ['gpu', 'cpu']),
 );
 
@@ -217,18 +301,155 @@ export const IsosurfaceMeshParams = {
   ...TextureMesh.Params,
   ...VolumeIsosurfaceParams,
   ...VolumeIsosurfaceTextureParams,
+  lodTolerance: PD.Numeric(
+    0,
+    { min: 0, max: 8, step: 0.5 },
+    {
+      ...BaseGeometry.CullingLodCategory,
+      description:
+        'Levels of detail: the surfaces of coarser grids where they are about this many pixels off at most, as much ' +
+        'of a view covered by each. Fewer triangles far away, for a slow GPU. 0: none, the surface of every cell at ' +
+        'any distance. Not of the wireframe.',
+    },
+  ),
   quality: { ...Mesh.Params.quality, isEssential: false },
 };
 export type IsosurfaceMeshParams = typeof IsosurfaceMeshParams;
+
+// The solid surface's cells: a coarser level's are its own grid's
+
+/** `surface` with the range of the one before: drawn over it till every level is made again (`setSurfaceRanges`) */
+function keepRange<G extends Mesh | TextureMesh>(surface: G, range: LodLevelsValue | undefined) {
+  if (range && range !== surface.lodLevels.ref.value) ValueCell.update(surface.lodLevels, range);
+  return surface;
+}
+
+async function createSurfaceMesh(
+  ctx: VisualContext,
+  volume: Volume,
+  key: number,
+  theme: Theme,
+  props: PD.Values<IsosurfaceMeshParams>,
+  mesh?: Mesh,
+) {
+  const range = mesh?.lodLevels.ref.value;
+  if (!isLevel(key)) return keepRange(await createVolumeIsosurfaceMesh(ctx, volume, key, theme, props, mesh), range);
+  const surface = await createVolumeLevelMesh(ctx, volume, key, theme, props, mesh);
+  surface.setBoundingSphere(getSurfaceBoundingSphere(volume, props, ctx.graphics));
+  return keepRange(surface, range);
+}
+
+async function createSurfaceTextureMesh(
+  ctx: VisualContext,
+  volume: Volume,
+  key: number,
+  theme: Theme,
+  props: PD.Values<IsosurfaceMeshParams>,
+  textureMesh?: TextureMesh,
+) {
+  const range = textureMesh?.lodLevels.ref.value;
+  if (!isLevel(key)) {
+    return keepRange(await createVolumeIsosurfaceTextureMesh(ctx, volume, key, theme, props, textureMesh), range);
+  }
+  const { graphics } = ctx;
+  if (!graphics || !isComputeIsosurfaceSupported(graphics)) {
+    throw new Error('compute kernels required to create the levels of a volume isosurface');
+  }
+  const surface = await createVolumeLevelTextureMesh(graphics, volume, key, props, textureMesh);
+  Sphere3D.copy(surface.boundingSphere, getSurfaceBoundingSphere(volume, props, graphics));
+  return keepRange(surface, range);
+}
+
+function createSurfaceLocationIterator(
+  volume: Volume,
+  key: number,
+  geometry: Mesh | TextureMesh,
+  props: PD.Values<IsosurfaceMeshParams>,
+): LocationIterator {
+  if (!isLevel(key)) return createVolumeCellLocationIterator(volume, key);
+  const levels = getVolumeLevels(volume, props.wrap);
+  const { dim } = levels.grids[key];
+  const location = Volume.Cell.Location(volume);
+  return LocationIterator(dim[0] * dim[1] * dim[2], volume.instances.length, 1, (cell, instance) => {
+    location.cell = getVolumeLevelCell(volume, levels, key, cell) as Volume.CellIndex;
+    location.instance = instance as Volume.InstanceIndex;
+    return location;
+  });
+}
+
+/** What a coarser level colors by position is that of the finest surface beside it */
+function getSurfaceTheme(theme: Theme, volume: Volume, key: number, props: PD.Values<IsosurfaceMeshParams>): Theme {
+  if (!isLevel(key) || theme.color.granularity !== 'vertex') return theme;
+  const { color } = theme.color;
+  const find = createVolumeSurfaceFinder(volume, props, key);
+  const found = PositionLocation();
+  return {
+    ...theme,
+    color: {
+      ...theme.color,
+      color: (location, isSecondary) => {
+        if (!isPositionLocation(location)) return color(location, isSecondary);
+        find(found.position, location.position, location.normal);
+        Vec3.copy(found.normal, location.normal);
+        return color(found, isSecondary);
+      },
+    },
+  };
+}
+
+/** The levels of large volumes picked and marked alike: by instance or not as the finest, which has the most cells */
+function getSurfaceKeyProps(props: PD.Values<IsosurfaceMeshParams>, volume: Volume, key: number) {
+  if (!isLevel(key) || props.instanceGranularity !== 'auto') return props;
+  const instanceGranularity = resolveInstanceGranularity(
+    props.instanceGranularity,
+    volume.grid.cells.data.length,
+    volume.instances.length,
+  );
+  return { ...props, instanceGranularity };
+}
+
+/** Of a surface in the vertex arena: whether its count read back made its draws' upper bound another */
+function whenCounted({ arena, vertexCountCell }: TextureMesh) {
+  const { version } = vertexCountCell.ref;
+  return arena.extracted?.then(() => vertexCountCell.ref.version !== version);
+}
+
+function getSurfaceLoci(
+  pickingId: PickingId,
+  volume: Volume,
+  key: number,
+  props: PD.Values<IsosurfaceMeshParams>,
+  id: number,
+) {
+  if (isLevel(key) && pickingId.objectId === id && pickingId.groupId !== PickingId.Null) {
+    const groupId = getVolumeLevelCell(volume, getVolumeLevels(volume, props.wrap), key, pickingId.groupId);
+    pickingId = { ...pickingId, groupId };
+  }
+  return getIsosurfaceLoci(pickingId, volume, key, props, id);
+}
+
+function eachSurface(
+  loci: Loci,
+  volume: Volume,
+  key: number,
+  props: PD.Values<IsosurfaceMeshParams>,
+  apply: (interval: Interval) => boolean,
+) {
+  if (!isLevel(key)) return eachIsosurface(loci, volume, key, props, apply);
+  const each = (apply: (interval: Interval) => boolean) => eachIsosurface(loci, volume, key, props, apply);
+  return applyToVolumeLevel(volume, getVolumeLevels(volume, props.wrap), key, each, apply);
+}
 
 export function IsosurfaceMeshVisual(materialId: number): VolumeVisual<IsosurfaceMeshParams> {
   return VolumeVisual<Mesh, IsosurfaceMeshParams>(
     {
       defaultProps: PD.getDefaultValues(IsosurfaceMeshParams),
-      createGeometry: createVolumeIsosurfaceMesh,
-      createLocationIterator: createVolumeCellLocationIterator,
-      getLoci: getIsosurfaceLoci,
-      eachLocation: eachIsosurface,
+      createGeometry: createSurfaceMesh,
+      createLocationIterator: createSurfaceLocationIterator,
+      getKeyProps: getSurfaceKeyProps,
+      getDrawnTheme: getSurfaceTheme,
+      getLoci: getSurfaceLoci,
+      eachLocation: eachSurface,
       setUpdateState: (
         state: VisualUpdateState,
         newVolume: Volume,
@@ -254,7 +475,7 @@ namespace VolumeIsosurfaceTexture {
   export const descriptor = CustomPropertyDescriptor({ name });
   export function get(volume: Volume, graphics: GraphicsContext, props: VolumeIsosurfaceTextureProps) {
     const { gpuDataType } = props;
-    const wrap = shouldWrap(volume, props.wrap);
+    const wrap = isVolumeWrapped(volume, props.wrap);
 
     const transform = Grid.getGridToCartesianTransform(volume.grid);
     const gridDimension = Vec3.clone(volume.grid.cells.space.dimensions as Vec3);
@@ -302,7 +523,7 @@ namespace VolumeIsosurfaceTexture {
 }
 
 /** The volume values in a storage buffer for compute kernels, cached on the volume */
-namespace VolumeIsosurfaceBuffer {
+export namespace VolumeIsosurfaceBuffer {
   const name = 'volume-isosurface-buffer';
   export const descriptor = CustomPropertyDescriptor({ name });
   export function get(volume: Volume, compute: ComputeContext): StorageBuffer {
@@ -314,7 +535,12 @@ namespace VolumeIsosurfaceBuffer {
     buffer.write(values);
     volume._propertyData[name] = { buffer, compute };
     volume.customProperties.add(descriptor);
-    volume.customProperties.assets(descriptor, [{ dispose: () => buffer.destroy() }]);
+    const dispose = () => {
+      buffer.destroy();
+      // made again where still asked for
+      if (volume._propertyData[name]?.buffer === buffer) delete volume._propertyData[name];
+    };
+    volume.customProperties.assets(descriptor, [{ dispose }]);
     return buffer;
   }
 }
@@ -348,7 +574,7 @@ function createVolumeIsosurfaceCompute<G>(
   const dataDim = Vec3.clone(space.dimensions as Vec3);
   const buffer = VolumeIsosurfaceBuffer.get(volume, graphics.compute);
   // periodic: the grid one point larger, wrapped into the data by the kernels
-  if (shouldWrap(volume, props.wrap)) {
+  if (isVolumeWrapped(volume, props.wrap)) {
     volume = createWrappedVolume(volume);
   }
   const gridDim = Vec3.clone(volume.grid.cells.space.dimensions as Vec3);
@@ -397,7 +623,7 @@ function createVolumeIsosurfaceTextureMesh(
     return TextureMesh.createEmpty(textureMesh);
   }
 
-  if (shouldWrap(volume, props.wrap)) {
+  if (isVolumeWrapped(volume, props.wrap)) {
     volume = createWrappedVolume(volume);
   }
 
@@ -455,10 +681,12 @@ export function IsosurfaceTextureMeshVisual(materialId: number): VolumeVisual<Is
   return VolumeVisual<TextureMesh, IsosurfaceMeshParams>(
     {
       defaultProps: PD.getDefaultValues(IsosurfaceMeshParams),
-      createGeometry: createVolumeIsosurfaceTextureMesh,
-      createLocationIterator: createVolumeCellLocationIterator,
-      getLoci: getIsosurfaceLoci,
-      eachLocation: eachIsosurface,
+      createGeometry: createSurfaceTextureMesh,
+      createLocationIterator: createSurfaceLocationIterator,
+      getKeyProps: getSurfaceKeyProps,
+      getDrawnTheme: getSurfaceTheme,
+      getLoci: getSurfaceLoci,
+      eachLocation: eachSurface,
       setUpdateState: (
         state: VisualUpdateState,
         newVolume: Volume,
@@ -478,6 +706,7 @@ export function IsosurfaceTextureMeshVisual(materialId: number): VolumeVisual<Is
         geometry.normalTexture.ref.value.destroy();
         TextureMesh.destroy(geometry);
       },
+      whenComplete: whenCounted,
     },
     materialId,
   );
@@ -572,7 +801,7 @@ export function getIsosurfaceWireframeGpuFallbackReason(
 ) {
   const reason = getPropsLinesGpuFallbackReason(props, graphics);
   if (reason || !graphics) return reason;
-  if (shouldWrap(volume, props.wrap)) volume = createWrappedVolume(volume);
+  if (isVolumeWrapped(volume, props.wrap)) volume = createWrappedVolume(volume);
   // the compute path's: by the size of the values
   return getVolumeGpuFallbackReason(volume, graphics, Padding, []);
 }
@@ -641,7 +870,16 @@ export const IsosurfaceWireframeVisual = selectVisual(
 
 const IsosurfaceVisuals = {
   solid: (ctx: RepresentationContext, getParams: RepresentationParamsGetter<Volume, IsosurfaceMeshParams>) =>
-    VolumeRepresentation('Isosurface mesh', ctx, getParams, IsosurfaceVisual, getLoci),
+    VolumeRepresentation(
+      'Isosurface mesh',
+      ctx,
+      getParams,
+      IsosurfaceVisual,
+      getLoci,
+      getSurfaceKeys,
+      setSurfaceRanges,
+      setSurfaceBounds,
+    ),
   wireframe: (ctx: RepresentationContext, getParams: RepresentationParamsGetter<Volume, IsosurfaceWireframeParams>) =>
     VolumeRepresentation('Isosurface wireframe', ctx, getParams, IsosurfaceWireframeVisual, getLoci),
 };

@@ -95,7 +95,7 @@ export const VariantsType: LayerType<VariantsPrep, VariantsLay> = {
     return {
       ...(src ? { src } : {}),
       owner: layer.data?.address ?? '',
-      channels: channelForms(layer.theme),
+      channels: channelForms(layer.theme, src?.dataSystem),
     };
   },
 

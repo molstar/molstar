@@ -17,11 +17,12 @@ import {
 } from './render-object.js';
 import { getDefineLookup, isUsed, type RenderableSchema } from './renderable/schema.js';
 import { canCullOnGpu } from './renderable/merged.js';
+import { getOccluderGrid } from './occluder-grid.js';
 import { MergedCullKernels } from './renderable/merged-culler.js';
 import type { KernelRequest } from './compute.js';
 import { isSplatSortSupported, SplatSortKernels } from './compute/splat-sort.js';
 import type { ProgramItem, Transparency } from './render-item.js';
-import type { GraphicsRenderable } from './renderable.js';
+import { type GraphicsRenderable, hasLevelBandByPart, type LodLevelsValue } from './renderable.js';
 import type { GlobalDefines } from './renderable/schema.js';
 import type { DefineType, DefineValues } from './shader-code.js';
 
@@ -59,6 +60,16 @@ export interface ObjectSignature extends RenderableKind {
    */
   readonly itemClasses?: boolean;
   /**
+   * Of a surface in the vertex arena culled on the GPU: drawn by class (`dIsoClasses`), its members' copies told apart
+   * from the draws (`MergedWants.drawn`); part of the key with `gpuCulled`
+   */
+  readonly isoClasses?: boolean;
+  /**
+   * Its levels' band taken by each part's distance (`hasLevelBandByPart`), another program (`dLevelBand`); part of the
+   * key
+   */
+  readonly levelBand?: boolean;
+  /**
    * Of spheres culled on the GPU for the sphere raster alone (`Renderable.rasterSpheres`): their count, which the
    * raster's `auto` takes them by (`AutoGpuCullingMinRasterSpheres`); not part of the key. Unset where not known (a
    * list derived without the data)
@@ -70,6 +81,11 @@ export interface ObjectSignature extends RenderableKind {
    * derived from params
    */
   readonly instancePoses?: boolean;
+  /**
+   * May have an occluder grid (`setOccluderGrid`): a frame with it may be traced by the program that reads one; not part
+   * of the key
+   */
+  readonly occluderGrid?: boolean;
 }
 
 /** How an object with `values` (its final alpha, `uAlpha`) draws now, see `ObjectSignature.opaque` */
@@ -85,6 +101,14 @@ function getDrawFlags(values: { [k: string]: ValueCell<unknown> | undefined }) {
   };
 }
 
+/** What selects the programs of an object's levels and classes, see `ObjectSignature.levelBand`, `isoClasses` */
+function getLevelFlags(values: { [k: string]: ValueCell<unknown> | undefined }) {
+  return {
+    ...(values.gpuCullingIsoClasses?.ref.value ? { isoClasses: true } : {}),
+    ...(hasLevelBandByPart(values.lodLevels?.ref.value as LodLevelsValue | undefined) ? { levelBand: true } : {}),
+  };
+}
+
 /** `a` with the draw flags of `b` added (signatures of the same key) */
 export function mergeSignatures(a: ObjectSignature, b: ObjectSignature): ObjectSignature {
   const rasterSpheres = maxRasterSpheres(a.rasterSpheres, b.rasterSpheres);
@@ -92,6 +116,7 @@ export function mergeSignatures(a: ObjectSignature, b: ObjectSignature): ObjectS
     (a.opaque || !b.opaque) &&
     (a.transparent || !b.transparent) &&
     (a.emissive || !b.emissive) &&
+    (a.occluderGrid || !b.occluderGrid) &&
     rasterSpheres === a.rasterSpheres
   ) {
     return a;
@@ -101,6 +126,7 @@ export function mergeSignatures(a: ObjectSignature, b: ObjectSignature): ObjectS
     opaque: a.opaque || b.opaque,
     transparent: a.transparent || b.transparent,
     emissive: a.emissive || b.emissive,
+    occluderGrid: a.occluderGrid || b.occluderGrid,
     rasterSpheres,
   };
 }
@@ -126,33 +152,46 @@ export function getObjectSignature(renderable: GraphicsRenderable): ObjectSignat
     type: kind.type,
     merged: kind.merged,
     defines,
-    linearTextures: [...(renderable.renderItem.getLinearTextures?.() ?? [])].sort(),
+    linearTextures: getUsedTextures(source.schema, defines, renderable.renderItem.getLinearTextures?.() ?? []).sort(),
     doubleSided: !!renderable.values.uDoubleSided?.ref.value,
     hasReflection: !!renderable.values.hasReflection?.ref.value,
     ...getDrawFlags(renderable.values as { [k: string]: ValueCell<unknown> | undefined }),
     gpuCulled: !!renderable.values.gpuCulling?.ref.value,
     itemClasses: !!renderable.values.gpuCullingItemClasses?.ref.value,
+    ...getLevelFlags(renderable.values as { [k: string]: ValueCell<unknown> | undefined }),
     ...(renderable.rasterSpheres !== undefined ? { rasterSpheres: renderable.rasterSpheres } : {}),
     instancePoses: hasStoredInstancePoses(renderable.values),
+    ...(getOccluderGrid(renderable.state) ? { occluderGrid: true } : {}),
   };
 }
 
 type DefineValue = string | number | boolean;
 
-/** The textures read with linear filtering: linear in `schema` and used with `defines` (see `isUsed`) */
-export function getSchemaLinearTextures(schema: RenderableSchema, defines: { readonly [k: string]: DefineValue }) {
+/** Those of `textures` used with `defines` (see `isUsed`) */
+function getUsedTextures(
+  schema: RenderableSchema,
+  defines: { readonly [k: string]: DefineValue },
+  textures: readonly string[],
+) {
   const names: string[] = [];
   for (const [k, v] of Object.entries(defines)) {
     if (typeof v === 'string') names.push(`${k}_${v}`);
     else if (v !== false) names.push(k);
   }
   const lookup = getDefineLookup(names);
-  const linear: string[] = [];
-  for (const k of Object.keys(schema)) {
+  return textures.filter((k) => {
     const spec = schema[k];
-    if (spec.type === 'texture' && spec.filter === 'linear' && isUsed(spec, lookup)) linear.push(k);
-  }
-  return linear.sort();
+    return spec?.type === 'texture' && isUsed(spec, lookup);
+  });
+}
+
+/** The textures read with linear filtering: linear in `schema` and used with `defines` (see `isUsed`) */
+export function getSchemaLinearTextures(schema: RenderableSchema, defines: { readonly [k: string]: DefineValue }) {
+  const linear = Object.keys(schema).filter((k) => {
+    const spec = schema[k];
+    return spec.type === 'texture' && spec.filter === 'linear';
+  });
+  return getUsedTextures(schema, defines, linear).sort();
 }
 
 /** per program schema its defines a signature takes (`getDefines`), once: a schema has hundreds of keys */
@@ -172,6 +211,7 @@ function getSignatureDefineKeys(schema: RenderableSchema) {
         k !== 'dLevelBand' &&
         k !== 'dCopyMarkers' &&
         k !== 'dCopyLayers' &&
+        k !== 'dLevels' &&
         k !== 'dIsoClasses' &&
         k !== 'dItemClasses' &&
         k !== InstanceStorageDefine,
@@ -200,6 +240,8 @@ const SignatureValueKeys = [
   'uEmissive',
   'gpuCulling',
   'gpuCullingItemClasses',
+  'gpuCullingIsoClasses',
+  'lodLevels',
   'instancePoses',
 ] as const;
 
@@ -274,7 +316,9 @@ export function getRenderObjectSignature(object: GraphicsRenderObject): ObjectSi
     ...getDrawFlags(values),
     gpuCulled: !!values.gpuCulling?.ref.value,
     itemClasses: !!values.gpuCullingItemClasses?.ref.value,
+    ...getLevelFlags(values),
     instancePoses: hasStoredInstancePoses(values as Parameters<typeof hasStoredInstancePoses>[0]),
+    ...(getOccluderGrid(object.state) ? { occluderGrid: true } : {}),
   };
 }
 
@@ -293,6 +337,8 @@ export function getSignatureKey(signature: ObjectSignature) {
     signature.hasReflection ? 'reflection' : '',
     signature.merged && signature.gpuCulled ? 'gpu-culled' : '',
     signature.merged && signature.gpuCulled && signature.itemClasses ? 'item-classes' : '',
+    signature.merged && signature.gpuCulled && signature.isoClasses ? 'iso-classes' : '',
+    signature.levelBand ? 'level-band' : '',
     signature.instancePoses ? 'poses' : '',
   ].join('|');
 }
@@ -320,25 +366,25 @@ export function createSignatureProgramItem(
     // a page store's culled programs (`dCulledPaged`) and a list's copies' markers and layers (`dCopyMarkers`,
     // `dCopyLayers`) not of params: its objects compile theirs as they come; splats in the order of the GPU's sort
     // where it runs in this context (its kernels prepared with them, `Canvas3DPreparer.precompile`), not as recorded
-    // (before their first sort)
+    // (before their first sort); a direct volume's coarser levels (`dLevels`) by a view
     const value =
       k === 'dCulled'
         ? !!signature.gpuCulled && canCullOnGpu(graphics)
         : k === 'dSplatGpuOrder'
           ? !signature.defines.dSplatLight && !!graphics.compute && isSplatSortSupported(graphics.compute)
-          : k === 'dCulledPaged' ||
-              k === 'dLevelBand' ||
-              k === 'dCopyMarkers' ||
-              k === 'dCopyLayers' ||
-              k === 'dIsoClasses'
+          : k === 'dCulledPaged' || k === 'dCopyMarkers' || k === 'dCopyLayers' || k === 'dLevels'
             ? false
-            : k === 'dItemClasses'
-              ? gpuCulled && !!signature.itemClasses
-              : k === InstanceStorageDefine
-                ? !!signature.instancePoses && !gpuCulled && canUseInstanceStorage(graphics)
-                : ContextDefines.has(k)
-                  ? (globals[k as keyof GlobalDefines] ?? (k === 'dEnvironment' ? 'off' : undefined))
-                  : signature.defines[k];
+            : k === 'dLevelBand'
+              ? !!signature.levelBand
+              : k === 'dIsoClasses'
+                ? gpuCulled && !!signature.isoClasses
+                : k === 'dItemClasses'
+                  ? gpuCulled && !!signature.itemClasses
+                  : k === InstanceStorageDefine
+                    ? !!signature.instancePoses && !gpuCulled && canUseInstanceStorage(graphics)
+                    : ContextDefines.has(k)
+                      ? (globals[k as keyof GlobalDefines] ?? (k === 'dEnvironment' ? 'off' : undefined))
+                      : signature.defines[k];
     // number defines (e.g. counts) are define values as well, see `getWgslDefines`
     if (value !== undefined) defineValues[k] = ValueCell.create(value as DefineType);
   }

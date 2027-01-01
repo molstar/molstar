@@ -189,13 +189,13 @@ export interface HeaderLine {
 /** A section's header line (`section.header`): a line above its first track, its own hit `section-header`. */
 export interface SectionHeaderLine extends HeaderLine {
   readonly hit: Hit;
-  /** A section a reader can fold: its name at the line's start, after the chevron ▾ (none in a figure). */
+  /** A section a reader can fold: its name at the line's start, the chevron ▾ after it (none in a figure). */
   readonly fold?: SectionFoldHead;
 }
 
 /**
- * A section's chevron and name as laid out (its folded line's, its open header line's): the chevron from `cx`, the name
- * from `x` at `baseline`, its measure, cut to `room`. Numbers in a record: a draw passes none (a call boxes them).
+ * A section's chevron and name as laid out (its folded line's, its open header line's): the name
+ * from `x` at `baseline`, its measure, cut to `room`, the chevron after it from `cx`. Numbers in a record: a draw passes none (a call boxes them).
  */
 export interface FoldName {
   readonly cx: number;
@@ -208,7 +208,7 @@ export interface FoldName {
 
 /**
  * An open section's fold head (_spec/render-tracks.md "Render", Track groups, A folded section: the open header line): the
- * chevron ▾ at the line's start (`chevron`: a figure draws none), then the name; the chevron's hit `section-fold` (what
+ * name at the line's start, then the chevron ▾ (`chevron`: a figure draws none); the chevron's hit `section-fold` (what
  * folds it), none in a figure.
  */
 export interface SectionFoldHead extends FoldName {
@@ -564,17 +564,18 @@ export function sectionHeaderLine(
   const nameWidth = name === undefined ? 0 : text.measure(config.labelFont, name);
   at.labelW = name === undefined ? 0 : chevron + nameWidth;
   const line = layoutLine(parts, at, config, text);
+  const room = Math.max(0, line.label.x + line.label.width - config.inset - chevron);
   const fold: SectionFoldHead | undefined =
     name === undefined
       ? undefined
       : {
           chevron: !figure,
-          cx: config.inset,
-          x: config.inset + chevron,
+          cx: config.inset + Math.min(nameWidth, room),
+          x: config.inset,
           baseline: top + h / 2 + labelSizeOf(config) * 0.35,
           name,
           nameWidth,
-          room: Math.max(0, line.label.x + line.label.width - config.inset - chevron),
+          room,
           ...(figure
             ? {}
             : { hit: { layer: section.address, section: id, system: '', target: 'section-fold' as const } }),

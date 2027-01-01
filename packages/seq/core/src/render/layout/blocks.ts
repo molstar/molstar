@@ -857,8 +857,11 @@ export function placeBlocks(
   // the rows' height: the label row, then the tracks
   let rows = p.labelRow;
   const pads = ctx.pads;
+  // px before a band past the gap: a group's header line and its wider gap
+  const leads = ctx.leads;
   for (let j = 0; j < nb; j++)
-    rows += (j ? config.trackGap : 0) + ctx.heights[j] + (pads ? pads[2 * j] + pads[2 * j + 1] : 0);
+    rows +=
+      (j ? config.trackGap : 0) + (leads ? leads[j] : 0) + ctx.heights[j] + (pads ? pads[2 * j] + pads[2 * j + 1] : 0);
   let y = top;
   // a stack's bands with no item for a block are left out of its row (`blocks.emptyTracks`, the first block's too: a
   // track's label and well sit in the first row that keeps it), a track with any layer of no known content kept; the
@@ -906,7 +909,11 @@ export function placeBlocks(
         let kept = 0;
         for (let j = 0; j < nb; j++) {
           if (gone[b * nb + j]) continue;
-          rowH += (kept++ ? config.trackGap : 0) + ctx.heights[j] + (pads ? pads[2 * j] + pads[2 * j + 1] : 0);
+          rowH +=
+            (kept++ ? config.trackGap : 0) +
+            (leads ? leads[j] : 0) +
+            ctx.heights[j] +
+            (pads ? pads[2 * j] + pads[2 * j + 1] : 0);
         }
         y += rowH;
         if (chip) {
@@ -974,6 +981,7 @@ export function placeBlocks(
           continue;
         }
         if (kept++) by += config.trackGap;
+        if (leads) by += leads[j];
         // a band inside its well (_spec/render-tracks.md "Render", Tracks layout)
         const pt = pads ? pads[2 * j] : 0;
         const pb = pads ? pads[2 * j + 1] : 0;

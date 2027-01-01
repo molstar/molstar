@@ -6,6 +6,7 @@
  */
 
 import { DefaultMeshLodLevels } from '@molstar/graphics/geo/geometry/mesh/mesh-levels';
+import type { ParticleTarget } from '@molstar/model/model/particles/particle-list';
 import type { LodLevelsValue } from '@molstar/graphics/geo/geometry/lod-levels';
 import { adjustBlobSurfaceResolution } from '../../../structure/visual/util/blob-surface.js';
 import { SurfaceLevelError } from '../../../structure/visual/util/surface-levels.js';
@@ -15,6 +16,7 @@ import type { ParticleTargetProps } from './common.js';
 import { GaussianSurfaceTargetLevelGrids } from './gaussian-surface.js';
 import { TargetFarOnly, TargetNearLevel } from './geometry.js';
 import { MolecularSurfaceTargetLevelGrids } from './molecular-surface.js';
+import { getVolumeTargetStarts, TargetVolumeLevel, VolumeTargetSlots, type VolumeTargetProps } from './volume.js';
 
 // The levels of a far-only target (`representation-far.ts`): what each of its objects is made of, and where a view
 // wants which
@@ -34,19 +36,20 @@ export function getFarProps(props: ParticleTargetProps) {
 export const isCartoon = (props: ParticleTargetProps) => (props as { type?: string }).type === 'cartoon';
 /**
  * A far-only target's surface from its level `level` on (0 its finest, `j` its grid `j - 1`'s: `getNearGrids`), the
- * finer ones not made
+ * finer ones not made; of a `volume` its isosurface from that of its grids on
  */
 const nearPropsByLevel = new WeakMap<ParticleTargetProps, ParticleTargetProps[]>();
-export function getNearProps(props: ParticleTargetProps, level: number) {
+export function getNearProps(props: ParticleTargetProps, level: number, volume = false) {
   let byLevel = nearPropsByLevel.get(props);
   if (!byLevel) nearPropsByLevel.set(props, (byLevel = []));
   let p = byLevel[level];
   if (!p) {
-    const grid = level > 0 && !isCartoon(props) ? getNearGrids(props)[level - 1] : undefined;
+    const grid = level > 0 && !volume && !isCartoon(props) ? getNearGrids(props)[level - 1] : undefined;
+    const from: object = volume ? { [TargetVolumeLevel]: level } : isCartoon(props) ? { [TargetNearLevel]: level } : {};
     p = {
       ...props,
       [TargetFarOnly]: 'near',
-      ...(isCartoon(props) ? { [TargetNearLevel]: level } : {}),
+      ...from,
       ...(grid !== undefined ? { resolution: grid, adjustResolution: false } : {}),
     } as ParticleTargetProps;
     byLevel[level] = p;
@@ -74,21 +77,34 @@ function getNearGrids(props: ParticleTargetProps) {
   return grids.filter((g) => g >= 2 * finest).slice(0, DefaultMeshLodLevels - 2);
 }
 /** where the levels of a far-only target between its finest and its far one start (Å a pixel covers) */
-function getNearStarts(props: ParticleTargetProps) {
+function getNearStarts(props: ParticleTargetProps, target: ParticleTarget) {
+  if (target.kind === 'volume') return getVolumeTargetStarts(target.volume, props as VolumeTargetProps).slice(1);
   if (isCartoon(props)) return getCartoonMeshStarts(props as unknown as CartoonTargetProps).slice(1, -1);
   const tolerance = (props as { lodTolerance?: number }).lodTolerance ?? 0;
   return tolerance > 0 ? getNearGrids(props).map((g) => (SurfaceLevelError * g) / tolerance) : [];
 }
+/** How many levels a list's far-only targets are told by: a volume's more than the others' */
+export function getWantedLevelCount(targets: Iterable<{ readonly target: ParticleTarget }>) {
+  for (const { target } of targets) if (target.kind === 'volume') return VolumeTargetSlots + 1;
+  return DefaultMeshLodLevels;
+}
+
 /**
  * A far-only target's levels it is told by, each `FarMakeAhead` times its own start: its finest, its grids' starting
- * before its far level (`getNearStarts`), its far level (the last). The level a view draws a copy at the one made. `own`: its far object's
+ * before its far level (`getNearStarts`), its far level (the last), `count` in all (`getWantedLevelCount`). The level a
+ * view draws a copy at the one made. `own`: its far object's
  */
-export function createWantedLevels(own: LodLevelsValue, props: ParticleTargetProps) {
+export function createWantedLevels(
+  own: LodLevelsValue,
+  props: ParticleTargetProps,
+  target: ParticleTarget,
+  count = DefaultMeshLodLevels,
+) {
   const far = own[1][0];
   const starts = [0];
-  for (const start of getNearStarts(props)) if (start < far) starts.push(start);
+  for (const start of getNearStarts(props, target)) if (start < far && starts.length < count - 1) starts.push(start);
   // as many levels for every target (a merged object's members' own ranges of one count): none before the far one
-  while (starts.length < DefaultMeshLodLevels - 1) starts.push(far);
+  while (starts.length < count - 1) starts.push(far);
   starts.push(far);
   const ahead = isCartoon(props) ? CartoonMakeAhead : FarMakeAhead;
   const value = starts.map((start, j) => [

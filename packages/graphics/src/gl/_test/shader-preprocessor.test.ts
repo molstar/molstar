@@ -89,6 +89,30 @@ describe('shader preprocessor', () => {
     expect(run(lines('#ifdef dA', '#define X 1', '#endif', 'X'), [], true)).toBe('X');
   });
 
+  it('leaves comments as they are, so that a define named in one makes no other text', () => {
+    const source = lines(
+      '// of N',
+      '/* N of',
+      ' * N: N',
+      ' */ x = N; // N',
+      'y = N /* N */ + N;',
+      '#if N > 1',
+      '#endif',
+    );
+    const expected = (n: string) =>
+      lines('// of N', '/* N of', ' * N: N', ` */ x = ${n}; // N`, `y = ${n} /* N */ + ${n};`);
+    expect(run(source, [['N', '3']], true)).toBe(expected('3'));
+    expect(run(source, [['N', '4']], true)).toBe(expected('4'));
+  });
+
+  it('expands a macro whose arguments hold a comment, and nothing in a comment within another', () => {
+    const add = '#define ADD(a, b) (b + a)';
+    expect(run(lines(add, 'x = ADD(1 /* N, ( */, N); // N'), [['N', '3']], true)).toBe('x = (3 + 1 /* N, ( */); // N');
+    expect(run(lines('/* N /* N */ N', 'N */ N /* /* */ // */ N'), [['N', '3']], true)).toBe(
+      lines('/* N /* N */ N', 'N */ 3 /* /* */ // */ 3'),
+    );
+  });
+
   it('keeps the line count where asked: what it drops left empty', () => {
     const source = lines('#define X 1', '#if defined(dA)', 'a', '#else', 'b', '#endif', 'c X');
     const kept = preprocessShader(source, new Map(), { expandMacros: true, keepLines: true });

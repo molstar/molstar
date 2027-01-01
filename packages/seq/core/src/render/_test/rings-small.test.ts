@@ -53,6 +53,22 @@ describe('a small ring on its own', () => {
     expect(p.title).toBe('');
   });
 
+  it('a ring is no taller than the most its host may give, and as large again when there is more', async () => {
+    const s = await settle(smallRing(400));
+    const at = async (mostHeight?: number) => {
+      const f = await s.frame({ size: { width: 700, height: 700 }, mostHeight });
+      // (a frame's layout is written over by the next)
+      const { r, box } = f.layout.sections[0].placement as RingPlacement;
+      return { r, foot: box.y + box.height };
+    };
+    const whole = await at();
+    const cut = await at(200);
+    expect(whole.r).toBe(200);
+    expect(cut.r).toBeLessThan(whole.r);
+    expect(cut.foot).toBeLessThanOrEqual(200);
+    expect((await at(900)).r).toBe(whole.r);
+  });
+
   it('a ring a section follows keeps the window’s rim', async () => {
     const s = await settle(smallRing(72, true));
     const f = await s.frame({ size: { width: 400, height: 400 } });

@@ -25,6 +25,7 @@ export {
   type FocusOptions,
   type HowSuperposed,
   label,
+  tooltip,
   type LabelOptions,
   type Made,
   type MeasureOptions,

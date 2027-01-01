@@ -1,0 +1,35 @@
+<!DOCTYPE html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>How a protein holds on to vitamin A</title>
+    <link rel="icon" type="image/svg+xml" href="icon.svg" />
+    <link rel="stylesheet" href="style.css" />
+  </head>
+  <body>
+    <header>
+      <h1>How a protein holds on to vitamin A</h1>
+      <button type="button" id="room" aria-pressed="false">Dark room</button>
+    </header>
+
+    <main>
+      <section class="stage" aria-label="The structure">
+        <div id="picture"></div>
+        <button type="button" id="back" hidden>Turn it back</button>
+      </section>
+
+      <section class="lesson">
+        <nav id="steps" aria-label="Steps of the lesson"></nav>
+        <div id="words" aria-live="polite"></div>
+        <button type="button" id="next" hidden></button>
+        <p id="from"></p>
+      </section>
+    </main>
+
+    <section class="chain" aria-label="The sequence" hidden>
+      <div id="letters"></div>
+    </section>
+    <script type="module" src="app.js"></script>
+  </body>
+</html>

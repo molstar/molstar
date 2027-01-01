@@ -9,6 +9,7 @@
 // ports, the page's canvas.
 
 import {
+  type AssetManagerProvider,
   type CanvasHost,
   createStructPlugin,
   MinimalStructPluginSpec,
@@ -17,9 +18,11 @@ import {
   type StructResult,
   type ClickEvent,
 } from '@molstar/struct-plugin';
+import { Hover } from '@molstar/struct-plugin/features/hover';
 import { CanvasOptionsShape } from './canvas-shapes.js';
 import { canvasMessage } from './canvas-words.js';
 import { domCanvasHost } from './dom-canvas-host.js';
+import { type CanvasTooltip, canvasTooltip, checkTooltip, type Tooltip, type TooltipEvent } from './canvas-tooltip.js';
 import { runHostLoads, type StructHostLoad } from './host-loads.js';
 import {
   backgroundOn,
@@ -36,7 +39,7 @@ import { checkShape } from './shape.js';
 import { markElement } from '@molstar/seq-viewer/sequence-call';
 
 export { onPageChange } from './page-background.js';
-export type { CanvasBackground, StructHostLoad };
+export type { CanvasBackground, CanvasTooltip, StructHostLoad, Tooltip, TooltipEvent };
 
 /** A load the minimal plugin reads: a file by its URL, an entry of an archive. */
 export type StructCanvasLoad = Extract<StructHostLoad, { kind: 'url' | 'entry' }>;
@@ -44,7 +47,7 @@ export type StructCanvasLoad = Extract<StructHostLoad, { kind: 'url' | 'entry' }
 export interface StructCanvasOptions {
   /** Loaded in order once the plugin is made, as the page's own code asks (`host`). */
   readonly loads?: readonly StructCanvasLoad[];
-  /** What was clicked: its `target` (none: the background) and `loci()`; its `label` only with a hover feature. */
+  /** What was clicked: its `target` (none: the background) and `loci()`; its `label` with the `Hover` feature. */
   readonly onClick?: (event: ClickEvent) => void;
   /**
    * What is behind the picture: a color, one of the page's own followed (`var(--…)`, `light-dark()`), or `transparent`. Default the color the page paints behind the element, read
@@ -60,15 +63,24 @@ export interface StructCanvasOptions {
    * picture, as `mount` has it; default `picture`.
    */
   readonly scroll?: 'page' | 'picture';
-  /** Default `MinimalStructPluginSpec()`: what loads and draws a structure. */
+  /**
+   * What is under the pointer, said beside it: Mol*'s own (default, where the plugin has the `Hover` feature), none
+   * (`false`), or the page's (`(e) => 'text'`). Its look: `[data-molstar-tooltip]` in the page's CSS.
+   */
+  readonly tooltip?: Tooltip;
+  /** Default `MinimalStructPluginSpec()`, what loads and draws a structure, and `Hover`, what is under the pointer. */
   readonly spec?: StructPluginSpec;
   /** Default the page's (`domCanvasHost`): a host's own canvas, a test's. */
   readonly canvasHost?: (element: HTMLElement) => CanvasHost;
+  /** What reads files by their addresses; the read policy stays over it. Default the plugin's own, or the files packed with the page. */
+  readonly assets?: AssetManagerProvider;
 }
 
 /** A canvas in a page's element. */
 export interface StructCanvas {
   readonly plugin: StructPlugin;
+  /** Undefined where the plugin has no `Hover`. */
+  readonly tooltip: CanvasTooltip | undefined;
   /** The options' loads, their results in order; one that failed is said in the console, never a rejection. */
   readonly loaded: Promise<readonly StructResult[]>;
   /**
@@ -91,12 +103,16 @@ export async function createStructCanvas(
   const element = typeof target === 'string' ? document.getElementById(target) : target;
   if (!element) throw new Error(`No element with the id "${target}"`);
   checkShape('createStructCanvas', CanvasOptionsShape, options);
+  checkTooltip(options.tooltip);
   const { background: given } = options;
   const background = backgroundOn(element, given);
-  const own = options.spec ?? MinimalStructPluginSpec();
+  const own = options.spec ?? { features: [...MinimalStructPluginSpec().features, Hover] };
   const isPages = options.scroll === 'page';
   const spec = isPages ? { ...own, config: pageConfig(own.config) } : own;
-  const plugin = await createStructPlugin(onPage(spec, background), domPorts());
+  const plugin = await createStructPlugin(onPage(spec, background), {
+    ...domPorts(),
+    ...(options.assets ? { assets: options.assets } : {}),
+  });
   let shown: ReturnType<typeof showBackground> | undefined;
   let follows: FollowedBackground | undefined;
   if ('canvas' in plugin.models) {
@@ -117,6 +133,7 @@ export async function createStructCanvas(
   }
   const { onClick, canvasHost = domCanvasHost } = options;
   const clicks = onClick && plugin.on('click', onClick);
+  const tooltip = canvasTooltip(element, plugin, options.tooltip ?? true);
   const keys = options.keys ? pageKeys(element, plugin) : undefined;
 
   /** A finger's swipe up or down is the browser's own to scroll with until the press. */
@@ -150,6 +167,7 @@ export async function createStructCanvas(
 
   const made: StructCanvas = {
     plugin,
+    tooltip,
     loaded: runHostLoads(plugin, options.loads ?? []).then((results) => {
       for (const r of results) if (!r.ok && !disposed) console.error(`Struct*: ${r.message}`, r);
       return results;
@@ -162,6 +180,7 @@ export async function createStructCanvas(
       disposed ??= (async () => {
         unmark();
         clicks?.();
+        tooltip?.end();
         keys?.();
         scrolls?.();
         follows?.stop();

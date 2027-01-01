@@ -16,7 +16,8 @@ import type { RenderCamera } from './camera.js';
 import type { Scene } from './scene.js';
 import type { GraphicsContext, PipelineRequest, TargetDescriptor } from './context.js';
 import type { KernelRequest } from './compute.js';
-import { SphereRasterKernels } from './compute/sphere-raster.js';
+import { hasPixelClip } from './clip-storage.js';
+import { getSphereRasterKernels } from './compute/sphere-raster.js';
 import { Mat3, Mat4, Vec3, Vec4, Vec2 } from '@molstar/core/math/linear-algebra';
 import { Euler } from '@molstar/core/math/linear-algebra/3d/euler';
 import { type GraphicsRenderable, type Frame, createFrame, LevelSpread, LodView } from './renderable.js';
@@ -144,6 +145,11 @@ interface Renderer {
    * sorted again where the view turned: outside of passes (compute), before the passes of the view that draw them
    */
   prepareGaussianSplats: (scene: Scene, camera: RenderCamera) => void;
+  /**
+   * Makes the coarser levels of the direct volumes that `camera`'s view wants, drawn at `scale` of its resolution (none
+   * of those it has), no pass open; where not `isDrawing` (preparing) has what makes and draws them compiled
+   */
+  prepareVolumes: (scene: Scene, camera: RenderCamera, scale: number, isDrawing: boolean) => void;
   /**
    * Asked of every pass that draws a view but a frame's first, whose `prepareCull` culls it (a pick, a further
    * iteration; a view of its own: a shadow map, a custom camera; marks redrawn over a frame by its `prepareCull` again),
@@ -1261,7 +1267,8 @@ namespace Renderer {
       if (!state) return;
       ctx.setRenderState(state);
 
-      if (drawingSecond) r.renderSecond!(variant, globals);
+      if (cap !== undefined && !drawingMarked && r.renderCut) r.renderCut(variant, globals, drawingSecond);
+      else if (drawingSecond) r.renderSecond!(variant, globals);
       else if (segments && cap !== undefined && r.renderSegments) {
         r.renderSegments(variant, globals, segments, setCapCut(r, cap));
       } else if (drawingMarked && r.renderMarked) r.renderMarked(variant, globals);
@@ -1698,6 +1705,8 @@ namespace Renderer {
         const fixed: { [k: string]: unknown } = {
           dGeometryType: defines.dGeometryType,
           dSolidInterior: !!defines.dSolidInterior,
+          dClipObjects: !!defines.dClipObjects,
+          dClipVariant: defines.dClipVariant,
           dFlipSided: !!defines.dFlipSided,
           dTransparentBackfaces: defines.dTransparentBackfaces,
           dXrayShaded: defines.dXrayShaded,
@@ -1752,7 +1761,10 @@ namespace Renderer {
       kernels: Set<readonly KernelRequest[]> | undefined,
     ) => {
       const requests: PipelineRequest[] = [];
-      const { variant, select, check, draws, caps, rasterState } = getPassDraws(pass, transparentBackground);
+      const { variant, select, check, draws, caps, rasterState, rasterBack } = getPassDraws(
+        pass,
+        transparentBackground,
+      );
       const capsDrawn = solidInteriorCapSupported && target.hasStencil;
       const request = (r: GraphicsRenderable, flag: Flag, passState: RenderState) => {
         const state = getObjectState(getObjectFacts(r), variant, flag, passState);
@@ -1768,7 +1780,7 @@ namespace Renderer {
         if (kernels && r.cullKernels) kernels.add(r.cullKernels);
         if (resolveState && culling.isRasterCandidate(r)) {
           requests.push({ item: r.renderItem, variant, state: resolveState, target, define: 'dSphereResolve' });
-          kernels?.add(SphereRasterKernels);
+          kernels?.add(getSphereRasterKernels(!!rasterBack, hasPixelClip(r.values)));
         }
         if (caps && capsDrawn && hasSolidInteriorCap(facts) && (all || caps.check(facts, state))) {
           request(r, Flag.SolidInteriorMark, getSolidInteriorMarkState(caps.passState));
@@ -1991,13 +2003,28 @@ namespace Renderer {
       renderPass(PassDraws.splatLight, group);
     };
 
+    /** The programs `pass` draws the direct volumes of `group` with, by the view's levels (`ViewLevels`) */
+    const selectVolumePrograms = (pass: Pass, group: Scene.Group) => {
+      const { renderables } = group;
+      // (volumes are a group of their own)
+      if (!renderables[0]?.viewLevels) return;
+      const target = ctx.getRenderPassTarget();
+      for (let i = 0, il = renderables.length; i < il; ++i) {
+        const r = renderables[i];
+        if (r.state.disposed || !r.state.visible) continue;
+        r.viewLevels?.selectProgram(() => collectFrom(pass, [r], target, false, undefined));
+      }
+    };
+
     const renderVolume = (group: Scene.Group, camera: RenderCamera, depthTexture: Texture) => {
       updateInternal(group, camera, depthTexture, null, Mask.Transparent, false);
+      selectVolumePrograms({ name: 'volume' }, group);
       drawPass(PassDraws.volume, group);
     };
 
     const renderWboitTransparent = (group: Scene.Group, camera: RenderCamera, depthTexture: Texture | null) => {
       updateInternal(group, camera, depthTexture, null, Mask.Transparent, false);
+      selectVolumePrograms({ name: 'wboitTransparent' }, group);
       drawPass(PassDraws.wboitTransparent, group);
     };
 
@@ -2055,6 +2082,20 @@ namespace Renderer {
       prepareCull: culling.prepare,
       prepareGaussianSplats: (scene: Scene, camera: RenderCamera) => {
         if (scene.hasGaussianSplats || scene.hasSplatLight) sortGaussianSplats(scene, camera);
+      },
+      prepareVolumes: (scene: Scene, camera: RenderCamera, scale: number, isDrawing: boolean) => {
+        const { renderables, view } = scene.volumes;
+        let isMade = false;
+        for (let i = 0, il = renderables.length; i < il; ++i) {
+          const r: GraphicsRenderable | undefined = renderables[i];
+          // (a precompile's stand-in scene has the counts alone)
+          if (!r || r.state.disposed || !r.state.visible) continue;
+          if (r.viewLevels?.prepare(camera, view, scale, isDrawing)) isMade = true;
+        }
+        if (!isMade) return;
+        // made in passes of their own viewport
+        ctx.setViewport(viewport.x, viewport.y, viewport.width, viewport.height);
+        ctx.setScissor(viewport.x, viewport.y, viewport.width, viewport.height);
       },
       prepareCullView: (scene: Scene.Group, isWhole?: boolean, twoPhase?: boolean, backs?: OcclusionPyramid) =>
         culling.prepareView(scene, isWhole, false, isWhole, twoPhase, backs),

@@ -2,9 +2,10 @@
  * Copyright (c) 2026 mol* contributors, licensed under MIT, See LICENSE file for more info.
  *
  * @author David Sehnal <david.sehnal@gmail.com>
+ * @author Alexander Rose <alexander.rose@weirdbyte.de>
  */
 
-import { describe, expect, it } from 'vitest';
+import { describe, expect, it, vi } from 'vitest';
 import { Mat4, Tensor, Vec3 } from '@molstar/core/math/linear-algebra';
 import { Color } from '@molstar/core/util/color';
 import { ParamDefinition as PD } from '@molstar/core/util/param-definition';
@@ -84,18 +85,25 @@ describe.skipIf(!WebGPU.module)("a grid's shared texture on WebGPU", () => {
       const provider = DirectVolumeRepresentationProvider;
       const create = async () => {
         const repr = provider.factory(ctx as never, provider.getParams as never) as VolumeRepresentation<never>;
-        const props = { ...PD.getDefaultValues(provider.getParams(ctx as never, volume)), controlPoints };
+        // (the cells as written, no coarser levels of them)
+        const params = PD.getDefaultValues(provider.getParams(ctx as never, volume));
+        const props = { ...params, controlPoints, lodTolerance: 0 };
         await repr.createOrUpdate(props as never, volume).run();
         return repr;
       };
-      const count = () => graphics.stats.resourceCounts.texture;
-      const before = count();
+      // the grids' textures held
+      const made = vi.spyOn(graphics.resources, 'texture');
+      const count = () =>
+        made.mock.calls.filter(([kind], i) => kind === 'volume-uint8' && made.mock.results[i].value.getByteCount() > 0)
+          .length;
+      // the grid's, and the placeholder the first is drawn by till it is filled
       const a = await create();
-      expect(count()).toBe(before + 1);
+      await graphics.resources.pending.whenReady();
+      expect(count()).toBe(2);
       const b = await create();
-      expect(count()).toBe(before + 1);
+      expect(count()).toBe(2);
       a.destroy();
-      expect(count()).toBe(before + 1);
+      expect(count()).toBe(1);
 
       canvas.add(b);
       canvas.commit(true);
@@ -132,9 +140,8 @@ describe.skipIf(!WebGPU.module)("a grid's shared texture on WebGPU", () => {
       expect((graphics as WebGPUContext).takeErrors?.() ?? []).toEqual([]);
       canvas.remove(b);
       canvas.commit(true);
-      const drawn = count();
       b.destroy();
-      expect(count()).toBe(drawn - 1);
+      expect(count()).toBe(0);
     } finally {
       plugin.dispose();
     }

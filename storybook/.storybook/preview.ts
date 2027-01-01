@@ -19,19 +19,45 @@ const preview: Preview = {
         order: [
           // the Mol* introduction opens the Storybook
           'Introduction',
-          'Guides',
+          // which guide is for what, the viewer as it ships, the guides to making an app (the simplest first) and to
+          // publishing it, then the pages that `molstar-app new` writes
+          'Build with Mol*',
+          [
+            'Introduction',
+            'The standard viewer',
+            'Making an app',
+            [
+              'An app of your own around a molecule',
+              'From the viewer to an app',
+              'A lesson about vitamin A, one request at a time',
+              'A presentation with live molecules',
+              'Your own data beside a structure',
+              'Comparing six antibody formats',
+            ],
+            'Publishing',
+            ['Send it, or put it on the web', 'A page that opens fast'],
+            'Templates',
+            ['Places in a protein', 'A story in steps'],
+          ],
           // Struct*: the viewer's docs pages first (in reading order), then the design pages and the stories
           'Struct*',
           [
             'Viewer',
             [
               'Docs',
-              ['Introduction', 'Principles', 'Features', 'Concepts', 'Extending', 'Embedding', 'Performance'],
+              ['Introduction', 'Principles', 'Features', 'Concepts', 'Extending', 'Embedding', 'Size', 'Performance'],
               'Design',
             ],
             // the ways to embed, the smallest first
             'Embedding',
-            ['Canvas alone', 'The viewer in a page', 'Fewer tabs', 'Your own panel', 'Your own look'],
+            [
+              'Canvas alone',
+              'The viewer in a page',
+              'Fewer tabs',
+              'Only what you use',
+              'Your own panel',
+              'Your own look',
+            ],
           ],
           // Seq*: the docs pages first (in reading order), then the design pages
           'Seq*',

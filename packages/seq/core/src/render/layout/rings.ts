@@ -619,10 +619,12 @@ export const RingsLayout: SectionLayoutType<RingPlacement> = {
       : RingMetrics.margin + rim;
     const written = section.params.height;
     const avail = Math.max(48, ctx.width - 2 * config.inset - 2 * side);
-    const d = Math.min(rc.maxDiameter, typeof written === 'number' && written > 0 ? written : avail, avail);
-    const r = d / 2;
     const margin = outside ? rc.labelGap + p.groupBand + rc.leaderBend + size + names : RingMetrics.margin + rim;
     const top = ctx.box.y;
+    // and what its host has for it at most, its labels' room aside: a ring is seen whole or it is no ring
+    const most = ctx.mostHeight === undefined ? avail : Math.max(48, ctx.mostHeight - top - config.inset - 2 * margin);
+    const d = Math.min(rc.maxDiameter, typeof written === 'number' && written > 0 ? written : avail, avail, most);
+    const r = d / 2;
     p.box = { x: config.inset, y: top, width: ctx.width - 2 * config.inset, height: d + 2 * margin };
     p.contentHeight = p.box.height;
     p.cx = config.inset + p.box.width / 2;

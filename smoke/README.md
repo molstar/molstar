@@ -8,11 +8,11 @@ The runner and workspace packer use `cross-spawn` to launch npm/pnpm on macOS, L
 `.cmd` shims and paths containing spaces. The CLI smoke uses the installed `.cmd` wrappers on Windows. `tar` must be
 available on `PATH` (included with current Windows versions and macOS).
 
-`node smoke/run.mjs <node|types|browser|pages|struct|source|slim|frames|cli|headless|all>` exercises package artifacts
-as an external consumer. `all` runs Node, declarations, source bundling, the slim plugin, the frames entry, the packed
-MVS validation command, browser checks and the pages of 5.x (`pages/`). `--prepare` invokes the repository's
-`build:workspace` and `pack:workspace` scripts before running checks. Focused runs require a current
-`scripts/workspace/inventory.json` and report missing artifacts as failures.
+`node smoke/run.mjs <node|types|browser|pages|struct|source|slim|frames|cli|app|headless|all>` exercises package
+artifacts as an external consumer. `all` runs Node, declarations, source bundling, the slim plugin, the frames entry,
+the packed MVS validation command, the packed `molstar-app`, browser checks and the pages of 5.x (`pages/`). `--prepare`
+invokes the repository's `build:workspace` and `pack:workspace` scripts before running checks. Focused runs require a
+current `scripts/workspace/inventory.json` and report missing artifacts as failures.
 
 The harness packs each requested public package and its internal dependency closure into temporary tarballs. Consumer
 projects live in the OS temporary directory and install those tarballs through local file references, so internal
@@ -38,15 +38,17 @@ log and a screenshot to `build/smoke-diagnostics/slim/`. The frames fixture (`sm
 `@molstar/video-export-extension` with its required peers only (`@molstar/core`): the frames entry encodes in Node,
 type-checks strictly with the declarations checked too, bundles, and makes videos in a browser that are decoded frame by
 frame; an entry whose peers are missing fails with a message that names one. The CLI fixture installs packed
-`@molstar/mvs-builder` and validates a local MVS document. Browser checks first pack and extract the `molstar`
-distribution, then serve only those extracted files while exercising native ESM Viewer and modular plugin pages plus
-classic Viewer and MVS Stories globals and custom elements. All browser pages load local PDB/MVS fixtures over a static
-server. Playwright is required to claim a browser pass; `struct` runs only Struct*'s single-file page
-(`apps/struct-viewer/build/struct-viewer.js`, built first: one script request, no error); set `MOLSTAR_SMOKE_BROWSER` to
-a browser executable when auto-detection is unsuitable. The separate headless mode installs packed
-`@molstar/engine-headless`, loads the local PDB, captures and decodes a PNG, and reports missing native bindings as an
-explicit failure. Supply native module entry paths with `MOLSTAR_SMOKE_GL` and `MOLSTAR_SMOKE_PNGJS` when they are not
-resolvable in the consumer or repository install.
+`@molstar/mvs-builder` and validates a local MVS document. The app fixture (`smoke/app/`) installs the packed
+`@molstar/app-cli`, packs an app of one page as a folder, one HTML file and modules, and opens each with every address
+outside it refused: the picture is told in words, and changes at a press of its button. Browser checks first pack and
+extract the `molstar` distribution, then serve only those extracted files while exercising native ESM Viewer and modular
+plugin pages plus classic Viewer and MVS Stories globals and custom elements. All browser pages load local PDB/MVS
+fixtures over a static server. Playwright is required to claim a browser pass; `struct` runs only Struct*'s single-file
+page (`apps/struct-viewer/build/struct-viewer.js`, built first: one script request, no error); set
+`MOLSTAR_SMOKE_BROWSER` to a browser executable when auto-detection is unsuitable. The separate headless mode installs
+packed `@molstar/engine-headless`, loads the local PDB, captures and decodes a PNG, and reports missing native bindings
+as an explicit failure. Supply native module entry paths with `MOLSTAR_SMOKE_GL` and `MOLSTAR_SMOKE_PNGJS` when they are
+not resolvable in the consumer or repository install.
 
 Missing package inventory, outputs, or browser automation are surfaced as failures rather than treated as successful
 checks.

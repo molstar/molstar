@@ -67,6 +67,8 @@ export type RenderContext<C extends ICamera | StereoCamera = Camera | StereoCame
    * the rays that run hidden, in place of drawing how far back everything reaches
    */
   occluder?: FrameOccluder;
+  /** Whether frames of the scene may have an `occluder`, one now or not (`sceneMayHaveOccluder`): planned and drawn by it */
+  mayHaveOccluder?: () => boolean;
 };
 
 /** The levels of the farthest back faces (`OcclusionPyramid.isBack`, `HiZPass.planBacks`) */

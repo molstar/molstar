@@ -96,7 +96,8 @@ const MaxRerenders = 3;
 /**
  * The times an image waits (ms): `levelsMs`, for the finer levels of detail its view wants (`Scene.whenViewMade`), at
  * most, before it is rendered (`primeLevels`): since one was last made, where that is told
- * (`Scene.getViewMadeCount`). Shorter in a test that waits for it (and set back after)
+ * (`Scene.getViewMadeCount`); `Canvas3D.whenLevelsMade`'s by default too. Shorter in a test that waits for it (and set
+ * back after)
  */
 export const ImageWaitTimes = { levelsMs: 10_000 };
 /** context changes (`setContext`) a render or read starts over for, before it gives up */
@@ -485,6 +486,7 @@ export class ImagePass {
    */
   async prepare() {
     this.sync();
+    this.setOccluder();
     this.drawPass.setTransparency(this.scene.transparency);
     ShaderManager.ensureRequired(this.graphics, this.scene, this.helper.overlay, this.passes, this.effects, this.props);
     // the background is updated before the render: the draw pass chooses its clear from the background's state
@@ -578,6 +580,7 @@ export class ImagePass {
       frame: this._frame,
       effects: this.effects,
       occluder: this.occluder?.current && this.occluder,
+      mayHaveOccluder: () => !!this.occluder?.current,
       time: this.time,
     };
   }

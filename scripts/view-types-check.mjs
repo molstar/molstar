@@ -24,7 +24,7 @@ function tsc(root, dir, tsconfig) {
 
 /** Of the cut types, that what the packages really have is one. (The parts are not here: a mark of theirs is unique.) */
 const Agreement = (lib) => `
-import type { StructPlugin, StructFeature } from '@molstar/struct-plugin';
+import type { StructPlugin } from '@molstar/struct-plugin';
 import type { SceneSpec } from '@molstar/struct-plugin/mvs';
 import type { ComponentExpressionT } from '@molstar/mvs-builder/tree/mvs/param-types';
 import * as real from '${lib}/index.js';
@@ -33,7 +33,7 @@ import * as seq from './molstar-seq.js';
 
 type PagePlugin = NonNullable<Awaited<page.View['plugin']>>;
 export const plugin: PagePlugin = {} as StructPlugin;
-export const feature: typeof page.Sequence = {} as StructFeature;
+export const feature: typeof page.Sequence = {} as typeof real.Sequence;
 // (without its "is": what that tells has a mark of its own too)
 export const spec: Omit<typeof page.MolViewSpec, 'is'> = {} as typeof real.MolViewSpec;
 export const features: typeof page.features = real.features;

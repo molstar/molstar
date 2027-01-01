@@ -1821,8 +1821,6 @@ What the built steps leave, by piece (each step's own text has the detail).
   with an orthographic camera; no offset an instance; WebGL2 a hard switch, its GLSL not run.
 - **The stats display**: Struct\* has it as a device setting (`stats`, with the advanced ones); its first line drew greyer once (not seen again, nothing in its code found for it); its default position knows
   the viewer's corner button; WebGL2 not run.
-- **Seen in passing**: the headless WebGPU
-  suite at times ends with a worker's access violation (a different file each time, each passing alone).
 - **WebGL2** (step 10): nothing here was run on it; ribbon levels show the interior color there.
 
 ## Not in scope

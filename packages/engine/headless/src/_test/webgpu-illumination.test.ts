@@ -13,6 +13,7 @@ import { now } from '@molstar/core/util/now';
 import { ParamDefinition as PD } from '@molstar/core/util/param-definition';
 import type { HeadlessPluginContext } from '@molstar/engine-headless/context';
 import { DefaultPluginSpec } from '@molstar/engine/default-spec';
+import { MaxFrameHoldMs } from '@molstar/graphics/canvas3d/prepare';
 import { BloomPass } from '@molstar/graphics/canvas3d/passes/bloom';
 import { DenoisePass, getDenoiseTolerance } from '@molstar/graphics/canvas3d/passes/denoise';
 import { ImagePass } from '@molstar/graphics/canvas3d/passes/image';
@@ -23,9 +24,13 @@ import type { TracingHistory } from '@molstar/graphics/canvas3d/passes/tracing';
 import { TracingPass } from '@molstar/graphics/canvas3d/passes/tracing';
 import type { GraphicsContext } from '@molstar/graphics/gl/context';
 import type { WebGPUContext } from '@molstar/graphics/gl/contexts/webgpu';
+import { setOccluderGrid } from '@molstar/graphics/gl/occluder-grid';
 import { EveryLoci } from '@molstar/model/model/loci';
+import { until } from '@molstar/test-harness/wait';
 import { expectDenoised, expectFilled } from './denoised-light.js';
+import { stepClock } from './step-clock.js';
 import {
+  addMoreAtoms,
   BlackWhiteRed,
   Bonded,
   Coarse,
@@ -77,7 +82,7 @@ import {
   traceMarkedImage,
 } from './traced-marking.js';
 import { expectRanges } from './traced-ranges.js';
-import { createWebGPUPlugin } from './webgpu-plugin.js';
+import { createWebGPUPlugin, holdPipelines } from './webgpu-plugin.js';
 import { WebGPU } from './webgpu-module.js';
 
 const Size = { width: 64, height: 64 };
@@ -160,7 +165,11 @@ function createLoop(plugin: HeadlessPluginContext, held = false) {
     tick,
     frame,
     rest: async () => {
-      for (let i = 0; i < 200 && canvas.wantsFrames; ++i) await frame();
+      for (let i = 0; i < 200 && canvas.wantsFrames; ++i) {
+        // a frame that waits for what compiles draws nothing: some hundred of them passed before a slow machine had it
+        await graphics.resources.pending.whenReady();
+        await frame();
+      }
     },
     get unfinished() {
       return sent.length;
@@ -180,7 +189,9 @@ afterEach(() => {
 
 describe.skipIf(!WebGPU.module)('illumination on WebGPU', () => {
   for (const shadowEnable of [false, true]) {
-    it(`does not occlude a lone atom by itself, shadows ${shadowEnable ? 'on' : 'off'}`, async () => {
+    it(`does not occlude a lone atom by itself, shadows ${shadowEnable ? 'on' : 'off'}`, {
+      tags: ['medium'],
+    }, async () => {
       const plugin = await createWebGPUPlugin(DefaultPluginSpec(), Size);
       try {
         const atom = { position: [0, 0, 0], color: Color(0x804020) } as const;
@@ -204,7 +215,7 @@ describe.skipIf(!WebGPU.module)('illumination on WebGPU', () => {
     }
   });
 
-  it('casts a shadow on a coarse mesh as on what it stands for', async () => {
+  it('casts a shadow on a coarse mesh as on what it stands for', { tags: ['medium'] }, async () => {
     const plugin = await createWebGPUPlugin(DefaultPluginSpec(), Size);
     try {
       expectHiddenByRidge(plugin, (await traceRidge(plugin))!);
@@ -225,7 +236,7 @@ describe.skipIf(!WebGPU.module)('illumination on WebGPU', () => {
 
   for (const view of [undefined, PartOfCanvas]) {
     const where = view ? ', in a view of part of the canvas' : '';
-    it(`lights a surface by each light that reaches it${where}`, async () => {
+    it(`lights a surface by each light that reaches it${where}`, { tags: ['medium'] }, async () => {
       const plugin = await createWebGPUPlugin(DefaultPluginSpec(), Size);
       try {
         const options = { rays: 64, closer: true, lights: SideLights, shadowEnable: true, bounces: 1, view };
@@ -236,7 +247,9 @@ describe.skipIf(!WebGPU.module)('illumination on WebGPU', () => {
     });
   }
 
-  it('takes the shadows of strong lights off the light, not off what is shown of it', async () => {
+  it('takes the shadows of strong lights off the light, not off what is shown of it', {
+    tags: ['medium'],
+  }, async () => {
     const plugin = await createWebGPUPlugin(DefaultPluginSpec(), Size);
     try {
       const options = { rays: 64, closer: true, lights: StrongLights, shadowEnable: true, bounces: 1 };
@@ -246,7 +259,7 @@ describe.skipIf(!WebGPU.module)('illumination on WebGPU', () => {
     }
   });
 
-  it('keeps what a ray hits beside an outline', async () => {
+  it('keeps what a ray hits beside an outline', { tags: ['medium'] }, async () => {
     const plugin = await createWebGPUPlugin(DefaultPluginSpec(), Size);
     try {
       expectLitScattered(plugin, (await traceScattered(plugin))!);
@@ -332,7 +345,7 @@ describe.skipIf(!WebGPU.module)('illumination on WebGPU', () => {
     });
   }
 
-  it('casts no shadow of a light on what is drawn unlit', async () => {
+  it('casts no shadow of a light on what is drawn unlit', { tags: ['medium'] }, async () => {
     const plugin = await createWebGPUPlugin(DefaultPluginSpec(), Size);
     try {
       const options = { rays: 64, closer: true, lights: SideLights, shadowEnable: true, typeParams: Unlit };
@@ -342,7 +355,7 @@ describe.skipIf(!WebGPU.module)('illumination on WebGPU', () => {
     }
   });
 
-  it('reflects as much light onto a surface as paths cast at the others bring', async () => {
+  it('reflects as much light onto a surface as paths cast at the others bring', { tags: ['medium'] }, async () => {
     const plugin = await createWebGPUPlugin(DefaultPluginSpec(), Size);
     try {
       expectReflected(plugin, (await traceBowl(plugin))!);
@@ -360,7 +373,7 @@ describe.skipIf(!WebGPU.module)('illumination on WebGPU', () => {
     }
   });
 
-  it('takes no light off the sides of surfaces that the image does not show', async () => {
+  it('takes no light off the sides of surfaces that the image does not show', { tags: ['medium'] }, async () => {
     const plugin = await createWebGPUPlugin(DefaultPluginSpec(), Size);
     try {
       expectDarkSides(plugin, (await traceLayers(plugin))!);
@@ -378,7 +391,7 @@ describe.skipIf(!WebGPU.module)('illumination on WebGPU', () => {
     }
   });
 
-  it('shows what a surface gives off once, however much covers it', async () => {
+  it('shows what a surface gives off once, however much covers it', { tags: ['medium'] }, async () => {
     const plugin = await createWebGPUPlugin(DefaultPluginSpec(), Size);
     try {
       expectEmittedOnce(plugin, (await traceEmitter(plugin))!);
@@ -459,7 +472,9 @@ describe.skipIf(!WebGPU.module)('illumination on WebGPU', () => {
   });
 
   for (const view of [undefined, PartOfCanvas]) {
-    it(`traces one pixel in four for a view that moves${view ? ' in part of the canvas' : ''}`, async () => {
+    it(`traces one pixel in four for a view that moves${view ? ' in part of the canvas' : ''}`, {
+      tags: ['medium'],
+    }, async () => {
       // (of odd sizes both ways)
       const plugin = await createWebGPUPlugin(DefaultPluginSpec(), { width: 61, height: 63 }, { own: true });
       try {
@@ -537,6 +552,295 @@ describe.skipIf(!WebGPU.module)('illumination on WebGPU', () => {
     } finally {
       plugin.dispose();
     }
+  });
+
+  // its cells read by a program of their own (`dDensityGrid`), compiled as an object has a grid
+  it('is prepared for a density grid before a frame has one, the frames without it as before', async () => {
+    const plugin = await createWebGPUPlugin(DefaultPluginSpec(), Size, { own: true });
+    try {
+      await showAtoms(plugin, BlackWhiteRed, {});
+      const canvas = plugin.canvas3d!;
+      canvas.setAttribs({ warmUp: false });
+      const { frame, warmUp } = createTicks(plugin);
+      await warmUp();
+      const { pending } = canvas.graphics.resources;
+      const tracesSince = (count: number) => pending.trackedSince(count).filter((l) => l.startsWith('pipeline trace'));
+      const readsGrid = () => (getTracingPass(plugin) as any).traceRenderable.values.dDensityGrid.ref.value as boolean;
+      expect(readsGrid()).toBe(false);
+
+      const [{ state }] = canvas.getRenderObjects();
+      const grid = {
+        min: Vec3.create(-20, -20, -20),
+        max: Vec3.create(20, 20, 20),
+        dimensions: [1, 1, 1] as const,
+        density: Float32Array.of(0.1),
+      };
+      setOccluderGrid(state, grid);
+      const before = pending.trackedCount;
+      await canvas.prepare();
+      expect(tracesSince(before).length).toBe(1);
+      const prepared = pending.trackedCount;
+      setOccluderGrid(state, undefined);
+      await frame(true);
+      expect(readsGrid()).toBe(false);
+      // hiding nothing (its object hidden): the program planned for
+      setOccluderGrid(state, grid);
+      state.visible = false;
+      await frame(true);
+      state.visible = true;
+      expect(readsGrid()).toBe(true);
+      // no frame waits for the other as grids go
+      setOccluderGrid(state, undefined);
+      await frame(true);
+      expect(readsGrid()).toBe(true);
+      expect(tracesSince(prepared)).toEqual([]);
+      expect((canvas.graphics as WebGPUContext).takeErrors()).toEqual([]);
+    } finally {
+      plugin.dispose();
+    }
+  });
+
+  it('is traced without a density grid that comes to it until the program for one is compiled', async () => {
+    const plugin = await createWebGPUPlugin(DefaultPluginSpec(), Size, { own: true });
+    try {
+      await showAtoms(plugin, BlackWhiteRed, {});
+      const canvas = plugin.canvas3d!;
+      canvas.setAttribs({ warmUp: false });
+      const { tick, warmUp } = createTicks(plugin);
+      await warmUp();
+      const { stats, resources } = canvas.graphics;
+      const tracing = getTracingPass(plugin) as any;
+      const history = () => tracing.h as TracingHistory;
+      const [{ state }] = canvas.getRenderObjects();
+      setOccluderGrid(state, {
+        min: Vec3.create(-20, -20, -20),
+        max: Vec3.create(20, 20, 20),
+        dimensions: [1, 1, 1],
+        density: Float32Array.of(0.1),
+      });
+      const skipped = stats.skippedDraws;
+      const before = resources.pending.trackedCount;
+      canvas.requestDraw();
+      tick();
+      tick();
+      expect(resources.pending.trackedSince(before).some((l) => l.startsWith('pipeline trace'))).toBe(true);
+      expect(history().readsGrid).toBe(false);
+      // as without one, its thickness drawn
+      expect(history().occluder).toBeUndefined();
+      expect(stats.skippedDraws).toBe(skipped);
+      await resources.pending.whenReady();
+      // its settling asked for this frame
+      tick();
+      expect(history().readsGrid).toBe(true);
+      expect(history().occluder).toBeDefined();
+      expect(stats.skippedDraws).toBe(skipped);
+    } finally {
+      plugin.dispose();
+    }
+  });
+
+  it('is an image rendered once where a density grid is first traced by it', async () => {
+    const plugin = await createWebGPUPlugin(DefaultPluginSpec(), Size, { own: true });
+    try {
+      await showAtoms(plugin, BlackWhiteRed, { enabled: false });
+      const canvas = plugin.canvas3d!;
+      const { frame, warmUp } = createTicks(plugin);
+      await warmUp();
+      const [{ state }] = canvas.getRenderObjects();
+      setOccluderGrid(state, {
+        min: Vec3.create(-20, -20, -20),
+        max: Vec3.create(20, 20, 20),
+        dimensions: [1, 1, 1],
+        density: Float32Array.of(0.1),
+      });
+      await frame(true);
+      const illumination = { ...canvas.props.illumination, enabled: true, maxIterations: 1 };
+      // (no helpers: the scale's label is drawn with a canvas)
+      const off = { name: 'off', params: {} } as const;
+      const pass = canvas.getImagePass({ illumination, cameraHelper: { axes: off, scale: off } });
+      const renderOnce = vi.spyOn(pass as any, 'renderOnce');
+      await pass.render(SyncRuntimeContext);
+      expect((pass as any).occluder?.current).toBeDefined();
+      expect(renderOnce).toHaveBeenCalledTimes(1);
+    } finally {
+      plugin.dispose();
+    }
+  });
+
+  describe('while it compiles', () => {
+    afterEach(() => void vi.useRealTimers());
+
+    async function showCompiled(enabled: boolean) {
+      const plugin = await createWebGPUPlugin(DefaultPluginSpec(), Size, { own: true });
+      await showAtoms(plugin, BlackWhiteRed, { enabled });
+      const canvas = plugin.canvas3d!;
+      canvas.setAttribs({ warmUp: false, idlePrecompile: false });
+      const { tick, warmUp } = createTicks(plugin);
+      await warmUp();
+      let drawn = 0;
+      canvas.didDraw.subscribe(() => (drawn += 1));
+      /** the frames a requested draw gives, and the draws they lack */
+      const draw = () => {
+        const before = { drawn, skipped: canvas.graphics.stats.skippedDraws };
+        canvas.requestDraw();
+        tick();
+        return { drawn: drawn - before.drawn, skipped: canvas.graphics.stats.skippedDraws - before.skipped };
+      };
+      const set = (illumination: Partial<IlluminationProps>) =>
+        canvas.setProps({ illumination: { ...canvas.props.illumination, ...illumination } });
+      const settle = async () => {
+        await canvas.graphics.resources.pending.whenReady();
+        await Promise.resolve();
+      };
+      return { plugin, canvas, draw, set, settle };
+    }
+
+    it('is not drawn: the view goes on without it, whole', async () => {
+      const { plugin, canvas, draw, set, settle } = await showCompiled(false);
+      try {
+        const compile = holdPipelines(canvas.graphics);
+        set({ enabled: true });
+        for (let i = 0; i < 3; ++i) expect(draw()).toEqual({ drawn: 1, skipped: 0 });
+        expect(canvas.accumulation?.done).toBe(0);
+        expect(canvas.wantsFrames).toBe(true);
+        // changed meanwhile: awaited still
+        canvas.setProps({ transparentBackground: true });
+        expect(draw()).toEqual({ drawn: 1, skipped: 0 });
+        expect(canvas.accumulation?.done).toBe(0);
+        compile();
+        await settle();
+        expect(draw()).toEqual({ drawn: 1, skipped: 0 });
+        expect(canvas.accumulation?.done).toBe(1);
+      } finally {
+        plugin.dispose();
+      }
+    });
+
+    it('turned off meanwhile, it does not come back', async () => {
+      const { plugin, canvas, draw, set, settle } = await showCompiled(false);
+      try {
+        const compile = holdPipelines(canvas.graphics);
+        set({ enabled: true });
+        draw();
+        set({ enabled: false });
+        expect(canvas.accumulation).toBeUndefined();
+        compile();
+        await settle();
+        expect(draw()).toEqual({ drawn: 1, skipped: 0 });
+        expect(canvas.accumulation).toBeUndefined();
+      } finally {
+        plugin.dispose();
+      }
+    });
+
+    /** the trace held back alone; frames asked for till one is drawn, none lacking a draw */
+    const isTrace = (label: string) => label.startsWith('trace');
+    async function drawWhole(draw: () => { drawn: number; skipped: number }) {
+      // summed, not expected in the wait, which would try again
+      let lacking = 0;
+      await until(() => {
+        const { drawn, skipped } = draw();
+        lacking += skipped;
+        return drawn > 0;
+      });
+      expect(lacking).toBe(0);
+    }
+
+    for (const name of ['an effect turned on with it', 'multi-sampling turned on meanwhile'] as const) {
+      it(`the view without it is whole too: ${name}`, async () => {
+        const { plugin, canvas, draw, set, settle } = await showCompiled(false);
+        // no hold ends by its limit, however long the compiles take
+        const clock = stepClock();
+        try {
+          const compile = holdPipelines(canvas.graphics, isTrace);
+          const illumination = { ...canvas.props.illumination, enabled: true };
+          if (name === 'an effect turned on with it') {
+            const outline = { name: 'on', params: PD.getDefaultValues(OutlineParams) } as const;
+            canvas.setProps({
+              illumination,
+              postprocessing: { ...canvas.props.postprocessing, enabled: true, outline },
+            });
+          } else {
+            set({ enabled: true });
+            await drawWhole(draw);
+            canvas.setProps({ multiSample: { ...canvas.props.multiSample, mode: 'temporal' } });
+          }
+          for (let i = 0; i < 3; ++i) await drawWhole(draw);
+          expect(canvas.accumulation?.done).toBe(0);
+          compile();
+          await settle();
+          await drawWhole(draw);
+          expect(canvas.accumulation?.done).toBe(1);
+        } finally {
+          await clock.stop();
+          plugin.dispose();
+        }
+      });
+    }
+
+    it('waits for no other work than compiles', async () => {
+      const { plugin, canvas, draw, set } = await showCompiled(false);
+      const { pending } = canvas.graphics.resources;
+      let loaded = () => {};
+      try {
+        void pending.track(new Promise<void>((resolve) => (loaded = resolve)), 'an image that takes long');
+        set({ enabled: true });
+        let lacking = 0;
+        await until(() => {
+          lacking += draw().skipped;
+          return !!canvas.accumulation?.done;
+        });
+        expect(lacking).toBe(0);
+      } finally {
+        loaded();
+        plugin.dispose();
+      }
+    });
+
+    it('is drawn with what was added meanwhile', async () => {
+      const { plugin, canvas, draw, set, settle } = await showCompiled(false);
+      // no hold ends by its limit, however long the compiles take
+      const clock = stepClock();
+      try {
+        const compile = holdPipelines(canvas.graphics, isTrace);
+        set({ enabled: true });
+        await drawWhole(draw);
+        await addMoreAtoms(plugin, BlackWhiteRed, Coarse);
+        await drawWhole(draw);
+        expect(canvas.accumulation?.done).toBe(0);
+        compile();
+        await settle();
+        await drawWhole(draw);
+        expect(canvas.accumulation?.done).toBe(1);
+      } finally {
+        await clock.stop();
+        plugin.dispose();
+      }
+    });
+
+    it('changed while on, the last image stays for a moment, then the view goes on without it', async () => {
+      const { plugin, canvas, draw, set, settle } = await showCompiled(false);
+      try {
+        set({ enabled: true });
+        await settle();
+        expect(draw()).toEqual({ drawn: 1, skipped: 0 });
+        expect(canvas.accumulation?.done).toBe(1);
+        const compile = holdPipelines(canvas.graphics);
+        vi.useFakeTimers({ toFake: ['setTimeout', 'clearTimeout'] });
+        set({ bounces: canvas.props.illumination.bounces + 1 });
+        expect(draw().drawn).toBe(0);
+        vi.advanceTimersByTime(MaxFrameHoldMs);
+        vi.useRealTimers();
+        expect(draw()).toEqual({ drawn: 1, skipped: 0 });
+        expect(canvas.accumulation?.done).toBe(0);
+        compile();
+        await settle();
+        expect(draw()).toEqual({ drawn: 1, skipped: 0 });
+        expect(canvas.accumulation?.done).toBe(1);
+      } finally {
+        plugin.dispose();
+      }
+    });
   });
 
   it('weighs an iteration by its rays', async () => {

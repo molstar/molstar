@@ -25,6 +25,8 @@
   stage): from reading, not profiled again.
 - A view needing more than all the room the store keeps for copies leaves some out for a frame; a group of copies
   dropped by a cull's first run alone may be drawn twice for a frame (suspected).
+- The surfaces a target was drawn by before its props now (`TargetLevels.before`) are kept while no view draws it, past
+  `lodNearMemory`: one set of them at most.
 - The copies counted by class (`readDrawnLevels`) are more than drawn where the index slots run out.
 - A tile set's sphere depends on whether its list's boundary was computed before: looser where not.
 - Marks and loci are the list before's while an untiled list's first order by tile is pending.
@@ -41,11 +43,8 @@
 - A list a page store refuses as it is added (rotations in a store without) leaves its pages' numbers taken.
 - The occluder pass takes 3 to 5 ms of GPU time in `isg_mature` and `yeast_atoms_3x3x3`, 0.3 in the full cell: unknown.
 - The arena's free pages read back stay short where pages are returned while a read is in flight.
-- `representation-support.ts` predicts the programs of a type's instances together, the renderables decide each by its
-  own (`InstanceStorageLimits`): a wrong prediction compiles at the first draw.
 - Lists of drawn copies grow to their need in up to three frames; an image renders four times at most for it, just
   enough in what was measured.
-- `tiles.test.ts`' camera cases wait by the real clock and fail in a large parallel run: fake timers.
 - With illumination a stereo view is drawn by its middle camera, and picked by an eye's that its frames do not update.
 - A stereo view's samples (multi-sampling) are jittered up and down alone: the eyes' shift replaces what a sample moves
   sideways (`camera/stereo.ts`, `projection[8]`).
@@ -74,6 +73,17 @@
 
 ## Levels of detail
 
+- A particle visual's instance grid keeps the bounds of its first geometry where that is made again with the placements
+  as they were: culled and switched by them (a volume's visual: `updateTransformData`, `levels-of-detail.md` §12).
+- A volume's values and levels in GPU buffers made again after its `customProperties` were disposed (a particle list
+  made anew, the view moved while its volumes load) are let go with the volume by the garbage collector, by nothing
+  before.
+- A volume's surface whose count is read back while an update runs that then fails, or that two canvases draw, is not
+  updated in the scene (of the other canvas) till the next update (`setObjectsChanged`, one listener; by reading).
+- An object made see-through in the middle of its representation's update (x-ray shading, an opacity below 1) is in no
+  frame till the update ends: its values say another pass, the scene's lists do not yet. With or without levels.
+- Dots of a volume drawn along an axis of its grid cover up to 3.6 times as much at their levels: measured along that
+  view they would be too small for all others.
 - Spacefill's instance grid keeps its cells as `sizeFactor` alone is raised (the object's sphere follows), till its
   geometry is made again: a copy can be culled at the view's edge while a part of its larger atoms is in view. Made
   again it would cost the geometry a step of the slider.
@@ -97,12 +107,12 @@
 - Band details: the sphere raster's off-store band by `lodAt` where impostors take `levelRangeFade`; off-store bands not
   clamped before the previous boundary (`LodView.getRange`); `cutMeshLodLevels` and `conformLodLevels` drop `fadeMode`,
   `fadeBy` and `overlap`; the Automatic Detail cartoon discards past 150 Å where its draws are not culled.
-- Band tests: a band's end checked only as positive; the target-levels settle loop on real timers; gaussian, molecular
-  and sites targets' band params, and levels drawn as their own objects off the store, untested.
+- Band tests: a band's end checked only as positive; gaussian, molecular and sites targets' band params, and levels
+  drawn as their own objects off the store, untested.
 - Regions by what is drawn for spheres' levels, and bands by each part's distance: full regions still.
 - The raster's buffers released as a scene shrinks, by a policy (budget, cooldown).
 - The first wait for a full cell's levels takes 6 to 9 s on the store, close up, of the 10 s `whenLevelsMade` waits
-  (`LevelsWaitMs`): on a busy machine it ends before they are made, and says so (false).
+  (`ImageWaitTimes`): on a busy machine it ends before they are made, and says so (false).
 - Lumps by depth against full detail: the headless harness reads no depth; SSIM and blurred luma stand in.
 - A colour by a data column a copy: one read every kind does.
 - No page on levels of detail in `apps/docs`.
@@ -181,6 +191,8 @@
   size (no size theme gives 0 unless told to).
 - Cyclic polymers' cartoons are held by made-up rings alone: no example has one. Of a ring of two residues the tube
   draws nothing where both are at one place (a strand, a tubular helix), the built mesh a disc.
+- Spheres, cylinders, lines, points and text set their color and layer varyings before `vModelPosition` (GLSL and WGSL):
+  a color grid or a layer's, sampled at the model position, would read it unset. Meshes alone get those now.
 
 ## Vertex arenas
 
@@ -217,9 +229,9 @@
 - Coarse models drawn with larger radii, at the model layer: a coarse-grained or Cα model's beads are drawn at an atom's
   radius (thin chains, beads apart). An offset or radius of its own for every surface and spacefill representation;
   where it is set (the model, the size theme, the representations' defaults) is open.
-- Caps (`solidInterior`) close up cost 1.2 ms a frame more off the store than on it (the full yeast cell): the
-  vertices', as the surface's own draw; why not found. XR eyes turned against each other are culled by one plane, a cap
-  only the second eye's near cuts missed; a Simularium list's particles out of their box not capped (from reading).
+- Caps (`solidInterior`): XR eyes turned against each other are culled by one near plane, out past both eyes' corners: a
+  cap one eye's near plane alone cuts is missed, either's; a Simularium list's particles out of their box not capped
+  (from reading).
 - Gaussian surfaces at the default quality near in the yeast cell: 31 to 37 ms of the CPU a frame turning.
 - Batches of units of 20 to 50 atoms at 0.4 to 0.5 Å may run short of bricks: extracted again.
 - Sites not quantized (mmCIF) are gathered on the CPU.
@@ -253,6 +265,9 @@
 - The prediction's near test on the store has less margin than an f32's error at large coordinates: a single sphere
   within 0.01 Å of the raster's near distance can be drawn by neither (in a model of the kernel 4 of 182,000 such at
   5,000 Å, 3,316 at 50,000 Å). Off the store the radius is padded.
+- A list's one target in levels, not culled on the GPU, is told by its programs not merged alone
+  (`getParticleTargetSignatures`), but drawn merged: they compile at its first draw. And surfaces made on the GPU are
+  told not merged too, which none draws.
 
 ## WebGPU backend
 
@@ -262,9 +277,6 @@
   them too (their vertices, indices and counts don't, `_spec/webgpu.md` §1).
 - A canvas texture a host takes itself and wraps (`wrapTarget`) before the context's first pass of a frame is not known
   as the canvas's: not saved by `setPreserveDrawingBuffer`.
-- The sphere raster's two pipelines take 1.3 to 1.5 s to compile, 0.7 to 0.9 without the branch of the farthest backs
-  (`uDepthBack`), which illumination alone draws; the finer levels of a pack that opens wait for them (0.5 s later, a
-  new Chrome profile). A pipeline of its own for the backs, compiled with illumination.
 
 ## Geometry export
 
@@ -343,25 +355,31 @@
 ## Canvas
 
 - The stats display (`canvas3d/helper/stats-display.ts`) is part of the canvas: an extension of its own in its place.
+- A commit holds the frames for all that compiles (`holdFramesWhileCompiling`, 200 ms at most), also for what is
+  requested ahead for a list's next layer: a large pack whose shaders are new is seen 0.3 s later for it (1.60, 1.30 s
+  without, WebGPU). To wait for what was added alone, the canvas has to know which pending work an added object needs.
+  Told by the order of the requests, frames lacked objects: one updated before the commit that adds it, and one added
+  without `prepareObjects`, whose program is requested for another before the commit. That way, too, a commit with
+  nothing to wait for lost its frame, surfaces made on demand and removals counted as added, and a new context counts
+  its work from 0. On WebGL2 `finalizeRequired` waits for every program, whatever the hold.
+- A commit while frames are held for new props, or one that changes the type of the color targets, starts no hold where
+  all its objects' programs are requested already (`commitScene`, `holdFramesUntilPrepared` without `inFlight`): once
+  the props' hold ends, an added object can be missing until they are ready (from reading).
+- A projection set by `camera.setState` alone, not by the props, prepares nothing: with illumination on, the first
+  frames may lack the trace (read in the code, not seen).
 
 ## Plugins on one context
 
 - A plugin disposed on a graphics context it shares leaves the surfaces of the representations still shown in their
-  arenas; deleted first, none.
+  arenas; deleted first, none. A representation is destroyed by the state's `removed` event alone
+  (`behavior/static/representation.ts`), not heard once the plugin is disposed.
 
 ## Tests
 
-- A worker crashes (access violation, `webgpu-scene-cells` named) in about half of the full WebGPU runs on Windows; not
-  reproduced by that file or by its worker's files alone.
-- `placed-webgpu.test.ts` (`struct/plugin`) times out in about half of the full WebGPU runs on Windows: the sequence
-  viewer's code not imported after 30 s; alone it passes.
-- Fourteen quick tests fail on Windows alone (`model`, `ui`, `struct`, `seq`, `scripts/workspace`, `apps/docs`,
-  `test-harness`), most for matching `/` in paths; `test-harness`'s `wait-for` by a real timer that takes longer there.
-- `webgpu-merged-arena-surfaces.test.ts` (`engine/headless`, "written alone as the object made of them") fails on a slow
-  machine: it reads the records issued after it waited for the GPU, and 250 ms at rest compact them (`ViewRestTimes`).
-  Shown by a wait of 400 ms. Copy the records before the reads (`draw`, `issued`).
-- `scripts/visual-tests.mjs`: a case whose shader fails fails every case after it on its page (74 for 5). Go on in a new
-  page, as after a case that stalled.
+- Six tests fail on Windows' software renderer (`pnpm test:native -- webgpu --software`) and pass on CI's: by its driver
+  `webgpu-ladder` (two popping sums, 0.01 over), `webgpu-partial-view` (one pixel for none), `webgpu-image-tiles`' bloom
+  (a line of 10 for 8) and `webgpu-motion-blur` (channels off by one); for want of the sphere raster
+  `webgpu-level-change`, which counts what it resolves.
 
 ## Splats that add light
 

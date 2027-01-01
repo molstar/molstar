@@ -242,6 +242,8 @@ export interface LayoutInput {
   readonly figure?: boolean;
   /** The page height a text of `height: fill` fills (`FrameInput.fillHeight`). */
   readonly fillHeight?: number;
+  /** The most the view may take of its host, px (`FrameInput.mostHeight`). */
+  readonly mostHeight?: number;
   /** A text's density (`FrameInput.textDensity`). */
   readonly textDensity?: 'regular' | 'compact';
   /** The rulers' numbering, the host's (`FrameInput.rulerNumbering`). */

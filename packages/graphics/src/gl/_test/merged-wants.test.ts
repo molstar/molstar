@@ -4,7 +4,7 @@
  * @author Alexander Rose <alexander.rose@weirdbyte.de>
  */
 
-import { afterAll, beforeAll, describe, expect, it } from 'vitest';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { ValueCell } from '@molstar/core/util';
 import { Mat4, Vec3, Vec4 } from '@molstar/core/math/linear-algebra';
 import { Frustum3D } from '@molstar/core/math/geometry/primitives/frustum3d';
@@ -87,13 +87,8 @@ describe('what a view wants of an object with a lod range', () => {
 });
 
 describe('what a view the GPU culled wants', () => {
-  const { byInstanceMs } = MergedWantsTimes;
-  beforeAll(() => {
-    MergedWantsTimes.byInstanceMs = 0;
-  });
-  afterAll(() => {
-    MergedWantsTimes.byInstanceMs = byInstanceMs;
-  });
+  beforeEach(() => void vi.useFakeTimers({ toFake: ['setTimeout', 'clearTimeout', 'performance', 'hrtime'] }));
+  afterEach(() => void vi.useRealTimers());
 
   /** an object culled on the GPU, a still view's lists kept till another is culled into the same buffer */
   function createCulled() {
@@ -140,8 +135,9 @@ describe('what a view the GPU culled wants', () => {
       compute,
       pending,
     } as unknown as MergedWantsHost);
-    /** a view of copies at `distance` culled */
-    const cull = (distance: number, kind: CullKind = 'frame') =>
+    /** a view of copies at `distance` culled, a while after the one before */
+    const cull = (distance: number, kind: CullKind = 'frame') => {
+      vi.advanceTimersByTime(MergedWantsTimes.byInstanceMs);
       teller.dispatchTold(kind, LodView(), () => {
         if (lists === `${distance},${kind}`) return true;
         lists = `${distance},${kind}`;
@@ -149,6 +145,7 @@ describe('what a view the GPU culled wants', () => {
         new Float32Array(buffer.words.buffer)[0] = distance;
         return true;
       });
+    };
     return {
       teller,
       told,

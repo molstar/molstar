@@ -108,9 +108,9 @@ export interface MergedWants {
 /**
  * The times a view's wants wait (ms): `byInstanceMs`, how often a moving view's wants are told by instance at most
  * (`MergedWants.byInstance`); `retellMs`, how long before a view not told is told again (`MergedWants.late`, by the
- * wants' owner). Shorter in a test that waits for them (and set back after it)
+ * wants' owner)
  */
-export const MergedWantsTimes = { byInstanceMs: 100, retellMs: 150 };
+export const MergedWantsTimes = { byInstanceMs: 100, retellMs: 150 } as const;
 
 /** What a merged renderable's wants (`createMergedWantsTeller`) read of it */
 export interface MergedWantsHost {

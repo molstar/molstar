@@ -80,6 +80,7 @@ export function preprocessShader(
   const stack: Conditional[] = [];
   const isActive = () => stack.length === 0 || stack[stack.length - 1].active;
 
+  const comment = { depth: 0 };
   const out: string[] = [];
   const lines = unrollLoops(source).split('\n');
   for (let i = 0; i < lines.length; ++i) {
@@ -87,7 +88,7 @@ export function preprocessShader(
     const lineNumber = i + 1;
     const m = line.match(reDirective);
     if (!m) {
-      if (isActive()) out.push(expandMacros ? expand(line, macros, new Set(), lineNumber) : line);
+      if (isActive()) out.push(expandMacros ? expandLine(line, macros, comment, lineNumber) : line);
       else if (keepLines) out.push('');
       continue;
     }
@@ -316,6 +317,44 @@ function applyBinary(op: string, a: number, b: number): number {
 //
 
 const reWord = /[A-Za-z_]\w*/g;
+
+/**
+ * Expands macros in the code of `line`, its comments as they are (`comment`: how many block comments are open, which nest
+ * in WGSL). Why: a define named in a comment would make two texts of one shader, compiled twice
+ */
+function expandLine(line: string, macros: Macros, comment: { depth: number }, lineNumber: number) {
+  if (comment.depth === 0 && !/\/[/*]/.test(line)) return expand(line, macros, new Set(), lineNumber);
+  // each comment kept by its number between two characters of no shader: a macro's arguments may hold one
+  const comments: string[] = [];
+  let code = '';
+  let index = 0;
+  while (index < line.length) {
+    if (comment.depth === 0) {
+      const next = line.slice(index).search(/\/[/*]/);
+      if (next < 0) {
+        code += line.slice(index);
+        break;
+      }
+      code += line.slice(index, index + next);
+      index += next;
+    }
+    const end = comment.depth === 0 && line[index + 1] === '/' ? line.length : skipBlockComment(line, index, comment);
+    code += `\uE000${comments.push(line.slice(index, end)) - 1}\uE001`;
+    index = end;
+  }
+  return expand(code, macros, new Set(), lineNumber).replace(/\uE000(\d+)\uE001/g, (_, i) => comments[+i]);
+}
+
+/** Where the block comment that is open at `from`, or begins there, ends in `line`: its length where it goes on */
+function skipBlockComment(line: string, from: number, comment: { depth: number }) {
+  const reDelimiter = /\/\*|\*\//g;
+  reDelimiter.lastIndex = from;
+  for (let m = reDelimiter.exec(line); m; m = reDelimiter.exec(line)) {
+    comment.depth += m[0] === '/*' ? 1 : -1;
+    if (comment.depth === 0) return reDelimiter.lastIndex;
+  }
+  return line.length;
+}
 
 /** Expands macros in `text`; `disabled` holds the macros being expanded (no recursion) */
 function expand(text: string, macros: Macros, disabled: ReadonlySet<string>, line: number): string {

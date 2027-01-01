@@ -85,9 +85,16 @@ function describeMiss(r: ObjectSignature, derived: readonly ObjectSignature[]) {
   return `${r.type}${r.merged ? ' merged' : ''}: ${best ? best.join('; ') : 'no derived signature of the kind'}`;
 }
 
-/** a new device each: the shape quick, the others medium */
-const Targets = [
+/** a new device each: the shape quick, the others medium; `params` of the representation, its defaults without */
+const Targets: { kind: string; tags: string[]; file: () => File; params?: {} }[] = [
   { kind: 'structure', tags: ['medium'], file: () => new File([readExample('1crn.cif')], '1crn.cif') },
+  // made on the GPU in levels, drawn by class, their band by each fragment (`dVaryingGroup`, `dIsoClasses`, `dLevelBand`)
+  {
+    kind: 'surface',
+    tags: ['medium'],
+    file: () => new File([readExample('1crn.cif')], '1crn.cif'),
+    params: { structure: { type: 'gaussian-surface', lodTolerance: 2, tryUseGpu: true }, lodFadeBy: 'fragment' },
+  },
   { kind: 'volume', tags: ['medium'], file: () => new File([ballDx(12)], 'ball.dx') },
   { kind: 'shape', tags: [], file: () => new File([CubeObj], 'cube.obj') },
 ];
@@ -105,7 +112,7 @@ async function createPlugin() {
 }
 
 /** RELION particles whose first target is `file`'s object, drawn as the target representation */
-async function addTargets(plugin: HeadlessPluginContext, file: File) {
+async function addTargets(plugin: HeadlessPluginContext, file: File, params: {} = {}) {
   const star = await plugin.builders.data.rawData({
     data: readExample('particles/relion-subtomo.star').toString(),
     label: 'star',
@@ -120,7 +127,7 @@ async function addTargets(plugin: HeadlessPluginContext, file: File) {
       ...PD.getDefaultValues(ParticleListWithTargets.definition.params!(undefined, plugin)),
       targets: [{ targetId, source: { name: 'file', params: { file: Asset.File(file), format: 'auto' } } }],
     } as any)
-    .apply(ParticlesRepresentation3D, { type: { name: 'target', params: {} } } as any)
+    .apply(ParticlesRepresentation3D, { type: { name: 'target', params } } as any)
     .commit();
 }
 
@@ -151,7 +158,7 @@ describe.skipIf(!WebGPU.module)('particle targets prepared while they build on W
           await pending.whenReady();
 
           canvas.resetPrecompileList();
-          await addTargets(plugin, target.file());
+          await addTargets(plugin, target.file(), target.params);
           await pending.whenReady();
           const before = pending.trackedCount;
           frame();

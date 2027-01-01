@@ -2,6 +2,7 @@
  * Copyright (c) 2026 mol* contributors, licensed under MIT, See LICENSE file for more info.
  *
  * @author David Sehnal <david.sehnal@gmail.com>
+ * @author Alexander Rose <alexander.rose@weirdbyte.de>
  */
 
 // The ties between two sheets (styles §9, in `packages/ui/core`): two rules of different sheets that can match one element, set one property to
@@ -452,12 +453,12 @@ export function sheetTies(packages = Packages) {
       .readdirSync(pkg.srcRoot, { recursive: true, withFileTypes: true })
       .filter((e) => e.isFile())
       .map((e) => path.join(e.parentPath, e.name))
-      .filter((f) => !/\/(?:_test|_stories)\//.test(f));
+      .filter((f) => !/\/(?:_test|_stories)\//.test(f.split(path.sep).join('/')));
     const classes = new Map();
     for (const f of all.filter((x) => x.endsWith('.css'))) {
       const { out, content } = compile(f, pkg);
       const css = content.slice(content.indexOf('`', content.indexOf('defineStyles(')) + 1, content.lastIndexOf('`'));
-      rules.push(...rulesOf(path.relative(pkg.srcRoot, f), css.replace(/\\([`\\$])/g, '$1')));
+      rules.push(...rulesOf(path.relative(pkg.srcRoot, f).split(path.sep).join('/'), css.replace(/\\([`\\$])/g, '$1')));
       classes.set(
         out,
         Object.fromEntries([...content.matchAll(/^ {2}'([^']+)': '([^']+)',$/gm)].map((m) => [m[1], m[2]])),

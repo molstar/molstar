@@ -1,0 +1,51 @@
+<!DOCTYPE html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>Where p53 breaks</title>
+    <link rel="icon" type="image/svg+xml" href="icon.svg" />
+    <link rel="stylesheet" href="style.css" />
+  </head>
+  <body>
+    <header>
+      <h1>Where p53 breaks</h1>
+      <p id="lead"></p>
+    </header>
+
+    <main>
+      <section class="data" aria-label="Positions">
+        <div id="filters" role="group" aria-label="Which positions"></div>
+        <figure class="plot">
+          <figcaption>
+            <b>Different amino acids seen at a position</b>
+            <span class="key"><i class="families"></i> some in Li-Fraumeni families</span>
+            <span class="key"><i class="others"></i> none there, mostly in tumors</span>
+          </figcaption>
+          <div id="plot"></div>
+        </figure>
+        <div class="list" tabindex="0" role="region" aria-label="The positions as a table">
+          <table>
+            <thead>
+              <tr>
+                <th><button type="button" data-by="n">Position</button></th>
+                <th><button type="button" data-by="dna">To the DNA</button></th>
+                <th><button type="button" data-by="seen">Changed to</button></th>
+              </tr>
+            </thead>
+            <tbody id="rows"></tbody>
+          </table>
+        </div>
+      </section>
+
+      <section class="structure" aria-label="Structure">
+        <div id="picture"></div>
+        <button type="button" id="all">Show all of it</button>
+        <aside id="card" aria-live="polite"></aside>
+      </section>
+    </main>
+
+    <footer id="sources"></footer>
+    <script type="module" src="app.js"></script>
+  </body>
+</html>

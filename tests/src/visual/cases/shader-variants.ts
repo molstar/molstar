@@ -39,7 +39,7 @@ import { type VisualTestCase } from '../framework/test-case.js';
 // kernels, and one for the coverage of every program (all sources, minutes per profile)
 
 /** The repository's files, as the visual suite's server serves them from its root */
-const readServedFile: ReadFile = async (path) => {
+export const readServedFile: ReadFile = async (path) => {
   const response = await fetch(`/${path}`);
   if (!response.ok) throw new Error(`'${path}': ${response.status}`);
   return response.text();
@@ -63,10 +63,12 @@ function hasEveryCapability(graphics: GraphicsContext) {
  * every program is recorded as it is compiled): the compilers' problems, and what `report` adds; a failure that stops
  * `compile` is reported with them
  */
-async function withVariantPlugin(
+export async function withVariantPlugin(
   profile: BackendProfile,
   compile: (plugin: PluginContext, record: CompileRecord) => Promise<void>,
   report: (graphics: GraphicsContext, record: CompileRecord) => string[] = () => [],
+  /** called with the context before it makes its passes */
+  onGraphics?: (graphics: GraphicsContext) => void,
 ) {
   const container = document.createElement('div');
   container.style.cssText = 'position: absolute; left: -10000px; width: 256px; height: 256px';
@@ -84,7 +86,10 @@ async function withVariantPlugin(
   try {
     await plugin.init();
     // before the context makes its passes (their programs compiled with it)
-    const context = await profile.createContext(canvas, plugin.managers.asset, (g) => (record = recordCompiles(g)));
+    const context = await profile.createContext(canvas, plugin.managers.asset, (g) => {
+      record = recordCompiles(g);
+      onGraphics?.(g);
+    });
     if (!context || !record) return [`no context of profile '${profile.id}'`];
     const { graphics } = context;
     await plugin.initViewerAsync(canvas, container, context);

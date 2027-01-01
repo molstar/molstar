@@ -146,6 +146,12 @@ export const PagedRegionRoomShare = 1 / 16;
  */
 export const PagedRegionMinRoom = 512;
 /**
+ * a cut region's room at first (`PagedCullView.cut`): this share of its level's or class's, at least so many. Why
+ * less: a plane cuts few of the copies in view, and a list of thousands of members has thousands of these regions
+ */
+export const PagedCutRegionShare = 1 / 8;
+export const PagedCutRegionMinRoom = 64;
+/**
  * the regions' rooms at first at most this many slots in all (64 MB, a slot its index and its fade): the shares scaled
  * down where more (each at least `PagedRegionMinRoom`), grown by what culls need. Why: a share of every instance
  * outgrew the device's buffer limit with many copies (the isg cell on a 16x16x16 grid, 1.9 G instances: a sixteenth at
@@ -365,6 +371,11 @@ const PagedCullUniforms = {
    * a copy of a stage of a class (`StageClassShift`) into its object's region of its level and class
    */
   uClassBase: UniformSpec('i'),
+  /**
+   * the cut regions' first (after the class regions'; the region count where there are none): the levels' and the
+   * class regions once more, a copy that the near plane or a clip object cuts into them too (`PagedCullView.cut`)
+   */
+  uCutBase: UniformSpec('i'),
   /** the tables' member rows (a vec4 a member) and stage rows (two a row, `paged-stages.ts`) */
   uMemberRowsBase: UniformSpec('i'),
   uStageRowsBase: UniformSpec('i'),
@@ -475,6 +486,13 @@ export const PagedCullArgsSchema = {
   uClassWords: UniformSpec('i'),
   /** the class records' words: 4 (`drawIndirect`), 5 (`drawIndexedIndirect`: items by their shared indices) */
   uClassStride: UniformSpec('i'),
+  /**
+   * the cut copies' blocks of records from this one (-1 none), a level each, of the regions from `uCutBase`; their
+   * class records after the others (as many), of the class regions from `uCutClassRegion` (-1: none culled)
+   */
+  uCutBlock: UniformSpec('i'),
+  uCutBase: UniformSpec('i'),
+  uCutClassRegion: UniformSpec('i'),
   counts: StorageBufferSpec('u32', 'read'),
   bases: StorageBufferSpec('u32', 'read'),
   prior: StorageBufferSpec('u32', 'read'),
@@ -754,6 +772,11 @@ export interface PagedCullView {
    * after the ghost's; 0 or none: none
    */
   readonly classObjects?: number;
+  /**
+   * the copies that the near plane or a clip object may cut into regions of their own too (`uCutBase`): what a solid
+   * interior's caps draw
+   */
+  readonly cut?: boolean;
   /** the sphere raster's split (`MergedRasterParams`), with `rasterRegions` */
   readonly raster?: {
     readonly radius: number;
@@ -901,9 +924,11 @@ export interface PagedCuller {
   readonly rasterRoomMost: number;
   /**
    * regions: members times levels (at least one), the raster's, two a member the ghost's, then the class regions
-   * (`PagedCullView.classObjects`), as of the last cull
+   * (`PagedCullView.classObjects`) and the cut copies' (`PagedCullView.cut`), as of the last cull
    */
   readonly regionCount: number;
+  /** the cut copies' first region (the region count: none), as of the last cull */
+  readonly cutBase: number;
   /**
    * object `o`'s first class region (`PagedCullView.classObjects`: its levels' classes from there, `StoreClasses`
    * a level), as of the last cull
@@ -1073,6 +1098,7 @@ export function createPagedCuller(
     uRasterOrtho: ValueCell.create(0),
     uRasterBase: ValueCell.create(0),
     uClassBase: ValueCell.create(0),
+    uCutBase: ValueCell.create(0),
     uMemberRowsBase: ValueCell.create(0),
     uStageRowsBase: ValueCell.create(0),
     uMaxReach: ValueCell.create(0),
@@ -1237,7 +1263,7 @@ export function createPagedCuller(
    * per region the room a cull needed (`takeCursors`: half again its count where it overflowed, 0 none asked yet), of
    * the layout's shape `regionShape` (members, levels, raster, ghost: another, none kept); the rooms laid out
    * (`layoutBases`: `regionRooms`, their sum `indexTotal`, the raster regions' `rasterRoom`), `budgeted` where one is
-   * below its member's instances (the counts read back)
+   * below its member's instances or all are past the device's limit (the counts read back)
    */
   let regionWanted = new Float64Array(0);
   let regionShape = '';
@@ -1889,9 +1915,11 @@ export function createPagedCuller(
     const object = rows.stages[row * PagedStageRowWords + StageObject];
     return classBase + (object * levels + j) * StoreClasses + c;
   };
-  const layoutBases = (levels: number, raster: boolean, ghost: boolean, classRegions: number) => {
+  /** the indices' slots within the device's limit: an index and a fade each */
+  const maxIndexSlots = () => Math.floor(compute.maxStorageBufferSize / 8);
+  const layoutBases = (levels: number, raster: boolean, ghost: boolean, classRegions: number, cut: boolean) => {
     const n = memberCount;
-    const shape = `${n},${levels},${raster},${ghost},${classRegions}`;
+    const shape = `${n},${levels},${raster},${ghost},${classRegions},${cut}`;
     if (shape !== regionShape) {
       regionShape = shape;
       regionWanted = new Float64Array(regionCount);
@@ -1903,6 +1931,7 @@ export function createPagedCuller(
     const rasterBase = n * levels;
     const ghostBase = rasterBase + (raster ? levels * n : 0);
     const classBase = ghostBase + (ghost ? 2 * n : 0);
+    const cutBase = classBase + classRegions;
     const rooms = new Uint32Array(count);
     const firsts = new Uint32Array(count);
     const classed = new Uint8Array(count);
@@ -1937,7 +1966,7 @@ export function createPagedCuller(
         const start = Math.min(all, Math.max(PagedRegionMinRoom, Math.ceil(all * share)));
         room = Math.min(all, Math.max(start, regionWanted[r]));
         const c = rows && r < rasterBase ? getClassRegion(rows, m, r % levels, levels, classBase) : -1;
-        if (c >= 0 && c < regionCount) {
+        if (c >= 0 && c < cutBase) {
           // drawn by class: its copies in its class's region, its own one slot (its count read as its wants', the
           // args' record of no indices)
           classStart[c - classBase] += room;
@@ -1945,6 +1974,14 @@ export function createPagedCuller(
           classed[r] = 1;
           room = 1;
         } else if (room < all) budgeted = true;
+      } else if (r >= cutBase) {
+        // a share of its level's or class's: the few a plane cuts
+        const k = r - cutBase;
+        const of = k < rasterBase ? k : classBase + k - rasterBase;
+        const all = k >= rasterBase ? classAll[k - rasterBase] : classed[of] ? 0 : memberCounts[memberOf(of)];
+        const start = Math.max(PagedCutRegionMinRoom, Math.ceil(rooms[of] * PagedCutRegionShare));
+        room = regionRoomShare < 1 ? Math.min(all, Math.max(start, regionWanted[r])) : all;
+        if (room < all) budgeted = true;
       } else {
         const k = r - classBase;
         const all = classAll[k];
@@ -1961,6 +1998,9 @@ export function createPagedCuller(
       laid[count * 2 + r] = classed[r];
       sum += room;
     }
+    // past the device's limit in all, though each has room for every instance: laid out again by what is drawn, as one
+    // without. Why: the last regions have no slots else, whatever is drawn (the cut copies': their caps left out)
+    if (sum > maxIndexSlots()) budgeted = true;
     regionRooms = rooms;
     regionClassed = classed;
     indexTotal = sum;
@@ -2512,8 +2552,12 @@ export function createPagedCuller(
       const classRegions = (view.classObjects ?? 0) * levels * StoreClasses;
       classLevels = levels;
       const classBase = memberCount * levels + rasterRegions + (ghost ? 2 * memberCount : 0);
-      regionCount = classBase + classRegions;
+      const cut = !!view.cut;
+      // the cut copies' after them (`uCutBase`)
+      const cutBase = classBase + classRegions;
+      regionCount = cutBase + (cut ? memberCount * levels + classRegions : 0);
       ValueCell.updateIfChanged(uniforms.uClassBase, classBase);
+      ValueCell.updateIfChanged(uniforms.uCutBase, cutBase);
       ValueCell.updateIfChanged(uniforms.uGhost, ghost ? 1 : 0);
       ValueCell.updateIfChanged(uniforms.uGhostBase, memberCount * levels + rasterRegions);
       ValueCell.updateIfChanged(uniforms.uMemberCount, memberCount);
@@ -2556,16 +2600,16 @@ export function createPagedCuller(
       ValueCell.updateIfChanged(uniforms.uRegionCount, regionCount);
       ValueCell.updateIfChanged(uniforms.uFirstsBase, 0);
       ValueCell.updateIfChanged(uniforms.uRoomsBase, regionCount * 2);
-      layoutBases(levels, raster, ghost, classRegions);
+      layoutBases(levels, raster, ghost, classRegions, cut);
       // the slots a frame past the rooms is laid out in: an instance's (two levels' where it may be in a band, its
-      // ghost's) and a classed row's one, over both phases, the first's with its slack
-      const most = instanceTotal * ((levels > 1 ? 2 : 1) + (ghost ? 1 : 0)) + regionCount;
+      // ghost's, once more where it is cut) and a classed row's one, over both phases, the first's with its slack
+      const most = instanceTotal * ((levels > 1 ? 2 : 1) * (cut ? 2 : 1) + (ghost ? 1 : 0)) + regionCount;
       relayoutRoom = budgeted ? Math.min(relayoutSlots, Math.ceil(most * (1 + PagedRelayoutSlack))) : 0;
       // the indices: the regions' rooms (`layoutBases`); within the device's limit (the slots past it not written,
       // their regions' counts cut)
       // and after them a fade a slot (\`vLevelFade\`: a band's): the room half the buffer, as the draws find the fades
       // (\`arrayLength\` over two)
-      const maxSlots = Math.floor(compute.maxStorageBufferSize / 8);
+      const maxSlots = maxIndexSlots();
       ensure(indices, Math.min(Math.max(1, indexTotal + relayoutRoom), maxSlots) * 8);
       indexRoom = Math.min(Math.floor(indices.ref.value.byteLength / 8), maxSlots);
       ValueCell.updateIfChanged(uniforms.uIndexRoom, indexRoom);
@@ -2738,7 +2782,10 @@ export function createPagedCuller(
     },
     classRegion: (o) => uniforms.uClassBase.ref.value + o * classLevels * StoreClasses,
     get classRegions() {
-      return regionCount - uniforms.uClassBase.ref.value;
+      return uniforms.uCutBase.ref.value - uniforms.uClassBase.ref.value;
+    },
+    get cutBase() {
+      return uniforms.uCutBase.ref.value;
     },
     get memberCount() {
       return memberCount;

@@ -15,6 +15,7 @@ import { importsFrom } from './imports.mjs';
 import { checkImportGraph } from './import-graph.mjs';
 import { checkMigrationRecords } from './migration-records.mjs';
 import { packageManifestPaths } from './manifest-paths.mjs';
+import { staleOutputs } from './stale-outputs.mjs';
 
 const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '../..');
 const inventory = JSON.parse(fs.readFileSync(path.join(root, 'scripts/workspace/inventory.json'), 'utf8'));
@@ -132,7 +133,15 @@ for (const pkg of publicPackages) {
       const reported = new Set(tsx.map((found) => found.key));
       // a bundle for a CDN (`build/`) is the app build's, after this: the pack reads it (`pack.mjs`)
       const own = Object.entries(manifest.exports ?? {}).filter(([, target]) => target !== './build/*');
-      for (const [key, value] of Object.entries(expandExports(Object.fromEntries(own), files))) {
+      const stale = fromSource ? [] : staleOutputs(dir);
+      if (stale.length)
+        errors.push(
+          `${pkg.name}: ${relative(stale).join(', ')}: built from sources that are gone, and would be published: run pnpm clean:stale`,
+        );
+      // (said above, not again as exports that do not resolve)
+      const gone = new Set(relative(stale));
+      const there = files.filter((file) => !gone.has(file));
+      for (const [key, value] of Object.entries(expandExports(Object.fromEntries(own), there))) {
         if (reported.has(key)) continue;
         for (const target of exportTargets(value)) validateExport(pkg, key, target, fromSource);
       }
@@ -200,6 +209,8 @@ for (const [file, pkg] of sourceFiles) {
         errors.push(`${pkg.name}: missing direct dependency on ${dependency.name} (${specifier} in ${rel})`);
       graph.get(pkg.name)?.add(dependency.name);
     } else if (!dependency && !specifier.startsWith('node:') && !ts.isExternalModuleNameRelative(specifier)) {
+      // A module that the package's own Vite plugin makes; none goes out in a published package.
+      if (specifier.startsWith('virtual:') && pkg.private) continue;
       // Astro's virtual modules (`astro:content`, ...) come from the `astro` package.
       const name = specifier.startsWith('astro:') ? 'astro' : packageName(specifier);
       if (builtinModules.includes(name) || builtinModules.includes(`node:${name}`) || name.startsWith('#')) continue;

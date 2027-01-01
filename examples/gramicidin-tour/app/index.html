@@ -1,0 +1,40 @@
+<!DOCTYPE html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>A tunnel made of two</title>
+    <link rel="icon" type="image/svg+xml" href="icon.svg" />
+    <link rel="stylesheet" href="style.css" />
+    <!-- The scene and the files it reads, then Mol*: no network is needed -->
+    <script src="data/files.js"></script>
+    <script defer src="molstar/molstar-view.light.global.js"></script>
+    <script defer src="app.js"></script>
+  </head>
+  <body>
+    <div class="stage">
+      <div id="picture"></div>
+      <div id="chain" role="group" aria-label="The amino acids of both molecules, from one end of the tunnel to the other"></div>
+      <button type="button" id="back" hidden>Back to how it was</button>
+    </div>
+
+    <main>
+      <h1>A tunnel made of two</h1>
+      <section aria-live="polite">
+        <h2 id="name"></h2>
+        <p id="text"></p>
+      </section>
+    </main>
+
+    <nav id="steps" aria-label="Steps"></nav>
+
+    <footer>
+      Structure: <a href="https://www.rcsb.org/structure/1GRM">PDB 1GRM</a>, the first of its five models; how the two lie:
+      <a href="https://doi.org/10.1016/0014-5793(85)80702-X">Arseniev et al. 1985</a>. The coil and its mirror images:
+      <a href="https://doi.org/10.1073/pnas.68.3.672">Urry 1971</a>. Ions in single file:
+      <a href="https://doi.org/10.1007/BF01875422">Finkelstein and Andersen 1981</a>. How the two meet and part:
+      <a href="https://doi.org/10.1126/science.1700867">O’Connell et al. 1990</a>. From a soil bacterium:
+      <a href="https://doi.org/10.1084/jem.70.1.1">Dubos 1939</a>.
+    </footer>
+  </body>
+</html>

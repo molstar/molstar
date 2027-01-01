@@ -46,7 +46,10 @@ import type { WebGPUContext } from '@molstar/graphics/gl/webgpu/context';
 import { Visual } from '@molstar/graphics/repr/visual';
 import type { Theme } from '@molstar/graphics/theme/theme';
 import { WebGPU } from './webgpu-module.js';
+import { watchPoseSets } from './pose-set-stats.js';
+import { watchRasterPixels } from './raster-pixels.js';
 import { createWebGPUPlugin } from './webgpu-plugin.js';
+import { stepClock } from './step-clock.js';
 
 const Size = 64;
 
@@ -81,7 +84,8 @@ const ofPart = ({ color, size }: Theme): Theme => ({
 async function trimAfter(change: () => unknown) {
   Object.assign(PoseSetLimits, { trimBytes: 1, trimIdleMs: 0 });
   await change();
-  await new Promise((resolve) => setTimeout(resolve, 5));
+  // its timer's turn, set before this one
+  await new Promise((resolve) => setTimeout(resolve, 0));
 }
 
 /** a list of `count` particles and parts of it: ranges and picks, one of them twice, one with a matrix */
@@ -116,6 +120,7 @@ function createParts(count: number, seed: number) {
 describe.skipIf(!WebGPU.module)('poses held once by the objects that place the same', () => {
   it('keeps the poses, numbers and rows of each object through what the others take and let go', async () => {
     const plugin = await createWebGPUPlugin(DefaultPluginSpec(), { width: 16, height: 16 });
+    const clock = stepClock();
     try {
       await plugin.init();
       const graphics = plugin.canvas3d!.graphics as WebGPUContext;
@@ -134,7 +139,7 @@ describe.skipIf(!WebGPU.module)('poses held once by the objects that place the s
           },
         },
       });
-      // small sets made smaller too, between the steps, and few blocks: made again for more
+      // small sets made smaller too, a turn later, and few blocks: made again for more
       Object.assign(PoseSetLimits, { trimBytes: 1, blocks: 1, trimIdleMs: 0 });
 
       const expander = createCulledPoseExpander(graphics.compute!);
@@ -219,7 +224,7 @@ describe.skipIf(!WebGPU.module)('poses held once by the objects that place the s
         }
         users[random(users.length)].hold(next);
         // the sets half free made smaller before what is read, or while it is
-        if (step % 2 === 0) await new Promise((resolve) => setTimeout(resolve, 2));
+        if (step % 2 === 0) await clock.pass(0);
         for (const u of users) await u.check();
 
         const stats = getPoseSetStats(compute);
@@ -248,6 +253,7 @@ describe.skipIf(!WebGPU.module)('poses held once by the objects that place the s
       expect(graphics.takeErrors()).toEqual([]);
     } finally {
       plugin.dispose();
+      await clock.stop();
     }
   }, 60_000);
 
@@ -256,6 +262,7 @@ describe.skipIf(!WebGPU.module)('poses held once by the objects that place the s
     try {
       await plugin.init();
       const compute = plugin.canvas3d!.graphics.compute!;
+      const getPoseSets = watchPoseSets(compute);
       const expander = createCulledPoseExpander(compute);
       const runWriter = createU32RunWriter(compute);
       const create = () => createPoseHolder(compute, { expander, runWriter, dispatchItems, onMove: () => {} });
@@ -273,7 +280,7 @@ describe.skipIf(!WebGPU.module)('poses held once by the objects that place the s
         positions.forEach((v, i) => (positions[i] = v + 1));
         const next = ofSource({});
         for (const holder of holders) expect(holder.hold(next)).toBe(true);
-        expect(getPoseSetStats(compute)).toMatchObject([{ holders: 2, parts: parts.length }]);
+        expect(getPoseSets()).toMatchObject([{ holders: 2, parts: parts.length }]);
         const poses = await Promise.all(holders.map(read));
         expect(poses[0]).toEqual(poses[1]);
         expect(poses[0]).not.toEqual(last);
@@ -326,7 +333,7 @@ describe.skipIf(!WebGPU.module)('poses held once by the objects that place the s
   // the grids built for it; the sphere raster; changed in frames of a host, whose commands run after all that is written
   it.for(['gpu', 'cpu', 'raster', 'host'] as const)(
     'draws as objects of poses of their own (%s)',
-    { timeout: 60_000 },
+    { tags: ['medium'], timeout: 60_000 },
     async (mode) => {
       const plugin = await createWebGPUPlugin(DefaultPluginSpec(), { width: Size, height: Size });
       try {
@@ -334,6 +341,9 @@ describe.skipIf(!WebGPU.module)('poses held once by the objects that place the s
         const graphics = plugin.canvas3d!.graphics as WebGPUContext;
         if (mode === 'raster' && !graphics.capabilities.atomicMinMax64) return;
         const compute = graphics.compute!;
+        const getPoseSets = watchPoseSets(compute);
+        const written = watchRasterPixels(graphics);
+        onTestFinished(() => written.stop());
         // cells of a copy each, where the first object to have it put it: the others' spheres are elsewhere
         MergedCullerLimits.sceneCellInstances = 1;
         const copies = 6;
@@ -444,7 +454,10 @@ describe.skipIf(!WebGPU.module)('poses held once by the objects that place the s
             for (let i = 0; i < 40; ++i) {
               const tracked = graphics.resources.pending.trackedCount;
               const pixels = await draw();
-              if (i > 4 && graphics.resources.pending.trackedCount === tracked) return pixels;
+              if (i > 4 && graphics.resources.pending.trackedCount === tracked) {
+                expect((await written.count()) > 0).toBe(mode === 'raster');
+                return pixels;
+              }
             }
             throw new Error('the frame keeps starting work');
           };
@@ -484,7 +497,7 @@ describe.skipIf(!WebGPU.module)('poses held once by the objects that place the s
         let center = Vec3();
         let radius = 0;
         const compare = async (sets: object[], added = false) => {
-          expect(getPoseSetStats(compute)).toMatchObject(sets);
+          expect(getPoseSets()).toMatchObject(sets);
           const again = await sides[0].inSide(() => sides[0].draw(true));
           const first = await sides[0].inSide(() => sides[0].draw());
           const [shared, own] = [await sides[0].inSide(sides[0].frame), await sides[1].inSide(sides[1].frame)];
@@ -561,7 +574,7 @@ describe.skipIf(!WebGPU.module)('poses held once by the objects that place the s
         await trimAfter(() => remove('h'));
         await compare([{ holders: 1, parts: 1, used: n - 7, capacity: n - 4 }]);
         await remove('i');
-        expect(getPoseSetStats(compute)).toEqual([]);
+        expect(getPoseSets()).toEqual([]);
         target.destroy();
         renderer.dispose();
         expect(graphics.takeErrors()).toEqual([]);
@@ -573,11 +586,15 @@ describe.skipIf(!WebGPU.module)('poses held once by the objects that place the s
 
   // marked copies, and the caps while the CPU culls, by lists of the instances found on the CPU, not by what the cull
   // wrote
-  it('draws the caps and the marked copies of an object among others of its poses as alone', async () => {
+  it('draws the caps and the marked copies of an object among others of its poses as alone', {
+    tags: ['medium'],
+    timeout: 60_000,
+  }, async () => {
     const plugin = await createWebGPUPlugin(DefaultPluginSpec(), { width: Size, height: Size });
     try {
       await plugin.init();
       const graphics = plugin.canvas3d!.graphics as WebGPUContext;
+      const getPoseSets = watchPoseSets(graphics.compute!);
       const copies = 11;
       // five rows of copies
       const positions = Float32Array.from({ length: 5 * copies * 3 }, (_, v) => {
@@ -612,7 +629,7 @@ describe.skipIf(!WebGPU.module)('poses held once by the objects that place the s
         return { members, object: createMergedRenderObject(members, { gpuCulling: true }) };
       };
 
-      /** `prepared`: culled on the GPU, else on the CPU */
+      /** `prepared`: the view culled on the GPU for them, else not: nothing drawn of them, their marks alone */
       const draw = async (others: boolean, drawLists: boolean, prepared: boolean) => {
         const scene = Scene.create(graphics);
         onTestFinished(() => scene.clear());
@@ -624,7 +641,7 @@ describe.skipIf(!WebGPU.module)('poses held once by the objects that place the s
         const { members, object } = createObject([2, 1]);
         scene.add(object);
         scene.commit();
-        expect(getPoseSetStats(graphics.compute!)).toMatchObject([{ holders: others ? 2 : 1, parts: others ? 5 : 2 }]);
+        expect(getPoseSets()).toMatchObject([{ holders: others ? 2 : 1, parts: others ? 5 : 2 }]);
         const camera = new Camera();
         Viewport.set(camera.viewport, 0, 0, Size, Size);
         // the near plane through the spheres
@@ -678,14 +695,14 @@ describe.skipIf(!WebGPU.module)('poses held once by the objects that place the s
             scene.remove(other);
             scene.commit();
           });
-          expect(getPoseSetStats(graphics.compute!)).toMatchObject([{ holders: 1, capacity: 2 * copies + 2 }]);
+          expect(getPoseSets()).toMatchObject([{ holders: 1, capacity: 2 * copies + 2 }]);
           expect(await drawAgain(renderOpaque)).toEqual(marked);
           expect(await drawAgain(renderMask)).toEqual(mask);
         }
         scene.clear();
         renderer.dispose();
         renderTarget.destroy();
-        expect(getPoseSetStats(graphics.compute!)).toEqual([]);
+        expect(getPoseSets()).toEqual([]);
         return [capped, mask, marked];
       };
       for (const [drawLists, prepared] of [
@@ -695,13 +712,15 @@ describe.skipIf(!WebGPU.module)('poses held once by the objects that place the s
         [true, false],
       ]) {
         const alone = await draw(false, drawLists, prepared);
-        for (const image of alone) expect(new Set(image).size).toBeGreaterThan(1);
-        expect(alone[2]).not.toEqual(alone[0]);
+        // the caps with what they are of, not alone
+        const isDrawn = (image: number[]) => image.some((v, i) => i % 4 < 3 && v > 0);
+        expect(alone.map(isDrawn)).toEqual([prepared, true, prepared]);
+        if (prepared) expect(alone[2]).not.toEqual(alone[0]);
         expect(await draw(true, drawLists, prepared)).toEqual(alone);
       }
       expect(graphics.takeErrors()).toEqual([]);
     } finally {
       plugin.dispose();
     }
-  }, 60_000);
+  });
 });

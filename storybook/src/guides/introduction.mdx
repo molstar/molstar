@@ -1,0 +1,56 @@
+import { Meta } from '@storybook/addon-docs/blocks';
+
+<Meta title="Build with Mol*/Introduction" />
+
+# Build with Mol\*
+
+Mol\* can be a link you send, a viewer in your page, or a page of your own in which a molecule is one part. This section
+is about making these. You need no knowledge of Mol\*'s insides, and you need not write the code yourself: most guides
+show what we asked an AI agent, what it made, and what we asked it to change.
+
+## What do you want to make?
+
+| You want                                                                     | Start with                                                                                                                                                                                    |
+| ---------------------------------------------------------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| people to explore structures by themselves, with every tool                  | [The standard viewer](?path=/story/build-with-mol-the-standard-viewer--guide)                                                                                                                 |
+| a page that says one thing about a molecule, with a few controls of your own | [An app of your own around a molecule](?path=/story/build-with-mol-making-an-app-an-app-of-your-own-around-a-molecule--guide)                                                                 |
+| to set a scene up by hand, and make a page of it                             | [From the viewer to an app](?path=/story/build-with-mol-making-an-app-from-the-viewer-to-an-app--guide)                                                                                       |
+| to explain something step by step                                            | [A lesson about vitamin A, one request at a time](?path=/story/build-with-mol-making-an-app-a-lesson-about-vitamin-a-one-request-at-a-time--guide)                                            |
+| slides for a talk, with molecules among charts and drawings                  | [A presentation with live molecules](?path=/story/build-with-mol-making-an-app-a-presentation-with-live-molecules--guide)                                                                     |
+| a table, a genome or tracks of your own next to the structure                | [Your own data beside a structure](?path=/story/build-with-mol-making-an-app-your-own-data-beside-a-structure--guide)                                                                         |
+| several molecules compared: drawn, aligned, superposed                       | [Comparing six antibody formats](?path=/story/build-with-mol-making-an-app-comparing-six-antibody-formats--guide)                                                                             |
+| to send a page to a colleague, or put it on the web                          | [Send it, or put it on the web](?path=/story/build-with-mol-publishing-send-it-or-put-it-on-the-web--guide)                                                                                   |
+| a page that loads fast                                                       | [A page that opens fast](?path=/story/build-with-mol-publishing-a-page-that-opens-fast--guide)                                                                                                |
+| a page to change instead of an empty one                                     | the templates: [Places in a protein](?path=/story/build-with-mol-templates-places-in-a-protein--example), [A story in steps](?path=/story/build-with-mol-templates-a-story-in-steps--example) |
+
+If you are not sure, take the standard viewer. It is there already, and you will soon see what you would rather have
+different.
+
+## What the pages are made of
+
+- **[Struct\*](?path=/docs/struct-viewer-docs-introduction--docs)** shows structures. As the standard viewer it brings
+  its panels; in a page of your own it can be the picture alone.
+- **[Seq\*](?path=/docs/seq-docs-introduction--docs)** shows sequences, alignments and genomes, by itself or linked with
+  a structure.
+- **`molstar`** is one file with the common things said briefly: show this, color that, look here. The guides with an
+  agent use it.
+- **`molstar-app`** is a command for you or your agent. It starts a page from a template, finds what Mol\* has for a
+  need, puts all that a page needs into a folder, a zip or one HTML file, and checks that it opens.
+
+They go together: a page can begin as the standard viewer and end as something of its own.
+
+## Working with an agent
+
+- **Say who the page is for, and what they should learn or do.** The agent can choose colors; it cannot guess that.
+- **Give it the data and the source**: the PDB entry, your table, the paper. Ask it to measure what it states in the
+  structure.
+- **Look, then correct.** The first result is a draft. Every guide has a few rounds of “this cannot be read” and “how do
+  I get back?”, and yours will too. Look on a phone, and in the dark.
+
+A sentence to begin with:
+
+> Read https://molstar.org/docs/v6/start/in-a-page/ and run `npx @molstar/app-cli --help`. Then make a page that shows …
+> to …
+
+Mol\* 6 is in development. Its packages are not on npm yet, so the commands and the links to files here work once the
+first of them is published; names may still change.

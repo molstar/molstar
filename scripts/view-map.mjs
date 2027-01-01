@@ -15,8 +15,9 @@ import { resolveExport } from './workspace/exports.mjs';
 /** Left off the map: a name, or a start of names (`x*`), and why. */
 export const Left = {
   // of `molstar-view.js`
-  Parts: 'one of the two kinds of scene `createMount` takes, said above the map',
+  Parts: 'one of the kinds of scene `createMount` takes, said above the map',
   MolViewSpec: 'the same',
+  SavedSession: 'the same',
   Sequence: 'in `mount` already',
   version: 'nobody looks for it by a need',
   // commands
@@ -76,6 +77,7 @@ export const Left = {
   '@molstar/backgrounds-extension': 'a look of its own, found by its name',
   '@molstar/shader-backgrounds-extension': 'the same',
   '@molstar/screen-effects-extension': 'the same',
+  '@molstar/app-builder-extension': 'what `@molstar/app-cli` is made of',
   '@molstar/bond-orders-extension': 'a special case of bonds',
   '@molstar/debug-helpers-extension': 'for who works on Mol*',
   '@molstar/g3d-extension': 'a rare format, which an error names it for',

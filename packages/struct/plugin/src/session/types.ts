@@ -105,6 +105,7 @@ export interface SessionSaveArgs {
   form?: 'archive' | 'tree';
   include?: readonly SessionLevel[];
   to?: 'file' | 'storage';
+  /** Of the session and its file; none: the session has its story's (`plugin.models.snapshots.title`). */
   title?: string;
   /** A picture of the view in the file (v5's image): a PNG data URL the caller made (the Export view's, small). */
   thumbnail?: string;
@@ -138,6 +139,8 @@ export interface SessionOpenReport {
   readonly missing?: readonly MissingPart[];
   /** The session asks its story to play (v5's play on load): `session.open` plays it. */
   readonly playOnLoad?: boolean;
+  /** Its title: the story is called so once it is open. */
+  readonly title?: string;
 }
 
 /** `config.session` and `config.snapshot` (plugin › Configuration). */
