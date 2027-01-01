@@ -104,23 +104,29 @@ namespace Oklab {
     return out;
   }
 
-  /** The chroma scaled down (hue and lightness kept) until the color is in gamut: a bisection, 16 steps. */
+  /**
+   * The chroma scaled down (hue and lightness kept) until the color is in gamut: a bisection, 16 steps. `out` may be
+   * `lab`.
+   */
   export function clampChroma(out: Oklab, lab: Oklab): Oklab {
+    // read before `out` is written: every step scales the input's chroma
+    const a = lab[1];
+    const b = lab[2];
     out[0] = Math.max(0, Math.min(1, lab[0]));
-    out[1] = lab[1];
-    out[2] = lab[2];
+    out[1] = a;
+    out[2] = b;
     if (inGamut(out)) return out;
     let lo = 0;
     let hi = 1;
     for (let i = 0; i < 16; i++) {
       const k = (lo + hi) / 2;
-      out[1] = lab[1] * k;
-      out[2] = lab[2] * k;
+      out[1] = a * k;
+      out[2] = b * k;
       if (inGamut(out)) lo = k;
       else hi = k;
     }
-    out[1] = lab[1] * lo;
-    out[2] = lab[2] * lo;
+    out[1] = a * lo;
+    out[2] = b * lo;
     return out;
   }
 

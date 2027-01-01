@@ -62,6 +62,25 @@ describe('oklab', () => {
     const saturated = Oklab.withLightness(Color(0x00ff00), 0.2);
     expect(Oklab.inGamut(Oklab.fromColor(Oklab.zero(), saturated))).toBe(true);
   });
+
+  it('clamps chroma to the gamut’s edge, the same in place as into another array', () => {
+    for (const [l, chroma, hue] of [
+      [0.56, 0.14, 55],
+      [0.3, 0.3, 145],
+      [0.8, 0.35, 265],
+    ]) {
+      const h = (hue * Math.PI) / 180;
+      const lab = Oklab.create(l, chroma * Math.cos(h), chroma * Math.sin(h));
+      expect(Oklab.inGamut(lab)).toBe(false);
+      const clamped = Oklab.clampChroma(Oklab.zero(), lab);
+      const inPlace = Oklab.create(lab[0], lab[1], lab[2]);
+      expect(Oklab.clampChroma(inPlace, inPlace)).toEqual(clamped);
+      // just enough: in gamut, and a little more chroma is not
+      expect(Oklab.inGamut(clamped)).toBe(true);
+      expect(Oklab.inGamut(Oklab.create(l, clamped[1] * 1.01, clamped[2] * 1.01))).toBe(false);
+      expect(Math.atan2(clamped[2], clamped[1])).toBeCloseTo(Math.atan2(lab[2], lab[1]), 6);
+    }
+  });
 });
 
 describe('color vision', () => {
