@@ -265,6 +265,8 @@ export async function pdbToMmCif(pdb: PdbFile): Promise<CifFrame> {
   const atom_site = getAtomSite(atomSite, labelAsymIdHelper, { seqresMap });
   if (variant === 'pdb') delete atom_site.partial_charge;
 
+  // REMARK 350 lists author chain IDs, whereas pdbx_struct_assembly_gen.asym_id_list
+  // references label_asym_id; expand any chain split at TER records (e.g. A -> A, A_1).
   if (authToLabelAsymIds) {
     for (let i = 0; i < helperCategories.length; i++) {
       if (helperCategories[i].name === 'pdbx_struct_assembly_gen') {

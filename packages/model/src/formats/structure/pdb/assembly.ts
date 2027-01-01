@@ -23,7 +23,7 @@ export function parseCryst1(id: string, record: string): CifCategory[] {
   // 56 - 66       LString        Space group
   // 67 - 70       Integer        Z value
 
-  const get = (s: number, l: number) => (record.substr(s, l) || '').trim();
+  const get = (s: number, l: number) => record.substring(s, s + l).trim();
 
   const cell: CifCategory.Fields<mmCIF_Schema['cell']> = {
     entry_id: CifField.ofString(id),
@@ -68,17 +68,17 @@ export function parseRemark350(lines: Tokens, lineStart: number, lineEnd: number
   const getLine = (n: number) => lines.data.substring(lines.indices[2 * n], lines.indices[2 * n + 1]);
   for (let i = lineStart; i < lineEnd; i++) {
     let line = getLine(i);
-    if (line.substr(11, 12) === 'BIOMOLECULE:') {
-      const id = line.substr(23).trim();
+    if (line.substring(11, 23) === 'BIOMOLECULE:') {
+      const id = line.substring(23).trim();
       let details = `Biomolecule ${id}`;
       line = getLine(i + 1);
-      if (line.substr(11, 30) !== 'APPLY THE FOLLOWING TO CHAINS:') {
+      if (line.substring(11, 41) !== 'APPLY THE FOLLOWING TO CHAINS:') {
         i++;
-        details = line.substr(11).trim();
+        details = line.substring(11).trim();
       }
       current = PdbAssembly(id, details);
       assemblies.push(current);
-    } else if (line.substr(13, 5) === 'BIOMT') {
+    } else if (line.substring(13, 18) === 'BIOMT') {
       const biomt = line.split(/\s+/);
       const row = parseInt(line[18]) - 1;
 
@@ -92,20 +92,20 @@ export function parseRemark350(lines: Tokens, lineStart: number, lineEnd: number
       Mat4.setValue(matrix!, row, 2, parseFloat(biomt[6]));
       Mat4.setValue(matrix!, row, 3, parseFloat(biomt[7]));
     } else if (
-      line.substr(11, 30) === 'APPLY THE FOLLOWING TO CHAINS:' ||
-      line.substr(11, 30) === '                   AND CHAINS:'
+      line.substring(11, 41) === 'APPLY THE FOLLOWING TO CHAINS:' ||
+      line.substring(11, 41) === '                   AND CHAINS:'
     ) {
-      if (line.substr(11, 5) === 'APPLY') {
+      if (line.substring(11, 16) === 'APPLY') {
         group = { chains: [], operators: [] };
         current!.groups.push(group);
       }
 
-      const chainList = line.substr(41, 30).split(',');
+      const chainList = line.substring(41, 71).split(',');
       for (let j = 0, jl = chainList.length; j < jl; ++j) {
         const c = chainList[j].trim();
         if (c) group!.chains.push(c);
       }
-    } else if (line.substr(11, 33) === 'APPLYING THE FOLLOWING TO CHAINS:') {
+    } else if (line.substring(11, 44) === 'APPLYING THE FOLLOWING TO CHAINS:') {
       // variant in older PDB format version
       current = PdbAssembly(`${asmId}`, `Biomolecule ${asmId}`);
       assemblies.push(current);
@@ -117,7 +117,7 @@ export function parseRemark350(lines: Tokens, lineStart: number, lineEnd: number
       i++;
       line = getLine(i);
 
-      const chainList = line.substr(11, 69).split(',');
+      const chainList = line.substring(11, 80).split(',');
       for (let j = 0, jl = chainList.length; j < jl; ++j) {
         const c = chainList[j].trim();
         if (c) group!.chains.push(c);
