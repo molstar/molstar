@@ -9,7 +9,8 @@ import { ParamDefinition as PD } from '@molstar/core/util/param-definition';
 import { Vec2, Vec3, Mat4 } from '@molstar/core/math/linear-algebra';
 import { Box3D } from '@molstar/core/math/geometry';
 import { Grid, Volume } from '@molstar/model/model/volume';
-import type { RuntimeContext } from '@molstar/core/task';
+import { type RuntimeContext, Task } from '@molstar/core/task';
+import { ValueCell } from '@molstar/core/util';
 import type { GraphicsContext } from '@molstar/graphics/gl/context';
 import { DirectVolume } from '@molstar/graphics/geo/geometry/direct-volume/direct-volume';
 import type { VisualContext } from '../visual.js';
@@ -20,15 +21,17 @@ import type { RepresentationContext, RepresentationParamsGetter } from '../repre
 import { type Loci, EmptyLoci } from '@molstar/model/model/loci';
 import type { PickingId } from '@molstar/graphics/geo/geometry/picking';
 import {
+  createCoarseGrid,
   createVolumeBrickRange,
   createVolumeCellLocationIterator,
   createVolumeTexture2d,
   eachVolumeLoci,
+  readVolumeBrickRange,
 } from './util.js';
 import type { Texture } from '@molstar/graphics/gl/texture';
 import { Interval } from '@molstar/core/data/int/interval';
 import { OrderedSet } from '@molstar/core/data/int/ordered-set';
-import { acquireGridTexture, type GridTexture } from './grid-texture.js';
+import { acquireGridTexture, type GridTexture, type GridTextureType, hasGridTexture } from './grid-texture.js';
 import { VolumeVisual } from './visual.js';
 import { clamp } from '@molstar/core/math/interpolate';
 import { getVolumeTexture2dLayout } from '@molstar/graphics/geo/util';
@@ -120,12 +123,65 @@ function getUnitToCartn(grid: Grid) {
       Mat4.fromTranslation(Mat4(), box.min),
       Mat4.fromScaling(Mat4(), size),
     ),
-    cellDim: Vec3.div(Vec3(), grid.transform.cell.size, grid.cells.space.dimensions as Vec3),
+    // (the box may be a part of the unit cell, or several)
+    cellDim: Vec3.div(Vec3(), Vec3.mul(Vec3(), grid.transform.cell.size, size), grid.cells.space.dimensions as Vec3),
   };
 }
 
 /** The grid's texture each geometry holds (`acquireGridTexture`), of a context with 3d textures */
 const heldTextures = new WeakMap<DirectVolume, GridTexture>();
+
+/** The cells of a grid read and filled at once, before it is first drawn: tens of milliseconds */
+const AtOnceCells = 1 << 20;
+/** About the cells of the placeholder of a larger one (`createCoarseGrid`), kept with it; more of a very thin one */
+const PlaceholderCells = 1 << 18;
+/** How long the rest of a grid is read and filled in one go: about half a frame (ms) */
+const FillMs = 8;
+
+/** The rest of the direct volumes made with a placeholder (`complete`), till it is done */
+const completions = new WeakMap<DirectVolume, Promise<boolean>>();
+
+/**
+ * Gives `directVolume`, made with the texture `placeholder`, its grid's and the grid's bricks, in the background; false
+ * where it was let go or made again meanwhile
+ */
+async function complete(
+  graphics: GraphicsContext,
+  volume: Volume,
+  dataType: GridTextureType,
+  directVolume: DirectVolume,
+  placeholder: GridTexture,
+) {
+  const isWanted = () => heldTextures.get(directVolume) === placeholder && !graphics.isContextLost;
+  const task = Task.create('Fill volume', async (ctx) => {
+    const brickRange = await readVolumeBrickRange(ctx, volume);
+    return { brickRange, held: await acquireGridTexture(ctx, graphics, volume.grid, dataType) };
+  });
+  try {
+    const { brickRange, held } = await task.run((progress) => {
+      if (!isWanted()) progress.requestAbort();
+    }, FillMs);
+    if (!isWanted()) {
+      held.release();
+      return false;
+    }
+    const { texture } = held;
+    ValueCell.update(directVolume.gridTexture, texture);
+    const dim = Vec3.create(texture.getWidth(), texture.getHeight(), texture.getDepth());
+    ValueCell.update(directVolume.gridTextureDim, dim);
+    ValueCell.update(directVolume.brickRange, brickRange);
+    // the placeholder's kept: a frame may yet draw with it
+    const release = () => {
+      held.release();
+      placeholder.release();
+    };
+    heldTextures.set(directVolume, { texture, release });
+    return true;
+  } catch (e) {
+    if (Task.isAbort(e)) return false;
+    throw e;
+  }
+}
 
 export async function createDirectVolume3d(
   ctx: RuntimeContext,
@@ -146,9 +202,16 @@ export async function createDirectVolume3d(
 
   const { unitToCartn, cellDim } = getUnitToCartn(volume.grid);
   const axisOrder = volume.grid.cells.space.axisOrderSlowToFast as Vec3;
-  const brickRange = createVolumeBrickRange(volume);
+  // a large one is drawn by a placeholder till it is filled, unless another is drawn meanwhile or it is there already
+  const isPlaceholder =
+    !directVolume &&
+    gridDimension[0] * gridDimension[1] * gridDimension[2] > AtOnceCells &&
+    !hasGridTexture(graphics, volume.grid, dataType);
+  const grid = isPlaceholder ? createCoarseGrid(volume.grid, PlaceholderCells) : volume.grid;
+  // no bricks: all of the placeholder is marched
+  const brickRange = isPlaceholder ? undefined : createVolumeBrickRange(volume);
   // the values only (`createGridLayers`): the shader computes the normals
-  const held = await acquireGridTexture(ctx, graphics, volume.grid, dataType);
+  const held = await acquireGridTexture(ctx, graphics, grid, dataType);
 
   const result = DirectVolume.create(
     bbox,
@@ -167,6 +230,10 @@ export async function createDirectVolume3d(
   // the one before let go once its cell has the new one
   heldTextures.get(result)?.release();
   heldTextures.set(result, held);
+  if (isPlaceholder) {
+    const completion = complete(graphics, volume, dataType, result, held).finally(() => completions.delete(result));
+    completions.set(result, completion);
+  }
   return result;
 }
 
@@ -256,10 +323,14 @@ export function DirectVolumeVisual(materialId: number): VolumeVisual<DirectVolum
         state.createGeometry = newProps.dataType !== currentProps.dataType;
       },
       geometryUtils: DirectVolume.Utils,
+      whenComplete: (geometry: DirectVolume) => completions.get(geometry),
       dispose: (geometry: DirectVolume) => {
         const held = heldTextures.get(geometry);
-        if (held) held.release();
-        else geometry.gridTexture.ref.value.destroy();
+        if (held) {
+          held.release();
+          // what fills the rest of it meanwhile sees it let go
+          heldTextures.set(geometry, { texture: held.texture, release: () => {} });
+        } else geometry.gridTexture.ref.value.destroy();
       },
     },
     materialId,

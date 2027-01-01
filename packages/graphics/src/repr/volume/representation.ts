@@ -1,12 +1,12 @@
 /**
- * Copyright (c) 2018-2026 mol* contributors, licensed under MIT, See LICENSE file for more info.
+ * Copyright (c) 2018-2027 mol* contributors, licensed under MIT, See LICENSE file for more info.
  *
  * @author Alexander Rose <alexander.rose@weirdbyte.de>
  * @author David Sehnal <david.sehnal@gmail.com>
  */
 
 import { ParamDefinition as PD } from '@molstar/core/util/param-definition';
-import { Volume } from '@molstar/model/model/volume';
+import { Grid, Volume } from '@molstar/model/model/volume';
 import { Theme } from '@molstar/graphics/theme/theme';
 import { getNextMaterialId, type GraphicsRenderObject } from '@molstar/graphics/gl/render-object';
 import type { PickingId } from '@molstar/graphics/geo/geometry/picking';
@@ -57,6 +57,21 @@ export function VolumeRepresentation<P extends VolumeParams>(
   visualCtor: VisualFactory<VolumeKey, P>,
   getLoci: (volume: Volume, props: PD.Values<P>) => Loci,
   getKeys: (props: PD.Values<P>, volume: Volume) => ArrayLike<number> = () => [-1],
+  /**
+   * What the visuals' render objects, by key, are of each other (which is drawn where), written once all of them are
+   * made and with the list of them: no frame shows some as before and some as after
+   */
+  relate?: (values: ReadonlyMap<number, GraphicsRenderObject['values']>, props: PD.Values<P>, volume: Volume) => void,
+  /**
+   * What the render objects drawn till an update ends share, by key, written at once before the first of them is made
+   * again: by the props to come, of the same volume
+   */
+  prepare?: (
+    values: ReadonlyMap<number, GraphicsRenderObject['values']>,
+    props: PD.Values<P>,
+    volume: Volume,
+    graphics: GraphicsContext | undefined,
+  ) => void,
 ): VolumeRepresentation<P> {
   let version = 0;
   let { graphics } = ctx;
@@ -73,6 +88,19 @@ export function VolumeRepresentation<P extends VolumeParams>(
   let _props: PD.Values<P>;
   let _theme = Theme.createEmpty();
 
+  let objectsChanged: (() => void) | undefined;
+  let isUpdating = false;
+  /** an update under way then makes no more visuals: none would be destroyed */
+  let destroyed = false;
+  /** the volume the visuals are of, once all of them are */
+  let madeOf: Volume | undefined;
+  /** a visual's render object changed outside an update (`VisualContext.changed`); within one of the others its end tells */
+  const changed = () => {
+    if (isUpdating) return;
+    if (objectsChanged) objectsChanged();
+    else updated.next(version++);
+  };
+
   async function visual(runtime: RuntimeContext, key: number) {
     let visual = visuals.get(key);
     if (!visual) {
@@ -85,7 +113,7 @@ export function VolumeRepresentation<P extends VolumeParams>(
     }
     const renderObject = visual.renderObject;
     const layout = renderObject && getLayerLayout(renderObject.values);
-    await visual.createOrUpdate({ graphics, runtime }, _theme, _props, { volume: _volume, key });
+    await visual.createOrUpdate({ graphics, runtime, changed }, _theme, _props, { volume: _volume, key });
     // a new render object (new visual, `mustRecreate`, data that is not equivalent) starts from the defaults: give it
     // the current state, transform included (perf-audit-2 07/B1)
     if (visual.renderObject && visual.renderObject !== renderObject) setVisualState(visual, _state);
@@ -99,6 +127,14 @@ export function VolumeRepresentation<P extends VolumeParams>(
   /** what the layers' entries are of: instances or group instances, and their counts */
   function getLayerLayout(values: GraphicsRenderObject['values']) {
     return `${Visual.isLayerByInstance(values)} ${values.instanceCount.ref.value} ${values.uGroupCount.ref.value}`;
+  }
+
+  function getValuesByKey() {
+    const values = new Map<number, GraphicsRenderObject['values']>();
+    visuals.forEach((visual, key) => {
+      if (visual.renderObject) values.set(key, visual.renderObject.values);
+    });
+    return values;
   }
 
   /** updates one after another, see `Representation.createUpdateQueue` */
@@ -115,16 +151,27 @@ export function VolumeRepresentation<P extends VolumeParams>(
 
     const task = Task.create('Creating or updating VolumeRepresentation', async (runtime) => {
       const toDelete = new Set(visuals.keys());
-      for (let i = 0, il = _keys.length; i < il; ++i) {
-        const key = _keys[i];
-        toDelete.delete(key);
-        const promise = visual(runtime, key);
-        if (promise) await promise;
+      isUpdating = true;
+      try {
+        if (prepare && madeOf && Grid.areEquivalent(madeOf.grid, _volume.grid)) {
+          prepare(getValuesByKey(), _props, _volume, graphics);
+        }
+        for (let i = 0, il = _keys.length; i < il && !destroyed; ++i) {
+          const key = _keys[i];
+          toDelete.delete(key);
+          const promise = visual(runtime, key);
+          if (promise) await promise;
+        }
+      } finally {
+        isUpdating = false;
       }
+      if (destroyed) return;
+      madeOf = _volume;
       toDelete.forEach((key) => {
         visuals.get(key)?.destroy();
         visuals.delete(key);
       });
+      if (relate) relate(getValuesByKey(), _props, _volume);
       // update list of renderObjects
       renderObjects.length = 0;
       visuals.forEach((visual) => {
@@ -210,6 +257,7 @@ export function VolumeRepresentation<P extends VolumeParams>(
   }
 
   function destroy() {
+    destroyed = true;
     visuals.forEach((visual) => visual.destroy());
     visuals.clear();
   }
@@ -241,6 +289,9 @@ export function VolumeRepresentation<P extends VolumeParams>(
     renderObjects,
     updated,
     createOrUpdate,
+    setObjectsChanged: (changed) => {
+      objectsChanged = changed;
+    },
     setState,
     setTheme,
     getLoci: (pickingId: PickingId): Loci => {
@@ -267,9 +318,13 @@ export function VolumeRepresentation<P extends VolumeParams>(
       graphics = value;
     },
     getSignatures: (props: PD.Values<P>, ctx: SignatureContext) => {
-      // with the volume: 'auto' quality by its size, the visuals it selects (by the volume, as every key does)
-      const data = Volume.is(ctx.data) ? [{ volume: ctx.data, key: 0 }] : undefined;
-      return getQualitySignatures(props, (props) => getFactorySignatures(visualCtor, props, ctx, data), ctx.data);
+      // with the volume: 'auto' quality by its size, the visuals it selects
+      const volume = Volume.is(ctx.data) ? ctx.data : undefined;
+      const getSignatures = (props: PD.Values<P>) => {
+        const data = volume && Array.from(getKeys(props, volume), (key) => ({ volume, key }));
+        return getFactorySignatures(visualCtor, props, ctx, data);
+      };
+      return getQualitySignatures(props, getSignatures, ctx.data);
     },
     destroy,
   };

@@ -17,6 +17,7 @@ import {
   createIdentityTransform,
   createTransform,
   type TransformData,
+  updateTransformData,
 } from '@molstar/graphics/geo/geometry/transform-data';
 import { createRenderObject, type GraphicsRenderObject } from '@molstar/graphics/gl/render-object';
 import { PickingId } from '@molstar/graphics/geo/geometry/picking';
@@ -38,7 +39,7 @@ import { createMarkers } from '@molstar/graphics/geo/geometry/marker-data';
 import type { Emissive } from '@molstar/graphics/theme/emissive';
 import type { Wiggle } from '@molstar/graphics/theme/wiggle';
 import { SizeTheme } from '@molstar/graphics/theme/size';
-import type { Sphere3D } from '@molstar/core/math/geometry/primitives/sphere3d';
+import { Sphere3D } from '@molstar/core/math/geometry/primitives/sphere3d';
 import { BaseGeometry, resolveInstanceGranularity } from '@molstar/graphics/geo/geometry/base';
 import {
   getGeometrySignatures,
@@ -103,7 +104,11 @@ interface VolumeVisualBuilder<P extends VolumeParams, G extends Geometry> {
     props: PD.Values<P>,
     geometry?: G,
   ): Promise<G> | G;
-  createLocationIterator(volume: Volume, key: number, geometry: G): LocationIterator;
+  createLocationIterator(volume: Volume, key: number, geometry: G, props: PD.Values<P>): LocationIterator;
+  /** the props as they are of `key`, where they depend on the other keys' objects; the props themselves without */
+  getKeyProps?: (props: PD.Values<P>, volume: Volume, key: number) => PD.Values<P>;
+  /** the theme the object is colored and sized by, where it is drawn beside what it stands for; the theme itself without */
+  getDrawnTheme?: (theme: Theme, volume: Volume, key: number, props: PD.Values<P>) => Theme;
   getLoci(pickingId: PickingId, volume: Volume, key: number, props: PD.Values<P>, id: number, geometry: G): Loci;
   eachLocation(
     loci: Loci,
@@ -141,6 +146,11 @@ interface VolumeVisualBuilder<P extends VolumeParams, G extends Geometry> {
    * disposed on arrival
    */
   dispose?: (geometry: G) => void;
+  /**
+   * The rest of a geometry made as a placeholder, done in the background: whether its cells were written anew (not where
+   * it is let go or made again meanwhile), the values of its render object then are. Undefined where there is none
+   */
+  whenComplete?: (geometry: G) => Promise<boolean> | undefined;
 }
 
 interface VolumeVisualGeometryBuilder<P extends VolumeParams, G extends Geometry> extends VolumeVisualBuilder<P, G> {
@@ -155,6 +165,8 @@ export function VolumeVisual<G extends Geometry, P extends VolumeParams & Geomet
     defaultProps,
     createGeometry,
     createLocationIterator,
+    getDrawnTheme,
+    getKeyProps,
     getLoci,
     eachLocation,
     setUpdateState,
@@ -187,6 +199,8 @@ export function VolumeVisual<G extends Geometry, P extends VolumeParams & Geomet
   let destroyed = false;
   let locationIt: LocationIterator;
   let positionIt: LocationIterator;
+  /** the bounds of the geometry the instance grid is by (a geometry made again may be the same object) */
+  const gridBoundingSphere = Sphere3D();
 
   function prepareUpdate(
     theme: Theme,
@@ -200,6 +214,7 @@ export function VolumeVisual<G extends Geometry, P extends VolumeParams & Geomet
     }
 
     newProps = Object.assign({}, currentProps, props);
+    if (getKeyProps) newProps = getKeyProps(newProps, volume, key);
     newTheme = theme;
     newVolume = volume;
     newKey = key;
@@ -279,14 +294,15 @@ export function VolumeVisual<G extends Geometry, P extends VolumeParams & Geomet
   }
 
   function update(newGeometry?: G) {
+    const drawnTheme = getDrawnTheme?.(newTheme, newVolume, newKey, newProps) ?? newTheme;
     if (updateState.createNew) {
       if (newGeometry) {
-        locationIt = createLocationIterator(newVolume, newKey, newGeometry);
+        locationIt = createLocationIterator(newVolume, newKey, newGeometry, newProps);
         renderObject = createVolumeRenderObject(
           newVolume,
           newGeometry,
           locationIt,
-          newTheme,
+          drawnTheme,
           newProps,
           materialId,
           builder.geometryUtils,
@@ -311,7 +327,7 @@ export function VolumeVisual<G extends Geometry, P extends VolumeParams & Geomet
         updateState.updateLocation
       ) {
         // console.log('update locationIterator');
-        locationIt = createLocationIterator(newVolume, newKey, newGeometry || geometry);
+        locationIt = createLocationIterator(newVolume, newKey, newGeometry || geometry, newProps);
       }
 
       if (updateState.updateTransform || updateState.updateLocation) {
@@ -330,11 +346,20 @@ export function VolumeVisual<G extends Geometry, P extends VolumeParams & Geomet
         // console.log('update matrix');
         createVolumeInstancesTransform(
           newVolume,
-          geometry.boundingSphere,
+          (newGeometry || geometry).boundingSphere,
           newProps.cellSize,
           newProps.batchSize,
           renderObject.values,
         );
+      } else if (newGeometry && !locationIt.nonInstanceable) {
+        // the instance grid by the bounds of the geometry made again (an iso value's): culls and levels are by it
+        const { boundingSphere } = newGeometry;
+        if (!Sphere3D.equals(boundingSphere, gridBoundingSphere)) {
+          updateTransformData(renderObject.values, boundingSphere, newProps.cellSize, newProps.batchSize);
+          // to trigger `uLod` update in `renderable.cull`
+          const { lodLevels } = renderObject.values as { lodLevels?: ValueCell<unknown> };
+          if (lodLevels) ValueCell.update(lodLevels, lodLevels.ref.value);
+        }
       }
 
       if (updateState.createGeometry) {
@@ -352,20 +377,25 @@ export function VolumeVisual<G extends Geometry, P extends VolumeParams & Geomet
         positionIt = createPositionIterator(newGeometry || geometry, renderObject.values);
       }
 
-      // first: it may order the items (`lodLevels`), which the sizes and colors follow
-      updateValues(renderObject.values, newProps);
+      // not all geometries have size data, so check here
+      const isSized = updateState.updateSize && 'uSize' in renderObject.values;
+      const isOneSize = drawnTheme.size.granularity === 'uniform';
+      if (isSized && isOneSize) {
+        createSizes(locationIt, positionIt, drawnTheme.size, renderObject.values as SizeValues);
+      }
 
-      if (updateState.updateSize) {
-        // not all geometries have size data, so check here
-        if ('uSize' in renderObject.values) {
-          // console.log('update size');
-          createSizes(locationIt, positionIt, newTheme.size, renderObject.values as SizeValues);
-        }
+      // before the sizes by item and the colors: it may order the items (`lodLevels`), which they follow; and after the
+      // sizes, which the levels are by
+      updateValues(renderObject.values, newProps);
+      if (isSized && !isOneSize) {
+        // console.log('update size');
+        createSizes(locationIt, positionIt, drawnTheme.size, renderObject.values as SizeValues);
+        updateValues(renderObject.values, newProps);
       }
 
       if (updateState.updateColor) {
         // console.log('update color');
-        createColors(locationIt, positionIt, newTheme.color, renderObject.values);
+        createColors(locationIt, positionIt, drawnTheme.color, renderObject.values);
       }
 
       updateRenderableState(renderObject.state, newProps);
@@ -376,10 +406,23 @@ export function VolumeVisual<G extends Geometry, P extends VolumeParams & Geomet
     currentVolume = newVolume;
     currentKey = newKey;
     if (newGeometry) {
+      Sphere3D.copy(gridBoundingSphere, newGeometry.boundingSphere);
       geometry = newGeometry;
       geometryGraphics = newGraphics;
       geometryVersion += 1;
     }
+  }
+
+  /** the render object follows `geometry` once that is complete (`whenComplete`), frames drawn meanwhile */
+  function updateWhenComplete(ctx: VisualContext) {
+    const complete = builder.whenComplete?.(geometry);
+    if (!complete || !ctx.graphics) return;
+    const updated = complete.then((isChanged) => {
+      if (!isChanged || destroyed || !renderObject) return;
+      updateValues(renderObject.values, currentProps);
+      ctx.changed?.();
+    });
+    ctx.graphics.resources.pending.track(updated, 'volume geometry', { holdsFrames: false });
   }
 
   function eachInstance(loci: Loci, volume: Volume, key: number, apply: (interval: Interval) => boolean) {
@@ -458,7 +501,7 @@ export function VolumeVisual<G extends Geometry, P extends VolumeParams & Geomet
       return geometryVersion;
     },
     async createOrUpdate(ctx: VisualContext, theme: Theme, props: Partial<PD.Values<P>> = {}, volumeKey?: VolumeKey) {
-      prepareUpdate(theme, props, volumeKey?.volume || currentVolume, volumeKey?.key || currentKey, ctx.graphics);
+      prepareUpdate(theme, props, volumeKey?.volume || currentVolume, volumeKey?.key ?? currentKey, ctx.graphics);
       if (
         updateState.updateGeometry &&
         !updateState.createGeometry &&
@@ -472,8 +515,12 @@ export function VolumeVisual<G extends Geometry, P extends VolumeParams & Geomet
       if (updateState.createGeometry) {
         const newGeometry = createGeometry(ctx, newVolume, newKey, newTheme, newProps, geometry);
         return Visual.withPreparedGeometry(newGeometry, builder.geometryUtils, newTheme, ctx.graphics, (g) => {
-          if (destroyed) dispose?.(g);
-          else update(g);
+          if (destroyed) {
+            dispose?.(g);
+            return;
+          }
+          update(g);
+          updateWhenComplete(ctx);
         });
       }
       return Visual.withPreparedGeometry(geometry, builder.geometryUtils, newTheme, ctx.graphics, () => {

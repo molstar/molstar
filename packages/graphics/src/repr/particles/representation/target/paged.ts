@@ -1,5 +1,5 @@
 /**
- * Copyright (c) 2026 mol* contributors, licensed under MIT, See LICENSE file for more info.
+ * Copyright (c) 2026-2027 mol* contributors, licensed under MIT, See LICENSE file for more info.
  *
  * @author Alexander Rose <alexander.rose@weirdbyte.de>
  * @author David Sehnal <david.sehnal@gmail.com>
@@ -95,7 +95,7 @@ import {
   MaxStoreTypeObjects,
   hasNewTargets,
 } from './paged-targets.js';
-import { createStoreSurfaceLevels, createStoreSurfaceWants } from './paged-surface-levels.js';
+import { createStoreSurfaceLevels, createStoreSurfaceWants, drawAsBefore } from './paged-surface-levels.js';
 import { createStoreBallAndStick } from './paged-sticks.js';
 import { createPagedColors, isByMember, setMemberColor, setMemberLevelColors } from './paged-colors.js';
 import { createPagedLayers } from './paged-layers.js';
@@ -111,7 +111,7 @@ import {
   type TargetPagedHost,
   type TargetSlotsObject,
 } from './paged-object.js';
-import { getTargetLodMemory } from './params.js';
+import { getListLodMemory, getVolumeTargetLod, type VolumeTargetLod } from './params.js';
 import { hasTargetAtoms } from './target-parts.js';
 import { getArenaKey, getDoubleSided } from '@molstar/graphics/gl/renderable/merge-key';
 import { pushBlockRanges, StoreLayers } from './store-layers.js';
@@ -159,6 +159,8 @@ export function createTargetPagedObject(
   let currentProps: ParticleTargetRepresentationProps | undefined;
   /** of the list's targets (`getTargetLodFirst`) */
   let lodFirst = 0;
+  /** of its volumes (`getVolumeTargetLod`) */
+  let volumeLod: VolumeTargetLod | undefined;
   let currentTargets: ReadonlyMap<number, ParticleTarget> | undefined;
   /** the pages held, by start (a block's key) */
   const pages = new Map<number, ParticlePage>();
@@ -473,7 +475,9 @@ export function createTargetPagedObject(
   }
 
   /** what an update is run with, while it runs (the current ones its last's) */
-  let updating: { theme: Theme; props: ParticleTargetRepresentationProps } | undefined;
+  let updating:
+    | { theme: Theme; props: ParticleTargetRepresentationProps; before: TargetSlotsObject | undefined }
+    | undefined;
   /** member `m` of `of` drawn by `o` too, at the levels whose surfaces are in its arena: its record filled by `by` */
   function fillExtra(o: StoreObject, m: number, by: TargetMember, of: StoreObject) {
     const record = o.pool[m];
@@ -605,7 +609,7 @@ export function createTargetPagedObject(
     release: (member) => retire(member),
     told: () => host?.told(),
     run: (turn) => host?.run(turn) ?? Promise.resolve(),
-    getMemory: () => (currentProps ? getTargetLodMemory(currentProps.structure) : 0),
+    getMemory: () => (currentProps ? getListLodMemory(currentProps, currentTargets) : 0),
     isLive: () => !disposed && !!host && objects.length > 0,
   });
   /**
@@ -739,7 +743,7 @@ export function createTargetPagedObject(
     }
     membersMade += 1;
     const t = targets.get(target)!;
-    const targetProps = createParticleTargetPropsProvider(props, lodFirst)(t);
+    const targetProps = createParticleTargetPropsProvider(props, lodFirst, volumeLod)(t);
     // a surface made on the GPU with levels of detail: its member the coarsest level's (the finer ones as wanted)
     const levelProps =
       !nestedList && getStoreKind(t, targetProps, graphics) === 'texture-mesh'
@@ -760,6 +764,9 @@ export function createTargetPagedObject(
     if (levelProps) {
       // its levels its values' (its record's a copy; an object of levels by ranges is made of such a member)
       surfaceLevels.setMember(target, member);
+      await drawAsBefore(surfaceLevels, target, updating?.before?.getDrawnSurfaces(target, t), (levelProps, geometry) =>
+        createTargetMember(ctx, t, theme, levelProps, graphics, materialId, undefined, geometry),
+      );
       const values = member.renderObject.values as unknown as MergeableValues;
       const arena = getArenaKey(values);
       const levels = surfaceLevels.getLevels(target, arena, values as never, (a) => a === arena);
@@ -782,7 +789,7 @@ export function createTargetPagedObject(
     props: ParticleTargetRepresentationProps,
   ) {
     if (nestedList || !graphics?.compute) return;
-    const targetProps = createParticleTargetPropsProvider(props, lodFirst);
+    const targetProps = createParticleTargetPropsProvider(props, lodFirst, volumeLod);
     const wanted: number[] = [];
     const seen = new Set<number>();
     for (let m = 0; m < store.pool.count; ++m) {
@@ -1026,9 +1033,10 @@ export function createTargetPagedObject(
     theme: Theme,
     props: ParticleTargetRepresentationProps,
     reset = true,
+    before?: TargetSlotsObject,
   ) {
     try {
-      return await updateStore(ctx, next, theme, props, reset);
+      return await updateStore(ctx, next, theme, props, reset, before);
     } finally {
       // an update that threw: its theme and props no member's made after it, a member dropped after it returned at
       // once (what it retired is returned by the next update: the records may draw it still)
@@ -1042,12 +1050,13 @@ export function createTargetPagedObject(
     theme: Theme,
     props: ParticleTargetRepresentationProps,
     canReset: boolean,
+    before: TargetSlotsObject | undefined,
   ) {
     // a list with templates: its targets by the flattened list's ids (its templates' moved past the top list's), what
     // its themes and members are keyed by
     membersMade = 0;
     objectsMade = false;
-    updating = { theme, props };
+    updating = { theme, props, before };
     const layersBefore = layersGiven;
     const nested = ParticleNesting.hasTemplates(next);
     const targets = nested
@@ -1067,8 +1076,10 @@ export function createTargetPagedObject(
     const changedTargets = currentTargets ? getChangedTargets(currentTargets, targets) : [];
     // the first grid of the list's surfaces' levels another (sites gained): the levels of all of them others
     const first = getTargetLodFirst(props, targets);
-    const lodFirstChanged = first !== lodFirst;
+    const ofVolumes = getVolumeTargetLod(props, targets);
+    const lodFirstChanged = first !== lodFirst || !ofVolumes !== !volumeLod;
     lodFirst = first;
+    volumeLod = ofVolumes;
     const kept = !propsChanged && !sizeChanged && !lodFirstChanged && !!currentTargets;
     const replaced =
       kept && changedTargets.length > 0 && !nested && replacesInPlace(changedTargets, targets, props)
@@ -1431,6 +1442,8 @@ export function createTargetPagedObject(
       return store;
     },
     update,
+    graphics,
+    getDrawnSurfaces: (id, target) => (currentTargets?.get(id) === target ? surfaceLevels.getDrawn(id) : undefined),
     applyState(apply) {
       for (const o of objects) if (o.renderObject) apply(o.renderObject);
     },

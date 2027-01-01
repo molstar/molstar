@@ -152,6 +152,33 @@ describe("a turn's surfaces", () => {
     levels.dispose();
   });
 
+  it("draw another store's target till the first of its own does, then each store's let go", async () => {
+    const before = createBatched([1]);
+    await before.want();
+    const member = before.createMember();
+    before.making[0].resolve(member);
+    await before.turn();
+    const drawn = before.levels.getDrawn(1)!;
+    expect(drawn.filter((m) => m)).toEqual([member]);
+
+    const { levels, making, want, turn, createMember, released } = createBatched([1]);
+    expect(levels.getDrawn(1)).toBe(undefined);
+    expect(levels.getLevelProps(1)).toHaveLength(drawn.length);
+    levels.setBefore(1, [...drawn]);
+    expect(levels.getSurfaces(1).map((s) => s.member)).toEqual([member]);
+    // handed on again, none of its own made yet
+    expect(levels.getDrawn(1)).toEqual(drawn);
+    await want();
+    expect(released).toEqual([]);
+    const own = createMember();
+    making[0].resolve(own);
+    await turn();
+    expect(levels.getSurfaces(1).map((s) => s.member)).toEqual([own]);
+    expect(released).toEqual([member]);
+    levels.dispose();
+    before.levels.dispose();
+  });
+
   it('are released where their target was made again meanwhile, and all where nothing is live', async () => {
     const { levels, making, want, turn, createMember, released, add, state } = createBatched([1, 2]);
     await want();

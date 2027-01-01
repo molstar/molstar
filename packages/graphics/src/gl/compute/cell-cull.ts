@@ -278,6 +278,13 @@ export const InstanceCopySchema = {
    * vec4 in `segmentData` of a word a counter, the slots of its region; 0: each has room for all its instances
    */
   uCapacityBase: UniformSpec('i'),
+  /**
+   * the copies cut (that reach the near plane or a clip object's surface) into regions of their own too, what a solid
+   * interior's caps draw: the first vec4 in `segmentData` of two words a counter, the first slot of its cut region and
+   * its slots; 0: none. Their counters after the others, as many, from `uCutCounters` on
+   */
+  uCutBase: UniformSpec('i'),
+  uCutCounters: UniformSpec('i'),
   /** the first slot of the ghost's region (`uGhostRegion`) */
   uGhostStart: UniformSpec('i'),
   /** 1: the copies at their members' far level into a region of its own after the ghost's (`getGhostLevels`) */
@@ -411,6 +418,12 @@ export const CullArgsSchema = {
   uPhase: UniformSpec('i'),
   /** `InstanceCopySchema.uCapacityBase`: the counts past a region's room not drawn */
   uCapacityBase: UniformSpec('i'),
+  /**
+   * `InstanceCopySchema.uCutBase`; the cut copies' records once more all others, from word `uCutWords` on: of their
+   * regions, or where one has not room for all of them of all the copies of the record they are of
+   */
+  uCutBase: UniformSpec('i'),
+  uCutWords: UniformSpec('i'),
   segmentData: StorageBufferSpec('vec4<f32>', 'read'),
   counters: StorageBufferSpec('u32', 'read'),
   args: StorageBufferSpec('u32', 'read-write'),

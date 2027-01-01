@@ -228,6 +228,34 @@ fn safeInverse(v: vec3<f32>) -> vec3<f32> {
 #if defined(dRenderMode_maximum) || defined(dRenderMode_attenuated) || defined(dRenderMode_additive)
     #define dProjection
 #endif
+// drawn by coarser levels where a pixel covers more than a cell (\`direct-volume-levels.ts\`): a program of its own, so
+// that those without are neither slower nor longer to compile
+#if defined(dLevels)
+    /** the samples of a ray through the box at least: one of as many cells as a pixel covers would miss a thin one */
+    const MinSamples = 4.0;
+
+    /**
+     * the opacity per cell, the value, the lit opacity and the slope at \`pos\` in unit grid coordinates, of a level from
+     * 1 (two cells across) on
+     */
+    fn levelVal(pos: vec3<f32>, level: f32) -> vec4<f32> {
+        return textureSampleLevel(tLevelsTex, sLinearMipmap, pos + (vec3<f32>(0.5) / uObject.uGridDim), level - 1.0);
+    }
+
+    #if defined(dColorType_direct) && defined(dUsePalette)
+        /** the colors there by how opaque what they are of is */
+        fn levelColors(pos: vec3<f32>, level: f32) -> vec3<f32> {
+            return textureSampleLevel(tLevelColorsTex, sLinearMipmap, pos + (vec3<f32>(0.5) / uObject.uGridDim), level - 1.0).rgb;
+        }
+    #endif
+
+    /** the cells a pixel covers at a depth (times the tolerance): one up to 1.5 (\`BlendFrom\`), two at 2 */
+    fn cellsPerPixel(viewZ: f32) -> f32 {
+        let size = 2.0 / (uGlobal.uProjection[1][1] * uGlobal.uViewport.w) * mix(abs(viewZ), 1.0, uGlobal.uIsOrtho);
+        let cells = size * uObject.uLevelScale / uGlobal.uModelScale;
+        return min(cells, 2.0 * cells - 2.0);
+    }
+#endif
 fn raymarch(startLoc: vec3<f32>, step: vec3<f32>, fragCoord: vec2<f32>, instance: f32, transform: mat4x4<f32>, normalMatrix: mat3x3<f32>) -> vec4<f32> {
     let cartnToUnit = uObject.uCartnToUnit * inverse4(transform);
     #if defined(dClipVariant_pixel) && defined(dClipObjects)
@@ -270,7 +298,8 @@ fn raymarch(startLoc: vec3<f32>, step: vec3<f32>, fragCoord: vec2<f32>, instance
     let slabNear = min(t0, t1);
     let slabFar = max(t0, t1);
     let enterT = max(max(slabNear.x, slabNear.y), slabNear.z);
-    var endT = min(min(slabFar.x, slabFar.y), slabFar.z);
+    let boxEndT = min(min(slabFar.x, slabFar.y), slabFar.z);
+    var endT = boxEndT;
 
     // before the far plane
     let stepLength = length(step);
@@ -297,11 +326,28 @@ fn raymarch(startLoc: vec3<f32>, step: vec3<f32>, fragCoord: vec2<f32>, instance
     #else
         let jitter = rayJitter(fragCoord);
     #endif
-    var t = max(0.0, ceil(enterT - jitter)) + jitter;
+    // what a sample stands for: a step, or as many as a pixel covers cells there (fewer in a thin box), of the level
+    // \`log2\` of those cells
+    #if defined(dLevels)
+        var level = 0.0;
+        var coarse = vec4<f32>(0.0);
+        let maxCells = exp2(uObject.uLevelCount);
+        let maxStep = max((boxEndT - enterT) / MinSamples, 1.0);
+        var cells = clamp(cellsPerPixel(viewStart.z + max(enterT, 0.0) * viewStep.z), 1.0, maxCells);
+        var s = min(cells, maxStep);
+        var gridOpacity = 0.0;
+        var sampleOpacity = 0.0;
+    #else
+        let s = 1.0;
+        let cells = 1.0;
+    #endif
+    var t = (max(0.0, ceil(enterT / s - jitter)) + jitter) * s;
     let jumpSteps = uObject.uJumpLength / stepLength;
     let brickDim = uObject.uBrickDim;
     var currentBrick = -1;
-    var brickVisible = true;
+    // 1 what the transfer function shows, a half what its neighbors reach into (\`getBrickVisibility\`)
+    var brickVisibility = 1.0;
+    var visibleFrom = 0.75;
 
     var material = vec4<f32>(0.0);
     let metalness = uMaterial.uMetalness;
@@ -326,28 +372,46 @@ fn raymarch(startLoc: vec3<f32>, step: vec3<f32>, fragCoord: vec2<f32>, instance
 
         let unitPos = unitStart + t * unitStep;
 
+        #if defined(dLevels)
+            cells = clamp(cellsPerPixel(viewStart.z + t * viewStep.z), 1.0, maxCells);
+            level = log2(cells);
+            s = min(cells, maxStep);
+            // a cell of the first two levels reaches into the next brick, of those after past it
+            visibleFrom = select(select(0.75, 0.25, level > 0.0), -1.0, level > 2.0);
+        #endif
+
         // the rest of a brick the transfer function makes transparent is skipped
         if (brickDim.x > 0.0) {
             let brick = floor(unitPos * gridDim / BrickSize);
             let brickIndex = i32(brick.x + brickDim.x * (brick.y + brickDim.y * brick.z));
             if (brickIndex != currentBrick) {
                 currentBrick = brickIndex;
-                brickVisible = readFromTexture(tBrickTex, brickIndex).r > 0.0;
+                brickVisibility = readFromTexture(tBrickTex, brickIndex).r;
             }
-            if (!brickVisible) {
+            if (brickVisibility < visibleFrom) {
                 // the first step past the brick's exit face (a step on the face is tested again)
                 let exitFace = select(brick, brick + 1.0, invStep > vec3<f32>(0.0)) * BrickSize / gridDim;
                 let exits = (exitFace - unitStart) * invStep;
-                t = max(t + 1.0, ceil(min(min(exits.x, exits.y), exits.z) - jitter - 1e-3) + jitter);
+                t = max(t + s, (ceil(min(min(exits.x, exits.y), exits.z) / s - jitter - 1e-3) + jitter) * s);
                 prevValue = -1.0;
                 continue;
             }
         }
 
-        let cell = textureVal(unitPos);
-        value = cell.a; // current voxel value
+        #if defined(dLevels)
+            if (level > 0.0) {
+                coarse = levelVal(unitPos, max(level, 1.0));
+            }
+            if (level < 1.0) {
+                value = textureVal(unitPos).a;
+            } else {
+                value = coarse.g;
+            }
+        #else
+            value = textureVal(unitPos).a; // current voxel value
+        #endif
 
-        if (uObject.uJumpLength > 0.0 && value < 0.01) {
+        if (uObject.uJumpLength > 0.0 && cells <= 1.0 && value < 0.01) {
             let nextT = t + jumpSteps;
             if (textureVal(unitStart + nextT * unitStep).a < 0.01) {
                 t = nextT;
@@ -362,21 +426,21 @@ fn raymarch(startLoc: vec3<f32>, step: vec3<f32>, fragCoord: vec2<f32>, instance
                 let modelPosition = v3m4(unitPos * gridDim, modelTransform);
                 // direct volumes have no per-group clipping flags
                 if (clipTest(modelPosition, 0)) {
-                    t += 1.0;
+                    t += s;
                     continue;
                 }
             #endif
             #if defined(dRenderVariant_marking) || defined(dRenderVariant_pick)
                 // the surface of the marking and pick variants: the first sample from the window's start on
                 if (value < uObject.uMaximumStart) {
-                    t += 1.0;
+                    t += s;
                     continue;
                 }
                 material.a = 1.0;
             #elif defined(dRenderMode_maximum)
                 // the brightest sample from the window's start on, as bright as the transfer function makes its value
                 if (value < uObject.uMaximumStart || value <= maxValue) {
-                    t += 1.0;
+                    t += s;
                     continue;
                 }
                 maxValue = value;
@@ -390,7 +454,7 @@ fn raymarch(startLoc: vec3<f32>, step: vec3<f32>, fragCoord: vec2<f32>, instance
                 let scale = exp(-uObject.uAttenuation * max(attSum - 1.0, 0.0));
                 if (maxValue >= scale) { break; }
                 if (ta * scale <= maxValue) {
-                    t += 1.0;
+                    t += s;
                     continue;
                 }
                 maxValue = ta * scale;
@@ -398,12 +462,20 @@ fn raymarch(startLoc: vec3<f32>, step: vec3<f32>, fragCoord: vec2<f32>, instance
             #elif defined(dRenderMode_additive)
                 // the transfer function's opacities summed per cell, as brightness by the \`attenuation\` as gain; an
                 // empty sample adds nothing and is not drawn, so the color, depth and fog are those of a dense one
-                let ta = transferFunction(value);
+                var ta = transferFunction(value);
+                #if defined(dLevels)
+                    gridOpacity = ta;
+                    if (level > 0.0) {
+                        // the grid's part of it less the closer to the first level
+                        ta = mix(ta, coarse.r, min(level, 1.0));
+                    }
+                    sampleOpacity = ta;
+                #endif
                 if (ta <= 0.0) {
-                    t += 1.0;
+                    t += s;
                     continue;
                 }
-                addSum += ta * uMaterial.uTransferScale;
+                addSum += ta * uMaterial.uTransferScale * s;
                 material.a = 1.0 - exp(-uObject.uAttenuation * addSum);
             #endif
         #else
@@ -415,8 +487,19 @@ fn raymarch(startLoc: vec3<f32>, step: vec3<f32>, fragCoord: vec2<f32>, instance
         #else
             material.a = transferFunction(value);
         #endif
+        #if defined(dLevels)
+            // faint samples are not lit
+            var litOpacity = select(0.0, material.a, material.a >= 0.01);
+            gridOpacity = material.a;
+            if (level > 0.0) {
+                // the grid's part of it less the closer to the first level
+                litOpacity = mix(litOpacity, coarse.b, min(level, 1.0));
+                material.a = mix(material.a, coarse.r, min(level, 1.0));
+            }
+            sampleOpacity = material.a;
+        #endif
         if (material.a <= 0.0) {
-            t += 1.0;
+            t += s;
             continue;
         }
         #endif
@@ -426,7 +509,7 @@ fn raymarch(startLoc: vec3<f32>, step: vec3<f32>, fragCoord: vec2<f32>, instance
             // direct volumes have no per-group clipping flags; the ghost pass (\`uClipGhost\`) keeps what the clip
             // objects remove
             if (clipTest(modelPosition, 0) != (uGlobal.uClipGhost != 0u)) {
-                t += 1.0;
+                t += s;
                 continue;
             }
         #endif
@@ -477,13 +560,29 @@ fn raymarch(startLoc: vec3<f32>, step: vec3<f32>, fragCoord: vec2<f32>, instance
                     break;
                 }
             }
-            t += 1.0;
+            t += s;
         #else
 
         #if defined(dColorType_direct) && defined(dUsePalette)
             let domain = uObject.uPaletteDomain;
             let paletteValue = (value - domain.x) / (domain.y - domain.x);
             material = vec4<f32>(sample_tPalette(vec2<f32>(clamp(paletteValue, 0.0, 1.0), 0.0)).rgb, material.a);
+            #if defined(dLevels)
+                if (level > 0.0) {
+                    // both parts by how opaque they are: not the color of a mean value, which may not show at all
+                    var gridColor = material.rgb;
+                    #if defined(dLinearColor)
+                        gridColor = sRGBToLinear3(gridColor);
+                    #endif
+                    let colors = mix(gridColor * gridOpacity, levelColors(unitPos, max(level, 1.0)), min(level, 1.0));
+                    var levelColor = saturate(colors / sampleOpacity);
+                    #if defined(dLinearColor)
+                        // (as the overpaint is, decoded with it)
+                        levelColor = linearToSRGB3(levelColor);
+                    #endif
+                    material = vec4<f32>(levelColor, material.a);
+                }
+            #endif
         #elif defined(dColorType_uniform)
             material = vec4<f32>(uMaterial.uColor, material.a);
         #elif defined(dColorType_texture)
@@ -517,18 +616,48 @@ fn raymarch(startLoc: vec3<f32>, step: vec3<f32>, fragCoord: vec2<f32>, instance
 
         var color = vec4<f32>(material.rgb, 0.0);
         #if !defined(dIgnoreLight) && !defined(dProjection)
-            if (material.a >= 0.01) {
+            #if defined(dLevels)
+                // a level's samples are lit in part
+                let lit = min(litOpacity / material.a, 1.0);
+                let isLit = lit >= 0.02;
+            #else
+                let isLit = material.a >= 0.01;
+            #endif
+            if (isLit) {
                 // gradient by central differences (the grids store no gradients): one-sided ones light noisy data by the
                 // side it is seen from
-                let gradient = vec3<f32>(
-                    textureVal(unitPos - dx).a - textureVal(unitPos + dx).a,
-                    textureVal(unitPos - dy).a - textureVal(unitPos + dy).a,
-                    textureVal(unitPos - dz).a - textureVal(unitPos + dz).a
-                );
+                var gradient: vec3<f32>;
+                #if defined(dLevels)
+                if (level >= 1.0) {
+                    gradient = vec3<f32>(
+                        levelVal(unitPos - cells * dx, level).g - levelVal(unitPos + cells * dx, level).g,
+                        levelVal(unitPos - cells * dy, level).g - levelVal(unitPos + cells * dy, level).g,
+                        levelVal(unitPos - cells * dz, level).g - levelVal(unitPos + cells * dz, level).g
+                    );
+                } else
+                #endif
+                {
+                    gradient = vec3<f32>(
+                        textureVal(unitPos - cells * dx).a - textureVal(unitPos + cells * dx).a,
+                        textureVal(unitPos - cells * dy).a - textureVal(unitPos + cells * dy).a,
+                        textureVal(unitPos - cells * dz).a - textureVal(unitPos + cells * dz).a
+                    );
+                }
                 // a zero gradient (byte normals filtered halfway between 127 and 128) faces the camera, not NaN
-                let normal = select(vec3<f32>(0.0, 0.0, 1.0), -normalize(normalMatrix * gradient), dot(gradient, gradient) > 1e-12);
+                let normal = select(vec3<f32>(0.0, 0.0, -1.0), -normalize(normalMatrix * gradient), dot(gradient, gradient) > 1e-12);
+                #if defined(dLevels)
+                    shownDetail = 1.0;
+                    if (level > 0.0) {
+                        // as far as the values are as steep as the level shows
+                        let shown = clamp(length(gradient) / max(2.0 * GradOffset * cells * coarse.a, 1e-6), 0.0, 1.0);
+                        shownDetail = mix(1.0, shown, min(level, 1.0));
+                    }
+                #endif
                 color = applyLight(material, normal, viewPosition, metalness, roughness, emissive);
                 color = vec4<f32>(color.rgb * uGlobal.uExposure, color.a);
+                #if defined(dLevels)
+                    color = vec4<f32>(mix(material.rgb, color.rgb, lit), color.a);
+                #endif
             }
         #endif
 
@@ -537,7 +666,7 @@ fn raymarch(startLoc: vec3<f32>, step: vec3<f32>, fragCoord: vec2<f32>, instance
         #else
         // the transfer function's opacity is per cell: a step of 1 / stepsPerCell cells (\`uTransferScale\`) is as opaque
         // as that fraction of a cell, exactly (the linear \`a * uTransferScale\` is only close for small opacities)
-        color.a = 1.0 - pow(1.0 - clamp(material.a * uMaterial.uAlpha, 0.0, 1.0), uMaterial.uTransferScale);
+        color.a = 1.0 - pow(1.0 - clamp(material.a * uMaterial.uAlpha, 0.0, 1.0), uMaterial.uTransferScale * s);
         #endif
 
         #if defined(dColorMarker)
@@ -596,7 +725,7 @@ fn raymarch(startLoc: vec3<f32>, step: vec3<f32>, fragCoord: vec2<f32>, instance
         }
         #endif
 
-        t += 1.0;
+        t += s;
         #endif
     }
 

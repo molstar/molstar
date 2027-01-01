@@ -463,6 +463,8 @@ export class TracingPass {
       // the sphere raster of this view, resolved in both parts of the input
       renderer.prepareSphereRaster(scene.primitives, camera, 'input');
     }
+    // the direct volumes' coarser levels, drawn at the full resolution there
+    renderer.prepareVolumes(scene, camera, 1, b.drawing);
     this.inputTarget.depth = this.drawPass.depthTextureOpaque;
     b.begin(this.inputTarget, { label: 'tracing input' });
     if (b.drawing) renderer.clear(true);

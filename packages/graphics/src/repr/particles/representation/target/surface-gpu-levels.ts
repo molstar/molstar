@@ -17,6 +17,8 @@ export interface SurfaceTargetGpuLevelProps {
   lodTolerance: number;
   tryUseGpu?: boolean;
   lodFirst?: number;
+  /** the levels it has at least, those past its grids of no range: a list's volumes' (`VolumeTargetSlots`) */
+  lodSlots?: number;
   quality?: string;
   type?: string;
   blobSize?: number;
@@ -81,8 +83,8 @@ export function hasSurfaceTargetGpuLevels(props: { lodTolerance?: number; tryUse
 
 /**
  * The props of the levels of a target's surface extracted on the GPU (`getSurfaceTargetGpuLevelGrids`), each
- * with its grid and the range it is drawn over (as `getSurfaceLevels`), from its list's first grid on (`lodFirst`);
- * none without a tolerance
+ * with its grid and the range it is drawn over (as `getSurfaceLevels`), from its list's first grid on (`lodFirst`), as
+ * many as its list's volumes have (`lodSlots`); none without a tolerance
  */
 export function getSurfaceTargetGpuLevels<P extends SurfaceTargetGpuLevelProps>(props: P): P[] | undefined {
   if (!hasSurfaceTargetGpuLevels(props)) return;
@@ -90,11 +92,12 @@ export function getSurfaceTargetGpuLevels<P extends SurfaceTargetGpuLevelProps>(
   const boundary = (j: number) => (SurfaceLevelError * grids[j]) / props.lodTolerance;
   // the finest made (`getSurfaceTargetGpuFinest`): a coarser level's offset to its size
   const lodFinest = grids[getSurfaceTargetGpuFinest(props)];
-  return grids.map((resolution, j) => ({
+  const last = grids.length - 1;
+  return Array.from({ length: Math.max(grids.length, props.lodSlots ?? 0) }, (_, j) => ({
     ...props,
-    resolution,
+    resolution: grids[Math.min(j, last)],
     ...(props.type === 'blob-surface' ? LevelGridProps : undefined),
-    lodRange: [j === 0 ? 0 : boundary(j), j === grids.length - 1 ? Infinity : boundary(j + 1), j] as const,
+    lodRange: [j === 0 ? 0 : j > last ? Infinity : boundary(j), j < last ? boundary(j + 1) : Infinity, j] as const,
     lodFinest,
   }));
 }

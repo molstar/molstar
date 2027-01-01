@@ -146,6 +146,11 @@ interface Renderer {
    */
   prepareGaussianSplats: (scene: Scene, camera: RenderCamera) => void;
   /**
+   * Makes the coarser levels of the direct volumes that `camera`'s view wants, drawn at `scale` of its resolution (none
+   * of those it has), no pass open; where not `isDrawing` (preparing) has what makes and draws them compiled
+   */
+  prepareVolumes: (scene: Scene, camera: RenderCamera, scale: number, isDrawing: boolean) => void;
+  /**
    * Asked of every pass that draws a view but a frame's first, whose `prepareCull` culls it (a pick, a further
    * iteration; a view of its own: a shadow map, a custom camera; marks redrawn over a frame by its `prepareCull` again),
    * after its `update`, no pass open: the objects culled on the GPU that hold no lists of the view (another was culled
@@ -1262,7 +1267,8 @@ namespace Renderer {
       if (!state) return;
       ctx.setRenderState(state);
 
-      if (drawingSecond) r.renderSecond!(variant, globals);
+      if (cap !== undefined && !drawingMarked && r.renderCut) r.renderCut(variant, globals, drawingSecond);
+      else if (drawingSecond) r.renderSecond!(variant, globals);
       else if (segments && cap !== undefined && r.renderSegments) {
         r.renderSegments(variant, globals, segments, setCapCut(r, cap));
       } else if (drawingMarked && r.renderMarked) r.renderMarked(variant, globals);
@@ -1997,13 +2003,28 @@ namespace Renderer {
       renderPass(PassDraws.splatLight, group);
     };
 
+    /** The programs `pass` draws the direct volumes of `group` with, by the view's levels (`ViewLevels`) */
+    const selectVolumePrograms = (pass: Pass, group: Scene.Group) => {
+      const { renderables } = group;
+      // (volumes are a group of their own)
+      if (!renderables[0]?.viewLevels) return;
+      const target = ctx.getRenderPassTarget();
+      for (let i = 0, il = renderables.length; i < il; ++i) {
+        const r = renderables[i];
+        if (r.state.disposed || !r.state.visible) continue;
+        r.viewLevels?.selectProgram(() => collectFrom(pass, [r], target, false, undefined));
+      }
+    };
+
     const renderVolume = (group: Scene.Group, camera: RenderCamera, depthTexture: Texture) => {
       updateInternal(group, camera, depthTexture, null, Mask.Transparent, false);
+      selectVolumePrograms({ name: 'volume' }, group);
       drawPass(PassDraws.volume, group);
     };
 
     const renderWboitTransparent = (group: Scene.Group, camera: RenderCamera, depthTexture: Texture | null) => {
       updateInternal(group, camera, depthTexture, null, Mask.Transparent, false);
+      selectVolumePrograms({ name: 'wboitTransparent' }, group);
       drawPass(PassDraws.wboitTransparent, group);
     };
 
@@ -2061,6 +2082,20 @@ namespace Renderer {
       prepareCull: culling.prepare,
       prepareGaussianSplats: (scene: Scene, camera: RenderCamera) => {
         if (scene.hasGaussianSplats || scene.hasSplatLight) sortGaussianSplats(scene, camera);
+      },
+      prepareVolumes: (scene: Scene, camera: RenderCamera, scale: number, isDrawing: boolean) => {
+        const { renderables, view } = scene.volumes;
+        let isMade = false;
+        for (let i = 0, il = renderables.length; i < il; ++i) {
+          const r: GraphicsRenderable | undefined = renderables[i];
+          // (a precompile's stand-in scene has the counts alone)
+          if (!r || r.state.disposed || !r.state.visible) continue;
+          if (r.viewLevels?.prepare(camera, view, scale, isDrawing)) isMade = true;
+        }
+        if (!isMade) return;
+        // made in passes of their own viewport
+        ctx.setViewport(viewport.x, viewport.y, viewport.width, viewport.height);
+        ctx.setScissor(viewport.x, viewport.y, viewport.width, viewport.height);
       },
       prepareCullView: (scene: Scene.Group, isWhole?: boolean, twoPhase?: boolean, backs?: OcclusionPyramid) =>
         culling.prepareView(scene, isWhole, false, isWhole, twoPhase, backs),

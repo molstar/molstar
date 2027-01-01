@@ -2345,6 +2345,10 @@ export function createWebGPUContext(device: GPUDevice, options: WebGPUContextOpt
     rawTexture: (texture) => asWebGPUTexture(texture).getGPUTexture(),
     getCanvas: () => options.canvas,
     depthRangeConversion: ReversedZeroToOne,
+    getRenderPassTarget: () => {
+      if (!passTarget) throw new Error('no render pass is open');
+      return passTarget;
+    },
     hasRenderPassStencil: () => !!passTarget?.hasStencil,
 
     setRenderState: (state: RenderState) => {

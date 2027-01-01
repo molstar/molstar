@@ -1,5 +1,5 @@
 /**
- * Copyright (c) 2026 mol* contributors, licensed under MIT, See LICENSE file for more info.
+ * Copyright (c) 2026-2027 mol* contributors, licensed under MIT, See LICENSE file for more info.
  *
  * @author David Sehnal <david.sehnal@gmail.com>
  * @author David Sehnal <david.sehnal@gmail.com>
@@ -25,7 +25,12 @@ import {
   whenSurfaceExtracted,
 } from '../../../structure/visual/util/surface-levels.js';
 import { type ParticleTargetProps } from './common.js';
-import { TargetArenaOctahedron } from './geometry.js';
+import {
+  destroyTargetGeometry,
+  getTargetSurfacePoints,
+  shareTargetGeometry,
+  TargetArenaOctahedron,
+} from './geometry.js';
 import { type TargetMember } from './member.js';
 import {
   getSurfaceTargetGpuFinest,
@@ -34,7 +39,8 @@ import {
   type SurfaceTargetGpuLevelProps,
 } from './surface-gpu-levels.js';
 import { fitSurfaceLevels, getSurfaceLevelsReach, getTargetSurfaceFit, getTargetFarStart } from './surface-levels.js';
-import { getSitesSurfacePoints, getStructureSurfacePoints } from './surface-points.js';
+import type { SurfacePoints } from './surface-points.js';
+import { getVolumeTargetFarStart, getVolumeTargetGpuLevels, type VolumeTargetProps } from './volume.js';
 import { getSurfaceLevelPropsOffset, type SurfaceLevelKind } from '../../../structure/visual/util/surface-levels.js';
 
 // The levels of detail of a page store's surfaces made on the GPU (`paged.ts`, a store's object of surfaces in the
@@ -69,12 +75,17 @@ interface TargetLevels {
   readonly cap: number;
   /** the finest level made of it (its quality's) */
   readonly finest: number;
-  /** what each of its surfaces costs besides its grid (`getTargetSurfaceCost`) */
-  readonly cost: number;
+  /** what each level's surface costs, of a turn's `LevelsOnDemandTurnCost` */
+  readonly costs: readonly number[];
   readonly made: (TargetMember | undefined)[];
   readonly drawn: boolean[];
   /** in place of the values of a level that is the coarsest's surface, or whose own got no room (`NoRoom`) */
   readonly stubs: (LevelValues | undefined)[];
+  /**
+   * the surfaces that drew the target by its props before (`add`'s `keep`, `setBefore`), drawn till the first of these
+   * does; none then
+   */
+  before?: (TargetMember | undefined)[];
 }
 
 /** the room a surface was made with: its vertices and its triangles' range */
@@ -142,15 +153,26 @@ export interface StoreSurfaceLevels {
   readonly version: number;
   /**
    * `target`'s levels by its props, none without (no tolerance): the props of its member, the coarsest level's
-   * surface (`setMember` once made)
+   * surface (`setMember` once made). `keep`: of the same target by other props, the surfaces made of it before drawn on
+   * till the first of the new ones is
    */
   add(
     id: number,
     target: ParticleTarget,
     targetProps: ParticleTargetProps,
     theme: Pick<Theme, 'size'>,
+    keep?: boolean,
   ): ParticleTargetProps | undefined;
   setMember(id: number, member: TargetMember): void;
+  /** the surfaces that draw `id`'s levels finer than the coarsest now, by level; none: its coarsest alone */
+  getDrawn(id: number): readonly (TargetMember | undefined)[] | undefined;
+  /** the props of the surfaces of `id`'s levels finer than the coarsest, by level */
+  getLevelProps(id: number): readonly ParticleTargetProps[] | undefined;
+  /**
+   * `before`, by level, drawn till the first surface of `id` by its props is, as by `add`'s `keep`: surfaces of another
+   * store's (`TargetSlotsObject.update`), this one's from then on; `id`'s just added
+   */
+  setBefore(id: number, before: (TargetMember | undefined)[]): void;
   has(id: number): boolean;
   /** `id`'s finer surfaces that draw (made, their counts read back, not empty), the finest first, and the arena of each */
   getSurfaces(id: number): { readonly member: TargetMember; readonly arena: number }[];
@@ -214,6 +236,68 @@ function getElementCount(target: ParticleTarget) {
   return target.kind === 'sites' ? target.sites.count : 0;
 }
 
+/** A target's grids as its levels, before its far octahedron */
+interface TargetGrids {
+  /** each with its grid and its range, the same for every target of a kind */
+  readonly grids: readonly LevelProps[];
+  /** those of them drawn; the ones after of the last's surface */
+  readonly cap: number;
+  /** the finest made */
+  readonly finest: number;
+  readonly costs: readonly number[];
+  /** what its far octahedron is of; none: without */
+  readonly points: SurfacePoints | undefined;
+  readonly farStart: number;
+  /** how far its surfaces reach past its points */
+  readonly reach: number;
+}
+
+/** The levels of a structure's or sites' surface */
+function getAtomGrids(
+  target: ParticleTarget,
+  targetProps: ParticleTargetProps,
+  theme: Pick<Theme, 'size'>,
+): TargetGrids | undefined {
+  const shared = getSurfaceTargetGpuLevels(targetProps as unknown as LevelProps);
+  if (!shared || shared.length < 2) return undefined;
+  const fit = getTargetSurfaceFit(target, targetProps as { type?: string; radiusOffset?: number }, theme);
+  const { maxGrid } = fit;
+  const all = getSurfaceTargetGpuLevelGrids(targetProps as Partial<SurfaceTargetGpuLevelProps>);
+  const grids = fitSurfaceLevels(shared, fit, all);
+  // the grids drawn: to the coarsest the target keeps (those after it the same grid, capped: drawn by none)
+  let cap = grids.length;
+  while (cap > 1 && grids[cap - 1].resolution === grids[cap - 2].resolution) cap -= 1;
+  const points = getTargetSurfacePoints(target, targetProps);
+  let finest = getSurfaceTargetGpuFinest(targetProps as unknown as LevelProps);
+  // one it keeps: of a target thinner than its quality's grid (flat) the finer one it is capped at, the others drawn
+  // by none. Not where no grid holds it, nor of blobs (their grids are by their size: at the one before the quality's
+  // a blob is half its size): none made, its octahedron near too
+  const isBlob = (targetProps as { type?: string }).type === 'blob-surface';
+  if (!isBlob && grids[cap - 1].resolution <= maxGrid) finest = Math.min(finest, cap - 1);
+  const cost = getTargetSurfaceCost(getElementCount(target));
+  return {
+    grids,
+    cap,
+    finest,
+    costs: shared.map((level) => getSurfaceLevelCost(level) + cost),
+    points,
+    farStart: points ? getTargetFarStart(points, (targetProps as { lodFarPixels?: number }).lodFarPixels) : Infinity,
+    reach: points ? getSurfaceLevelsReach(points, grids, getSurfaceLevelKind(targetProps as LevelProps), theme) : 0,
+  };
+}
+
+/** The levels of a volume's isosurface: its own grid the finest, whatever the quality */
+function getVolumeGrids(
+  target: Extract<ParticleTarget, { kind: 'volume' }>,
+  targetProps: ParticleTargetProps,
+): TargetGrids | undefined {
+  const of = getVolumeTargetGpuLevels(target.volume, targetProps as unknown as LevelProps);
+  if (!of) return undefined;
+  const { levels, count, costs, points, reach } = of;
+  const farStart = getVolumeTargetFarStart(target.volume, targetProps as VolumeTargetProps);
+  return { grids: levels, cap: count, finest: 0, costs, points, farStart, reach };
+}
+
 export function createStoreSurfaceLevels(host: StoreSurfaceLevelsHost): StoreSurfaceLevels {
   const targets = new Map<number, TargetLevels>();
   const byValues = new WeakMap<
@@ -229,8 +313,6 @@ export function createStoreSurfaceLevels(host: StoreSurfaceLevelsHost): StoreSur
     host.written(ids);
   }
   let count = 1;
-  /** the grids of the levels (Å), before a target's own (`fitSurfaceLevels`) */
-  let levelGrids: readonly number[] = [];
   let version = 0;
 
   // ---- Surfaces without room (`StoreSurfaceLevelsHost.room`): not drawn, so not kept. Their level stays held (its
@@ -248,6 +330,8 @@ export function createStoreSurfaceLevels(host: StoreSurfaceLevelsHost): StoreSur
   function dropWithoutRoom(id: number, of: TargetLevels, level: number, member: TargetMember, room?: SurfaceRoom) {
     const missed = host.room?.getMissed(id, member);
     if (!missed) return false;
+    // what it was drawn by before gives its room
+    if (dropBefore(of)) dirty.add(id);
     const key = noRoomKey(id, level);
     const tries = (noRoom.get(key)?.tries ?? -1) + 1;
     const after = tries === 0 ? 0 : now() + NoRoomRetryMs * 2 ** (tries - 1);
@@ -364,6 +448,7 @@ export function createStoreSurfaceLevels(host: StoreSurfaceLevelsHost): StoreSur
         const e = byValues.get(values);
         if (!e || e.of.drawn[e.level] === range) return false;
         e.of.drawn[e.level] = range;
+        if (range) dropBefore(e.of);
         dirty.add(e.id);
         return true;
       },
@@ -395,7 +480,7 @@ export function createStoreSurfaceLevels(host: StoreSurfaceLevelsHost): StoreSur
         if (!t.made[level] && noRoom.has(noRoomKey(id, level))) return (t.stubs[level] ??= {});
         return t.made[level]?.renderObject.values as LevelValues | undefined;
       },
-      getCost: (level, id) => getSurfaceLevelCost({ resolution: levelGrids[level] }) + (targets.get(id)?.cost ?? 0),
+      getCost: (level, id) => targets.get(id)?.costs[level] ?? 0,
       getMemory: () => host.getMemory(),
       getFinest: (id) => targets.get(id)?.finest ?? count - 1,
       async update(changed, added, runtime) {
@@ -431,8 +516,38 @@ export function createStoreSurfaceLevels(host: StoreSurfaceLevelsHost): StoreSur
     },
   );
 
+  /** the surfaces a target was drawn by before its props now (`TargetLevels.before`) returned; whether there were any */
+  function dropBefore(t: TargetLevels) {
+    if (!t.before) return false;
+    for (const member of t.before) if (member) host.release(member);
+    t.before = undefined;
+    return true;
+  }
+  /** the surface made for `t`'s level `k` that draws (its count read back, some), by its props before while those do */
+  function getDrawnAt(t: TargetLevels, k: number) {
+    const member = (t.before ?? t.made)[k];
+    if (!member || !(t.before || t.drawn[k])) return undefined;
+    return hasTriangles(member.renderObject.values as unknown as ArenaValues) ? member : undefined;
+  }
+  /** the surfaces that draw `t`, no longer its own; none: its coarsest alone */
+  function takeDrawn(t: TargetLevels) {
+    if (t.before) {
+      const { before } = t;
+      t.before = undefined;
+      return before;
+    }
+    const drawn: (TargetMember | undefined)[] = [];
+    for (let j = 0; j < count - 1; ++j) {
+      if (!t.made[j] || !t.drawn[j]) continue;
+      drawn[j] = t.made[j];
+      t.made[j] = undefined;
+    }
+    return drawn.length > 0 ? drawn : undefined;
+  }
+
   /** a target's finer surfaces returned (its coarsest the member's: its owner's) */
   function releaseFiner(t: TargetLevels) {
+    dropBefore(t);
     for (const [key, e] of noRoom) if (e.of === t) noRoom.delete(key);
     for (let j = 0; j < count - 1; ++j) {
       const member = t.made[j];
@@ -449,31 +564,14 @@ export function createStoreSurfaceLevels(host: StoreSurfaceLevelsHost): StoreSur
     get version() {
       return version;
     },
-    add(id, target, targetProps, theme) {
-      const shared = getSurfaceTargetGpuLevels(targetProps as unknown as LevelProps);
-      if (!shared || shared.length < 2) return undefined;
-      const fit = getTargetSurfaceFit(target, targetProps as { type?: string; radiusOffset?: number }, theme);
-      const { maxGrid } = fit;
-      const grids = fitSurfaceLevels(
-        shared,
-        fit,
-        getSurfaceTargetGpuLevelGrids(targetProps as Partial<SurfaceTargetGpuLevelProps>),
-      );
-      // the grids drawn: to the coarsest the target keeps (those after it the same grid, capped: drawn by none)
-      let cap = grids.length;
-      while (cap > 1 && grids[cap - 1].resolution === grids[cap - 2].resolution) cap -= 1;
+    add(id, target, targetProps, theme, keep = false) {
+      const own =
+        target.kind === 'volume' ? getVolumeGrids(target, targetProps) : getAtomGrids(target, targetProps, theme);
+      if (!own) return undefined;
+      const { grids, cap, finest, costs, farStart, reach } = own;
       // its far octahedron the coarsest level (made with the member, a surface of the arena as the grids', no grid
       // made till a copy nears), from where its bounds cover `lodFarPixels` on (`getTargetFarStart`): a grid's range
       // ended there, as off the store (`setTargetFarLevels`), the coarsest kept one's to it
-      const points =
-        target.kind === 'structure'
-          ? getStructureSurfacePoints(target.structure)
-          : target.kind === 'sites'
-            ? getSitesSurfacePoints(target.sites)
-            : undefined;
-      const farStart = points
-        ? getTargetFarStart(points, (targetProps as { lodFarPixels?: number }).lodFarPixels)
-        : Infinity;
       const props: LevelProps[] = grids.map((level, j) => {
         const [min, max, index] = level.lodRange!;
         const end = j >= cap - 1 ? farStart : Math.min(max, farStart);
@@ -483,9 +581,7 @@ export function createStoreSurfaceLevels(host: StoreSurfaceLevelsHost): StoreSur
         ...grids[cap - 1],
         lodRange: [farStart, Infinity, grids.length] as const,
         [TargetArenaOctahedron]: true,
-        lodReach: points
-          ? getSurfaceLevelsReach(points, grids, getSurfaceLevelKind(targetProps as LevelProps), theme)
-          : 0,
+        lodReach: reach,
       } as LevelProps);
       const last = props.length - 1;
       if (props.length !== count) {
@@ -497,26 +593,21 @@ export function createStoreSurfaceLevels(host: StoreSurfaceLevelsHost): StoreSur
         count = props.length;
         onDemand.setCount(count - 1);
       }
-      levelGrids = shared.map((l) => l.resolution);
-      const before = targets.get(id);
-      if (before) {
-        releaseFiner(before);
+      const old = targets.get(id);
+      const drawn = keep && old ? takeDrawn(old) : undefined;
+      if (old) {
+        releaseFiner(old);
         onDemand.forget(id);
       }
-      let finest = getSurfaceTargetGpuFinest(targetProps as unknown as LevelProps);
-      // one it keeps: of a target thinner than its quality's grid (flat) the finer one it is capped at, the others drawn
-      // by none. Not where no grid holds it, nor of blobs (their grids are by their size: at the one before the quality's
-      // a blob is half its size): none made, its octahedron near too
-      const isBlob = (targetProps as { type?: string }).type === 'blob-surface';
-      if (!isBlob && grids[cap - 1].resolution <= maxGrid) finest = Math.min(finest, cap - 1);
       targets.set(id, {
         props,
         cap,
         finest,
-        cost: getTargetSurfaceCost(getElementCount(target)),
+        costs,
         made: new Array(count).fill(undefined),
         drawn: new Array(count).fill(false),
         stubs: [],
+        before: drawn,
       });
       return levelMemberProps(props[last]);
     },
@@ -533,12 +624,21 @@ export function createStoreSurfaceLevels(host: StoreSurfaceLevelsHost): StoreSur
       const surfaces: { member: TargetMember; arena: number }[] = [];
       if (!t) return surfaces;
       for (let k = 0; k < t.cap && k < count - 1; ++k) {
-        const member = t.made[k];
-        const v = member?.renderObject.values as ArenaValues | undefined;
-        if (!member || !v || !t.drawn[k] || !hasTriangles(v)) continue;
-        surfaces.push({ member, arena: getArenaKey(v as never) });
+        const member = getDrawnAt(t, k);
+        if (member) surfaces.push({ member, arena: getArenaKey(member.renderObject.values as never) });
       }
       return surfaces;
+    },
+    getDrawn(id) {
+      const t = targets.get(id);
+      const drawn = t && Array.from({ length: count - 1 }, (_, k) => getDrawnAt(t, k));
+      return drawn?.some((member) => member) ? drawn : undefined;
+    },
+    getLevelProps: (id) => targets.get(id)?.props.slice(0, -1).map(levelMemberProps),
+    setBefore(id, before) {
+      const t = targets.get(id)!;
+      dropBefore(t);
+      t.before = before;
     },
     getLevels(id, arena, ownValues, isDrawn) {
       const t = targets.get(id);
@@ -554,10 +654,9 @@ export function createStoreSurfaceLevels(host: StoreSurfaceLevelsHost): StoreSur
         // no finer one is made
         let drawnLevel = count - 1;
         for (let k = j; k < t.cap && k < count - 1; ++k) {
-          const v = t.made[k]?.renderObject.values as ArenaValues | undefined;
-          // made, drawing (its count read back, some) and of an arena an object draws
-          if (!v || !t.drawn[k] || !hasTriangles(v)) continue;
-          if (!isDrawn(getArenaKey(v as never))) continue;
+          const v = getDrawnAt(t, k)?.renderObject.values as ArenaValues | undefined;
+          // and of an arena an object draws
+          if (!v || !isDrawn(getArenaKey(v as never))) continue;
           values = v;
           drawnLevel = k;
           break;
@@ -590,6 +689,12 @@ export function createStoreSurfaceLevels(host: StoreSurfaceLevelsHost): StoreSur
     },
     tell(ids, levels, distances) {
       if (count < 2) return;
+      // one no view is near: none of it is made, so nothing else ends what it was drawn by before
+      for (let i = 0; i < ids.length; ++i) {
+        const t = targets.get(ids[i]);
+        if (t?.before && levels[i] >= t.cap && dropBefore(t)) dirty.add(ids[i]);
+      }
+      flush();
       // no distance of a copy known: the finer the level, the nearer
       onDemand.tell(ids, levels, distances ?? levels);
       retryLater();
@@ -671,4 +776,34 @@ export function createStoreSurfaceWants(
     whenMade: () => surfaceLevels.whenMade(),
     letGoAll: () => surfaceLevels.letGoAll(),
   };
+}
+
+/**
+ * The target `id` of `levels` drawn by `drawn` (by level), the surfaces of the object theirs is made in place of
+ * (`TargetSlotsObject.update`), till the first of its own is made: their geometry, its values by `make`'s props and
+ * theme. Why: its own are made once a view tells what it wants, so each step of an iso value or an opacity would show
+ * octahedra between
+ */
+export async function drawAsBefore(
+  levels: Pick<StoreSurfaceLevels, 'getLevelProps' | 'setBefore'>,
+  id: number,
+  drawn: readonly (TargetMember | undefined)[] | undefined,
+  make: (props: ParticleTargetProps, geometry: TargetMember['geometry']) => Promise<TargetMember>,
+) {
+  const props = levels.getLevelProps(id);
+  // other levels: none of them one of these
+  if (!drawn || drawn.length !== props?.length) return;
+  // owned at once: what it is of may let them go meanwhile
+  const shared = drawn.map((member) => member && shareTargetGeometry(member.geometry));
+  const before: (TargetMember | undefined)[] = [];
+  try {
+    for (let k = 0; k < shared.length; ++k) {
+      const geometry = shared[k];
+      if (geometry) before[k] = await make(props[k], geometry);
+    }
+  } catch (e) {
+    for (const geometry of shared) if (geometry) destroyTargetGeometry(geometry);
+    throw e;
+  }
+  levels.setBefore(id, before);
 }

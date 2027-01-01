@@ -553,7 +553,8 @@ function getAxisUnits(dirs: readonly Vec3[]) {
 /**
  * One octahedron of `points` (a target's far level): its vertices on the points' principal axes (their box's, out by
  * their mean radius; none thinner than it), of `volume` where given (the finest surface's), else of the points' spheres'
- * together. Its normals out along the axes, as a sphere's; its groups 0 (a target's member one group)
+ * together; of a `region` its own, as it is. Its normals out along the axes, as a sphere's; its groups 0 (a target's
+ * member one group)
  */
 export function createTargetOctahedron(points: SurfacePoints, volume?: number): Mesh {
   const { count } = points;
@@ -577,7 +578,7 @@ export function createTargetOctahedron(points: SurfacePoints, volume?: number): 
   // an octahedron of half axes a, b, c: (4/3) a b c
   const abc = Vec3.magnitude(axes[0]) * Vec3.magnitude(axes[1]) * Vec3.magnitude(axes[2]);
   const target = volume && volume > 0 ? volume : (4 / 3) * Math.PI * cubes;
-  const scale = abc > 0 && target > 0 ? Math.cbrt(target / ((4 / 3) * abc)) : 1;
+  const scale = abc > 0 && target > 0 && !points.region ? Math.cbrt(target / ((4 / 3) * abc)) : 1;
   const vertices = new Float32Array(18);
   const normals = new Float32Array(18);
   // the primitive's vertices: +x, -x, +y, -y, +z, -z
@@ -769,7 +770,7 @@ export function createTargetOctahedronTextureMesh(
 }
 
 /** How far `mesh`'s vertices reach past `sphere` (0 within) */
-function getReachPast(v: ArrayLike<number>, count: number, sphere: Sphere3D) {
+export function getReachPast(v: ArrayLike<number>, count: number, sphere: Sphere3D) {
   const c = sphere.center;
   let far = 0;
   for (let i = 0; i < count; ++i) {

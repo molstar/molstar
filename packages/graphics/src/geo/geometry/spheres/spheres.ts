@@ -36,6 +36,7 @@ import { Vec3, Vec4 } from '@molstar/core/math/linear-algebra';
 import type { RenderableState } from '@molstar/graphics/gl/renderable';
 import { createInteriorValues, getInteriorParam, updateInteriorValues } from '../interior.js';
 import { getAnimationParam, createAnimationValues, updateAnimationValues } from '../animation.js';
+import type { LodCover } from '../lod-cover.js';
 import * as Lod from '../lod-levels.js';
 import {
   createSitesData,
@@ -95,7 +96,7 @@ export namespace Spheres {
    * From center xyz and group per sphere (`PositionGroupStride` floats), kept as the geometry's array; `base`: the
    * spheres every `base`-th of a whole's (coarse sites, `ParticleSites.stride`), their levels of detail of the whole, as
    * quantized sites' (`SphereSites.stride`); `dimension`: their layout's, the levels' strides by it
-   * (`SphereSites.dimension`)
+   * (`SphereSites.dimension`); `cover`: what they cover, the levels' scales by it
    */
   export function fromPositionGroup(
     positionGroup: Float32Array,
@@ -103,10 +104,11 @@ export namespace Spheres {
     spheres?: Spheres,
     base = 1,
     dimension = Lod.LodCompactDimension,
+    cover?: LodCover,
   ): Spheres {
     return spheres && !spheres.sites
-      ? update(positionGroup, sphereCount, spheres, base, dimension)
-      : fromData(positionGroup, undefined, sphereCount, base, dimension);
+      ? update(positionGroup, sphereCount, spheres, base, dimension, cover)
+      : fromData(positionGroup, undefined, sphereCount, base, dimension, cover);
   }
 
   /**
@@ -133,11 +135,13 @@ export namespace Spheres {
     sphereCount: number,
     base = 1,
     dimension = Lod.LodCompactDimension,
+    cover?: LodCover,
   ): Spheres {
     const sitesCell = sites ? ValueCell.create(sites) : undefined;
     // the levels' base of centers not quantized (`fromPositionGroup`'s), quantized ones' their stride
     const baseCell = ValueCell.create(base);
     const dimensionCell = ValueCell.create(dimension);
+    const coverCell = ValueCell.create(cover);
     const getCount = () => spheres.sphereCount;
     const centerGroup = positionGroup ? createCenterGroupData(positionGroup, sphereCount, getCount) : undefined;
     const data = centerGroup ?? createSitesData(sitesCell!, getCount);
@@ -150,6 +154,7 @@ export namespace Spheres {
       sitesCell?: ValueCell<SphereSites>;
       baseCell: ValueCell<number>;
       dimensionCell: ValueCell<number>;
+      coverCell: ValueCell<LodCover | undefined>;
     } = {
       kind: 'spheres' as const,
       sphereCount,
@@ -168,6 +173,7 @@ export namespace Spheres {
       sitesCell,
       baseCell,
       dimensionCell,
+      coverCell,
       shaderData: {
         positionGroup: positionGroupCell,
         sites: ValueCell.create(sites ? getSitesDataArray(sites, sphereCount) : createDataArray(1, 4, Int16Array)),
@@ -197,6 +203,8 @@ export namespace Spheres {
             base,
             dimension,
             chainProp,
+            coverCell.ref.value,
+            props?.lodCovering ?? lodLevels.ref.value.covering,
           );
           ValueCell.update(lodLevels, value);
           ValueCell.update(sizeFactor, sizeFactorProp);
@@ -207,11 +215,23 @@ export namespace Spheres {
     return spheres;
   }
 
-  function update(positionGroup: Float32Array, sphereCount: number, spheres: Spheres, base: number, dimension: number) {
+  function update(
+    positionGroup: Float32Array,
+    sphereCount: number,
+    spheres: Spheres,
+    base: number,
+    dimension: number,
+    cover: LodCover | undefined,
+  ) {
     spheres.sphereCount = sphereCount;
-    const cells = spheres as unknown as { baseCell: ValueCell<number>; dimensionCell: ValueCell<number> };
+    const cells = spheres as unknown as {
+      baseCell: ValueCell<number>;
+      dimensionCell: ValueCell<number>;
+      coverCell: ValueCell<LodCover | undefined>;
+    };
     ValueCell.updateIfChanged(cells.baseCell, base);
     ValueCell.updateIfChanged(cells.dimensionCell, dimension);
+    ValueCell.updateIfChanged(cells.coverCell, cover);
     setPositionGroup(spheres.positionGroup, positionGroup, sphereCount);
     spheres.shaderData.update();
     return spheres;
@@ -245,6 +265,8 @@ export namespace Spheres {
     lodRadius?: number;
     lodStrideStep?: number;
     lodOvercover?: number;
+    /** whether the levels are by what the spheres cover, where that is known (`LodLevelsValue.covering`) */
+    lodCovering?: boolean;
   } & LodBallsProps;
 
   /** A ball & stick's levels (`LodChain`), not params: what a geometry's owner sets (a particle target's ball & stick) */
@@ -257,6 +279,9 @@ export namespace Spheres {
   function getLodRadius(lodRadius: number, size: SizeData) {
     return lodRadius > 0 ? lodRadius : getMaxSize(size) || LodNominalRadius;
   }
+
+  /** Whether the spheres are of one size, as their levels' cover is measured (`LodCover`) */
+  const isOneSize = (size: SizeData) => size.sizeType.ref.value === 'uniform';
 
   /** The `lodRadius` param: hidden, the nominal atom radius for spheres and 0 (from the size data) for dots */
   export function getLodRadiusParam(defaultValue = LodNominalRadius) {
@@ -421,6 +446,7 @@ export namespace Spheres {
       lodRadius: getLodRadius(props.lodRadius, size),
       lodStrideStep: props.lodStrideStep,
       lodOvercover: props.lodOvercover,
+      lodCovering: isOneSize(size),
       lodBalls: (props as LodBallsProps).lodBalls,
       lodBallsUntil: (props as LodBallsProps).lodBallsUntil,
       lodBare: (props as LodBallsProps).lodBare,
@@ -535,7 +561,8 @@ export namespace Spheres {
     if (
       props.sizeFactor !== (lodValue.sizeFactor ?? prevSizeFactor) ||
       props.lodPixelSize !== (lodValue.pixelSize ?? 0) ||
-      (props.lodPixelSize > 0 && lodRadius !== lodValue.radius) ||
+      (props.lodPixelSize > 0 &&
+        (lodRadius !== lodValue.radius || (!!lodValue.cover && isOneSize(values) !== lodValue.covering))) ||
       (props.lodPixelSize > 0 &&
         ((props.lodStrideStep ?? Lod.LodChainDefaults.strideStep) !==
           (lodValue.strideStep ?? Lod.LodChainDefaults.strideStep) ||
@@ -554,6 +581,8 @@ export namespace Spheres {
         lodValue.base ?? 1,
         lodValue.dimension,
         { strideStep: props.lodStrideStep, overcover: props.lodOvercover, balls, ballsUntil, bare },
+        lodValue.cover,
+        isOneSize(values),
       );
       ValueCell.update(values.lodLevels, value);
     }

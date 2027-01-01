@@ -30,7 +30,8 @@ import {
   type ParticleTargetRepresentationProps,
   type TargetVisual,
 } from './common.js';
-import { createWantedLevels, getNearProps, isCartoon } from './far-levels.js';
+import { getListLodMemory } from './params.js';
+import { createWantedLevels, getNearProps, getWantedLevelCount, isCartoon } from './far-levels.js';
 import { createLateTell } from './late-tell.js';
 import type { TargetLayers } from './layers.js';
 import { createNearChunks, getNearBytes, isNearGroup } from './near-chunks.js';
@@ -162,6 +163,8 @@ export function createTargetFarStage(host: TargetFarStageHost) {
   const nearChunks = createNearChunks();
   /** the far-only targets' levels they are told by (`createWantedLevels`) */
   const farLevelsOf = new Map<number, LodLevelsValue>();
+  /** how many each has (`getWantedLevelCount`), by the targets of `farOnly` */
+  let farLevelCount: number | undefined;
   function getFarLevels(id: number) {
     let levels = farLevelsOf.get(id);
     if (levels) return levels;
@@ -169,7 +172,8 @@ export function createTargetFarStage(host: TargetFarStageHost) {
     const own = values?.lodLevels?.ref.value;
     const info = farOnly.get(id);
     if (!own || own.length !== 2 || !info) return undefined;
-    levels = createWantedLevels(own, info.props);
+    farLevelCount ??= getWantedLevelCount(farOnly.values());
+    levels = createWantedLevels(own, info.props, info.target, farLevelCount);
     farLevelsOf.set(id, levels);
     return levels;
   }
@@ -287,7 +291,7 @@ export function createTargetFarStage(host: TargetFarStageHost) {
     await visual.createOrUpdate(
       { graphics: host.getGraphics(), runtime },
       host.getTheme(),
-      withClip(getNearProps(info.props, level)),
+      withClip(getNearProps(info.props, level, info.target.kind === 'volume')),
       list,
       indices,
       info.target,
@@ -491,7 +495,7 @@ export function createTargetFarStage(host: TargetFarStageHost) {
           await visual.createOrUpdate(
             { graphics: host.getGraphics(), runtime },
             host.getTheme(),
-            withClip(getNearProps(info.props, farBuilt.get(id) ?? 0)),
+            withClip(getNearProps(info.props, farBuilt.get(id) ?? 0, info.target.kind === 'volume')),
             list,
             indices,
             info.target,
@@ -540,8 +544,7 @@ export function createTargetFarStage(host: TargetFarStageHost) {
     return bytes;
   }
   function getFarMemory() {
-    const memory = (host.getProps().structure as { lodNearMemory?: number }).lodNearMemory ?? 0;
-    return memory * 1024 * 1024;
+    return getListLodMemory(host.getProps(), host.getDrawn()?.targetMapping, true) * 1024 * 1024;
   }
   /** whether nothing wanted or made is dropped, whatever the memory: held, waited for, or just now */
   const isFarKept = () => farHeld > 0 || farWaiting > 0 || now() < farWaitedTill;
@@ -787,6 +790,7 @@ export function createTargetFarStage(host: TargetFarStageHost) {
       farChanged = false;
       farOnly.clear();
       farLevelsOf.clear();
+      farLevelCount = undefined;
       clearFarBuckets();
       farMapping = mapping;
     }
@@ -803,6 +807,7 @@ export function createTargetFarStage(host: TargetFarStageHost) {
     farNext = undefined;
     farFailed.clear();
     farLevelsOf.clear();
+    farLevelCount = undefined;
     farUndrawn.clear();
     farChanged = false;
     // made of all their copies: of those near the view again as one tells (`tellFarView`)

@@ -19,11 +19,13 @@ import * as Shape from '@molstar/graphics/geo/shape/shape';
 import { setOccluderGrid } from '@molstar/graphics/gl/occluder-grid';
 import { getRenderObjectSignature, type ObjectSignature } from '@molstar/graphics/gl/precompile';
 import { ShapeRepresentation } from '@molstar/graphics/repr/shape/representation';
+import { DirectVolumeRepresentationProvider } from '@molstar/graphics/repr/volume/direct-volume';
+import { blobVolume, volumeRepr } from '../visual/scenes/volume.js';
 
 // What neither a preset, a MolViewSpec document nor a mesoscale scene draws, but a program of its own does: Gaussian
 // splats, blended and adding light, the ghost of what clip objects remove, and spheres culled on the GPU that hide what
-// is behind them by a density grid, or without one by illumination's farthest backs. And what only an object drawn
-// compiles on WebGL: a direct volume on WebGL1 (its step count, which the data gives, is a define there: a precompile
+// is behind them by a density grid, or without one by illumination's farthest backs. What only a view asks for: a direct
+// volume drawn by its coarser levels, and those made. And what only an object drawn compiles on WebGL: a direct volume on WebGL1 (its step count, which the data gives, is a define there: a precompile
 // list has none), and the colors of a surface smoothed on the GPU, which WebGL computes there up to a resolution of 1
 
 /** Two splats, blended or adding light */
@@ -131,7 +133,11 @@ export async function drawFeatureScene(plugin: PluginContext, structureRef: stri
     },
     color: 'element-symbol',
   });
-  const splats = await createAllSplats();
+  // its levels drawn at any distance
+  const levels = await volumeRepr(canvas.graphics, DirectVolumeRepresentationProvider, blobVolume(40), {
+    lodTolerance: 100,
+  });
+  const added = [...(await createAllSplats()), levels];
   const corner = Vec3.create(radius, radius, radius);
   const grid = {
     min: Vec3.sub(Vec3(), center, corner),
@@ -143,7 +149,7 @@ export async function drawFeatureScene(plugin: PluginContext, structureRef: stri
 
   const initial = canvas.props;
   try {
-    for (const repr of splats) canvas.add(repr);
+    for (const repr of added) canvas.add(repr);
     canvas.commit(true);
     canvas.handleResize();
     canvas.requestCameraReset();
@@ -157,7 +163,7 @@ export async function drawFeatureScene(plugin: PluginContext, structureRef: stri
     }
   } finally {
     canvas.setProps(initial);
-    for (const repr of splats) {
+    for (const repr of added) {
       canvas.remove(repr);
       repr.destroy();
     }

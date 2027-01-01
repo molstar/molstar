@@ -10,8 +10,11 @@ import { buildSources, compileSource, SourceNames, walkVariants } from '../matri
 import { WebGLPrograms } from '../programs.js';
 import { createVariantPlugin, GL, readRepositoryFile } from './node.js';
 
-/** Programs the native `gl` package (WebGL1) can't run: splats that add light, and Hi-Z's asynchronous reads */
-const NodeUnsupported = new Set(['splat-light', 'hi-z']);
+/**
+ * Programs the native `gl` package (WebGL1) can't run: splats that add light, Hi-Z's asynchronous reads, and a direct
+ * volume's levels (3d textures)
+ */
+const NodeUnsupported = new Set(['splat-light', 'hi-z', 'volume-levels']);
 
 const takeErrors = (graphics: unknown) => (graphics as { takeErrors?: () => string[] }).takeErrors?.() ?? [];
 

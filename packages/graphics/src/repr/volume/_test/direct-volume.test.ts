@@ -2,13 +2,18 @@
  * Copyright (c) 2026 mol* contributors, licensed under MIT, See LICENSE file for more info.
  *
  * @author Tadej Satler <tadej.satler@gmail.com>
+ * @author Alexander Rose <alexander.rose@weirdbyte.de>
  */
 
 import { describe, expect, it } from 'vitest';
-import { Mat4, Tensor } from '@molstar/core/math/linear-algebra';
+import { Mat4, Tensor, Vec3 } from '@molstar/core/math/linear-algebra';
+import { Box3D } from '@molstar/core/math/geometry';
+import { SpacegroupCell } from '@molstar/core/math/geometry/spacegroup/construction';
+import { RuntimeContext } from '@molstar/core/task';
+import { ParamDefinition as PD } from '@molstar/core/util/param-definition';
 import { CustomProperties } from '@molstar/model/model/custom-property';
 import type { Volume } from '@molstar/model/model/volume';
-import { getDirectVolumeParams } from '../direct-volume.js';
+import { createDirectVolume2d, DirectVolumeParams, getDirectVolumeParams } from '../direct-volume.js';
 
 /** 32³ cells of noise around 0 (σ about 1, a fixed sequence) and a few cells of 20, the maximum */
 function createVolume(): Volume {
@@ -66,5 +71,29 @@ describe('direct-volume projection presets', () => {
       expect(points[points.length - 1][0]).toBeCloseTo(0.999, 3);
       expect(points[points.length - 1][1]).toBeGreaterThan(0.5);
     }
+  });
+});
+
+describe('the cells of a direct volume', () => {
+  it('are as large in a part of the unit cell, or several, as they are', async () => {
+    const volume = createVolume();
+    const cell = SpacegroupCell.create(
+      'P 1',
+      Vec3.create(40, 50, 60),
+      Vec3.create(Math.PI / 2, Math.PI / 2, Math.PI / 2),
+    );
+    const fractionalBox = Box3D.create(Vec3.create(0.25, 0, -1), Vec3.create(0.75, 1, 1));
+    const grid = { ...volume.grid, transform: { kind: 'spacegroup', cell, fractionalBox } as const };
+    const graphics = {
+      capabilities: {},
+      resources: {
+        limits: { maxTextureSize: 4096 },
+        texture: () => ({ load: () => {}, getWidth: () => 1, getHeight: () => 1, getDepth: () => 0 }),
+      },
+    } as any;
+    const props = PD.getDefaultValues(DirectVolumeParams);
+    const { cellDim } = createDirectVolume2d(RuntimeContext.Synchronous, graphics, { ...volume, grid }, props);
+    const expected = [(40 * 0.5) / 32, 50 / 32, (60 * 2) / 32];
+    cellDim.ref.value.forEach((v, i) => expect(v).toBeCloseTo(expected[i]));
   });
 });

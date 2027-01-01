@@ -6,6 +6,8 @@
 
 import { describe, expect, it } from 'vitest';
 import { getGlslProgram, getGlslProgramNames, registerGlslProgram } from '../webgl/programs.js';
+import { ComputeShaders } from './compute-shaders.js';
+import { GraphicsShaders } from './graphics-shaders.js';
 // every pass's and effect's programs registered (their modules register them: `passes/programs/*`)
 import '../../canvas3d/passes/default-passes.js';
 import '../../canvas3d/effects/default.js';
@@ -38,6 +40,14 @@ describe('GLSL programs', () => {
         expect(source).not.toMatch(/\/\//);
         expect(source).not.toMatch(/\n{2,}/);
       }
+    }
+  });
+
+  it('writes to more than one target only where its code asks for them', () => {
+    // else they are not declared on WebGL2, which no test compiles without a browser
+    for (const [name, shaderCode] of [...ComputeShaders, ...GraphicsShaders]) {
+      if (!/gl_FragData\[[1-9]/.test(getGlslProgram(shaderCode.name).frag)) continue;
+      expect(shaderCode.extensions.drawBuffers, name).toBeDefined();
     }
   });
 });

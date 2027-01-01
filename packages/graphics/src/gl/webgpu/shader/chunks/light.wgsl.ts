@@ -93,6 +93,34 @@ ${environment_light_wgsl('uGlobal')}
 ${mirrored_light_wgsl}
 
 /** Lit color of \`material\`, before the exposure */
+#if defined(dLevels)
+    /**
+     * how much of its detail a sample of a direct volume's level shows (\`direct-volume-levels.ts\`): what is too fine has
+     * normals to all sides, lit the same by a light from anywhere, by \`MeanCosine\`, and no highlight
+     */
+    var<private> shownDetail: f32 = 1.0;
+    const MeanCosine = 0.25;
+#endif
+
+/** how much a surface with \`normal\` faces a light from \`direction\` */
+fn lightCosine(normal: vec3<f32>, direction: vec3<f32>) -> f32 {
+    let cosine = saturate(dot(normal, direction));
+    #if defined(dLevels)
+        return cosine * shownDetail;
+    #else
+        return cosine;
+    #endif
+}
+
+/** \`cosine\` (\`lightCosine\`) with what of the detail it leaves out, for the diffuse light */
+fn diffuseCosine(cosine: f32) -> f32 {
+    #if defined(dLevels)
+        return cosine + MeanCosine * (1.0 - shownDetail);
+    #else
+        return cosine;
+    #endif
+}
+
 fn applyLight(material: vec4<f32>, normal: vec3<f32>, viewPosition: vec3<f32>, metalnessIn: f32, roughnessIn: f32, emissive: f32) -> vec4<f32> {
     var metalness = metalnessIn;
     var roughness = roughnessIn;
@@ -114,7 +142,12 @@ fn applyLight(material: vec4<f32>, normal: vec3<f32>, viewPosition: vec3<f32>, m
 
     // by the room around the scene where there is one, else the same from everywhere
     #if defined(dEnvironment_diffuse) || defined(dEnvironment_mirrored)
-        let ambient = uGlobal.uAmbientColor * environmentLight(-normal);
+        #if defined(dLevels)
+            // (the first is the mean over all directions)
+            let ambient = uGlobal.uAmbientColor * mix(uGlobal.uEnvironmentLight[0], environmentLight(-normal), shownDetail);
+        #else
+            let ambient = uGlobal.uAmbientColor * environmentLight(-normal);
+        #endif
     #else
         let ambient = uGlobal.uAmbientColor;
     #endif
@@ -124,8 +157,9 @@ fn applyLight(material: vec4<f32>, normal: vec3<f32>, viewPosition: vec3<f32>, m
             let direction = uGlobal.uLightDirection[i];
             let color = uGlobal.uLightColor[i] * PI; // * PI for punctual light
 
-            let celDiffuse = RECIPROCAL_PI * max(dot(normal, direction), 0.0) * (1.0 - metalness);
-            let celSpecular = luminance(saturate(dot(normal, direction)) * BRDF_GGX(direction, viewDir, normal, pm.specularColor, pm.specularF90, roughness));
+            let cosine = lightCosine(normal, direction);
+            let celDiffuse = RECIPROCAL_PI * diffuseCosine(cosine) * (1.0 - metalness);
+            let celSpecular = luminance(cosine * BRDF_GGX(direction, viewDir, normal, pm.specularColor, pm.specularF90, roughness));
             let celIntensity = ceil((celDiffuse + celSpecular) * uGlobal.uCelSteps) / uGlobal.uCelSteps;
             fromLights += material.rgb * color * celIntensity;
         }
@@ -136,9 +170,9 @@ fn applyLight(material: vec4<f32>, normal: vec3<f32>, viewPosition: vec3<f32>, m
         for (var i = 0; i < oLightCount; i++) {
             let direction = uGlobal.uLightDirection[i];
             let color = uGlobal.uLightColor[i] * PI; // * PI for punctual light
-            let irradiance = saturate(dot(normal, direction)) * color;
-            directSpecular += irradiance * BRDF_GGX(direction, viewDir, normal, pm.specularColor, pm.specularF90, pm.roughness);
-            directDiffuse += irradiance * BRDF_Lambert(pm.diffuseColor);
+            let cosine = lightCosine(normal, direction);
+            directSpecular += cosine * color * BRDF_GGX(direction, viewDir, normal, pm.specularColor, pm.specularF90, pm.roughness);
+            directDiffuse += diffuseCosine(cosine) * color * BRDF_Lambert(pm.diffuseColor);
         }
 
         // indirect specular with multi-scattering (Fdez-Aguera) to preserve energy

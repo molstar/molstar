@@ -15,7 +15,7 @@ import { ValueCell } from '@molstar/core/util/value-cell';
 import type { LodLevelsValue } from '@molstar/graphics/gl/renderable';
 import { MergedWantsTimes } from '@molstar/graphics/gl/renderable/merged-wants';
 import { AutoItemClass } from '@molstar/graphics/gl/compute/cell-cull';
-import { MergedCullerCounts } from '@molstar/graphics/gl/renderable/merged-culler';
+import { MergedCullerCounts, MergedCullerLimits } from '@molstar/graphics/gl/renderable/merged-culler';
 import { PagedShareCounts } from '@molstar/graphics/gl/renderable/merged-paged-culler';
 import { getMergedMembers, type GraphicsRenderObject, isMergedRenderObject } from '@molstar/graphics/gl/render-object';
 import { GaussianSurfaceTargetLevelGrids } from '@molstar/graphics/repr/particles/representation/target/gaussian-surface';
@@ -1005,7 +1005,7 @@ describe.skipIf(!WebGPU.module)("a particle target's blob surface with levels of
       expect(cap).toBeGreaterThan(200);
       // the copy at the plane is at its finest level: the cap as without levels
       expect(differing(leveled, solid)).toBeLessThan(cap / 10);
-      // of the copies the plane cuts, looked for on the CPU, as of all the GPU's cull draws
+      // of the copies the plane cuts as the CPU finds them, as of those the GPU's cull tells apart
       const byCut = (await draw({ lodTolerance: 0, solidInterior: true }, [], { gpuCulling: false })).images[0];
       expect(differing(byCut, solid)).toBe(0);
       expect(errors).toEqual([]);
@@ -1014,8 +1014,53 @@ describe.skipIf(!WebGPU.module)("a particle target's blob surface with levels of
     }
   });
 
+  it(
+    'caps the copies cut alone, by levels and classes, as of all drawn',
+    { tags: ['medium'] },
+    async () => {
+      const { close, errors, draw } = await createScene();
+      const before = { ...MergedCullerLimits };
+      try {
+        for (const [type, tryUseGpu] of [
+          ['blob-surface', false],
+          ['gaussian-surface', true],
+        ] as const) {
+          const structure = { quality: 'custom', resolution: 1, lodTolerance: Tolerance, tryUseGpu };
+          const image = async (limits: Partial<typeof MergedCullerLimits>, props: object = {}) => {
+            Object.assign(MergedCullerLimits, before, limits);
+            // from inside copies: the near plane through them
+            const solid = { ...structure, solidInterior: true, ...props };
+            return (await draw(solid, [], { gpuCulling: true }, [0, 31], type, 6)).images;
+          };
+          const all = await image({ cutRegions: false });
+          const open = await image({ cutRegions: false }, { solidInterior: false });
+          all.forEach((_, i) => expect(differing(all[i], open[i]), type).toBeGreaterThan(100));
+          for (const limits of [
+            {},
+            // the levels' regions smaller than their instances, the cut ones of an eighth of those
+            { regionSlots: 0, regionLeast: 1, cutLeast: 1 },
+            // a draw a surface
+            { isoClasses: false },
+          ]) {
+            MergedCullerCounts.classes = 0;
+            const cut = await image(limits);
+            const label = `${type} ${JSON.stringify(limits)}`;
+            expect(MergedCullerCounts.classes > 0, label).toBe(tryUseGpu && !('isoClasses' in limits));
+            cut.forEach((_, i) => expect(differing(cut[i], all[i]), label).toBe(0));
+          }
+        }
+        expect(errors).toEqual([]);
+      } finally {
+        Object.assign(MergedCullerLimits, before);
+        await close();
+      }
+    },
+    120_000,
+  );
+
   it('caps the copies cut as the view moves, by draw lists as without', { tags: ['medium'] }, async () => {
     const { close, errors, frames } = await createScene();
+    const { cutRegions } = MergedCullerLimits;
     try {
       const merged = { gpuCulling: true };
       const levels = { lodTolerance: Tolerance, solidInterior: true };
@@ -1024,12 +1069,16 @@ describe.skipIf(!WebGPU.module)("a particle target's blob surface with levels of
       const listed = await frames(levels, merged, true, views);
       const direct = await frames(levels, merged, false, views);
       const open = await frames({ ...levels, solidInterior: false }, merged, false, views);
+      MergedCullerLimits.cutRegions = false;
+      const all = await frames(levels, merged, false, views);
       for (let i = 0; i < views.length; ++i) {
         expect(differing(direct.images[i], open.images[i])).toBeGreaterThan(200);
+        expect(differing(direct.images[i], all.images[i]), `view ${i}, the caps of every copy`).toBe(0);
         expect(differing(listed.images[i], direct.images[i]), `view ${i}`).toBe(0);
       }
       expect(errors).toEqual([]);
     } finally {
+      MergedCullerLimits.cutRegions = cutRegions;
       await close();
     }
   });

@@ -335,6 +335,17 @@ export namespace DirectVolume {
         'Opacity from the transfer function integrated between consecutive samples: narrow peaks show where rays ' +
         'cross them, not only where a sample lands on them (no slabs or banding at few steps per cell).',
     }),
+    lodTolerance: PD.Numeric(
+      1,
+      { min: 0, max: 8, step: 0.5 },
+      {
+        description:
+          'Levels of detail: where a pixel covers a cell and a half or more, samples are of coarser levels of the volume, their ' +
+          'cells this many pixels across at most, each as opaque as its cells together. 0: none, every cell sampled at ' +
+          'any distance. Not of the maximum projections.',
+        hideIf: (p) => p.renderMode === 'maximum' || p.renderMode === 'attenuated',
+      },
+    ),
     surfaceOpacity: PD.Numeric(
       0.3,
       { min: 0.05, max: 0.95, step: 0.05 },
@@ -438,9 +449,15 @@ export namespace DirectVolume {
 
   /**
    * Per brick 255 where the transfer function is above 0 somewhere in the brick's value range (`BrickRange`), else 0:
-   * the ray marcher skips the bricks of 0
+   * the ray marcher skips the bricks of 0. With `hasLevels` 128 those next to one of 255: samples of a coarser level
+   * there read its cells
    */
-  function getBrickVisibility(brickRange: BrickRange, transfer: Uint8Array, image?: TextureImage<Uint8Array>) {
+  function getBrickVisibility(
+    brickRange: BrickRange,
+    transfer: Uint8Array,
+    hasLevels: boolean,
+    image?: TextureImage<Uint8Array>,
+  ) {
     const [bx, by, bz] = brickRange.dim;
     const count = bx * by * bz;
     const out = createTextureImage(count, 1, Uint8Array, image?.array);
@@ -455,7 +472,27 @@ export namespace DirectVolume {
       const t1 = clamp(Math.ceil((array[2 * i + 1] / 255) * n - 0.5), 0, n - 1);
       out.array[i] = above[t1 + 1] - above[t0] > 0 ? 255 : 0;
     }
+    if (hasLevels) markNeighbors(out.array, bx, by, bz);
     return out;
+  }
+
+  /** 128 for every brick of 0 next to one of 255, at a face, an edge or a corner */
+  function markNeighbors(bricks: Uint8Array, bx: number, by: number, bz: number) {
+    for (let z = 0; z < bz; ++z) {
+      for (let y = 0; y < by; ++y) {
+        for (let x = 0; x < bx; ++x) {
+          if (bricks[x + bx * (y + by * z)] !== 255) continue;
+          for (let k = Math.max(0, z - 1); k <= Math.min(bz - 1, z + 1); ++k) {
+            for (let j = Math.max(0, y - 1); j <= Math.min(by - 1, y + 1); ++j) {
+              const row = bx * (j + by * k);
+              for (let i = Math.max(0, x - 1); i <= Math.min(bx - 1, x + 1); ++i) {
+                if (bricks[row + i] === 0) bricks[row + i] = 128;
+              }
+            }
+          }
+        }
+      }
+    }
   }
 
   function createValues(
@@ -496,7 +533,11 @@ export namespace DirectVolume {
     const controlPoints = getControlPointsFromVec2Array(props.controlPoints);
     const transferTex = createTransferFunctionTexture(controlPoints);
     const brickRange = directVolume.brickRange.ref.value;
-    const brickImage = getBrickVisibility(brickRange, getSampleGate(props.renderMode, transferTex.ref.value.array));
+    const brickImage = getBrickVisibility(
+      brickRange,
+      getSampleGate(props.renderMode, transferTex.ref.value.array),
+      props.lodTolerance > 0,
+    );
 
     return {
       dGeometryType: ValueCell.create('directVolume'),
@@ -532,6 +573,7 @@ export namespace DirectVolume {
       tPreIntegratedTex: createPreIntegratedTransferTexture(transferTex.ref.value.array),
       dPreIntegration: ValueCell.create(props.preIntegration),
       uTransferScale: ValueCell.create(getTransferScale(props.stepsPerCell)),
+      lodTolerance: ValueCell.create(props.lodTolerance),
       uSurfaceOpacity: ValueCell.create(props.surfaceOpacity),
       dRenderMode: ValueCell.create(props.renderMode),
       uMaximumStart: ValueCell.create(getMaximumStart(transferTex.ref.value.array)),
@@ -602,6 +644,7 @@ export namespace DirectVolume {
     const brickImage = getBrickVisibility(
       brickRange,
       getSampleGate(props.renderMode, transfer),
+      props.lodTolerance > 0,
       values.tBrickTex.ref.value,
     );
     ValueCell.update(values.tBrickTex, brickImage);
@@ -616,6 +659,7 @@ export namespace DirectVolume {
     );
     ValueCell.updateIfChanged(values.uStepScale, getStepScale(values.uCellDim.ref.value, props.stepsPerCell));
     ValueCell.updateIfChanged(values.uTransferScale, getTransferScale(props.stepsPerCell));
+    ValueCell.updateIfChanged(values.lodTolerance, props.lodTolerance);
     ValueCell.updateIfChanged(values.uSurfaceOpacity, props.surfaceOpacity);
     ValueCell.updateIfChanged(values.uJumpLength, getJumpLength(props));
   }

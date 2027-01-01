@@ -622,6 +622,12 @@ describe('sites targets', () => {
     expect(getSurfaceTargetGpuLevels({ ...props, resolution: 5 })!.map((l) => l.lodRange)).toEqual(
       levels.map((l) => l.lodRange),
     );
+    // as many as a list's volumes have: those past its grids of no range, of the coarsest's
+    const padded = getSurfaceTargetGpuLevels({ ...props, lodFirst: 3, lodSlots: 5 })!;
+    expect(padded.map((l) => l.resolution)).toEqual([8, 16, 32, 32, 32]);
+    expect(padded.map((l) => l.lodRange![0])).toEqual([0, 4, 8, Infinity, Infinity]);
+    expect(padded.map((l) => l.lodRange![1])).toEqual([4, 8, Infinity, Infinity, Infinity]);
+    expect(getSurfaceTargetGpuLevels({ ...props, lodSlots: 2 })!.length).toBe(grids.length);
     // none without a tolerance, or made on the CPU (levels of the one mesh)
     expect(getSurfaceTargetGpuLevels({ ...props, lodTolerance: 0 })).toBeUndefined();
     expect(getSurfaceTargetGpuLevels({ ...props, tryUseGpu: false })).toBeUndefined();

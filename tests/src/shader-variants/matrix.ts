@@ -37,6 +37,7 @@ import {
   MeshSmoothingKernels,
 } from '@molstar/graphics/gl/compute/layer-sampling';
 import { GaussianDensityBrickKernels, GaussianDensityKernels } from '@molstar/graphics/gl/compute/gaussian-density';
+import { GridLevelsKernels } from '@molstar/graphics/gl/compute/grid-levels';
 import { getBatchedIsosurfaceKernels, getIsosurfaceKernels } from '@molstar/graphics/gl/compute/marching-cubes/compute';
 import { MolecularSurfaceDenseKernels, MolecularSurfaceKernels } from '@molstar/graphics/gl/compute/molecular-surface';
 import {
@@ -757,6 +758,7 @@ export function getKernelRequests(compute?: ComputeContext, atomicMinMax64 = tru
     ...MeshLayerSmoothingKernels,
     ...LayerSamplingKernels,
     ...ArenaLayerSamplingKernels,
+    ...GridLevelsKernels,
     ...getIsosurfaceKernels({ kind: 'buffer' }),
     ...(['red', 'alpha'] as const).flatMap((channel) =>
       [false, true].flatMap((packedGroup) => getIsosurfaceKernels({ kind: 'texture', channel, packedGroup })),

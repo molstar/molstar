@@ -20,6 +20,7 @@ import {
 } from '@molstar/engine/state/helpers/particle-targets';
 import type { Asset } from '@molstar/core/util/assets';
 import { type ParticleList, type ParticleTarget, Particle } from '@molstar/model/model/particles/particle-list';
+import type { Volume } from '@molstar/model/model/volume';
 import { StateTransformer } from '@molstar/core/state';
 
 const plus1 = (v: number) => v + 1,
@@ -122,6 +123,8 @@ function ParticleListWithTargetsParams(a: SO.Particle.List | undefined, plugin: 
 
 interface ParticleListWithTargetsCache {
   assets?: Asset.Wrapper[];
+  /** those loaded here, not the parent's: what is made of them (their values on the GPU) is let go with the list */
+  volumes?: Set<Volume>;
   sourceTargetMapping?: ParticleList['targetMapping'];
   sourceEntityInfo?: ParticleList['entityInfo'];
 }
@@ -170,13 +173,18 @@ const ParticleListWithTargets = PluginStateTransform.BuiltIn({
       }
       const assets: Asset.Wrapper[] = [];
       transformCache.assets = assets;
+      const volumes = (transformCache.volumes = new Set<Volume>());
+      const setTarget = (targetId: number, target: ParticleTarget) => {
+        targetMapping.set(targetId, target);
+        if (target.kind === 'volume') volumes.add(target.volume);
+      };
 
       const fileMatches = matchParticleTargetFiles(a.data, params.files ?? [], explicitTargetIds);
       for (const warning of fileMatches.warnings) plugin.log.warn(warning);
       for (const { file, targetIds } of fileMatches.matches) {
         try {
           const target = await loadParticleTarget(plugin, ctx, { kind: 'file', file }, assets);
-          for (const targetId of targetIds) targetMapping.set(targetId, target);
+          for (const targetId of targetIds) setTarget(targetId, target);
         } catch (e) {
           console.error(e);
           plugin.log.warn(`Could not load particle target file '${file.name}'.`);
@@ -184,7 +192,7 @@ const ParticleListWithTargets = PluginStateTransform.BuiltIn({
       }
 
       for (const { targetId, target } of await loadParticleTargets(plugin, ctx, sources, assets)) {
-        targetMapping.set(targetId, target);
+        setTarget(targetId, target);
       }
 
       transformCache.sourceTargetMapping = a.data.targetMapping;
@@ -212,6 +220,8 @@ const ParticleListWithTargets = PluginStateTransform.BuiltIn({
     return StateTransformer.UpdateResult.Updated;
   },
   dispose({ cache }) {
-    for (const asset of (cache as ParticleListWithTargetsCache).assets ?? []) asset.dispose();
+    const { assets, volumes } = cache as ParticleListWithTargetsCache;
+    for (const asset of assets ?? []) asset.dispose();
+    for (const volume of volumes ?? []) volume.customProperties.dispose();
   },
 });

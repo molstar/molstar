@@ -34,7 +34,6 @@ import type { SizeValues } from '@molstar/graphics/gl/renderable/schema';
 import { ColorTheme } from '@molstar/graphics/theme/color';
 import { SizeTheme } from '@molstar/graphics/theme/size';
 import { UniformSizeTheme } from '@molstar/graphics/theme/size/uniform';
-import { type VolumeTargetProps } from './volume.js';
 
 import { getTargetMaterialId, type ParticleTargetRepresentationProps, type ParticleTargetProps } from './params.js';
 import { createTargetParticleTransform, isPosesGeometry, isTargetCulledOnGpu } from './particle-transform.js';
@@ -53,8 +52,10 @@ import {
   hasElementSizes,
   createElementTargetSizes,
   createTargetColors,
+  getDotSizeTheme,
   getTargetDrawProps,
   getTargetTheme,
+  isVolumeDot,
   setTargetSiteColor,
   siteColorPropsChanged,
 } from './values.js';
@@ -104,17 +105,6 @@ function targetData(target: ParticleTarget): unknown {
 /** Whether the target geometry is scaled by the per-particle radius. */
 function targetScaleByRadius(target: ParticleTarget, props: ParticleTargetProps): boolean {
   return isElementTarget(target) ? false : !!props.scaleByRadius;
-}
-
-/** Whether a volume target is rendered as dots rather than as an isosurface. */
-function isVolumeDot(target: ParticleTarget, props: ParticleTargetProps): boolean {
-  return target.kind === 'volume' && (props as VolumeTargetProps).type === 'dot';
-}
-
-let _dotSizeTheme: SizeTheme<any> | undefined;
-function getDotSizeTheme(): SizeTheme<any> {
-  if (!_dotSizeTheme) _dotSizeTheme = UniformSizeTheme({} as any, { value: 1 });
-  return _dotSizeTheme;
 }
 
 // ---- Per-target visual -----------------------------------------------------

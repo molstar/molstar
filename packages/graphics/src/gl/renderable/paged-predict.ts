@@ -45,6 +45,10 @@ export interface StorePredictObject {
   readonly levels: number;
   readonly hasRaster: boolean;
   readonly ghostBlock: number;
+  /** the blocks of the cut copies' records from this one, as many as the levels', -1 none */
+  readonly cutBlock: number;
+  /** clip objects may cut its copies, at any distance; else the near plane alone */
+  readonly isClipped: boolean;
   /** the stages' rows as last written, and what is told of them (`StoreStageRows`) */
   readonly rows: StoreStageRows | undefined;
   readonly ranges: ArrayLike<number>;
@@ -80,7 +84,8 @@ const planes = new Float64Array(24);
  * impostors none where the raster takes all of it (its member's largest sphere, by the largest scale uploaded,
  * raster-sized at the level's nearest distance, as the kernel's `rasterized` decides per instance: conservative). Why:
  * inside a cell every member's sphere is in view and the near levels' ranges, its records all predicted and nearly all
- * empty. The stages reached are wanted: those not made, or all but the anchor (`keepsWants`)
+ * empty. The stages reached are wanted: those not made, or all but the anchor (`keepsWants`). The cut copies' blocks
+ * as their levels', cut by the near plane alone those of its distance
  */
 export function predictStoreRecords(out: Uint8Array, object: StorePredictObject, view: StorePredictView) {
   const { count: n, spheres, reaches, levels, rows, ranges, mapped, stageReaches, self, isCompanion } = object;
@@ -113,6 +118,11 @@ export function predictStoreRecords(out: Uint8Array, object: StorePredictObject,
   }
   const [cx, cy, cz] = view.cameraPlane.normal;
   const cw = view.cameraPlane.constant;
+  const cut = object.cutBlock;
+  // the near plane's distance from the camera's (the frustum's last), every distance where they are not parallel (the
+  // levels' frozen)
+  const isParallel = cx * planes[20] + cy * planes[21] + cz * planes[22] > 1 - 1e-6;
+  const near = object.isClipped || !isParallel ? Infinity : cw - planes[23];
   for (let s = 0; s < n; ++s) {
     const o = s * 4;
     const radius = spheres[o + 3];
@@ -169,6 +179,12 @@ export function predictStoreRecords(out: Uint8Array, object: StorePredictObject,
       if (hasLevels && (reachMost < lo || reachLeast > (ranges[at + 1] ?? Infinity))) continue;
       // another object's stage: its record there draws it
       if (hasRow && (rowStages![w + StageObject] ?? 0) !== self) continue;
+      const isClassed = flags !== 0 && getStageClass(rowStages!, row) >= 0;
+      if (cut >= 0 && !isClassed) {
+        // (their nearest points at most twice their reach behind it)
+        const reach = Math.max(reaches[s] ?? 0, stageReaches[s] ?? 0) * scale;
+        if (nearest <= near && (!hasLevels || lo <= (near + 2 * reach) * most)) out[(cut + j) * n + s] = 1;
+      }
       const rasterRecord = (levels + j) * n + s;
       // a companion's: its object's copies there whatever draws them
       if (isBeside) out[rasterRecord] = 1;
@@ -184,7 +200,7 @@ export function predictStoreRecords(out: Uint8Array, object: StorePredictObject,
       }
       // drawn by its object's class draw: its own record none, its raster's as any (the kernel's raster regions not
       // classed)
-      if (flags !== 0 && getStageClass(rowStages!, row) >= 0) continue;
+      if (isClassed) continue;
       out[j * n + s] = 1;
     }
   }

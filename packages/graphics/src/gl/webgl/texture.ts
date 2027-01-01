@@ -37,6 +37,7 @@ import {
   type CubeSide,
   getBytesPerElement,
   getColorTextureKind,
+  getMipmapByteCount,
   isColorTextureType,
   getNextTextureId,
   type Texture,
@@ -608,8 +609,8 @@ export function createTexture(
 
   function mipmap() {
     if (destroyed) return;
-    if (target !== gl.TEXTURE_2D) {
-      throw new Error('mipmap only supported for 2d textures');
+    if (target !== gl.TEXTURE_2D && !(isWebGL2(gl) && target === gl.TEXTURE_3D)) {
+      throw new Error('mipmap only supported for 2d and 3d textures');
     }
 
     if (isWebGL2(gl) || (isPowerOfTwo(width) && isPowerOfTwo(height))) {
@@ -697,7 +698,10 @@ export function createTexture(
     getHeight: () => height,
     getDepth: () => depth,
 
-    getByteCount: () => getByteCount(_format, _type, storedWidth, storedHeight, storedDepth),
+    getByteCount: () => {
+      const byteCount = getByteCount(_format, _type, storedWidth, storedHeight, storedDepth);
+      return hasMipmap ? getMipmapByteCount(byteCount, storedDepth > 1) : byteCount;
+    },
 
     define,
     load,

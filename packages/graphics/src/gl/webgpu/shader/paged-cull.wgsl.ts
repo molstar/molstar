@@ -513,6 +513,8 @@ struct Instance {
     bandRaster: bool,
     fade: f32,
     bandFade: f32,
+    /** the near plane or a clip object may cut it (its regions from \`uCutBase\` too) */
+    cut: bool,
     /** its store index (its page's first and its index): its bit in \`occludedBits\` */
     index: u32,
     /** its pose's slot: what its regions hold (a copy's: its frame slot, its pose composed there by \`composeCopy\`) */
@@ -731,7 +733,7 @@ fn classRegionOf(member: u32, level: u32) -> u32 {
     let object = stageWord(row, ${StageObject}u);
     let region = u32(uParams.uClassBase) + (object * levelCount() + level) * ${StoreClasses}u + c - 1u;
     // past the regions (rows of classes the cull has none for): its own row's
-    return select(NoIndex, region, region < u32(uParams.uRegionCount));
+    return select(NoIndex, region, region < u32(uParams.uCutBase));
 }
 
 /**
@@ -745,6 +747,14 @@ fn regionOf(raster: bool, member: u32, level: u32) -> u32 {
     }
     let c = classRegionOf(member, level);
     return select(row, c, c != NoIndex);
+}
+
+/** the cut region of an instance at a stage: its stage row's, or its class's where that is drawn by class */
+fn cutRegionOf(member: u32, level: u32) -> u32 {
+    let region = regionOf(false, member, level);
+    let classBase = u32(uParams.uClassBase);
+    let rows = u32(uParams.uMemberCount) * levelCount();
+    return u32(uParams.uCutBase) + select(region, rows + region - classBase, region >= classBase);
 }
 
 // in the first phase an instance the pyramid occludes marked (occludedBits, its store index's bit) for the second,
@@ -761,6 +771,7 @@ fn instance(g: u32, pageOf: u32) -> Instance {
     r.bandRaster = false;
     r.fade = 0.0;
     r.bandFade = 0.0;
+    r.cut = false;
     r.copy = NoIndex;
     let k = g / PageSize;
     let a = selectedEntry(k);
@@ -869,6 +880,9 @@ fn instance(g: u32, pageOf: u32) -> Instance {
         return r;
     }
     r.visible = visible;
+    // cut by the near plane (the frustum's last, a little more: its caps test the camera's), or by a clip object
+    let near = dot(uParams.uPlane5.xyz, p) + uParams.uPlane5.w;
+    r.cut = visible && uParams.uCutBase < uParams.uRegionCount && (near < reach * 1.001 || clipClass == 1u);
     r.raster = visible && rasterized(p, reach, scale, picked, spread);
     if (visible && banded && unclipped) {
         var other = picked;
@@ -1100,6 +1114,15 @@ fn main(@builtin(workgroup_id) wid: vec3<u32>, @builtin(local_invocation_index) 
         let region = regionOf(r.bandRaster, r.member, r.band);
         writeIndex(region, regionSlot(region, atomicAdd(&counts[region], 1u), 1u), r.slot, r.bandFade);
         countClassed(region, r.member * levelCount() + r.band, 1u);
+    }
+    // a cut one's once more, at each of its stages: what the caps draw
+    if (r.cut) {
+        let region = cutRegionOf(r.member, r.level);
+        writeIndex(region, regionSlot(region, atomicAdd(&counts[region], 1u), 1u), r.slot, fade);
+        if (banded) {
+            let coarser = cutRegionOf(r.member, r.band);
+            writeIndex(coarser, regionSlot(coarser, atomicAdd(&counts[coarser], 1u), 1u), r.slot, r.bandFade);
+        }
     }
 }
 `;
@@ -1527,7 +1550,8 @@ fn decide(n: u32) {
  * it; the second phase's past the first's, `prior`; cut at its room, `bases` from `uRoomsBase`), the first its last
  * word; a member past the regions none. The
  * raster's records after the levels' (`uRasterLevels` blocks, their regions by stage row after the levels'; a member
- * past the regions' first past all, as the raster finds a slot's record by the first), the ghost's after them
+ * past the regions' first past all, as the raster finds a slot's record by the first), the ghost's after them, then
+ * the cut copies' (\`uCutBlock\`: the levels' again, their regions from \`uCutBase\`)
  */
 export const paged_cull_args_wgsl = /* wgsl */ `
 const NoIndex = 0xffffffffu;
@@ -1548,15 +1572,19 @@ fn main(@builtin(global_invocation_id) gid: vec3<u32>) {
         // a class record (\`drawIndirect\`, 4 words, or \`drawIndexedIndirect\`, 5: its count, first index or vertex and
         // base vertex the CPU's; its first instance the last word): a level's class region
         let k = r - u32(uParams.uRecordCount);
-        if (k < u32(uParams.uClassRecords)) {
+        let classes = u32(uParams.uClassRecords);
+        if (k < select(classes, 2u * classes, uParams.uCutBlock >= 0)) {
             let stride = u32(uParams.uClassStride);
             let o = u32(uParams.uClassWords) + k * stride;
+            // the cut copies' after the others
+            let cut = k >= classes;
+            let base = select(uParams.uClassRegion, uParams.uCutClassRegion, cut);
             // none culled into class regions: none drawn (not a cull before's)
-            if (uParams.uClassRegion < 0) {
+            if (base < 0) {
                 args[o + 1u] = 0u;
                 return;
             }
-            let range = regionRange(u32(uParams.uClassRegion) + k);
+            let range = regionRange(u32(base) + select(k, k - classes, cut));
             args[o + 1u] = range.x;
             args[o + stride - 1u] = range.y;
         }
@@ -1576,6 +1604,8 @@ fn main(@builtin(global_invocation_id) gid: vec3<u32>) {
         var region = s * levels + j;
         if (raster) {
             region = members * levels + s * levels + (j - levels);
+        } else if (uParams.uCutBlock >= 0 && j >= u32(uParams.uCutBlock)) {
+            region = u32(uParams.uCutBase) + s * levels + (j - u32(uParams.uCutBlock));
         } else if (j >= levels) {
             // two a member, a block each
             region = members * (levels + rasterLevels) + 2u * s + (j - levels - rasterLevels);

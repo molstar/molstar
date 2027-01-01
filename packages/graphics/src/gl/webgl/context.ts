@@ -879,6 +879,7 @@ export function createContext(gl: GLRenderingContext, props: Partial<WebGLContex
       if (options?.clear) renderState.clear(options.clear);
     },
     endRenderPass: () => endRenderPass(state),
+    getRenderPassTarget: () => WebGLTarget,
     hasRenderPassStencil: () => {
       // targets from outside as stated
       const outside = typeof passTarget === 'object' ? outsideStencils.get(passTarget) : undefined;

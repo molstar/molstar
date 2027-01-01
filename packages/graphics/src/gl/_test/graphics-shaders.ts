@@ -7,6 +7,7 @@
 import { ValueCell } from '@molstar/core/util';
 import { CylindersSchema } from '../renderable/cylinders.js';
 import { DirectVolumeSchema } from '../renderable/direct-volume.js';
+import { DirectVolumeLevelsSchema } from '../renderable/direct-volume-levels.js';
 import { ImageSchema } from '../renderable/image.js';
 import { LinesSchema } from '../renderable/lines.js';
 import { MeshSchema } from '../renderable/mesh.js';
@@ -46,7 +47,7 @@ export const GraphicsShaders: [name: string, shaderCode: ShaderCode, schema: Ren
     ['lines', LinesShaderCode, LinesSchema, 'lines'],
     ['text', TextShaderCode, TextSchema, 'text'],
     ['image', ImageShaderCode, ImageSchema, 'image'],
-    ['direct-volume', DirectVolumeShaderCode, DirectVolumeSchema, 'directVolume'],
+    ['direct-volume', DirectVolumeShaderCode, { ...DirectVolumeSchema, ...DirectVolumeLevelsSchema }, 'directVolume'],
     ['gaussian-splats', GaussianSplatsShaderCode, GaussianSplatsSchema, 'gaussianSplats'],
   ];
 

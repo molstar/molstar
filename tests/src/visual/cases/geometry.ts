@@ -861,6 +861,21 @@ export const GeometryCases: VisualTestCase[] = [
     ],
   },
   {
+    id: 'geometry/texture-mesh/isosurface-levels',
+    description:
+      'Blobs of 96 cells seen small by the surface of a coarser grid (`lodTolerance`), made by kernels on WebGPU and on ' +
+      'the CPU on WebGL2: one level drawn, of the same cells.',
+    // the edges of triangles told from other tables
+    tolerance: { maxDiffRatio: 0.01 },
+    view: { ...ObliqueView, zoom: 0.5 },
+    scene: async ({ graphics }) => [
+      await volumeRepr(graphics, IsosurfaceRepresentationProvider, blobVolume(96), {
+        isoValue: Volume.IsoValue.absolute(0.5),
+        lodTolerance: 1,
+      }),
+    ],
+  },
+  {
     id: 'geometry/texture-mesh/isosurface-gpu-update',
     description:
       'GPU isosurface updated from iso 0.5 to 0.6: on WebGPU into the capacity of the first extraction, drawn indirectly.',
@@ -1256,6 +1271,16 @@ export const GeometryCases: VisualTestCase[] = [
       await volumeRepr(graphics, DirectVolumeRepresentationProvider, blobVolume(48), {
         controlPoints: [Vec2.create(0.7, 0), Vec2.create(0.75, 0.3), Vec2.create(0.85, 0.3), Vec2.create(0.9, 0)],
       }),
+    ],
+  },
+  {
+    id: 'geometry/direct-volume/levels',
+    description:
+      'Blobs of 160 cells seen small: several cells a pixel, drawn by the coarser levels made on the GPU ' +
+      '(`direct-volume-levels.ts`), by their distance.',
+    view: { ...ObliqueView, zoom: 0.3 },
+    scene: async ({ graphics }) => [
+      await volumeRepr(graphics, DirectVolumeRepresentationProvider, blobVolume(160), {}),
     ],
   },
   {

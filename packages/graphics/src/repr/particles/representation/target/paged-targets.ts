@@ -100,20 +100,26 @@ export function getStoreKind(
   // a shape of a mesh (a host's own geometry): as it is, at its finest level
   if (target.kind === 'shape')
     return (target.shape.geometry as { kind?: string } | undefined)?.kind === 'mesh' ? 'mesh' : undefined;
-  if (target.kind !== 'structure' && target.kind !== 'sites') return undefined;
+  if (target.kind !== 'structure' && target.kind !== 'sites' && target.kind !== 'volume') return undefined;
+  // a copy's size by its particle's radius is not the store's
+  if (target.kind === 'volume' && targetProps.scaleByRadius) return undefined;
   const tryUseGpu = isStoreMemberGpu(targetProps);
   switch (getTargetGeometryChoice(target, { ...targetProps, tryUseGpu } as ParticleTargetProps, graphics)) {
     case 'blob-surface-gpu':
     case 'gaussian-surface-gpu':
     case 'molecular-surface-gpu':
+    case 'volume-isosurface-gpu':
       return 'texture-mesh';
     case 'structure-spheres':
+    case 'volume-dot-spheres':
       return 'spheres';
     case 'structure-mesh':
     case 'blob-surface':
     case 'gaussian-surface':
     case 'molecular-surface':
     case 'cartoon-mesh':
+    case 'volume-isosurface':
+    case 'volume-dot-mesh':
       return 'mesh';
     // a trace's tube: one geometry, of any count of points
     case 'cartoon':

@@ -61,6 +61,9 @@ const Passes = [
   'volume-composite',
 ];
 
+/** What an object drawn makes for a view, in passes of its own */
+const Objects = ['volume-levels'];
+
 /** What WebGPU does with kernels: GPU surfaces and their smoothed colors */
 const WebGLCompute = [
   'active-voxels',
@@ -72,5 +75,5 @@ const WebGLCompute = [
   'sum',
 ];
 
-export const WebGPUPrograms: readonly string[] = [...Geometries, 'tubes', ...Passes, 'hi-z-back'];
-export const WebGLPrograms: readonly string[] = [...Geometries, ...Passes, ...WebGLCompute];
+export const WebGPUPrograms: readonly string[] = [...Geometries, 'tubes', ...Passes, ...Objects, 'hi-z-back'];
+export const WebGLPrograms: readonly string[] = [...Geometries, ...Passes, ...Objects, ...WebGLCompute];

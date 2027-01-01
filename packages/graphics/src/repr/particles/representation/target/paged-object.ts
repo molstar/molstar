@@ -1,5 +1,5 @@
 /**
- * Copyright (c) 2026 mol* contributors, licensed under MIT, See LICENSE file for more info.
+ * Copyright (c) 2026-2027 mol* contributors, licensed under MIT, See LICENSE file for more info.
  *
  * @author Alexander Rose <alexander.rose@weirdbyte.de>
  * @author David Sehnal <david.sehnal@gmail.com>
@@ -10,8 +10,9 @@ import { type Mat4, Vec3 } from '@molstar/core/math/linear-algebra';
 import { ValueCell } from '@molstar/core/util/value-cell';
 import type { PagedCullChanges } from '@molstar/graphics/gl/compute/paged-cull';
 import type { MarkerAction } from '@molstar/core/util/marker-action';
-import type { ParticleList } from '@molstar/model/model/particles/particle-list';
+import type { ParticleList, ParticleTarget } from '@molstar/model/model/particles/particle-list';
 import type { Clip } from '@molstar/core/util/clip';
+import type { GraphicsContext } from '@molstar/graphics/gl/context';
 import type { Loci as ModelLoci } from '@molstar/model/model/loci';
 import type { GraphicsRenderObject, MergedGraphicsRenderObject } from '@molstar/graphics/gl/render-object';
 import type { PickingId } from '@molstar/graphics/geo/geometry/picking';
@@ -140,7 +141,8 @@ export interface TargetSlotsObject {
    * `list` (a slot list) drawn: by its changes from the last list where it is that one's next version, else all.
    * `reset` false: where all, or the objects (more targets than the pools have room for), were made again and something
    * is drawn, nothing is done and it is `false`, another object to be made in this one's place, which draws till then
-   * (particle-store.md §3)
+   * (particle-store.md §3). `before`: the object made in place of, its targets' surfaces drawn by this one too till the
+   * first of its own of each is
    */
   update(
     ctx: VisualContext,
@@ -148,7 +150,12 @@ export interface TargetSlotsObject {
     theme: Theme,
     props: ParticleTargetRepresentationProps,
     reset?: boolean,
+    before?: TargetSlotsObject,
   ): Promise<boolean>;
+  /** what it was made with: its buffers are that context's */
+  readonly graphics: GraphicsContext | undefined;
+  /** what draws `target` of `id` finer than its coarsest surface, by level; none where it is not drawn so */
+  getDrawnSurfaces(id: number, target: ParticleTarget): readonly (TargetMember | undefined)[] | undefined;
   /** the state of what is drawn and of its members (visible, pickable) */
   applyState(apply: (renderObject: GraphicsRenderObject) => void): void;
   /**

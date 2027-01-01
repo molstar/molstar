@@ -106,12 +106,15 @@ them.
   largest. A change to what is culled, or to the room of its lists, has its first frames after a jump compared, on a
   freshly loaded page, with later ones of the same view. A change to what is compiled when, or to what waits for it, is
   looked at frame by frame with the compiles held back past every limit (a second), and its test holds them back
-  (`holdPipelines`) and counts the draws skipped. Why: a fix passed its tests and changed nothing in the app;
-  "made, not drawn yet", which no other update knew of, was most of what two reviews of work cut into turns found;
+  (`holdPipelines`) and counts the draws skipped. A change to what is drawn is compared with what it stands for channel
+  by channel, in a theme of many colors, never by brightness or the area covered alone. Why: a fix passed its tests and
+  changed nothing in the app; "made, not drawn yet", which no other update knew of, was most of what two reviews of work
+  cut into turns found;
   three rounds of review each found one more update that left bounds or a grid behind; 1,200 random sets of ranges
   passed while one never drawn left a hole; a page that had shown every view once kept the room that made, and hid
   copies missing from a first frame; a first use was timed to its first frame, and
-  that frame was black.
+  that frame was black; two kinds of levels of detail took their color from the wrong values, and figures of the light,
+  or of a scene in one color, said nothing.
 - **A bound states the figures it stands between** {#graphics-bound-figures}: a test's threshold has beside it the
   figure measured with the change and the one without; a figure of error names its reference, and the reference goes
   through nothing that is judged, nor has a limit of its method (a ray's reach, its steps): where one is kept, the
@@ -133,6 +136,10 @@ them.
   value written costs what it touches, not the store's size; the lane's test proves it by a doubling of the store (the
   same call count or bytes touched) in the quick lane, and the time under the heavy lane. Why: a large store makes a
   pass over every slot a long task on every pointer move.
+- **What is done per copy is looked up before it is written** {#graphics-per-copy-lookup}: before a fix or a feature
+  does something for each copy, the spec of the path that does it already (the cull, the page store, the levels) is
+  read, and its way taken, or why not is written down. Why: the copies a plane cuts were looked for on the CPU, 93 ms a
+  million, which an earlier work had moved to the GPU's cull; the author saw it, no test did.
 - **Public API asked first**: a param, an event's field, an exported function or a changed meaning of one is a Gate 0
   question with a recommendation; a v5 API changed is recorded in the migration notes (`.changelogs/`) with the change.
 - **Parameters enable; defaults lean finer**: a new behaviour is a parameter whose default is judged by eye on the

@@ -8,13 +8,13 @@
 import * as fs from 'node:fs';
 import { readFile } from 'node:fs/promises';
 import { createRequire } from 'node:module';
-import { pathToFileURL } from 'node:url';
 import { setFSModule } from '@molstar/core/util/data-source';
 import { clearFontAtlasCache, setCanvasModule } from '@molstar/graphics/geo/geometry/text/font-atlas';
 import { MolViewSpec } from '@molstar/mvs/behavior';
 import { MVSRuntimeRegistry } from '@molstar/mvs/registry';
 import { HeadlessPluginContext } from '@molstar/engine-headless/context';
 import type { ExternalModules } from '@molstar/engine-headless/screenshot';
+import { WebGPU as Dawn } from '@molstar/engine-headless/testing/webgpu-module';
 import { DefaultPluginSpec } from '@molstar/engine/default-spec';
 import { PluginSpec } from '@molstar/engine/spec';
 import { Canvas3DContext } from '@molstar/graphics/canvas3d/canvas3d';
@@ -42,19 +42,7 @@ export function listMVSDocuments(dir: string) {
 const require = createRequire(import.meta.url);
 
 /** The optional `webgpu` package (Dawn), when it loads and has an adapter */
-export const WebGPU = await (async () => {
-  try {
-    let module: NonNullable<ExternalModules['webgpu']>;
-    try {
-      module = (await import('webgpu' as string)) as NonNullable<ExternalModules['webgpu']>;
-    } catch {
-      module = (await import(pathToFileURL(require.resolve('webgpu')).href)) as NonNullable<ExternalModules['webgpu']>;
-    }
-    return (await module.create([]).requestAdapter()) ? module : undefined;
-  } catch {
-    return undefined;
-  }
-})();
+export const WebGPU = Dawn.module;
 
 /** The optional native `gl` package (WebGL1), when it loads and makes a context */
 export const GL = (() => {

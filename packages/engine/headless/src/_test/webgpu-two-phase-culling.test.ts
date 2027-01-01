@@ -21,6 +21,7 @@ import { BaseGeometry } from '@molstar/graphics/geo/geometry/base';
 import type { OcclusionPyramid } from '@molstar/graphics/gl/compute/cell-cull';
 import { Renderer, type RendererProps } from '@molstar/graphics/gl/renderer';
 import { createFrame } from '@molstar/graphics/gl/renderable';
+import { MergedCullerLimits } from '@molstar/graphics/gl/renderable/merged-culler';
 import type { GraphicsContext } from '@molstar/graphics/gl/context';
 import { createMergedRenderObject, createRenderObject } from '@molstar/graphics/gl/render-object';
 import { Scene } from '@molstar/graphics/gl/scene';
@@ -635,9 +636,10 @@ describe.skipIf(!WebGPU.module)('two-phase GPU culling on WebGPU', () => {
     }
   });
 
-  // the second part draws no caps of its own: the first draws those of a mesh's segments whole, whatever is culled
+  // a mesh's caps are of the copies cut that each phase draws, those of the second with the second part
   it('draws clipped objects with their solid interiors as without occlusion', { tags: ['medium'] }, async () => {
     const plugin = await createWebGPUPlugin(DefaultPluginSpec(), { width: Size, height: Size });
+    const { cutLeast } = MergedCullerLimits;
     try {
       await plugin.init();
       const graphics = plugin.canvas3d!.graphics;
@@ -683,16 +685,20 @@ describe.skipIf(!WebGPU.module)('two-phase GPU culling on WebGPU', () => {
         return Array.from(await graphics.readRenderTarget(target, 0, 0, Size, Size));
       };
 
-      const variants: [string, boolean, Partial<RendererProps>][] = [
+      const variants: [string, boolean, Partial<RendererProps>, number?][] = [
         ['spheres', true, { sphereRaster: 'off' }],
         ['spheres', true, { sphereRaster: 'auto', sphereRasterRadius: 8 }],
         ['mesh', true, { sphereRaster: 'off' }],
         ['mesh', false, { sphereRaster: 'off' }],
+        // the cut copies' regions short of room: in the second phase, in both
+        ['mesh', true, { sphereRaster: 'off' }, 6],
+        ['mesh', true, { sphereRaster: 'off' }, 1],
       ];
       const images = new Map<string, number[]>();
       const pixels = watchRasterPixels(graphics);
       onTestFinished(() => pixels.stop());
-      for (const [geometry, solidInterior, props] of variants) {
+      for (const [geometry, solidInterior, props, least = cutLeast] of variants) {
+        MergedCullerLimits.cutLeast = least;
         if (props.sphereRaster !== 'off' && !graphics.capabilities.atomicMinMax64) continue;
         const clip = { clip: ClipPlane, solidInterior };
         const scene = Scene.create(graphics);
@@ -750,6 +756,7 @@ describe.skipIf(!WebGPU.module)('two-phase GPU culling on WebGPU', () => {
       target.destroy();
       expect(graphics.takeErrors?.() ?? []).toEqual([]);
     } finally {
+      MergedCullerLimits.cutLeast = cutLeast;
       plugin.dispose();
     }
   });

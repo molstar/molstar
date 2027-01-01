@@ -91,6 +91,20 @@ export function isTargetCulledOnGpu(
  */
 export const LargeParticleListCount = 1_000_000;
 
+const maxRadii = new WeakMap<object, number>();
+
+/** The largest radius of `particles` (1 without radii), kept by them */
+export function getMaxParticleRadius({ radii, count }: ParticleList) {
+  if (!radii) return 1;
+  let max = maxRadii.get(radii);
+  if (max === undefined) {
+    max = 0;
+    for (let i = 0; i < count; ++i) max = Math.max(max, ParticleValues.get(radii, i));
+    maxRadii.set(radii, max);
+  }
+  return max;
+}
+
 /**
  * Build per-instance transforms placing the target geometry at each of `indices`.
  *
