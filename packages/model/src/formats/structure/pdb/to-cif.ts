@@ -5,12 +5,13 @@
  * @author Alexander Rose <alexander.rose@weirdbyte.de>
  * @author Yana Rose <yana.v.rose@gmail.com>
  * @author Ryan DiRisio <rjdiris@gmail.com>
+ * @author 0G-Bhqc <3472741086@qq.com>
  */
 
 import { CifCategory, CifField, type CifFrame } from '@molstar/io/reader/cif';
 import { Tokenizer } from '@molstar/io/reader/common/text/tokenizer';
 import type { PdbFile } from '@molstar/io/reader/pdb/schema';
-import { parseCryst1, parseRemark350, parseMtrix } from './assembly.js';
+import { parseCryst1, parseRemark350, parseMtrix, remapAssemblyAsymIds } from './assembly.js';
 import { parseHelix, parseSheet } from './secondary-structure.js';
 import { parseCmpnd, parseHetnam, parseSeqres, getEntityPolySeq, getPdbxUnobsOrZeroOccResidues } from './entity.js';
 import { ComponentBuilder } from '../common/component.js';
@@ -244,7 +245,8 @@ export async function pdbToMmCif(pdb: PdbFile): Promise<CifFrame> {
   const atomIds = Column.ofStringTokens(atomSite.auth_atom_id);
   const compIds = Column.ofStringTokens(atomSite.auth_comp_id);
   const asymIds = Column.ofStringTokens(atomSite.auth_asym_id);
-  const labelAsymIdHelper = new LabelAsymIdHelper(asymIds, atomSite.pdbx_PDB_model_num, terIndices, hasAssemblies);
+  const labelAsymIdHelper = new LabelAsymIdHelper(asymIds, atomSite.pdbx_PDB_model_num, terIndices);
+  const authToLabelAsymIds = hasAssemblies ? new Map<string, Set<string>>() : undefined;
   const componentBuilder = new ComponentBuilder(seqIds, atomIds);
   componentBuilder.setNames(heteroNames);
   entityBuilder.setNames(heteroNames);
@@ -252,10 +254,26 @@ export async function pdbToMmCif(pdb: PdbFile): Promise<CifFrame> {
     const compId = compIds.value(i);
     const moleculeType = getMoleculeType(componentBuilder.add(compId, i).type, compId);
     const asymId = labelAsymIdHelper.get(i);
+    if (authToLabelAsymIds) {
+      const authAsymId = asymIds.value(i);
+      let labels = authToLabelAsymIds.get(authAsymId);
+      if (!labels) authToLabelAsymIds.set(authAsymId, (labels = new Set()));
+      labels.add(asymId);
+    }
     atomSite.label_entity_id[i] = entityBuilder.getEntityId(compId, moleculeType, asymId);
   }
-  const atom_site = getAtomSite(atomSite, labelAsymIdHelper, { hasAssemblies, seqresMap });
+  const atom_site = getAtomSite(atomSite, labelAsymIdHelper, { seqresMap });
   if (variant === 'pdb') delete atom_site.partial_charge;
+
+  // REMARK 350 lists author chain IDs, whereas pdbx_struct_assembly_gen.asym_id_list
+  // references label_asym_id; expand any chain split at TER records (e.g. A -> A, A_1).
+  if (authToLabelAsymIds) {
+    for (let i = 0; i < helperCategories.length; i++) {
+      if (helperCategories[i].name === 'pdbx_struct_assembly_gen') {
+        helperCategories[i] = remapAssemblyAsymIds(helperCategories[i], authToLabelAsymIds);
+      }
+    }
+  }
 
   if (conectRange) {
     helperCategories.push(parseConect(lines, conectRange[0], conectRange[1], atom_site));
