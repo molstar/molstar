@@ -27,6 +27,7 @@ import { type Loci, isEveryLoci, EmptyLoci } from '@molstar/model/model/loci';
 import { Interval } from '@molstar/core/data/int';
 import type { IntMap } from '@molstar/core/data/int/map';
 import { type LocationCallback, VisualUpdateState } from '../util.js';
+import { Sphere3D } from '@molstar/core/math/geometry/primitives/sphere3d';
 import { ColorTheme } from '@molstar/graphics/theme/color';
 import { createMarkers } from '@molstar/graphics/geo/geometry/marker-data';
 import { type BaseGeometry, resolveInstanceGranularity } from '@molstar/graphics/geo/geometry/base';
@@ -370,6 +371,11 @@ export function updateUnitsValues<P extends StructureParams & Geometry.Params<G>
     }
   }
 
+  const gridSphere =
+    (updateState.updateMatrix || updateState.updateGrid) && newGeometry?.boundingSphere
+      ? newGeometry.boundingSphere
+      : values.invariantBoundingSphere.ref.value;
+
   if (updateState.updateMatrix) {
     createUnitsTransform(
       newStructureGroup,
@@ -438,6 +444,14 @@ export function updateUnitsValues<P extends StructureParams & Geometry.Params<G>
       (updateState.updateSize && 'uSize' in values)
     ) {
       updateBoundingSphere(values, newGeometry || geometry);
+    }
+    const curSphere = values.invariantBoundingSphere.ref.value;
+    if (gridSphere !== curSphere && !Sphere3D.equals(gridSphere, curSphere)) {
+      updateTransformData(values, curSphere, newProps.cellSize, newProps.batchSize);
+      if ('lodLevels' in values) {
+        // to trigger `uLod` update in `renderable.cull`
+        ValueCell.update(values.lodLevels, values.lodLevels.ref.value);
+      }
     }
     return true;
   }
