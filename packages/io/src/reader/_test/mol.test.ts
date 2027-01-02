@@ -180,6 +180,25 @@ describe('mol reader', () => {
     expect(Array.from(bonds.atomIdxB.toArray())).toEqual([2, 3, 4, 5]);
     expect(Array.from(bonds.order.toArray())).toEqual([1, 1, 1, 2]);
   });
+  it('V3000 charges', async () => {
+    const parsed = await parseMol(MolStringV3000).run();
+    if (parsed.isError) throw new Error(parsed.message);
+    const { formalCharges } = parsed.result;
+
+    expect(Array.from(formalCharges.atomIdx.toArray())).toEqual([1, 2, 3, 4, 5]);
+    expect(Array.from(formalCharges.charge.toArray())).toEqual([1, 0, 0, -1, 0]);
+  });
+  it('V3000 atoms and bonds on several lines', async () => {
+    const text = MolStringV3000.replace('0 0 0 CHG=-1', '0 -\nM  V30 0 0 -\nM  V30 CHG=-1 -\nM  V30 MASS=17')
+      .replace('1 N -2.31', '1 N -\nM  V30 -2.31')
+      .replace('2 1 2 3', '2 1 2 3 -\nM  V30 CFG=1');
+    expect(text.split('\n').length).toBe(MolStringV3000.split('\n').length + 5);
+    const original = await parseMol(MolStringV3000).run();
+    for (const t of [text, text.replaceAll('\n', '\r\n')]) {
+      const parsed = await parseMol(t).run();
+      expect(plainResult(parsed)).toEqual(plainResult(original));
+    }
+  });
   it('property block charges', async () => {
     const parsed = await parseMol(MolStringWithPropertyBlockCharge).run();
     if (parsed.isError) {

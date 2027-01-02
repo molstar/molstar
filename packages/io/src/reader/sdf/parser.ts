@@ -6,6 +6,7 @@
  * @author Jason Pattle <jpattle@exscientia.co.uk>
  * @author Panagiotis Tourlas <panagiot_tourlov@hotmail.com>
  * @author David Sehnal <david.sehnal@gmail.com>
+ * @author SuhrudhC <152193534+SuhrudhC@users.noreply.github.com>
  */
 
 import { Column } from '@molstar/core/data/db';
@@ -106,16 +107,12 @@ function handleMolFile(tokenizer: Tokenizer) {
     return;
   }
 
-  /* No support for formal charge parsing in V3000 molfiles at the moment,
-    so all charges default to 0.*/
-  const nullFormalCharges: MolFile['formalCharges'] = {
-    atomIdx: Column.ofConst(0, atomCount, Column.Schema.int),
-    charge: Column.ofConst(0, atomCount, Column.Schema.int),
-  };
-
-  const atoms = molIsV3 ? handleAtomsV3(tokenizer, atomCount) : handleAtoms(tokenizer, atomCount);
+  const charges = new Int32Array(molIsV3 ? atomCount : 0);
+  const atoms = molIsV3 ? handleAtomsV3(tokenizer, atomCount, charges) : handleAtoms(tokenizer, atomCount);
   const bonds = molIsV3 ? handleBondsV3(tokenizer, bondCount) : handleBonds(tokenizer, bondCount);
-  const properties = molIsV3 ? { formalCharges: nullFormalCharges } : handlePropertiesBlock(tokenizer);
+  const properties = molIsV3
+    ? { formalCharges: { atomIdx: Column.range(1, atomCount), charge: Column.ofIntArray(charges) } }
+    : handlePropertiesBlock(tokenizer);
   const dataItems = handleDataItems(tokenizer);
 
   return {

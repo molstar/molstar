@@ -255,14 +255,14 @@ function parseInternal(data: ReadonlyUint8Array): Result<MolFile> {
 
   if (isV3(counts)) {
     const { atomCount, bondCount } = handleCountsV3(tokenizer);
+    const charges = new Int32Array(atomCount);
     return Result.success({
       title,
       program,
       comment,
-      atoms: handleAtomsV3(tokenizer, atomCount),
+      atoms: handleAtomsV3(tokenizer, atomCount, charges),
       bonds: handleBondsV3(tokenizer, bondCount),
-      // as in SDF files, the charges of V3000 atoms are not read
-      formalCharges: { atomIdx: Column.ofIntArray([]), charge: Column.ofIntArray([]) },
+      formalCharges: { atomIdx: Column.range(1, atomCount), charge: Column.ofIntArray(charges) },
     });
   }
 
