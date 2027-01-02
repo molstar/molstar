@@ -1,5 +1,5 @@
 /**
- * Copyright (c) 2026 mol* contributors, licensed under MIT, See LICENSE file for more info.
+ * Copyright (c) 2026-2027 mol* contributors, licensed under MIT, See LICENSE file for more info.
  *
  * @author David Sehnal <david.sehnal@gmail.com>
  * @author Alexander Rose <alexander.rose@weirdbyte.de>
@@ -165,11 +165,13 @@ const cliExclude = process.argv.flatMap((a, i, all) =>
 // over a run and stays there (no file keeps more than its imports), but V8 collects lazily under its default heap limit
 // (a quarter of the machine), so a worker's heap ran to 900 MB and its RSS to 1.7 GB, and nine workers with the main
 // process to 7.3 GB: two runs at once swapped a 16 GB machine. So a worker's heap is bounded, which paces the collector
-// (no file comes near it), and a worker's RSS peaks at 0.9–1.3 GB; the workers are as many as the cores allow and as a
-// share of the memory affords at that peak each (five on 16 GB: the quick lane's tree at 5.3 GB, two runs fit; Struct*'s
-// files 26 s, 22 s at nine). `--maxWorkers` overrides it. No recycle: Vitest's (`vmMemoryLimit`) is the VM pools' only,
-// and the workers do not creep (about 1 MB a file). The heavy lane keeps its two workers and V8's limit (its full-size
-// fixtures); `--mode all`, which runs them, keeps V8's limit and the default workers (`scripts/test-memory/bounds.mjs`).
+// (its share of that memory, 1 to 2 GB: a worker that reaches it dies, and the files left to it are not run, nor named;
+// the one worker of a small machine loads every module, and needs the most), and a worker's RSS peaks at 0.9–1.3 GB;
+// the workers are as many as the cores allow and as a share of the memory affords at that peak each (five on 16 GB: the
+// quick lane's tree at 5.3 GB, two runs fit; Struct*'s files 26 s, 22 s at nine). `--maxWorkers` overrides it. No
+// recycle: Vitest's (`vmMemoryLimit`) is the VM pools' only, and the workers do not creep (about 1 MB a file). The
+// heavy lane keeps its two workers and V8's limit (its full-size fixtures); `--mode all`, which runs them, keeps V8's
+// limit and the default workers (`scripts/test-memory/bounds.mjs`).
 
 function lane(mode: string): Lane {
   if (mode === 'test') return 'quick';
@@ -226,8 +228,8 @@ export default defineConfig(({ mode }) => {
       // The heavy lane's wall-clock bounds compete for the CPU with the files beside them: on the default pool (one
       // worker a core) a full run passed 1 of 3, one file at a time 3 of 6 (30 s), two workers 5 of 6 (18-20 s).
       ...(l === 'heavy' || l === 'webgpu-heavy' ? { maxWorkers: 2 } : {}),
-      // quick, medium and pr bounded by memory as well as cores (above); webgpu as pr
-      ...memoryBounds(l === 'webgpu' ? 'pr' : l === 'webgpu-heavy' ? 'heavy' : l),
+      // quick, medium, pr and webgpu bounded by memory as well as cores (above)
+      ...memoryBounds(l === 'webgpu-heavy' ? 'heavy' : l),
       // `--mode webgpu` (and `webgpu-heavy`) is for the WebGPU tests: without Dawn or an adapter they fail instead of
       // skipping (`webgpu-module.ts`)
       ...(l === 'webgpu' || l === 'webgpu-heavy' ? { env: { MOLSTAR_REQUIRE_WEBGPU: '1' } } : {}),
