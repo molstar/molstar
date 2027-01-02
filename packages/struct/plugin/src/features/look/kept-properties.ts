@@ -1,13 +1,15 @@
 /**
- * Copyright (c) 2026 mol* contributors, licensed under MIT, See LICENSE file for more info.
+ * Copyright (c) 2026-2027 mol* contributors, licensed under MIT, See LICENSE file for more info.
  *
  * @author David Sehnal <david.sehnal@gmail.com>
+ * @author Alexander Rose <alexander.rose@weirdbyte.de>
  */
 
 // A structure's custom properties while a run that waits for its turn attaches others (plugin › Commands › Runner,
 // Before the lane): what is drawn, and a run stopped before its turn, leave them as they were.
 
 import type { Structure } from '@molstar/model/model/structure';
+import { CustomModelProperty } from '@molstar/model/props/common/custom-model-property';
 
 /** What holds property values, by name: a structure's own, its root's, its models'. */
 type Store = Record<string, unknown>;
@@ -31,7 +33,7 @@ export function keepProperties(structure: Structure): KeptProperties {
   const stores = [
     structure.currentPropertyData,
     structure.root.currentPropertyData,
-    ...structure.models.map((m) => m._dynamicPropertyData),
+    ...structure.models.flatMap((m) => [CustomModelProperty.perModelData(m), m._dynamicPropertyData]),
   ] as Store[];
   const before = [...new Set(stores)].map((store) => ({ store, values: { ...store } }));
   const changed: { store: Store; name: string; was: unknown; is: unknown }[] = [];

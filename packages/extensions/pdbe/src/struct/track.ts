@@ -1,7 +1,8 @@
 /**
- * Copyright (c) 2026 mol* contributors, licensed under MIT, See LICENSE file for more info.
+ * Copyright (c) 2026-2027 mol* contributors, licensed under MIT, See LICENSE file for more info.
  *
  * @author David Sehnal <david.sehnal@gmail.com>
+ * @author Alexander Rose <alexander.rose@weirdbyte.de>
  */
 
 // The quality report's sequence track (the package's `_spec`, Plugin part; plugin › Sequence › Tracks): how many issues
@@ -16,13 +17,11 @@ import { QualityTrackId } from './types.js';
 
 /** Its report read, whether it says something of the model or not. */
 const hasReport = (m: Model) => !!Report.get(m).value?.data;
-const read = trackProperty(Report, 'the quality report', 'PDBe');
 
 export const QualityTrack: SequenceTrackProvider = {
   id: QualityTrackId,
   label: 'Quality issues',
-  prepare: ({ data, assets, signal }) => read(data?.models, assets, signal),
-  version: ({ data }) => data && Report.get(data.model).value,
+  ...trackProperty(Report, 'the quality report', 'PDBe'),
   layer({ data }) {
     if (!data?.models.some(hasReport)) throw new Error('PDBe has no quality report for it');
     return {

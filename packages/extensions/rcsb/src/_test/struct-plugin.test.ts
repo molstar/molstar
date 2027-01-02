@@ -1,16 +1,27 @@
 // @vitest-environment jsdom
 /**
- * Copyright (c) 2026 mol* contributors, licensed under MIT, See LICENSE file for more info.
+ * Copyright (c) 2026-2027 mol* contributors, licensed under MIT, See LICENSE file for more info.
  *
  * @author David Sehnal <david.sehnal@gmail.com>
+ * @author Alexander Rose <alexander.rose@weirdbyte.de>
  */
 
+import { StateTransformer } from '@molstar/core/state';
+import { SyncRuntimeContext } from '@molstar/core/task/execution/synchronous';
+import { ColorTheme, type LocationColor } from '@molstar/graphics/theme/color';
+import { type Location, NullLocation } from '@molstar/model/model/location';
+import { type ResidueIndex, StructureElement, Unit } from '@molstar/model/model/structure';
 import { type StructExtension, type StructPlugin, lineText } from '@molstar/struct-plugin';
 import { DefaultStructPluginSpec } from '@molstar/struct-plugin/default';
 import { hemeCif, recordingAssets, testStructPlugin, trackSays } from '@molstar/struct-plugin/testing';
+import { sphereCif, withSecondModel } from '@molstar/struct-plugin/testing-cifs';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { Rcsb, RcsbCommandIds, ValidationThemes, ValidationTracks } from '../struct-plugin.js';
 import { ValidationLabel } from '../struct/plugin.js';
+import { DensityFitColorTheme } from '../validation-report/color/density-fit.js';
+import { GeometryQualityColorTheme } from '../validation-report/color/geometry-quality.js';
+import { RandomCoilIndexColorTheme } from '../validation-report/color/random-coil-index.js';
+import { ValidationReportProvider } from '../validation-report/prop.js';
 
 // RCSB's Struct* part (the package's `_spec`): the three themes and v5's presets listed before the part loads; the
 // geometry quality applied through `representation.color-by` (the report fetched for the entry: a recorded answer in
@@ -113,6 +124,66 @@ describe('RCSB validation report (Struct*)', () => {
     expect(assets.reads).toHaveLength(1);
   });
 
+  it('the report read ahead is not the structure’s until the command’s turn', async () => {
+    const attach = vi.spyOn(ValidationReportProvider, 'attach');
+    const { p, structure } = await setup();
+    const report = () => ValidationReportProvider.get(p.models.scene.structureData(structure)!.model).value;
+    let end!: () => void;
+    const edit = p.commands.group('Edit', () => new Promise<void>((r) => (end = r)));
+    const r = run(p, 'representation.color-by', { target: 'all', theme: ValidationThemes.geometryQuality });
+    await vi.waitUntil(() => attach.mock.settledResults[0]?.type === 'fulfilled');
+    await new Promise((next) => setTimeout(next));
+    expect(report()).toBeUndefined();
+    end();
+    await edit;
+    expect(await r).toMatchObject({ ok: true });
+    expect(report()).toBeDefined();
+  });
+
+  it('a command stopped while the report is read: the read ends, and it has not failed', async () => {
+    let answer!: () => void;
+    const answered = new Promise<void>((r) => (answer = r));
+    const assets = recordingAssets(
+      (url) => (url.endsWith('1tqn_validation.xml') ? ReportXml : undefined),
+      () => answered,
+    );
+    const signals: (AbortSignal | undefined)[] = [];
+    const watched = Object.assign(
+      () => {
+        const { manager } = assets();
+        const resolve = manager.resolve.bind(manager);
+        manager.resolve = (asset, type, options) => {
+          if (typeof options === 'object') signals.push(options.signal);
+          return resolve(asset, type, options);
+        };
+        return { manager };
+      },
+      { reads: assets.reads },
+    );
+    const { p, structure } = await setup(undefined, watched);
+    const stop = new AbortController();
+    const options = { origin: 'person', signal: stop.signal };
+    const r = p.commands.run(RcsbCommandIds.showClashes as never, { structure } as never, options as never);
+    await vi.waitUntil(() => assets.reads.length === 1);
+    stop.abort();
+    expect(signals.at(-1)?.aborted).toBe(true);
+    answer();
+    const outcome = (await (r as Promise<Outcome & { code?: string }>)) ?? {};
+    expect(outcome.ok).toBe(false);
+    expect(outcome.code).not.toBe('struct.properties.failed');
+  });
+
+  it('a report given by hand is shown, of a file that is no entry of the PDB', async () => {
+    const assets = recordingAssets((url) => (url.endsWith('/heme_validation.xml') ? ReportXml : undefined));
+    const { p, structure } = await setup(hemeCif(), assets);
+    const { model } = p.models.scene.structureData(structure)!;
+    const context = { runtime: SyncRuntimeContext, assetManager: assets().manager };
+    await ValidationReportProvider.attach(context, model);
+    const selected = await run(p, RcsbCommandIds.selectClashes, { structure });
+    expect(selected.ok, selected.message).toBe(true);
+    expect(p.models.selection.summary.value.count).toMatchObject({ atoms: 7, residues: 2 });
+  });
+
   it('colored by geometry quality: the part loads, the report is fetched, the hover lines are v5’s', async () => {
     const { p, structure, assets } = await setup();
     const r = await run(p, 'representation.color-by', { target: 'all', theme: ValidationThemes.geometryQuality });
@@ -134,6 +205,48 @@ describe('RCSB validation report (Struct*)', () => {
     };
     const two = ValidationLabel.line({} as never, { loci: () => both as never } as never)!;
     expect(lineText(two)).toMatch(/: 1\.50 Real-Space Correlation Coefficient/);
+  });
+
+  /** The three themes of a structure colored by one of them, so that its report is read. */
+  async function themes(cif: string) {
+    const { p, structure } = await setup(cif);
+    const r = await run(p, 'representation.color-by', { target: 'all', theme: ValidationThemes.geometryQuality });
+    expect(r.ok, r.message).toBe(true);
+    await p.settle();
+    const data = () => p.models.scene.structureData(structure)!;
+    const create = () => [
+      GeometryQualityColorTheme({ structure: data() }, { ignore: [] }),
+      DensityFitColorTheme({ structure: data() }, {}),
+      RandomCoilIndexColorTheme({ structure: data() }, {}),
+    ];
+    return { p, structure, data, create };
+  }
+
+  it('the themes: none for a coarse element beside the atoms', async () => {
+    const { data, create } = await themes(`${hemeCif().replace(/HEME/g, '1TQN')}${sphereCif}`);
+    const s = data();
+    const { rci } = ValidationReportProvider.get(s.models[0]).value!;
+    rci.set(0 as ResidueIndex, 0.3);
+    const [atom, sphere] = [true, false].map((isAtomic) => {
+      const unit = s.units.find((u) => Unit.isAtomic(u) === isAtomic)!;
+      return StructureElement.Location.create(s, unit, unit.elements[0]);
+    });
+    for (const theme of create()) {
+      const color = (l: Location) => (theme.color as LocationColor)(l, false);
+      expect(color(sphere)).toBe(color(NullLocation));
+      expect(color(atom)).not.toBe(color(NullLocation));
+    }
+  });
+
+  it('the themes of another model of the file are other themes: what is drawn is colored again', async () => {
+    const { p, structure, create } = await themes(withSecondModel(hemeCif().replace(/HEME/g, '1TQN')));
+    const first = create();
+    const areEqual = () => create().map((t, i) => ColorTheme.areEqual(first[i], t));
+    expect(areEqual()).toEqual([true, true, true]);
+    const set = await run(p, 'structure.set-model', { structure, model: 1 });
+    expect(set.ok, set.message).toBe(true);
+    await p.settle();
+    expect(areEqual()).toEqual([false, false, false]);
   });
 
   it('its tracks: offered where their themes are, one report for them all, their cells the hover lines’ words', async () => {
@@ -208,6 +321,45 @@ describe('RCSB validation report (Struct*)', () => {
     expect(selected.ok, selected.message).toBe(true);
     // the methionine's five atoms and the heme's two
     expect(p.models.selection.summary.value.count).toMatchObject({ atoms: 7, residues: 2 });
+  });
+
+  it('a color-by whose report cannot be read holds nothing', async () => {
+    const { p, structure } = await setup(
+      undefined,
+      recordingAssets(() => undefined),
+    );
+    const args = { target: 'all', theme: ValidationThemes.geometryQuality };
+    expect(await run(p, 'representation.color-by', args)).toMatchObject({ ok: false });
+    const { customProperties } = p.models.scene.structureData(structure)!.model;
+    expect(customProperties.hasReference(ValidationReportProvider.descriptor)).toBe(false);
+  });
+
+  it('the residues with clashes of every model of a structure, from one report', async () => {
+    const second = ReportXml.replace(
+      /^.*<ModelledSubgroup[^]*<\/ModelledSubgroup>\n/m,
+      (all) => all + all.replaceAll('model="1"', 'model="2"'),
+    );
+    const assets = recordingAssets((url) => (url.endsWith('/1tqn_validation.xml') ? second : undefined));
+    const { p, structure } = await setup(withSecondModel(hemeCif().replace(/HEME/g, '1TQN')), assets);
+    const { data } = engine.state;
+    const byType = (name: string) => [...data.cells.values()].find((c: any) => c.transform.transformer.id === name);
+    const model = byType('ms-plugin.model-from-trajectory') as any;
+    await data
+      .build()
+      .to(model.transform.parent)
+      .apply(StateTransformer.get('ms-plugin.structure-from-trajectory'))
+      .commit();
+    await p.settle();
+    // the first model's read for a structure of its own
+    expect((await run(p, RcsbCommandIds.selectClashes, { structure })).ok).toBe(true);
+    expect(p.models.selection.summary.value.count).toMatchObject({ atoms: 7, residues: 2 });
+    const { ref } = (byType('ms-plugin.structure-from-trajectory') as any).transform;
+    expect(p.models.scene.structureData(ref)!.models).toHaveLength(2);
+    const selected = await run(p, RcsbCommandIds.selectClashes, { structure: ref });
+    expect(selected.ok, selected.message).toBe(true);
+    // both models', beside what is selected of the first structure
+    expect(p.models.selection.summary.value.count).toMatchObject({ atoms: 21, residues: 6 });
+    expect(assets.reads.filter((u) => u.endsWith('1tqn_validation.xml'))).toHaveLength(1);
   });
 
   it('v5’s geometry preset: colored by geometry quality, the clashes shown, one step', async () => {

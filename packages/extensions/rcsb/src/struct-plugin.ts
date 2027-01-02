@@ -1,7 +1,8 @@
 /**
- * Copyright (c) 2026 mol* contributors, licensed under MIT, See LICENSE file for more info.
+ * Copyright (c) 2026-2027 mol* contributors, licensed under MIT, See LICENSE file for more info.
  *
  * @author David Sehnal <david.sehnal@gmail.com>
+ * @author Alexander Rose <alexander.rose@weirdbyte.de>
  */
 
 // RCSB's Struct* plugin part (the package's `_spec`, Plugin part; plugin › Extensions › Lazy): a stub that declares
@@ -34,15 +35,12 @@ export {
 const category = 'Validation';
 const source = 'Data from wwPDB Validation Report, obtained via RCSB PDB.';
 
-/** v5's `ValidationReport.isApplicable`: a PDB entry, not integrative (the first model's). */
-const applicable = (s: Structure) => {
-  const m = s.models[0];
-  return !!m && Model.hasPdbId(m) && !Model.isIntegrative(m);
-};
+/** Where the themes apply: a model is a PDB entry, not integrative (v5's `ValidationReport.isApplicable`), and `is`. */
+const applicable = (s: Structure, is: (m: Model) => boolean = () => true) =>
+  s.models.some((m) => Model.hasPdbId(m) && !Model.isIntegrative(m) && is(m));
 
-const withDensity = (s: Structure) =>
-  applicable(s) && Model.isFromXray(s.models[0]) && Model.probablyHasDensityMap(s.models[0]);
-const fromNmr = (s: Structure) => applicable(s) && Model.isFromNmr(s.models[0]);
+const withDensity = (s: Structure) => applicable(s, (m) => Model.isFromXray(m) && Model.probablyHasDensityMap(m));
+const fromNmr = (s: Structure) => applicable(s, Model.isFromNmr);
 
 let auto: ReturnType<typeof autoPreset> | undefined;
 
@@ -92,7 +90,7 @@ export const Rcsb: LazyStructExtension = {
       { id: Ids.selectClashes, title: 'Select residues with clashes', category, effect: 'view' },
     ],
     themes: [
-      { name: Themes.geometryQuality, label: 'Geometry Quality', category, applies: applicable },
+      { name: Themes.geometryQuality, label: 'Geometry Quality', category, applies: (s) => applicable(s) },
       {
         name: Themes.densityFit,
         label: 'Density Fit',

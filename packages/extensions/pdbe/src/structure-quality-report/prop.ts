@@ -1,5 +1,5 @@
 /**
- * Copyright (c) 2018-2026 mol* contributors, licensed under MIT, See LICENSE file for more info.
+ * Copyright (c) 2018-2027 mol* contributors, licensed under MIT, See LICENSE file for more info.
  *
  * @author David Sehnal <david.sehnal@gmail.com>
  * @author Alexander Rose <alexander.rose@weirdbyte.de>
@@ -112,23 +112,26 @@ namespace StructureQualityReport {
     return prop.data.issues.has(rI) ? prop.data.issues.get(rI)! : _emptyArray;
   }
 
-  /** Whether the report says something of a model: read, and not of the file's other models only. */
-  export function isReported(model: Model) {
-    const data = StructureQualityReportProvider.get(model).value?.data;
+  /** Whether the report says something of a unit: of atoms, read, and not of the file's other models only. */
+  export function isReported(unit: Unit) {
+    if (!Unit.isAtomic(unit)) return false;
+    const data = StructureQualityReportProvider.get(unit.model).value?.data;
     return !!data && !data.notInReport;
   }
 
-  /** A residue's issues in words: their names, that there are none, or that the report has nothing of its model. */
+  /** A residue's issues in words: their names, that there are none, or that the report has nothing of it. */
   export function issuesText(e: StructureElement.Location) {
-    if (!isReported(e.unit.model)) return 'Not in the report';
+    if (!isReported(e.unit)) return 'Not in the report';
     return getIssues(e).join(', ') || 'No Issues';
   }
 
+  /** Those of each model's report. */
   export function getIssueTypes(structure?: Structure) {
-    if (!structure) return _emptyArray;
-    const prop = StructureQualityReportProvider.get(structure.models[0]).value;
-    if (!prop || !prop.data) return _emptyArray;
-    return prop.data.issueTypes;
+    const types = new Set<string>();
+    for (const model of structure?.models ?? []) {
+      StructureQualityReportProvider.get(model).value?.data?.issueTypes.forEach((t) => types.add(t));
+    }
+    return [...types];
   }
 
   function getCifData(model: Model) {
@@ -191,8 +194,7 @@ export const StructureQualityReportProvider: CustomModelProperty.Provider<
       // TODO: add (hasIssue :: IssueType(extends string) -> boolean) symbol
     },
   }),
-  // the issues are a model's own, so not in what the models of a file share
-  type: 'dynamic',
+  type: 'per-model',
   defaultParams: StructureQualityReportParams,
   getParams: (data: Model) => StructureQualityReportParams,
   isApplicable: (data: Model) => StructureQualityReport.isApplicable(data),
@@ -263,6 +265,7 @@ function createIssueMapFromJson(modelData: Model, data: any): StructureQualityRe
   const ret = new Map<ResidueIndex, string[]>();
   if (!data.molecules) return;
 
+  const modelNum = Model.getNumInFile(modelData);
   const issueTypes: string[] = [];
   let listed = false;
   let others = false;
@@ -273,7 +276,7 @@ function createIssueMapFromJson(modelData: Model, data: any): StructureQualityRe
       const asym_id = chain.struct_asym_id.toString();
       for (const model of chain.models) {
         const model_id = model.model_id.toString();
-        if (+model_id !== modelData.modelNum) {
+        if (+model_id !== modelNum) {
           others = true;
           continue;
         }
@@ -316,12 +319,13 @@ function createIssueMapFromCif(
     _rowCount,
   } = residueData;
 
+  const modelNum = Model.getNumInFile(modelData);
   const groups = parseIssueTypes(groupData);
   let listed = false;
   let others = false;
 
   for (let i = 0; i < _rowCount; i++) {
-    if (pdbx_PDB_model_num.value(i) !== modelData.modelNum) {
+    if (pdbx_PDB_model_num.value(i) !== modelNum) {
       others = true;
       continue;
     }

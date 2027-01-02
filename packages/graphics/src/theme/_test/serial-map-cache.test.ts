@@ -1,8 +1,9 @@
 /**
- * Copyright (c) 2026 mol* contributors, licensed under MIT, See LICENSE file for more info.
+ * Copyright (c) 2026-2027 mol* contributors, licensed under MIT, See LICENSE file for more info.
  *
  * @author Taylor Hoffmann <taylor@hoffmann.io>
  * @author David Sehnal <david.sehnal@gmail.com>
+ * @author Alexander Rose <alexander.rose@weirdbyte.de>
  */
 
 import { beforeEach, describe, expect, it } from 'vitest';
@@ -12,6 +13,7 @@ import { trajectoryFromMmCIF } from '@molstar/model/formats/structure/mmcif';
 import { Model, Structure, StructureElement } from '@molstar/model/model/structure';
 import type { TableLegend } from '@molstar/core/util/legend';
 import type { ColorTheme } from '../color.js';
+import { AtomIdColorThemeProvider } from '../color/atom-id.js';
 import { ChainIdColorThemeProvider } from '../color/chain-id.js';
 import { EntityIdColorThemeProvider } from '../color/entity-id.js';
 import { OperatorHklColorThemeProvider } from '../color/operator-hkl.js';
@@ -108,6 +110,15 @@ describe('color theme serial maps cached on the structure', () => {
     expect(colors(second, sub)).toEqual(colors(first, sub));
   });
 
+  it('atom-id: a second theme reuses the map', () => {
+    createTheme(AtomIdColorThemeProvider, structure);
+    const keys = propertyKeys(structure).filter((k) => k.startsWith('__AtomIdColorTheme_'));
+    expect(keys.length).toBe(1);
+    const map = structure.currentPropertyData[keys[0]];
+    createTheme(AtomIdColorThemeProvider, structure);
+    expect(structure.currentPropertyData[keys[0]]).toBe(map);
+  });
+
   it('operator-hkl: the params getter and the theme share one map', () => {
     OperatorHklColorThemeProvider.getParams({ structure });
     const keys = propertyKeys(structure).filter((k) => k.startsWith('__OperatorHklColorTheme_'));
@@ -117,5 +128,30 @@ describe('color theme serial maps cached on the structure', () => {
     const theme = createTheme(OperatorHklColorThemeProvider, structure);
     expect(structure.currentPropertyData[keys[0]]).toBe(data);
     expect(colors(theme, structure).every((c) => !Number.isNaN(c))).toBe(true);
+  });
+
+  it('a structure without atoms: each theme made, whichever its palette', () => {
+    const themes = [
+      AtomIdColorThemeProvider,
+      ChainIdColorThemeProvider,
+      EntityIdColorThemeProvider,
+      OperatorHklColorThemeProvider,
+    ];
+    for (const { factory, getParams } of themes as ColorTheme.Provider<any, any>[]) {
+      const { palette, ...rest } = getParams({ structure: Structure.Empty });
+      const props = PD.getDefaultValues(rest);
+      for (const [name] of (palette as PD.Mapped<any>).select.options) {
+        const params = PD.getDefaultValues(palette.map(name).params);
+        const kinds = params.list ? ['set', 'interpolate'] : [undefined];
+        for (const kind of kinds) {
+          const list = kind && { ...params.list, kind };
+          const theme = factory(
+            { structure: Structure.Empty },
+            { ...props, palette: { name, params: { ...params, list } } },
+          );
+          expect(theme.legend).toBeDefined();
+        }
+      }
+    }
   });
 });

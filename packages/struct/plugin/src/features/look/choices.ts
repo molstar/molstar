@@ -1,7 +1,8 @@
 /**
- * Copyright (c) 2026 mol* contributors, licensed under MIT, See LICENSE file for more info.
+ * Copyright (c) 2026-2027 mol* contributors, licensed under MIT, See LICENSE file for more info.
  *
  * @author David Sehnal <david.sehnal@gmail.com>
+ * @author Alexander Rose <alexander.rose@weirdbyte.de>
  */
 
 // The look's catalog (plugin › Themes › Catalog): every representation type, color theme and size theme a form may
@@ -83,7 +84,7 @@ export const ThemeApplies: Readonly<Record<string, Applies>> = {
   occupancy: (s) => s.models.some((m) => m.atomicConformation.occupancy.isDefined),
   'partial-charge': (s) => s.models.some((m) => AtomPartialCharge.Provider.get(m) !== undefined),
   'structure-index': anyElement,
-  'trajectory-index': (s) => s.elementCount > 0 && Model.TrajectoryInfo.get(s.models[0]).size > 1,
+  'trajectory-index': (s) => s.elementCount > 0 && s.models.some((m) => Model.TrajectoryInfo.get(m).size > 1),
   uncertainty: bFactors,
 };
 export const SizeThemeApplies: Readonly<Record<string, Applies>> = { uncertainty: bFactors };

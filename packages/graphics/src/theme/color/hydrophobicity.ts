@@ -1,5 +1,5 @@
 /**
- * Copyright (c) 2019-2026 mol* contributors, licensed under MIT, See LICENSE file for more info.
+ * Copyright (c) 2019-2027 mol* contributors, licensed under MIT, See LICENSE file for more info.
  *
  * @author Alexander Rose <alexander.rose@weirdbyte.de>
  */
@@ -45,8 +45,9 @@ function getCoarseCompId(unit: Unit.Spheres | Unit.Gaussians, element: ElementIn
   const seqIdEnd = unit.coarseElements.seq_id_end.value(element);
   if (seqIdBegin === seqIdEnd) {
     const entityKey = unit.coarseElements.entityKey[element];
-    const seq = unit.model.sequence.byEntityKey[entityKey].sequence;
-    return seq.compId.value(seqIdBegin - 1); // 1-indexed
+    // none for an entity without a sequence
+    const seq = unit.model.sequence.byEntityKey[entityKey]?.sequence;
+    return seq?.compId.value(seqIdBegin - 1); // 1-indexed
   }
 }
 
@@ -77,6 +78,9 @@ export function HydrophobicityColorTheme(
   props: PD.Values<HydrophobicityColorThemeParams>,
 ): ColorTheme<HydrophobicityColorThemeParams> {
   const { scale, color: colorOf } = getHydrophobicityScale(props);
+  // the last name's: the atoms of a residue follow each other
+  let lastCompId: string | undefined;
+  let lastColor = colorOf();
 
   function color(location: Location): Color {
     let compId: string | undefined;
@@ -93,7 +97,11 @@ export function HydrophobicityColorTheme(
         compId = getCoarseCompId(location.aUnit, location.aUnit.elements[location.aIndex]);
       }
     }
-    return colorOf(compId);
+    if (compId !== lastCompId) {
+      lastColor = colorOf(compId);
+      lastCompId = compId;
+    }
+    return lastColor;
   }
 
   return {

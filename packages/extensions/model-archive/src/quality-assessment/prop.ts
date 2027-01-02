@@ -1,5 +1,5 @@
 /**
- * Copyright (c) 2021-2026 mol* contributors, licensed under MIT, See LICENSE file for more info.
+ * Copyright (c) 2021-2027 mol* contributors, licensed under MIT, See LICENSE file for more info.
  *
  * @author Alexander Rose <alexander.rose@weirdbyte.de>
  * @author David Sehnal <david.sehnal@gmail.com>
@@ -8,7 +8,7 @@
 
 import type { CifFrame } from '@molstar/io/reader/cif';
 import { toDatabase } from '@molstar/io/reader/cif/schema';
-import { mmCIF_Schema } from '@molstar/io/reader/cif/schema/mmcif';
+import { type mmCIF_Database, mmCIF_Schema } from '@molstar/io/reader/cif/schema/mmcif';
 import { MmcifFormat } from '@molstar/model/formats/structure/mmcif';
 import { CustomModelProperty } from '@molstar/model/props/common/custom-model-property';
 import { CustomProperty } from '@molstar/model/props/common/custom-property';
@@ -88,10 +88,16 @@ namespace QualityAssessment {
     }
   }
 
+  /** The metric of this id, or the first of the kind where it is not of it: files of a structure number their own. */
+  export function getLocal(quality: QualityAssessment | undefined, kind: 'pLDDT' | 'qmean', id: number | undefined) {
+    const metric = id === undefined ? undefined : quality?.localMap.get(id);
+    return metric?.kind === kind ? metric : quality?.default?.[kind];
+  }
+
   export function getLocalOptions(model: Model | undefined, kind: 'pLDDT' | 'qmean') {
     if (!model) return ParamDefinition.Select(undefined, [], { label: 'Metric', isHidden: true });
-    const local = QualityAssessmentProvider.get(model).value?.local;
-    if (!local) return ParamDefinition.Select(undefined, [], { label: 'Metric', isHidden: true });
+    const { local } = fromModel(model);
+    if (!local.length) return ParamDefinition.Select(undefined, [], { label: 'Metric', isHidden: true });
     const options = local
       .filter((m) => m.kind === kind)
       .map((m) => [m.id, `${m.name} (${m.type})`] as [number, string]);
@@ -106,10 +112,21 @@ namespace QualityAssessment {
     return { value: fromModel(model) };
   }
 
-  /** The model's local metrics read from its ModelCIF at once (what `obtain` gives), for a reader with no task. */
+  const ReadName = 'ma-quality-assessment-read';
+
+  /**
+   * The model's local metrics read from its ModelCIF at once (what `obtain` gives), for a reader with no task; once for a
+   * model of the file.
+   */
   export function fromModel(model: Model): QualityAssessment {
     if (!model || !MmcifFormat.is(model.sourceData)) return Empty.value;
-    const { ma_qa_metric, ma_qa_metric_local } = model.sourceData.data.db;
+    const data = CustomModelProperty.perModelData(model);
+    return (data[ReadName] ??= readMetrics(model, model.sourceData.data.db)) as QualityAssessment;
+  }
+
+  function readMetrics(model: Model, db: mmCIF_Database): QualityAssessment {
+    const { ma_qa_metric, ma_qa_metric_local } = db;
+    const modelNum = Model.getNumInFile(model);
     const { model_id, label_asym_id, label_seq_id, metric_id, metric_value } = ma_qa_metric_local;
     const { index } = model.atomicHierarchy;
 
@@ -168,7 +185,7 @@ namespace QualityAssessment {
     };
 
     for (let i = 0, il = ma_qa_metric_local._rowCount; i < il; i++) {
-      if (model_id.value(i) !== model.modelNum) continue;
+      if (model_id.value(i) !== modelNum) continue;
 
       const labelAsymId = label_asym_id.value(i);
       const entityIndex = index.findEntity(labelAsymId);
@@ -266,6 +283,7 @@ namespace QualityAssessment {
 
     if (!metric) return undefined;
 
+    const modelNum = Model.getNumInFile(model);
     const { values, residueRange, valueRange } = metric;
     const residueKey: AtomicIndex.ResidueLabelKey = {
       label_entity_id: '',
@@ -275,7 +293,7 @@ namespace QualityAssessment {
     };
 
     for (let i = 0, il = ma_qa_metric_local_pairwise._rowCount; i < il; i++) {
-      if (model_id.value(i) !== model.modelNum || metric_id.value(i) !== metricId) continue;
+      if (model_id.value(i) !== modelNum || metric_id.value(i) !== metricId) continue;
 
       let labelAsymId = label_asym_id_1.value(i);
       let entityIndex = index.findEntity(labelAsymId);
@@ -321,14 +339,12 @@ namespace QualityAssessment {
     pLDDT: QuerySymbolRuntime.Dynamic(CustomPropSymbol('ma', 'quality-assessment.pLDDT', Type.Num), (ctx) => {
       const { unit, element } = ctx.element;
       if (!Unit.isAtomic(unit)) return -1;
-      const qualityAssessment = QualityAssessmentProvider.get(unit.model).value;
-      return qualityAssessment?.pLDDT?.get(unit.model.atomicHierarchy.residueAtomSegments.index[element]) ?? -1;
+      return fromModel(unit.model).pLDDT?.get(unit.model.atomicHierarchy.residueAtomSegments.index[element]) ?? -1;
     }),
     qmean: QuerySymbolRuntime.Dynamic(CustomPropSymbol('ma', 'quality-assessment.qmean', Type.Num), (ctx) => {
       const { unit, element } = ctx.element;
       if (!Unit.isAtomic(unit)) return -1;
-      const qualityAssessment = QualityAssessmentProvider.get(unit.model).value;
-      return qualityAssessment?.qmean?.get(unit.model.atomicHierarchy.residueAtomSegments.index[element]) ?? -1;
+      return fromModel(unit.model).qmean?.get(unit.model.atomicHierarchy.residueAtomSegments.index[element]) ?? -1;
     }),
   };
 }
@@ -344,7 +360,7 @@ export const QualityAssessmentProvider: CustomModelProperty.Provider<QualityAsse
       name: 'ma_quality_assessment',
       symbols: QualityAssessment.symbols,
     }),
-    type: 'static',
+    type: 'per-model',
     defaultParams: QualityAssessmentParams,
     getParams: (data: Model) => QualityAssessmentParams,
     isApplicable: (data: Model) => QualityAssessment.isApplicable(data),

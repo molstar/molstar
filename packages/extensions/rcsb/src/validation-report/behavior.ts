@@ -1,5 +1,5 @@
 /**
- * Copyright (c) 2020-2026 mol* contributors, licensed under MIT, See LICENSE file for more info.
+ * Copyright (c) 2020-2027 mol* contributors, licensed under MIT, See LICENSE file for more info.
  *
  * @author Alexander Rose <alexander.rose@weirdbyte.de>
  * @author David Sehnal <david.sehnal@gmail.com>
@@ -113,9 +113,7 @@ const hasClash = StructureSelectionQuery(
   {
     description: 'Select residues with clashes in the wwPDB validation report.',
     category: StructureSelectionCategory.Residue,
-    ensureCustomProperties: (ctx, structure) => {
-      return ValidationReportProvider.attach(ctx, structure.models[0]);
-    },
+    ensureCustomProperties: ValidationReport.attachTo,
   },
 );
 

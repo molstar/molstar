@@ -1,7 +1,8 @@
 /**
- * Copyright (c) 2026 mol* contributors, licensed under MIT, See LICENSE file for more info.
+ * Copyright (c) 2026-2027 mol* contributors, licensed under MIT, See LICENSE file for more info.
  *
  * @author David Sehnal <david.sehnal@gmail.com>
+ * @author Alexander Rose <alexander.rose@weirdbyte.de>
  */
 
 // DNATCO's Struct* plugin part, loaded (the package's `_spec`, Plugin part): the engine hook registers v5's NtC
@@ -12,6 +13,7 @@
 import { Task } from '@molstar/core/task';
 import { ParamDefinition as PD } from '@molstar/core/util/param-definition';
 import type { Structure } from '@molstar/model/model/structure';
+import { CustomModelProperty } from '@molstar/model/props/common/custom-model-property';
 import {
   codedError,
   type StructCommand,
@@ -106,12 +108,13 @@ function commands(ctx: StructExtensionContext): StructCommand[] {
       const view = NtcViews[kind];
       if (shownRef(engine, args.structure, kind))
         return { changed: false, message: `"${name}" already shows its ${view.label}` };
-      // the steps read from the file (v5's presets attach them first): nothing fetched
+      // the steps read from the file (nothing fetched), first: where they cannot be, nothing is made
       await engine.runTask(
         Task.create(view.label, (runtime) =>
-          Properties[kind].attach(
+          CustomModelProperty.attachToModels(
             { runtime, assetManager: engine.managers.asset, errorContext: engine.errorContext },
-            s.model,
+            Properties[kind],
+            s.models,
           ),
         ),
       );

@@ -1,7 +1,8 @@
 /**
- * Copyright (c) 2026 mol* contributors, licensed under MIT, See LICENSE file for more info.
+ * Copyright (c) 2026-2027 mol* contributors, licensed under MIT, See LICENSE file for more info.
  *
  * @author David Sehnal <david.sehnal@gmail.com>
+ * @author Alexander Rose <alexander.rose@weirdbyte.de>
  */
 
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
@@ -158,18 +159,23 @@ describe('a name out of a file, where it becomes words', () => {
 
   it("the sequence's chains and what a track could not read", async () => {
     isClean(polymerChainList({ models: p.models } as never, structure)[0]?.entity, 'P');
-    const provider = { attach: () => Promise.reject(new Error('offline')) };
-    const failed = trackProperty(
-      provider as never,
-      'the report',
-      'files.test',
-    )([{ entryId: Entry }] as never, {} as never);
+    const provider = {
+      defaultParams: {},
+      props: () => ({}),
+      isApplicable: () => true,
+      get: () => ({}),
+      attach: () => Promise.reject(new Error('offline')),
+    };
+    const model = { id: 'e', entryId: Entry, sourceData: {}, _staticPropertyData: {} };
+    const track = trackProperty(provider as never, 'the report', 'files.test');
+    const failed = track.prepare({ data: { models: [model] } } as never);
     const message = await Promise.resolve(failed).then(
       () => '',
       (e: Error) => e.message,
     );
     isClean(message, 'E');
     expect(message).toContain('"E problem: lost"');
+    expect(message).toMatch(/: offline\.?$/);
   });
 
   it('a measurement: what it is written with, and what it was made on', async () => {

@@ -1,13 +1,14 @@
 /**
- * Copyright (c) 2021-23 mol* contributors, licensed under MIT, See LICENSE file for more info.
+ * Copyright (c) 2021-2027 mol* contributors, licensed under MIT, See LICENSE file for more info.
  *
  * @author David Sehnal <david.sehnal@gmail.com>
+ * @author Alexander Rose <alexander.rose@weirdbyte.de>
  */
 
 import { Column } from '@molstar/core/data/db';
 import { MmcifFormat } from '@molstar/model/formats/structure/mmcif-format';
 import { CustomPropertyDescriptor } from '@molstar/model/model/custom-property';
-import type { Model } from '@molstar/model/model/structure';
+import { type Model, Unit } from '@molstar/model/model/structure';
 import type { StructureElement } from '@molstar/model/model/structure/structure';
 import { CustomModelProperty } from '../common/custom-model-property.js';
 
@@ -48,7 +49,9 @@ namespace SIFTSMapping {
     return db_name.isDefined && db_acc.isDefined && db_num.isDefined && db_res.isDefined;
   }
 
+  /** Empty without an accession, and for a coarse element: the mapping is by the residues of atoms */
   export function getKey(loc: StructureElement.Location) {
+    if (!Unit.isAtomic(loc.unit)) return '';
     const model = loc.unit.model;
     const data = Provider.get(model).value;
     if (!data) return '';
@@ -57,6 +60,7 @@ namespace SIFTSMapping {
   }
 
   export function getLabel(loc: StructureElement.Location) {
+    if (!Unit.isAtomic(loc.unit)) return;
     const model = loc.unit.model;
     const data = Provider.get(model).value;
     if (!data) return;

@@ -1,7 +1,8 @@
 /**
- * Copyright (c) 2026 mol* contributors, licensed under MIT, See LICENSE file for more info.
+ * Copyright (c) 2026-2027 mol* contributors, licensed under MIT, See LICENSE file for more info.
  *
  * @author David Sehnal <david.sehnal@gmail.com>
+ * @author Alexander Rose <alexander.rose@weirdbyte.de>
  */
 
 // The quality's hover line and query symbols (the package's `_spec`, Plugin part, v5's options): v5's `showTooltip`
@@ -10,7 +11,7 @@
 // property to attach first.
 
 import { OrderedSet } from '@molstar/core/data/int/ordered-set';
-import type { Model, ResidueIndex, StructureElement } from '@molstar/model/model/structure';
+import type { ResidueIndex, StructureElement } from '@molstar/model/model/structure';
 import { Unit } from '@molstar/model/model/structure';
 import { QuerySymbolRuntime } from '@molstar/model/script/runtime/query/compiler';
 import { CustomPropSymbol } from '@molstar/struct-query-language/language/symbol';
@@ -20,21 +21,13 @@ import { PlddtBands } from '../quality-assessment/plddt-bands.js';
 import { QualityAssessment } from '../quality-assessment/prop.js';
 import { QualityLabelId, QualitySymbols } from './types.js';
 
-const Read = new WeakMap<Model, QualityAssessment>();
-/** A model's metrics, read once. */
-export function qualityOf(model: Model): QualityAssessment {
-  let q = Read.get(model);
-  if (!q) Read.set(model, (q = QualityAssessment.fromModel(model)));
-  return q;
-}
-
 /** What a pLDDT metric's values are times to be 0 to 100 (ModelCIF's `pLDDT in [0,1]`). */
 const plddtScale = (m: QualityAssessment.Local) => (m.domain?.[1] === 1 ? 100 : 1);
 
 /** A residue's pLDDT, 0 to 100: its model's first pLDDT metric's. */
 export function plddtAt({ unit, element }: StructureElement.Location): number | undefined {
   if (!Unit.isAtomic(unit)) return undefined;
-  const metric = qualityOf(unit.model).local.find((m) => m.kind === 'pLDDT');
+  const metric = QualityAssessment.fromModel(unit.model).local.find((m) => m.kind === 'pLDDT');
   const v = metric?.values.get(unit.residueIndex[element]);
   return v === undefined ? undefined : v * plddtScale(metric!);
 }
@@ -55,7 +48,7 @@ export const QualityLabel: LabelProvider = {
     const sums = new Map<QualityAssessment.Local, { sum: number; residues: Set<string> }>();
     for (const { unit, indices } of loci.elements) {
       if (!Unit.isAtomic(unit)) continue;
-      const metrics = qualityOf(unit.model).local;
+      const metrics = QualityAssessment.fromModel(unit.model).local;
       if (!metrics.length) continue;
       const residueOf = unit.model.atomicHierarchy.residueAtomSegments.index;
       OrderedSet.forEach(indices, (i) => {
@@ -91,7 +84,7 @@ function metricSymbol(id: string, kind: 'pLDDT' | 'qmean') {
   return QuerySymbolRuntime.Dynamic(CustomPropSymbol(ns, name, Type.Num), (ctx) => {
     const { unit, element } = ctx.element;
     if (!Unit.isAtomic(unit)) return -1;
-    const q = qualityOf(unit.model);
+    const q = QualityAssessment.fromModel(unit.model);
     const values = kind === 'pLDDT' ? q.pLDDT : q.qmean;
     return values?.get(unit.model.atomicHierarchy.residueAtomSegments.index[element] as ResidueIndex) ?? -1;
   });

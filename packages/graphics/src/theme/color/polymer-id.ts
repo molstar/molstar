@@ -1,5 +1,5 @@
 /**
- * Copyright (c) 2018-2019 mol* contributors, licensed under MIT, See LICENSE file for more info.
+ * Copyright (c) 2018-2027 mol* contributors, licensed under MIT, See LICENSE file for more info.
  *
  * @author Alexander Rose <alexander.rose@weirdbyte.de>
  */
@@ -11,6 +11,7 @@ import type { Location } from '@molstar/model/model/location';
 import type { ColorTheme, LocationColor } from '../color.js';
 import { ParamDefinition as PD } from '@molstar/core/util/param-definition';
 import type { ThemeDataContext } from '../theme.js';
+import { byChain } from '../shared-value.js';
 import { getPalette, getPaletteParams } from '@molstar/core/util/color/palette';
 import type { TableLegend, ScaleLegend } from '@molstar/core/util/legend';
 import { Segmentation } from '@molstar/core/data/int/segmentation';
@@ -67,18 +68,16 @@ function getPolymerAsymIdSerialMap(structure: Structure) {
         }
       }
     } else if (Unit.isCoarse(unit)) {
-      const { chainElementSegments, asym_id, entity_id } = Unit.isSpheres(unit)
-        ? model.coarseHierarchy.spheres
-        : model.coarseHierarchy.gaussians;
+      const { chainElementSegments, asym_id, entityKey } = unit.coarseElements;
       const chainIt = Segmentation.transientSegments(chainElementSegments, unit.elements);
       while (chainIt.hasNext) {
-        const { index: chainIndex } = chainIt.move();
-        const elementIndex = chainElementSegments.offsets[chainIndex];
-        const entityId = entity_id.value(elementIndex);
-        const eI = model.entities.getEntityIndex(entityId);
-        if (model.entities.data.type.value(eI) === 'polymer') {
-          const asymId = asym_id.value(elementIndex);
+        const { start, end } = chainIt.move();
+        // (of one asym id, its elements can be of several entities)
+        for (let j = start; j < end; ++j) {
+          if (model.entities.data.type.value(entityKey[unit.elements[j]]) !== 'polymer') continue;
+          const asymId = asym_id.value(unit.elements[j]);
           if (!map.has(asymId)) map.set(asymId, map.size);
+          break;
         }
       }
     }
@@ -103,18 +102,21 @@ export function PolymerIdColorTheme(
     const palette = getPalette(polymerAsymIdSerialMap.size, props, { valueLabel });
     legend = palette.legend;
 
+    const chainColor = byChain((location) => {
+      if (Unit.isCoarse(location.unit) && StructureProperties.entity.type(location) !== 'polymer') return DefaultColor;
+      const serial = polymerAsymIdSerialMap.get(getAsymId(location.unit)(location));
+      return serial === undefined ? DefaultColor : palette.color(serial);
+    });
+
     color = (location: Location): Color => {
-      let serial: number | undefined = undefined;
       if (StructureElement.Location.is(location)) {
-        const asym_id = getAsymId(location.unit);
-        serial = polymerAsymIdSerialMap.get(asym_id(location));
+        return chainColor(location);
       } else if (Bond.isLocation(location)) {
-        const asym_id = getAsymId(location.aUnit);
         l.unit = location.aUnit;
         l.element = location.aUnit.elements[location.aIndex];
-        serial = polymerAsymIdSerialMap.get(asym_id(l));
+        return chainColor(l);
       }
-      return serial === undefined ? DefaultColor : palette.color(serial);
+      return DefaultColor;
     };
   } else {
     color = () => DefaultColor;

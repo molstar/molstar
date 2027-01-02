@@ -1,5 +1,5 @@
 /**
- * Copyright (c) 2021-2026 mol* contributors, licensed under MIT, See LICENSE file for more info.
+ * Copyright (c) 2021-2027 mol* contributors, licensed under MIT, See LICENSE file for more info.
  *
  * @author Mandar Deshpande <mandar@ebi.ac.uk>
  * @author Sebastian Bittrich <sebastian.bittrich@rcsb.org>
@@ -10,14 +10,17 @@
 
 import { QualityAssessment, QualityAssessmentProvider } from '../prop.js';
 import type { Location } from '@molstar/model/model/location';
-import { Bond, Model, StructureElement, Unit } from '@molstar/model/model/structure';
+import { Bond, Model, type Structure, StructureElement, Unit } from '@molstar/model/model/structure';
 import { ColorTheme, type LocationColor } from '@molstar/graphics/theme/color';
 import type { ThemeDataContext } from '@molstar/graphics/theme/theme';
+import { hashFnv32a } from '@molstar/core/data/util/hash-functions';
 import { Color } from '@molstar/core/util/color';
 import { ParamDefinition as PD } from '@molstar/core/util/param-definition';
-import { CustomProperty } from '@molstar/model/props/common/custom-property';
 import { TableLegend } from '@molstar/core/util/legend';
 import { ColorThemeCategory } from '@molstar/graphics/theme/color/categories';
+import { contextId, modelPropertyHash } from '@molstar/graphics/theme/context-id';
+import { ensureModelProperty } from '@molstar/graphics/theme/model-property';
+import { byResidue } from '@molstar/graphics/theme/shared-value';
 import { PlddtNoScore, plddtColor } from '../plddt-bands.js';
 
 const DefaultColor = Color(PlddtNoScore);
@@ -38,6 +41,13 @@ export function getPLDDTConfidenceColorThemeParams(ctx: ThemeDataContext) {
 }
 export type PLDDTConfidenceColorThemeParams = ReturnType<typeof getPLDDTConfidenceColorThemeParams>;
 
+/** By the scores, and the B-factors used without one: the models of a file differ, the frames of a trajectory do not */
+function getContextHash(structure: Structure | undefined): number {
+  if (!structure) return -1;
+  const ids = structure.models.map((m) => contextId(m.atomicConformation.B_iso_or_equiv));
+  return hashFnv32a([modelPropertyHash(structure, QualityAssessmentProvider), ...ids]);
+}
+
 export function PLDDTConfidenceColorTheme(
   ctx: ThemeDataContext,
   props: PD.Values<PLDDTConfidenceColorThemeParams>,
@@ -47,22 +57,28 @@ export function PLDDTConfidenceColorTheme(
   if (ctx.structure) {
     const l = StructureElement.Location.create(ctx.structure.root);
 
-    const getColor = (location: StructureElement.Location): Color => {
-      const { unit, element } = location;
-      if (!Unit.isAtomic(unit)) return DefaultColor;
-
-      const qualityAssessment = QualityAssessmentProvider.get(unit.model).value;
-      const metric = qualityAssessment?.localMap.get(props.metricId!) ?? qualityAssessment?.default?.pLDDT;
+    /** None without a score of the residue */
+    const getResidueColor = byResidue(({ unit, element }): Color | undefined => {
+      const quality = QualityAssessmentProvider.get(unit.model).value;
+      const metric = QualityAssessment.getLocal(quality, 'pLDDT', props.metricId);
       let score = metric?.values.get(unit.model.atomicHierarchy.residueAtomSegments.index[element]);
-      if (typeof score !== 'number') {
-        score = unit.model.atomicConformation.B_iso_or_equiv.value(element);
-      } else if (metric?.domain && metric.domain[1] > metric.domain[0]) {
+      if (typeof score !== 'number') return;
+      if (metric?.domain && metric.domain[1] > metric.domain[0]) {
         // the bands are in [0, 100]
         const [min, max] = metric.domain;
         score = ((score - min) / (max - min)) * 100;
       }
 
       return Color(plddtColor(score));
+    });
+
+    const getColor = (location: StructureElement.Location): Color => {
+      const { unit, element } = location;
+      if (!Unit.isAtomic(unit)) return DefaultColor;
+      // else the B-factor, which the atoms of a residue need not share
+      return (
+        getResidueColor(location) ?? Color(plddtColor(unit.model.atomicConformation.B_iso_or_equiv.value(element)))
+      );
     };
 
     color = (location: Location) => {
@@ -83,6 +99,7 @@ export function PLDDTConfidenceColorTheme(
     preferSmoothing: true,
     color,
     props,
+    contextHash: getContextHash(ctx.structure),
     description:
       'Assigns residue colors according to the pLDDT Confidence score. If no Model Archive quality assessment score is available, the B-factor value is used instead.',
     legend: ConfidenceColorLegend,
@@ -105,20 +122,5 @@ export const PLDDTConfidenceColorThemeProvider: ColorTheme.Provider<
         QualityAssessment.isApplicable(m, 'pLDDT') ||
         (m.atomicConformation.B_iso_or_equiv.isDefined && !Model.isExperimental(m)),
     ),
-  ensureCustomProperties: {
-    attach: async (ctx: CustomProperty.Context, data: ThemeDataContext) => {
-      if (data.structure) {
-        for (const m of data.structure.models) {
-          await QualityAssessmentProvider.attach(ctx, m, void 0, true);
-        }
-      }
-    },
-    detach: async (data: ThemeDataContext) => {
-      if (data.structure) {
-        for (const m of data.structure.models) {
-          QualityAssessmentProvider.ref(m, false);
-        }
-      }
-    },
-  },
+  ensureCustomProperties: ensureModelProperty(QualityAssessmentProvider),
 };

@@ -1,22 +1,22 @@
 /**
- * Copyright (c) 2020-2026 mol* contributors, licensed under MIT, See LICENSE file for more info.
+ * Copyright (c) 2020-2027 mol* contributors, licensed under MIT, See LICENSE file for more info.
  *
  * @author Alexander Rose <alexander.rose@weirdbyte.de>
  * @author David Sehnal <david.sehnal@gmail.com>
  */
 
 import type { ThemeDataContext } from '@molstar/graphics/theme/theme';
-import { ColorTheme, type LocationColor } from '@molstar/graphics/theme/color';
+import type { ColorTheme } from '@molstar/graphics/theme/color';
 import { ParamDefinition as PD } from '@molstar/core/util/param-definition';
 import { Color } from '@molstar/core/util/color';
-import { Bond, type ElementIndex, StructureElement } from '@molstar/model/model/structure';
-import type { Location } from '@molstar/model/model/location';
-import { CustomProperty } from '@molstar/model/props/common/custom-property';
 import { ValidationReportProvider, ValidationReport } from '../prop.js';
 import { TableLegend } from '@molstar/core/util/legend';
 import { PolymerType } from '@molstar/model/model/structure/model/types';
 import { SetUtils } from '@molstar/core/util/set';
 import { ColorThemeCategory } from '@molstar/graphics/theme/color/categories';
+import { modelPropertyHash } from '@molstar/graphics/theme/context-id';
+import { ensureModelProperty } from '@molstar/graphics/theme/model-property';
+import { colorByReport } from './by-report.js';
 
 const DefaultColor = Color(0x909090);
 
@@ -34,14 +34,11 @@ const ColorLegend = TableLegend([
 ]);
 
 export function getGeometricQualityColorThemeParams(ctx: ThemeDataContext) {
-  const validationReport =
-    !!ctx.structure && ctx.structure.models.length > 0 && ValidationReportProvider.get(ctx.structure.models[0]).value;
-  const options: [string, string][] = [];
-  if (validationReport) {
-    const kinds = new Set<string>();
-    validationReport.geometryIssues.forEach((v) => v.forEach((k) => kinds.add(k)));
-    kinds.forEach((k) => options.push([k, k]));
+  const kinds = new Set<string>();
+  for (const model of ctx.structure?.models ?? []) {
+    ValidationReportProvider.get(model).value?.geometryIssues.forEach((v) => v.forEach((k) => kinds.add(k)));
   }
+  const options = Array.from(kinds, (k): [string, string] => [k, k]);
   return {
     ignore: PD.MultiSelect([] as string[], options),
   };
@@ -52,21 +49,12 @@ export function GeometryQualityColorTheme(
   ctx: ThemeDataContext,
   props: PD.Values<GeometricQualityColorThemeParams>,
 ): ColorTheme<GeometricQualityColorThemeParams> {
-  let color: LocationColor = () => DefaultColor;
-
-  const validationReport =
-    !!ctx.structure && ctx.structure.models.length > 0 ? ValidationReportProvider.get(ctx.structure.models[0]) : void 0;
-  const contextHash = validationReport?.version;
-
-  const value = validationReport?.value;
-  const model = ctx.structure?.models[0];
-
-  if (value && model) {
-    const { geometryIssues, clashes, bondOutliers, angleOutliers } = value;
-    const residueIndex = model.atomicHierarchy.residueAtomSegments.index;
-    const { polymerType } = model.atomicHierarchy.derived.residue;
-    const ignore = new Set(props.ignore);
-    const getColor = (element: ElementIndex) => {
+  const ignore = new Set(props.ignore);
+  const color = colorByReport(ctx.structure, DefaultColor, (report, { atomicHierarchy }) => {
+    const { geometryIssues, clashes, bondOutliers, angleOutliers } = report;
+    const residueIndex = atomicHierarchy.residueAtomSegments.index;
+    const { polymerType } = atomicHierarchy.derived.residue;
+    return (element) => {
       const rI = residueIndex[element];
 
       const value = geometryIssues.get(rI);
@@ -94,16 +82,7 @@ export function GeometryQualityColorTheme(
           return ThreeOrMoreIssuesColor;
       }
     };
-
-    color = (location: Location): Color => {
-      if (StructureElement.Location.is(location) && location.unit.model === model) {
-        return getColor(location.element);
-      } else if (Bond.isLocation(location) && location.aUnit.model === model) {
-        return getColor(location.aUnit.elements[location.aIndex]);
-      }
-      return DefaultColor;
-    };
-  }
+  });
 
   return {
     factory: GeometryQualityColorTheme,
@@ -111,7 +90,7 @@ export function GeometryQualityColorTheme(
     preferSmoothing: true,
     color,
     props,
-    contextHash,
+    contextHash: modelPropertyHash(ctx.structure, ValidationReportProvider),
     description:
       'Assigns residue colors according to the number of (filtered) geometry issues. Data from wwPDB Validation Report, obtained via RCSB PDB.',
     legend: ColorLegend,
@@ -128,10 +107,6 @@ export const GeometryQualityColorThemeProvider: ColorTheme.Provider<
   factory: GeometryQualityColorTheme,
   getParams: getGeometricQualityColorThemeParams,
   defaultValues: PD.getDefaultValues(getGeometricQualityColorThemeParams({})),
-  isApplicable: (ctx: ThemeDataContext) => ValidationReport.isApplicable(ctx.structure?.models[0]),
-  ensureCustomProperties: {
-    attach: (ctx: CustomProperty.Context, data: ThemeDataContext) =>
-      data.structure ? ValidationReportProvider.attach(ctx, data.structure.models[0], void 0, true) : Promise.resolve(),
-    detach: (data) => data.structure && ValidationReportProvider.ref(data.structure.models[0], false),
-  },
+  isApplicable: (ctx: ThemeDataContext) => !!ctx.structure?.models.some((m) => ValidationReport.isApplicable(m)),
+  ensureCustomProperties: ensureModelProperty(ValidationReportProvider),
 };

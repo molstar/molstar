@@ -68,7 +68,9 @@ The engine part (`quality-assessment/`, `pae/data.ts`, `pae/associated.ts`) is s
   (an associated file's address is the file's own: the row names it).
 - **The quality line and keyword** (`quality.ts`): v5's `showTooltip` line ("pLDDT: 92.3 (Very high)", the average over
   several residues), on by default; the query symbols `model-archive.plddt` and `.qmean` (registered with the
-  extension), read from the model's metrics once a model, no property to attach.
+  extension), read from the model's metrics, no property to attach. Read once a model of the file
+  (`QualityAssessment.fromModel`, the theme's and v5's query and line too): a file's models have scores of their own,
+  and a frame of a trajectory of coordinates those of the model it moves (`Model.getNumInFile`).
 - **The confidence track** (`model-archive.confidence`, plugin › Sequence › Tracks): each residue's pLDDT under the
   letters, a chain each, in the four bands (a `binned` palette); its cell is the quality line's words ("92.3", "very
   high"): both from `plddtWords`, a score of a 0–1 metric times 100. On from the start for a model with a confidence

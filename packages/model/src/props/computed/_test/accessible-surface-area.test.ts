@@ -1,7 +1,8 @@
 /**
- * Copyright (c) 2026 mol* contributors, licensed under MIT, See LICENSE file for more info.
+ * Copyright (c) 2026-2027 mol* contributors, licensed under MIT, See LICENSE file for more info.
  *
  * @author David Sehnal <david.sehnal@gmail.com>
+ * @author Alexander Rose <alexander.rose@weirdbyte.de>
  */
 
 import fs from 'node:fs';
@@ -9,7 +10,7 @@ import path from 'node:path';
 import { describe, expect, it } from 'vitest';
 import { CIF } from '@molstar/io/reader/cif';
 import { trajectoryFromMmCIF } from '@molstar/model/formats/structure/mmcif';
-import { type ElementIndex, Structure, StructureElement } from '@molstar/model/model/structure';
+import { type ElementIndex, Structure, StructureElement, type Unit } from '@molstar/model/model/structure';
 import { StructureSymmetry } from '@molstar/model/model/structure/structure/symmetry';
 import { SortedArray } from '@molstar/core/data/int';
 import { AccessibleSurfaceArea } from '../accessible-surface-area/shrake-rupley.js';
@@ -93,6 +94,7 @@ function expected(root: Structure, asa: AccessibleSurfaceArea) {
 
 function values(structure: Structure, asa: AccessibleSurfaceArea) {
   const l = StructureElement.Location.create(structure);
+  const getValue = AccessibleSurfaceArea.createGetValue(asa);
   const ret = new Map<number, number[]>();
   for (const unit of structure.units) {
     l.unit = unit;
@@ -100,6 +102,7 @@ function values(structure: Structure, asa: AccessibleSurfaceArea) {
     for (let j = 0; j < unit.elements.length; j++) {
       l.element = unit.elements[j];
       xs.push(AccessibleSurfaceArea.getValue(l, asa));
+      expect(getValue(l)).toBe(xs[j]);
     }
     ret.set(unit.id, xs);
   }
@@ -136,6 +139,44 @@ describe('AccessibleSurfaceArea.getValue', () => {
     for (const unit of sub.units) {
       expect(got.get(unit.id)).toEqual(exp.get(unit.id)!.slice(5, 10));
     }
+  });
+
+  it('finds the elements of units with gaps, and has no value for those left out', async () => {
+    const full = await assembly();
+    // without the third atom and the second residue's first
+    const kept = SortedArray.ofSortedArray<ElementIndex>(
+      Array.from(full.units[0].elements).filter((_, j) => j !== 2 && j !== 5),
+    );
+    const root = Structure.create(full.units.map((u) => u.getChild(kept)));
+    expect(root.root).toBe(root);
+    const asa = await AccessibleSurfaceArea.compute(root).run();
+    const exp = expected(root, asa);
+    expect(values(root, asa)).toEqual(exp);
+    expect(new Set(exp.get(root.units[0].id)).size).toBe(3);
+
+    const l = StructureElement.Location.create(root, root.units[1], full.units[1].elements[5]);
+    expect(AccessibleSurfaceArea.getValue(l, asa)).toBe(-1);
+    expect(AccessibleSurfaceArea.createGetValue(asa)(l)).toBe(-1);
+  });
+
+  it('createGetValue: a unit is looked up again in another structure, one that is not in it has no value', async () => {
+    const root = await assembly();
+    const asa = await AccessibleSurfaceArea.compute(root).run();
+    const [first, , last] = root.units;
+    const other = Structure.create([last]);
+    const locations = [
+      [root, last],
+      [other, last],
+      [other, first],
+      [root, first],
+    ].map(([s, u]) => StructureElement.Location.create(s as Structure, u as Unit, last.elements[7]));
+    const expected = locations.map((l) => AccessibleSurfaceArea.getValue(l, asa));
+    // the first unit of the other structure is the root's last one
+    expect(expected[1]).not.toBe(expected[0]);
+    expect(expected[2]).toBe(-1);
+
+    const getValue = AccessibleSurfaceArea.createGetValue(asa);
+    for (const i of [0, 1, 2, 3, 2, 1, 0]) expect(getValue(locations[i])).toBe(expected[i]);
   });
 });
 

@@ -269,6 +269,19 @@
   (`getParticleTargetSignatures`), but drawn merged: they compile at its first draw. And surfaces made on the GPU are
   told not merged too, which none draws.
 
+## Color and size themes
+
+- The pLDDT and QMEAN themes offer the metrics of a structure's first model only: of several files, the others' first
+  metric is taken.
+- PDBe's Structure Quality Report is exported to CIF for `structure.model` only; so wwPDB's `struct-conn` is read.
+- SB NCBR's charges by residue are missing for a model whose number another model of its file has too: `per-model`
+  values are kept by that number (`CustomModelProperty.perModelData`), its residue sums by atom ids.
+- Two structures that show the same model of a file share its values: a property set for one (SB NCBR's charge set) is
+  the other's too while both show it, and after one has stepped over it (`custom-model-properties`,
+  `packages/engine/core`).
+- A `dynamic` property with params, set through a node over a trajectory of coordinates, stays set on the frames passed
+  when it is undone: the node keeps the last frame of a model only. No bundled property is one.
+
 ## WebGPU backend
 
 - A sphere whose center is past the far plane and whose front is not is drawn by the sphere raster and not as an

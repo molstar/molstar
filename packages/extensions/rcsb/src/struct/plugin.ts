@@ -1,7 +1,8 @@
 /**
- * Copyright (c) 2026 mol* contributors, licensed under MIT, See LICENSE file for more info.
+ * Copyright (c) 2026-2027 mol* contributors, licensed under MIT, See LICENSE file for more info.
  *
  * @author David Sehnal <david.sehnal@gmail.com>
+ * @author Alexander Rose <alexander.rose@weirdbyte.de>
  */
 
 // RCSB's Struct* plugin part, loaded (the package's `_spec`, Plugin part): the engine hook registers v5's validation
@@ -12,9 +13,10 @@
 // through the run's asset manager. Imported only by the stub's `load`.
 
 import { Task } from '@molstar/core/task';
-import { Asset, type AssetManager } from '@molstar/core/util/assets';
+import type { AssetManager } from '@molstar/core/util/assets';
 import { ParamDefinition as PD } from '@molstar/core/util/param-definition';
-import type { Structure } from '@molstar/model/model/structure';
+import type { Model, Structure } from '@molstar/model/model/structure';
+import { CustomModelProperty } from '@molstar/model/props/common/custom-model-property';
 import { DefaultQueryRuntimeTable } from '@molstar/model/script/runtime/query/compiler';
 import { MolScriptBuilder as MS } from '@molstar/struct-query-language/language/builder';
 import {
@@ -24,7 +26,7 @@ import {
   type StructExtensionContext,
   type LabelProvider,
 } from '@molstar/struct-plugin';
-import type { StructEngineContext } from '@molstar/struct-plugin/extension';
+import { stoppedBy, type StructEngineContext } from '@molstar/struct-plugin/extension';
 import { DensityFitColorThemeProvider } from '../validation-report/color/density-fit.js';
 import { GeometryQualityColorThemeProvider } from '../validation-report/color/geometry-quality.js';
 import { RandomCoilIndexColorThemeProvider } from '../validation-report/color/random-coil-index.js';
@@ -86,36 +88,36 @@ function commands(ctx: StructExtensionContext): StructCommand[] {
     if (!s) throw codedError('struct.scene.not-found', `No structure '${ref}'`, undefined, undefined, { ref });
     return s;
   };
-  /** The report attached to the structure's model: fetched once through the run's assets (none: refused). */
-  const attach = async (s: Structure, assets: AssetManager | undefined, signal: AbortSignal) => {
-    if (ValidationReportProvider.get(s.models[0]).value) return;
-    if (!ValidationReport.isApplicable(s.models[0]))
-      throw codedError('struct.properties.failed', `RCSB PDB has no validation report for "${s.models[0].entryId}"`);
+  /** The report attached to each model of the structure: fetched once through the run's assets (none: refused). */
+  const attach = async ({ models }: Structure, assets: AssetManager | undefined, signal: AbortSignal) => {
+    const hasReport = (m: Model) => !!ValidationReportProvider.get(m).value;
+    const of = models.filter((m) => ValidationReport.isApplicable(m) || hasReport(m));
+    const entry = (of[0] ?? models[0]).entryId;
+    if (!of.length) throw codedError('struct.properties.failed', `RCSB PDB has no validation report for "${entry}"`);
+    if (of.every(hasReport)) return;
     if (!assets)
       throw codedError(
         'struct.properties.failed',
         'No read policy to fetch the validation report: compose the security feature',
       );
     const engine = engineOf();
-    const url = ValidationReport.getEntryUrl(s.models[0].entryId, ValidationReport.DefaultBaseUrl);
+    const assetManager = stoppedBy(assets, signal);
     try {
-      // (held for the attach, which reads it with no signal of its own)
-      const held = await assets.resolve(Asset.getUrlAsset(assets, url), 'xml', { signal }).run();
-      await engine
-        .runTask(
-          Task.create('Validation report', (runtime) =>
-            ValidationReportProvider.attach(
-              { runtime, assetManager: assets, errorContext: engine.errorContext },
-              s.models[0],
-            ),
+      await engine.runTask(
+        Task.create('Validation report', (runtime) =>
+          CustomModelProperty.attachToModels(
+            { runtime, assetManager, errorContext: engine.errorContext },
+            ValidationReportProvider,
+            of,
           ),
-        )
-        .finally(() => held.dispose());
+        ),
+      );
+      signal.throwIfAborted();
     } catch (e) {
       if (Task.isAbort(e) || signal.aborted) throw e;
       throw codedError(
         'struct.properties.failed',
-        `Could not get the validation report of "${s.models[0].entryId}" from RCSB PDB: ${e instanceof Error ? e.message : e}`,
+        `Could not get the validation report of "${entry}" from RCSB PDB: ${e instanceof Error ? e.message : e}`,
       );
     }
   };

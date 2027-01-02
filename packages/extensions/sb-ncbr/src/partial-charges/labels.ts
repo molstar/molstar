@@ -1,4 +1,12 @@
-import { StructureElement, StructureProperties } from '@molstar/model/model/structure';
+/**
+ * Copyright (c) 2023-2027 mol* contributors, licensed under MIT, See LICENSE file for more info.
+ *
+ * @author Dominik Tichý <tichydominik451@gmail.com>
+ * @author David Sehnal <david.sehnal@gmail.com>
+ * @author Alexander Rose <alexander.rose@weirdbyte.de>
+ */
+
+import { StructureElement, StructureProperties, Unit } from '@molstar/model/model/structure';
 import type { LociLabel } from '@molstar/engine/state/manager/loci-label';
 import { readTypeId, SbNcbrPartialChargesPropertyProvider, hasPartialChargesCategories } from './property.js';
 import { Loci } from '@molstar/model/model/loci';
@@ -10,13 +18,14 @@ export function SbNcbrPartialChargesLociLabelProvider(ctx: PluginContext): LociL
     label: (loci: Loci) => {
       if (!StructureElement.Loci.is(loci)) return;
 
-      const model = loci.structure.model;
+      const loc = StructureElement.Loci.getFirstLocation(loci);
+      // the charges are of atoms
+      if (!loc || !Unit.isAtomic(loc.unit)) return;
+
+      const { model } = loc.unit;
       if (!hasPartialChargesCategories(model)) return;
       const data = SbNcbrPartialChargesPropertyProvider.get(model).value;
       if (!data) return;
-
-      const loc = StructureElement.Loci.getFirstLocation(loci);
-      if (!loc) return;
 
       const granularity = ctx.managers.interactivity.props.granularity;
       if (granularity !== 'element' && granularity !== 'residue') {

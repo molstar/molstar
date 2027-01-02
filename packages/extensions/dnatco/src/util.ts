@@ -1,8 +1,9 @@
 /**
- * Copyright (c) 2018-2022 mol* contributors, licensed under MIT, See LICENSE file for more info.
+ * Copyright (c) 2018-2027 mol* contributors, licensed under MIT, See LICENSE file for more info.
  *
  * @author Michal Malý <michal.maly@ibt.cas.cz>
  * @author Jiří Černý <jiri.cerny@ibt.cas.cz>
+ * @author Alexander Rose <alexander.rose@weirdbyte.de>
  */
 
 import { DnatcoTypes } from '@molstar/dnatco-extension/types';
@@ -10,6 +11,7 @@ import { OrderedSet, Segmentation } from '@molstar/core/data/int';
 import { EmptyLoci } from '@molstar/model/model/loci';
 import {
   type ElementIndex,
+  Model,
   type ResidueIndex,
   Structure,
   StructureElement,
@@ -49,7 +51,7 @@ export namespace DnatcoUtil {
   export function getStepIndices(data: DnatcoTypes.Steps, loc: StructureElement.Location, r: DnatcoUtil.Residue) {
     loc.element = loc.unit.elements[r.start];
 
-    const modelIdx = StructureProperties.unit.model_num(loc) - 1;
+    const modelIdx = Model.getNumInFile(loc.unit.model) - 1;
     const chainId = StructureProperties.chain.auth_asym_id(loc);
     const seqId = StructureProperties.residue.auth_seq_id(loc);
     const insCode = StructureProperties.residue.pdbx_PDB_ins_code(loc);

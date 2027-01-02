@@ -1,5 +1,5 @@
 /**
- * Copyright (c) 2019-2024 mol* contributors, licensed under MIT, See LICENSE file for more info.
+ * Copyright (c) 2019-2027 mol* contributors, licensed under MIT, See LICENSE file for more info.
  *
  * @author Alexander Rose <alexander.rose@weirdbyte.de>
  * @author Adam Midlik <midlik@gmail.com>
@@ -9,6 +9,7 @@ import { Interval, OrderedSet, SortedArray } from '@molstar/core/data/int';
 import type { Loci } from '@molstar/model/model/loci';
 import type { Sequence } from '@molstar/model/model/sequence';
 import {
+  Model,
   Queries,
   StructureProperties as SP,
   Structure,
@@ -97,7 +98,7 @@ export class PolymerSequenceWrapper extends SequenceWrapper<StructureUnit> {
     this.sequence = entitySeq.sequence;
     this.missing = data.units[0].model.properties.missingResidues;
 
-    this.modelNum = data.units[0].model.modelNum;
+    this.modelNum = Model.getNumInFile(data.units[0].model);
     this.asymId = Unit.isAtomic(data.units[0]) ? SP.chain.label_asym_id(l) : SP.coarse.asym_id(l);
 
     const missing: number[] = [];

@@ -1,8 +1,8 @@
 # SB NCBR: the Struct\* entry
 
 `@molstar/sb-ncbr-extension`'s Struct\* entry: the partial charges a file carries (and the tunnels, below), as v5 reads
-them. The engine part (`partial-charges/`, `tunnels/`) is v5's and stays as it is. This spec is for the Struct\* code
-(`src/struct-plugin.ts`, `src/struct-viewer.tsx`, `src/struct/`); code comments cite its sections.
+them. The engine part (`partial-charges/`, `tunnels/`) is v5's, but for each model read by its own charges. This spec is
+for the Struct\* code (`src/struct-plugin.ts`, `src/struct-viewer.tsx`, `src/struct/`); code comments cite its sections.
 
 ## Plugin part
 
@@ -21,15 +21,16 @@ them. The engine part (`partial-charges/`, `tunnels/`) is v5's and stays as it i
 - **The preset** `ext:sb-ncbr-partial-charges` (v5's `sb-ncbr-partial-charges-preset` an alias): the automatic look
   colored by the charges.
 - **The hover line** `sb-ncbr.charge` is v5's: "Atom charge: -0.4000" for one atom, "Residue charge" for more (v5's by
-  the picking granularity), of the set read. A model's charges are read at its first hover (from the file, at once), the
-  line shown from the next.
+  the picking granularity), of the set the atom's model reads; none for a coarse element. A model's charges are read at
+  its first hover (from the file, at once), the line shown from the next.
 - **The hover line needs the part loaded** (a gap from v5, where the property was always registered): before the first
   use (the theme, the preset, a charge command, the Charges section) a hover over a charged file has no charge line;
   loading the part for a hover would load it at the first pointer move over any such file.
 - **The charge track** (`sb-ncbr.charge`, "Partial charge", plugin › Sequence › Tracks; `charge-track.ts`): a residue's
-  charge (its atoms' sum) of the set read, a bar up or down in the theme's colors over the set's largest, its cell the
-  hover line's number (`chargeText`). For a file with charges; another set set, it is drawn again. Not on by itself,
-  though its data is in the file: the band starts with no more than before. The tunnels are not a value a residue: none.
+  charge (its atoms' sum) of the set read, a bar up or down in the theme's colors over the largest of the sets the
+  structure's models read, as the theme's, its cell the hover line's number (`chargeText`). For a file with charges;
+  another set set, it is drawn again. Not on by itself, though its data is in the file: the band starts with no more
+  than before. The tunnels are not a value a residue: none.
 - **Charge sets** (v5's property param `typeId`): `sb-ncbr.charge-sets { structure }` (a read: each set's id, method and
   whether it is read) and `sb-ncbr.set-charge-set { structure, set }` (a step: a param update of the model's properties
   node, every load's, plugin › Loading › Hierarchy; inserted when a tree has none). The engine recomputes what reads it,

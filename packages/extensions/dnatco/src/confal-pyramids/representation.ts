@@ -1,8 +1,9 @@
 /**
- * Copyright (c) 2018-2020 mol* contributors, licensed under MIT, See LICENSE file for more info.
+ * Copyright (c) 2018-2027 mol* contributors, licensed under MIT, See LICENSE file for more info.
  *
  * @author Michal Malý <michal.maly@ibt.cas.cz>
  * @author Jiří Černý <jiri.cerny@ibt.cas.cz>
+ * @author Alexander Rose <alexander.rose@weirdbyte.de>
  */
 
 import { ConfalPyramidsProvider } from './property.js';
@@ -35,6 +36,7 @@ import { VisualUpdateState } from '@molstar/graphics/repr/util';
 import type { VisualContext } from '@molstar/graphics/repr/visual';
 import type { StructureGroup } from '@molstar/graphics/repr/structure/visual/util/common';
 import { ParamDefinition as PD } from '@molstar/core/util/param-definition';
+import { ensureModelProperty } from '@molstar/graphics/theme/model-property';
 import { Theme, type ThemeRegistryContext } from '@molstar/graphics/theme/theme';
 import { NullLocation } from '@molstar/model/model/location';
 
@@ -65,12 +67,15 @@ const ConfalPyramidsMeshParams = {
 };
 type ConfalPyramidsMeshParams = typeof ConfalPyramidsMeshParams;
 
+/** The steps a unit is drawn by: its own model's (a structure may have several, a group's units are of one). */
+const stepsOf = (unit: Unit) => ConfalPyramidsProvider.get(unit.model).value?.data;
+
 function createConfalPyramidsIterator(structureGroup: StructureGroup): LocationIterator {
-  const { structure, group } = structureGroup;
+  const { group } = structureGroup;
   const instanceCount = group.units.length;
 
-  const data = ConfalPyramidsProvider.get(structure.model)?.value?.data;
-  if (!data) return LocationIterator(0, 1, 1, () => NullLocation);
+  const data = stepsOf(group.units[0]);
+  if (!data) return LocationIterator(0, instanceCount, 1, () => NullLocation);
 
   const halfPyramidsCount = data.steps.length * 2;
 
@@ -92,7 +97,7 @@ function createConfalPyramidsMesh(
 ) {
   if (!Unit.isAtomic(unit)) return Mesh.createEmpty(mesh);
 
-  const data = ConfalPyramidsProvider.get(structure.model)?.value?.data;
+  const data = stepsOf(unit);
   if (!data) return Mesh.createEmpty(mesh);
 
   const { steps, mapping } = data;
@@ -155,12 +160,10 @@ function getConfalPyramidLoci(pickingId: PickingId, structureGroup: StructureGro
   const { groupId, objectId, instanceId } = pickingId;
   if (objectId !== id) return EmptyLoci;
 
-  const { structure } = structureGroup;
-
   const unit = structureGroup.group.units[instanceId];
   if (!Unit.isAtomic(unit)) return EmptyLoci;
 
-  const data = ConfalPyramidsProvider.get(structure.model)?.value?.data;
+  const data = stepsOf(unit);
   if (!data) return EmptyLoci;
 
   const halfPyramidsCount = data.steps.length * 2;
@@ -222,6 +225,8 @@ export function ConfalPyramidsRepresentation(
   return repr;
 }
 
+const StepsProperty = ensureModelProperty(ConfalPyramidsProvider);
+
 export const ConfalPyramidsRepresentationProvider = StructureRepresentationProvider({
   name: 'confal-pyramids',
   label: 'Confal Pyramids',
@@ -233,8 +238,7 @@ export const ConfalPyramidsRepresentationProvider = StructureRepresentationProvi
   defaultSizeTheme: { name: 'uniform' },
   isApplicable: (structure: Structure) => structure.models.some((m) => Dnatco.isApplicable(m)),
   ensureCustomProperties: {
-    attach: (ctx: CustomProperty.Context, structure: Structure) =>
-      ConfalPyramidsProvider.attach(ctx, structure.model, void 0, true),
-    detach: (data) => ConfalPyramidsProvider.ref(data.model, false),
+    attach: (ctx: CustomProperty.Context, structure: Structure) => StepsProperty.attach(ctx, { structure }),
+    detach: (structure) => StepsProperty.detach({ structure }),
   },
 });

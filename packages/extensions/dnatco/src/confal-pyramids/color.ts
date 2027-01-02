@@ -1,8 +1,9 @@
 /**
- * Copyright (c) 2018-2020 mol* contributors, licensed under MIT, See LICENSE file for more info.
+ * Copyright (c) 2018-2027 mol* contributors, licensed under MIT, See LICENSE file for more info.
  *
  * @author Michal Malý <michal.maly@ibt.cas.cz>
  * @author Jiří Černý <jiri.cerny@ibt.cas.cz>
+ * @author Alexander Rose <alexander.rose@weirdbyte.de>
  */
 
 import { ErrorColor, NtCColors } from '@molstar/dnatco-extension/color';
@@ -10,8 +11,8 @@ import { ConfalPyramidsProvider } from './property.js';
 import { ConfalPyramidsTypes as CPT } from './types.js';
 import { Dnatco } from '@molstar/dnatco-extension/property';
 import type { Location } from '@molstar/model/model/location';
-import { CustomProperty } from '@molstar/model/props/common/custom-property';
 import { ColorTheme } from '@molstar/graphics/theme/color';
+import { ensureModelProperty } from '@molstar/graphics/theme/model-property';
 import type { ThemeDataContext } from '@molstar/graphics/theme/theme';
 import { Color, ColorMap } from '@molstar/core/util/color';
 import { getColorMapParams } from '@molstar/core/util/color/params';
@@ -77,9 +78,5 @@ export const ConfalPyramidsColorThemeProvider: ColorTheme.Provider<ConfalPyramid
     defaultValues: PD.getDefaultValues(ConfalPyramidsColorThemeParams),
     isApplicable: (ctx: ThemeDataContext) =>
       !!ctx.structure && ctx.structure.models.some((m) => Dnatco.isApplicable(m)),
-    ensureCustomProperties: {
-      attach: (ctx: CustomProperty.Context, data: ThemeDataContext) =>
-        data.structure ? ConfalPyramidsProvider.attach(ctx, data.structure.models[0], void 0, true) : Promise.resolve(),
-      detach: (data) => data.structure && ConfalPyramidsProvider.ref(data.structure.models[0], false),
-    },
+    ensureCustomProperties: ensureModelProperty(ConfalPyramidsProvider),
   };

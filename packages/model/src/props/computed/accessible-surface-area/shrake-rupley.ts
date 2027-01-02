@@ -1,5 +1,5 @@
 /**
- * Copyright (c) 2019-2026 mol* contributors, licensed under MIT, See LICENSE file for more info.
+ * Copyright (c) 2019-2027 mol* contributors, licensed under MIT, See LICENSE file for more info.
  *
  * @author Sebastian Bittrich <sebastian.bittrich@rcsb.org>
  * @author Alexander Rose <alexander.rose@weirdbyte.de>
@@ -10,7 +10,13 @@ import { Task, type RuntimeContext } from '@molstar/core/task';
 // import { BitFlags } from '../../../mol-util';
 import { ParamDefinition as PD } from '@molstar/core/util/param-definition';
 import { Vec3 } from '@molstar/core/math/linear-algebra';
-import { type Structure, type StructureElement, StructureProperties } from '@molstar/model/model/structure';
+import {
+  type ElementIndex,
+  type Structure,
+  type StructureElement,
+  StructureProperties,
+  type Unit,
+} from '@molstar/model/model/structure';
 import { assignRadiusForHeavyAtoms } from './shrake-rupley/radii.js';
 import { type ShrakeRupleyContext, VdWLookup, MaxAsa, DefaultMaxAsa } from './shrake-rupley/common.js';
 import { computeArea } from './shrake-rupley/area.js';
@@ -142,20 +148,57 @@ namespace AccessibleSurfaceArea {
     return asa / maxAsa;
   }
 
+  const NoElements: SortedArray<ElementIndex> = SortedArray.ofSortedArray([]);
+
+  function getElementValue(
+    element: ElementIndex,
+    rootElements: SortedArray<ElementIndex>,
+    rootOffset: number,
+    accessibleSurfaceArea: AccessibleSurfaceArea,
+  ) {
+    const { area, serialResidueIndex } = accessibleSurfaceArea;
+    // where the element is if the unit's are consecutive (a chain mostly), else searched for: asked for every atom
+    let index: number = element - rootElements[0];
+    if (rootElements[index] !== element) index = SortedArray.indexOf(rootElements, element);
+    if (index < 0) return -1;
+    const rSI = serialResidueIndex[rootOffset + index];
+    if (rSI === -1) return -1;
+    return area[rSI];
+  }
+
   /**
    * The value is computed on the root structure: find the element in the root's unit with the location's unit id (an
    * element repeats across the units of an assembly, so the element index alone does not identify it).
    */
   export function getValue(location: StructureElement.Location, accessibleSurfaceArea: AccessibleSurfaceArea) {
-    const { area, serialResidueIndex } = accessibleSurfaceArea;
     const { root } = location.structure;
     const unitIndex = root.unitIndexMap.get(location.unit.id);
     if (unitIndex === undefined) return -1;
-    const index = SortedArray.indexOf(root.units[unitIndex].elements, location.element);
-    if (index < 0) return -1;
-    const rSI = serialResidueIndex[root.serialMapping.cumulativeUnitElementCount[unitIndex] + index];
-    if (rSI === -1) return -1;
-    return area[rSI];
+    const offset = root.serialMapping.cumulativeUnitElementCount[unitIndex];
+    return getElementValue(location.element, root.units[unitIndex].elements, offset, accessibleSurfaceArea);
+  }
+
+  /** `getValue` for many locations (a theme's): the root's unit is looked up when theirs changes, not for each */
+  export function createGetValue(
+    accessibleSurfaceArea: AccessibleSurfaceArea,
+  ): (location: StructureElement.Location) => number {
+    let lastStructure: Structure | undefined;
+    let lastUnit: Unit | undefined;
+    let elements = NoElements;
+    let offset = 0;
+
+    return (location) => {
+      const { structure, unit } = location;
+      if (unit !== lastUnit || structure !== lastStructure) {
+        const { root } = structure;
+        const unitIndex = root.unitIndexMap.get(unit.id);
+        elements = unitIndex === undefined ? NoElements : root.units[unitIndex].elements;
+        offset = unitIndex === undefined ? 0 : root.serialMapping.cumulativeUnitElementCount[unitIndex];
+        lastStructure = structure;
+        lastUnit = unit;
+      }
+      return getElementValue(location.element, elements, offset, accessibleSurfaceArea);
+    };
   }
 
   export function getNormalizedValue(

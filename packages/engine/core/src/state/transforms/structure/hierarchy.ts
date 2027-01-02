@@ -1,5 +1,5 @@
 /**
- * Copyright (c) 2018-2026 mol* contributors, licensed under MIT, See LICENSE file for more info.
+ * Copyright (c) 2018-2027 mol* contributors, licensed under MIT, See LICENSE file for more info.
  *
  * @author David Sehnal <david.sehnal@gmail.com>
  * @author Alexander Rose <alexander.rose@weirdbyte.de>
@@ -9,7 +9,7 @@
 
 import { PluginStateTransform, PluginStateObject as SO } from '@molstar/engine/state/objects';
 import { ParamDefinition as PD } from '@molstar/core/util/param-definition';
-import { type StateTransform, StateTransformer } from '@molstar/core/state';
+import { StateSelection, type StateTransform, StateTransformer } from '@molstar/core/state';
 import { Task, type RuntimeContext } from '@molstar/core/task';
 import { type Coordinates, Structure, Model, type Frame, type Trajectory } from '@molstar/model/model/structure';
 import {
@@ -33,6 +33,7 @@ import {
   getTransformFromParams,
 } from '@molstar/engine/state/transforms/helpers';
 import { Vec3 } from '@molstar/core/math/linear-algebra';
+import { CustomModelProperty } from '@molstar/model/props/common/custom-model-property';
 
 export { CoordinatesWithBoxes };
 type CoordinatesWithBoxes = typeof CoordinatesWithBoxes;
@@ -388,13 +389,14 @@ const CustomModelProperties = PluginStateTransform.BuiltIn({
     return ctx.customModelProperties.getParams(a?.data);
   },
 })({
-  apply({ a, params }, ctx: PluginContext) {
+  apply({ a, params, cache }, ctx: PluginContext) {
     return Task.create('Custom Props', async (taskCtx) => {
+      addModelSet(cache as ModelsSet, a.data);
       await attachModelProps(a.data, ctx, taskCtx, params);
       return new SO.Molecule.Model(a.data, { label: a.label, description: a.description });
     });
   },
-  update({ a, b, oldParams, newParams }, ctx: PluginContext) {
+  update({ a, b, oldParams, newParams, cache }, ctx: PluginContext) {
     return Task.create('Custom Props', async (taskCtx) => {
       // the references are on the model they were added to (a new frame of another topology has its own properties)
       for (const name of oldParams.autoAttach) {
@@ -406,18 +408,58 @@ const CustomModelProperties = PluginStateTransform.BuiltIn({
       b.label = a.label;
       b.description = a.description;
       // a property the params no longer name (an undo of its first set, a replay) reads its defaults again
-      resetProperties(ctx.customModelProperties, a.data, unnamed(oldParams, newParams));
+      addModelSet(cache as ModelsSet, a.data);
+      resetModelProps(ctx, cache as ModelsSet, unnamed(oldParams, newParams));
       await attachModelProps(a.data, ctx, taskCtx, newParams);
       return StateTransformer.UpdateResult.Updated;
     });
   },
-  dispose({ b, params }, ctx: PluginContext) {
+  dispose({ b, params, cache }, ctx: PluginContext) {
     if (!b) return;
     // a decorator taken out (an undo of its insertion) leaves the model: what it set goes back to the defaults
-    resetProperties(ctx.customModelProperties, b.data, params?.properties);
+    resetModelProps(ctx, cache as ModelsSet | undefined, Object.keys(params?.properties ?? {}));
     b.data.customProperties.dispose();
   },
 });
+
+/**
+ * The models a properties node (its `cache`) has set properties on: the last shown of each model of a file, as one keeps
+ * its values when another is shown. Weak: one of a file replaced goes.
+ */
+type ModelsSet = { models?: WeakRef<Model>[] };
+
+function addModelSet(node: ModelsSet, model: Model) {
+  const values = CustomModelProperty.perModelData(model);
+  const others = (node.models ?? []).filter((ref) => {
+    const other = ref.deref();
+    return other && CustomModelProperty.perModelData(other) !== values;
+  });
+  node.models = [...others, new WeakRef(model)];
+}
+
+/**
+ * Sets properties a node no longer names back on the models it has set them on: to what a node of the tree names for the
+ * same values (two structures of one model), else to the defaults.
+ */
+function resetModelProps(ctx: PluginContext, node: ModelsSet | undefined, names: string[]): void {
+  if (!node?.models || !names.length) return;
+  const nodes = ctx.state.data
+    .select(StateSelection.Generators.ofTransformer(CustomModelProperties))
+    .filter((cell) => cell.obj?.data);
+  for (const ref of node.models) {
+    const model = ref.deref();
+    if (!model) continue;
+    for (const name of names) {
+      const property = registered(ctx.customModelProperties, name);
+      if (!property) continue;
+      const values = property.get(model);
+      const naming = nodes.find(
+        ({ transform, obj }) => transform.params?.properties?.[name] && property.get(obj!.data) === values,
+      );
+      property.set(model, naming?.transform.params!.properties[name] ?? PD.getDefaultValues(property.defaultParams));
+    }
+  }
+}
 
 /** A registry's provider by name, none when it is not registered (an extension that unmounted, or not yet loaded). */
 function registered<T>(registry: { get(name: string): T }, name: string): T | undefined {

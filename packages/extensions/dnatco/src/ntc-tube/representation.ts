@@ -1,8 +1,9 @@
 /**
- * Copyright (c) 2018-2022 mol* contributors, licensed under MIT, See LICENSE file for more info.
+ * Copyright (c) 2018-2027 mol* contributors, licensed under MIT, See LICENSE file for more info.
  *
  * @author Michal Malý <michal.maly@ibt.cas.cz>
  * @author Jiří Černý <jiri.cerny@ibt.cas.cz>
+ * @author Alexander Rose <alexander.rose@weirdbyte.de>
  */
 
 import { NtCTubeProvider } from './property.js';
@@ -11,7 +12,7 @@ import { NtCTubeTypes as NTT } from './types.js';
 import { Dnatco } from '@molstar/dnatco-extension/property';
 import { DnatcoTypes } from '@molstar/dnatco-extension/types';
 import { DnatcoUtil } from '@molstar/dnatco-extension/util';
-import { Interval } from '@molstar/core/data/int';
+import { Interval, OrderedSet } from '@molstar/core/data/int';
 import { BaseGeometry, type VisualQuality } from '@molstar/graphics/geo/geometry/base';
 import { Mesh } from '@molstar/graphics/geo/geometry/mesh/mesh';
 import { addFixedCountDashedCylinder } from '@molstar/graphics/geo/geometry/mesh/builder/cylinder';
@@ -44,6 +45,7 @@ import { createCurveSegmentState, type CurveSegmentState } from '@molstar/graphi
 import { getStructureQuality, VisualUpdateState } from '@molstar/graphics/repr/util';
 import type { VisualContext } from '@molstar/graphics/repr/visual';
 import type { StructureGroup } from '@molstar/graphics/repr/structure/visual/util/common';
+import { ensureModelProperty } from '@molstar/graphics/theme/model-property';
 import { Theme, type ThemeRegistryContext } from '@molstar/graphics/theme/theme';
 import { ParamDefinition as PD } from '@molstar/core/util/param-definition';
 
@@ -187,25 +189,28 @@ function interpolate(
   interpolateNormals(state, firstDir, lastDir);
 }
 
+/** The steps a unit is drawn by: its own model's (a structure may have several, a group's units are of one). */
+const stepsOf = (unit: Unit) => NtCTubeProvider.get(unit.model).value?.data?.data;
+
 function createNtCTubeSegmentsIterator(structureGroup: StructureGroup): LocationIterator {
-  const { structure, group } = structureGroup;
+  const { group } = structureGroup;
   const instanceCount = group.units.length;
 
-  const data = NtCTubeProvider.get(structure.model)?.value?.data;
-  if (!data) return LocationIterator(0, 1, 1, () => NullLocation);
+  const data = stepsOf(group.units[0]);
+  if (!data) return LocationIterator(0, instanceCount, 1, () => NullLocation);
 
-  const numBlocks = data.data.steps.length * 4;
+  const numBlocks = data.steps.length * 4;
 
   const getLocation = (groupId: number, instanceId: number) => {
     if (groupId > numBlocks) return NullLocation;
     const stepIdx = Math.floor(groupId / 4);
-    const step = data.data.steps[stepIdx];
+    const step = data.steps[stepIdx];
     const r = groupId % 4;
     const kind = r === 0 ? 'upper' : r === 1 ? 'lower' : r === 2 ? 'residue-boundary' : 'segment-boundary';
 
     return NTT.Location({ step, kind });
   };
-  return LocationIterator(totalMeshGroupsCount(data.data.steps) + 1, instanceCount, 1, getLocation);
+  return LocationIterator(totalMeshGroupsCount(data.steps) + 1, instanceCount, 1, getLocation);
 }
 
 function segmentCount(structure: Structure, props: PD.Values<NtCTubeMeshParams>): { linear: number; radial: number } {
@@ -218,7 +223,13 @@ function segmentCount(structure: Structure, props: PD.Values<NtCTubeMeshParams>)
   } else return { linear: LinearSegmentCount[quality], radial: RadialSegmentCount[quality] };
 }
 
-function stepBoundingSphere(step: DnatcoTypes.Step, struLoci: StructureElement.Loci): Sphere3D | undefined {
+/** Of a step's residues in the unit it is drawn for: other models, and copies, have residues of the same ids. */
+function stepBoundingSphere(step: DnatcoTypes.Step, structure: Structure, unit: Unit): Sphere3D | undefined {
+  const indices = OrderedSet.ofBounds(
+    0 as StructureElement.UnitIndex,
+    unit.elements.length as StructureElement.UnitIndex,
+  );
+  const struLoci = StructureElement.Loci(structure, [{ unit, indices }]);
   const one = DnatcoUtil.residueToLoci(
     step.auth_asym_id_1,
     step.auth_seq_id_1,
@@ -261,16 +272,13 @@ function createNtCTubeMesh(
 ) {
   if (!Unit.isAtomic(unit)) return Mesh.createEmpty(mesh);
 
-  const prop = NtCTubeProvider.get(structure.model).value;
-  if (prop === undefined || prop.data === undefined) return Mesh.createEmpty(mesh);
-
-  const { data } = prop.data;
-  if (data.steps.length === 0) return Mesh.createEmpty(mesh);
+  const data = stepsOf(unit);
+  if (!data || data.steps.length === 0) return Mesh.createEmpty(mesh);
 
   const MarkerLinearSegmentCount = 2;
   const segCount = segmentCount(structure, props);
   const vertexCount = Math.floor(
-    ((segCount.linear * 4 * data.steps.length) / structure.model.atomicHierarchy.chains._rowCount) * segCount.radial,
+    ((segCount.linear * 4 * data.steps.length) / unit.model.atomicHierarchy.chains._rowCount) * segCount.radial,
   );
   const chunkSize = Math.floor(vertexCount / 3);
   const diameter = 1.0 * theme.size.props.value;
@@ -489,14 +497,14 @@ function getNtCTubeSegmentLoci(pickingId: PickingId, structureGroup: StructureGr
   const unit = structureGroup.group.units[instanceId];
   if (!Unit.isAtomic(unit)) return EmptyLoci;
 
-  const data = NtCTubeProvider.get(structure.model)?.value?.data ?? undefined;
+  const data = stepsOf(unit);
   if (!data) return EmptyLoci;
 
-  const MeshGroupsCount = totalMeshGroupsCount(data.data.steps);
+  const MeshGroupsCount = totalMeshGroupsCount(data.steps);
   if (groupId > MeshGroupsCount) return EmptyLoci;
 
   const stepIdx = Math.floor(groupId / 4);
-  const bs = stepBoundingSphere(data.data.steps[stepIdx], Structure.toStructureElementLoci(structure));
+  const bs = stepBoundingSphere(data.steps[stepIdx], structure, unit);
 
   /*
    * NOTE 1) Each step is drawn with 4 mesh groups. We need to divide/multiply by 4 to convert between steps and mesh groups.
@@ -521,11 +529,12 @@ function getNtCTubeSegmentLoci(pickingId: PickingId, structureGroup: StructureGr
    *         to a step, we need to calculate the offseted groupId here and pass it as part of the DataLoci.
    */
   const offsetGroupId = stepIdx * 4 + (MeshGroupsCount + 1) * instanceId;
-  return NTT.Loci(data.data.steps, [stepIdx], [offsetGroupId], bs);
+  return NTT.Loci(data.steps, [stepIdx], [offsetGroupId], bs);
 }
 
 function eachNtCTubeSegment(loci: Loci, structureGroup: StructureGroup, apply: (interval: Interval) => boolean) {
-  if (NTT.isLoci(loci)) {
+  // the steps of another file have the same indices
+  if (NTT.isLoci(loci) && loci.data === stepsOf(structureGroup.group.units[0])?.steps) {
     const offsetGroupId = loci.elements[0];
     return apply(Interval.ofBounds(offsetGroupId, offsetGroupId + 4));
   }
@@ -587,6 +596,8 @@ export function NtCTubeRepresentation(
   );
 }
 
+const StepsProperty = ensureModelProperty(NtCTubeProvider);
+
 export const NtCTubeRepresentationProvider = StructureRepresentationProvider({
   name: 'ntc-tube',
   label: 'NtC Tube',
@@ -596,10 +607,9 @@ export const NtCTubeRepresentationProvider = StructureRepresentationProvider({
   defaultValues: PD.getDefaultValues(NtCTubeParams),
   defaultColorTheme: { name: 'ntc-tube' },
   defaultSizeTheme: { name: 'uniform', props: { value: 2.0 } },
-  isApplicable: (structure: Structure) => structure.models.every((m) => Dnatco.isApplicable(m)),
+  isApplicable: (structure: Structure) => structure.models.some((m) => Dnatco.isApplicable(m)),
   ensureCustomProperties: {
-    attach: async (ctx: CustomProperty.Context, structure: Structure) =>
-      structure.models.forEach((m) => NtCTubeProvider.attach(ctx, m, void 0, true)),
-    detach: (data) => data.models.forEach((m) => NtCTubeProvider.ref(m, false)),
+    attach: (ctx: CustomProperty.Context, structure: Structure) => StepsProperty.attach(ctx, { structure }),
+    detach: (structure) => StepsProperty.detach({ structure }),
   },
 });

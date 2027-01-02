@@ -1,5 +1,5 @@
 /**
- * Copyright (c) 2018-2026 mol* contributors, licensed under MIT, See LICENSE file for more info.
+ * Copyright (c) 2018-2027 mol* contributors, licensed under MIT, See LICENSE file for more info.
  *
  * @author Alexander Rose <alexander.rose@weirdbyte.de>
  * @author Taylor Hoffmann <taylor@hoffmann.io>
@@ -19,6 +19,7 @@ import type { Location } from '@molstar/model/model/location';
 import type { ColorTheme, LocationColor } from '../color.js';
 import { ParamDefinition as PD } from '@molstar/core/util/param-definition';
 import type { ThemeDataContext } from '../theme.js';
+import { byChain } from '../shared-value.js';
 import { getPaletteParams, getPalette } from '@molstar/core/util/color/palette';
 import { type ScaleLegend, TableLegend } from '@molstar/core/util/legend';
 import { ColorThemeCategory } from './categories.js';
@@ -121,18 +122,20 @@ export function ChainIdColorTheme(
       legend = TableLegend(Array.from(labels, ([color, label]) => [label, color]));
     }
 
+    const chainColor = byChain((location) => {
+      const serial = asymIdSerialMap.get(getAsymIdKey(location, props.asymId));
+      return serial === undefined ? DefaultColor : palette.color(serial);
+    });
+
     color = (location: Location): Color => {
-      let serial: number | undefined = undefined;
       if (StructureElement.Location.is(location)) {
-        const k = getAsymIdKey(location, props.asymId);
-        serial = asymIdSerialMap.get(k);
+        return chainColor(location);
       } else if (Bond.isLocation(location)) {
         l.unit = location.aUnit;
         l.element = location.aUnit.elements[location.aIndex];
-        const k = getAsymIdKey(l, props.asymId);
-        serial = asymIdSerialMap.get(k);
+        return chainColor(l);
       }
-      return serial === undefined ? DefaultColor : palette.color(serial);
+      return DefaultColor;
     };
   } else {
     color = () => DefaultColor;
