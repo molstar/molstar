@@ -3,6 +3,7 @@
  *
  * @author David Sehnal <david.sehnal@gmail.com>
  * @author Alexander Rose <alexander.rose@weirdbyte.de>
+ * @author 0G-Bhqc <3472741086@qq.com>
  */
 
 import { BondType, MoleculeType } from '../../../model/types.js';
@@ -37,6 +38,20 @@ const v3distance = Vec3.distance;
 const v3set = Vec3.set;
 const v3squaredDistance = Vec3.squaredDistance;
 const v3transformMat4 = Vec3.transformMat4;
+
+/**
+ * Heavy-atom distance below this fraction of `getPairingThreshold` indicates a steric clash
+ * rather than a covalent bond (e.g. < 0.80 Å for N–O/C–N, < 0.875 Å for C–C, < 1.00 Å for C–S).
+ */
+const ClashThresholdFactor = 0.5;
+
+interface PendingInterBond {
+  readonly aI: StructureElement.UnitIndex;
+  readonly bI: StructureElement.UnitIndex;
+  readonly resPair: number;
+  readonly alt: string;
+  readonly props: InterUnitEdgeProps;
+}
 
 const tmpDistVecA = Vec3();
 const tmpDistVecB = Vec3();
@@ -143,6 +158,9 @@ function findPairBonds(
   const opKeyA = unitA.conformation.operator.key;
   const opKeyB = unitB.conformation.operator.key;
 
+  let pendingBonds: PendingInterBond[] | undefined;
+  let clashingConformerPairs: Map<number, Set<string>> | undefined;
+
   const candidates = getCandidates(unitA, unitB, bRadius + maxRadius);
   for (let ci = 0, cl = candidates.length; ci < cl; ci++) {
     const _aI = candidates[ci] as StructureElement.UnitIndex;
@@ -235,7 +253,8 @@ function findPairBonds(
     const altA = label_alt_idA.value(aI);
     const metalA = MetalsSet.has(aeI);
     const atomIdA = label_atom_idA.value(aI);
-    const compIdA = label_comp_idA.value(residueIndexA[aI]);
+    const resIdxA = residueIndexA[aI];
+    const compIdA = label_comp_idA.value(resIdxA);
 
     for (let ni = 0; ni < count; ni++) {
       const _bI = indices[ni] as StructureElement.UnitIndex;
@@ -244,18 +263,20 @@ function findPairBonds(
       const altB = label_alt_idB.value(bI);
       if (altA && altB && altA !== altB) continue;
 
+      const resIdxB = residueIndexB[bI];
+
       // Do not include bonds between images of the same residue with partial occupancy.
       // TODO: is this condition good enough?
       // - It works for cases like 3WQJ (label_asym_id: I) which have partial occupancy.
       // - Does NOT work for cases like 1RB8 (DC 7) with full occupancy.
       if (hasOccupancy && occupancyB.value(bI) < 1 && occA < 1) {
-        if (auth_seq_idA.value(residueIndexA[aI]) === auth_seq_idB.value(residueIndexB[bI])) {
+        if (auth_seq_idA.value(resIdxA) === auth_seq_idB.value(resIdxB)) {
           continue;
         }
       }
 
       if (structConn && unitA.model === unitB.model) {
-        const residuePair = sortedCantorPairing(residueIndexA[aI], residueIndexB[bI]);
+        const residuePair = sortedCantorPairing(resIdxA, resIdxB);
         // Do not add bonds for residue pairs that have a structConn entry
         if (structConn.residueCantorPairs.has(residuePair)) continue;
       }
@@ -268,18 +289,50 @@ function findPairBonds(
       const isMetal = (metalA || MetalsSet.has(beI)) && !(isHa || isHb);
 
       const dist = Math.sqrt(squaredDistances[ni]);
-      if (dist === 0) continue;
-
       const pairingThreshold = getPairingThreshold(aeI, beI, thresholdA, getElementThreshold(beI));
       if (dist <= pairingThreshold) {
+        // Check steric clash before `dist === 0` so exact heavy-atom overlap also suppresses
+        // peripheral spurious bonds in the same conformer pair.
+        if (!isHa && !isHb && dist < pairingThreshold * ClashThresholdFactor) {
+          // Directed pairing keeps (unitA:r1, unitB:r2) distinct from (unitA:r2, unitB:r1)
+          // for symmetry mates of the same model; `altA || altB` keys the active conformer
+          // since incompatible non-empty altlocs were already skipped above.
+          const resPair = cantorPairing(resIdxA, resIdxB);
+          if (!clashingConformerPairs) clashingConformerPairs = new Map();
+          let alts = clashingConformerPairs.get(resPair);
+          if (!alts) clashingConformerPairs.set(resPair, (alts = new Set()));
+          alts.add(altA || altB);
+          continue;
+        }
+        if (dist === 0) continue;
+
         const atomIdB = label_atom_idB.value(bI);
-        const compIdB = label_comp_idB.value(residueIndexB[bI]);
-        builder.add(_aI, _bI, {
-          order: getInterBondOrderFromTable(compIdA, compIdB, atomIdA, atomIdB),
-          flag: (isMetal ? BondType.Flag.MetallicCoordination : BondType.Flag.Covalent) | BondType.Flag.Computed,
-          key: -1,
+        const compIdB = label_comp_idB.value(resIdxB);
+        if (!pendingBonds) pendingBonds = [];
+        pendingBonds.push({
+          aI: _aI,
+          bI: _bI,
+          resPair: cantorPairing(resIdxA, resIdxB),
+          alt: altA || altB,
+          props: {
+            order: getInterBondOrderFromTable(compIdA, compIdB, atomIdA, atomIdB),
+            flag: (isMetal ? BondType.Flag.MetallicCoordination : BondType.Flag.Covalent) | BondType.Flag.Computed,
+            key: -1,
+          },
         });
       }
+    }
+  }
+
+  if (pendingBonds) {
+    for (let i = 0, il = pendingBonds.length; i < il; i++) {
+      const b = pendingBonds[i];
+      if (clashingConformerPairs) {
+        const alts = clashingConformerPairs.get(b.resPair);
+        // An empty-altloc clash involves atoms shared across all conformers of the residue pair.
+        if (alts && (alts.has(b.alt) || alts.has(''))) continue;
+      }
+      builder.add(b.aI, b.bI, b.props);
     }
   }
 
