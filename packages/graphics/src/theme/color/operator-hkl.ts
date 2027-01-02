@@ -1,5 +1,5 @@
 /**
- * Copyright (c) 2019-2026 mol* contributors, licensed under MIT, See LICENSE file for more info.
+ * Copyright (c) 2019-2027 mol* contributors, licensed under MIT, See LICENSE file for more info.
  *
  * @author Alexander Rose <alexander.rose@weirdbyte.de>
  * @author Taylor Hoffmann <taylor@hoffmann.io>
@@ -74,8 +74,9 @@ function getOperatorHklSerialMap(structure: Structure): { min: Vec3; max: Vec3; 
   }
   const arr = Array.from(set.values()).sort();
   arr.forEach((k) => map.set(k, map.size));
-  const min = hklKeySplit(arr[0]);
-  const max = hklKeySplit(arr[arr.length - 1]);
+  // (a structure without atoms has no operators)
+  const min = arr.length > 0 ? hklKeySplit(arr[0]) : Vec3();
+  const max = arr.length > 0 ? hklKeySplit(arr[arr.length - 1]) : Vec3();
   const result = { min, max, map };
   structure.currentPropertyData[OperatorHklSerialMapProp] = result;
   return result;

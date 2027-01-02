@@ -1,7 +1,8 @@
 /**
- * Copyright (c) 2026 mol* contributors, licensed under MIT, See LICENSE file for more info.
+ * Copyright (c) 2026-2027 mol* contributors, licensed under MIT, See LICENSE file for more info.
  *
  * @author David Sehnal <david.sehnal@gmail.com>
+ * @author Alexander Rose <alexander.rose@weirdbyte.de>
  */
 
 // SB NCBR's partial charges in Struct* (the package's `_spec`, Plugin part, Partial charges): the hover line (v5's
@@ -15,7 +16,7 @@ import { SyncRuntimeContext } from '@molstar/core/task/execution/synchronous';
 import { DefaultAssetManager } from '@molstar/core/util/assets';
 import { ParamDefinition as PD } from '@molstar/core/util/param-definition';
 import type { Model } from '@molstar/model/model/structure';
-import { StructureElement, StructureProperties } from '@molstar/model/model/structure';
+import { StructureElement, StructureProperties, Unit } from '@molstar/model/model/structure';
 import { propertiesNodeOf, type StructEngineContext } from '@molstar/struct-plugin/extension';
 import {
   codedError,
@@ -61,6 +62,8 @@ const Local = { runtime: SyncRuntimeContext, assetManager: new DefaultAssetManag
 
 /** A residue's charge in the set read (its atoms' sum); undefined: none, or not read yet. */
 export function residueChargeAt(at: StructureElement.Location): number | undefined {
+  // the charges are of atoms
+  if (!Unit.isAtomic(at.unit)) return undefined;
   const { model } = at.unit;
   return Charges.get(model).value?.typeIdToResidueToCharge.get(readTypeId(model))?.get(StructureProperties.atom.id(at));
 }
@@ -78,14 +81,14 @@ export const ChargeLabel: LabelProvider = {
   line(_t, ctx) {
     const loci = ctx.loci();
     if (!loci || loci.elements.length === 0) return undefined;
-    const model = loci.structure.model;
-    if (!hasPartialChargesCategories(model)) return undefined;
+    const e = loci.elements[0];
+    const { model } = e.unit;
+    if (!Unit.isAtomic(e.unit) || !hasPartialChargesCategories(model)) return undefined;
     const data = Charges.get(model).value;
     if (!data) {
       void Charges.attach(Local, model).catch(() => {});
       return undefined;
     }
-    const e = loci.elements[0];
     const loc = StructureElement.Location.create(
       loci.structure,
       e.unit,

@@ -1,5 +1,5 @@
 /**
- * Copyright (c) 2019-2026 mol* contributors, licensed under MIT, See LICENSE file for more info.
+ * Copyright (c) 2019-2027 mol* contributors, licensed under MIT, See LICENSE file for more info.
  *
  * @author Alexander Rose <alexander.rose@weirdbyte.de>
  * @author David Sehnal <david.sehnal@gmail.com>
@@ -11,6 +11,8 @@ import type { Location } from '@molstar/model/model/location';
 import type { ColorTheme, LocationColor } from '../color.js';
 import { ParamDefinition as PD } from '@molstar/core/util/param-definition';
 import type { ThemeDataContext } from '../theme.js';
+import { byChain, byResidue } from '../shared-value.js';
+import { getSeqId } from './sequence-id.js';
 import { Column } from '@molstar/core/data/db/column';
 import type { Table } from '@molstar/core/data/db/table';
 import type { mmCIF_Schema } from '@molstar/io/reader/cif/schema/mmcif';
@@ -22,6 +24,7 @@ import { MmcifFormat } from '@molstar/model/formats/structure/mmcif-format';
 import { ColorThemeCategory } from './categories.js';
 
 const DefaultList = 'dark-2';
+const NoSources = new Int16Array(0);
 const DefaultColor = Color(0xfafafa);
 const Description =
   'Gives ranges of a polymer chain a color based on the entity source it originates from (e.g. gene, plasmid, organism).';
@@ -172,20 +175,17 @@ export function EntitySourceColorTheme(
     const palette = getPalette(srcKeySerialMap.size, props, { valueLabel });
     legend = palette.legend;
 
-    const getSrcColor = (location: StructureElement.Location) => {
+    const chainSeqToSrc = byChain((location) => {
       const modelIndex = models.indexOf(location.unit.model);
       const entityId = StructureProperties.entity.id(location);
-      const mK = modelEntityKey(modelIndex, entityId);
-      const seqToSrc = seqToSrcByModelEntity.get(mK);
-      if (seqToSrc) {
-        // minus 1 to convert seqId to array index; a seqId outside the sequence (0 for a ligand) has no source
-        const src = (seqToSrc[StructureProperties.residue.label_seq_id(location) - 1] ?? 0) - 1;
-        // check for -1 as not all sequence ids have a src given
-        return src === -1 ? DefaultColor : palette.color(src);
-      } else {
-        return DefaultColor;
-      }
-    };
+      return seqToSrcByModelEntity.get(modelEntityKey(modelIndex, entityId)) ?? NoSources;
+    });
+    const getSrcColor = byResidue((location) => {
+      // minus 1 to convert seqId to array index; a seqId outside the sequence (0 for a ligand) has no source
+      const src = (chainSeqToSrc(location)[getSeqId(location.unit, location.element) - 1] ?? 0) - 1;
+      // check for -1 as not all sequence ids have a src given
+      return src === -1 ? DefaultColor : palette.color(src);
+    });
 
     color = (location: Location): Color => {
       if (StructureElement.Location.is(location)) {

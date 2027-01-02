@@ -2,8 +2,8 @@
 
 `@molstar/pdbe-extension`'s Struct\* entry: the structure quality report (wwPDB validation through PDBe), the preferred
 assembly and the domains. The engine part (`structure-quality-report/`, `preferred-assembly.ts`, `struct-ref-domain.ts`)
-is v5's and stays as it is. This spec is for the Struct\* code (`src/struct-plugin.ts`, `src/struct/`); code comments
-cite its sections.
+is v5's, but each model of a structure has its own report, v5's only its first. This spec is for the Struct\* code
+(`src/struct-plugin.ts`, `src/struct/`); code comments cite its sections.
 
 ## Plugin part
 
@@ -17,7 +17,7 @@ cite its sections.
 - **The hover line** is v5's (`Validation: No Issues`, `Validation: clashes, …`) for the first atom's residue, once the
   report is attached (v5's `showTooltip`, on). A model the report does not hold, while it lists others of the file, is
   "Not in the report" in the line, the track's cell and the classic label, and the theme's grey (v5 said No Issues,
-  green): nothing is known of it.
+  green): nothing is known of it. So is a coarse element.
 - **The issues track** (`pdbe.issues`, "Quality issues", plugin › Sequence › Tracks): how many issues a residue has, a
   bar in the theme's colors (none: no bar), its cell their names as the hover line says them
   (`StructureQualityReport.issuesText`). For a PDB entry; added by the person, never on by itself: the report is fetched

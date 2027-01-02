@@ -1,5 +1,5 @@
 /**
- * Copyright (c) 2021-25 mol* contributors, licensed under MIT, See LICENSE file for more info.
+ * Copyright (c) 2021-2027 mol* contributors, licensed under MIT, See LICENSE file for more info.
  *
  * @author Alexander Rose <alexander.rose@weirdbyte.de>
  * @author David Sehnal <david.sehnal@gmail.com>
@@ -11,6 +11,8 @@ import { Loci } from '@molstar/model/model/loci';
 import { DefaultQueryRuntimeTable } from '@molstar/model/script/runtime/query/compiler';
 import { PLDDTConfidenceColorThemeProvider } from './color/plddt.js';
 import { QualityAssessment, QualityAssessmentProvider } from './prop.js';
+import { Unit } from '@molstar/model/model/structure';
+import { CustomModelProperty } from '@molstar/model/props/common/custom-model-property';
 import { StructureSelectionCategory, StructureSelectionQuery } from '@molstar/engine/state/queries/structure/query';
 import { MolScriptBuilder as MS } from '@molstar/struct-query-language/language/builder';
 import { OrderedSet } from '@molstar/core/data/int';
@@ -123,8 +125,9 @@ function metricLabels(loci: Loci): string[] | undefined {
   const aggregates = new Map<string, MetricAggregate>();
 
   for (const { indices, unit } of loci.elements) {
-    const metrics = QualityAssessmentProvider.get(unit.model).value?.local;
-    if (!metrics) continue;
+    // once attached to a model of the file, for each of them
+    if (!Unit.isAtomic(unit) || !unit.model.customProperties.has(QualityAssessmentProvider.descriptor)) continue;
+    const metrics = QualityAssessment.fromModel(unit.model).local;
 
     const residueIndex = unit.model.atomicHierarchy.residueAtomSegments.index;
     const { elements } = unit;
@@ -157,10 +160,12 @@ function metricLabels(loci: Loci): string[] | undefined {
     }
   }
 
-  if (seenMetrics.length === 0) return;
+  // a residue may have no score (a water)
+  const scored = seenMetrics.filter((m) => m.seenResidues.size > 0);
+  if (scored.length === 0) return;
 
   const labels: string[] = [];
-  for (const { metric, scoreSum, seenResidues } of seenMetrics) {
+  for (const { metric, scoreSum, seenResidues } of scored) {
     let countInfo = '';
     if (seenResidues.size > 1) {
       countInfo = ` <small>(${seenResidues.size} Residues avg.)</small>`;
@@ -190,11 +195,8 @@ const confidentPLDDT = StructureSelectionQuery(
   {
     description: 'Select residues with a pLDDT > 70 (confident).',
     category: StructureSelectionCategory.Validation,
-    ensureCustomProperties: async (ctx, structure) => {
-      for (const m of structure.models) {
-        await QualityAssessmentProvider.attach(ctx, m, void 0, true);
-      }
-    },
+    ensureCustomProperties: (ctx, structure) =>
+      CustomModelProperty.attachToModels(ctx, QualityAssessmentProvider, structure.models),
   },
 );
 

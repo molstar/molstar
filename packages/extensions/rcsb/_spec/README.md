@@ -1,8 +1,9 @@
 # RCSB: the Struct\* entry
 
 `@molstar/rcsb-extension`'s Struct\* entry: the wwPDB validation report through RCSB PDB. The engine part
-(`validation-report/`: the property, the themes, the clashes representation; its hover lines in `labels.ts`) is v5's;
-the v5 behavior (`behavior.ts`) stays as it is. This spec is for the Struct\* code (`src/struct-plugin.ts`,
+(`validation-report/`: the property, the themes, the clashes representation; its hover lines in `labels.ts`) is v5's,
+but for a structure of several models: each by its own report (`color/by-report.ts`, `ClashesProvider`), which every
+reader of the property attaches for all of them. This spec is for the Struct\* code (`src/struct-plugin.ts`,
 `src/struct/`); code comments cite its sections.
 
 ## Plugin part

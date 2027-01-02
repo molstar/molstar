@@ -1,7 +1,8 @@
 /**
- * Copyright (c) 2026 mol* contributors, licensed under MIT, See LICENSE file for more info.
+ * Copyright (c) 2026-2027 mol* contributors, licensed under MIT, See LICENSE file for more info.
  *
  * @author David Sehnal <david.sehnal@gmail.com>
+ * @author Alexander Rose <alexander.rose@weirdbyte.de>
  */
 
 // The validation report's sequence tracks (the package's `_spec`, Plugin part; plugin › Sequence › Tracks): a residue's
@@ -41,7 +42,8 @@ const issuesAt = (at: At) => {
 const rsrzAt = (at: At) => reportAt(at)?.rsrz.get(residueAt(at));
 const rciAt = (at: At) => reportAt(at)?.rci.get(residueAt(at));
 
-const read = trackProperty(Report, 'the validation report', 'RCSB PDB');
+/** One for the three: a report is read once. */
+const report = trackProperty(Report, 'the validation report', 'RCSB PDB');
 /** The themes' scale, poor (red) to better (blue). */
 const RedToBlue = ColorLists['red-yellow-blue'].list as number[];
 
@@ -56,8 +58,7 @@ const track = (
 ): SequenceTrackProvider => ({
   id,
   label,
-  prepare: ({ data, assets, signal }) => read(data?.models, assets, signal),
-  version: ({ data }) => data && Report.get(data.model).value,
+  ...report,
   layer({ data }) {
     if (!some(data, has)) throw new Error(missing);
     return layer;

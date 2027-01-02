@@ -27,7 +27,6 @@
       "default": "./lib/*.scss"
     },
     "./*.css": "./lib/*.css",
-    "./_test/*": null,
     "./context": {
       "molstar-src": "./src/context.ts",
       "types": "./lib/context.d.ts",
@@ -93,7 +92,9 @@
       "types": "./lib/spec.d.ts",
       "import": "./lib/spec.js"
     },
+    "./_test/*": null,
     "./controls/_test/*": null,
+    "./sequence/_test/*": null,
     "./viewport/_test/*": null
   },
   "files": [

@@ -1,5 +1,5 @@
 /**
- * Copyright (c) 2018-2026 mol* contributors, licensed under MIT, See LICENSE file for more info.
+ * Copyright (c) 2018-2027 mol* contributors, licensed under MIT, See LICENSE file for more info.
  *
  * @author David Sehnal <david.sehnal@gmail.com>
  * @author Alexander Rose <alexander.rose@weirdbyte.de>
@@ -10,6 +10,7 @@ import type { PluginContext } from '@molstar/engine/context';
 import { ParamDefinition as PD } from '@molstar/core/util/param-definition';
 import { arrayEqual, deepEqual } from '@molstar/core/util';
 import { Structure } from '@molstar/model/model/structure';
+import { CustomModelProperty } from '@molstar/model/props/common/custom-model-property';
 import { Task } from '@molstar/core/task';
 import { Theme } from '@molstar/graphics/theme/theme';
 import { StateTransformer } from '@molstar/core/state';
@@ -44,6 +45,8 @@ function propertyState(s: Structure): unknown[] {
   add(s.currentPropertyData);
   if (s.parent) add(s.inheritedPropertyData);
   for (const m of s.models) {
+    // first: reading it the first time puts it into the static data
+    add(CustomModelProperty.perModelData(m));
     add(m._staticPropertyData);
     add(m._dynamicPropertyData);
   }

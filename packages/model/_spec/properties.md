@@ -17,16 +17,27 @@
   waits, its own context's abort and progress do not apply. `set` keeps the box and bumps its version, which graphics
   reads as a change hash.
 
-| Factory                   | `type`    | Stored in                                                         |
-| ------------------------- | --------- | ----------------------------------------------------------------- |
-| `CustomModelProperty`     | `static`  | `model._staticPropertyData`: shared by frames (model.md §3)       |
-|                           | `dynamic` | `model._dynamicPropertyData`: per frame; assets owned by model id |
-| `CustomStructureProperty` | `root`    | the root's `currentPropertyData`; computed once for all children  |
-|                           | `local`   | the structure's own `currentPropertyData`                         |
-| `CustomVolumeProperty`    | –         | `volume._propertyData`                                            |
+| Factory                   | `type`      | Stored in                                                                                                                        |
+| ------------------------- | ----------- | -------------------------------------------------------------------------------------------------------------------------------- |
+| `CustomModelProperty`     | `static`    | `model._staticPropertyData`: shared by frames (model.md §3)                                                                      |
+|                           | `per-model` | `CustomModelProperty.perModelData`: of a model of the file and the frames that move it (model.md §3); assets owned by its number |
+|                           | `dynamic`   | `model._dynamicPropertyData`: per frame; assets owned by model id                                                                |
+| `CustomStructureProperty` | `root`      | the root's `currentPropertyData`; computed once for all children                                                                 |
+|                           | `local`     | the structure's own `currentPropertyData`                                                                                        |
+| `CustomVolumeProperty`    | –           | `volume._propertyData`                                                                                                           |
 
 - Asset owners: frames share `customProperties` but not dynamic data, so dynamic assets are owned per model id and one
   frame's attach does not dispose another's.
+- `CustomModelProperty.attachToModels`: for each model of a structure, whoever reads (a theme, a track, a command). A
+  file whose first model cannot be read is not asked for its others; what was asked in vain is, beside models that have
+  a value, asked for again after a minute (a representation attaches on every update, and a server may have been down)
+  or with other props; it fails only where one failed and no model has a value. Whether anything is left to read is
+  asked of `isToAttach`, never told by the values: a reader that waited for a value no file has read without end (two
+  tracks, each describing the other again).
+- A cache of what is read for a model of a file goes into `perModelData` too, not into a map of its own: one rule for
+  which model or frame a value is of.
+- Who walks the bags for property values (`StructureRepresentation3D`'s check of what was computed again, Struct\*'s
+  `keepProperties`) walks `perModelData` too.
 - Root-scoped values index through the root: readers map a child's location to the root's unit (ASA by
   `root.unitIndexMap`; secondary structure by `invariantId`).
 - `createSimple(name, type)`: a hidden value holder (`Model.Index`, `Structure.Index`, ...).

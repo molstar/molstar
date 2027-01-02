@@ -1,9 +1,10 @@
 /**
- * Copyright (c) 2018-2026 mol* contributors, licensed under MIT, See LICENSE file for more info.
+ * Copyright (c) 2018-2027 mol* contributors, licensed under MIT, See LICENSE file for more info.
  *
  * @author Michal Malý <michal.maly@ibt.cas.cz>
  * @author Jiří Černý <jiri.cerny@ibt.cas.cz>
  * @author David Sehnal <david.sehnal@gmail.com>
+ * @author Alexander Rose <alexander.rose@weirdbyte.de>
  */
 
 import { NtCTubeColorThemeProvider } from './color.js';
@@ -15,6 +16,7 @@ import { StructureRepresentationPresetProvider } from '@molstar/engine/state/bui
 import { AutoPreset } from '@molstar/engine/state/builder/structure/representation-presets/auto';
 import { StateObjectRef } from '@molstar/core/state';
 import { Task } from '@molstar/core/task';
+import { CustomModelProperty } from '@molstar/model/props/common/custom-model-property';
 
 export const NtCTubePreset = StructureRepresentationPresetProvider({
   id: 'preset-structure-representation-ntc-tube',
@@ -29,14 +31,16 @@ export const NtCTubePreset = StructureRepresentationPresetProvider({
   params: () => StructureRepresentationPresetProvider.CommonParams,
   async apply(ref, params, plugin) {
     const structureCell = StateObjectRef.resolveAndCheck(plugin.state.data, ref);
-    const model = structureCell?.obj?.data.model;
-    if (!structureCell || !model) return {};
+    const structure = structureCell?.obj?.data;
+    if (!structureCell || !structure) return {};
 
+    // first: where the steps cannot be read, nothing is made
     await plugin.runTask(
       Task.create('NtC tube', async (runtime) => {
-        await NtCTubeProvider.attach(
+        await CustomModelProperty.attachToModels(
           { runtime, assetManager: plugin.managers.asset, errorContext: plugin.errorContext },
-          model,
+          NtCTubeProvider,
+          structure.models,
         );
       }),
     );

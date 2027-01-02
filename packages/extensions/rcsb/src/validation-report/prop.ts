@@ -1,5 +1,5 @@
 /**
- * Copyright (c) 2020-2026 mol* contributors, licensed under MIT, See LICENSE file for more info.
+ * Copyright (c) 2020-2027 mol* contributors, licensed under MIT, See LICENSE file for more info.
  *
  * @author Alexander Rose <alexander.rose@weirdbyte.de>
  * @author David Sehnal <david.sehnal@gmail.com>
@@ -114,6 +114,9 @@ namespace ValidationReport {
     return parseValidationReportXml(xml, model);
   }
 
+  /** The download, without the document parsed from it: many times its size, and read only here. */
+  const held = ({ asset, dispose }: Asset.Wrapper<'xml'>) => ({ asset, dispose }) as Asset.Wrapper;
+
   export async function fetch(
     ctx: CustomProperty.Context,
     model: Model,
@@ -121,7 +124,7 @@ namespace ValidationReport {
   ): Promise<CustomProperty.Data<ValidationReport>> {
     const url = Asset.getUrlAsset(ctx.assetManager, getEntryUrl(model.entryId, props.baseUrl));
     const xml = await ctx.assetManager.resolve(url, 'xml').runInContext(ctx.runtime);
-    return { value: fromXml(xml.data, model), assets: [xml] };
+    return { value: fromXml(xml.data, model), assets: [held(xml)] };
   }
 
   export async function open(
@@ -131,7 +134,7 @@ namespace ValidationReport {
   ): Promise<CustomProperty.Data<ValidationReport>> {
     if (props.input === null) throw new Error('No file given');
     const xml = await ctx.assetManager.resolve(props.input, 'xml').runInContext(ctx.runtime);
-    return { value: fromXml(xml.data, model), assets: [xml] };
+    return { value: fromXml(xml.data, model), assets: [held(xml)] };
   }
 
   export async function obtain(
@@ -145,6 +148,13 @@ namespace ValidationReport {
       case 'server':
         return fetch(ctx, model, props.source.params);
     }
+  }
+
+  /** The report of each model of a structure; where no model has one, why. */
+  export async function attachTo(ctx: CustomProperty.Context, { models }: Structure): Promise<void> {
+    await CustomModelProperty.attachToModels(ctx, ValidationReportProvider, models);
+    if (models.some((model) => ValidationReportProvider.get(model).value)) return;
+    throw new Error(`RCSB PDB has no validation report for "${models[0]?.entryId}"`);
   }
 
   export const symbols = {
@@ -201,7 +211,7 @@ export const ValidationReportProvider: CustomModelProperty.Provider<ValidationRe
       name: 'rcsb_validation_report',
       symbols: ValidationReport.symbols,
     }),
-    type: 'dynamic',
+    type: 'per-model',
     defaultParams: ValidationReportParams,
     getParams: (data: Model) => ValidationReportParams,
     isApplicable: (data: Model) => ValidationReport.isApplicable(data),
@@ -232,26 +242,38 @@ export interface Clashes {
   readonly intraUnit: IntMap<IntraUnitClashes>;
 }
 
-function createInterUnitClashes(structure: Structure, clashes: ValidationReport['clashes']) {
+type ReportClashes = ValidationReport['clashes'];
+/** Of each model with a report, by its own atoms. */
+type ModelClashes = ReadonlyMap<Model, ReportClashes>;
+const NoClashes: ReportClashes = ClashesBuilder(0).get();
+
+function createInterUnitClashes(structure: Structure, modelClashes: ModelClashes) {
   const builder = new InterUnitGraph.Builder<number, UnitIndex, InterUnitClashesProps>();
-  const {
-    a,
-    b,
-    edgeProps: { id, magnitude, distance },
-  } = clashes;
 
   const pA = Vec3(),
     pB = Vec3();
 
+  let maxRadius = 0;
+  for (const { edgeCount, edgeProps } of modelClashes.values()) {
+    if (edgeCount > 0) maxRadius = Math.max(maxRadius, arrayMax(edgeProps.distance));
+  }
+
   Structure.eachUnitPair(
     structure,
     (unitA: Unit, unitB: Unit) => {
+      // both of one model
+      const {
+        a,
+        b,
+        edgeCount,
+        edgeProps: { id, magnitude, distance },
+      } = modelClashes.get(unitA.model) ?? NoClashes;
       const elementsA = unitA.elements;
       const elementsB = unitB.elements;
 
       builder.startUnitPair(unitA.id, unitB.id);
 
-      for (let i = 0, il = clashes.edgeCount * 2; i < il; ++i) {
+      for (let i = 0, il = edgeCount * 2; i < il; ++i) {
         // TODO create lookup
         const indexA = SortedArray.indexOf(elementsA, a[i]);
         const indexB = SortedArray.indexOf(elementsB, b[i]);
@@ -274,7 +296,7 @@ function createInterUnitClashes(structure: Structure, clashes: ValidationReport[
       builder.finishUnitPair();
     },
     {
-      maxRadius: arrayMax(clashes.edgeProps.distance),
+      maxRadius,
       validUnit: (unit: Unit) => Unit.isAtomic(unit),
       validUnitPair: (unitA: Unit, unitB: Unit) => unitA.model === unitB.model,
     },
@@ -283,7 +305,7 @@ function createInterUnitClashes(structure: Structure, clashes: ValidationReport[
   return new InterUnitGraph(builder.getMap());
 }
 
-function createIntraUnitClashes(unit: Unit.Atomic, clashes: ValidationReport['clashes']): IntraUnitClashes {
+function createIntraUnitClashes(unit: Unit.Atomic, clashes: ReportClashes): IntraUnitClashes {
   const aIndices: UnitIndex[] = [];
   const bIndices: UnitIndex[] = [];
   const ids: number[] = [];
@@ -329,21 +351,22 @@ function createIntraUnitClashes(unit: Unit.Atomic, clashes: ValidationReport['cl
   return builder.createGraph({ id, magnitude, distance });
 }
 
-function createClashes(structure: Structure, clashes: ValidationReport['clashes']): Clashes {
+function createClashes(structure: Structure, modelClashes: ModelClashes): Clashes {
   const intraUnit = IntMap.Mutable<IntraUnitClashes>();
 
   for (let i = 0, il = structure.unitSymmetryGroups.length; i < il; ++i) {
     const group = structure.unitSymmetryGroups[i];
-    if (!Unit.isAtomic(group.units[0])) continue;
+    const [unit] = group.units;
+    if (!Unit.isAtomic(unit)) continue;
 
-    const intraClashes = createIntraUnitClashes(group.units[0], clashes);
+    const intraClashes = createIntraUnitClashes(unit, modelClashes.get(unit.model) ?? NoClashes);
     for (let j = 0, jl = group.units.length; j < jl; ++j) {
       intraUnit.set(group.units[j].id, intraClashes);
     }
   }
 
   return {
-    interUnit: createInterUnitClashes(structure, clashes),
+    interUnit: createInterUnitClashes(structure, modelClashes),
     intraUnit,
   };
 }
@@ -359,11 +382,13 @@ export const ClashesProvider: CustomStructureProperty.Provider<{}, Clashes> = Cu
   getParams: (data: Structure) => ({}),
   isApplicable: (data: Structure) => true,
   obtain: async (ctx: CustomProperty.Context, data: Structure) => {
-    await ValidationReportProvider.attach(ctx, data.models[0]);
-    const validationReport = ValidationReportProvider.get(data.models[0]).value!;
-    return {
-      value: createClashes(data, validationReport.clashes),
-    };
+    await ValidationReport.attachTo(ctx, data);
+    const modelClashes = new Map<Model, ReportClashes>();
+    for (const model of data.models) {
+      const { value } = ValidationReportProvider.get(model);
+      if (value) modelClashes.set(model, value.clashes);
+    }
+    return { value: createClashes(data, modelClashes) };
   },
 });
 
@@ -459,6 +484,7 @@ function parseValidationReportXml(xml: XMLDocument, model: Model): ValidationRep
   const clashesBuilder = ClashesBuilder(model.atomicHierarchy.atoms._rowCount);
 
   const { index } = model.atomicHierarchy;
+  const modelNum = Model.getNumInFile(model);
 
   const entries = xml.getElementsByTagName('Entry');
   if (entries.length === 1) {
@@ -483,7 +509,7 @@ function parseValidationReportXml(xml: XMLDocument, model: Model): ValidationRep
     const ga = g.attributes;
 
     const pdbx_PDB_model_num = parseInt(getItem(ga, 'model'));
-    if (model.modelNum !== pdbx_PDB_model_num) continue;
+    if (modelNum !== pdbx_PDB_model_num) continue;
 
     const auth_asym_id = getItem(ga, 'chain');
     const auth_comp_id = getItem(ga, 'resname');
@@ -526,7 +552,7 @@ function parseValidationReportXml(xml: XMLDocument, model: Model): ValidationRep
 
       for (let j = 0, jl = molAngleOutliers.length; j < jl; ++j) {
         const ao = molAngleOutliers[j].attributes;
-        const idx = bondOutliers.data.length;
+        const idx = angleOutliers.data.length;
         const atomA = index.findAtomOnResidue(rI, getItem(ao, 'atom0'));
         const atomB = index.findAtomOnResidue(rI, getItem(ao, 'atom1'));
         const atomC = index.findAtomOnResidue(rI, getItem(ao, 'atom2'));

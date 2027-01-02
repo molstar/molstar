@@ -625,11 +625,13 @@ and SeqViewSpec loading work with no UI (a host, a test).
     `signal`: the command it is read for was stopped; the command then ends at once and adds nothing, whatever the read
     does. `sequence.add-track` reads it first through the run's assets: a failure fails the command, the band unchanged.
     A band that has the track already (a session's, `set-tracks`) reads it when described, and is described again; a
-    failure is the track's (below). `trackProperty` (`/extension`) is it for a model property: read once a model
-    whichever tracks ask, referenced so its hover line is said too.
+    failure is the track's (below). `trackProperty` (`/extension`) is it, and `version`, for a model property: read as a
+    theme's is (model › Properties, `attachToModels`, `isToAttach`: a file without one fails it only alone), once
+    whichever tracks of whichever structures of the same models ask, referenced so its hover line is said too.
   - `version`: what the picture was made from beside the models, compared at each engine update; changed, the band is
-    described again (another charge set, the membrane hidden). The model is the band's to follow, never a provider's to
-    say. Why: a provider without a version kept the last model's bars.
+    described again (another charge set, the membrane hidden). Of the values of **every** model of the structure
+    (`trackProperty`'s): by the first's alone, a set of another's left its bars as they were. The model is the band's to
+    follow, never a provider's to say. Why: a provider without a version kept the last model's bars.
   - `readsPositions`: it reads where the atoms are (ANVIL's membrane): asked for each copy of a chain, not once for them
     all. A row that stands for its copies (`CollapsedCopies`) draws what they all have; where they differ, nothing, its
     cell "Differs, by copy". Positions are the structure node's own, so a move of the whole changes nothing.

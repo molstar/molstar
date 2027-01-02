@@ -1,11 +1,11 @@
 /**
- * Copyright (c) 2020 mol* contributors, licensed under MIT, See LICENSE file for more info.
+ * Copyright (c) 2020-2027 mol* contributors, licensed under MIT, See LICENSE file for more info.
  *
  * @author Alexander Rose <alexander.rose@weirdbyte.de>
  */
 
 import { Color, ColorScale } from '@molstar/core/util/color';
-import { StructureElement, type Unit, Bond, type ElementIndex } from '@molstar/model/model/structure';
+import { StructureElement, Unit, Bond, type ElementIndex } from '@molstar/model/model/structure';
 import type { Location } from '@molstar/model/model/location';
 import type { ColorTheme } from '../color.js';
 import { ParamDefinition as PD } from '@molstar/core/util/param-definition';
@@ -26,6 +26,8 @@ export function getPartialChargeColorThemeParams(ctx: ThemeDataContext) {
 }
 
 function getPartialCharge(unit: Unit, element: ElementIndex) {
+  // the charges are the atoms'
+  if (!Unit.isAtomic(unit)) return;
   return AtomPartialCharge.Provider.get(unit.model)?.data.value(element);
 }
 

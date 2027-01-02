@@ -1,3 +1,11 @@
+/**
+ * Copyright (c) 2023-2027 mol* contributors, licensed under MIT, See LICENSE file for more info.
+ *
+ * @author Dominik Tichý <tichydominik451@gmail.com>
+ * @author David Sehnal <david.sehnal@gmail.com>
+ * @author Alexander Rose <alexander.rose@weirdbyte.de>
+ */
+
 import { Model } from '@molstar/model/model/structure';
 import { CustomProperty } from '@molstar/model/props/common/custom-property';
 import { ParamDefinition as PD } from '@molstar/core/util/param-definition';
@@ -29,47 +37,50 @@ function getParams(model: Model) {
   return getData(model).value?.params ?? DefaultPartialChargesPropertyParams;
 }
 
+type FileCharges = Pick<
+  SBNcbrPartialChargeData,
+  'typeIdToMethod' | 'typeIdToAtomIdToCharge' | 'maxAbsoluteAtomCharges' | 'params'
+>;
+
 const PropertyKey = 'sb-ncbr-partial-charges-property-data';
 
+/** What the models of a file share: its charges, by atom id. */
+function getFileCharges(model: Model): FileCharges {
+  if (PropertyKey in model._staticPropertyData) return model._staticPropertyData[PropertyKey];
+
+  const typeIdToMethod = getTypeIdToMethod(model);
+  const typeIdToAtomIdToCharge = getTypeIdToAtomIdToCharge(model);
+  const options = Array.from(typeIdToMethod.entries()).map(([typeId, method]) => [typeId, method] as [number, string]);
+
+  const charges: FileCharges = {
+    typeIdToMethod,
+    typeIdToAtomIdToCharge,
+    maxAbsoluteAtomCharges: getMaxAbsoluteCharges(typeIdToAtomIdToCharge),
+    params: { typeId: PD.Select<number>(1, options) },
+  };
+  model._staticPropertyData[PropertyKey] = charges;
+  return charges;
+}
+
 function getData(model: Model): CustomProperty.Data<SBNcbrPartialChargeData | undefined> {
-  if (PropertyKey in model._staticPropertyData) {
-    return model._staticPropertyData[PropertyKey];
-  }
+  if (!SbNcbrPartialChargesPropertyProvider.isApplicable(model)) return { value: undefined };
 
-  let data: CustomProperty.Data<SBNcbrPartialChargeData | undefined>;
-
-  if (!SbNcbrPartialChargesPropertyProvider.isApplicable(model)) {
-    data = { value: undefined };
-  } else {
-    const typeIdToMethod = getTypeIdToMethod(model);
-    const typeIdToAtomIdToCharge = getTypeIdToAtomIdToCharge(model);
-    const typeIdToResidueToCharge = getTypeIdToResidueIdToCharge(model, typeIdToAtomIdToCharge);
-    const maxAbsoluteAtomCharges = getMaxAbsoluteCharges(typeIdToAtomIdToCharge);
+  // the residues' charges are a model's own
+  const data = CustomModelProperty.perModelData(model);
+  let value = data[PropertyKey] as SBNcbrPartialChargeData | undefined;
+  if (!value) {
+    const file = getFileCharges(model);
+    const typeIdToResidueToCharge = getTypeIdToResidueIdToCharge(model, file.typeIdToAtomIdToCharge);
     const maxAbsoluteResidueCharges = getMaxAbsoluteCharges(typeIdToResidueToCharge);
-    const maxAbsoluteAtomChargeAll = getMaxAbsoluteAtomChargeAll(maxAbsoluteAtomCharges, maxAbsoluteResidueCharges);
-
-    const options = Array.from(typeIdToMethod.entries()).map(
-      ([typeId, method]) => [typeId, method] as [number, string],
-    );
-    const params = {
-      typeId: PD.Select<number>(1, options),
+    value = {
+      ...file,
+      typeIdToResidueToCharge,
+      maxAbsoluteResidueCharges,
+      maxAbsoluteAtomChargeAll: getMaxAbsoluteAtomChargeAll(file.maxAbsoluteAtomCharges, maxAbsoluteResidueCharges),
     };
-
-    data = {
-      value: {
-        typeIdToMethod,
-        typeIdToAtomIdToCharge,
-        typeIdToResidueToCharge,
-        maxAbsoluteAtomCharges,
-        maxAbsoluteResidueCharges,
-        maxAbsoluteAtomChargeAll,
-        params,
-      },
-    };
+    data[PropertyKey] = value;
   }
-
-  model._staticPropertyData[PropertyKey] = data;
-  return data;
+  return { value };
 }
 
 function getTypeIdToMethod(model: Model) {
@@ -129,17 +140,23 @@ function getTypeIdToResidueIdToCharge(
   typeIdToAtomIdToCharge.forEach((atomIdToCharge, typeId: number) => {
     if (!residueToCharge.has(typeId)) residueToCharge.set(typeId, new Map());
     const residueCharges = residueToCharge.get(typeId)!;
+    let isCharged = false;
     for (let rI = 0; rI < count; rI++) {
       let charge = 0;
       for (let aI = offsets[rI], _aI = offsets[rI + 1]; aI < _aI; aI++) {
         const atom_id = atomIds.value(aI);
-        charge += atomIdToCharge.get(atom_id) || 0;
+        const atomCharge = atomIdToCharge.get(atom_id);
+        if (atomCharge === undefined) continue;
+        charge += atomCharge;
+        isCharged = true;
       }
       for (let aI = offsets[rI], _aI = offsets[rI + 1]; aI < _aI; aI++) {
         const atom_id = atomIds.value(aI);
         residueCharges.set(atom_id, charge);
       }
     }
+    // a model the file has no charges of: none, not ones of zero
+    if (!isCharged) residueCharges.clear();
   });
 
   return residueToCharge;
@@ -154,6 +171,7 @@ function getMaxAbsoluteCharges(
   const maxAbsoluteCharges: Map<number, number> = new Map();
 
   typeIdToCharge.forEach((idToCharge, typeId) => {
+    if (idToCharge.size === 0) return;
     const charges = Array.from(idToCharge.values());
     const [min, max] = arrayMinMax(charges);
     const bound = Math.max(Math.abs(min), max);
@@ -199,7 +217,7 @@ export const SbNcbrPartialChargesPropertyProvider: CustomModelProperty.Provider<
   descriptor: CustomPropertyDescriptor({
     name: 'sb-ncbr-partial-charges-property-provider',
   }),
-  type: 'static',
+  type: 'per-model',
   defaultParams: DefaultPartialChargesPropertyParams,
   getParams: (data: Model) => getParams(data),
   isApplicable: (model: Model) => hasPartialChargesCategories(model),

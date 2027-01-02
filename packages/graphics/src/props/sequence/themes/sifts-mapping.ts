@@ -1,8 +1,9 @@
 /**
- * Copyright (c) 2021-2026 mol* contributors, licensed under MIT, See LICENSE file for more info.
+ * Copyright (c) 2021-2027 mol* contributors, licensed under MIT, See LICENSE file for more info.
  *
  * @author David Sehnal <david.sehnal@gmail.com>
  * @author Iván Francés Alcántara <56117446+ifrancesalcantara@users.noreply.github.com>
+ * @author Alexander Rose <alexander.rose@weirdbyte.de>
  */
 
 import type { Location } from '@molstar/model/model/location';
@@ -10,6 +11,8 @@ import { Bond, type Structure, StructureElement, Unit } from '@molstar/model/mod
 import type { ColorTheme, LocationColor } from '@molstar/graphics/theme/color';
 import { ColorThemeCategory } from '@molstar/graphics/theme/color/categories';
 import type { ThemeDataContext } from '@molstar/graphics/theme/theme';
+import { modelPropertyHash } from '@molstar/graphics/theme/context-id';
+import { byResidue } from '@molstar/graphics/theme/shared-value';
 import { Segmentation } from '@molstar/core/data/int/segmentation';
 import { Color } from '@molstar/core/util/color';
 import { TableLegend } from '@molstar/core/util/legend';
@@ -124,14 +127,14 @@ export function SIFTSMappingColorTheme(
       return color;
     };
 
-    const getColor = (location: StructureElement.Location) => {
+    const getColor = byResidue((location) => {
       const accession = SIFTSMapping.getKey(location);
       if (!accession) {
         return DefaultColor;
       }
 
       return getAccessionColor(accession);
-    };
+    });
 
     const accessions = getStructureAccessions(ctx.structure);
     if (accessions.length > 0) {
@@ -139,7 +142,7 @@ export function SIFTSMappingColorTheme(
     }
 
     color = (location: Location): Color => {
-      if (StructureElement.Location.is(location) && Unit.isAtomic(location.unit)) {
+      if (StructureElement.Location.is(location)) {
         return getColor(location);
       } else if (Bond.isLocation(location)) {
         l.unit = location.aUnit;
@@ -158,6 +161,7 @@ export function SIFTSMappingColorTheme(
     preferSmoothing: true,
     color,
     props,
+    contextHash: modelPropertyHash(ctx.structure, SIFTSMapping.Provider),
     description: Description,
     legend,
   };

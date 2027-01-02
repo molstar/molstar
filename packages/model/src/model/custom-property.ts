@@ -1,5 +1,5 @@
 /**
- * Copyright (c) 2018-2026 mol* contributors, licensed under MIT, See LICENSE file for more info.
+ * Copyright (c) 2018-2027 mol* contributors, licensed under MIT, See LICENSE file for more info.
  *
  * @author David Sehnal <david.sehnal@gmail.com>
  * @author Alexander Rose <alexander.rose@weirdbyte.de>
@@ -81,8 +81,8 @@ class CustomProperties {
 
   /**
    * Sets assets for a prop, disposes of existing assets for that prop. `owner` keeps the assets of one of the objects
-   * sharing these properties apart, e.g. the model id for dynamic data: models with the same topology share
-   * `customProperties` but not their dynamic property data.
+   * sharing these properties apart: models with the same topology share `customProperties`, but not their dynamic
+   * property data (by the model's id) nor that of a model of the file (by its number there).
    */
   assets(desc: CustomPropertyDescriptor<any>, assets?: Asset[], owner?: string) {
     let byOwner = this._assets.get(desc);

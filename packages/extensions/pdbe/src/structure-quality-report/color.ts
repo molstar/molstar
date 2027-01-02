@@ -1,7 +1,8 @@
 /**
- * Copyright (c) 2018-2026 mol* contributors, licensed under MIT, See LICENSE file for more info.
+ * Copyright (c) 2018-2027 mol* contributors, licensed under MIT, See LICENSE file for more info.
  *
  * @author David Sehnal <david.sehnal@gmail.com>
+ * @author Alexander Rose <alexander.rose@weirdbyte.de>
  */
 
 import { StructureQualityReport, StructureQualityReportProvider } from './prop.js';
@@ -12,8 +13,10 @@ import type { ThemeDataContext } from '@molstar/graphics/theme/theme';
 import { Color } from '@molstar/core/util/color';
 import { TableLegend } from '@molstar/core/util/legend';
 import { ParamDefinition as PD } from '@molstar/core/util/param-definition';
-import { CustomProperty } from '@molstar/model/props/common/custom-property';
 import { ColorThemeCategory } from '@molstar/graphics/theme/color/categories';
+import { modelPropertyHash } from '@molstar/graphics/theme/context-id';
+import { ensureModelProperty } from '@molstar/graphics/theme/model-property';
+import { byResidue } from '@molstar/graphics/theme/shared-value';
 
 /** By count: not applicable or not in the report, then none, one, two, three or more issues. */
 export const ValidationColors = [
@@ -46,42 +49,30 @@ type Params = typeof StructureQualityReportColorThemeParams;
 export function StructureQualityReportColorTheme(ctx: ThemeDataContext, props: PD.Values<Params>): ColorTheme<Params> {
   let color: LocationColor;
 
-  if (
-    ctx.structure &&
-    !ctx.structure.isEmpty &&
-    ctx.structure.models[0].customProperties.has(StructureQualityReportProvider.descriptor)
-  ) {
+  if (ctx.structure) {
     const getIssues = StructureQualityReport.getIssues;
     const l = StructureElement.Location.create(ctx.structure);
     const byCount = (at: StructureElement.Location) =>
-      StructureQualityReport.isReported(at.unit.model)
+      StructureQualityReport.isReported(at.unit)
         ? ValidationColors[Math.min(3, getIssues(at).length) + 1]
         : ValidationColors[0];
+    const { type } = props;
+    const getColor = byResidue(
+      type.name === 'issue-count'
+        ? byCount
+        : (at: StructureElement.Location) => ValidationColors[getIssues(at).includes(type.params.kind) ? 4 : 0],
+    );
 
-    if (props.type.name === 'issue-count') {
-      color = (location: Location) => {
-        if (StructureElement.Location.is(location)) {
-          return byCount(location);
-        } else if (Bond.isLocation(location)) {
-          l.unit = location.aUnit;
-          l.element = location.aUnit.elements[location.aIndex];
-          return byCount(l);
-        }
-        return ValidationColors[0];
-      };
-    } else {
-      const issue = props.type.params.kind;
-      color = (location: Location) => {
-        if (StructureElement.Location.is(location) && getIssues(location).indexOf(issue) >= 0) {
-          return ValidationColors[4];
-        } else if (Bond.isLocation(location)) {
-          l.unit = location.aUnit;
-          l.element = location.aUnit.elements[location.aIndex];
-          return byCount(l);
-        }
-        return ValidationColors[0];
-      };
-    }
+    color = (location: Location) => {
+      if (StructureElement.Location.is(location)) {
+        return getColor(location);
+      } else if (Bond.isLocation(location)) {
+        l.unit = location.aUnit;
+        l.element = location.aUnit.elements[location.aIndex];
+        return getColor(l);
+      }
+      return ValidationColors[0];
+    };
   } else {
     color = () => ValidationColors[0];
   }
@@ -92,6 +83,7 @@ export function StructureQualityReportColorTheme(ctx: ThemeDataContext, props: P
     preferSmoothing: true,
     color: color,
     props: props,
+    contextHash: modelPropertyHash(ctx.structure, StructureQualityReportProvider),
     description:
       'Assigns residue colors according to the number of quality issues or a specific quality issue. Data from wwPDB Validation Report, obtained via PDBe.',
     legend: TableLegend(ValidationColorTable),
@@ -126,12 +118,6 @@ export const StructureQualityReportColorThemeProvider: ColorTheme.Provider<Param
     };
   },
   defaultValues: PD.getDefaultValues(StructureQualityReportColorThemeParams),
-  isApplicable: (ctx: ThemeDataContext) => StructureQualityReport.isApplicable(ctx.structure?.models[0]),
-  ensureCustomProperties: {
-    attach: (ctx: CustomProperty.Context, data: ThemeDataContext) =>
-      data.structure
-        ? StructureQualityReportProvider.attach(ctx, data.structure.models[0], void 0, true)
-        : Promise.resolve(),
-    detach: (data) => data.structure && StructureQualityReportProvider.ref(data.structure.models[0], false),
-  },
+  isApplicable: (ctx: ThemeDataContext) => !!ctx.structure?.models.some((m) => StructureQualityReport.isApplicable(m)),
+  ensureCustomProperties: ensureModelProperty(StructureQualityReportProvider),
 };

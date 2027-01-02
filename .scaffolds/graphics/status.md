@@ -9,7 +9,8 @@ that lights right, views of part of a canvas), `slice-18` (each light by its own
 counted once), `slice-20` (light from an environment), `slice-21` (what a particle pack opens with), `slice-22` (a
 faster cull for a list's layers), `slice-23` (a cartoon from control points as the built mesh), `slice-25` (large packs open faster), `slice-26` (illumination
 close to the spheres of a large model), `slice-27` (tests that wait for the thing, cheaper without a GPU), `slice-28`
-(shaders compile less, and sooner), `slice-29` (volumes drawn by their size on screen). `slice-2` to `slice-5` built,
+(shaders compile less, and sooner), `slice-29` (volumes drawn by their size on screen), `slice-30` (the color themes of structures, faster, each model by its
+own values). `slice-2` to `slice-5` built,
 reviewed and merged on the integration branch, each at its last gate: the author's end review. Each starts at its Gate
 0, where the author answers the plan's questions (the public API ones among them).
 
@@ -38,6 +39,7 @@ reviewed and merged on the integration branch, each at its last gate: the author
 | the package's tests | levels, picks and pipelines waited for, not slept for; a stepped clock where time is the subject; one sample an image unless asked; the WebGPU tests' full-size versions in a heavy job of their own; run without a GPU by `--software`; a view told late as quiet pending work (`slice-27`) | the root `AGENTS.md`, "Tests", `_spec/canvas.md`, section 1; open items in `packages/graphics/TODO.md` |
 | shaders | no define in a WebGPU variant's program that it does not use; the sphere raster in four kernels, the trace without the density grid where none is drawn; the likely toggles compiled at rest (`idlePrecompile`); illumination drawn once it is compiled, the view without it till then; every program compiled by a sweep, two scripts that count and time them (`slice-28`) | `_spec/canvas.md`, sections 1 and 5, `_spec/sphere-raster.md`, `_spec/effects.md`, section 4; [shader-compile-time.md](plans/gl/shader-compile-time.md); open items in `packages/graphics/TODO.md` |
 | volumes | isosurfaces and dots of particle lists, direct volumes and, where asked for, isosurfaces alone by their size on screen, their grids one chain made on the GPU; a placeholder in each one's own geometry; a volume's own dots cover as much far away as near (`slice-29`) | `_spec/levels-of-detail.md`, sections 1, 6, 7, 11 and 12, `_spec/particle-store.md` |
+| themes of structures | a value of a chain or a residue looked up once for it, not for every atom, in the extensions' themes too; coarse elements by their own values or by none; reports, scores and charges of each model of a structure, its frames by the model they move (`slice-30`) | `packages/model/_spec/properties.md`; open items in `packages/graphics/TODO.md` |
 | designs | the page store and its paged object, the sphere-raster pass, marking, text, the trackball, interaction picks: each as it stands | [design/README.md](design/README.md) |
 
 ## Covered and not covered

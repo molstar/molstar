@@ -1,5 +1,5 @@
 /**
- * Copyright (c) 2018-2022 mol* contributors, licensed under MIT, See LICENSE file for more info.
+ * Copyright (c) 2018-2027 mol* contributors, licensed under MIT, See LICENSE file for more info.
  *
  * @author Alexander Rose <alexander.rose@weirdbyte.de>
  */
@@ -88,8 +88,9 @@ function getCoarseCompId(unit: Unit.Spheres | Unit.Gaussians, element: ElementIn
   const seqIdEnd = unit.coarseElements.seq_id_end.value(element);
   if (seqIdBegin === seqIdEnd) {
     const entityKey = unit.coarseElements.entityKey[element];
-    const seq = unit.model.sequence.byEntityKey[entityKey].sequence;
-    return seq.compId.value(seqIdBegin - 1); // 1-indexed
+    // none for an entity without a sequence
+    const seq = unit.model.sequence.byEntityKey[entityKey]?.sequence;
+    return seq?.compId.value(seqIdBegin - 1); // 1-indexed
   }
 }
 

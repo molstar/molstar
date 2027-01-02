@@ -1,5 +1,5 @@
 /**
- * Copyright (c) 2018-2023 mol* contributors, licensed under MIT, See LICENSE file for more info.
+ * Copyright (c) 2018-2027 mol* contributors, licensed under MIT, See LICENSE file for more info.
  *
  * @author Alexander Rose <alexander.rose@weirdbyte.de>
  */
@@ -16,9 +16,11 @@ import { Vec3 } from '@molstar/core/math/linear-algebra';
 import { Unit } from './structure.js';
 import type { NumberArray } from '@molstar/core/util/type-helpers';
 
-export function getCoarseBegCompId(unit: Unit.Spheres | Unit.Gaussians, element: ElementIndex) {
+/** The name of the first residue of a coarse element; none for an entity without a sequence */
+export function getCoarseBegCompId(unit: Unit.Spheres | Unit.Gaussians, element: ElementIndex): string | undefined {
   const entityKey = unit.coarseElements.entityKey[element];
-  const seq = unit.model.sequence.byEntityKey[entityKey].sequence;
+  const seq = unit.model.sequence.byEntityKey[entityKey]?.sequence;
+  if (!seq) return undefined;
   const seq_id_begin = unit.coarseElements.seq_id_begin.value(element);
   return seq.compId.value(seq_id_begin - 1); // 1-indexed
 }
@@ -31,7 +33,7 @@ export function getElementMoleculeType(unit: Unit, element: ElementIndex): Molec
     case Unit.Kind.Gaussians:
       // TODO add unit.model.coarseHierarchy.derived.residue.moleculeType
       const compId = getCoarseBegCompId(unit, element);
-      const cc = unit.model.properties.chemicalComponentMap.get(compId);
+      const cc = compId !== undefined && unit.model.properties.chemicalComponentMap.get(compId);
       if (cc) return getMoleculeType(cc.type, compId);
   }
   return MoleculeType.Unknown;

@@ -1,7 +1,8 @@
 /**
- * Copyright (c) 2026 mol* contributors, licensed under MIT, See LICENSE file for more info.
+ * Copyright (c) 2026-2027 mol* contributors, licensed under MIT, See LICENSE file for more info.
  *
  * @author David Sehnal <david.sehnal@gmail.com>
+ * @author Alexander Rose <alexander.rose@weirdbyte.de>
  */
 
 // `@molstar/struct-plugin/testing` (plugin › Testing): every test's plugin. The minimal spec plus what a test names,
@@ -11,8 +12,14 @@
 import { readFileSync } from 'node:fs';
 import { Asset, type AssetManager, DefaultAssetManager } from '@molstar/core/util/assets';
 import { Task } from '@molstar/core/task';
+import { SyncRuntimeContext } from '@molstar/core/task/execution/synchronous';
 import type { DataType } from '@molstar/core/util/data-source';
 import type { ParamDefinition as PD } from '@molstar/core/util/param-definition';
+import { CIF } from '@molstar/io/reader/cif';
+import { trajectoryFromMmCIF } from '@molstar/model/formats/structure/mmcif';
+import { Model, Structure } from '@molstar/model/model/structure';
+import { Coordinates, type Frame, Time } from '@molstar/model/model/structure/coordinates';
+import { ArrayTrajectory } from '@molstar/model/model/structure/trajectory';
 import {
   type AssetManagerProvider,
   type ManualClock,
@@ -30,6 +37,35 @@ export { entryLocation } from './load/entries.js';
 // the list of what an app's extensions bring, for the app's test of it (plugin › Reporting › Codes)
 export { type BroughtBy, ExtensionRows } from './reporting/brought-by.js';
 export { Sel } from './selection/sel.js';
+
+/** The models of an mmCIF, without a plugin. */
+export async function modelsOfCif(text: string): Promise<Model[]> {
+  const parsed = await CIF.parseText(text).run();
+  if (parsed.isError) throw new Error(parsed.message);
+  const trajectory = await trajectoryFromMmCIF(parsed.result.blocks[0], parsed.result).run();
+  return Array.from({ length: trajectory.frameCount }, (_, i) => trajectory.getFrameAtIndex(i) as Model);
+}
+
+/** One structure of several models, of one file or of several. */
+export const structureOfModels = (...models: Model[]): Promise<Structure> =>
+  Structure.ofTrajectory(new ArrayTrajectory(models), SyncRuntimeContext);
+
+/** Three frames from coordinates that move a model, numbered 0 to 2 whatever its number in the file is. */
+export function framesOf(model: Model): Model[] {
+  const elementCount = model.atomicHierarchy.atoms._rowCount;
+  const zero = new Array(elementCount).fill(0);
+  const frame = (i: number): Frame => ({
+    elementCount,
+    time: Time(i, 'ps'),
+    x: zero.map((_, k) => i + k),
+    y: zero,
+    z: zero,
+    xyzOrdering: { isIdentity: true },
+  });
+  const coordinates = Coordinates.create([0, 1, 2].map(frame), Time(1, 'ps'), Time(0, 'ps'));
+  const moved = Model.trajectoryFromModelAndCoordinates(model, coordinates);
+  return [0, 1, 2].map((i) => moved.getFrameAtIndex(i) as Model);
+}
 
 /** The repository's fixtures (`data/examples`). */
 const FixtureDir = new URL('../../../../data/examples/', import.meta.url);

@@ -1,18 +1,21 @@
 /**
- * Copyright (c) 2026 mol* contributors, licensed under MIT, See LICENSE file for more info.
+ * Copyright (c) 2026-2027 mol* contributors, licensed under MIT, See LICENSE file for more info.
  *
  * @author David Sehnal <david.sehnal@gmail.com>
+ * @author Alexander Rose <alexander.rose@weirdbyte.de>
  */
 
 import { readFileSync } from 'node:fs';
-import type { LocationColor } from '@molstar/graphics/theme/color';
-import { Structure, StructureElement } from '@molstar/model/model/structure';
+import { ColorTheme, type LocationColor } from '@molstar/graphics/theme/color';
+import { Bond, Structure, StructureElement, Unit } from '@molstar/model/model/structure';
 import type { StructExtension, StructPlugin } from '@molstar/struct-plugin';
 import { DefaultStructPluginSpec } from '@molstar/struct-plugin/default';
 import { hemeCif, recordingAssets, testStructPlugin, trackSays } from '@molstar/struct-plugin/testing';
+import { sphereCif } from '@molstar/struct-plugin/testing-cifs';
 import { afterEach, describe, expect, it } from 'vitest';
 import { PDBe, PDBeCommandIds, QualityThemeName, QualityTrackId } from '../struct-plugin.js';
 import { StructureQualityReportColorTheme, ValidationColors } from '../structure-quality-report/color.js';
+import { StructureQualityReport } from '../structure-quality-report/prop.js';
 import { QualityLabel } from '../struct/plugin.js';
 
 // PDBe's Struct* part (the package's `_spec`): the quality report's theme listed before the part loads, applied through
@@ -252,10 +255,61 @@ describe('PDBe (Struct*)', () => {
         (theme.color as LocationColor)(at, false),
       ];
     };
+    const create = () =>
+      StructureQualityReportColorTheme({ structure: data() }, { type: { name: 'issue-count', params: {} } });
+    const first = create();
+    expect(ColorTheme.areEqual(first, create())).toBe(true);
     expect(says()).toEqual(['No Issues', 'Validation: clashes', ValidationColors[2]]);
     expect((await run(p, 'structure.set-model', { structure, model: 1 })).ok).toBe(true);
     await p.settle();
     expect(says()).toEqual(['Not in the report', 'Validation: Not in the report', ValidationColors[0]]);
+    // what is drawn is colored again
+    expect(ColorTheme.areEqual(first, create())).toBe(false);
+  });
+
+  it('by how many issues, or by one: each residue by its own, a half of a bond as its atom', async () => {
+    // a residue without issues beside the methionine, in its chain
+    const sulfur = /^ATOM 5 .*$/m;
+    const cif = hemeCif().replace(/HEME/g, '1TQN');
+    const glycine = 'ATOM 9 N N GLY A 1 2 7.0 1.0 0.0 A 24 1';
+    const { p, structure } = await setup(`${cif.replace(sulfur, (l) => `${l}\n${glycine}`)}${sphereCif}`);
+    const r = await run(p, 'representation.color-by', { target: structure, theme: QualityThemeName });
+    expect(r.ok, r.message).toBe(true);
+    await p.settle();
+    const s = p.models.scene.structureData(structure)!;
+    // two issues, and none
+    const [unit] = s.units;
+    const [met, gly] = [0, unit.elements.length - 1] as StructureElement.UnitIndex[];
+    expect(unit.elements.length).toBe(6);
+    const locations = [
+      StructureElement.Location.create(s, unit, unit.elements[met]),
+      StructureElement.Location.create(s, unit, unit.elements[gly]),
+      Bond.Location(s, unit, met, s, unit, gly),
+      Bond.Location(s, unit, gly, s, unit, met),
+    ];
+    // a coarse element: nothing is known of it
+    const spheres = s.units.find((u) => !Unit.isAtomic(u))!;
+    const sphere = StructureElement.Location.create(s, spheres, spheres.elements[0]);
+    expect(
+      [locations[0], locations[1], sphere].map((l) => StructureQualityReport.issuesText(l as typeof sphere)),
+    ).toEqual(['clashes, sidechain-outliers', 'No Issues', 'Not in the report']);
+    locations.push(sphere);
+    const create = (type: object) => StructureQualityReportColorTheme({ structure: s }, { type } as never);
+    const colors = (type: object) => locations.map((l) => (create(type).color as LocationColor)(l, false));
+    const inTurn = (type: object) => {
+      const color = create(type).color as LocationColor;
+      return locations.map((l) => color(l, false));
+    };
+    const byIssue = (kind?: string) => ({ name: 'specific-issue', params: { kind } });
+    const byCount = { name: 'issue-count', params: {} };
+    const [na, none, , two, three] = ValidationColors;
+    for (const get of [colors, inTurn]) {
+      expect(get(byCount)).toEqual([two, none, two, none, na]);
+      expect(get(byIssue('clashes'))).toEqual([three, na, three, na, na]);
+      expect(get(byIssue('RSRZ'))).toEqual([na, na, na, na, na]);
+      // one not chosen yet
+      expect(get(byIssue())).toEqual([na, na, na, na, na]);
+    }
   });
 
   it('a failed report fetch fails the command with the service’s error: the previous coloring stays', async () => {

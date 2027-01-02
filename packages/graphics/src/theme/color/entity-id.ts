@@ -1,5 +1,5 @@
 /**
- * Copyright (c) 2021-2026 mol* contributors, licensed under MIT, See LICENSE file for more info.
+ * Copyright (c) 2021-2027 mol* contributors, licensed under MIT, See LICENSE file for more info.
  *
  * @author Alexander Rose <alexander.rose@weirdbyte.de>
  * @author Adam Midlik <midlik@gmail.com>
@@ -13,6 +13,7 @@ import type { Location } from '@molstar/model/model/location';
 import type { ColorTheme, LocationColor } from '../color.js';
 import { ParamDefinition as PD } from '@molstar/core/util/param-definition';
 import type { ThemeDataContext } from '../theme.js';
+import { byChain } from '../shared-value.js';
 import { getPaletteParams, getPalette } from '@molstar/core/util/color/palette';
 import type { TableLegend, ScaleLegend } from '@molstar/core/util/legend';
 import { ColorThemeCategory } from './categories.js';
@@ -123,27 +124,28 @@ export function EntityIdColorTheme(
     const palette = getPalette(entityIdSerialMap.size, props, { valueLabel });
     legend = palette.legend;
 
-    color = (location: Location): Color => {
-      let structElemLoc: StructureElement.Location;
-      if (StructureElement.Location.is(location)) {
-        structElemLoc = location;
-      } else if (Bond.isLocation(location)) {
-        l.unit = location.aUnit;
-        l.element = location.aUnit.elements[location.aIndex];
-        structElemLoc = l;
-      } else {
-        return DefaultColor;
-      }
-      const entityId = getEntityId(structElemLoc);
-      const sourceSerial = sourceSerialMap.get(structElemLoc.unit.model.sourceData) ?? -1;
+    // the atoms of a chain are of one entity
+    const chainColor = byChain((location) => {
+      const entityId = getEntityId(location);
+      const sourceSerial = sourceSerialMap.get(location.unit.model.sourceData) ?? -1;
       if (props.overrideWater) {
-        const entities = structElemLoc.unit.model.entities;
+        const entities = location.unit.model.entities;
         const entityType = entities.data.type.value(entities.getEntityIndex(entityId));
         if (entityType === 'water') return props.waterColor;
       }
-      const k = key(entityId, sourceSerial);
-      const serial = entityIdSerialMap.get(k);
+      const serial = entityIdSerialMap.get(key(entityId, sourceSerial));
       return serial === undefined ? DefaultColor : palette.color(serial);
+    });
+
+    color = (location: Location): Color => {
+      if (StructureElement.Location.is(location)) {
+        return chainColor(location);
+      } else if (Bond.isLocation(location)) {
+        l.unit = location.aUnit;
+        l.element = location.aUnit.elements[location.aIndex];
+        return chainColor(l);
+      }
+      return DefaultColor;
     };
   } else {
     color = () => DefaultColor;

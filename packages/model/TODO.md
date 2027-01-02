@@ -33,6 +33,8 @@ decided or fixed. Spec: [\_spec](_spec/README.md).
   models of a file whose hierarchies differ, the writes fall past the end and the inverted index is zeros. Consumers:
   index-pair inter-unit bonds (`inter-compute.ts`). Which index space `IndexPairBonds` uses (source rows of the file, of
   the model, or element indices for `molstar_bond_site`) has to be settled first.
+- `Model.trajectoryFromModelAndCoordinates` reads a frame by the same absolute rows (`getSourceIndexArray`): over the
+  second or a later model of a file whose hierarchies differ every position is NaN, and nothing is drawn.
 
 ## Particle lists
 

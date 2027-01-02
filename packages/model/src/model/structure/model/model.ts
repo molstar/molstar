@@ -1,5 +1,5 @@
 /**
- * Copyright (c) 2017-2026 mol* contributors, licensed under MIT, See LICENSE file for more info.
+ * Copyright (c) 2017-2027 mol* contributors, licensed under MIT, See LICENSE file for more info.
  *
  * @author David Sehnal <david.sehnal@gmail.com>
  * @author Alexander Rose <alexander.rose@weirdbyte.de>
@@ -61,6 +61,8 @@ export interface Model
      * - for models from coordinates: frame index
      */
     modelNum: number;
+    /** Of a frame from coordinates: the number in its file of the model it moves (`Model.getNumInFile`). */
+    modelNumInFile?: number;
 
     sourceData: ModelFormat;
 
@@ -88,7 +90,8 @@ export interface Model
     customProperties: CustomProperties;
 
     /**
-     * Properties independent of coordinates or other dynamic aspects.
+     * Properties independent of coordinates or other dynamic aspects, those of each model of the file among them
+     * (`CustomModelProperty.perModelData`).
      *
      * Not to be accessed directly, each custom property descriptor
      * defines property accessors that use this field to store the data.
@@ -139,6 +142,7 @@ export namespace Model {
         ...model,
         id: UUID.create22(),
         modelNum: i,
+        modelNumInFile: getNumInFile(model),
         atomicConformation: getAtomicConformationFromFrame(model, f),
         // TODO: add support for supplying sphere and gaussian coordinates in addition to atomic coordinates?
         _dynamicPropertyData: Object.create(null),
@@ -397,6 +401,11 @@ export namespace Model {
 
   export type MaxIndex = number;
   export const MaxIndex = CustomModelProperty.createSimple<MaxIndex>('max_index', 'static');
+
+  /** A model's number in its file, by which the file's other data names it; a frame's is that of the model it moves. */
+  export function getNumInFile(model: Model): number {
+    return model.modelNumInFile ?? model.modelNum;
+  }
 
   export function getRoot(model: Model) {
     return model.parent || model;

@@ -8,6 +8,7 @@
 | Field                                         | What                                                                                               |
 | --------------------------------------------- | -------------------------------------------------------------------------------------------------- |
 | `id`, `entryId`, `label`, `entry`, `modelNum` | identity; `modelNum` is the file's model number, or the frame index for frames from coordinates    |
+| `modelNumInFile`                              | of a frame from coordinates: the number in its file of the model it moves (`Model.getNumInFile`)   |
 | `sourceData: ModelFormat`                     | the parsed file (`kind` names the format, formats.md §1)                                           |
 | `atomicHierarchy`, `atomicConformation`       | who and where: §2                                                                                  |
 | `atomicRanges`                                | `polymerRanges`, `gapRanges` (atom ranges), `cyclicPolymerMap`                                     |
@@ -46,8 +47,12 @@ whose atom, residue and chain tables equal the previous one's (`createModels`).
 | ------------------------------------------------------------------------------------------------ | ------------------------------------------------------ |
 | hierarchies, ranges, entities, sequence, `properties`, `customProperties`, `_staticPropertyData` | `id`, `modelNum`, conformation, `_dynamicPropertyData` |
 
-- **Static data** does not depend on coordinates; **dynamic data** does. Neither bag is read directly: providers and
-  `Model.*` helpers own their keys (`__AtomicRadii__`, `__Center__`, `TrajectoryInfo`, `CoordinatesHistory`, ...).
+- **Static data** does not depend on coordinates; **dynamic data** does. What a file says of one of its models is
+  neither: the models of a topology differ in it, the frames that move one share it. It is in a bag of the static data
+  by the model's number in the file (`per-model`, properties.md §1). Read a file's rows of a model by
+  `Model.getNumInFile`, not `modelNum`: a frame's is its index, and can be another model's number. Neither bag is read
+  directly: providers and `Model.*` helpers own their keys (`__AtomicRadii__`, `__Center__`, `TrajectoryInfo`,
+  `CoordinatesHistory`, ...).
 - `Model.areHierarchiesEqual` is identity of the hierarchies: shared topology.
 - A frame must have the model's atom count (throws otherwise); frames in file order are reordered by `atomSourceIndex`,
   in place on first use (`Coordinates.getAtomicConformation`).

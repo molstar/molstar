@@ -1,5 +1,5 @@
 /**
- * Copyright (c) 2019-2025 mol* contributors, licensed under MIT, See LICENSE file for more info.
+ * Copyright (c) 2019-2027 mol* contributors, licensed under MIT, See LICENSE file for more info.
  *
  * @author Sebastian Bittrich <sebastian.bittrich@rcsb.org>
  * @author Alexander Rose <alexander.rose@weirdbyte.de>
@@ -9,7 +9,7 @@ import { ParamDefinition as PD } from '@molstar/core/util/param-definition';
 import { Color, ColorScale } from '@molstar/core/util/color';
 import type { ThemeDataContext } from '@molstar/graphics/theme/theme';
 import type { ColorTheme, LocationColor } from '@molstar/graphics/theme/color';
-import { Bond, StructureElement, Unit } from '@molstar/model/model/structure';
+import { Bond, StructureElement, StructureProperties, Unit } from '@molstar/model/model/structure';
 import { AccessibleSurfaceAreaProvider } from '@molstar/model/props/computed/accessible-surface-area';
 import { AccessibleSurfaceArea } from '@molstar/model/props/computed/accessible-surface-area/shrake-rupley';
 import type { CustomProperty } from '@molstar/model/props/common/custom-property';
@@ -45,10 +45,21 @@ export function AccessibleSurfaceAreaColorTheme(
 
   if (accessibleSurfaceArea?.value && ctx.structure) {
     const l = StructureElement.Location.create(ctx.structure);
-    const asa = accessibleSurfaceArea.value;
+    const getValue = AccessibleSurfaceArea.createGetValue(accessibleSurfaceArea.value);
+    // the last area's and name's: the atoms of a residue follow each other, those left out of the computation between
+    let lastValue = -1;
+    let lastCompId = '';
+    let lastColor = DefaultColor;
     const getColor = (location: StructureElement.Location) => {
-      const value = AccessibleSurfaceArea.getNormalizedValue(location, asa);
-      return value === -1 ? DefaultColor : scale.color(value);
+      const value = getValue(location);
+      if (value === -1) return DefaultColor;
+      const compId = StructureProperties.atom.label_comp_id(location);
+      if (value !== lastValue || compId !== lastCompId) {
+        lastColor = scale.color(AccessibleSurfaceArea.normalize(compId, value));
+        lastValue = value;
+        lastCompId = compId;
+      }
+      return lastColor;
     };
 
     color = (location: Location): Color => {

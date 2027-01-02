@@ -1,5 +1,5 @@
 /**
- * Copyright (c) 2019-2024 mol* contributors, licensed under MIT, See LICENSE file for more info.
+ * Copyright (c) 2019-2027 mol* contributors, licensed under MIT, See LICENSE file for more info.
  *
  * @author Alexander Rose <alexander.rose@weirdbyte.de>
  */
@@ -85,5 +85,7 @@ export const TrajectoryIndexColorThemeProvider: ColorTheme.Provider<
   getParams: getTrajectoryIndexColorThemeParams,
   defaultValues: PD.getDefaultValues(TrajectoryIndexColorThemeParams),
   isApplicable: (ctx: ThemeDataContext) =>
-    !!ctx.structure && ctx.structure.elementCount > 0 && Model.TrajectoryInfo.get(ctx.structure.models[0]).size > 1,
+    !!ctx.structure &&
+    ctx.structure.elementCount > 0 &&
+    ctx.structure.models.some((m) => Model.TrajectoryInfo.get(m).size > 1),
 };

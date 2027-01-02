@@ -1,7 +1,8 @@
 /**
- * Copyright (c) 2026 mol* contributors, licensed under MIT, See LICENSE file for more info.
+ * Copyright (c) 2026-2027 mol* contributors, licensed under MIT, See LICENSE file for more info.
  *
  * @author David Sehnal <david.sehnal@gmail.com>
+ * @author Alexander Rose <alexander.rose@weirdbyte.de>
  */
 
 // What an update of a structure representation does again, as an animation frame updates it: a frame of an MVS
@@ -12,7 +13,10 @@ import { PluginContext } from '@molstar/engine/context';
 import { DefaultPluginSpec } from '@molstar/engine/default-spec';
 import { StructureRepresentation3D } from '@molstar/engine/state/transforms/structure/representation';
 import { ModelFromTrajectory } from '@molstar/engine/state/transforms/structure/hierarchy';
+import { CustomPropertyDescriptor } from '@molstar/model/model/custom-property';
 import { RuntimeContext } from '@molstar/core/task';
+import { ParamDefinition as PD } from '@molstar/core/util/param-definition';
+import { CustomModelProperty } from '@molstar/model/props/common/custom-model-property';
 import { SecondaryStructureProvider } from '@molstar/model/props/computed/secondary-structure';
 import { pdbEnsemble } from '../../animation/_test/harness.js';
 
@@ -63,6 +67,31 @@ describe('a structure representation update', () => {
     create.mockClear();
     await update((old) => ({ ...old, type: { ...old.type, params: { ...old.type.params, alpha: 0.5 } } }));
     expect(create).toHaveBeenCalledTimes(1);
+  });
+
+  it('makes the themes again when a value of the model in its file was read again in the same update', async () => {
+    const provider = CustomModelProperty.createProvider({
+      label: 'Test',
+      descriptor: CustomPropertyDescriptor({ name: 'test-per-model' }),
+      type: 'per-model',
+      defaultParams: { of: PD.Numeric(0) },
+      getParams: () => ({ of: PD.Numeric(0) }),
+      isApplicable: () => true,
+      obtain: async () => ({ value: 1 }),
+    });
+    const { plugin, repr, create, update } = await representation();
+    const { model } = plugin.state.data.cells.get(repr.ref)!.obj!.data.sourceData;
+    for (const [alpha, read] of [
+      [0.5, true],
+      [0.6, false],
+      [0.7, true],
+    ] as const) {
+      create.mockClear();
+      const context = { runtime: RuntimeContext.Synchronous, assetManager: plugin.managers.asset };
+      if (read) await provider.attach(context, model, { of: alpha });
+      await update((old) => ({ ...old, type: { ...old.type, params: { ...old.type.params, alpha } } }));
+      expect(create).toHaveBeenCalledTimes(read ? 1 : 0);
+    }
   });
 
   it('makes the themes again when their params change', async () => {

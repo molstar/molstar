@@ -1,7 +1,8 @@
 /**
- * Copyright (c) 2026 mol* contributors, licensed under MIT, See LICENSE file for more info.
+ * Copyright (c) 2026-2027 mol* contributors, licensed under MIT, See LICENSE file for more info.
  *
  * @author David Sehnal <david.sehnal@gmail.com>
+ * @author Alexander Rose <alexander.rose@weirdbyte.de>
  */
 
 // Small mmCIF fixtures made in code (plugin › Testing): no file read, so the browser's stories load them too.
@@ -67,6 +68,32 @@ export function entitiesCif(o: { glycanCopy?: boolean } = {}): string {
 }
 
 /**
+ * A coarse element to add to a file of atoms (plugin › Testing): a sphere of chain E, of entity 1; the first sphere, as the
+ * first atom is of its own kind.
+ */
+export const sphereCif = `loop_
+_ihm_model_list.model_id
+_ihm_model_list.model_name
+_ihm_model_list.assembly_id
+_ihm_model_list.protocol_id
+_ihm_model_list.representation_id
+1 . 1 1 1
+loop_
+_ihm_sphere_obj_site.id
+_ihm_sphere_obj_site.entity_id
+_ihm_sphere_obj_site.seq_id_begin
+_ihm_sphere_obj_site.seq_id_end
+_ihm_sphere_obj_site.asym_id
+_ihm_sphere_obj_site.Cartn_x
+_ihm_sphere_obj_site.Cartn_y
+_ihm_sphere_obj_site.Cartn_z
+_ihm_sphere_obj_site.object_radius
+_ihm_sphere_obj_site.rmsf
+_ihm_sphere_obj_site.model_id
+1 1 1 2 E 20.0 0.0 0.0 3.0 1.0 1
+`;
+
+/**
  * 1TQN's elements in a few atoms (plugin › Testing): a methionine of chain A (N, C, O, S: author chain A), the heme's
  * iron and a carbon (label chain B, author A), a water (label C, author B). By element: C, N, O, S, FE; by author chain:
  * A, B; the polymer alone: A.
@@ -105,4 +132,14 @@ export function hemeCif(): string {
     );
   });
   return `${lines.join('\n')}\n`;
+}
+
+/** An mmCIF with one model, and a second one: the same atoms, with ids of their own. */
+export function withSecondModel(cif: string): string {
+  const atoms = cif.split('\n').filter((l) => /^(ATOM|HETATM) /.test(l));
+  const second = atoms.map((l) =>
+    l.replace(/^(\w+) (\d+)/, (_, group, id) => `${group} ${+id + 100}`).replace(/ 1$/, ' 2'),
+  );
+  const last = atoms[atoms.length - 1];
+  return cif.replace(last, () => `${last}\n${second.join('\n')}`);
 }

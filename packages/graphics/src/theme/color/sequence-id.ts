@@ -1,5 +1,5 @@
 /**
- * Copyright (c) 2018-2025 mol* contributors, licensed under MIT, See LICENSE file for more info.
+ * Copyright (c) 2018-2027 mol* contributors, licensed under MIT, See LICENSE file for more info.
  *
  * @author Alexander Rose <alexander.rose@weirdbyte.de>
  */
@@ -11,6 +11,7 @@ import type { Location } from '@molstar/model/model/location';
 import type { ColorTheme } from '../color.js';
 import { ParamDefinition as PD } from '@molstar/core/util/param-definition';
 import type { ThemeDataContext } from '../theme.js';
+import { byChain, byResidue } from '../shared-value.js';
 import { ColorThemeCategory } from './categories.js';
 
 const DefaultColor = Color(0xcccccc);
@@ -24,7 +25,8 @@ export function getSequenceIdColorThemeParams(ctx: ThemeDataContext) {
   return SequenceIdColorThemeParams; // TODO return copy
 }
 
-function getSeqId(unit: Unit, element: ElementIndex): number {
+/** The `label_seq_id` of an atom's residue, the middle of the range of a coarse element */
+export function getSeqId(unit: Unit, element: ElementIndex): number {
   const { model } = unit;
   switch (unit.kind) {
     case Unit.Kind.Atomic:
@@ -45,7 +47,7 @@ function getSeqId(unit: Unit, element: ElementIndex): number {
   }
 }
 
-function getSequenceLength(unit: Unit, element: ElementIndex) {
+function getSequenceLength({ unit, element }: StructureElement.Location) {
   const { model } = unit;
   let entityId = '';
   switch (unit.kind) {
@@ -80,27 +82,26 @@ export function SequenceIdColorTheme(
     minLabel: 'Start',
     maxLabel: 'End',
   });
+  const l = StructureElement.Location.create(ctx.structure);
+  const chainSequenceLength = byChain(getSequenceLength);
+  const getColor = byResidue((location): Color => {
+    const seq_id = getSeqId(location.unit, location.element);
+    if (seq_id > 0) {
+      const seqLen = chainSequenceLength(location);
+      if (seqLen) {
+        scale.setDomain(0, seqLen - 1);
+        return scale.color(seq_id);
+      }
+    }
+    return DefaultColor;
+  });
   const color = (location: Location): Color => {
     if (StructureElement.Location.is(location)) {
-      const { unit, element } = location;
-      const seq_id = getSeqId(unit, element);
-      if (seq_id > 0) {
-        const seqLen = getSequenceLength(unit, element);
-        if (seqLen) {
-          scale.setDomain(0, seqLen - 1);
-          return scale.color(seq_id);
-        }
-      }
+      return getColor(location);
     } else if (Bond.isLocation(location)) {
-      const { aUnit, aIndex } = location;
-      const seq_id = getSeqId(aUnit, aUnit.elements[aIndex]);
-      if (seq_id > 0) {
-        const seqLen = getSequenceLength(aUnit, aUnit.elements[aIndex]);
-        if (seqLen) {
-          scale.setDomain(0, seqLen - 1);
-          return scale.color(seq_id);
-        }
-      }
+      l.unit = location.aUnit;
+      l.element = location.aUnit.elements[location.aIndex];
+      return getColor(l);
     }
     return DefaultColor;
   };

@@ -1,7 +1,8 @@
 /**
- * Copyright (c) 2026 mol* contributors, licensed under MIT, See LICENSE file for more info.
+ * Copyright (c) 2026-2027 mol* contributors, licensed under MIT, See LICENSE file for more info.
  *
  * @author David Sehnal <david.sehnal@gmail.com>
+ * @author Alexander Rose <alexander.rose@weirdbyte.de>
  */
 
 // The themes' commands (plugin › Themes): color by a theme where it applies (EC-310: what it skipped said), the scene's
@@ -87,8 +88,9 @@ export function themeCommands(
         const data = ctx.models.scene.structureData(ref);
         if (!data || !provider.isApplicable({ structure: data })) continue;
         const properties = keepProperties(data);
-        await needs.attach({ runtime, assetManager, errorContext: engine.errorContext }, { structure: data }, params);
+        // (held before: an attach that fails has its references)
         held.push({ structure: data });
+        await needs.attach({ runtime, assetManager, errorContext: engine.errorContext }, { structure: data }, params);
         // what is drawn reads the values it has until this run's turn
         properties.setAside();
         kept.push(properties);

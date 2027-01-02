@@ -1,5 +1,5 @@
 /**
- * Copyright (c) 2020-2026 mol* contributors, licensed under MIT, See LICENSE file for more info.
+ * Copyright (c) 2020-2027 mol* contributors, licensed under MIT, See LICENSE file for more info.
  *
  * @author Alexander Rose <alexander.rose@weirdbyte.de>
  * @author David Sehnal <david.sehnal@gmail.com>
@@ -11,12 +11,20 @@
 import { OrderedSet } from '@molstar/core/data/int';
 import { cantorPairing } from '@molstar/core/data/util';
 import type { Loci } from '@molstar/model/model/loci';
-import { ValidationReportProvider } from './prop.js';
+import { type ValidationReport, ValidationReportProvider } from './prop.js';
+import { Unit } from '@molstar/model/model/structure';
 
 /** A residue's (or an atom's) issues in words, the hover line's and the sequence track's. */
 export const issuesText = (names: Iterable<string>) => [...names].join(', ') || 'no issues';
 /** A score in words (RSRZ, RSCC, random coil index), the hover lines' and the sequence tracks'. */
 export const scoreText = (value: number) => value.toFixed(2);
+
+/** The report drawn of a unit's model, none for coarse elements: it is of atoms. */
+function reportOf(unit: Unit): ValidationReport | undefined {
+  if (!Unit.isAtomic(unit)) return;
+  if (!unit.model.customProperties.hasReference(ValidationReportProvider.descriptor)) return;
+  return ValidationReportProvider.get(unit.model).value;
+}
 
 export function geometryQualityLabel(loci: Loci): string | undefined {
   if (loci.kind === 'element-loci') {
@@ -25,9 +33,8 @@ export function geometryQualityLabel(loci: Loci): string | undefined {
     if (loci.elements.length === 1 && OrderedSet.size(loci.elements[0].indices) === 1) {
       const { unit, indices } = loci.elements[0];
 
-      const validationReport = ValidationReportProvider.get(unit.model).value;
+      const validationReport = reportOf(unit);
       if (!validationReport) return;
-      if (!unit.model.customProperties.hasReference(ValidationReportProvider.descriptor)) return;
 
       const { bondOutliers, angleOutliers } = validationReport;
       const eI = unit.elements[OrderedSet.start(indices)];
@@ -47,9 +54,8 @@ export function geometryQualityLabel(loci: Loci): string | undefined {
     const cummulativeIssues = new Map<string, number>();
 
     for (const { indices, unit } of loci.elements) {
-      const validationReport = ValidationReportProvider.get(unit.model).value;
+      const validationReport = reportOf(unit);
       if (!validationReport) continue;
-      if (!unit.model.customProperties.hasReference(ValidationReportProvider.descriptor)) continue;
       hasValidationReport = true;
 
       const { geometryIssues } = validationReport;
@@ -97,9 +103,8 @@ export function densityFitLabel(loci: Loci): string | undefined {
     let rsccSum = 0;
 
     for (const { indices, unit } of loci.elements) {
-      const validationReport = ValidationReportProvider.get(unit.model).value;
+      const validationReport = reportOf(unit);
       if (!validationReport) continue;
-      if (!unit.model.customProperties.hasReference(ValidationReportProvider.descriptor)) continue;
 
       const { rsrz, rscc } = validationReport;
       const residueIndex = unit.model.atomicHierarchy.residueAtomSegments.index;
@@ -154,9 +159,8 @@ export function randomCoilIndexLabel(loci: Loci): string | undefined {
     let sum = 0;
 
     for (const { indices, unit } of loci.elements) {
-      const validationReport = ValidationReportProvider.get(unit.model).value;
+      const validationReport = reportOf(unit);
       if (!validationReport) continue;
-      if (!unit.model.customProperties.hasReference(ValidationReportProvider.descriptor)) continue;
 
       const { rci } = validationReport;
       const residueIndex = unit.model.atomicHierarchy.residueAtomSegments.index;
