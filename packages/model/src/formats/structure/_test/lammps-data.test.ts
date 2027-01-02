@@ -1,12 +1,18 @@
 /**
- * Copyright (c) 2026 mol* contributors, licensed under MIT, See LICENSE file for more info.
+ * Copyright (c) 2026-2027 mol* contributors, licensed under MIT, See LICENSE file for more info.
  *
  * @author Himanshu Raj <himanshuraj6771@gmail.com>
+ * @author Alexander Rose <alexander.rose@weirdbyte.de>
  */
 
 import { describe, expect, it } from 'vitest';
 import { parseLammpsData } from '@molstar/io/reader/lammps/data/parser';
+import { parseLammpsTrajectory } from '@molstar/io/reader/lammps/traj/parser';
 import { trajectoryFromLammpsData } from '@molstar/model/formats/structure/lammps-data';
+import { coordinatesFromLammpsTrajectory } from '@molstar/model/formats/structure/lammps-trajectory';
+import { Model } from '@molstar/model/model/structure/model';
+import { Structure, type Unit } from '@molstar/model/model/structure/structure';
+import { AtomPartialCharge } from '../property/partial-charge.js';
 
 async function parse(data: string) {
   const result = await parseLammpsData(data).run();
@@ -293,5 +299,59 @@ Bonds
       expect(file.box?.lower).toEqual([0.0, 0.0, 0.0]);
       expect(file.box?.length).toEqual([10.0, 10.0, 10.0]);
     });
+  });
+});
+
+// LAMMPS writes the atoms of a data file as its processors have them; its dumps are read in id order
+describe('the model of a data file whose atoms are not in id order', () => {
+  /** `id molecule` of each row; x is the id, y and z two and three times it, the charge a tenth of it */
+  async function model(rows: string[]): Promise<Model> {
+    const atoms = rows.map((row) => `${row} 1 0.${row[0]} ${row[0]} ${2 * +row[0]} ${3 * +row[0]}`);
+    const bonds = ['1 1 1 3', '2 1 3 5', '3 1 2 4'];
+    const text = `LAMMPS data file\n\n${rows.length} atoms\n1 atom types\n3 bonds\n\nAtoms # full\n\n${atoms.join('\n')}\n\nBonds\n\n${bonds.join('\n')}\n`;
+    return (await trajectoryFromLammpsData(await parse(text)).run()).representative;
+  }
+  const byId = (m: Model, values: ArrayLike<number>) =>
+    Object.fromEntries(Array.from(values, (v, i) => [m.atomicConformation.atomId.value(i), +v.toFixed(3)]));
+  const ids = (f: (id: number) => number) => Object.fromEntries([1, 2, 3, 4, 5].map((id) => [id, +f(id).toFixed(3)]));
+  const InAnyOrder = ['5 1', '1 1', '2 2', '4 2', '3 1'];
+
+  it('has their own positions, charges and bonds', async () => {
+    const m = await model(InAnyOrder);
+    expect(byId(m, m.atomicConformation.x)).toEqual(ids((id) => id));
+    expect(byId(m, m.atomicConformation.y)).toEqual(ids((id) => 2 * id));
+    expect(byId(m, m.atomicConformation.z)).toEqual(ids((id) => 3 * id));
+    const { chainAtomSegments, chains } = m.atomicHierarchy;
+    const molecules = Array.from(chainAtomSegments.index, (c) => +chains.label_asym_id.value(c));
+    expect(byId(m, molecules)).toEqual(ids((id) => (id % 2 ? 1 : 2)));
+    expect(byId(m, AtomPartialCharge.Provider.get(m)!.data.toArray())).toEqual(ids((id) => id / 10));
+    const bonds: string[] = [];
+    for (const u of Structure.ofModel(m).units as Unit.Atomic[]) {
+      const idOf = (i: number) => m.atomicConformation.atomId.value(u.elements[i]);
+      for (let i = 0; i < u.bonds.edgeCount * 2; i++) {
+        const [a, b] = [idOf(u.bonds.a[i]), idOf(u.bonds.b[i])];
+        if (a < b) bonds.push(`${a}-${b}`);
+      }
+    }
+    expect(bonds.sort()).toEqual(['1-3', '2-4', '3-5']);
+  });
+
+  it('is moved by a dump, whatever order that has', async () => {
+    const m = await model(InAnyOrder);
+    const frame = (step: number, order: number[]) =>
+      `ITEM: TIMESTEP\n${step}\nITEM: NUMBER OF ATOMS\n5\nITEM: BOX BOUNDS pp pp pp\n0 900\n0 900\n0 900\nITEM: ATOMS id type x y z\n${order.map((id) => `${id} 1 ${id * 10 + step} 0 0`).join('\n')}\n`;
+    const dump = await parseLammpsTrajectory(frame(0, [1, 2, 3, 4, 5]) + frame(1, [4, 1, 5, 3, 2])).run();
+    if (dump.isError) throw new Error(dump.message);
+    const coordinates = await coordinatesFromLammpsTrajectory(dump.result).run();
+    const moved = Model.trajectoryFromModelAndCoordinates(m, coordinates);
+    for (const i of [0, 1]) {
+      const { x } = (moved.getFrameAtIndex(i) as Model).atomicConformation;
+      expect(byId(m, x)).toEqual(ids((id) => id * 10 + i));
+    }
+  });
+
+  it('keeps the file’s order where ids repeat', async () => {
+    const m = await model(['5 1', '2 1', '2 1']);
+    expect([...m.atomicConformation.x]).toEqual([5, 2, 2]);
   });
 });

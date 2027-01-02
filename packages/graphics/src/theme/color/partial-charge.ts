@@ -5,13 +5,15 @@
  */
 
 import { Color, ColorScale } from '@molstar/core/util/color';
-import { StructureElement, Unit, Bond, type ElementIndex } from '@molstar/model/model/structure';
+import { StructureElement, Unit, Bond, type ElementIndex, type Structure } from '@molstar/model/model/structure';
 import type { Location } from '@molstar/model/model/location';
 import type { ColorTheme } from '../color.js';
 import { ParamDefinition as PD } from '@molstar/core/util/param-definition';
 import type { ThemeDataContext } from '../theme.js';
 import { AtomPartialCharge } from '@molstar/model/formats/structure/property/partial-charge';
 import { ColorThemeCategory } from './categories.js';
+import { contextId } from '../context-id.js';
+import { hashFnv32a } from '@molstar/core/data/util/hash-functions';
 
 const DefaultPartialChargeColor = Color(0xffff99);
 const Description = `Assigns a color based on the partial charge of an atom.`;
@@ -29,6 +31,16 @@ function getPartialCharge(unit: Unit, element: ElementIndex) {
   // the charges are the atoms'
   if (!Unit.isAtomic(unit)) return;
   return AtomPartialCharge.Provider.get(unit.model)?.data.value(element);
+}
+
+/** The models of a file with the same atoms (docking poses) share the rest of what a theme reads. */
+function getContextHash(structure: Structure): number {
+  return hashFnv32a(
+    structure.models.map((m) => {
+      const charges = AtomPartialCharge.Provider.get(m);
+      return charges ? contextId(charges) : -1;
+    }),
+  );
 }
 
 export function PartialChargeColorTheme(
@@ -57,6 +69,7 @@ export function PartialChargeColorTheme(
     preferSmoothing: true,
     color,
     props,
+    contextHash: ctx.structure ? getContextHash(ctx.structure) : -1,
     description: Description,
     legend: scale ? scale.legend : undefined,
   };

@@ -1,5 +1,5 @@
 /**
- * Copyright (c) 2017-2026 Mol* contributors, licensed under MIT, See LICENSE file for more info.
+ * Copyright (c) 2017-2027 Mol* contributors, licensed under MIT, See LICENSE file for more info.
  *
  * @author David Sehnal <david.sehnal@gmail.com>
  * @author Alexander Rose <alexander.rose@weirdbyte.de>
@@ -71,7 +71,7 @@ function findIndexPairBonds(unit: Unit.Atomic) {
     edgeProps: { order, distance, flag, key, operatorA, operatorB },
   } = indexPairs.bonds;
 
-  const { atomSourceIndex: sourceIndex } = unit.model.atomicHierarchy;
+  const { rows } = Model.getAtomRows(unit.model);
   const { invertedIndex } = Model.getInvertedAtomSourceIndex(unit.model);
 
   const atomA: StructureElement.UnitIndex[] = [];
@@ -87,7 +87,7 @@ function findIndexPairBonds(unit: Unit.Atomic) {
     const aeI = getElementIdx(type_symbol.value(aI));
     const isHa = isHydrogen(aeI);
 
-    const srcA = sourceIndex.value(aI);
+    const srcA = rows[aI];
 
     for (let i = offset[srcA], il = offset[srcA + 1]; i < il; ++i) {
       const bI = invertedIndex[b[i]];

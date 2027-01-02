@@ -1,7 +1,8 @@
 /**
- * Copyright (c) 2026 mol* contributors, licensed under MIT, See LICENSE file for more info.
+ * Copyright (c) 2026-2027 mol* contributors, licensed under MIT, See LICENSE file for more info.
  *
  * @author David Sehnal <david.sehnal@gmail.com>
+ * @author Alexander Rose <alexander.rose@weirdbyte.de>
  */
 
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
@@ -137,9 +138,10 @@ describe.skipIf(!WebGPU.module)('a theme colored by what it names', () => {
     const style = { name: 'chain-id', params: { palette } };
     await draw('external-structure', { structure: { ref: 'named' }, style });
     expect(await middle()).toBe('green');
-    // (the atom drawn is nearest to chain A, then to chain B)
+    // (the atom drawn is nearest to chain A of both; the chains of each further structure go on in the palette: the
+    // second color, then the first again)
     const a = await structureOf(0);
-    const b = await structureOf(100, 0);
+    const b = await structureOf(0, 100);
     await named(a.ref);
     const one = await middle();
     await named(b.ref);

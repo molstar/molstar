@@ -1,5 +1,5 @@
 /**
- * Copyright (c) 2019-2026 mol* contributors, licensed under MIT, See LICENSE file for more info.
+ * Copyright (c) 2019-2027 mol* contributors, licensed under MIT, See LICENSE file for more info.
  *
  * @author Alexander Rose <alexander.rose@weirdbyte.de>
  * @author David Sehnal <david.sehnal@gmail.com>
@@ -130,13 +130,9 @@ namespace GroFormat {
 }
 
 /** The atoms' velocities, nm/ps to Å/ps in the model's order of atoms, made when first asked. */
-function setVelocities(model: Model, { count, vx, vy, vz }: GroAtoms) {
-  const { atomSourceIndex } = model.atomicHierarchy;
-  const ordered = (column: Column<number>) => {
-    const ret = new Float32Array(count);
-    for (let i = 0; i < count; i++) ret[i] = column.value(atomSourceIndex.value(i)) * 10;
-    return ret;
-  };
+function setVelocities(model: Model, { vx, vy, vz }: GroAtoms) {
+  const ordered = (column: Column<number>) =>
+    Column.mapToArray(Model.orderByAtoms(model, column), (v) => v * 10, Float32Array);
   let made: Model.Velocities | undefined;
   Model.Velocities.set(model, () => (made ??= { vx: ordered(vx), vy: ordered(vy), vz: ordered(vz) }));
 }

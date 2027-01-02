@@ -1,5 +1,5 @@
 /**
- * Copyright (c) 2019-2022 mol* contributors, licensed under MIT, See LICENSE file for more info.
+ * Copyright (c) 2019-2027 mol* contributors, licensed under MIT, See LICENSE file for more info.
  *
  * @author David Sehnal <david.sehnal@gmail.com>
  * @author Alexander Rose <alexander.rose@weirdbyte.de>
@@ -12,7 +12,7 @@ import { MmcifFormat } from './mmcif.js';
 import { createModels } from './basic/parser.js';
 import { Column } from '@molstar/core/data/db';
 import { AtomPartialCharge } from './property/partial-charge.js';
-import type { Trajectory } from '@molstar/model/model/structure';
+import { Model, type Trajectory } from '@molstar/model/model/structure';
 import type { ModelFormat } from '../format.js';
 import { createBasic } from './basic/schema.js';
 
@@ -38,26 +38,23 @@ export function trajectoryFromPDB(pdb: PdbFile): Task<Trajectory> {
     const basic = createBasic(format.data.db, true);
     const models = await createModels(basic, format, ctx);
     const partial_charge = cif.categories['atom_site']?.getField('partial_charge');
+    // (only a PDBQT or PQR file has them)
     if (partial_charge) {
-      // TODO works only for single, unsorted model, to work generally
-      //      would need to do model splitting again
-      if (models.frameCount === 1) {
-        const first = models.representative;
-        const srcIndex = first.atomicHierarchy.atomSourceIndex;
-        const isIdentity = Column.isIdentity(srcIndex);
-        const srcIndexArray = isIdentity ? void 0 : srcIndex.toArray({ array: Int32Array });
-
-        const q = partial_charge.toFloatArray();
-        const partialCharge = srcIndexArray
-          ? Column.ofFloatArray(Column.mapToArray(srcIndex, (i) => q[i], Float32Array))
-          : Column.ofFloatArray(q);
-
-        AtomPartialCharge.Provider.set(first, {
-          data: partialCharge,
+      const charges = Column.ofFloatArray(partial_charge.toFloatArray());
+      // by each model's own rows, which follow those of the models before (not by `atomSourceIndex`: models of the same
+      // atoms share the first's)
+      let start = 0;
+      for (let i = 0; i < models.frameCount; i++) {
+        const model = await Task.resolveInContext(models.getFrameAtIndex(i), ctx);
+        const end = start + model.atomicHierarchy.atoms._rowCount;
+        AtomPartialCharge.Provider.set(model, {
+          data: Model.orderByAtoms(model, Column.window(charges, start, end)),
           type: 'GASTEIGER', // from PDBQT
         });
+        start = end;
       }
     }
+
     return models;
   });
 }

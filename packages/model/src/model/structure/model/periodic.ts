@@ -1,7 +1,8 @@
 /**
- * Copyright (c) 2026 mol* contributors, licensed under MIT, See LICENSE file for more info.
+ * Copyright (c) 2026-2027 mol* contributors, licensed under MIT, See LICENSE file for more info.
  *
  * @author David Sehnal <david.sehnal@gmail.com>
+ * @author Alexander Rose <alexander.rose@weirdbyte.de>
  */
 
 import { Column } from '@molstar/core/data/db';
@@ -143,7 +144,7 @@ namespace ModelPeriodicity {
       const box = boxOf(model);
       // without topology bonds: the hierarchy, joined by distance across the box where it leaves molecules apart
       plan = bonds
-        ? planFromBonds(bonds, model.atomicHierarchy.atoms._rowCount)
+        ? planFromBonds(bonds, model)
         : box
           ? planFromHierarchyAndDistances(model.atomicHierarchy, model.atomicConformation, box)
           : planFromHierarchy(model.atomicHierarchy);
@@ -550,12 +551,18 @@ namespace ModelPeriodicity {
   }
 
   /** A BFS forest over the bonds: exact, whatever the frame's coordinates. */
-  export function planFromBonds(bonds: IndexPairBonds, atomCount: number): UnwrapPlan {
+  export function planFromBonds(bonds: IndexPairBonds, model: Model): UnwrapPlan {
     const { offset, b } = bonds.bonds;
     const { operatorA, operatorB } = bonds.bonds.edgeProps;
     // a bond to another symmetry copy (mmCIF struct_conn) is not within the molecule
     const skip = bonds.hasOperators ? (e: number) => operatorA[e] !== operatorB[e] : undefined;
-    return withMolecules(bfsForest(atomCount, offset, b, skip));
+    const plan = bfsForest(model.atomicHierarchy.atoms._rowCount, offset, b, skip);
+    // the bonds are of rows, the plan of atoms
+    const { isIdentity, invertedIndex: atoms } = Model.getInvertedAtomSourceIndex(model);
+    if (isIdentity) return withMolecules(plan);
+    const parent = new Int32Array(plan.parent.length);
+    plan.parent.forEach((p, row) => (parent[atoms[row]] = p < 0 ? -1 : atoms[p]));
+    return withMolecules({ parent, order: plan.order.map((row) => atoms[row]) });
   }
 
   /** A BFS forest over a graph in CSR form (`offset`, `b`): parents first, a root per component. */

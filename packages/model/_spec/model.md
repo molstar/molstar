@@ -26,7 +26,15 @@
   (atomic numbers; per residue the trace, direction atoms, molecule and polymer type).
 - **Sorting**: atoms are sorted by entity, asym and seq id within chains that have `label_seq_id`, so residues and
   chains are contiguous. `atomSourceIndex` (absolute rows of the file's `atom_site`) and `residueSourceIndex` map back;
-  export and index-pair bonds read through them.
+  export reads through them.
+- **Rows of a model**: `Model.getAtomRows` numbers a model's atoms by their rows among its own, from 0, and
+  `Model.getInvertedAtomSourceIndex` gives the atom at each. What is given per atom beside the file is by them: a
+  frame's coordinates, `IndexPairBonds`; a reader puts other values in the model's order (`Model.orderByAtoms`: charges,
+  velocities). Why: by absolute rows, a second model whose atoms differ from the first's had no positions and no listed
+  bonds, and one with the same atoms has the first's `atomSourceIndex`, with its hierarchy. A place in the hierarchy is
+  a third number: the same only where nothing was sorted. So a row has a type of its own (`AtomRow`): the compiler
+  refuses to pass or assign one as an `ElementIndex`, or the other way round, but takes either as the index of an array
+  or a column.
 - **Segments**: a chain starts when entity or `label_asym_id` changes; a residue when seq id, auth seq id or insertion
   code changes, not the component, so microheterogeneity stays one residue.
 - **Conformation** (`properties/atomic/conformation.ts`): `id`, `atomId`, `occupancy`, `B_iso_or_equiv`, `x/y/z`.
@@ -41,7 +49,8 @@
 
 A frame is `{ ...model, id, modelNum, atomicConformation, _dynamicPropertyData: fresh }`: from coordinates
 (`Model.trajectoryFromModelAndCoordinates`, `trajectoryFromTopologyAndCoordinates`) and from the next model of a file
-whose atom, residue and chain tables equal the previous one's (`createModels`).
+whose atom, residue and chain tables equal the previous one's, its atoms at the same rows (`createModels`: with the
+hierarchy it has the rows, and a frame's coordinates go by them).
 
 | Shared by frames                                                                                 | Per frame                                              |
 | ------------------------------------------------------------------------------------------------ | ------------------------------------------------------ |
@@ -54,8 +63,8 @@ whose atom, residue and chain tables equal the previous one's (`createModels`).
   directly: providers and `Model.*` helpers own their keys (`__AtomicRadii__`, `__Center__`, `TrajectoryInfo`,
   `CoordinatesHistory`, ...).
 - `Model.areHierarchiesEqual` is identity of the hierarchies: shared topology.
-- A frame must have the model's atom count (throws otherwise); frames in file order are reordered by `atomSourceIndex`,
-  in place on first use (`Coordinates.getAtomicConformation`).
+- A frame must have the model's atom count (throws otherwise); frames in file order are reordered by
+  `Model.getAtomRows`, in place on first use (`Coordinates.getAtomicConformation`).
 - `Model.CoordinatesHistory` (static, on the root model) answers whether two models have equal coordinates for a set of
   elements; `Unit.isSameConformation` asks it before comparing coordinates.
 

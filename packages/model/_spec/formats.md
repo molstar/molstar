@@ -20,31 +20,41 @@
 
 ## 2. Format properties
 
-`FormatPropertyProvider.create(descriptor, { asDynamic?, cachePerFormat? })` (`structure/common/property.ts`): a
-registry from `ModelFormat.kind` to an `obtain(model)`.
+`FormatPropertyProvider.create(descriptor, { asDynamic?, perModel?, cachePerFormat? })`
+(`structure/common/property.ts`): a registry from `ModelFormat.kind` to an `obtain(model)`.
 
-- `get` stores the result, `undefined` included, in the static or dynamic bag under the descriptor's name and checks
-  that bag, not `customProperties`: same-topology models share `customProperties` but not dynamic data, so the
-  descriptor's presence would hide the value of every model after the first one asked.
+- `get` stores the result, `undefined` included, in the static, dynamic or per-model bag (model.md §3) under the
+  descriptor's name and checks that bag, not `customProperties`: same-topology models share `customProperties` but not
+  dynamic data, so the descriptor's presence would hide the value of every model after the first one asked.
 - `cachePerFormat` memoizes per `model.sourceData` (a `WeakMap`): one value for every model of a file.
 - Registration is an import side effect of the reader module (`mmcif.ts`, `cif-core.ts`; `pdb.ts` imports `mmcif.ts` for
   it).
 
-| Provider                  | Bag                 | From                                                                         |
-| ------------------------- | ------------------- | ---------------------------------------------------------------------------- |
-| `ModelSymmetry`           | dynamic, per format | mmCIF (assemblies, spacegroup, NCS); `fromCell` by other readers, frames     |
-| `Model.PeriodicBox`       | dynamic             | frames with a cell or `Frame.box`; GRO; LAMMPS; NAMD `.xsc` (`namd-xsc.ts`)  |
-| `ModelSecondaryStructure` | static              | mmCIF `struct_conf`, `struct_sheet_range`                                    |
-| `StructConn`              | static              | mmCIF `struct_conn`                                                          |
-| `ComponentBond`           | static, per format  | mmCIF `chem_comp_bond`; set by CCD                                           |
-| `IndexPairBonds`          | dynamic             | mmCIF `molstar_bond_site`; set by MOL/SDF/MOL2, CIF core, LAMMPS, topologies |
-| `AtomSiteAnisotrop`       | dynamic             | mmCIF (by each model's atom ids), CIF core (by atom label)                   |
-| `AtomPartialCharge`       | static              | set by PDBQT, MOL2, LAMMPS                                                   |
+| Provider                  | Bag                 | From                                                                                                 |
+| ------------------------- | ------------------- | ---------------------------------------------------------------------------------------------------- |
+| `ModelSymmetry`           | dynamic, per format | mmCIF (assemblies, spacegroup, NCS); `fromCell` by other readers, frames                             |
+| `Model.PeriodicBox`       | dynamic             | frames with a cell or `Frame.box`; GRO; LAMMPS; NAMD `.xsc` (`namd-xsc.ts`)                          |
+| `ModelSecondaryStructure` | static              | mmCIF `struct_conf`, `struct_sheet_range`                                                            |
+| `StructConn`              | static              | mmCIF `struct_conn`                                                                                  |
+| `ComponentBond`           | static, per format  | mmCIF `chem_comp_bond`; set by CCD                                                                   |
+| `IndexPairBonds`          | dynamic             | mmCIF `molstar_bond_site`; set by MOL/SDF/MOL2, CIF core, LAMMPS, topologies                         |
+| `AtomSiteAnisotrop`       | dynamic             | mmCIF (by each model's atom ids; of a PDB file also by the model's number), CIF core (by atom label) |
+| `AtomPartialCharge`       | per model           | set by PDBQT, PQR, MOL2, LAMMPS                                                                      |
 
-`IndexPairBonds` index atoms by source index (`atomSourceIndex`); `maxDistance` (default -1: an element-based threshold;
-`Infinity`: trust the table; a per-bond `distance` takes precedence), `cacheable`, and operators per bond (assemblies
-written with operator ids). The frames of `trajectoryFromModelAndCoordinates` share the model's value: no format
-provider gives a value a reader set.
+`IndexPairBonds` index atoms by their rows in the model (`Model.getAtomRows`, model.md §2), whoever sets them;
+`maxDistance` (default -1: an element-based threshold; `Infinity`: trust the table; a per-bond `distance` takes
+precedence), `cacheable`, and operators per bond (assemblies written with operator ids). The frames of
+`trajectoryFromModelAndCoordinates` share the model's value: no format provider gives a value a reader set.
+
+**Bonds by id.** Where a file's bonds name atoms by ids, these are any numbers or labels in any order (MOL2, LAMMPS
+data, V3000 MOL, CIF core): a reader gets rows from `common/atom-rows.ts` (`bondAtomRows`, `atomRowsById`), never by
+subtracting 1, and a bond to an atom the file does not give is dropped with its values. PSF, PRMTOP and TOP number atoms
+by position, as V2000 MOL: there the number less 1 is the row. `structure/_test/atom-order.test.ts` has each reader on
+one molecule in several orders, ids and models: a new reader joins it.
+
+**LAMMPS atoms** are in id order, whatever order a data file or a dump's frame lists them in (`getCanonicalOrder`; the
+file's order where ids repeat): each processor writes its own, so no two files agree, and a frame's coordinates go by
+the order alone.
 
 **Elements** are the file's where it states them (LAMMPS data's mass comments and dumps' `element` column, PRMTOP's
 `ATOMIC_NUMBER`), else guessed: from atom names (PSF, PRMTOP, TOP, GRO, CIF core), or in LAMMPS data from masses that

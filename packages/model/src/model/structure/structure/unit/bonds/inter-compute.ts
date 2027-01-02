@@ -1,5 +1,5 @@
 /**
- * Copyright (c) 2017-2026 Mol* contributors, licensed under MIT, See LICENSE file for more info.
+ * Copyright (c) 2017-2027 Mol* contributors, licensed under MIT, See LICENSE file for more info.
  *
  * @author David Sehnal <david.sehnal@gmail.com>
  * @author Alexander Rose <alexander.rose@weirdbyte.de>
@@ -122,7 +122,7 @@ function findPairBonds(
   const structConn = unitA.model === unitB.model && StructConn.Provider.get(unitA.model);
   const indexPairs = !props.forceCompute && unitA.model === unitB.model && IndexPairBonds.Provider.get(unitA.model);
 
-  const { atomSourceIndex: sourceIndex } = unitA.model.atomicHierarchy;
+  const { rows } = indexPairs ? Model.getAtomRows(unitA.model) : { rows: void 0 };
   const { invertedIndex } = indexPairs ? Model.getInvertedAtomSourceIndex(unitB.model) : { invertedIndex: void 0 };
 
   const structConnExhaustive = unitA.model === unitB.model && StructConn.isExhaustive(unitA.model);
@@ -159,7 +159,7 @@ function findPairBonds(
         edgeProps: { order, distance, flag, key, operatorA, operatorB },
       } = indexPairs.bonds;
 
-      const srcA = sourceIndex.value(aI);
+      const srcA = rows![aI];
       const aeI = getElementIdx(type_symbolA.value(aI));
       for (let i = offset[srcA], il = offset[srcA + 1]; i < il; ++i) {
         const bI = invertedIndex![b[i]];

@@ -1,7 +1,8 @@
 /**
- * Copyright (c) 2026 mol* contributors, licensed under MIT, See LICENSE file for more info.
+ * Copyright (c) 2026-2027 mol* contributors, licensed under MIT, See LICENSE file for more info.
  *
  * @author David Sehnal <david.sehnal@gmail.com>
+ * @author Alexander Rose <alexander.rose@weirdbyte.de>
  */
 
 // Whether a structure is still the same one (plugin › Selection, Structures change): a ref can come to hold another
@@ -10,7 +11,7 @@
 import { murmurHash3_128 } from '@molstar/core/data/util';
 import { IndexPairBonds } from '@molstar/model/formats/structure/property/bonds/index-pair';
 import { align } from '@molstar/model/model/sequence/alignment/alignment';
-import type { Model } from '@molstar/model/model/structure/model/model';
+import { Model } from '@molstar/model/model/structure/model/model';
 import type { StructureSequence } from '@molstar/model/model/structure/model/properties/sequence';
 import type { Structure } from '@molstar/model/model/structure/structure/structure';
 
@@ -97,8 +98,9 @@ function atomsOf(model: Model): string {
     }
     const bonds = IndexPairBonds.Provider.get(model)?.bonds;
     const pairs: string[] = [];
+    const { invertedIndex: atoms } = bonds ? Model.getInvertedAtomSourceIndex(model) : { invertedIndex: [] };
     for (let e = 0; bonds && e < bonds.a.length; e++) {
-      const [a, b] = [heavy[bonds.a[e]], heavy[bonds.b[e]]];
+      const [a, b] = [heavy[atoms[bonds.a[e]]], heavy[atoms[bonds.b[e]]]];
       if (a >= 0 && b > a) pairs.push(`${a}-${b}`);
     }
     Atoms.set(h, (hash = murmurHash3_128(`${words.join('\n')}\n${pairs.sort().join()}`, 42)));

@@ -1,5 +1,5 @@
 /**
- * Copyright (c) 2024-2026 mol* contributors, licensed under MIT, See LICENSE file for more info.
+ * Copyright (c) 2024-2027 mol* contributors, licensed under MIT, See LICENSE file for more info.
  *
  * @author Alexander Rose <alexander.rose@weirdbyte.de>
  * @author David Sehnal <david.sehnal@gmail.com>
@@ -21,7 +21,9 @@ import { EntityBuilder } from './common/entity.js';
 import { IndexPairBonds } from './property/bonds/index-pair.js';
 import { AtomPartialCharge } from './property/partial-charge.js';
 import { ModelSymmetry } from './property/symmetry.js';
+import { bondAtomRows } from './common/atom-rows.js';
 import { lammpsPeriodicBox } from './common/lammps-box.js';
+import { getCanonicalOrder } from './lammps-trajectory.js';
 import { getElementSymbolFromMass } from './common/element-mass.js';
 import { AtomicNumbers } from '@molstar/model/model/structure/model/properties/atomic';
 
@@ -38,8 +40,31 @@ function hasAtomicMasses(masses: NonNullable<LammpsDataFile['masses']>, unitsSty
   return false;
 }
 
+/**
+ * The file's atoms in id order, as the frames of a dump are (`getCanonicalOrder`): LAMMPS writes a data file's atoms as
+ * its processors have them, in any order.
+ */
+function getAtoms({ atoms }: LammpsDataFile): LammpsDataFile['atoms'] {
+  const order = getCanonicalOrder(atoms);
+  if (!order) return atoms;
+  const rows = new Int32Array(order.length);
+  for (let j = 0; j < order.length; j++) rows[order[j]] = j;
+  const ordered = (c: Column<number>) => Column.view(c, rows);
+  return {
+    count: atoms.count,
+    atomId: ordered(atoms.atomId),
+    moleculeId: ordered(atoms.moleculeId),
+    atomType: ordered(atoms.atomType),
+    charge: ordered(atoms.charge),
+    x: ordered(atoms.x),
+    y: ordered(atoms.y),
+    z: ordered(atoms.z),
+  };
+}
+
 async function getModels(mol: LammpsDataFile, ctx: RuntimeContext, unitsStyle: UnitStyle = 'real') {
-  const { atoms, bonds, masses } = mol;
+  const { bonds, masses } = mol;
+  const atoms = getAtoms(mol);
   const models: Model[] = [];
   const count = atoms.count;
   const scale = lammpsUnitStyles[unitsStyle].scale;
@@ -68,14 +93,7 @@ async function getModels(mol: LammpsDataFile, ctx: RuntimeContext, unitsStyle: U
     }
   }
 
-  // A LAMMPS `.data` file may list atoms in any order (rows are not necessarily sorted by atom
-  // id), while the Bonds section references atoms by id. Record each id's row so bonds connect
-  // the correct atoms. Atom ids are positive and, for a data file, on the order of 1..count, so
-  // an array indexed by id (with a -1 sentinel for holes) is smaller and faster than a Map; this
-  // deliberately assumes `maxId` stays close to `count` (true for a real data file).
-  let maxId = 0;
   for (let j = 0; j < count; j++) {
-    const atomId = atoms.atomId.value(j);
     const atomType = atoms.atomType.value(j);
     const elem = typeToElement[atomType];
     atom_types[j] = atomType.toString();
@@ -83,10 +101,7 @@ async function getModels(mol: LammpsDataFile, ctx: RuntimeContext, unitsStyle: U
     cx[j] = atoms.x.value(j) * scale;
     cy[j] = atoms.y.value(j) * scale;
     cz[j] = atoms.z.value(j) * scale;
-    if (atomId > maxId) maxId = atomId;
   }
-  const rowOfId = new Int32Array(maxId + 1).fill(-1);
-  for (let j = 0; j < count; j++) rowOfId[atoms.atomId.value(j)] = j;
 
   const MOL = Column.ofConst('MOL', count, Column.Schema.str);
   const asym_id = Column.ofLambda({
@@ -142,28 +157,10 @@ async function getModels(mol: LammpsDataFile, ctx: RuntimeContext, unitsStyle: U
   if (_models.frameCount > 0) {
     const first = _models.representative;
     if (bonds.count !== 0) {
-      // resolve bond atom ids to atom rows via `rowOfId`, dropping a bond that references an
-      // unknown atom id (past the table, or a -1 hole in the id range) rather than silently
-      // pointing it at row 0
-      const ia: number[] = [],
-        ib: number[] = [],
-        keys: number[] = [];
-      for (let i = 0; i < bonds.count; i++) {
-        const idA = bonds.atomIdA.value(i),
-          idB = bonds.atomIdB.value(i);
-        if (idA > maxId || idB > maxId) continue;
-        const a = rowOfId[idA],
-          b = rowOfId[idB];
-        if (a < 0 || b < 0) continue;
-        ia.push(a);
-        ib.push(b);
-        keys.push(bonds.bondId.value(i));
-      }
-      const indexA = Column.ofIntArray(new Int32Array(ia));
-      const indexB = Column.ofIntArray(new Int32Array(ib));
-      const key = Column.ofIntArray(new Int32Array(keys));
-      const order = Column.ofConst(1, ia.length, Column.Schema.int);
-      const flag = Column.ofConst(BondType.Flag.Covalent, ia.length, Column.Schema.int);
+      const { indexA, indexB, bonds: kept } = bondAtomRows(atoms.atomId, bonds.atomIdA, bonds.atomIdB);
+      const key = kept ? Column.view(bonds.bondId, kept) : bonds.bondId;
+      const order = Column.ofConst(1, indexA.rowCount, Column.Schema.int);
+      const flag = Column.ofConst(BondType.Flag.Covalent, indexA.rowCount, Column.Schema.int);
       const pairBonds = IndexPairBonds.fromData(
         { pairs: { key, indexA, indexB, order, flag }, count: atoms.count },
         { maxDistance: Infinity },
@@ -172,7 +169,7 @@ async function getModels(mol: LammpsDataFile, ctx: RuntimeContext, unitsStyle: U
     }
 
     AtomPartialCharge.Provider.set(first, {
-      data: atoms.charge,
+      data: Model.orderByAtoms(first, atoms.charge),
       type: 'NO_CHARGES',
     });
 
