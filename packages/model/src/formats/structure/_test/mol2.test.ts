@@ -1,5 +1,5 @@
 /**
- * Copyright (c) 2026 mol* contributors, licensed under MIT, See LICENSE file for more info.
+ * Copyright (c) 2026-2027 mol* contributors, licensed under MIT, See LICENSE file for more info.
  *
  * @author Alexander Rose <alexander.rose@weirdbyte.de>
  * @author David Sehnal <david.sehnal@gmail.com>
@@ -14,6 +14,7 @@ import { Vec3 } from '@molstar/core/math/linear-algebra/3d/vec3';
 import { getOperatorsForSetting, SettingsByNumber, trajectoryFromMol2 } from '../mol2.js';
 import { ModelSymmetry } from '../property/symmetry.js';
 import { IndexPairBonds } from '../property/bonds/index-pair.js';
+import { AtomPartialCharge } from '../property/partial-charge.js';
 
 // real CSD-derived CRYSIN record (spaceGroup 29, setting 5), taken from
 // src/mol-io/reader/_test/mol2.test.ts 'crysin' test fixture
@@ -255,5 +256,23 @@ describe('mol2 bonds', () => {
       if (a[i] < b[i]) pairs.push(`${names.value(a[i])}-${names.value(b[i])}:${edgeProps.order[i]}`);
     }
     expect(pairs.sort()).toEqual(['C1-C2:1', 'C1-N1:1', 'C2-O1:2']);
+  });
+});
+
+describe('mol2 charges', () => {
+  it('are of their own atoms where the file mixes molecules', async () => {
+    const atoms = ['C1 1 LIG', 'C1 2 SOL', 'C2 1 LIG', 'C2 2 SOL'].map((a, i) => {
+      const [name, id, molecule] = a.split(' ');
+      return `${i + 1} ${name} ${i} 0 0 C.3 ${id} ${molecule} 0.${i + 1}`;
+    });
+    const text = `@<TRIPOS>MOLECULE\nT\n4 0 2\nSMALL\nUSER_CHARGES\n\n@<TRIPOS>ATOM\n${atoms.join('\n')}\n@<TRIPOS>BOND\n`;
+    const parsed = await parseMol2(text, '').run();
+    if (parsed.isError) throw new Error(parsed.message);
+    const model = (await trajectoryFromMol2(parsed.result).run()).representative;
+    const { atomId, x } = model.atomicConformation;
+    const charges = AtomPartialCharge.Provider.get(model)!.data;
+    // the model has each molecule's atoms together
+    expect([...atomId.toArray()]).toEqual([1, 3, 2, 4]);
+    expect(Array.from(x, (_, i) => +charges.value(i).toFixed(3))).toEqual([0.1, 0.3, 0.2, 0.4]);
   });
 });

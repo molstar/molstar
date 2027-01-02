@@ -1,5 +1,5 @@
 /**
- * Copyright (c) 2019-2022 mol* contributors, licensed under MIT, See LICENSE file for more info.
+ * Copyright (c) 2019-2027 mol* contributors, licensed under MIT, See LICENSE file for more info.
  *
  * @author David Sehnal <david.sehnal@gmail.com>
  * @author Alexander Rose <alexander.rose@weirdbyte.de>
@@ -12,6 +12,7 @@ import { MoleculeType } from '@molstar/model/model/structure/model/types';
 import { type RuntimeContext, Task } from '@molstar/core/task';
 import { createModels } from './basic/parser.js';
 import { BasicSchema, createBasic } from './basic/schema.js';
+import { bondAtomRows } from './common/atom-rows.js';
 import { ComponentBuilder } from './common/component.js';
 import { EntityBuilder } from './common/entity.js';
 import type { ModelFormat } from '../format.js';
@@ -81,9 +82,9 @@ export async function getMolModels(mol: MolFile, format: ModelFormat<any> | unde
   const models = await createModels(basic, format ?? MolFormat.create(mol), ctx);
 
   if (models.frameCount > 0) {
-    const indexA = Column.ofIntArray(Column.mapToArray(bonds.atomIdxA, (x) => x - 1, Int32Array));
-    const indexB = Column.ofIntArray(Column.mapToArray(bonds.atomIdxB, (x) => x - 1, Int32Array));
-    const order = Column.asArrayColumn(bonds.order, Int32Array);
+    const ids = atoms.id ?? Column.range(1, atoms.count);
+    const { indexA, indexB, bonds: kept } = bondAtomRows(ids, bonds.atomIdxA, bonds.atomIdxB);
+    const order = Column.asArrayColumn(kept ? Column.view(bonds.order, kept) : bonds.order, Int32Array);
     const pairBonds = IndexPairBonds.fromData(
       { pairs: { indexA, indexB, order }, count: atoms.count },
       { maxDistance: Infinity },

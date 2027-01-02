@@ -16,3 +16,4 @@ edited afterwards. The work folder stays in `execution/` after its close.
 | Work | Record |
 |---|---|
 | slice-1 | [2026-12-12-retargeted-pages.md](slice-1/2026-12-12-retargeted-pages.md) |
+| slice-3 | [atoms-by-row.md](slice-3/atoms-by-row.md) |

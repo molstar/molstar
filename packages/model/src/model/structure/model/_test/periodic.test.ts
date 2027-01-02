@@ -1,7 +1,8 @@
 /**
- * Copyright (c) 2026 mol* contributors, licensed under MIT, See LICENSE file for more info.
+ * Copyright (c) 2026-2027 mol* contributors, licensed under MIT, See LICENSE file for more info.
  *
  * @author David Sehnal <david.sehnal@gmail.com>
+ * @author Alexander Rose <alexander.rose@weirdbyte.de>
  */
 
 import fs from 'node:fs';
@@ -152,7 +153,7 @@ describe('ModelPeriodicity', () => {
     });
     const box = Model.PeriodicBox.get(frame)!;
     const fromBonds = ModelPeriodicity.applyWhole(
-      ModelPeriodicity.planFromBonds(bonds, frame.atomicHierarchy.atoms._rowCount),
+      ModelPeriodicity.planFromBonds(bonds, frame),
       box,
       frame.atomicConformation,
     );

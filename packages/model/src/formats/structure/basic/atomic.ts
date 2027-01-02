@@ -1,5 +1,5 @@
 /**
- * Copyright (c) 2017-2026 mol* contributors, licensed under MIT, See LICENSE file for more info.
+ * Copyright (c) 2017-2027 mol* contributors, licensed under MIT, See LICENSE file for more info.
  *
  * @author David Sehnal <david.sehnal@gmail.com>
  * @author Alexander Rose <alexander.rose@weirdbyte.de>
@@ -177,8 +177,24 @@ function getConformation(atom_site: AtomSite): AtomicConformation {
 
 function isHierarchyDataEqual(a: AtomicData, b: AtomicData) {
   return (
-    Table.areEqual(a.chains, b.chains) && Table.areEqual(a.residues, b.residues) && Table.areEqual(a.atoms, b.atoms)
+    Table.areEqual(a.chains, b.chains) &&
+    Table.areEqual(a.residues, b.residues) &&
+    Table.areEqual(a.atoms, b.atoms) &&
+    areRowsEqual(a.atomSourceIndex, b.atomSourceIndex)
   );
+}
+
+/**
+ * Whether the atoms of two models are at the same rows of each (`Model.getAtomRows`): with the hierarchy the second has
+ * the first's rows, and by them the coordinates of its frames.
+ */
+function areRowsEqual(a: Column<number>, b: Column<number>) {
+  const x = a.toArray({ array: Int32Array });
+  const y = b.toArray({ array: Int32Array });
+  // one model's rows are after the other's in the file
+  const distance = y[0] - x[0];
+  for (let i = 1, il = x.length; i < il; i++) if (y[i] - x[i] !== distance) return false;
+  return true;
 }
 
 function createChainOperatorMappingAndSubstituteNames(hierarchy: AtomicData, format: ModelFormat) {

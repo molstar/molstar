@@ -28,7 +28,7 @@ import { Task } from '@molstar/core/task';
 import { IndexPairBonds } from '@molstar/model/formats/structure/property/bonds/index-pair';
 import { createModels } from '@molstar/model/formats/structure/basic/parser';
 import { MmcifFormat } from '@molstar/model/formats/structure/mmcif-format';
-import type { ChainIndex, ElementIndex } from './indexing.js';
+import type { AtomRow, ChainIndex, ElementIndex } from './indexing.js';
 import type { SymmetryOperator } from '@molstar/core/math/geometry';
 import { ModelSymmetry } from '@molstar/model/formats/structure/property/symmetry';
 import { Column } from '@molstar/core/data/db';
@@ -123,7 +123,7 @@ export namespace Model {
     const trajectory: Model[] = [];
     const { frames } = coordinates;
 
-    const srcIndexArray = getSourceIndexArray(model);
+    const ordering = getFrameOrdering(model);
     const coarseGrained = isCoarseGrained(model);
     const elementCount = model.atomicHierarchy.atoms._rowCount;
     // fall back to the symmetry of the model if a frame has no cell
@@ -166,13 +166,13 @@ export namespace Model {
 
       TrajectoryInfo.set(m, { index: i, size: frames.length });
       FrameTime.set(m, { ...f.time, ...(f.step !== undefined ? { step: f.step } : {}) });
-      if (f.velocities) Velocities.set(m, orderedWhenAsked(f.velocities, srcIndexArray));
-      if (f.forces) Forces.set(m, orderedWhenAsked(f.forces, srcIndexArray));
+      if (f.velocities) Velocities.set(m, orderedWhenAsked(f.velocities, ordering));
+      if (f.forces) Forces.set(m, orderedWhenAsked(f.forces, ordering));
       CoarseGrained.set(m, coarseGrained);
 
       trajectory.push(m);
     }
-    return { trajectory, srcIndexArray };
+    return trajectory;
   }
 
   /** A frame's vectors in the model's order of atoms, made when first asked: a copy only where the file's differs. */
@@ -188,20 +188,47 @@ export namespace Model {
       ) as unknown as T);
   }
 
-  function getSourceIndexArray(model: Model): ArrayLike<number> | undefined {
-    const srcIndex = model.atomicHierarchy.atomSourceIndex;
-    let srcIndexArray: ArrayLike<number> | undefined = undefined;
-    if ('__srcIndexArray__' in model._staticPropertyData) {
-      srcIndexArray = model._staticPropertyData.__srcIndexArray__;
-    } else {
-      srcIndexArray = Column.isIdentity(srcIndex) ? void 0 : srcIndex.toArray({ array: Int32Array });
-      model._staticPropertyData.__srcIndexArray__ = srcIndexArray;
+  const AtomRowsProp = '__AtomRows__';
+  /**
+   * Each atom's row among those of its model in the file, from 0 (cached): what frames of coordinates and
+   * `IndexPairBonds` number atoms by. `atomSourceIndex` is the row in the whole file, after those of the models before.
+   */
+  export function getAtomRows(model: Model): { isIdentity: boolean; rows: ArrayLike<AtomRow> } {
+    const cached = model._staticPropertyData[AtomRowsProp];
+    if (cached) return cached;
+    const source = model.atomicHierarchy.atomSourceIndex.toArray({ array: Int32Array });
+    // a model's rows follow each other in the file (`sortAtomSite`)
+    let first = source.length > 0 ? source[0] : 0;
+    for (let i = 1, il = source.length; i < il; i++) if (source[i] < first) first = source[i];
+    let rows = source;
+    if (first !== 0) {
+      // a loop: `Int32Array.from` with a function is some fifty times slower
+      const own = new Int32Array(source.length);
+      for (let i = 0, il = own.length; i < il; i++) own[i] = source[i] - first;
+      rows = own as ArrayLike<number> as typeof source;
     }
-    return srcIndexArray;
+    let isIdentity = true;
+    for (let i = 0, il = rows.length; i < il && isIdentity; i++) isIdentity = rows[i] === i;
+    return (model._staticPropertyData[AtomRowsProp] = {
+      isIdentity,
+      rows: rows as ArrayLike<number> as ArrayLike<AtomRow>,
+    });
+  }
+
+  /** What a file gives for each row of the model (`getAtomRows`), in the model's order of atoms. */
+  export function orderByAtoms<T>(model: Model, values: Column<T>): Column<T> {
+    const { isIdentity, rows } = getAtomRows(model);
+    return isIdentity ? values : Column.view(values, rows);
+  }
+
+  /** The order of a frame's atoms as the model has them; none where it is the file's. */
+  function getFrameOrdering(model: Model): ArrayLike<number> | undefined {
+    const { isIdentity, rows } = getAtomRows(model);
+    return isIdentity ? undefined : rows;
   }
 
   export function trajectoryFromModelAndCoordinates(model: Model, coordinates: Coordinates): Trajectory {
-    return new ArrayTrajectory(_trajectoryFromModelAndCoordinates(model, coordinates).trajectory);
+    return new ArrayTrajectory(_trajectoryFromModelAndCoordinates(model, coordinates));
   }
 
   export function trajectoryFromTopologyAndCoordinates(topology: Topology, coordinates: Coordinates): Task<Trajectory> {
@@ -209,7 +236,7 @@ export namespace Model {
       const models = await createModels(topology.basic, topology.sourceData, ctx);
       if (models.frameCount === 0) throw new Error('found no model');
       const model = models.representative;
-      const { trajectory } = _trajectoryFromModelAndCoordinates(model, coordinates);
+      const trajectory = _trajectoryFromModelAndCoordinates(model, coordinates);
 
       const coarseGrained = isCoarseGrained(model);
       const bondData = { pairs: topology.bonds, count: model.atomicHierarchy.atoms._rowCount };
@@ -236,7 +263,7 @@ export namespace Model {
         occupancy: model.atomicConformation.occupancy,
         B_iso_or_equiv: model.atomicConformation.B_iso_or_equiv,
       },
-      getSourceIndexArray(model),
+      getFrameOrdering(model),
     );
   }
 
@@ -262,26 +289,19 @@ export namespace Model {
     return radii;
   }
 
-  function invertIndex(xs: Column<number>) {
-    const invertedIndex = new Int32Array(xs.rowCount);
-    let isIdentity = true;
-    for (let i = 0, _i = xs.rowCount; i < _i; i++) {
-      const x = xs.value(i);
-      if (x !== i) isIdentity = false;
-      invertedIndex[x] = i;
-    }
-    return { isIdentity, invertedIndex: invertedIndex as unknown as ArrayLike<ElementIndex> };
-  }
-
   const InvertedAtomSrcIndexProp = '__InvertedAtomSrcIndex__';
+  /** The atom at each row of the model (`getAtomRows`, cached). */
   export function getInvertedAtomSourceIndex(model: Model): {
     isIdentity: boolean;
     invertedIndex: ArrayLike<ElementIndex>;
   } {
-    if (model._staticPropertyData[InvertedAtomSrcIndexProp]) return model._staticPropertyData[InvertedAtomSrcIndexProp];
-    const index = invertIndex(model.atomicHierarchy.atomSourceIndex);
-    model._staticPropertyData[InvertedAtomSrcIndexProp] = index;
-    return index;
+    const cached = model._staticPropertyData[InvertedAtomSrcIndexProp];
+    if (cached) return cached;
+    const { isIdentity, rows } = getAtomRows(model);
+    const atoms = new Int32Array(rows.length);
+    for (let i = 0, il = rows.length; i < il; i++) atoms[rows[i]] = i;
+    const invertedIndex = atoms as unknown as ArrayLike<ElementIndex>;
+    return (model._staticPropertyData[InvertedAtomSrcIndexProp] = { isIdentity, invertedIndex });
   }
 
   const TrajectoryInfoProp = '__TrajectoryInfo__';

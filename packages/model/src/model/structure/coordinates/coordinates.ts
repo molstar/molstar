@@ -1,5 +1,5 @@
 /**
- * Copyright (c) 2019-2026 mol* contributors, licensed under MIT, See LICENSE file for more info.
+ * Copyright (c) 2019-2027 mol* contributors, licensed under MIT, See LICENSE file for more info.
  *
  * @author Alexander Rose <alexander.rose@weirdbyte.de>
  * @author David Sehnal <david.sehnal@gmail.com>
@@ -136,9 +136,9 @@ namespace Coordinates {
           y = getOrderedCoords(y, ordering);
           z = getOrderedCoords(z, ordering);
         } else if (!arrayEqual(frame.xyzOrdering.index! as any, ordering as any)) {
-          x = getSourceOrderedCoords(x, frame.xyzOrdering.index!, ordering);
-          y = getSourceOrderedCoords(y, frame.xyzOrdering.index!, ordering);
-          z = getSourceOrderedCoords(z, frame.xyzOrdering.index!, ordering);
+          x = getReorderedCoords(x, frame.xyzOrdering.index!, ordering);
+          y = getReorderedCoords(y, frame.xyzOrdering.index!, ordering);
+          z = getReorderedCoords(z, frame.xyzOrdering.index!, ordering);
         }
       } else if (!frame.xyzOrdering.isIdentity) {
         x = getInvertedCoords(x, frame.xyzOrdering.index!);
@@ -156,9 +156,9 @@ namespace Coordinates {
         // is current ordering is not the same as requested?
         //   => copy the conformations into a new array
         if (!arrayEqual(frame.xyzOrdering.index! as any, ordering as any)) {
-          x = getSourceOrderedCoords(x, frame.xyzOrdering.index!, ordering);
-          y = getSourceOrderedCoords(y, frame.xyzOrdering.index!, ordering);
-          z = getSourceOrderedCoords(z, frame.xyzOrdering.index!, ordering);
+          x = getReorderedCoords(x, frame.xyzOrdering.index!, ordering);
+          y = getReorderedCoords(y, frame.xyzOrdering.index!, ordering);
+          z = getReorderedCoords(z, frame.xyzOrdering.index!, ordering);
         }
       }
     }
@@ -191,17 +191,12 @@ namespace Coordinates {
     }
   }
 
-  function getSourceOrderedCoords(xs: ArrayLike<number>, srcIndex: ArrayLike<number>, index: ArrayLike<number>) {
-    const ret = new Float32Array(xs.length);
-
-    for (let i = 0, _i = xs.length; i < _i; i++) {
-      ret[i] = xs[srcIndex[index[i]]];
-    }
-
-    return ret;
+  /** A copy in the order `to` gives, of values in the order `from` gave them. */
+  function getReorderedCoords(xs: ArrayLike<number>, from: ArrayLike<number>, to: ArrayLike<number>) {
+    return getOrderedCoords(getInvertedCoords(xs, from), to);
   }
 
-  /** A copy of values per atom of the file in the order `index` gives (`atomSourceIndex`). */
+  /** A copy of values per atom of the file in the order `index` gives (`Model.getAtomRows`). */
   export function getOrderedCoords(xs: ArrayLike<number>, index: ArrayLike<number>) {
     const ret = new Float32Array(xs.length);
 

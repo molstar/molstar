@@ -1,5 +1,5 @@
 /**
- * Copyright (c) 2020-2026 mol* contributors, licensed under MIT, See LICENSE file for more info.
+ * Copyright (c) 2020-2027 mol* contributors, licensed under MIT, See LICENSE file for more info.
  *
  * @author Alexander Rose <alexander.rose@weirdbyte.de>
  * @author David Sehnal <david.sehnal@gmail.com>
@@ -11,6 +11,7 @@ import { MoleculeType, BondType } from '@molstar/model/model/structure/model/typ
 import { type RuntimeContext, Task } from '@molstar/core/task';
 import { createModels } from './basic/parser.js';
 import { BasicSchema, createBasic } from './basic/schema.js';
+import { atomRowsById } from './common/atom-rows.js';
 import { ComponentBuilder } from './common/component.js';
 import { EntityBuilder } from './common/entity.js';
 import type { ModelFormat } from '../format.js';
@@ -184,11 +185,7 @@ async function getModels(db: CifCore_Database, format: CifCoreFormat, ctx: Runti
 
     const bondCount = db.geom_bond._rowCount;
     if (bondCount > 0) {
-      const labelIndexMap: { [label: string]: number } = {};
-      const { label } = db.atom_site;
-      for (let i = 0, il = label.rowCount; i < il; ++i) {
-        labelIndexMap[label.value(i)] = i;
-      }
+      const rowOf = atomRowsById(db.atom_site.label);
 
       const bond_type = format.data.frame.categories.ccdc_geom_bond_type?.getField('');
 
@@ -203,8 +200,10 @@ async function getModels(db: CifCore_Database, format: CifCoreFormat, ctx: Runti
 
       const { atom_site_label_1, atom_site_label_2, valence, distance } = db.geom_bond;
       for (let i = 0; i < bondCount; ++i) {
-        const iA = labelIndexMap[atom_site_label_1.value(i)];
-        const iB = labelIndexMap[atom_site_label_2.value(i)];
+        const iA = rowOf(atom_site_label_1.value(i));
+        const iB = rowOf(atom_site_label_2.value(i));
+        // a file may list bonds to atoms it does not give
+        if (iA === undefined || iB === undefined) continue;
         const id = iA < iB ? cantorPairing(iA, iB) : cantorPairing(iB, iA);
         if (included.has(id)) continue;
         included.add(id);
