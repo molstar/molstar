@@ -1,9 +1,10 @@
 /**
- * Copyright (c) 2021-2026 mol* contributors, licensed under MIT, See LICENSE file for more info.
+ * Copyright (c) 2021-2027 mol* contributors, licensed under MIT, See LICENSE file for more info.
  *
  * @author Jason Pattle <jpattle@exscientia.co.uk>
  * @author Panagiotis Tourlas <panagiot_tourlov@hotmail.com>
  * @author David Sehnal <david.sehnal@gmail.com>
+ * @author Alexander Rose <alexander.rose@weirdbyte.de>
  */
 
 import { Column } from '@molstar/core/data/db';
@@ -39,6 +40,7 @@ export function handleCountsV3(tokenizer: Tokenizer): { atomCount: number; bondC
 }
 
 export function handleAtomsV3(tokenizer: Tokenizer, atomCount: number): MolFile['atoms'] {
+  const id = TokenBuilder.create(tokenizer.data, atomCount * 2);
   const x = TokenBuilder.create(tokenizer.data, atomCount * 2);
   const y = TokenBuilder.create(tokenizer.data, atomCount * 2);
   const z = TokenBuilder.create(tokenizer.data, atomCount * 2);
@@ -48,9 +50,9 @@ export function handleAtomsV3(tokenizer: Tokenizer, atomCount: number): MolFile[
     Tokenizer.markLine(tokenizer);
     skipSingleValue(tokenizer); // M
     skipSingleValue(tokenizer); // V30
-    skipSingleValue(tokenizer); // Index
 
     const { position } = tokenizer;
+    addSingleValue(tokenizer, id);
     addSingleValue(tokenizer, type_symbol);
     addSingleValue(tokenizer, x);
     addSingleValue(tokenizer, y);
@@ -62,6 +64,7 @@ export function handleAtomsV3(tokenizer: Tokenizer, atomCount: number): MolFile[
 
   return {
     count: atomCount,
+    id: TokenColumn(id)(Column.Schema.int),
     x: TokenColumn(x)(Column.Schema.float),
     y: TokenColumn(y)(Column.Schema.float),
     z: TokenColumn(z)(Column.Schema.float),

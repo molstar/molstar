@@ -1,5 +1,5 @@
 /**
- * Copyright (c) 2019-2025 mol* contributors, licensed under MIT, See LICENSE file for more info.
+ * Copyright (c) 2019-2027 mol* contributors, licensed under MIT, See LICENSE file for more info.
  *
  * @author Alexander Rose <alexander.rose@weirdbyte.de>
  * @author Kim Juho <juho_kim@outlook.com>
@@ -38,6 +38,7 @@ export function getAnisotropicTemplate(data: StringLike, count: number) {
     pdbx_auth_comp_id: ts(),
     pdbx_auth_asym_id: ts(),
     pdbx_auth_atom_id: ts(),
+    pdbx_PDB_model_num: str(),
   };
 }
 
@@ -71,6 +72,8 @@ export function getAnisotropic(sites: AnisotropicTemplate): {
   (fields as any)['U[1][2]'] = CifField.ofNumbers(sites['U[1][2]']);
   (fields as any)['U[1][3]'] = CifField.ofNumbers(sites['U[1][3]']);
   (fields as any)['U[2][3]'] = CifField.ofNumbers(sites['U[2][3]']);
+  // not a column of mmCIF, whose atom ids are of the whole file: the serials start again in each model (`mmcif.ts`)
+  (fields as any)['pdbx_PDB_model_num'] = CifField.ofStrings(sites.pdbx_PDB_model_num);
 
   return fields;
 }
@@ -85,6 +88,7 @@ export function addAnisotropic(sites: AnisotropicTemplate, model: string, data: 
   // 7 - 11       Integer       serial         Atom serial number.
   Tokenizer.trim(data, s + 6, s + 11);
   sites.id[sites.index] = str.substring(data.tokenStart, data.tokenEnd);
+  sites.pdbx_PDB_model_num[sites.index] = model;
 
   // 13 - 16       Atom          name           Atom name.
   TokenBuilder.addToken(sites.pdbx_auth_atom_id, Tokenizer.trim(data, s + 12, s + 16));

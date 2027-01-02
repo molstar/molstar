@@ -1,5 +1,5 @@
 /**
- * Copyright (c) 2019-2026 Mol* contributors, licensed under MIT, See LICENSE file for more info.
+ * Copyright (c) 2019-2027 Mol* contributors, licensed under MIT, See LICENSE file for more info.
  *
  * @author Alexander Rose <alexander.rose@weirdbyte.de>
  * @author David Sehnal <david.sehnal@gmail.com>
@@ -10,7 +10,7 @@ import { IntAdjacencyGraph } from '@molstar/core/math/graph';
 import type { Column } from '@molstar/core/data/db';
 import { FormatPropertyProvider } from '../../common/property.js';
 import { BondType } from '@molstar/model/model/structure/model/types';
-import type { ElementIndex, Model } from '@molstar/model/model/structure';
+import type { AtomRow, Model } from '@molstar/model/model/structure';
 
 export type IndexPairsProps = {
   readonly key: ArrayLike<number>;
@@ -20,8 +20,9 @@ export type IndexPairsProps = {
   readonly distance: ArrayLike<number>;
   readonly flag: ArrayLike<BondType.Flag>;
 };
-export type IndexPairs = IntAdjacencyGraph<ElementIndex, IndexPairsProps>;
+export type IndexPairs = IntAdjacencyGraph<AtomRow, IndexPairsProps>;
 export type IndexPairBonds = {
+  /** Of atoms by their rows in the model (`Model.getAtomRows`), not their places in its hierarchy */
   bonds: IndexPairs;
   /** Distance in Angstrom. If negative, element-based threshold is used. */
   maxDistance: number;
@@ -34,8 +35,8 @@ export type IndexPairBonds = {
 };
 
 function getGraph(
-  indexA: ArrayLike<ElementIndex>,
-  indexB: ArrayLike<ElementIndex>,
+  indexA: ArrayLike<AtomRow>,
+  indexB: ArrayLike<AtomRow>,
   props: Partial<IndexPairsProps>,
   count: number,
 ): IndexPairs {
@@ -78,6 +79,7 @@ export namespace IndexPairBonds {
    */
   export type Data = {
     pairs: {
+      /** By rows in the model, from 0 (`Model.getAtomRows`) */
       indexA: Column<number>;
       indexB: Column<number>;
       key?: Column<number>;
@@ -127,8 +129,8 @@ export namespace IndexPairBonds {
   export function fromData(data: Data, props: Partial<Props> = {}): IndexPairBonds {
     const p = { ...DefaultProps, ...props };
     const { pairs, count } = data;
-    const indexA = pairs.indexA.toArray() as ArrayLike<ElementIndex>;
-    const indexB = pairs.indexB.toArray() as ArrayLike<ElementIndex>;
+    const indexA = pairs.indexA.toArray() as ArrayLike<AtomRow>;
+    const indexB = pairs.indexB.toArray() as ArrayLike<AtomRow>;
     const key = pairs.key && pairs.key.toArray();
     const operatorA = pairs.operatorA && pairs.operatorA.toArray();
     const operatorB = pairs.operatorB && pairs.operatorB.toArray();
@@ -170,11 +172,14 @@ export namespace IndexPairBonds {
     };
   }
 
-  /** Like `getEdgeIndex` but taking `edgeProps.operatorA` and `edgeProps.operatorB` into account */
+  /**
+   * Like `getEdgeIndex` but taking `edgeProps.operatorA` and `edgeProps.operatorB` into account. `i` and `j` are rows of
+   * the model (`Model.getAtomRows`), as all of the bonds' atoms.
+   */
   export function getEdgeIndexForOperators(
     bonds: IndexPairs,
-    i: ElementIndex,
-    j: ElementIndex,
+    i: AtomRow,
+    j: AtomRow,
     opI: number,
     opJ: number,
   ): number {

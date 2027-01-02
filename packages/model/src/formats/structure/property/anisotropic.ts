@@ -1,5 +1,5 @@
 /**
- * Copyright (c) 2019-2026 mol* contributors, licensed under MIT, See LICENSE file for more info.
+ * Copyright (c) 2019-2027 mol* contributors, licensed under MIT, See LICENSE file for more info.
  *
  * @author Alexander Rose <alexander.rose@weirdbyte.de>
  * @author David Sehnal <david.sehnal@gmail.com>
@@ -54,7 +54,12 @@ namespace AtomSiteAnisotrop {
    */
   export const Provider = FormatPropertyProvider.create<AtomSiteAnisotrop>(Descriptor, { asDynamic: true });
 
-  export function getElementToAnsiotrop(atomId: Column<number>, ansioId: Column<number>) {
+  /** `isOfModel`: whether a row is the model's, where the ids of a file's models are the same */
+  export function getElementToAnsiotrop(
+    atomId: Column<number>,
+    ansioId: Column<number>,
+    isOfModel?: (row: number) => boolean,
+  ) {
     // a map, not an array indexed by id: ids are any numbers, not 0..N-1 (perf-audit-2 04/B3)
     const atomIdToElement = new Map<number, number>();
     for (let i = 0, il = atomId.rowCount; i < il; i++) {
@@ -64,6 +69,7 @@ namespace AtomSiteAnisotrop {
     const elementToAnsiotrop = new Int32Array(atomId.rowCount);
     elementToAnsiotrop.fill(-1);
     for (let i = 0, il = ansioId.rowCount; i < il; ++i) {
+      if (isOfModel && !isOfModel(i)) continue;
       const ei = atomIdToElement.get(ansioId.value(i));
       if (ei !== undefined) elementToAnsiotrop[ei] = i;
     }

@@ -1,5 +1,5 @@
 /**
- * Copyright (c) 2017-2026 mol* contributors, licensed under MIT, See LICENSE file for more info.
+ * Copyright (c) 2017-2027 mol* contributors, licensed under MIT, See LICENSE file for more info.
  *
  * @author David Sehnal <david.sehnal@gmail.com>
  * @author Alexander Rose <alexander.rose@weirdbyte.de>
@@ -12,6 +12,7 @@ import type { ModelFormat } from '../format.js';
 import { MmcifFormat } from './mmcif-format.js';
 import { type CifFrame, CIF, type CifFile } from '@molstar/io/reader/cif';
 import { createModels } from './basic/parser.js';
+import { atomRowsById } from './common/atom-rows.js';
 import { ModelSymmetry } from './property/symmetry.js';
 import { ModelSecondaryStructure } from './property/secondary-structure.js';
 import { Column, Table } from '@molstar/core/data/db';
@@ -45,11 +46,16 @@ ModelSecondaryStructure.Provider.formatRegistry.add('mmCIF', secondaryStructureF
 
 function atomSiteAnisotropFromMmcif(model: Model) {
   if (!MmcifFormat.is(model.sourceData)) return;
-  const { atom_site_anisotrop } = model.sourceData.data.db;
+  const { db, frame } = model.sourceData.data;
+  const { atom_site_anisotrop } = db;
   const data = Table.ofColumns(AtomSiteAnisotrop.Schema, atom_site_anisotrop);
+  // a PDB file's, whose models have the same serials
+  const modelNum = frame.categories['atom_site_anisotrop']?.getField('pdbx_PDB_model_num');
+  const num = Model.getNumInFile(model);
   const elementToAnsiotrop = AtomSiteAnisotrop.getElementToAnsiotrop(
     model.atomicConformation.atomId,
     atom_site_anisotrop.id,
+    modelNum && ((row) => modelNum.int(row) === num),
   );
   return { data, elementToAnsiotrop };
 }
@@ -99,12 +105,7 @@ function indexPairBondsFromMolstarBondSite(model: Model) {
 
   if (entries._rowCount === 0) return;
 
-  const idToIndex = new Map<number, number>();
-
-  const { atomId } = model.atomicConformation;
-  for (let i = 0; i < atomId.rowCount; i++) {
-    idToIndex.set(atomId.value(i), i);
-  }
+  const rowOf = atomRowsById(model.atomicConformation.atomId, Model.getAtomRows(model).rows);
 
   const indexA: number[] = [];
   const indexB: number[] = [];
@@ -114,8 +115,8 @@ function indexPairBondsFromMolstarBondSite(model: Model) {
   const { atom_id_1, atom_id_2, value_order, type_id } = entries;
   for (let i = 0; i < entries._rowCount; i++) {
     // in a multi-model file the rows of the other models name atoms this model does not have
-    const a = idToIndex.get(atom_id_1.value(i));
-    const b = idToIndex.get(atom_id_2.value(i));
+    const a = rowOf(atom_id_1.value(i));
+    const b = rowOf(atom_id_2.value(i));
     if (a === undefined || b === undefined) continue;
     indexA.push(a);
     indexB.push(b);

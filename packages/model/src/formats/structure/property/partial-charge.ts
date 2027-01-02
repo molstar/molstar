@@ -1,5 +1,5 @@
 /**
- * Copyright (c) 2020 mol* contributors, licensed under MIT, See LICENSE file for more info.
+ * Copyright (c) 2020-2027 mol* contributors, licensed under MIT, See LICENSE file for more info.
  *
  * @author Alexander Rose <alexander.rose@weirdbyte.de>
  */
@@ -11,6 +11,7 @@ import { FormatPropertyProvider } from '../common/property.js';
 export { AtomPartialCharge };
 
 interface AtomPartialCharge {
+  /** By the model's atoms, not by their rows in the file (`Model.getAtomRows`) */
   data: Column<number>;
   type?: string;
 }
@@ -20,5 +21,5 @@ namespace AtomPartialCharge {
     name: 'atom_partial_charge',
   };
 
-  export const Provider = FormatPropertyProvider.create<AtomPartialCharge>(Descriptor);
+  export const Provider = FormatPropertyProvider.create<AtomPartialCharge>(Descriptor, { perModel: true });
 }

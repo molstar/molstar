@@ -28,13 +28,10 @@ decided or fixed. Spec: [\_spec](_spec/README.md).
 - `Structure.instances` keeps a unit, with its id, at an identity transform and numbers the other copies above the
   units' ids; without an identity no copy keeps its parent's id, which children and loci assume (README invariant 3):
   loci of the parent remap to no copy. Reached from the plugin (`hierarchy.ts`).
-- `Model.getInvertedAtomSourceIndex` (`invertIndex`) sizes its array by the model's atom count but indexes it by
-  `atomSourceIndex`, which holds absolute rows of the file's `atom_site` (`sortAtomSite`): for the second and later
-  models of a file whose hierarchies differ, the writes fall past the end and the inverted index is zeros. Consumers:
-  index-pair inter-unit bonds (`inter-compute.ts`). Which index space `IndexPairBonds` uses (source rows of the file, of
-  the model, or element indices for `molstar_bond_site`) has to be settled first.
-- `Model.trajectoryFromModelAndCoordinates` reads a frame by the same absolute rows (`getSourceIndexArray`): over the
-  second or a later model of a file whose hierarchies differ every position is NaN, and nothing is drawn.
+- `molstar_bond_site` has no model number: where atom ids start again in each model, a model also gets the bonds listed
+  for the others (`indexPairBondsFromMolstarBondSite` goes by id). Needs a column in the format.
+- `atomSourceIndex` of a later model with the first's atoms is the first's (it is in the shared hierarchy), so a
+  selection by `atom_index` or MolScript's `source-index` names the same rows in every model, not those of the file.
 
 ## Particle lists
 

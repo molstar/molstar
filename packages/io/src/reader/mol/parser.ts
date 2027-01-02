@@ -1,9 +1,10 @@
 /**
- * Copyright (c) 2020-2026 mol* contributors, licensed under MIT, See LICENSE file for more info.
+ * Copyright (c) 2020-2027 mol* contributors, licensed under MIT, See LICENSE file for more info.
  *
  * @author David Sehnal <david.sehnal@gmail.com>
  * @author Panagiotis Tourlas <panagiot_tourlov@hotmail.com>
  * @author SuhrudhC <152193534+SuhrudhC@users.noreply.github.com>
+ * @author Alexander Rose <alexander.rose@weirdbyte.de>
  */
 
 import { Column } from '@molstar/core/data/db';
@@ -30,6 +31,8 @@ export interface MolFile {
     readonly z: Column<number>;
     readonly type_symbol: Column<string>;
     readonly formal_charge: Column<number>;
+    /** By which bonds name the atoms of a V3000 file, in any order and with gaps; else they do by the row, from 1 */
+    readonly id?: Column<number>;
   };
   readonly bonds: {
     readonly count: number;

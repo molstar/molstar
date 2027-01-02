@@ -1,5 +1,5 @@
 /**
- * Copyright (c) 2020-2026 mol* contributors, licensed under MIT, See LICENSE file for more info.
+ * Copyright (c) 2020-2027 mol* contributors, licensed under MIT, See LICENSE file for more info.
  *
  * @author Alexander Rose <alexander.rose@weirdbyte.de>
  * @author David Sehnal <david.sehnal@gmail.com>
@@ -8,6 +8,7 @@
 import type { Model } from '@molstar/model/model/structure';
 import type { ModelFormat } from '../../format.js';
 import type { CustomPropertyDescriptor } from '@molstar/model/model/custom-property';
+import { CustomModelProperty } from '../../../props/common/custom-model-property.js';
 
 class FormatRegistry<T> {
   private map = new Map<ModelFormat['kind'], (model: Model) => T | undefined>();
@@ -48,11 +49,24 @@ interface FormatPropertyProvider<T> {
 namespace FormatPropertyProvider {
   export function create<T>(
     descriptor: CustomPropertyDescriptor,
-    options?: { asDynamic?: boolean; cachePerFormat?: boolean },
+    options?: {
+      /** Of a model or a frame alone; else of the models of a topology */
+      asDynamic?: boolean;
+      /** Of a model of a file and the frames that move it (properties.md §1) */
+      perModel?: boolean;
+      cachePerFormat?: boolean;
+    },
   ): FormatPropertyProvider<T> {
     const { name } = descriptor;
     const formatRegistry = new FormatRegistry<T>();
     const formatCache = new WeakMap<ModelFormat, T | undefined>();
+
+    const storeOf = (model: Model): { [name: string]: any } =>
+      options?.asDynamic
+        ? model._dynamicPropertyData
+        : options?.perModel
+          ? CustomModelProperty.perModelData(model)
+          : model._staticPropertyData;
 
     function obtainValue(model: Model, obtain: (model: Model) => T | undefined) {
       if (!options?.cachePerFormat) return obtain(model);
@@ -68,7 +82,7 @@ namespace FormatPropertyProvider {
         return formatRegistry.isApplicable(model);
       },
       get(model: Model): T | undefined {
-        const store = options?.asDynamic ? model._dynamicPropertyData : model._staticPropertyData;
+        const store = storeOf(model);
 
         // Presence in the store, not `customProperties`: models with the topology of the previous one share its
         // `customProperties` and static data, but each has its own dynamic data, so `has(descriptor)` would hide the
@@ -83,18 +97,10 @@ namespace FormatPropertyProvider {
         return store[name];
       },
       set(model: Model, value: T) {
-        if (options?.asDynamic) {
-          model._dynamicPropertyData[name] = value;
-        } else {
-          model._staticPropertyData[name] = value;
-        }
+        storeOf(model)[name] = value;
       },
       delete(model: Model) {
-        if (options?.asDynamic) {
-          delete model._dynamicPropertyData[name];
-        } else {
-          delete model._staticPropertyData[name];
-        }
+        delete storeOf(model)[name];
       },
     };
   }
