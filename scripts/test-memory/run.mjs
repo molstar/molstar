@@ -1,7 +1,8 @@
 /**
- * Copyright (c) 2026 mol* contributors, licensed under MIT, See LICENSE file for more info.
+ * Copyright (c) 2026-2027 mol* contributors, licensed under MIT, See LICENSE file for more info.
  *
  * @author David Sehnal <david.sehnal@gmail.com>
+ * @author Alexander Rose <alexander.rose@weirdbyte.de>
  */
 
 // The tests' memory, as the OS sees it and per file: runs `vitest run` with the recorder (`record.mjs`) and samples the
@@ -40,10 +41,11 @@ const keep = value('--log');
 
 const log = path.join(os.tmpdir(), `molstar-test-memory-${process.pid}.jsonl`);
 fs.rmSync(log, { force: true });
-const bin = path.join(root, 'node_modules/.bin', process.platform === 'win32' ? 'vitest.cmd' : 'vitest');
+// its entry by this Node, not `.bin`'s script: on Windows that is a `.cmd`, which `spawn` refuses without a shell
+const bin = path.join(root, 'node_modules/vitest/vitest.mjs');
 const started = Date.now();
 // Vitest's output passed through as it comes, and kept: its summary closes the report
-const child = spawn(bin, ['run', ...vitestArgs], {
+const child = spawn(process.execPath, [bin, 'run', ...vitestArgs], {
   cwd: root,
   stdio: ['inherit', 'pipe', 'pipe'],
   env: {
@@ -95,7 +97,7 @@ const records = fs.existsSync(log)
   : [];
 if (keep) fs.copyFileSync(log, keep);
 fs.rmSync(log, { force: true });
-const rel = (f) => (f ? path.relative(root, f) : '?');
+const rel = (f) => (f ? path.relative(root, f).split(path.sep).join('/') : '?');
 const lines = [];
 const say = (s = '') => lines.push(s);
 

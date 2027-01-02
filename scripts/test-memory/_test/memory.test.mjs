@@ -1,11 +1,12 @@
 /**
- * Copyright (c) 2026 mol* contributors, licensed under MIT, See LICENSE file for more info.
+ * Copyright (c) 2026-2027 mol* contributors, licensed under MIT, See LICENSE file for more info.
  *
  * @author David Sehnal <david.sehnal@gmail.com>
+ * @author Alexander Rose <alexander.rose@weirdbyte.de>
  */
 
 import { describe, expect, it } from 'vitest';
-import { memoryBounds, memoryWorkers, WorkerHeapMB } from '../bounds.mjs';
+import { memoryBounds, memoryWorkers, workerHeapMB } from '../bounds.mjs';
 import { guard, vitestSummary } from '../guard.mjs';
 
 const GB = 1024 ** 3;
@@ -15,9 +16,13 @@ describe('the memory bounds by lane', () => {
     for (const lane of ['quick', 'medium', 'pr']) {
       expect(memoryBounds(lane, 10, 16 * GB)).toEqual({
         maxWorkers: 5,
-        execArgv: [`--max-old-space-size=${WorkerHeapMB}`],
+        execArgv: ['--max-old-space-size=1310'],
       });
     }
+  });
+
+  it('webgpu: the least heap limit, as its devices take the rest of the memory', () => {
+    expect(memoryBounds('webgpu', 2, 7.8 * GB)).toEqual({ maxWorkers: 1, execArgv: ['--max-old-space-size=1024'] });
   });
 
   it('heavy and all (which runs the heavy tests): neither', () => {
@@ -29,6 +34,16 @@ describe('the memory bounds by lane', () => {
     expect(memoryWorkers(4, 64 * GB)).toBe(3);
     expect(memoryWorkers(16, 64 * GB)).toBe(15);
     expect(memoryWorkers(10, 2 * GB)).toBe(1);
+  });
+});
+
+describe("a worker's heap limit", () => {
+  it('is its share of the memory: the one worker of a small machine, which loads every module, has the most', () => {
+    expect(memoryBounds('quick', 2, 7.8 * GB)).toEqual({ maxWorkers: 1, execArgv: ['--max-old-space-size=2048'] });
+    expect(workerHeapMB(3, 16 * GB)).toBe(2048);
+    expect(workerHeapMB(5, 16 * GB)).toBe(1310);
+    // never under what a worker of many holds
+    expect(workerHeapMB(1, 2 * GB)).toBe(1024);
   });
 });
 
