@@ -4,6 +4,7 @@
  * @author Sebastian Bittrich <sebastian.bittrich@rcsb.org>
  * @author David Sehnal <david.sehnal@gmail.com>
  * @author Panagiotis Tourlas <panagiot_tourlov@hotmail.com>
+ * @author SuhrudhC <152193534+SuhrudhC@users.noreply.github.com>
  */
 
 import { describe, expect, it } from 'vitest';
@@ -553,6 +554,9 @@ describe('sdf reader', () => {
     expect(compound2.molFile.bonds.atomIdxA.value(1)).toBe(1);
     expect(compound2.molFile.bonds.atomIdxB.value(1)).toBe(3);
     expect(compound2.molFile.bonds.order.value(1)).toBe(1);
+
+    expect(Array.from(compound2.molFile.formalCharges.atomIdx.toArray())).toEqual([1, 2, 3, 4, 5, 6]);
+    expect(Array.from(compound2.molFile.formalCharges.charge.toArray())).toEqual([0, 0, 0, 1, 0, -1]);
 
     expect(compound2.dataItems.dataHeader.rowCount).toBe(0);
     expect(compound2.dataItems.data.rowCount).toBe(0);
